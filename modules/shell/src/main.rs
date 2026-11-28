@@ -424,6 +424,7 @@ fn main() {
             models_offered,
             transcript_redo_own,
             previous_back,
+            previous_forgotten,
             title_saved,
             confidential_set,
             sending_of,
@@ -1864,6 +1865,10 @@ struct Previous {
     made: Option<String>,
     provider: Option<String>,
     model: Option<String>,
+    // How long its making took and what it cost, when its file says (D93, D97): « Versions »' line (D121 4a).
+    made_in: Option<f64>,
+    cost: Option<f64>,
+    currency: Option<String>,
 }
 
 /// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
@@ -1917,6 +1922,9 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made: kept.made,
                 provider: kept.provider,
                 model: kept.model,
+                made_in: kept.made_in,
+                cost: kept.cost,
+                currency: kept.currency,
             }),
             _ => None,
         },
@@ -1926,6 +1934,9 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made: kept.made,
                 provider: kept.engine,
                 model: kept.model,
+                made_in: kept.made_in,
+                cost: kept.cost,
+                currency: kept.currency,
             }),
             _ => None,
         },
@@ -4615,6 +4626,29 @@ fn previous_back(shell: State<'_, Shell>, name: String, step: String) -> Result<
         return Err(unwritten(error));
     }
     tracing::info!(step, paired, "shell.previous_back");
+    Ok(())
+}
+
+/// The version kept beside a meeting's summary or transcript (D113) sent to the trash on the user's
+/// confirmation, from « Versions » (D121): the one shown stays. A transcript's goes with the summary
+/// kept with it, one version (#1070). Refused while the meeting is being made.
+#[tauri::command]
+fn previous_forgotten(shell: State<'_, Shell>, name: String, step: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let kept = match step.as_str() {
+        "minutes" => folder.join(minutes::PREVIOUS),
+        "transcript" => folder.join(meeting::PREVIOUS),
+        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
+    };
+    if making(&shell, &folder) {
+        return Err(shell.told(Failure::Busy, format!("{name} is being made")));
+    }
+    let paired = step == "transcript" && versions(&folder, words::window(shell.language()).minutes_sections).paired();
+    trash::delete(&kept).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    if paired {
+        trash::delete(folder.join(minutes::PREVIOUS)).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    }
+    tracing::info!(step, paired, "shell.previous_forgotten");
     Ok(())
 }
 

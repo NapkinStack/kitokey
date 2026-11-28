@@ -566,6 +566,36 @@ def redo_open(browser, step: str):
     return browser.execute_script(REDO_DIALOG)
 
 
+VERSIONS_ROWS = ("const d = document.querySelector('dialog.versions-dialog[open]'); return d ? [...d.querySelectorAll('.version')]"
+                 ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.provenance').textContent]) : null")
+
+
+def version_kept(browser, step: str):
+    """« Refaire ▾ › Versions » (D121 4a), opened and closed again: the line of the version kept for a step — "minutes"
+    or "transcript" —, or None when the menu offers no « Versions » or none is kept for it."""
+    if not browser.find_elements(By.ID, "redo-open"):
+        return None
+    press(browser, "redo-open")
+    if not wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 2):
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        return None
+    press(browser, "versions-item")
+    wait_for(browser, lambda b: b.execute_script(VERSIONS_ROWS), 3)
+    rows = browser.execute_script(VERSIONS_ROWS) or []
+    ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+    wait_for(browser, lambda b: not b.execute_script(VERSIONS_ROWS), 3)
+    return next((line for kind, which, line in rows if kind == step and which == "previous"), None)
+
+
+def version_back(browser, step: str) -> None:
+    """« Refaire ▾ › Versions » opened, its kept version of a step made current (D121 4a)."""
+    press(browser, "redo-open")
+    wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 3)
+    press(browser, "versions-item")
+    wait_for(browser, lambda b: b.find_elements(By.ID, f"{step}-made-current"), 3)
+    press(browser, f"{step}-made-current")
+
+
 def redo_choose(browser, name: str) -> None:
     """The card of that name checked in Refaire's dialog, as a click on it."""
     browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
@@ -7218,15 +7248,11 @@ def redo_says_what_follows(now: dt.datetime) -> None:
 
 def previous_summary_back(now: dt.datetime) -> None:
     """CJ. D113, criterion 2, the summary: made again, the one it replaced — the last one only — stays in the
-    meeting's folder as `minutes-previous.md`, which no step reads, in place of going to the trash; the page
-    offers « Revenir à la version précédente » with its time and model, a line saying the same button brings
-    back the one left; pressed, the two swap; the next redo sends the older one to the trash. In French."""
+    meeting's folder as `minutes-previous.md`, which no step reads, in place of going to the trash; « Refaire ▾ ›
+    Versions » offers it with its time and model (D121 4a); made current, the two swap; the next redo sends the older one to the trash. In French."""
     print("CJ. a summary made again keeps the one it replaced, the page offering it back with its time and model; going back swaps them (D113)")
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.minutes_waiting.length === 0)")
-    back = ("const b = document.getElementById('minutes-previous'), h = document.getElementById('minutes-previous-help');"
-            " return b && b.getClientRects().length ? [b.textContent, h ? h.textContent : null] : null")
-    help_said = "La version quittée devient la précédente\u00a0: le même bouton la ramène."
     meetings = WORK / "previous-summary"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
@@ -7244,27 +7270,27 @@ def previous_summary_back(now: dt.datetime) -> None:
                         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}"),
                         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-state") and b.execute_script(idle), 15))
         page()
-        check("no version replaced yet: nothing offered back (D113)", browser.execute_script(back) is None, browser.execute_script(back))
+        check("no version replaced yet: nothing offered back (D113)", version_kept(browser, "minutes") is None, version_kept(browser, "minutes"))
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
         made = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != first and b.execute_script(idle), 15)
         second = (meeting / "minutes.md").read_text()
         check("made again: the one replaced stays beside as minutes-previous.md, nothing else set aside (D113)",
               made and previous.is_file() and previous.read_text() == first and asides() == [], [previous.exists(), asides()])
         page()
-        offered = wait_for(browser, lambda b: b.execute_script(back), 10)
-        got = browser.execute_script(back) or [None, None]
-        check("the page offers « Revenir à la version précédente », with its time and model, and says the same button brings back the one left (D113)",
-              offered and got[0].startswith("Revenir à la version précédente (") and "18 oct." in got[0] and "Qwen3 14b" in got[0] and got[1] == help_said, got)
+        offered = wait_for(browser, lambda b: version_kept(b, "minutes"), 10)
+        got = version_kept(browser, "minutes") or ""
+        check("« Refaire ▾ › Versions » offers the kept one, with its time and model (D113, D121 4a)",
+              offered and "18 oct." in got and "Qwen3 14b" in got, got)
         # Pressed when it is there; absent, the rows below fail saying so, never raise (s113bred).
         if offered:
-            press(browser, "minutes-previous")
+            version_back(browser, "minutes")
         held = lambda path: path.read_text() if path.is_file() else "the file absent"
         swapped = offered and wait_for(None, lambda b: held(meeting / "minutes.md") == first and held(previous) == second, 10)
         shown = wait_for(browser, lambda b: "La première version." in b.execute_script(
             "return document.querySelector('#meeting .minutes .body')?.textContent ?? ''"), 10)
-        named = wait_for(browser, lambda b: (b.execute_script(back) or [""])[0].find("Mistral") > 0, 10)
+        named = wait_for(browser, lambda b: "Mistral" in (version_kept(b, "minutes") or ""), 10)
         check("pressed: the two swap, the page shows the one brought back and offers the one left (D113)",
-              swapped and shown and named, [browser.execute_script(back) or "the button absent", asides()])
+              swapped and shown and named, [version_kept(browser, "minutes") or "the button absent", asides()])
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
         again = wait_for(browser, lambda b: held(meeting / "minutes.md") != first and b.execute_script(idle), 15)
         check("the next redo: the one it replaced is the previous one, the older gone from the folder (D113)",
@@ -7357,6 +7383,8 @@ def versions_kept(now: dt.datetime) -> None:
 
     def versions(browser):
         """The menu's « Versions » pressed, its dialog awaited: its rows, or None when it is not offered."""
+        if browser.execute_script(rows):
+            return browser.execute_script(rows)
         wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
         press(browser, "redo-open")
         if not wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 3):
@@ -7404,7 +7432,7 @@ def versions_kept(now: dt.datetime) -> None:
             "const d = document.getElementById('ask-title')?.closest('dialog[open]'); return [d.querySelector('h2').textContent, document.activeElement.textContent.trim(),"
             " [...d.querySelectorAll('button')].map((b) => [b.textContent.trim(), b.classList.contains('destructive')])]")
         check("« Supprimer… » asks first: « Supprimer la version précédente ? », « Annuler » focused, « Supprimer » destructive (PDR-0008)",
-              asked == ["Supprimer la version précédente ?", "Annuler", [["Annuler", False], ["Supprimer", True]]], asked)
+              asked == ["Supprimer la version précédente\u202f?", "Annuler", [["Annuler", False], ["Supprimer", True]]], asked)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         check("Escape keeps it", wait_for(None, lambda b: held(kept) == first, 2) and kept.is_file())
         versions(browser)
@@ -7420,15 +7448,11 @@ def versions_kept(now: dt.datetime) -> None:
 
 def previous_transcript_back(now: dt.datetime) -> None:
     """CK. D113, criterion 2, the transcript: made again, the one it replaced — the last one only — stays in the
-    meeting's folder as `transcript-previous.jsonl`, which no step reads, in place of going to the trash; the page
-    offers « Revenir à la version précédente » with its time and model, a line saying the same button brings back
-    the one left; pressed, the two swap; the next redo sends the older one to the trash. In French."""
+    meeting's folder as `transcript-previous.jsonl`, which no step reads, in place of going to the trash; « Refaire ▾ ›
+    Versions » offers it with its time and model (D121 4a); made current, the two swap; the next redo sends the older one to the trash. In French."""
     print("CK. a transcript made again keeps the one it replaced, the page offering it back with its time and model; going back swaps them (D113)")
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
-    back = ("const b = document.getElementById('transcript-previous'), h = document.getElementById('transcript-previous-help');"
-            " return b && b.getClientRects().length ? [b.textContent, h ? h.textContent : null] : null")
-    help_said = "La version quittée devient la précédente\u00a0: le même bouton la ramène."
     meetings = WORK / "previous-transcript"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
@@ -7456,27 +7480,26 @@ def previous_transcript_back(now: dt.datetime) -> None:
                         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}"),
                         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines") and b.execute_script(idle), 15))
         page()
-        check("no version replaced yet: nothing offered back (D113)", browser.execute_script(back) is None, browser.execute_script(back))
+        check("no version replaced yet: nothing offered back (D113)", version_kept(browser, "transcript") is None, version_kept(browser, "transcript"))
         redo(browser, a)
         made = wait_for(browser, lambda b: "Refait avec ggml-tiny-a." in held(current) and b.execute_script(idle), 15)
         second = held(current)
         check("made again: the one replaced stays beside as transcript-previous.jsonl, nothing else set aside (D113)",
               made and held(previous) == first and asides() == [], [previous.exists(), asides()])
         page()
-        offered = wait_for(browser, lambda b: b.execute_script(back), 10)
-        got = browser.execute_script(back) or [None, None]
-        check("the page offers « Revenir à la version précédente », with its time and model, and says the same button brings back the one left (D113)",
-              offered and got[0].startswith("Revenir à la version précédente (") and "18 oct." in got[0] and "first" in got[0].lower()
-              and got[1] == help_said, got)
+        offered = wait_for(browser, lambda b: version_kept(b, "transcript"), 10)
+        got = version_kept(browser, "transcript") or ""
+        check("« Refaire ▾ › Versions » offers the kept one, with its time and model (D113, D121 4a)",
+              offered and "18 oct." in got and "first" in got.lower(), got)
         # Pressed when it is there; absent, the rows below fail saying so, never raise.
         if offered:
-            press(browser, "transcript-previous")
+            version_back(browser, "transcript")
         swapped = offered and wait_for(None, lambda b: held(current) == first and held(previous) == second, 10)
         shown = wait_for(browser, lambda b: "La première version." in b.execute_script(
             "return document.querySelector('#meeting .lines')?.textContent ?? ''"), 10)
-        named = wait_for(browser, lambda b: "tiny a" in (b.execute_script(back) or [""])[0].lower(), 10)
+        named = wait_for(browser, lambda b: "tiny a" in (version_kept(b, "transcript") or "").lower(), 10)
         check("pressed: the two swap, the page shows the one brought back and offers the one left (D113)",
-              swapped and shown and named, [browser.execute_script(back) or "the button absent", asides()])
+              swapped and shown and named, [version_kept(browser, "transcript") or "the button absent", asides()])
         redo(browser, b)
         again = wait_for(browser, lambda b_: "Refait avec ggml-tiny-b." in held(current) and b_.execute_script(idle), 15)
         check("the next redo: the one it replaced is the previous one, the older gone from the folder (D113)",
@@ -7489,8 +7512,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
         swaps = []
         for _ in range(2):
             page()
-            if wait_for(browser, lambda b_: b_.execute_script(back), 10):
-                press(browser, "transcript-previous")
+            if wait_for(browser, lambda b_: version_kept(b_, "transcript"), 10):
+                version_back(browser, "transcript")
             swaps.append(wait_for(None, lambda b_: held(current) == (first if not swaps else mine), 10))
         check("a correction stays with its version, back and then forward (#1070, T7)",
               corrected and swaps == [True, True] and held(previous) == first, [corrected, swaps, held(current)[-160:]])
@@ -7554,8 +7577,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
         minutes_now.write_text(summary("2026-10-18T15:05:00+02:00", "Sur la deuxième."))
         minutes_kept.write_text(summary("2026-10-18T13:05:00+02:00", "Sur la première."))
         page()
-        if wait_for(browser, lambda b_: b_.execute_script(back), 10):
-            press(browser, "transcript-previous")
+        if wait_for(browser, lambda b_: version_kept(b_, "transcript"), 10):
+            version_back(browser, "transcript")
         paired = wait_for(None, lambda b_: "premiere" in held(current) and "Sur la première." in held(minutes_now)
                           and "deuxieme" in held(previous) and "Sur la deuxième." in held(minutes_kept), 10)
         check("going back on the transcript brings its summary back with it: the two pairs swap as one version (#1070, T10)",
@@ -7568,8 +7591,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
         minutes_now.write_text(summary("2026-10-18T15:05:00+02:00", "Sur la deuxième."))
         page()
         alone = browser.execute_script(other) is None
-        if wait_for(browser, lambda b_: b_.execute_script(back), 10):
-            press(browser, "transcript-previous")
+        if wait_for(browser, lambda b_: version_kept(b_, "transcript"), 10):
+            version_back(browser, "transcript")
         page()
         said_other = wait_for(browser, lambda b_: b_.execute_script(other), 10)
         check("no previous summary: once back, the page says the summary was made on the other version, never as this one's (#1070, T10)",
