@@ -107,9 +107,14 @@ carries the trailer every commit of an agent carries (`AGENTS.md`, *Identity*). 
 **When: at a cycle's boundary** — close the cycle, take the update, then accept the next one.
 Upgrading mid-cycle changes the judge while a cycle is being judged.
 
-**Everyone else, once that pull request is merged**, installs the same version — the first
-command above. Until then every `nstack` command says, before anything else, that the
-workstation is behind the project.
+**Everyone else, once that pull request is merged**, installs the same version —
+`bash .nstack/install-engine.sh`, which installs the version the project records, published or
+not. Until then every `nstack` command says, before anything else, that the workstation is
+behind the project, and pre-push refuses. `nstack update` ends with these steps (*After the
+merge*), a conflict's refusal too, and with the forge's: `nstack settings` prints what
+the repository lacks for the new version — a label, a rule — and `nstack settings --apply` makes
+it under your own credential; pr-check says a missing `verified` label (G11) on every pull request
+that owes a sheet.
 
 The merge keeps the project's adaptations and never touches the modules' code. A conflict
 stays marked in the file, uncommitted: the team decides, and both the hook and CI reject
@@ -257,7 +262,12 @@ of its working tree (a sparse checkout: still in every commit), and the agent ge
 branch's skills from a folder of its own (`--add-dir`), refreshed at each run. A sandbox outside
 that clone puts mount points over the paths it protects, `.claude/skills/` among them: the tree is
 then not the commit, and `nstack attest` refuses it and names them — a record is made outside the
-sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider. Unix sockets — audio, display, the session bus — stay closed unless the
+sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider.
+`nstack update`, `nstack update --forge` and `nstack config` rewrite the framework's files, which
+an agent tool's sandbox protects — whatever the tool: a read-only mount, Landlock, Seatbelt. Each
+first tries what this session can write, refuses before it changes anything, names the paths, and
+is run outside the sandbox the same way; a file its own mode closes is
+opened with `chmod u+w`, one another program holds is freed by closing that program. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
 Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's
