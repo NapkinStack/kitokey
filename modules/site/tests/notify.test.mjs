@@ -156,6 +156,11 @@ for (const [why, body, code] of [
   ["no body", "", "unknown"],
   ["not JSON", "<html>Bad gateway</html>", "unknown"],
   ["a code that is no enum's (the address in it)", JSON.stringify({ code: EMAIL }), "unknown"],
+  // The code's bound, its character class and the parse cap, each held here (#1348, nora's remark on #1347).
+  ["a code of exactly 64 characters, kept", JSON.stringify({ code: "a".repeat(64) }), "a".repeat(64)],
+  ["a code of 65 characters", JSON.stringify({ code: "a".repeat(65) }), "unknown"],
+  ["a code with a capital", JSON.stringify({ code: "Invalid_parameter" }), "unknown"],
+  ["an answer over 4 KB, its code first", JSON.stringify({ code: "invalid_parameter", message: "x".repeat(5000) }), "unknown"],
 ]) {
   test(`a refusal logs Brevo's error code alone: ${why}`, async () => {
     answer = () => new Response(body, { status: 400 });
