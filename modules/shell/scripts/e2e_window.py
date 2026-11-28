@@ -1715,7 +1715,7 @@ def service_named(now: dt.datetime) -> None:
         browser.execute_async_script("const done = arguments[arguments.length - 1];"
                                      " window.__TAURI__.core.invoke('minutes_saved', {provider: arguments[0], model: 'writer', key: null}).then(done, done)", stand)
         autos = [browser.execute_async_script("const done = arguments[arguments.length - 1];"
-                                              " window.__TAURI__.core.invoke('settings_saved', {change: {auto: arguments[0]}}).then(() => 'saved', (why) => String(why))", job)
+                                              " window.__TAURI__.core.invoke('settings_saved', {change: {auto: arguments[0]}}).then(() => done('saved'), (why) => done(String(why)))", job)
                  for job in ("transcribe", "write")]
         text = window.file.read_text()
         keys = {line.split("=")[0].strip() for line in text.splitlines() if "=" in line}
