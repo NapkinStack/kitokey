@@ -130,10 +130,11 @@ test("at 1440 px, the capture is a row of its own under the hero: the wrap's who
       const got = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
         const pitch = box(document.querySelector(".hero .pitch")), scene = box(document.querySelector(".hero .scene"));
-        const frame = document.querySelector(".hero .shot-f"), f = box(frame), img = box(frame.querySelector(".shot"));
-        const style = getComputedStyle(frame);
+        // B6: the frame is a window (.win), its title bar above the page; the figure holds it and its caption.
+        const frame = document.querySelector(".hero .shot-f"), f = box(frame), win = frame.querySelector(".win"), img = box(frame.querySelector(".shot"));
+        const style = getComputedStyle(win), w = box(win);
         return { left: Math.round(f.left - pitch.left), right: Math.round(scene.right - f.right), under: Math.round(f.top - Math.max(pitch.bottom, scene.bottom)),
-          framed: parseFloat(style.paddingTop) >= 6 && style.borderTopStyle !== "none", inside: img.left > f.left && img.right < f.right };
+          framed: style.borderTopStyle !== "none" && box(win.querySelector(".win-bar")).bottom <= img.top + 1, inside: img.left >= w.left && img.right <= w.right };
       });
       assert.ok(Math.abs(got.left) <= 1 && Math.abs(got.right) <= 1, `/${lang}/: from the pitch's left to the scene's right: ${JSON.stringify(got)}`);
       assert.ok(got.under >= 0, `/${lang}/: under both columns: ${JSON.stringify(got)}`);

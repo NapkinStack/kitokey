@@ -174,8 +174,15 @@ html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
    show theirs: one window in a frame, its caption under it. The Store's own screenshot (D103's store_shots), light in
    both themes, lifted on the dark ground. */
 .hero .wrap.shot-w { display: block; margin-top: 64px; }
-.hero .shot-f { margin: 0; padding: 10px; border: 1px solid var(--border-subtle); border-radius: calc(var(--r-xl) + 10px); background: color-mix(in srgb, var(--bg-surface) 60%, transparent); box-shadow: var(--e2); }
-.hero .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); outline: 1px solid var(--border-subtle); }
-html[data-site="dark"] .hero .shot-f { border-color: var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
+/* B6: a window, as the app's is on the desktop: its title bar (its name, three controls drawn, no glyph), the page
+   under it; the caption under the window (the decider: the capture came from nowhere). */
+.hero .shot-f { margin: 0; }
+.hero .win { border-radius: 14px; overflow: hidden; border: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--e3); }
+html[data-site="dark"] .hero .win { border-color: var(--border-control); }
+.hero .win-bar { position: relative; display: flex; align-items: center; justify-content: center; height: 36px; background: var(--bg-sunken); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.hero .win-b { position: absolute; right: 14px; display: flex; gap: 8px; }
+.hero .win-b i { width: 12px; height: 12px; border-radius: 50%; background: var(--border-subtle); }
+html[data-site="dark"] .hero .win-b i { background: var(--border-control); }
+.hero .shot { display: block; width: 100%; height: auto; }
 .hero .shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
-@media (max-width: 640px) { .hero .wrap.shot-w { margin-top: 40px; } .hero .shot-f { padding: 6px; border-radius: calc(var(--r-xl) + 6px); } }
+@media (max-width: 640px) { .hero .wrap.shot-w { margin-top: 40px; } .hero .win-bar { height: 28px; font-size: 12px; } }
