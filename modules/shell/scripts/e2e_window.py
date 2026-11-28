@@ -974,8 +974,14 @@ def axe_violations(browser) -> list:
         browser.execute_script(source.decode())
     said = lambda kind: (f"r.{kind}.map((v) => [v.id, v.impact, v.nodes.length,"
                          " v.nodes.slice(0, 3).map((n) => n.target.join(' '))])")
+    # The page at rest: axe's color-contrast composes each colour with its ancestors' opacity, so a dialog still
+    # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
+    # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
+    # (a recording's beat) are not, nor a paused one.
     result = browser.execute_script(
-        "return axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']})"
+        "return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
+        ".map((a) => a.finished.catch(() => null)))"
+        ".then(() => axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']}))"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')}}}))",
         AXE_TAGS)
     # What axe judged, and what it left to a person (« incomplete »: a contrast over an image or a
@@ -8064,20 +8070,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
                   and said["restore"] in got.get("says", "").lower() and browser.execute_script("return document.activeElement?.textContent.trim()") == said["cancel"]
                   and [said["trash"], True] in got.get("confirm", []), [got, browser.execute_script("return document.activeElement?.textContent.trim()")])
             found = axe_violations(browser)
-            what = f"{short}, {theme}: the dialog open, no violation of axe's WCAG 2.2 A and AA rules (D121)"
-            # Quarantined (#1345): axe sometimes finds the destructive button's contrast short, 2 runs in 4 on the same
-            # code; a transition read mid-way is the guess, not verified. That one finding alone is said quarantined,
-            # with the button's colours and transition as axe saw them and a screenshot; any other finding still fails.
-            # Taken back up by 2026-12-05 at the latest.
-            if found and all(f[0] == "color-contrast" and f[2] == 1 and f[3] == [".destructive.button"] for f in found):
-                seen = browser.execute_script(
-                    "const b = document.querySelector('dialog[open] .destructive.button'); if (!b) return null; const s = getComputedStyle(b);"
-                    " return {color: s.color, background: s.backgroundColor, transition: s.transition, focused: document.activeElement === b,"
-                    " running: b.getAnimations().map((a) => a.transitionProperty ?? a.animationName ?? '')}")
-                print(f"  QUARANTINED  {what} (#1345, taken back up by 2026-12-05)\n        got: {found}\n        button: {seen}")
-                shot(browser, f"quarantined-ma-trash-{short}-{theme}")
-            else:
-                check(what, found == [], found)
+            check(f"{short}, {theme}: the dialog open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
             # Shot for the eye against v5's screens: the bar under the dialog's scrim, the dialog asking.
             shot_themed(browser, f"ma-trash-asked-{short}-{theme}", theme)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
