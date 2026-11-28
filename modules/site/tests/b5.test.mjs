@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium as executablePath, dist, serve } from "./helpers.mjs";
 import { chromium } from "playwright-core";
+import { channels } from "../src/lib/landing.mjs";
 
 const html = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
@@ -213,5 +214,46 @@ test("at 1440 px, steps 5 and 6: the six tabs within the scene, the panel and th
         await page.close();
       }
     }
+  });
+});
+
+// nora's mutants at d1484ad, run by the coordinator in Chromium: m2 (End not to the last tab) and m5 (« Copy » not from
+// the panel shown) survived. Home and End to the first and the last tab, from any one, selection and focus; « Copy »
+// copies the commands of the system chosen, never another's.
+test("the install's tabs: End selects and focuses the last system, Home the first, from any tab (WAI-ARIA APG)", async () => {
+  await look(async (browser, origin) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${origin}/en/#still`, { waitUntil: "networkidle" });
+    const state = () => page.evaluate(() => [document.activeElement.id, [...document.querySelectorAll(".os-tab")].map((t) => t.getAttribute("aria-selected")),
+      [...document.querySelectorAll(".os-panel")].map((p) => p.hidden)]);
+    const last = ["os-tab-debian", ["false", "false", "true"], [true, true, false]];
+    const first = ["os-tab-fedora", ["true", "false", "false"], [false, true, true]];
+    for (const from of ["#os-tab-fedora", "#os-tab-ubuntu"]) {
+      await page.click(from);
+      await page.keyboard.press("End");
+      assert.deepEqual(await state(), last, `End from ${from}`);
+    }
+    await page.click("#os-tab-ubuntu");
+    await page.keyboard.press("Home");
+    assert.deepEqual(await state(), first, "Home from Ubuntu");
+    await page.close();
+  });
+});
+
+test("« Copy » copies the chosen system's commands: Ubuntu's apt lines, not Fedora's dnf ones", async () => {
+  await look(async (browser, origin) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    const page = await context.newPage();
+    await page.goto(`${origin}/en/#still`, { waitUntil: "networkidle" });
+    const want = Object.fromEntries(channels.map(([os, , commands]) => [os, commands]));
+    for (const os of ["ubuntu", "fedora"]) {
+      await page.click(`#os-tab-${os}`);
+      await page.click(".get .copy");
+      await page.waitForFunction(() => document.getElementById("copy-status").textContent !== "");
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), want[os], os);
+      await page.evaluate(() => { document.getElementById("copy-status").textContent = ""; });
+    }
+    await context.close();
   });
 });
