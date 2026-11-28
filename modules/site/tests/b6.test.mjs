@@ -137,7 +137,8 @@ test("at 390 px, the hero shows the crop of the minutes, legible: its image at l
       });
       assert.match(got.src, /-minutes\.webp$/, `/${lang}/: ${got.src}`);
       // Legible: the crop drawn at no less than half its pixels, so that its 13 px text stays at 6.5 CSS px or more on a 2× screen.
-      assert.ok(got.shown * 2 >= got.natural, `/${lang}/: ${JSON.stringify(got)}`);
+      // Loaded: a missing file has naturalWidth 0, and passed this check for nothing (b15e325, 228/228 with no crop yet).
+      assert.ok(got.natural > 0 && got.shown * 2 >= got.natural, `/${lang}/: ${JSON.stringify(got)}`);
       await page.close();
     }
   });
