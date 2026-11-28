@@ -88,10 +88,14 @@ html[data-site="dark"] .code { outline: 1px solid var(--border-control); }
 .code { position: relative; background: #0F1218; color: #E6EAF2; border-radius: 20px; padding: 1.4rem; margin-top: 2rem; }
 .code pre { margin: 0; overflow-x: auto; font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
 .code pre .p { color: #8AB0FF; user-select: none; }
-.code-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .6rem; font-size: .9rem; }
-.os-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
-.os-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: .3rem .85rem .3rem .45rem; border-radius: 999px; border: 1px solid #333B4D; background: transparent; color: #DDE2EC; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
-.os-tab[aria-pressed="true"] { background: #262C3A; border-color: #4A5468; color: #FFFFFF; }
+.code-bar { display: flex; justify-content: flex-end; margin-bottom: .6rem; font-size: .9rem; }
+/* The systems' tabs above the code (B5), on the page's ground as Docker's and Tailscale's docs draw theirs: the chosen
+   one in the text's colour over the accent's line, the others in the secondary text's. */
+.get .os-tabs { max-width: 860px; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2rem; border-bottom: 1px solid var(--border-subtle); }
+.get .os-tabs + .code { margin-top: 0; border-top-left-radius: 0; }
+.os-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-bottom: -1px; padding: .3rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
+.os-tab:hover { color: var(--text-primary); }
+.os-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
 .copy { background: #262C3A; color: #F2F4F8; border: 0; border-radius: 999px; min-height: 44px; padding: .3rem .95rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
 .copy:hover { background: #333B4D; }
 .code :focus-visible { outline-color: #8AB0FF; }
@@ -142,5 +146,7 @@ main section[id] { scroll-margin-top: calc(var(--sp-3) - 104px); }
 @media (max-width: 640px) { main section[id] { scroll-margin-top: calc(var(--sp-3) - 72px); } }
 /* The install tabs' marks at one optical height, each its own colours (the decider, 2026-11-28). */
 .os-tab img { height: 18px; width: auto; flex: none; }
-/* Debian's red on the dark tabs: on a white plate of its own, its rect unchanged (box-shadow), its colours too. */
+/* Debian's red on any ground: on a white plate of its own, its rect unchanged (box-shadow), its colours too. */
 .os-tab .mark-debian { background: #FFFFFF; border-radius: 3px; box-shadow: 0 0 0 3px #FFFFFF; }
+/* Ubuntu's white Circle of Friends on the light ground: on its own orange (#E95420, Ubuntu's), its file unchanged (BRANDS.md). */
+.os-tab .mark-ubuntu { background: #E95420; border-radius: 3px; box-shadow: 0 0 0 3px #E95420; }

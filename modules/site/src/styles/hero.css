@@ -170,3 +170,11 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
 .cta-note .mark { width: auto; height: .85em; height: 1.2cap; }
 .cta-note .mark.on-dark, html[data-site="dark"] .cta-note .mark.on-light { display: none; }
 html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
+/* B5: the app itself under the promise, as Linear's, Raycast's and Granola's heroes show theirs: one framed window, its
+   caption under it. The Store's own screenshot (D103's store_shots), light in both themes, lifted on the dark ground. */
+.hero .shot-w { position: relative; margin-top: 48px; }
+.hero .shot-f { margin: 0; }
+.hero .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); box-shadow: var(--e2); outline: 1px solid var(--border-subtle); }
+html[data-site="dark"] .hero .shot { outline: 1px solid var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
+.hero .shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
+@media (max-width: 640px) { .hero .shot-w { margin-top: 32px; } }

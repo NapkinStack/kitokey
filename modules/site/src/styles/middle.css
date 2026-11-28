@@ -70,12 +70,6 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 /* « Bientôt » as planche v4 draws it (.soon): right after the title, on its line, the accent on its tint. */
 .mid .ft h3 .chip { display: inline-flex; margin-left: 6px; height: 20px; padding: 0 8px; vertical-align: 2px; border-radius: var(--r-pill); background: var(--bg-tint); color: var(--accent); font-size: 12px; font-weight: 700; font-family: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; letter-spacing: 0; }
 .mid .pf p, .mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
-/* A meeting's page as the app draws it, in the page's language: the Store's own screenshot (D103's store_shots), light
-   in both themes, framed and lifted on the dark ground. To be filmed again after D121's layout. */
-.mid .shot-f { margin: 20px 0 0; }
-.mid .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); box-shadow: var(--e2); outline: 1px solid var(--border-subtle); }
-html[data-site="dark"] .mid .shot { outline: 1px solid var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
-
 /* Who it is for. */
 .mid .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .mid .case { background: var(--bg-surface); border-radius: var(--r-lg); padding: 24px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }

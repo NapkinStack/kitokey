@@ -25,6 +25,12 @@ const raw = {
     en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
   },
+  // B5 (the decider, 2026-11-28): the app's capture in the hero, its caption.
+  heroShot: {
+    fr: "La page d’une réunion dans Kitokey : son compte rendu, ses actions datées et sa transcription.",
+    en: "A meeting’s page in Kitokey: its minutes, its dated actions and its transcript.",
+    keeps: "the Store's screenshot (D103's store_shots), as the privacy section showed it until B5",
+  },
   buy: {
     fr: ["Essai gratuit, puis 69 € une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
     en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free", "Coming to the Mac, at the same price."],
