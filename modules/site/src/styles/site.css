@@ -114,6 +114,8 @@ html[data-site="dark"] .code { outline: 1px solid var(--border-control); }
   .get .os-tabs { gap: 0; }
   .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; }
 }
+/* At 360 px the French third tab wrapped (the coordinator's run at d30dbd1): tighter still, its text 14 px. */
+@media (max-width: 400px) { .os-tab { padding: .3rem .35rem; gap: .3rem; font-size: .875rem; } }
 
 @keyframes glide { from { transform: translateY(22px); } }
 
