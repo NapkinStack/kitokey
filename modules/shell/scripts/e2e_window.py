@@ -2685,8 +2685,9 @@ def first_run(now: dt.datetime) -> None:
         press(browser, "welcome-later")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
         after = window.file.read_text()
+        # Back to this computer, Whisper is Settings' own: no `engine` key at all, as a file without one reads (D122).
         check("private from a service: the engine back to this computer",
-              'engine = "whisper"' in after, after)
+              not any(line.split("=")[0].strip() == "engine" for line in after.splitlines()), after)
         check("and nothing else: the service's fields, the reminder, the model and the folder as they were",
               all(line in after.splitlines() for line in kept), (kept, after))
 
