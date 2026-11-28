@@ -7984,9 +7984,10 @@ def meeting_actions_bar(now: dt.datetime) -> None:
 def meeting_exported(now: dt.datetime) -> None:
     """ME. D121, criterion 2: « Partager » offers « Exporter en PDF » and « Exporter en Markdown », each the file
     `exporting/v1` writes where the user chooses in the system's dialog: the summary alone (PDR-0007 sends never the
-    transcript), its first bytes the format's own; said once, in place; nothing when the dialog is closed; a file
-    refused said, nothing else. A confidential meeting is exported too, explicitly, its menu saying so in a line
-    (PDR-0007, amended 2026-11-24); an ordinary one has no such line. French light, English dark."""
+    transcript), its first bytes the format's own; said once, by the toast, never in place (D120, criterion 4);
+    nothing when the dialog is closed; a file refused said in place, nothing else. A confidential meeting is exported
+    too, explicitly, its menu saying so in a line (PDR-0007, amended 2026-11-24); an ordinary one has no such line.
+    French light, English dark."""
     print("ME. « Partager »: « Exporter en PDF » and « Exporter en Markdown », the summary alone, where the user chooses (D121)")
     meetings = WORK / "exported"
     plain, private = meetings / "2026-11-24_15-00", meetings / "2026-11-23_09-00"
@@ -8051,10 +8052,11 @@ def meeting_exported(now: dt.datetime) -> None:
                     for kept in ("export-args", "export-input"):
                         (WORK / kept).unlink(missing_ok=True)
                     browser.execute_script(stub, str(to))
+                    browser.execute_script(TOAST_WATCH)
                     press(browser, "share-open")
                     wait_for(browser, lambda b: b.execute_script(menu), 3)
                     press(browser, opener)
-                    written = wait_for(browser, lambda b: to.is_file() and (b.execute_script(said) or "") != "", 10)
+                    written = wait_for(browser, lambda b: to.is_file() and (toast_said(b)[:1] or (b.execute_script(said) or "") != ""), 10)
                     args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
                     given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
                     first = to.read_bytes()[:len(head)] if to.is_file() else b""
@@ -8062,33 +8064,35 @@ def meeting_exported(now: dt.datetime) -> None:
                     check(f"{short}, {folder.name}, {kind}: written where chosen, the summary alone, its first bytes the format's (exporting/v1 l. 39-40, 95)",
                           written and args[1:] == ["--format", kind, "--lang", short, "--without-transcript"] and given.get("to") == str(to) and first == head,
                           [written, args[1:], given.get("to"), first])
-                    check(f"{short}, {folder.name}, {kind}: said once, in place: « {words['done'].format(to.name)} » (#1252)",
-                          browser.execute_script(said) == words["done"].format(to.name)
+                    # A success is said by the toast, never in place (D120, criterion 4): the toast its one voice.
+                    done = words["done"].format(to.name)
+                    check(f"{short}, {folder.name}, {kind}: said once, by the toast: « {done} », never in place (D120)",
+                          [t for t, _ in toast_said(browser)] == [done] and said_in_place(browser, done) == [] and browser.execute_script(said) == ""
                           and browser.execute_script("return [...document.querySelectorAll('[role=status], [aria-live]')].filter((e) => e.textContent.includes(arguments[0])).length", to.name) == 1,
-                          browser.execute_script(said))
+                          [toast_said(browser), said_in_place(browser, done), browser.execute_script(said)])
                     if kind == "pdf" and not confidential:
                         shot_themed(browser, f"me-said-{short}-{theme}", theme)
                     browser.execute_script("window.restore()")
-            # A long sentence said (the audit of #1320 against v5): on its own line under the bar, never pushing it; the
-            # whole bar in sight and the meeting's name there, at 1100 and 420 px.
+            # A long name said (the audit of #1320 against v5): by the toast, whole in the window, never pushing the bar;
+            # the whole bar in sight and the meeting's name there, at 1100 and 420 px.
             long = WORK / ("exported-" + "un-nom-de-fichier-tres-long-pour-une-reunion-" * 2 + f"{short}.pdf")
-            browser.execute_script(stub, str(long))
-            press(browser, "share-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "share-pdf")
-            wait_for(browser, lambda b: long.name in (b.execute_script(said) or ""), 10)
-            browser.execute_script("window.restore()")
-            placed = ("const bar = document.getElementById('meeting-actions').getBoundingClientRect(), s = document.getElementById('share-said').getBoundingClientRect(),"
-                      " h = document.querySelector('#meeting h1').getBoundingClientRect(), buttons = [...document.querySelectorAll('#meeting-actions button')].filter((b) => b.getClientRects().length);"
+            placed = ("const h = document.querySelector('#meeting h1').getBoundingClientRect(), buttons = [...document.querySelectorAll('#meeting-actions button')].filter((b) => b.getClientRects().length);"
                       " return [innerWidth, buttons.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.width > 0; }),"
-                      " h.width > 40 && h.right <= innerWidth + 0.5, s.top >= bar.bottom - 0.5]")
+                      " h.width > 40 && h.right <= innerWidth + 0.5]")
             for width, height in ((1100, 800), (420, 900)):
                 browser.set_window_size(width, height)
                 wait_for(browser, lambda b: abs(b.execute_script("return innerWidth") - width) < 40, 3)
                 time.sleep(0.3)
-                got = browser.execute_script(placed)
-                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » line under the bar, the whole bar in sight, the meeting's name there",
-                      got[1:] == [True, True, True], got)
+                long.unlink(missing_ok=True)
+                browser.execute_script(stub, str(long))
+                press(browser, "share-open")
+                wait_for(browser, lambda b: b.execute_script(menu), 3)
+                press(browser, "share-pdf")
+                wait_for(browser, lambda b: long.name in toast_now(b)[1], 10)
+                browser.execute_script("window.restore()")
+                got = browser.execute_script(placed) + toast_now(browser)[2:] + [browser.execute_script(said)]
+                check(f"{short}, {width} px: a long « {words['done'].split(' ')[0]} » said by the toast, whole in the window, the whole bar in sight, the meeting's name there",
+                      got[1:] == [True, True, True, True, ""], got)
             if theme == "light":
                 shot(browser, f"me-said-long-{short}")
             browser.set_window_size(1100, 800)
@@ -8096,22 +8100,27 @@ def meeting_exported(now: dt.datetime) -> None:
             browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
                                    " asked === 'export_file_chosen' ? Promise.resolve(null) : real.invoke(asked, ...rest)}; window.restore = () => { window.__TAURI__.core = real; };")
             (WORK / "export-args").unlink(missing_ok=True)
+            wait_for(browser, lambda b: not toast_now(b)[2], 7)
+            browser.execute_script(TOAST_WATCH)
             press(browser, "share-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "share-pdf")
             time.sleep(1)
-            check(f"{short}: the dialog closed, nothing written, nothing said", not (WORK / "export-args").exists() and browser.execute_script(said) == "", browser.execute_script(said))
+            check(f"{short}: the dialog closed, nothing written, nothing said", not (WORK / "export-args").exists() and browser.execute_script(said) == "" and toast_said(browser) == [],
+                  [browser.execute_script(said), toast_said(browser)])
             browser.execute_script("window.restore()")
             # Refused by the program: said, one action, the file not there.
             to = WORK / f"refused-{short}.pdf"
             (WORK / "export-refuse").write_bytes(b"")
             try:
                 browser.execute_script(stub, str(to))
+                browser.execute_script(TOAST_WATCH)
                 press(browser, "share-open")
                 wait_for(browser, lambda b: b.execute_script(menu), 3)
                 press(browser, "share-pdf")
                 refused = wait_for(browser, lambda b: (b.execute_script(said) or "").startswith(words["failed"]), 10)
-                check(f"{short}: a file refused is said, what to do with it, nothing written", refused and not to.exists(), browser.execute_script(said))
+                check(f"{short}: a file refused is said in place, what to do with it, nothing written, no toast", refused and not to.exists() and toast_said(browser) == [],
+                      [browser.execute_script(said), toast_said(browser)])
                 browser.execute_script("window.restore()")
             finally:
                 (WORK / "export-refuse").unlink(missing_ok=True)
