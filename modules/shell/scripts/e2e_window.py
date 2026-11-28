@@ -941,8 +941,14 @@ def axe_violations(browser) -> list:
         browser.execute_script(source.decode())
     said = lambda kind: (f"r.{kind}.map((v) => [v.id, v.impact, v.nodes.length,"
                          " v.nodes.slice(0, 3).map((n) => n.target.join(' '))])")
+    # The page at rest: axe's color-contrast composes each colour with its ancestors' opacity, so a dialog still
+    # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
+    # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
+    # (a recording's beat) are not, nor a paused one.
     result = browser.execute_script(
-        "return axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']})"
+        "return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
+        ".map((a) => a.finished.catch(() => null)))"
+        ".then(() => axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']}))"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')}}}))",
         AXE_TAGS)
     # What axe judged, and what it left to a person (« incomplete »: a contrast over an image or a
