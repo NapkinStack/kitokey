@@ -173,3 +173,22 @@ test("Debian's mark on a round plate, in the install's tabs and in the price's s
   assert.ok(rules.length >= 2, `${rules.length} plate rules`);
   for (const [, sel, body] of rules) assert.match(body, /border-radius: 50%/, sel.trim());
 });
+
+// nora's mutant n2 at acd6796 survived: Fedora's note left shown under another system's tab, and no check went red.
+// The note belongs to its system's tab (site.js): shown with Fedora's, hidden and out of sight under Ubuntu's and Debian's.
+test("the install's note follows its system's tab: Fedora's shown with Fedora, hidden under Ubuntu and Debian", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      const notes = () => page.evaluate(() => [...document.querySelectorAll(".get .os-note")].map((e) => [e.dataset.os, e.hidden, e.getClientRects().length > 0]));
+      const chosen = (os) => notes().then((all) => all.map(([note, hidden, seen]) => [note, note === os ? [false, true] : [true, false], [hidden, seen]]));
+      assert.ok((await notes()).some(([os]) => os === "fedora"), `/${lang}/: no Fedora note`);
+      for (const os of ["fedora", "ubuntu", "debian", "fedora"]) {
+        await page.click(`#os-tab-${os}`);
+        for (const [note, want, got] of await chosen(os)) assert.deepEqual(got, want, `/${lang}/, ${os}'s tab: ${note}'s note [hidden, seen]`);
+      }
+      await page.close();
+    }
+  });
+});
