@@ -2991,6 +2991,16 @@ struct Change {
     appearance: Option<Appearance>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
+    /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
+    auto: Option<Job>,
+}
+
+/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Job {
+    Transcribe,
+    Write,
 }
 
 /// Writes a change to the settings file, then holds it: the next recording follows it. Nothing
@@ -3087,6 +3097,21 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     }
     if let Some(engine) = change.engine {
         settings.engine = engine;
+    }
+    // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
+    match change.auto {
+        Some(Job::Transcribe) => {
+            let defaults = Settings::default();
+            settings.engine = defaults.engine;
+            settings.model = defaults.model;
+            settings.transcription_provider = None;
+            settings.transcription_model = None;
+        }
+        Some(Job::Write) => {
+            settings.minutes_provider = None;
+            settings.minutes_model = None;
+        }
+        None => {}
     }
     shell.write_or_told(&settings)?;
     let relabelled = settings.language != spoken;
