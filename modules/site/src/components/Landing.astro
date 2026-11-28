@@ -186,9 +186,9 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{wh.kicker}</p><h2 id={`${whoId}-h`}>{wh.h}</h2></div>
       <div class="cases rise">
-        {wh.cases.map(([icon, people, title, said, [meeting, when, locked]]) => (
+        {wh.cases.map(([scene, people, title, said, [meeting, when, locked]]) => (
           <article class="case">
-            <span class="tile" set:html={ico(icon)} />
+            <Scene kind={scene} />
             <p class="who-l">{people}</p>
             <h3>{title}</h3>
             <p>{said}</p>

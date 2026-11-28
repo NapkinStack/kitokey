@@ -42,7 +42,7 @@
 .mid .pf h3, .mid .ft h3 { font-size: 18px; }
 /* The « Fonctions » cards' scenes (planche v4, validated by the decider on 2026-11-27): the final call's line (end.css,
    .illus), the site's tokens, in both themes. */
-.mid .ft .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
+.mid .ft .v, .mid .case .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
 .mid .v .doc { fill: var(--bg-surface); stroke: var(--border-subtle); stroke-width: 1.5; filter: drop-shadow(0 6px 14px rgb(30 50 100/.14)); }
 html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: none; }
 .mid .v .faded { opacity: .7; }
@@ -64,6 +64,7 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .v .w-me { fill: var(--track-me); }
 .mid .v .w-ot { fill: var(--track-others); }
 .mid .v .off { opacity: .35; }
+.mid .v .dash { stroke-dasharray: 4 4; }
 .mid .v .w-mid { stroke: var(--border-control); stroke-width: 1; opacity: .6; }
 .mid .v text { font: 700 11px system-ui, sans-serif; fill: var(--accent); }
 .mid .v text.onacc { fill: var(--on-accent); }
