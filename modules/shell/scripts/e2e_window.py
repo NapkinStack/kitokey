@@ -492,6 +492,17 @@ def said_in_place(browser, words: str) -> list:
         " && e.textContent.trim() === arguments[0] && e.getClientRects().length).map((e) => e.id || e.className)", words)
 
 
+def said_by_toast(browser, start: str) -> list:
+    """A success said (D120, criterion 4): what the toast said beginning with `start` since TOAST_WATCH, and where
+    else the page shows words beginning so — said once by the toast and never in place is [[its words], []]."""
+    toasted = [t.replace("\xa0", " ") for t, _ in toast_said(browser) if t.replace("\xa0", " ").startswith(start)]
+    shown = browser.execute_script(
+        "const start = arguments[0], of = (e) => e.textContent.trim().replace(/\\u00a0/g, ' ');"
+        " return [...document.querySelectorAll('body *')].filter((e) => !e.closest('#toast, .gallery') && e.getClientRects().length"
+        " && of(e).startsWith(start) && ![...e.children].some((c) => of(c).startsWith(start))).map((e) => e.id || e.className)", start)
+    return [toasted, shown]
+
+
 def free(browser, element_id: str, case: str) -> None:
     """A Tester's button offered again before the next case's click: a click on it disabled is
     lost without an error, its code never asked, the last sentence read again (#799)."""
@@ -1704,9 +1715,13 @@ def service_named(now: dt.datetime) -> None:
         one = browser.execute_script(shown_of, saves)
         check("« Avancé » unfolded: one « Enregistrer » shown, one agreement at most (#860)",
               len(one) == 1 and len(browser.execute_script(shown_of, agreements)) <= 1, [one, browser.execute_script(shown_of, agreements)])
+        browser.execute_script(TOAST_WATCH)
         if one:
             press(browser, one[0])
-        kept = wait_for(browser, lambda b: "cet ordinateur transcrira" in b.execute_script(said), 5)
+        kept = wait_for(browser, lambda b: said_by_toast(b, "Enregistré : cet ordinateur transcrira")[0], 5)
+        check("saved: « Enregistré : cet ordinateur transcrira… » said by the window's toast, never in place (D120)",
+              len(said_by_toast(browser, "Enregistré : cet ordinateur transcrira")[0]) == 1
+              and said_by_toast(browser, "Enregistré")[1] == [], said_by_toast(browser, "Enregistré"))
         check("nothing typed under « Avancé »: that « Enregistrer » saves the service chosen above, the model chosen in its list (#860)",
               kept and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
               (browser.execute_script(said), window.file.read_text()))
@@ -2020,6 +2035,7 @@ def transcription_guided(now: dt.datetime) -> None:
             # No agreement asked where none is owed: the address is this computer's (#859).
             agreement_shown = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
             check("the service on this computer: no agreement to send the sound asked (#859)", not agreement_shown, agreement_shown)
+            browser.execute_script(TOAST_WATCH)
             press(browser, "transcription-save")
             saved = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             text = window.file.read_text()
@@ -2027,8 +2043,10 @@ def transcription_guided(now: dt.datetime) -> None:
                   saved and 'engine = "service"' in text and f'transcription_provider = "{stand}"' in text and "transcription_agreed" not in text
                   and "sk-stand-in" not in text, text)
             host = stand.split("/")[2]
-            told = browser.execute_script("return document.getElementById('transcription-said')?.textContent || ''")
-            check("saved on this computer: said so, not as an address and a port (#775)", "cet ordinateur" in told and host not in told, told)
+            wait_for(browser, lambda b: said_by_toast(b, "Enregistré :")[0], 5)
+            told = said_by_toast(browser, "Enregistré :")
+            check("saved on this computer: said so by the window's toast, never in place, not as an address and a port (#775, D120)",
+                  len(told[0]) == 1 and "cet ordinateur" in told[0][0] and host not in told[0][0] and told[1] == [], told)
             logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
             check("the key never logged", logged == [], logged)
             # Drawn again: the service and its model said as chosen, no address shown.
@@ -5863,6 +5881,7 @@ def summary_sent(now: dt.datetime) -> None:
         described = []
 
         def send(name, confirm=True):
+            browser.execute_script(TOAST_WATCH)
             press(browser, "send-open")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#send-panel button.send-to"), 5)
             browser.execute_script("[...document.querySelectorAll('#send-panel button.send-to')].find(b => b.dataset.destination === arguments[0]).click()", name)
@@ -5875,8 +5894,8 @@ def summary_sent(now: dt.datetime) -> None:
             if shown is not None and confirm:
                 press(browser, "send-confirm")
             if confirm:
-                # Its outcome, not « Envoi vers … », which is said while kitokey-send runs.
-                wait_for(browser, lambda b: b.execute_script(said_now) and not b.execute_script(said_now).endswith("…"), 15)
+                # Its outcome, not « Envoi vers … », which is said while kitokey-send runs: by the toast, or in place.
+                wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
             return shown
 
         first = send("#équipe")
@@ -5888,10 +5907,10 @@ def summary_sent(now: dt.datetime) -> None:
         check("« Envoyer » is described by the notice: a screen reader says what leaves before it is pressed",
               described[:1] and described[0][0] == "send-notice" and "ne peut pas être repris" in (described[0][1] or ""), described)
         # Selenium's text gives U+00A0 as a space: each read below compares with spaces.
-        # Said once (#1252): the send listed under the summary is the line the eye reads; the outcome still told to a
-        # screen reader by its status, never shown a second time above that same line.
-        said = browser.execute_script("return document.getElementById('send-said')?.textContent ?? ''")
-        check("sent: told to a screen reader by its status, the destination by its name", said.replace("\xa0", " ").startswith("Envoyé à « #équipe »"), said)
+        # Said once (#1252): by the window's toast, never in place (D120, criterion 4); the send listed under the
+        # summary is the line the eye keeps.
+        said = said_by_toast(browser, "Envoyé à « #équipe » à")
+        check("sent: said by the window's toast, the destination by its name, never in place (D120)", len(said[0]) == 1 and said[1] == [], said)
         # innerText keeps a line clipped for screen readers alone (.unseen): that one is not shown, and is set aside.
         shown_lines = browser.execute_script(
             "const card = document.querySelector('#meeting .card.minutes'); if (!card) return null;"
@@ -5932,9 +5951,10 @@ def summary_sent(now: dt.datetime) -> None:
         beside.mkdir()
         try:
             send("#équipe")
-            said = browser.find_element(By.ID, "send-said").text.replace("\xa0", " ")
-            check("the record unwritable: a send that left is still said sent, never « n'a pas pu partir »",
-                  said.startswith("Envoyé à « #équipe »") and len(calls.read_text().splitlines()) == 8, said)
+            said = said_by_toast(browser, "Envoyé à « #équipe » à")
+            check("the record unwritable: a send that left is still said sent, by the toast, never « n'a pas pu partir »",
+                  len(said[0]) == 1 and said[1] == [] and "n’a pas pu" not in browser.find_element(By.ID, "send-said").text
+                  and len(calls.read_text().splitlines()) == 8, said)
         finally:
             beside.rmdir()
         page_text = browser.execute_script("return document.body.innerText")
@@ -6057,9 +6077,11 @@ def confidential_sent(now: dt.datetime) -> None:
                 # « Envoyer » is before « Annuler »: Shift+Tab, then Enter.
                 ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
                 on = browser.execute_script("return document.activeElement.id")
+                browser.execute_script(TOAST_WATCH)
                 ActionChains(browser).send_keys(Keys.ENTER).perform()
-                wait_for(browser, lambda b: b.execute_script(said_now) and not b.execute_script(said_now).endswith("…"), 15)
-                said = browser.execute_script(said_now).replace("\xa0", " ")
+                wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
+                told = said_by_toast(browser, "Envoyé à « #équipe » à")
+                said = told[0][0] if len(told[0]) == 1 and told[1] == [] else repr(told)
                 got = made()
                 check(f"fr: send {round_}: confirmed, kitokey-send started once more, `confirmed_confidential: true` on its input, the address there alone",
                       on == "send-confirm" and len(got) == round_ and json.loads(got[-1]["input"]).get("confirmed_confidential") is True
@@ -6070,10 +6092,11 @@ def confidential_sent(now: dt.datetime) -> None:
             # Not confidential: sent as before — no question, no such field on the input.
             page(open_one)
             wait_for(browser, lambda b: b.execute_script(offered), 10)
+            browser.execute_script(TOAST_WATCH)
             press(browser, "send-open")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#send-panel button.send-to"), 5)
             browser.execute_script("document.querySelector('#send-panel button.send-to').click()")
-            wait_for(browser, lambda b: b.execute_script(said_now) and not b.execute_script(said_now).endswith("…"), 15)
+            wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
             got = made()
             check("fr: a meeting not confidential: no question, sent at once, no `confirmed_confidential` on its input (D119, criterion 2)",
                   browser.execute_script(asked) is None and len(got) == 3 and "confirmed_confidential" not in json.loads(got[-1]["input"]),
@@ -6267,12 +6290,16 @@ def destinations_kept(now: dt.datetime) -> None:
             said = wait_for(browser, lambda b: "https" in b.find_element(By.ID, "destination-said").text, 10)
             check("an address not https: is refused, said why, nothing kept (PDR-0007 §6)",
                   said and browser.execute_script(rows) == [], browser.find_element(By.ID, "destination-said").text)
+            browser.execute_script(TOAST_WATCH)
             add("slack", "#équipe", good)
             kept = wait_for(browser, lambda b: len(b.execute_script(rows)) == 1, 10)
             row = browser.execute_script(rows)[0] if kept else ""
             check("checked, the destination is listed: its name, its kind, its address as its host and the end of its path",
                   kept and "#équipe" in row and "Slack" in row and "hooks.example" in row and secret not in row and secret[-4:] in row, row)
             check("the address field is emptied once kept", browser.find_element(By.ID, "destination-address").get_attribute("value") == "")
+            wait_for(browser, lambda b: said_by_toast(b, "Destination #équipe ajoutée")[0], 5)
+            told = said_by_toast(browser, "Destination #équipe ajoutée")
+            check("kept: « Destination #équipe ajoutée. » said by the window's toast, never in place (D120)", len(told[0]) == 1 and told[1] == [], told)
             # For an eye (lina's): the card with one destination, at the two widths, in both looks.
             for width in (1100, 420):
                 browser.set_window_size(width, 800)
@@ -8125,6 +8152,26 @@ def meeting_exported(now: dt.datetime) -> None:
             finally:
                 (WORK / "export-refuse").unlink(missing_ok=True)
             shot_themed(browser, f"me-exported-{short}-{theme}", theme)
+
+
+def freed_said(now: dt.datetime) -> None:
+    """FD. D120, criterion 4: « Faire de la place » done is said by the window's toast, « C’est fait : tout est dans
+    la corbeille. », never in place; a meeting's audio freed, as P frees it."""
+    print("FD. « Faire de la place »: done, said by the window's toast, never in place (D120)")
+    roomy = WORK / "freed"
+    session(roomy / "old", now - dt.timedelta(days=60), 30, {"local.wav": 3_000_000, "minutes.md": 50})
+    with Window(roomy, "fr_FR.UTF-8") as browser:
+        browser.execute_script("location.hash = '#/free'")
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#free .freeable input"), 10)
+        if not browser.execute_script("return document.querySelector('#free .freeable input[value=old]')?.checked"):
+            browser.execute_script("document.querySelector('#free .freeable input[value=old]').click()")
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('free-do')?.disabled === false"), 5)
+        browser.execute_script(TOAST_WATCH)
+        press(browser, "free-do")
+        gone = wait_for(browser, lambda b: not (roomy / "old" / "local.wav").exists() and said_by_toast(b, "C’est fait")[0], 10)
+        told = said_by_toast(browser, "C’est fait")
+        check("freed: « C’est fait : tout est dans la corbeille. » said by the window's toast, never in place (D120)",
+              gone and len(told[0]) == 1 and told[1] == [], told)
 
 
 def meeting_trashed(now: dt.datetime) -> None:
@@ -10591,16 +10638,19 @@ def dates_mentioned(now: dt.datetime) -> None:
             browser.execute_script(
                 "const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
                 " asked === 'dates_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)}", str(ics))
+            browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
-            written = wait_for(browser, lambda b: ics.is_file() and b.execute_script("return document.getElementById('dates-saved').textContent") != "", 10)
+            done = {"fr": "Enregistré dans", "en": "Saved in"}[language[:2]]
+            written = wait_for(browser, lambda b: ics.is_file() and said_by_toast(b, done)[0], 10)
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
             check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row, said done",
                   written and args[1:5] == ["--format", "ics", "--lang", language[:2]]
                   and given.get("dates") == [{"id": "a1", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
                                               "passage": "Inès, tu envoies le devis jeudi ?\nOui, jeudi."}]
-                  and ics.name in browser.execute_script("return document.getElementById('dates-saved').textContent"),
-                  [written, args, given.get("dates"), browser.execute_script("return document.getElementById('dates-saved').textContent")])
+                  and len(said_by_toast(browser, done)[0]) == 1 and ics.name in said_by_toast(browser, done)[0][0],
+                  [written, args, given.get("dates"), said_by_toast(browser, done)])
+            check(f"{language}: the .ics saved said by the window's toast, never in place (D120)", said_by_toast(browser, done)[1] == [], said_by_toast(browser, done))
             press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
             # A meeting whose actions name no date: nothing offered.
@@ -16918,6 +16968,7 @@ def main() -> int:
     store_shots(now)
     actions_rows(now)
     dates_mentioned(now)
+    freed_said(now)
     keys_taught(now)
     confidential_locked(now)
     bar_stop_neutral(now)
