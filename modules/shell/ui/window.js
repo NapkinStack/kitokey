@@ -1083,10 +1083,10 @@ function placeToast() {
 function say(text) {
   clearTimeout(toastFor);
   // A modal dialog open (« Ajouter au calendrier »): said inside it, as the page under it is inert, its toast hidden
-  // and unheard (HTML's top layer); back in the page once none is open, or once its dialog is gone with it.
+  // and unheard (HTML's top layer); back in the page once none is open.
   const open = [...document.querySelectorAll("dialog[open]")].pop();
   if (open && toast.parentElement !== open) open.append(toast);
-  else if (!open && (toast.closest("dialog") || !toast.isConnected)) document.body.append(toast);
+  else if (!open && toast.closest("dialog")) document.body.append(toast);
   toast.replaceChildren(icon("check"), element("span", "", text));
   toast.classList.remove("high");
   toast.style.top = toast.style.bottom = "";
