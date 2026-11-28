@@ -136,9 +136,10 @@ test("at 390 px, the hero shows the crop of the minutes, legible: its image at l
         return { src: img.currentSrc, natural: img.naturalWidth, shown: Math.round(img.getBoundingClientRect().width) };
       });
       assert.match(got.src, /-minutes\.webp$/, `/${lang}/: ${got.src}`);
-      // Legible: the crop drawn at no less than half its pixels, so that its 13 px text stays at 6.5 CSS px or more on a 2× screen.
-      // Loaded: a missing file has naturalWidth 0, and passed this check for nothing (b15e325, 228/228 with no crop yet).
-      assert.ok(got.natural > 0 && got.shown * 2 >= got.natural, `/${lang}/: ${JSON.stringify(got)}`);
+      // Legible: the crop is the app's narrow page (419 CSS px) shot at 2×; drawn at 0.8 of its CSS width or more, its 15 px
+      // text stays at 12 CSS px or more (a crop of the 1920 px shot would draw it at ~7). Loaded: a missing file has
+      // naturalWidth 0, and passed the old check for nothing (b15e325, 228/228 with no crop yet).
+      assert.ok(got.natural > 0 && got.shown * 2.5 >= got.natural, `/${lang}/: ${JSON.stringify(got)}`);
       await page.close();
     }
   });
