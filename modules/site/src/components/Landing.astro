@@ -145,6 +145,19 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               </div>
             </div>
           </article>
+          {/* B3: the dates to a calendar (step 5), the minutes sent (step 6): the app's own panels, over its page. */}
+          <div class="w-dates" aria-hidden="true">
+            <div class="wd-h"><Fragment set:html={ico("calendar")} /><b>{wk.dates.title}</b></div>
+            {wk.dates.rows.map(([what, day]) => <div class="wd-row"><span class="tick"><Fragment set:html={ico("check")} /></span><span>{what}</span><span class="chip">{day}</span></div>)}
+            <div class="wd-acts"><span class="wbtn">{wk.dates.google}</span><span class="wbtn pick">{wk.dates.ics}</span></div>
+            <p class="wd-done"><Fragment set:html={ico("check")} />{wk.dates.saved}</p>
+          </div>
+          <div class="w-send" aria-hidden="true">
+            <b class="ws-h">{wk.send.to}</b><span class="ws-via">{wk.send.via}</span>
+            <div class="ws-ask"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div>
+            <div class="ws-acts"><span class="wbtn">{wk.send.cancel}</span><span class="wbtn go">{wk.send.confirm}</span></div>
+          </div>
+          <p class="w-toast" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
         </div>
       </div>
       <div class="flow">
@@ -155,6 +168,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               {i === 1 && <><span class="privpill on"><Fragment set:html={ico("lock")} />{t("scene")[4]}<span class="sw"></span></span><div class="pbanner"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div></>}
               {i === 2 && <div class="mini"><div class="mini-h">{wk.tabsPage[1]}</div>{wk.lines.slice(0, 2).map(([time, side, said]) => <div class="mini-l"><span class="t">{time}</span><span><b class={side ? "by-ot" : "by-me"}>{wk.lanes[side][0]}</b>{said}</span></div>)}</div>}
               {i === 3 && <div class="mini"><div class="mini-h">{wk.tabsPage[0]}</div><div class="mini-p">{wk.mini[0]}</div>{wk.mini[1].map(([who, what, day]) => <div class="mini-act"><b>{who}</b><span>{what}</span><span class="chip"><Fragment set:html={ico("calendar")} />{day}</span></div>)}</div>}
+              {i === 4 && <div class="mini"><div class="mini-h">{wk.dates.title}</div>{wk.dates.rows.map(([what, day]) => <div class="mini-act"><b class="tick"><Fragment set:html={ico("check")} /></b><span>{what}</span><span class="chip">{day}</span></div>)}<div class="mini-p">{wk.dates.saved}</div></div>}
+              {i === 5 && <div class="mini"><div class="mini-h">{wk.send.to}</div><div class="pbanner"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div><div class="mini-p">{wk.send.done}</div></div>}
             </div>
             <p class="n">{i + 1}</p>
             <h3>{i === 1 && <Fragment set:html={ico("lock")} />}{title}</h3>
