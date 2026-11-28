@@ -7949,7 +7949,10 @@ def channel_added_from_page(now: dt.datetime) -> None:
                 " set(d.querySelector('input[type=text]'), 'Équipe produit'); set(d.querySelector('input[type=url]'), arguments[0]);", good)
             browser.execute_script("const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === arguments[0]).click()", words["button"])
             kept = wait_for(browser, lambda b: b.execute_script(sheet) is None and "Équipe produit" in window.file.read_text(), 10)
-            said = browser.execute_script("return [...document.querySelectorAll('[role=status]')].map((e) => e.textContent.trim()).filter(Boolean)")
+            # Said once `refresh()` has answered, after the file is written: waited for, never read at once (nora on #1333).
+            statuses = "return [...document.querySelectorAll('[role=status]')].map((e) => e.textContent.trim()).filter(Boolean)"
+            wait_for(browser, lambda b: words["added"] in b.execute_script(statuses), 5)
+            said = browser.execute_script(statuses)
             check(f"{short}: a channel added in the sheet: kept in the settings, the sheet closed, said once (#1252)",
                   kept and said.count(words["added"]) == 1 and good not in " ".join(said), said)
             time.sleep(0.6)
