@@ -49,10 +49,10 @@ test("the app's page stands where its placeholder was: the Store's screenshot in
     const shots = [...html.matchAll(/<img class="shot"[^>]*>/g)].map(([tag]) => ({ tag, src: tag.match(/src="([^"]+)"/)?.[1], alt: tag.match(/alt="([^"]*)"/)?.[1] }));
     assert.equal(shots.length, 1, `/${lang}/`);
     const [shot] = shots;
-    assert.equal(shot.src, `/img/app/meeting-${lang}.webp`);
+    assert.equal(shot.src, `/img/app/meeting-${lang}-wide.webp`); // B7: 1320 CSS px of the app, its 2× in srcset
     assert.ok(existsSync(join(dist, shot.src)), `${shot.src} not built`);
     assert.match(shot.tag, /loading="lazy"/);
-    assert.match(shot.tag, /width="1920" height="1080"/);
+    assert.match(shot.tag, /width="1320" height="760"/);
     assert.ok(shot.alt && shot.alt.length > 20, `/${lang}/: alt « ${shot.alt} »`);
   }
 });

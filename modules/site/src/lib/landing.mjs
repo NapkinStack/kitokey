@@ -25,10 +25,10 @@ const raw = {
     en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
   },
-  // B5 (the decider, 2026-11-28): the app's capture in the hero, its caption.
+  // B7 (the audit, points 1 and 2): the app's capture at the head of the features, its caption.
   heroShot: {
-    fr: "La page d’une réunion dans Kitokey : son compte rendu, ses actions datées et sa transcription.",
-    en: "A meeting’s page in Kitokey: its minutes, its dated actions and its transcript.",
+    fr: "La page d’une réunion dans Kitokey : le compte rendu, ses actions datées et la transcription.",
+    en: "A meeting’s page in Kitokey: the minutes, their dated actions and the transcript.",
     keeps: "the app's own page, shot by a run of modules/shell's end-to-end tests on a meeting invented for it, the hero's « Atelier Lumen » (B6, 2026-11-28), as store_shots frames it (D103)",
   },
   // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.

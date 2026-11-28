@@ -32,12 +32,13 @@ for (const lang of ["fr", "en"]) {
     for (const [, os] of tabs) assert.match(get, new RegExp(`id="os-panel-${os}" role="tabpanel" aria-labelledby="os-tab-${os}"`));
   });
 
-  test(`/${lang}/: the app's capture is in the hero, under its call to action, framed and captioned`, async () => {
+  // B7 (the audit, points 1 and 2) moved it from the hero to the head of the features.
+  test(`/${lang}/: the app's capture heads the features, framed and captioned`, async () => {
     const page = await html(lang);
-    const hero = between(page, '<section class="hero"', "</section>");
-    const shot = hero.indexOf('<figure class="shot-f');
-    assert.ok(shot > hero.indexOf('class="cta"'), "after the call to action");
-    assert.match(hero.slice(shot), /<img class="shot"[^>]*>[\s\S]*?<figcaption>[^<]+<\/figcaption>/);
+    const features = between(page, `id="${lang === "fr" ? "fonctions" : "features"}"`, "</section>");
+    const shot = features.indexOf('<figure class="shot-f');
+    assert.ok(shot > 0 && shot < features.indexOf('class="feats'), "before the cards");
+    assert.match(features.slice(shot), /<img class="shot"[^>]*>[\s\S]*?<figcaption>[^<]+<\/figcaption>/);
     assert.equal((page.match(/class="shot"/g) ?? []).length, 1, "once on the page");
   });
 }
@@ -122,22 +123,22 @@ test("the history scene's arrow: a half-turn whose end runs level, its head two 
   assert.equal(ax - tx, ty - ay, "at 45°");
 });
 
-test("at 1440 px, the capture is a row of its own under the hero: the wrap's whole width, framed, below the fold's two columns", async () => {
+test("at 1440 px, the capture heads the features: the wrap's whole width, framed, under the section's heading", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
       const got = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
-        const pitch = box(document.querySelector(".hero .pitch")), scene = box(document.querySelector(".hero .scene"));
-        // B6: the frame is a window (.win), its title bar above the page; the figure holds it and its caption.
-        const frame = document.querySelector(".hero .shot-f"), f = box(frame), win = frame.querySelector(".win"), img = box(frame.querySelector(".shot"));
+        // B6: the frame is a window (.win), its title bar above the page; the figure holds it and its caption (B7: in the features).
+        const frame = document.querySelector(".mid .shot-f"), f = box(frame), win = frame.querySelector(".win"), img = box(frame.querySelector(".shot"));
+        const wrap = frame.closest(".wrap"), ws = getComputedStyle(wrap), wb = box(wrap), head = box(wrap.querySelector(".sh"));
         const style = getComputedStyle(win), w = box(win);
-        return { left: Math.round(f.left - pitch.left), right: Math.round(scene.right - f.right), under: Math.round(f.top - Math.max(pitch.bottom, scene.bottom)),
+        return { left: Math.round(f.left - wb.left - parseFloat(ws.paddingLeft)), right: Math.round(wb.right - parseFloat(ws.paddingRight) - f.right), under: Math.round(f.top - head.bottom),
           framed: style.borderTopStyle !== "none" && box(win.querySelector(".win-bar")).bottom <= img.top + 1, inside: img.left >= w.left && img.right <= w.right };
       });
-      assert.ok(Math.abs(got.left) <= 1 && Math.abs(got.right) <= 1, `/${lang}/: from the pitch's left to the scene's right: ${JSON.stringify(got)}`);
-      assert.ok(got.under >= 0, `/${lang}/: under both columns: ${JSON.stringify(got)}`);
+      assert.ok(Math.abs(got.left) <= 1 && Math.abs(got.right) <= 1, `/${lang}/: the wrap's whole width: ${JSON.stringify(got)}`);
+      assert.ok(got.under >= 0, `/${lang}/: under the heading: ${JSON.stringify(got)}`);
       assert.ok(got.framed && got.inside, `/${lang}/: the image inside a frame: ${JSON.stringify(got)}`);
       await page.close();
     }

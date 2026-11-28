@@ -51,9 +51,9 @@ for (const lang of ["fr", "en"]) {
     assert.ok(get.indexOf('<p class="os-note"') > 0 && !card.includes("os-note"), "Fedora's note inside the card");
   });
 
-  test(`/${lang}/: the hero's capture is its own meeting, in a window with its title bar, a crop of the minutes for a phone`, async () => {
-    const hero = between(await html(lang), '<section class="hero"', "</section>");
-    const shot = hero.slice(hero.indexOf('<figure class="shot-f'));
+  test(`/${lang}/: the capture is the hero's own meeting, in a window with its title bar, a crop of the minutes for a phone`, async () => {
+    const page = await html(lang);
+    const shot = page.slice(page.indexOf('<figure class="shot-f'));
     assert.match(shot, /<div class="win-bar" aria-hidden="true">/);
     assert.match(shot, new RegExp(`<source media="\\(max-width: 640px\\)" srcset="/img/app/meeting-${lang}-minutes\\.webp"`));
     assert.match(shot, /<img class="shot"[^>]*alt="[^"]*Atelier Lumen/);
@@ -126,13 +126,16 @@ test("the install is a light card of the content's width, edged, its commands on
   });
 });
 
-test("at 390 px, the hero shows the crop of the minutes, legible: its image at least as wide as the screen's content", async () => {
+test("at 390 px, the capture shows the crop of the minutes, legible: its image at least as wide as the screen's content", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      // B7: lazy, under the walkthrough: brought into view, then read once loaded.
+      await page.locator(".shot-f .shot").scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => document.querySelector(".shot-f .shot").complete);
       const got = await page.evaluate(() => {
-        const img = document.querySelector(".hero .shot");
+        const img = document.querySelector(".shot-f .shot");
         return { src: img.currentSrc, natural: img.naturalWidth, shown: Math.round(img.getBoundingClientRect().width) };
       });
       assert.match(got.src, /-minutes\.webp$/, `/${lang}/: ${got.src}`);

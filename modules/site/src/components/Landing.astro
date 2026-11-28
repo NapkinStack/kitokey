@@ -33,6 +33,8 @@ const [faqKicker, faqH, faq] = t("faq");
 const [finalH, finalP] = t("final");
 const notes = t("channelNotes");
 const [mailLabel, mailSaid, mailWhat, mailGo] = say("notify", lang);
+// B7: the capture's three marks, each on the card that says it (the audit, points 1 and 2).
+const pinOf = { calendar: 1, headphones: 2, share: 3 };
 // Each system's own mark, unaltered, decorative beside its name (BRANDS.md); a link cannot sit in a tab, so Fedora's
 // and Debian's projects are linked in their panel.
 // The three distributions' marks, at the install tabs' height (18 px): Fedora's « f » alone, its wordmark a speck at this size;
@@ -100,12 +102,6 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     </div>
     {/* B7 (the audit, bonus 2): what a buyer can check, in words, no third party's logo. */}
     <div class="wrap proofs-w"><p class="proofs">{t("proofs").map((said) => <span>{said}</span>)}</p></div>
-    {/* The app itself, under the promise and its call to action, framed and said (B5: Linear's, Raycast's and Granola's heroes). */}
-    <div class="wrap shot-w">
-      {/* B6: the hero's own meeting, « Atelier Lumen », as the app draws it, in a window with its title bar (the decider:
-          it came from nowhere); on a phone, the crop of its minutes, legible. */}
-      <figure class="shot-f"><div class="win"><div class="win-bar" aria-hidden="true"><span class="win-t">Kitokey</span><span class="win-b"><i></i><i></i><i></i></span></div><picture><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-minutes.webp`} width="838" height="910" /><img class="shot" src={`/img/app/meeting-${lang}.webp`} alt={sv.shot} width="1920" height="1080" loading="lazy" decoding="async" /></picture></div><figcaption>{t("heroShot")}</figcaption></figure>
-    </div>
   </section>
 
   <section class="walk-band" id={howId} aria-labelledby={`${howId}-h`}>
@@ -195,7 +191,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
   <section class="mid" id={readyId} aria-labelledby={`${readyId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{rd.kicker}</p><h2 id={`${readyId}-h`}>{rd.h}</h2><p>{rd.lead}</p></div>
-      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft"><Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
+      {/* B7 (the audit, points 1 and 2): the app's own page, out of the hero, at the head of the features, legible (1320 CSS px
+          of the app, drawn at 1100 px or more), three marks on it, each on the card that says it, as Linear's and Fathom's
+          feature pages mark theirs; on a phone, the crop of its minutes, no mark. */}
+      <figure class="shot-f rise"><div class="win"><div class="win-bar" aria-hidden="true"><span class="win-t">Kitokey</span><span class="win-b"><i></i><i></i><i></i></span></div><div class="shot-in"><picture><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-minutes.webp`} width="838" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-wide.webp`} alt={sv.shot} width="1320" height="760" loading="lazy" decoding="async" /></picture><span class="pins" aria-hidden="true">{[1, 2, 3].map((n) => <span class="pin" data-pin={n}>{n}</span>)}</span></div></div><figcaption>{t("heroShot")}</figcaption></figure>
+      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft">{pinOf[icon] && <span class="pin" data-pin={pinOf[icon]} aria-hidden="true">{pinOf[icon]}</span>}<Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
     </div>
   </section>
 

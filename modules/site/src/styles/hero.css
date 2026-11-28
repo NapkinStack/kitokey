@@ -170,22 +170,28 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
 .cta-note .mark { width: auto; height: .85em; height: 1.2cap; }
 .cta-note .mark.on-dark, html[data-site="dark"] .cta-note .mark.on-light { display: none; }
 html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
-/* B5: the app itself on a row of its own under the promise, the wrap's whole width, as Linear's and Granola's heroes
-   show theirs: one window in a frame, its caption under it. The Store's own screenshot (D103's store_shots), light in
-   both themes, lifted on the dark ground. */
-.hero .wrap.shot-w { display: block; margin-top: 64px; }
-/* B6: a window, as the app's is on the desktop: its title bar (its name, three controls drawn, no glyph), the page
-   under it; the caption under the window (the decider: the capture came from nowhere). */
-.hero .shot-f { margin: 0; }
-.hero .win { border-radius: 14px; overflow: hidden; border: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--e3); }
-html[data-site="dark"] .hero .win { border-color: var(--border-control); }
-.hero .win-bar { position: relative; display: flex; align-items: center; justify-content: center; height: 36px; background: var(--bg-sunken); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13px; font-weight: 600; }
-.hero .win-b { position: absolute; right: 14px; display: flex; gap: 8px; }
-.hero .win-b i { width: 12px; height: 12px; border-radius: 50%; background: var(--border-subtle); }
-html[data-site="dark"] .hero .win-b i { background: var(--border-control); }
-.hero .shot { display: block; width: 100%; height: auto; }
-.hero .shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
-@media (max-width: 640px) { .hero .wrap.shot-w { margin-top: 40px; } .hero .win-bar { height: 28px; font-size: 12px; } }
+/* B7 (the audit, points 1 and 2): the app itself at the head of the features, a window (its title bar: its name, three
+   controls drawn, no glyph), 1320 CSS px of the app drawn at 1100 px or more, its caption under it. Light in both themes,
+   lifted on the dark ground. Three marks on it, each on the card that says it (Linear's and Fathom's feature pages). */
+.shot-f { margin: 0 0 32px; }
+.win { border-radius: 14px; overflow: hidden; border: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--e3); }
+html[data-site="dark"] .win { border-color: var(--border-control); }
+.win-bar { position: relative; display: flex; align-items: center; justify-content: center; height: 36px; background: var(--bg-sunken); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.win-b { position: absolute; right: 14px; display: flex; gap: 8px; }
+.win-b i { width: 12px; height: 12px; border-radius: 50%; background: var(--border-subtle); }
+html[data-site="dark"] .win-b i { background: var(--border-control); }
+.shot-in { position: relative; }
+.shot { display: block; width: 100%; height: auto; }
+.shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
+/* A mark: 24 px, the accent, its figure white, a 2 px ring of the surface; on the image at its point (--x, --y, in % of
+   the shot), and in its card's corner. */
+.pin { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 13px/1 system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; box-shadow: 0 0 0 2px var(--bg-surface); }
+.pins .pin { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); }
+.pins [data-pin="1"] { --x: 83.4%; --y: 4.4%; }
+.pins [data-pin="2"] { --x: 62%; --y: 64%; }
+.pins [data-pin="3"] { --x: 74.2%; --y: 4.4%; }
+.mid .ft > .pin { position: absolute; top: 14px; right: 14px; z-index: 1; }
+@media (max-width: 640px) { .pins { display: none; } .win-bar { height: 28px; font-size: 12px; } .shot-f { margin-bottom: 24px; } }
 /* B7 (the audit, bonus 2): what a buyer can check, one line of words under the hero, no logo. */
 .hero .wrap.proofs-w { display: block; margin-top: 48px; }
 .proofs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; margin: 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
