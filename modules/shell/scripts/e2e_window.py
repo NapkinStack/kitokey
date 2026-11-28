@@ -462,8 +462,11 @@ def real_keys(*keysyms: str) -> bool:
 TOAST_WATCH = """
 window.toasted = [];
 window.toastWatch?.disconnect();
+// A toast still shown from before is not one said since: its words' node set aside until said anew.
+window.toastBefore = document.getElementById('toast')?.hidden === false ? document.getElementById('toast').lastChild : null;
 window.toastWatch = new MutationObserver(() => {
   const t = document.getElementById('toast');
+  if (window.toastBefore && t?.lastChild === window.toastBefore) return;
   const said = t && t.getClientRects().length && getComputedStyle(t).visibility !== 'hidden' ? t.textContent.trim() : '';
   const last = window.toasted[window.toasted.length - 1];
   if (said && (!last || last.gone !== undefined || last.said !== said)) window.toasted.push({ said, shown: performance.now() });
@@ -1556,32 +1559,37 @@ def service_named(now: dt.datetime) -> None:
         testing = "const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"
         check("drawn anew after it answered: the answer stays", browser.execute_script(said).startswith(hears), browser.execute_script(said))
         check("drawn anew after it answered: Tester can be asked again", not browser.execute_script(testing))
-        # Enregistrer while Tester asks: the sentence said, then the answer; the button given back.
+        # Enregistrer while Tester asks: saved said by the window's toast, never in place (D120), then the answer; the
+        # button given back.
         browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
+        browser.execute_script(TOAST_WATCH)
         browser.execute_script("document.getElementById('transcription-own-save').click()")
-        saved_said = wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        check("Enregistrer while Tester asks: said, Tester still disabled", saved_said and browser.execute_script(testing), browser.execute_script(said))
+        saved_said = wait_for(browser, lambda b: any("hears.example" in t for t in said_by_toast(b, "Enregistré :")[0]), 5)
+        check("Enregistrer while Tester asks: said by the toast, nothing in place, Tester still disabled",
+              saved_said and browser.execute_script(said) == "" and browser.execute_script(testing), [said_by_toast(browser, "Enregistré :"), browser.execute_script(said)])
         browser.execute_script("window.answer()")
         check("then Tester's answer is said, and it can be asked again", wait_for(browser, lambda b: b.execute_script(said).startswith(hears) and not b.execute_script(testing), 10), browser.execute_script(said))
         browser.execute_script("window.restore()")
-        # Enregistrer's own sentence: it outlives a redraw too.
+        # Enregistrer's own sentence: said by the toast, never in place — nor when drawn anew (D120).
+        browser.execute_script(TOAST_WATCH)
         browser.execute_script("document.getElementById('transcription-own-save').click()")
-        wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        kept_said = browser.execute_script(said)
+        kept_said = wait_for(browser, lambda b: any("hears.example" in t for t in said_by_toast(b, "Enregistré :")[0]), 5)
         browser.execute_script("window.__old = document.getElementById('transcription-said'); refresh()")
         wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("Enregistrer's sentence: it stays when drawn anew", browser.execute_script(said) == kept_said, browser.execute_script(said))
+        check("Enregistrer's sentence: said by the toast, nothing in place when drawn anew",
+              kept_said and browser.execute_script(said) == "" and said_by_toast(browser, "Enregistré")[1] == [], browser.execute_script(said))
         # Another address saved while Tester asks about the first: its answer is not said of the second.
         address_to = "const a = document.getElementById('transcription-provider'); a.value = arguments[0]; a.dispatchEvent(new Event('input')); document.getElementById('transcription-own-agreed').click(); document.getElementById('transcription-own-save').click()"
         browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
+        browser.execute_script(TOAST_WATCH)
         browser.execute_script(address_to, "https://other.example/v1")
-        moved = wait_for(browser, lambda b: "other.example" in b.execute_script(said) and 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
+        moved = wait_for(browser, lambda b: any("other.example" in t for t in said_by_toast(b, "Enregistré :")[0]) and 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
         browser.execute_script("window.answer()")
         back = wait_for(browser, lambda b: not b.execute_script(testing), 10)
         check("another service saved while Tester asks: the answer is not said, the button given back",
-              moved and back and "other.example" in browser.execute_script(said) and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
+              moved and back and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
         browser.execute_script("window.restore()")
         browser.execute_script(address_to, "https://hears.example/v1")
         wait_for(browser, lambda b: 'transcription_agreed = "hears.example"' in window.file.read_text(), 5)
@@ -5895,7 +5903,7 @@ def summary_sent(now: dt.datetime) -> None:
                 press(browser, "send-confirm")
             if confirm:
                 # Its outcome, not « Envoi vers … », which is said while kitokey-send runs: by the toast, or in place.
-                wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
+                wait_for(browser, lambda b: said_by_toast(b, f"Envoyé à « {name} » à")[0] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
             return shown
 
         first = send("#équipe")
@@ -6079,7 +6087,7 @@ def confidential_sent(now: dt.datetime) -> None:
                 on = browser.execute_script("return document.activeElement.id")
                 browser.execute_script(TOAST_WATCH)
                 ActionChains(browser).send_keys(Keys.ENTER).perform()
-                wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
+                wait_for(browser, lambda b: said_by_toast(b, "Envoyé à « #équipe » à")[0] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
                 told = said_by_toast(browser, "Envoyé à « #équipe » à")
                 said = told[0][0] if len(told[0]) == 1 and told[1] == [] else repr(told)
                 got = made()
@@ -6096,7 +6104,7 @@ def confidential_sent(now: dt.datetime) -> None:
             press(browser, "send-open")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#send-panel button.send-to"), 5)
             browser.execute_script("document.querySelector('#send-panel button.send-to').click()")
-            wait_for(browser, lambda b: toast_said(b)[:1] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
+            wait_for(browser, lambda b: said_by_toast(b, "Envoyé à « #équipe » à")[0] or (b.execute_script(said_now) and not b.execute_script(said_now).endswith("…")), 15)
             got = made()
             check("fr: a meeting not confidential: no question, sent at once, no `confirmed_confidential` on its input (D119, criterion 2)",
                   browser.execute_script(asked) is None and len(got) == 3 and "confirmed_confidential" not in json.loads(got[-1]["input"]),
@@ -8083,7 +8091,7 @@ def meeting_exported(now: dt.datetime) -> None:
                     press(browser, "share-open")
                     wait_for(browser, lambda b: b.execute_script(menu), 3)
                     press(browser, opener)
-                    written = wait_for(browser, lambda b: to.is_file() and (toast_said(b)[:1] or (b.execute_script(said) or "") != ""), 10)
+                    written = wait_for(browser, lambda b: to.is_file() and (words["done"].format(to.name) in [t for t, _ in toast_said(b)] or (b.execute_script(said) or "") != ""), 10)
                     args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
                     given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
                     first = to.read_bytes()[:len(head)] if to.is_file() else b""
@@ -8094,7 +8102,7 @@ def meeting_exported(now: dt.datetime) -> None:
                     # A success is said by the toast, never in place (D120, criterion 4): the toast its one voice.
                     done = words["done"].format(to.name)
                     check(f"{short}, {folder.name}, {kind}: said once, by the toast: « {done} », never in place (D120)",
-                          [t for t, _ in toast_said(browser)] == [done] and said_in_place(browser, done) == [] and browser.execute_script(said) == ""
+                          [t for t, _ in toast_said(browser)].count(done) == 1 and said_in_place(browser, done) == [] and browser.execute_script(said) == ""
                           and browser.execute_script("return [...document.querySelectorAll('[role=status], [aria-live]')].filter((e) => e.textContent.includes(arguments[0])).length", to.name) == 1,
                           [toast_said(browser), said_in_place(browser, done), browser.execute_script(said)])
                     if kind == "pdf" and not confidential:
@@ -10659,6 +10667,13 @@ def dates_mentioned(now: dt.datetime) -> None:
                   browser.execute_script(on_top) == [True, True], browser.execute_script(on_top))
             press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
+            # The dialog gone with the toast it held: the next success is still said by a toast in the page.
+            copied = {"fr": "Copié", "en": "Copied"}[language[:2]]
+            browser.execute_script(TOAST_WATCH)
+            browser.execute_script("document.getElementById('copy-minutes').click()")
+            again = wait_for(browser, lambda b: said_by_toast(b, copied)[0] and toast_now(b)[2], 5)
+            check(f"{language}: the dialog closed, the next success still said by the window's toast, in sight (D120)",
+                  again and toast_now(browser)[3], [said_by_toast(browser, copied), toast_now(browser)])
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .minutes table.actions"), 10)
