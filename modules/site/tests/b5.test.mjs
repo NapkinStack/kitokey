@@ -141,23 +141,54 @@ test("at 1440 px, the capture is a row of its own under the hero: the wrap's who
   });
 });
 
-test("the install's « Copy » sits on the commands' first line, no empty band above them", async () => {
+// The independent audit at 5bab75a (2026-11-28): at 390 and 360 px « Copy » covered the first command, the pre's
+// right padding met only at the end of its scroll. On a wide screen « Copy » on the first line, beside the commands;
+// on a phone, on a line of its own above them (GitHub's and Stripe's docs do both). Never over a command's text.
+test("the install's « Copy »: on the commands' first line on a wide screen, above them on a phone, never over their text", async () => {
   await look(async (browser, origin) => {
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 390, 360]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.goto(`${origin}/en/#still`, { waitUntil: "networkidle" });
-      const got = await page.evaluate((width) => {
+      const got = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
         const code = box(document.querySelector(".get .code")), copy = box(document.querySelector(".get .copy"));
         const pre = document.querySelector(".os-panel:not([hidden]) .os-code"), line = parseFloat(getComputedStyle(pre).lineHeight), p = box(pre);
+        const range = document.createRange();
+        range.selectNodeContents(pre.querySelector("code"));
+        const over = [...range.getClientRects()].some((r) => r.width && !(r.right <= copy.left || copy.right <= r.left || r.bottom <= copy.top || copy.bottom <= r.top));
         return { gap: Math.round(p.top - code.top), pad: parseFloat(getComputedStyle(document.querySelector(".get .code")).paddingTop),
-          mid: Math.round(copy.top + copy.height / 2 - (p.top + line / 2)), overlap: copy.left < p.left + pre.querySelector("code").offsetWidth && width > 640 };
-      }, width);
-      assert.ok(got.gap <= got.pad + 1, `${width} px: the commands start at the block's padding: ${JSON.stringify(got)}`);
-      assert.ok(Math.abs(got.mid) <= 2, `${width} px: « Copy » centred on the first line: ${JSON.stringify(got)}`);
-      assert.equal(got.overlap, false, `${width} px: « Copy » clear of the commands: ${JSON.stringify(got)}`);
+          mid: Math.round(copy.top + copy.height / 2 - (p.top + line / 2)), above: copy.bottom <= p.top + 1, over };
+      });
+      assert.equal(got.over, false, `${width} px: « Copy » over the commands' text: ${JSON.stringify(got)}`);
+      if (width > 640) {
+        assert.ok(got.gap <= got.pad + 1, `${width} px: the commands start at the block's padding: ${JSON.stringify(got)}`);
+        assert.ok(Math.abs(got.mid) <= 2, `${width} px: « Copy » centred on the first line: ${JSON.stringify(got)}`);
+      } else assert.ok(got.above, `${width} px: « Copy » above the commands: ${JSON.stringify(got)}`);
       await page.close();
     }
+  });
+});
+
+test("at 390 and 360 px, the install's three systems' tabs stand on one line", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) for (const width of [390, 360]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      const tops = await page.evaluate(() => [...document.querySelectorAll(".os-tab")].map((t) => Math.round(t.getBoundingClientRect().top)));
+      assert.equal(new Set(tops).size, 1, `/${lang}/ at ${width} px: ${tops}`);
+      await page.close();
+    }
+  });
+});
+
+// The audit at 5bab75a: step 6's dialog closes as the toast says it sent, as the app's does.
+test("step 6: the send dialog closed once the toast says it sent", async () => {
+  await look(async (browser, origin) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${origin}/fr/#walk-6`, { waitUntil: "networkidle" });
+    const got = await page.evaluate(() => [".w-send", ".w-toast"].map((q) => getComputedStyle(document.querySelector(q)).opacity));
+    assert.deepEqual(got, ["0", "1"]);
+    await page.close();
   });
 });
 

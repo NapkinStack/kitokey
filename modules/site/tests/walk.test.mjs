@@ -223,6 +223,8 @@ test("steps 5 and 6 have their layers shown in the CSS, the panels over the page
   assert.match(css, /\[data-step="6"\] \.w-send/);
   assert.match(css, /\[data-step="5"\] \.w-page, \[data-step="6"\] \.w-page/);
   assert.match(css, /\.flow \{ display: none; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+  // The audit at 5bab75a: the send dialog closes as the toast (2.6 s) says it sent.
+  assert.match(css, /\[data-step="6"\] \.w-send \{ animation: walk-close [\d.]+s ease-in-out 2\.4s forwards; \}/);
 });
 
 // The coordinator's Chromium run at b3c22ac: walk.css's own « rise » took the place of the hero's (one @keyframes name

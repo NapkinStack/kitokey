@@ -105,7 +105,15 @@ html[data-site="dark"] .code { outline: 1px solid var(--border-control); }
 .os-note { color: #B7BFCE; font-size: .9rem; margin: .9rem 0 0; }
 .os-note a { color: #8AB0FF; }
 .os-note code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; color: #E6EAF2; }
-@media (max-width: 420px) { .code pre { font-size: .8rem; padding-right: 6rem; } .code-bar { top: calc(1.4rem + .8rem * .9 - 22px); } }
+@media (max-width: 420px) { .code pre { font-size: .8rem; } }
+/* On a phone « Copy » on a line of its own above the commands (the audit at 5bab75a: at 390 and 360 px it covered the
+   first one, the pre's right padding met only at the end of its scroll); the systems' tabs tighter, on one line. */
+@media (max-width: 640px) {
+  .code-bar { position: static; display: flex; justify-content: flex-end; margin-bottom: .6rem; }
+  .code pre { padding-right: 0; }
+  .get .os-tabs { gap: 0; }
+  .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; }
+}
 
 @keyframes glide { from { transform: translateY(22px); } }
 
