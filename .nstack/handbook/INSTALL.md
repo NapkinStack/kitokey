@@ -205,8 +205,9 @@ author, when it is opened:
 
 Issues → Labels:
 
-- [ ] Labels `cross-module`, `over-budget`, `out-of-cycle`, `request`, `bug`, `architecture`, `debt` and `acceptance` — the first three make the exceptions
-  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); the other five are
+- [ ] Labels `cross-module`, `over-budget`, `out-of-cycle`, `verified`, `request`, `bug`, `architecture`, `debt` and `acceptance` — the first three make the exceptions
+  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); `verified` is the verifier's gesture after signing
+  the sheet in a comment (`.nstack/playbooks/verification.md`); the other five are
   the ones the issue templates put on an issue, which GitHub drops without a word when the
   label does not exist
 
@@ -239,7 +240,9 @@ writes it for an agent made before.
 **Your agent tool's configuration is still yours.** The tool you start — Claude Code, another —
 reads its own configuration from your home (`~/.claude` for Claude Code): your sandbox, your
 hooks, your permissions apply to the agent too. For Claude Code, `nstack agent run <name> -- claude`
-adds `--settings` with a file of the agent's own: when your sandbox is on, it lets the agent reach
+adds `--settings` with a file of the agent's own, `<agents home>/<name>/claude-settings.json`. At each run nstack
+lays again the keys it owns there — `sandbox.network`, `sandbox.filesystem.allowWrite` and its `env` keys — and
+keeps every other: set the agent's `model` or `effortLevel` in that file. When your sandbox is on, it lets the agent reach
 the forge — on github.com, the host of a run's logs too — and write its `gh` folder, and sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for git behind the
 sandbox's proxy — nothing more; it never turns the sandbox off, and settings your organisation
 manages still win over it. So that the agent builds and tests there, it also opens a cache of the
