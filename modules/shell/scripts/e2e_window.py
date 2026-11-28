@@ -16217,6 +16217,12 @@ def main() -> int:
             browser.execute_script("window.__diagnostic = null; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
                                    " value: {writeText: async (t) => { window.__diagnostic = t; }}})")
             browser.execute_script(TOAST_WATCH)
+            # In « Plus », the meeting page's menu since D121 (#1301): clicked once the menu has opened, as CY does.
+            press(browser, "more-open")
+            wait_for(browser, lambda b: b.find_element(By.ID, "more-menu").is_displayed(), 3)
+            wait_for(browser, lambda b: b.execute_script(
+                "const e = document.getElementById('copy-diagnostic'); if (!e || !e.getClientRects().length) return false;"
+                " const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('#copy-diagnostic') === e"), 5)
             press(browser, "copy-diagnostic")
             told = wait_for(browser, lambda b: toast_now(b) == ["status", "Diagnostic copié", True, True], 5)
             check("« Copier le diagnostic »: its lines on the clipboard, « Diagnostic copié » said by the window's toast, nothing in place (D120)",
