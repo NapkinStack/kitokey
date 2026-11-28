@@ -160,3 +160,27 @@ test("the install's « Copy » sits on the commands' first line, no empty band a
     }
   });
 });
+
+// B3 at b3c22ac, the coordinator's captures: six tabs 537 px tall beside a 480 px scene; steps 5 and 6 left the scene's
+// left column empty, and step 6's toast cut a line of the minutes. The tabs within the scene; the panels and the toast
+// in the left column, beside the page and clear of it.
+test("at 1440 px, steps 5 and 6: the six tabs within the scene, the panel and the toast in its left column, clear of the page", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (const n of [5, 6]) {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.goto(`${origin}/${lang}/#walk-${n}`, { waitUntil: "networkidle" });
+        const got = await page.evaluate((n) => {
+          const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+          const stage = box("#wstage"), tabs = box(".wsteps"), sheet = box(".w-page");
+          const layers = (n === 5 ? [".w-dates"] : [".w-send", ".w-toast"]).map(box);
+          const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+          return { tabs: Math.round(tabs.b - stage.b), clear: layers.every((a) => apart(a, sheet)), inside: layers.every((a) => a.l >= stage.l && a.b <= stage.b) };
+        }, n);
+        assert.ok(got.tabs <= 0, `/${lang}/#walk-${n}: the tabs end ${got.tabs} px below the scene`);
+        assert.ok(got.clear && got.inside, `/${lang}/#walk-${n}: ${JSON.stringify(got)}`);
+        await page.close();
+      }
+    }
+  });
+});

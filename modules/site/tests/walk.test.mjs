@@ -224,3 +224,17 @@ test("steps 5 and 6 have their layers shown in the CSS, the panels over the page
   assert.match(css, /\[data-step="5"\] \.w-page, \[data-step="6"\] \.w-page/);
   assert.match(css, /\.flow \{ display: none; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
 });
+
+// The coordinator's Chromium run at b3c22ac: walk.css's own « rise » took the place of the hero's (one @keyframes name
+// for the whole page, the last one wins), and the hero's card faded in under axe. No stylesheet names a keyframes
+// another one names.
+test("no two stylesheets name the same @keyframes: the last one would replace the other's on every page", async () => {
+  const dir = new URL("../src/styles/", import.meta.url);
+  const { readdir } = await import("node:fs/promises");
+  const seen = {};
+  for (const file of await readdir(dir)) {
+    if (!file.endsWith(".css")) continue;
+    for (const [, name] of (await readFile(new URL(file, dir), "utf8")).matchAll(/@keyframes ([\w-]+)/g)) (seen[name] ??= new Set()).add(file);
+  }
+  assert.deepEqual(Object.entries(seen).filter(([, files]) => files.size > 1).map(([name, files]) => `${name}: ${[...files].join(", ")}`), []);
+});

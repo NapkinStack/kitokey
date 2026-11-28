@@ -20,7 +20,7 @@
 /* The tabs, each a step. */
 .walk { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
 .wsteps { display: flex; flex-direction: column; gap: 6px; }
-.wtab { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 2px 12px; text-align: left; width: 100%; padding: 16px 16px 18px; border: 0; border-radius: var(--r-lg); background: transparent; color: var(--text-secondary); font: inherit; cursor: pointer; transition: background var(--d-base); }
+.wtab { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 2px 12px; text-align: left; width: 100%; padding: 14px 16px 16px; border: 0; border-radius: var(--r-lg); background: transparent; color: var(--text-secondary); font: inherit; cursor: pointer; transition: background var(--d-base); }
 .wtab:hover { background: var(--bg-hover); }
 .wtab .wn { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--bg-sunken); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 .wtab b { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: -.01em; color: var(--text-primary); line-height: 28px; }
@@ -40,7 +40,7 @@
 @keyframes pg { to { width: 100%; } }
 
 /* The stage and its layers. */
-.wstage { position: relative; height: 480px; border-radius: var(--r-xl); background: var(--bg-sunken); outline: 1px solid var(--border-subtle); overflow: hidden; }
+.wstage { position: relative; height: 544px; border-radius: var(--r-xl); background: var(--bg-sunken); outline: 1px solid var(--border-subtle); overflow: hidden; }
 .wstage > :not(.sr-only) { position: absolute; }
 .w-bar { left: 32px; top: 34px; }
 .w-cloud { left: 32px; top: 34px; width: 268px; display: grid; gap: 2px; padding: 12px 14px; background: var(--bg-surface); border-radius: var(--r-md); outline: 1px solid var(--border-subtle); font-size: 13px; }
@@ -155,9 +155,9 @@
 [data-step="5"] .w-tr, [data-step="6"] .w-tr, [data-step="5"] .w-prog, [data-step="6"] .w-prog { display: none; }
 [data-step="5"] .w-min, [data-step="6"] .w-min { opacity: 1; }
 
-/* B3, the app's own panels over its page: « Dates mentionnées » (step 5), its .ics chosen then said saved; « Envoyer à »
+/* B3, the app's own panels in the scene's left column, beside its page (the coordinator's captures at b3c22ac): « Dates mentionnées » (step 5), its .ics chosen then said saved; « Envoyer à »
    (step 6), a confidential meeting's question, « Envoyer » pressed, then the toast that says it sent. */
-.w-dates, .w-send { left: 372px; right: 56px; top: 132px; background: var(--bg-raised); border-radius: var(--r-lg); box-shadow: var(--e3); outline: 1px solid var(--border-subtle); padding: 16px 18px; font-size: 13px; color: var(--text-primary); }
+.w-dates, .w-send { left: 32px; width: 284px; top: 118px; background: var(--bg-raised); border-radius: var(--r-lg); box-shadow: var(--e3); outline: 1px solid var(--border-subtle); padding: 16px 18px; font-size: 13px; color: var(--text-primary); }
 .wd-h { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } .wd-h b, .ws-h { font-size: 14px; }
 .wd-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border-subtle); }
 .walk-band .tick { width: 16px; height: 16px; border-radius: 4px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
@@ -170,13 +170,13 @@
 .ws-h { display: block; } .ws-via { font-size: 12px; color: var(--text-tertiary); }
 .ws-ask { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; background: var(--private-bg); border-radius: var(--r-md); padding: 9px 12px; font-size: 12.5px; line-height: 17px; }
 .ws-ask .ico { color: var(--private); width: 14px; height: 14px; margin-top: 1px; }
-.w-toast { left: 372px; right: 56px; bottom: 24px; margin: 0; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: var(--r-md); background: var(--text-primary); color: var(--bg-surface); font-size: 13px; box-shadow: var(--e2); }
-[data-step="5"] .wbtn.pick { animation: pick .5s 1.6s both; }
-@keyframes pick { 40% { transform: scale(.96); } to { background: var(--bg-tint); border-color: var(--accent); color: var(--accent); } }
-[data-step="5"] .wd-done { animation: rise .45s var(--ease-out) 2.2s both; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-[data-step="6"] .wbtn.go { animation: go .4s 2s both; }
-@keyframes go { 50% { transform: scale(.95); } to { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); } }
+.w-toast { left: 32px; width: 284px; bottom: 24px; margin: 0; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: var(--r-md); background: var(--text-primary); color: var(--bg-surface); font-size: 13px; box-shadow: var(--e2); }
+[data-step="5"] .wbtn.pick { animation: walk-pick .5s 1.6s both; }
+@keyframes walk-pick { 40% { transform: scale(.96); } to { background: var(--bg-tint); border-color: var(--accent); color: var(--accent); } }
+[data-step="5"] .wd-done { animation: walk-rise .45s var(--ease-out) 2.2s both; }
+@keyframes walk-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+[data-step="6"] .wbtn.go { animation: walk-go .4s 2s both; }
+@keyframes walk-go { 50% { transform: scale(.95); } to { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
 /* A step shown at its end (#walk-1 to #walk-6 in the address, for a capture): every sequence finished, nothing moving. */
 .walk.frozen *, .walk.frozen *::before, .walk.frozen *::after { animation-delay: -60s !important; animation-iteration-count: 1 !important; transition-delay: 0s !important; transition-duration: 0s !important; }
