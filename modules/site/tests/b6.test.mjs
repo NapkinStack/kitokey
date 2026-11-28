@@ -142,3 +142,32 @@ test("at 390 px, the hero shows the crop of the minutes, legible: its image at l
     }
   });
 });
+
+// 9c's reading of 443a83c (2026-11-28): Fedora's note 8 to 12 px under the card (`.end p` took its margin), the install
+// as far from the questions as « What a computer needs » is from the install (no 104 + 104 px), Debian's plate round.
+test("Fedora's note 8 to 12 px under the install's card; the install as far from the questions as the needs from the install", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      const got = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const card = box(document.querySelector(".get .code"));
+        const note = [...document.querySelectorAll(".get .os-note")].find((e) => e.offsetParent);
+        const gap = (a, b) => Math.round(box(b.querySelector(".sh")).top - box([...a.querySelector(".wrap").children].filter((e) => e.offsetParent).at(-1)).bottom);
+        const get = document.querySelector(".wrap.get").closest("section");
+        return { note: Math.round(box(note).top - card.bottom), needs: gap(get.previousElementSibling, get), faq: gap(get, get.nextElementSibling) };
+      });
+      assert.ok(got.note >= 8 && got.note <= 12, `/${lang}/: ${JSON.stringify(got)}`);
+      assert.ok(Math.abs(got.faq - got.needs) <= 8, `/${lang}/: ${JSON.stringify(got)}`);
+      await page.close();
+    }
+  });
+});
+
+test("Debian's mark on a round plate, in the install's tabs and in the price's strip", async () => {
+  const css = await readFile(new URL("../src/styles/site.css", import.meta.url), "utf8") + await readFile(new URL("../src/styles/end.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/([^{}]*\.mark-debian)\s*\{([^}]*)\}/g)].filter(([, , body]) => /background/.test(body));
+  assert.ok(rules.length >= 2, `${rules.length} plate rules`);
+  for (const [, sel, body] of rules) assert.match(body, /border-radius: 50%/, sel.trim());
+});
