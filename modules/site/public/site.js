@@ -9,7 +9,8 @@
       t.setAttribute("aria-selected", String(t === tab));
       t.tabIndex = t === tab ? 0 : -1;
     }
-    for (const el of document.querySelectorAll(".os-panel")) el.hidden = el.dataset.os !== tab.dataset.os;
+    // The chosen system's panel and its note (under the card, B6); the others hidden.
+    for (const el of document.querySelectorAll(".os-panel, .os-note")) el.hidden = el.dataset.os !== tab.dataset.os;
   };
   for (const tab of tabs) {
     tab.addEventListener("click", () => show(tab));

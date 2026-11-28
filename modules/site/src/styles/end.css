@@ -18,11 +18,11 @@
 /* The price. */
 /* v7's two columns (l. 526, the rule that applies there). */
 .end .price { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
-.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 24px 28px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 12px; }
+/* B6: each card's blocks spread over its height, so that the shorter one has no empty band at its foot (the decider). */
+.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 24px 28px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .end .pcard.main { outline: 0; border: 2px solid transparent; box-shadow: var(--e3);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--bg-surface)), var(--bg-surface) 38%) padding-box,
               linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--track-others) 75%, var(--accent)) 55%, color-mix(in srgb, var(--accent) 30%, var(--border-subtle))) border-box; }
-.end .pc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 .end .oslogos { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; }
 .end .lg { line-height: 0; display: inline-block; }
 .end .lg.win img { height: 30px; width: auto; }
@@ -35,6 +35,8 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .chip-warning { background: var(--warning-bg); color: var(--warning); font-weight: 600; }
 .end .pblock { display: grid; gap: 4px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
 .end .amount { display: flex; align-items: baseline; gap: 10px; }
+/* B6: the systems' marks at the right of the price, on its line. */
+.end .amount .oslogos { margin-left: auto; align-self: center; }
 .end .amount b { font-family: var(--display); font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.03em; }
 .end .amount span { color: var(--text-secondary); font-size: 18px; font-weight: 600; }
 .end .pnote { color: var(--text-secondary); font-size: 15px; }
@@ -51,12 +53,15 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .strip b img { height: 18px; width: auto; flex: none; }
 .end .strip .mark-ubuntu { background: #E95420; border-radius: 50%; box-shadow: 0 0 0 3px #E95420; }
 html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-radius: 3px; box-shadow: 0 0 0 3px #FFFFFF; }
-.end .incl-h { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+/* B6: Linux's distributions one under the other, each its way beside its name, the card's height filled. */
+.end .linux .strip { grid-template-columns: 1fr; }
+.end .linux .strip span { display: flex; align-items: baseline; gap: 10px; }
+.end .linux .strip span + span { border-left: 0; border-top: 1px solid var(--border-subtle); }
 .end .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .end .checks li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; color: var(--text-secondary); font-size: 15px; }
 .end .checks .ico { color: var(--accent); margin-top: 4px; width: 16px; height: 16px; }
 .end .mac { color: var(--text-secondary); font-size: 14px; padding: 8px 12px; background: var(--bg-sunken); border-radius: var(--r-md); }
-.end .row-b { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: auto; }
+.end .row-b { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 /* Until the Store's listing exists, the words where its badge will be: a line of text, the Windows mark before it, never
    a grey pill that reads as a disabled button (the coordinator, 2026-11-28). */
 .end .soon-line { margin: 0; color: var(--text-secondary); font-size: 15px; font-weight: 600; }
@@ -74,9 +79,13 @@ html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-ra
 .end .notify .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .end .install-l { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 var(--sp-5); border-radius: var(--r-md); background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-bottom-color: var(--border-control); font-weight: 600; text-decoration: none; }
 .end .install-l:hover { background: var(--bg-hover); }
-.end .nosub { display: flex; align-items: center; gap: 10px; justify-content: center; margin-top: 12px; font-size: 15px; color: var(--text-secondary); }
+/* B6: what both include, once, under the two cards: one centred line of checks, no subscription the last. */
+.end .common { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 20px; margin-top: 16px; }
+.end .common-h { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.end .common .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; }
+.end .common .checks li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.end .common .checks .ico { margin-top: 0; }
 .end .nosub b { color: var(--text-primary); }
-.end .nosub .ico { color: var(--accent); }
 
 /* What a computer needs, folded. */
 .end-need { padding-bottom: 0; }
