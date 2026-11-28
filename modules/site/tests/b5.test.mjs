@@ -146,13 +146,13 @@ test("the install's « Copy » sits on the commands' first line, no empty band a
     for (const width of [1440, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.goto(`${origin}/en/#still`, { waitUntil: "networkidle" });
-      const got = await page.evaluate(() => {
+      const got = await page.evaluate((width) => {
         const box = (e) => e.getBoundingClientRect();
         const code = box(document.querySelector(".get .code")), copy = box(document.querySelector(".get .copy"));
         const pre = document.querySelector(".os-panel:not([hidden]) .os-code"), line = parseFloat(getComputedStyle(pre).lineHeight), p = box(pre);
         return { gap: Math.round(p.top - code.top), pad: parseFloat(getComputedStyle(document.querySelector(".get .code")).paddingTop),
           mid: Math.round(copy.top + copy.height / 2 - (p.top + line / 2)), overlap: copy.left < p.left + pre.querySelector("code").offsetWidth && width > 640 };
-      });
+      }, width);
       assert.ok(got.gap <= got.pad + 1, `${width} px: the commands start at the block's padding: ${JSON.stringify(got)}`);
       assert.ok(Math.abs(got.mid) <= 2, `${width} px: « Copy » centred on the first line: ${JSON.stringify(got)}`);
       assert.equal(got.overlap, false, `${width} px: « Copy » clear of the commands: ${JSON.stringify(got)}`);
