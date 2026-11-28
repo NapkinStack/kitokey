@@ -14,7 +14,11 @@ Astro's telemetry is off in every script.
 
 ## What this module does not do
 
-- It runs nothing on a server: `astro build` writes static files, no adapter, no function.
+- It runs one thing on a server, `functions/notify.js` (`POST /notify`, ADR-0021): the release's form, passed to
+  Brevo's double opt-in. Every page stays static: `astro build` writes files, no adapter. Its secret,
+  `BREVO_API_KEY`, and the list's and template's ids are the Pages project's variables, never the repository's.
+  Brevo's double opt-in template must carry the tag `optin`, its link `{{ doubleoptin }}`: without the tag every
+  request is a 400 (the log line then says `"code"`, Brevo's error enum; never its message).
 - It writes no policy of its own: `/privacy/` is `docs/privacy.md`, read at build time.
 - It asks nothing of another domain: no analytics, no CDN, no font from another host, no embed.
 
@@ -29,13 +33,22 @@ Astro's telemetry is off in every script.
 - **The look is proposal D's** (the decider, 2026-11-25): light only, the titles in Bricolage Grotesque served from
   `public/fonts/` with its licence beside it, the text in the system's font, the aurora mesh behind every page.
   `src/layouts/Page.astro` is every page's frame: a page passes `kind` for its `<main>`.
-- **Closed until the decider opens it**: every page `noindex`, `robots.txt` `Disallow: /`. `SITE_OPEN=1`
-  builds the opening's site; the opening's commit makes it the default and changes `tests/closed.test.mjs`.
+- **Preview, then production** (the decider, 2026-11-28): `main` deploys to the preview (`main.kitokey.pages.dev`,
+  behind Access); `site-production`, kitokey.com, moves only by a fast-forward on the decider's « publie »
+  (`kitokey-team/promote-site.sh`). A site pull request merges after the decider's local look at it
+  (`kitokey-team/site-preview.sh`). The root is a 301 to `/en/` (`public/_redirects`), no page.
+- **Open since 2026-11-28** (the decider): `open` in `site.config.mjs`, never a build's variable; `robots.txt`
+  lets every robot in and names the sitemap; no page but the 404 is `noindex` (`indexed={false}`); `tests/open.test.mjs`.
 
 ## Business invariants
 
 - No request to another host from any page (`tests/own-domain.test.mjs`, `_headers`' CSP).
 - `/en/privacy/` and `/fr/privacy/` say their half of the source, word for word (`tests/privacy.test.mjs`).
+- The release list's bounds (an unconfirmed address 4 months at most; the list deleted right after the release's
+  message, 12 months at most) are held by the decider by hand, each quarter, with the cutoffs 28 days and 9 months on
+  the `NOTIFY_SINCE` mark `/notify` sends (ADR-0021).
+- `/notify` calls Brevo only for a well-formed request, once, with a timeout, and logs neither the address nor the
+  key (`tests/notify.test.mjs`).
 
 ## Known traps
 
@@ -44,6 +57,9 @@ Astro's telemetry is off in every script.
 - A path in `site.config.mjs` resolves from the module's folder, where npm runs every script: run them from there.
 
 ## Non-standard commands
+
+The picture a link shows (Open Graph, `public/og/og-<lang>.png`), drawn again when the hero's promise changes:
+`python3 scripts/og.py` (Pillow and ImageMagick's `magick`, on the person's machine; the build does not draw it).
 
 Out of the repository, whole (D114, criterion 1):
 
