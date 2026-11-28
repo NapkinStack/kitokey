@@ -1,0 +1,111 @@
+// Lot B7, PR 2 (D114), the independent audit of 2026-11-29 the decider validated (kitokey-team site-audit/b7-2026-11-29):
+// privacy's two boxes under one header, two parallel titles, a check on each row that stays, as 1Password's and Apple's
+// privacy pages set « on device » beside « only if you choose » (point 4); the lock kept in the left box's tile, the
+// decider's B5(2) « the padlock alone », so two locks in the section, its title's and « Confidentielle, vraiment »'s
+// (the coordinator, 2026-11-29). The walk says « Confidentielle » once at a time: no chip under the bar, none in the
+// page's header, no lock before the static card's title (point 10).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium as executablePath, dist, serve, unwrapped } from "./helpers.mjs";
+import { chromium } from "playwright-core";
+import { landing } from "../src/lib/landing.mjs";
+
+const html = async (lang) => unwrapped(await readFile(join(dist, lang, "index.html"), "utf8"));
+const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+const count = (text, re) => [...text.matchAll(re)].length;
+const PRIVACY = { fr: "confidentialite", en: "privacy" };
+const TITLES = {
+  fr: [["Toujours sur votre ordinateur", "Dans le dossier de votre choix."], ["Seulement si vous le choisissez", "Rien de ceci n’est activé au départ."]],
+  en: [["Always on your computer", "In the folder you choose."], ["Only if you choose", "None of this is on at first."]],
+};
+
+async function look(fn) {
+  const { server, origin } = await serve();
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
+    return await fn(browser, origin);
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+
+for (const lang of ["fr", "en"]) {
+  const section = async () => between(await html(lang), `<section class="mid" id="${PRIVACY[lang]}"`, "</section>");
+
+  test(`/${lang}/: privacy's two boxes open on the same header, a tile then the title and its line`, async () => {
+    const s = await section();
+    const heads = [...s.matchAll(/<div class="box-h"><span class="tile[^"]*"><svg[^>]*><use href="#i-(\w+)"\/><\/svg><\/span><div><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/div><\/div>/g)];
+    assert.deepEqual(heads.map((m) => [m[2], m[3]]), TITLES[lang]);
+    assert.deepEqual(heads.map((m) => m[1]), ["lock", "cloud"], "the lock on the left, the cloud on the right");
+    assert.match(s, /<div class="box here"><div class="box-h"><span class="tile priv">/, "the left tile in the confidential tint");
+  });
+
+  test(`/${lang}/: what stays bears a check on each row, the section two locks only`, async () => {
+    const s = await section();
+    const here = between(s, '<div class="box here">', '<div class="box">');
+    const marks = [...here.matchAll(/<span class="r here-i" role="img" aria-label="([^"]+)"><svg[^>]*><use href="#i-(\w+)"\/>/g)];
+    assert.deepEqual(marks.map((m) => m[2]), ["check", "check", "check"]);
+    assert.ok(marks.every((m) => m[1] === landing.sovereign[lang].here[2]), "each check named for a screen reader");
+    assert.equal(count(s, /#i-lock"/g), 2, "the left tile's and « Confidentielle, vraiment »'s");
+  });
+
+  test(`/${lang}/: the walk names « ${landing.scene[lang][4]} » without a chip under the bar, in the page's header or before the card's title`, async () => {
+    const page = await html(lang);
+    const stage = between(page, 'id="wstage"', '<div class="flow">');
+    assert.doesNotMatch(stage, /w-lockchip/);
+    assert.doesNotMatch(between(stage, '<div class="hdr">', "</div>"), /chip/);
+    const card = between(page, '<article class="step priv">', "</article>");
+    assert.doesNotMatch(card.match(/<h3>[\s\S]*?<\/h3>/)[0], /<svg/);
+    assert.equal(landing.walk[lang].lockOn, undefined, "its words gone with it");
+  });
+}
+
+// At 1440, the two boxes' titles on one line (±2 px), in both languages and themes.
+test("privacy's two titles stand on one line, ±2 px", async () => {
+  const found = [];
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (const colorScheme of ["light", "dark"]) {
+        const page = await browser.newPage({ colorScheme, viewport: { width: 1440, height: 900 } });
+        await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+        await page.evaluate(() => document.fonts.ready);
+        const tops = await page.$$eval(".mid .io .box-h h3", (hs) => hs.map((h) => h.getBoundingClientRect().top));
+        if (tops.length !== 2 || Math.abs(tops[0] - tops[1]) > 2) found.push([lang, colorScheme, tops]);
+        await page.close();
+      }
+    }
+  });
+  assert.deepEqual(found, []);
+});
+
+// Each step held at its end (#walk-N, walk.js): « Confidentielle » visible once at most in the scene; at step 4, the
+// page's switch seen and the banner of step 2 gone.
+test("the walk shows « Confidentielle » once at most at each step; at step 4 the switch, not the banner", async () => {
+  const found = [];
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      const word = landing.scene[lang][4];
+      for (let step = 1; step <= 6; step++) {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.goto(`${origin}/${lang}/#walk-${step}`, { waitUntil: "networkidle" });
+        await page.waitForTimeout(3500);
+        const seen = await page.evaluate((word) => {
+          const shown = (el) => { for (let n = el; n && n.id !== "wstage"; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) < 0.05) return false; } return el.getClientRects().length > 0; };
+          const nodes = [];
+          const walker = document.createTreeWalker(document.getElementById("wstage"), NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.includes(word) && shown(n.parentElement)) nodes.push(n.parentElement.className);
+          const sw = document.querySelector("#wstage .w-page .privpill .sw"), ban = document.querySelector("#wstage .w-ban2");
+          return { nodes, sw: sw && shown(sw), ban: ban && getComputedStyle(ban).opacity };
+        }, word);
+        if (seen.nodes.length > 1) found.push([lang, step, "twice", seen.nodes]);
+        if (step === 4 && (!seen.sw || seen.ban !== "0")) found.push([lang, step, "switch / banner", seen.sw, seen.ban]);
+        await page.close();
+      }
+    }
+  });
+  assert.deepEqual(found, []);
+});

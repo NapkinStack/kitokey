@@ -21,8 +21,8 @@
 .mid .box.here { background: var(--bg-tint); outline-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .mid .box-h { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .mid .box:not(.here) .tile { background: var(--bg-sunken); color: var(--text-secondary); box-shadow: none; }
-/* The lock before « Reste sur votre ordinateur », apart from its words (lina's note on #1338). */
-.mid .box-h h3 > .ico { margin-right: 8px; }
+/* B7 point 4: both boxes under one header, a 40 px tile then the title, as 1Password's and Apple's privacy pages. */
+.mid .box-h .tile { width: 40px; height: 40px; }
 .mid .box-h p { color: var(--text-secondary); font-size: 15px; margin-top: 2px; }
 .mid .items { display: grid; gap: 10px; }
 .mid .item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; background: var(--bg-surface); border-radius: var(--r-md); padding: 14px 16px; outline: 1px solid var(--border-subtle); }
@@ -31,7 +31,8 @@
 .mid .item b { font-weight: 600; }
 .mid .item .d { grid-column: 2; font-size: 14px; color: var(--text-secondary); line-height: 1.45; }
 .mid .item .r { grid-row: 1 / span 2; grid-column: 3; display: grid; }
-.mid .here-i { color: var(--text-tertiary); }
+.mid .here-i { color: var(--accent); }
+.mid .here-i .ico { width: 18px; height: 18px; }
 .mid .sw2 { display: block; width: 36px; height: 22px; border-radius: var(--r-pill); border: 1.5px solid var(--border-control); position: relative; }
 .mid .sw2::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--border-control); }
 .mid .proof, .mid .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }

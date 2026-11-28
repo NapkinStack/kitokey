@@ -72,10 +72,11 @@ test("the privacy section says what GDPR is spared, as a fact, never a badge of 
   }
 });
 
-test("« Reste sur votre ordinateur » begins with the lock", async () => {
+// B7 point 4 (2026-11-29): the lock moved from before the title into the box's tile, the title right after it.
+test("« Toujours sur votre ordinateur » follows the lock, in its tile", async () => {
   for (const lang of ["fr", "en"]) {
-    const h3 = (await page(lang)).match(/<div class="box here">[\s\S]*?<h3>([\s\S]*?)<\/h3>/)?.[1] ?? "";
-    assert.match(h3, /^<svg[^>]*><use href="#i-lock"\/><\/svg>/, `/${lang}/: « ${text(h3)} »`);
+    const head = (await page(lang)).match(/<div class="box here"><div class="box-h">([\s\S]*?)<h3>/)?.[1] ?? "";
+    assert.match(head, /^<span class="tile priv"><svg[^>]*><use href="#i-lock"\/><\/svg><\/span><div>$/, `/${lang}/: « ${head} »`);
   }
 });
 

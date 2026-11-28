@@ -28,7 +28,7 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the scene's layers are hidden from a screen reader, the six static cards say the same steps`, async () => {
     const html = await section(lang);
     const stage = html.slice(html.indexOf('id="wstage"'), html.indexOf('<div class="flow">'));
-    for (const layer of ["w-bar", "w-lockchip", "w-cloud", "w-lane me", "w-lane ot", "w-flow", "w-note", "w-ban2", "w-call", "w-page", "w-dates", "w-send"]) {
+    for (const layer of ["w-bar", "w-cloud", "w-lane me", "w-lane ot", "w-flow", "w-note", "w-ban2", "w-call", "w-page", "w-dates", "w-send"]) {
       assert.match(stage, new RegExp(`class="${layer}[^"]*" aria-hidden="true"`), layer);
     }
     const cards = [...html.matchAll(/<article class="step[^"]*">[\s\S]*?<h3>(?:<svg[\s\S]*?<\/svg>)?([^<]+)<\/h3>\s*<p>([^<]+)<\/p>/g)];
