@@ -569,11 +569,22 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
             }),
         );
     }
+    // « Auto » to hear (D122): chosen back, Settings' own Whisper and its default model are no key at all,
+    // as a file without them reads; a key written by hand and not changed is left as it is.
+    let defaults = Settings::default();
     if settings.model != before.model {
-        set(&mut document, "model", text(&settings.model));
+        if settings.model == defaults.model {
+            document.remove("model");
+        } else {
+            set(&mut document, "model", text(&settings.model));
+        }
     }
     if settings.engine != before.engine {
-        set(&mut document, "engine", Value::from(settings.engine.as_str()));
+        if settings.engine == defaults.engine {
+            document.remove("engine");
+        } else {
+            set(&mut document, "engine", Value::from(settings.engine.as_str()));
+        }
     }
     if settings.keep_audio != before.keep_audio {
         set(
