@@ -8515,7 +8515,8 @@ def focus_kept(now: dt.datetime) -> None:
                      " const said = box(t); return {words: t.textContent.trim(), overName: meet(said, box(r?.querySelector('.name'))), overControl: meet(said, box(document.getElementById('reminder'))),"
                      " inside: said.left >= 0 && said.top >= 0 && said.right <= innerWidth && said.bottom <= innerHeight,"
                      # No control of the page hidden under it for its five seconds (#1329's audit): it goes up instead.
-                     " under: [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                     # A tab panel (focusable by WAI-ARIA APG's pattern, D123) holds the controls; it is none itself.
+                     " under: [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"]):not([role=tabpanel])')]"
                      ".filter((c) => !t.contains(c) && c.getClientRects().length && getComputedStyle(c).visibility !== 'hidden' && meet(said, box(c))).map((c) => c.id || c.tagName.toLowerCase())}")
             for size, name in (((1100, 700), "d101-saved-1100"), ((420, 400), "d101-saved-420")):
                 browser.set_window_size(*size)
