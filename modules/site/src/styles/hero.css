@@ -170,11 +170,12 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
 .cta-note .mark { width: auto; height: .85em; height: 1.2cap; }
 .cta-note .mark.on-dark, html[data-site="dark"] .cta-note .mark.on-light { display: none; }
 html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
-/* B5: the app itself under the promise, as Linear's, Raycast's and Granola's heroes show theirs: one framed window, its
-   caption under it. The Store's own screenshot (D103's store_shots), light in both themes, lifted on the dark ground. */
-.hero .shot-w { position: relative; margin-top: 48px; }
-.hero .shot-f { margin: 0; }
-.hero .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); box-shadow: var(--e2); outline: 1px solid var(--border-subtle); }
-html[data-site="dark"] .hero .shot { outline: 1px solid var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
+/* B5: the app itself on a row of its own under the promise, the wrap's whole width, as Linear's and Granola's heroes
+   show theirs: one window in a frame, its caption under it. The Store's own screenshot (D103's store_shots), light in
+   both themes, lifted on the dark ground. */
+.hero .wrap.shot-w { display: block; margin-top: 64px; }
+.hero .shot-f { margin: 0; padding: 10px; border: 1px solid var(--border-subtle); border-radius: calc(var(--r-xl) + 10px); background: color-mix(in srgb, var(--bg-surface) 60%, transparent); box-shadow: var(--e2); }
+.hero .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); outline: 1px solid var(--border-subtle); }
+html[data-site="dark"] .hero .shot-f { border-color: var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
 .hero .shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
-@media (max-width: 640px) { .hero .shot-w { margin-top: 32px; } }
+@media (max-width: 640px) { .hero .wrap.shot-w { margin-top: 40px; } .hero .shot-f { padding: 6px; border-radius: calc(var(--r-xl) + 6px); } }
