@@ -213,7 +213,9 @@ for (const lang of ["fr", "en"]) {
     const send = stage.slice(stage.indexOf('class="w-send"'));
     for (const said of [w.send.to, w.send.ask, w.send.cancel, w.send.confirm, w.send.done]) assert.ok(send.includes(said), said);
     assert.doesNotMatch(dates + send, /<img|class="mark/, "a brand's mark");
-    assert.match(html, new RegExp(`<span class="share">${w.share}</span>`), "the page's button, the app's « Partager » (meeting_share), whose menu holds « Envoyer… »");
+    // Written here, not read from landing.mjs, so that the word is held (nora, at d1484ad); not read from modules/shell's
+    // words.rs either: another module's inside, not a contract (the kernel's boundary).
+    assert.match(html, new RegExp(`<span class="share">${{ fr: "Partager", en: "Share" }[lang]}</span>`), "the page's button, the app's « Partager » (meeting_share), whose menu holds « Envoyer… »");
   });
 }
 
