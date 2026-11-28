@@ -1719,9 +1719,9 @@ def service_named(now: dt.datetime) -> None:
                  for job in ("transcribe", "write")]
         text = window.file.read_text()
         keys = {line.split("=")[0].strip() for line in text.splitlines() if "=" in line}
-        check("« Auto » for both jobs: no service, no model, no engine left in the file; what was agreed to stays",
+        check("« Auto » for both jobs: no service, no model, no engine left in the file; the rest left as it was",
               autos == ["saved", "saved"] and not keys & {"engine", "model", "transcription_provider", "transcription_model", "minutes_provider", "minutes_model"}
-              and "transcription_agreed" in keys, [autos, text])
+              and {"sessions", "developer"} <= keys, [autos, text])
     server.shutdown()
 
 
