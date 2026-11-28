@@ -6279,6 +6279,11 @@ def destinations_kept(now: dt.datetime) -> None:
             check("checked, the destination is listed: its name, its kind, its address as its host and the end of its path",
                   kept and "#équipe" in row and "Slack" in row and "hooks.example" in row and secret not in row and secret[-4:] in row, row)
             check("the address field is emptied once kept", browser.find_element(By.ID, "destination-address").get_attribute("value") == "")
+            # Said once the page is drawn again, by its name, never its address (#1333's rewrite of the announcement, nora's m10).
+            added = wait_for(browser, lambda b: b.execute_script("return document.getElementById('destination-said')?.textContent") == "Destination #équipe ajoutée.", 5)
+            check("kept: « Destination #équipe ajoutée. » said under the form, never the address",
+                  added and secret not in browser.execute_script("return document.getElementById('destination-said')?.textContent ?? ''"),
+                  browser.execute_script("return document.getElementById('destination-said')?.textContent"))
             # For an eye (lina's): the card with one destination, at the two widths, in both looks.
             for width in (1100, 420):
                 browser.set_window_size(width, 800)
