@@ -213,7 +213,7 @@ for (const lang of ["fr", "en"]) {
     const send = stage.slice(stage.indexOf('class="w-send"'));
     for (const said of [w.send.to, w.send.ask, w.send.cancel, w.send.confirm, w.send.done]) assert.ok(send.includes(said), said);
     assert.doesNotMatch(dates + send, /<img|class="mark/, "a brand's mark");
-    assert.match(html, new RegExp(`<span class="share">${w.share}</span>`), "the page's button, the app's « Envoyer », without the ellipsis the site never writes");
+    assert.match(html, new RegExp(`<span class="share">${w.share}</span>`), "the page's button, the app's « Partager » (meeting_share), whose menu holds « Envoyer… »");
   });
 }
 

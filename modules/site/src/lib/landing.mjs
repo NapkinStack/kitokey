@@ -78,7 +78,7 @@ const raw = {
       // Steps 5 and 6 in the app's words (modules/shell, words.rs: dates_*, send_*), a made-up destination.
       dates: { title: "Dates mentionnées", rows: [["Planning détaillé", "Ven. 4 déc."], ["Lancement", "Lun. 7 déc."]], google: "Ouvrir dans Google Agenda", ics: "Enregistrer un fichier d’agenda (.ics)", saved: "Enregistré dans Téléchargements." },
       send: { to: "Envoyer à « Projet Lumen »", via: "Slack", ask: "Cette réunion est confidentielle : son compte rendu va quitter cet ordinateur pour « Projet Lumen ».", cancel: "Annuler", confirm: "Envoyer", done: "Envoyé à « Projet Lumen » à 14:32." },
-      share: "Envoyer", tabsPage: ["Compte rendu", "Transcription"], meta: "31 min · Sarah · Camille, Hugo et Léa · Écrit sur cet ordinateur",
+      share: "Partager", tabsPage: ["Compte rendu", "Transcription"], meta: "31 min · Sarah · Camille, Hugo et Léa · Écrit sur cet ordinateur",
       lines: [["00:03", 0, "On reprend le devis ligne par ligne."], ["00:09", 1, "La formation peut passer à deux jours."],
         ["00:16", 0, "Alors on reste à 18 400 € pour l’ensemble ?"], ["00:21", 1, "D’accord, et on lance le lundi 7 décembre."]],
       writing: ["Rédaction du compte rendu", "sur cet ordinateur"],
@@ -104,7 +104,7 @@ const raw = {
       banner: "This meeting is confidential. No online AI reads it, and sharing it asks for your confirmation.",
       dates: { title: "Dates mentioned", rows: [["Detailed schedule", "Fri 4 Dec"], ["Launch", "Mon 7 Dec"]], google: "Open in Google Calendar", ics: "Save as a calendar file (.ics)", saved: "Saved in Downloads." },
       send: { to: "Send to “Projet Lumen”", via: "Slack", ask: "This meeting is confidential: its summary will leave this computer for “Projet Lumen”.", cancel: "Cancel", confirm: "Send", done: "Sent to “Projet Lumen” at 14:32." },
-      share: "Send", tabsPage: ["Minutes", "Transcript"], meta: "31 min · Sarah · Camille, Hugo and Léa · Written on this computer",
+      share: "Share", tabsPage: ["Minutes", "Transcript"], meta: "31 min · Sarah · Camille, Hugo and Léa · Written on this computer",
       lines: [["00:03", 0, "Let’s go through the quote line by line."], ["00:09", 1, "The training can go down to two days."],
         ["00:16", 0, "So we stay at €18,400 for the whole?"], ["00:21", 1, "Agreed, and we start on Monday 7 December."]],
       writing: ["Writing the minutes", "on this computer"],
