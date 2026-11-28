@@ -68,7 +68,7 @@ test("the price fits one screen under the header, its title not under it, at 144
         await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
         const got = await page.evaluate((id) => {
           const s = document.getElementById(id);
-          s.scrollIntoView();
+          s.scrollIntoView({ behavior: "instant" }); // html scrolls smoothly: measured at once, it would be mid-way (9c, 7344266)
           const head = document.querySelector("header").getBoundingClientRect().bottom;
           const last = [...s.querySelector(".wrap").children].at(-1).getBoundingClientRect();
           return { title: Math.round(s.querySelector("h2").getBoundingClientRect().top - head), end: Math.round(innerHeight - last.bottom) };
