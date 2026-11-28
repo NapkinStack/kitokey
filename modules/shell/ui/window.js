@@ -1121,8 +1121,9 @@ let toastFor = null;
 // Where the toast says it: never over the focus (WCAG 2.2 SC 2.4.11), nor over a control for its five seconds
 // (#1329's audit). At the window's foot when it is free; else at its top (`.high`); else, in a dense page, the
 // first band free of controls going up from the foot — over words only; else at the top if the focus is at the foot.
+// A tab panel is focusable by WAI-ARIA APG's pattern (D123) but holds the controls: it is none itself.
 function placeToast() {
-  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
+  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]):not([role=tabpanel])')]
     .filter((c) => !toast.contains(c) && c.getClientRects().length);
   const over = (c, t) => {
     const r = c.getBoundingClientRect();
