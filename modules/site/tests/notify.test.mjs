@@ -167,6 +167,14 @@ for (const [why, body, code] of [
   });
 }
 
+test("Brevo's error body cut off while it arrives: still « failed » with its status, the code « unknown » (nora's reading of #1347)", async () => {
+  answer = () => new Response(new ReadableStream({ start(c) { c.error(new DOMException("timed out", "TimeoutError")); } }), { status: 400 });
+  const response = await post(form({}));
+  assert.deepEqual(where(response), [303, "/fr/notify/failed/"]);
+  const failed = logs.map((l) => JSON.parse(l)).find((l) => l.outcome !== "sent");
+  assert.deepEqual(failed, { event: "notify", outcome: "failed", status: 400, code: "unknown" });
+});
+
 test("the honeypot filled: Brevo never called, and the robot is told it worked", async () => {
   const response = await post(form({ hp_field: "https://spam.example" }));
   assert.deepEqual(where(response), [303, "/fr/notify/sent/"]);

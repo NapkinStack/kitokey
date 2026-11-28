@@ -18,8 +18,9 @@ const LANGS = new Set(["en", "fr"]);
 // it again; the confirmation link proves it.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Brevo's error `code` on a refusal, its enum (`invalid_parameter`, …): what a log needs to say why, read from at
-// most 4 KB of its answer. Never its `message`, which may say the address back; anything else is « unknown ».
+// Brevo's error `code` on a refusal, its enum (`invalid_parameter`, …): what a log needs to say why. Its answer is
+// read whole, within the call's timeout, and at most 4 KB of it parsed. Never its `message`, which may say the address
+// back; anything else, or an answer cut off while it arrives, is « unknown », the status still logged.
 async function brevoCode(answer) {
   try {
     const code = JSON.parse((await answer.text()).slice(0, 4096))?.code;
