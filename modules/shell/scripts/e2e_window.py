@@ -10651,6 +10651,12 @@ def dates_mentioned(now: dt.datetime) -> None:
                   and len(said_by_toast(browser, done)[0]) == 1 and ics.name in said_by_toast(browser, done)[0][0],
                   [written, args, given.get("dates"), said_by_toast(browser, done)])
             check(f"{language}: the .ics saved said by the window's toast, never in place (D120)", said_by_toast(browser, done)[1] == [], said_by_toast(browser, done))
+            # In a modal dialog, the page under it inert (HTML's top layer): the toast seen over it and heard, inside it.
+            on_top = ("const t = document.getElementById('toast'); if (!t || t.hidden) return null; const r = t.getBoundingClientRect();"
+                      " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+                      " return [!!e && t.contains(e), !!t.closest('dialog[open]')]")
+            check(f"{language}: in « Ajouter au calendrier », a modal dialog, the toast over it and inside it, heard (D120)",
+                  browser.execute_script(on_top) == [True, True], browser.execute_script(on_top))
             press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
             # A meeting whose actions name no date: nothing offered.
