@@ -11015,6 +11015,12 @@ def palette_used(now: dt.datetime) -> None:
         check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
               all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
               and not options(got, "Réunions"), got.get("groups"))
+        # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
+        named = browser.execute_script(
+            "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
+        check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général")),
+              named)
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")
         first = got.get("activeId")
@@ -11075,12 +11081,23 @@ def palette_used(now: dt.datetime) -> None:
         opened(browser)
         typed(browser, "réglages général")
         chord(browser, Keys.ENTER)
-        on_tab = ("const t = document.activeElement; return t?.getAttribute('role') === 'tab' && t.getAttribute('aria-selected') === 'true'"
-                  " && t.textContent")
-        at = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/settings/general"
-                      and b.execute_script(on_tab) == "Général", 5)
-        check("Entrée on « Réglages, Général »: #/settings/general, the focus on its tab « Général », selected", at,
-              [browser.execute_script("return location.hash"), browser.execute_script("return document.activeElement?.outerHTML.slice(0, 80)")])
+        # Read frame by frame in the page: the moment the tab has the focus, the focus is put elsewhere by hand, well inside
+        # the second the palette watches Settings' redraw for, and must be left there (never taken from elsewhere).
+        reached = browser.execute_async_script(
+            "const done = arguments[arguments.length - 1], began = performance.now();"
+            " const look = () => { const t = document.activeElement;"
+            "  if (location.hash === '#/settings/general' && t?.getAttribute('role') === 'tab' && t.getAttribute('aria-selected') === 'true'"
+            "      && t.textContent === 'Général') {"
+            "   const other = document.querySelector('#settings [role=tab][data-key=sharing]'); other.dataset.focusMoved = 'yes'; other.focus();"
+            "   return done({hash: location.hash, tab: t.textContent}); }"
+            "  if (performance.now() - began > 5000) return done({hash: location.hash, focus: t?.outerHTML.slice(0, 80) ?? null});"
+            "  requestAnimationFrame(look); }; requestAnimationFrame(look);")
+        check("Entrée on « Réglages, Général »: #/settings/general, the focus on its tab « Général », selected",
+              reached == {"hash": "#/settings/general", "tab": "Général"}, reached)
+        time.sleep(1.5)
+        left = browser.execute_script("const t = document.activeElement; return [t?.dataset.focusMoved ?? null, t?.textContent ?? null]")
+        check("the focus put on another tab within the second after: left there, not taken back to « Général »",
+              left[0] == "yes", left)
         browser.set_window_size(1100, 800)
 
 
