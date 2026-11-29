@@ -2279,6 +2279,22 @@ def first_read_said(browser, ids, expected, got) -> None:
     later = [browser.find_element(By.ID, i).text for i in ids]
     print(f"  #965  first read {got}, a second later {later}; the page just after the first read: {now}")
 
+# D126 3c: a first-run screen's picture, as v5's illus(step) draws it: right before its title, hidden from a screen
+# reader, its colours the tokens' alone (no colour written in it), its motion ended within 5 s (WCAG 2.2 SC 2.2.2:
+# v5's meters and dot loop forever) and none under reduced motion (SC 2.3.3). Expected: picture(n).
+PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
+           " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
+           " const still = [...document.styleSheets].flatMap((x) => [...x.cssRules]).some((r) =>"
+           " r.conditionText?.includes('prefers-reduced-motion') && /\\.illus[^{]*\\{[^}]*animation: none/.test(r.cssText));"
+           " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
+           " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
+           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000), still]")
+
+
+def picture(step: int) -> list:
+    return [str(step), "true", True, "0 0 320 128", False, True, True]
+
+
 def first_run_screens(now: dt.datetime) -> None:
     """CV. D126, the first run's screen (1) (criterion 1 as #1280 amended it, mock-up v5's screen 1), in French and
     in English, shot in both themes: three cards by kind of engine, no list of models — « Auto », marked « Par défaut »,
@@ -2427,6 +2443,9 @@ def first_run_screens(now: dt.datetime) -> None:
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
+                drawn = browser.execute_script(PICTURE, "#first-choice")
+                check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+                      drawn == picture(1), drawn)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 for theme in ("light", "dark"):
@@ -2483,6 +2502,9 @@ def first_run_screens(now: dt.datetime) -> None:
                     browser.execute_script("document.documentElement.style.cssText = ''")
                     check("(2) the progress's track edged on the card, 3:1 at least, light and dark (WCAG 2.2 SC 1.4.11)",
                           all(w == "1px" and r >= 3.0 for w, r in track.values()), track)
+                drawn = browser.execute_script(PICTURE, "#first-sound")
+                check(f"{lang}: (2) v5's picture of the two meters and the download, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+                      drawn == picture(2), drawn)
                 violations = axe_violations(browser)
                 check(f"{lang}: (2) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 # No machine's address in a published shot: the stand-in's host said as the published one is (huggingface.co).
@@ -2589,7 +2611,7 @@ def first_run_ready(now: dt.datetime) -> None:
     action — its sidebar there, so that nothing is a
     dead end. Each gesture does what it says: the example opens its meeting, « Enregistrer » records. Started
     again later, the empty pane says what it said before. In both languages and themes, axe clean. Its
-    illustration comes with the other two screens (D126, next pull request)."""
+    picture before « Prêt », as the other two screens have theirs (D126 3c)."""
     print("CU. the first run ends on « Prêt. Enregistrez votre premier appel. », record or try the example (D126)")
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
@@ -2621,6 +2643,9 @@ def first_run_ready(now: dt.datetime) -> None:
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
             check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
                   shown, browser.execute_script(pane))
+            drawn = browser.execute_script(PICTURE, "#empty")
+            check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+                  drawn == picture(3), drawn)
             check(f"{short}: the third screen keeps the sidebar: nothing is a dead end",
                   browser.find_element(By.ID, "sidebar").is_displayed() and browser.find_element(By.ID, "settings-link").is_displayed())
             # axe in each theme, its colours put on the page where the desktop shows the other one (as shot_themed does).
