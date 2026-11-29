@@ -280,7 +280,7 @@ test("the Store's and the Mac's marks stand on their text's baseline, the Window
             tint: getComputedStyle(mark).backgroundColor === getComputedStyle(mark.parentElement).color };
         };
         const mac = [...document.querySelectorAll(".hero .cta-note .mark")].find((m) => m.getBoundingClientRect().height > 0);
-        return [against(document.querySelector(".hero .store-soon .mark")), mac ? against(mac) : null];
+        return [against(document.querySelector(".hero .hero-notify .mark")), mac ? against(mac) : null];
       });
       if (!store.shown || Math.abs(store.bottom) > 1 || Math.abs(store.height) > 1 || !store.tint) found.push([lang, scheme, "store", store]);
       if (!mac || Math.abs(mac.bottom) > 1) found.push([lang, scheme, "mac", mac]);

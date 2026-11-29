@@ -14,14 +14,15 @@ import "../styles/end.css";
 
 const { lang } = Astro.props;
 const t = (key) => w[key][lang];
-const [howId, privacyId, whoId, priceId, faqId] = t("nav").map(([id]) => id);
+// B7: the menu leads to the features first; the walkthrough, the first section under the hero, out of it (the audit, point 5).
+const [readyId, privacyId, whoId, priceId, faqId] = t("nav").map(([id]) => id);
+const howId = lang === "fr" ? "parcours" : "how";
 const installId = lang === "fr" ? "installer" : "install";
 const needId = lang === "fr" ? "besoins" : "needs";
 const wk = t("walk");
 const sv = t("sovereign");
 const wh = t("who");
 const rd = t("ready");
-const readyId = lang === "fr" ? "fonctions" : "features";
 const wTitles = wk.tabs.map(([title]) => title);
 const [h1a, h1b, lead] = t("hero");
 const [buyLine, storeSoon, linuxFree, macSoon] = t("buy");
@@ -55,7 +56,14 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <div class="buy">
           <p class="buy-line">{buyLine}</p>
           <div class="cta">
-            <a class="store-soon" href="#notify"><span><span class="mark" aria-hidden="true"></span>{storeSoon}</span></a>
+            {/* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, as
+                Superhuman's and Linear's waiting lists were; posted to /notify, no script needed; the price card keeps its own. */}
+            <form class="notify hero-notify" method="post" action="/notify">
+              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit"><span class="mark" aria-hidden="true"></span>{storeSoon}</button></div>
+              <input type="hidden" name="lang" value={lang} />
+              <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
+              <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
+            </form>
             <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
           </div>
         </div>
@@ -90,6 +98,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         </article>
       </div>
     </div>
+    {/* B7 (the audit, bonus 2): what a buyer can check, in words, no third party's logo. */}
+    <div class="wrap proofs-w"><p class="proofs">{t("proofs").map((said) => <span>{said}</span>)}</p></div>
     {/* The app itself, under the promise and its call to action, framed and said (B5: Linear's, Raycast's and Granola's heroes). */}
     <div class="wrap shot-w">
       {/* B6: the hero's own meeting, « Atelier Lumen », as the app draws it, in a window with its title bar (the decider:
@@ -182,6 +192,13 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     </div>
   </section>
 
+  <section class="mid" id={readyId} aria-labelledby={`${readyId}-h`}>
+    <div class="wrap">
+      <div class="sh rise"><p class="kicker">{rd.kicker}</p><h2 id={`${readyId}-h`}>{rd.h}</h2><p>{rd.lead}</p></div>
+      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft"><Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
+    </div>
+  </section>
+
   <section class="mid" id={privacyId} aria-labelledby={`${privacyId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{sv.kicker}</p><h2 id={`${privacyId}-h`}>{sv.h}</h2><p>{sv.lead}</p></div>
@@ -216,12 +233,6 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     </div>
   </section>
 
-  <section class="mid" id={readyId} aria-labelledby={`${readyId}-h`}>
-    <div class="wrap">
-      <div class="sh rise"><p class="kicker">{rd.kicker}</p><h2 id={`${readyId}-h`}>{rd.h}</h2><p>{rd.lead}</p></div>
-      <div class="feats rise">{rd.feats.map(([icon, title, said, soon]) => <article class="ft"><Scene kind={icon} /><h3>{title}{soon && <span class="chip">{rd.soon}</span>}</h3><p>{said}</p></article>)}</div>
-    </div>
-  </section>
 
   <section class="end end-band" id={priceId} aria-labelledby={`${priceId}-h`}>
     <div class="wrap">
