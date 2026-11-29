@@ -4,8 +4,10 @@
 // Linear's and Raycast's product shots, faded at its bottom. From 1600 px (the decider's rule), the whole window, the
 // block centred on the page; below, the bleed. On a phone (the decider's rule), the proofs 2 × 2, then the minutes'
 // crop cut on the right, flat, 55svh tall at most. The picture of the site's theme, the toggle's as well as the
-// system's, at the same scale in both. The hero 900 px tall at most at 1440. The checks are spec-d's 16, as the audit
-// amended them (its fix 9), plus its fixes 1, 2 and 6.
+// system's, at the same scale in both, and never past the app's own 1:1 (2× pixels drawn at half). The frame straightens
+// as it scrolls in, flat once its middle reaches the screen's; under reduced motion, it stays still (the decider,
+// 2026-11-29). The hero 900 px tall at most at 1440. The checks are spec-d's 16, as the audit amended them (its fix 9),
+// plus its fixes 1, 2 and 6.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +27,7 @@ const TITLES = {
   fr: ["Confidentielle en un geste", "Moteurs téléchargés une fois", "Vérifiable, code ouvert", "Zéro traceur"],
   en: ["Confidential in one click", "Engines downloaded once", "Verifiable, open source", "Zero trackers"],
 };
-const SIZE = { preview: [1320, 1491], minutes: [766, 910] };
+const SIZE = { preview: [2200, 2000], minutes: [766, 910] };
 
 // A WebP's own width and height, read from its header (lossy VP8, lossless VP8L or extended VP8X).
 function webpSize(file) {
@@ -71,14 +73,14 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(block.replace(/<[^>]+>/g, "\n"), /^\s*\d+\s*$/m, "a number alone");
   });
 
-  test(`/${lang}/: one picture per theme, the preview at 1320 × 1491, the minutes' crop at 766 × 910 on a phone, each file its declared size`, async () => {
+  test(`/${lang}/: one picture per theme, the preview at 2200 × 2000, the minutes' crop at 766 × 910 on a phone, each file its declared size`, async () => {
     const shot = between(await html(lang), '<figure class="pshot-f', "</figure>");
     for (const theme of THEMES) {
       const pic = shot.match(new RegExp(`<picture class="on-${theme}">([\\s\\S]*?)</picture>`))?.[1] ?? "";
       assert.match(pic, new RegExp(`<source media="\\(max-width: 640px\\)" srcset="/img/app/meeting-${lang}-${theme}-minutes\\.webp" width="766" height="910"`), `${theme}: the phone's crop`);
       const img = pic.match(/<img [^>]*>/)?.[0] ?? "";
       assert.match(img, new RegExp(`src="/img/app/meeting-${lang}-${theme}-preview\\.webp"`), `${theme}: the preview`);
-      assert.match(img, /width="1320" height="1491"/);
+      assert.match(img, /width="2200" height="2000"/);
       assert.match(img, /loading="lazy"/);
       assert.ok(img.includes(`alt="${landing.sovereign[lang].shot.replaceAll("\"", "&quot;")}"`), `${theme}: the alt is not sv.shot`);
       assert.doesNotMatch(img, /aria-hidden/);
@@ -89,15 +91,14 @@ for (const lang of ["fr", "en"]) {
   });
 }
 
-test("middle.css: the old cards' rules gone, the features' cards and the theme switch kept, the hover behind a mouse", async () => {
+test("middle.css: the old cards' rules gone, the features' cards and the theme switch kept, no hover; the straightening behind @supports and motion", async () => {
   const css = await readFile(join(root, "src/styles/middle.css"), "utf8");
   assert.doesNotMatch(css, /pshot \.proof|\.pf\b/, "the old proof cards' rules");
   assert.match(css, /^\.mid \.ft \{ background/m, "the features' cards lost their style");
   assert.match(css, /^\.mid \.pshot-f \.on-dark, html\[data-site="dark"\] \.mid \.pshot-f \.on-light \{ display: none; \}$/m, "the theme switch");
   assert.match(css, /^html\[data-site="dark"\] \.mid \.pshot-f \.on-dark \{ display: block; \}$/m, "the theme switch");
-  const hovers = css.split("\n").filter((l) => l.includes(".pshot-s:hover"));
-  assert.ok(hovers.length >= 1);
-  for (const l of hovers) assert.match(l, /^@media \(hover: hover\) and \(pointer: fine\)/, l);
+  assert.doesNotMatch(css, /pshot[\w-]*:hover/, "a hover on the capture: the scroll straightens it");
+  assert.match(css, /@supports \(animation-timeline: view\(\)\) \{\n  @media \([^)]*\) and \(prefers-reduced-motion: no-preference\) \{\n    \.mid \.pshot-f \{ animation: pshot-straighten linear both; animation-timeline: view\(\); animation-range: entry 0% cover 50%; \}/);
 });
 
 test("at 1440 px, the hero 900 px tall at most", async () => {
@@ -135,7 +136,7 @@ async function measure(page) {
       shown: shown.length, src: img?.currentSrc ?? "", alt: img?.alt ?? "", hidden: img?.hasAttribute("aria-hidden"),
       natural: img ? [img.naturalWidth, img.naturalHeight] : [],
       declared: narrow ? [+source.getAttribute("width"), +source.getAttribute("height")] : img ? [+img.getAttribute("width"), +img.getAttribute("height")] : [],
-      imgWidth: img ? box(img).width : 0,
+      imgWidth: img?.offsetWidth ?? 0,
       rows: new Set(lis.map((b) => Math.round(b.top))).size, cols: new Set(lis.map((b) => Math.round(b.left))).size,
       liRight: Math.max(...lis.map((b) => b.right)), titleHeight: firstTitle.height,
     };
@@ -164,6 +165,7 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
           if (!m.src.includes(width <= 640 ? "-minutes." : "-preview.")) fail("the wrong crop");
           if (m.natural.join("×") !== m.declared.join("×")) fail("intrinsic size differs from the declared one");
           if (!m.alt || m.hidden) fail("the picture not described");
+          if (!(m.imgWidth <= m.natural[0] / 2)) fail("drawn past the app's 1:1");
           if (width >= 1280) {
             if (!m.transform.startsWith("matrix3d")) fail("not tilted");
             if (m.height !== 580) fail("frame height");
@@ -224,26 +226,39 @@ test("the picture is one image to a screen reader, named by sv.shot, in both the
   assert.deepEqual(found, []);
 });
 
-test("the hover's tilt is behind a fine pointer; under reduced motion, no transition and all is there", async () => {
+// The frame's middle brought to the screen's: flat there; before it scrolls in, tilted; under reduced motion, no
+// animation at all and the tilt kept still.
+async function straightened(page) {
+  const before = await page.evaluate(() => getComputedStyle(document.querySelector(".pshot-f")).transform);
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => { const r = document.querySelector(".pshot-f").getBoundingClientRect(); scrollBy(0, (r.top + r.bottom) / 2 - innerHeight / 2); });
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  }
+  return page.evaluate((before) => {
+    const f = document.querySelector(".pshot-f"), r = f.getBoundingClientRect();
+    return { before, at: getComputedStyle(f).transform, off: Math.round((r.top + r.bottom) / 2 - innerHeight / 2), animations: f.getAnimations().length,
+      duration: getComputedStyle(f).transitionDuration, hidden: [...document.querySelectorAll(".pshot.rise > *")].filter((e) => getComputedStyle(e).opacity !== "1").length };
+  }, before);
+}
+
+test("at 1440 px, the frame tilted before it scrolls in, flat once its middle is the screen's; under reduced motion, still tilted, no animation", async () => {
   await look(async (browser, origin) => {
-    const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
-    await page.goto(`${origin}/fr/`, { waitUntil: "networkidle" });
-    await page.locator(".pshot-f").scrollIntoViewIfNeeded();
-    const got = await page.evaluate(() => {
-      const rules = [];
-      // A style rule has cssRules too (CSS nesting): read its selector before going down into it.
-      const walk = (list, parent) => { for (const r of list) { if (r.selectorText?.includes(".pshot-s:hover")) rules.push(parent?.conditionText ?? ""); if (r.cssRules) walk(r.cssRules, r.conditionText === undefined ? parent : r); } };
-      for (const sheet of document.styleSheets) { try { walk(sheet.cssRules, null); } catch { /* another origin's sheet */ } }
-      return {
-        rules, duration: getComputedStyle(document.querySelector(".pshot-f")).transitionDuration,
-        hidden: [...document.querySelectorAll(".pshot.rise > *")].filter((e) => getComputedStyle(e).opacity !== "1").length,
-      };
-    });
-    assert.ok(got.rules.length >= 1, "no hover rule");
-    for (const c of got.rules) assert.ok(c.includes("hover: hover") && c.includes("pointer: fine"), c);
-    assert.equal(got.duration, "0s");
-    assert.equal(got.hidden, 0);
-    await page.close();
+    for (const lang of ["fr", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.goto(`${origin}/${lang}/`, { waitUntil: "networkidle" });
+      const moving = await straightened(page);
+      assert.ok(moving.before.startsWith("matrix3d"), `/${lang}/: not tilted before: ${JSON.stringify(moving)}`);
+      assert.ok(Math.abs(moving.off) <= 4 && moving.at === "none", `/${lang}/: not flat at the middle: ${JSON.stringify(moving)}`);
+      assert.equal(moving.animations, 1);
+      await page.close();
+      const still = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+      await still.goto(`${origin}/${lang}/`, { waitUntil: "networkidle" });
+      const kept = await straightened(still);
+      assert.ok(kept.at.startsWith("matrix3d") && kept.animations === 0, `/${lang}/ reduced: ${JSON.stringify(kept)}`);
+      assert.equal(kept.duration, "0s");
+      assert.equal(kept.hidden, 0);
+      await still.close();
+    }
   });
 });
 
