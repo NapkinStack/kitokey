@@ -3046,3 +3046,24 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
         }
     }
 }
+
+#[test]
+fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
+    // #1355: a summary service gets the text alone; a transcription service gets the audio, once
+    // agreed. The transcription engine's « Online » card never promises the sound stays (V8).
+    for language in BOTH {
+        let window = serde_json::to_value(words::window(language)).unwrap();
+        let writing = window["engine_online_says"].as_str().unwrap_or_default();
+        let hearing = window["engine_online_hears_says"].as_str().unwrap_or_default();
+        let (text, audio, never) = match language {
+            Language::French => ("Seul le texte part", "L’audio part", "jamais le son"),
+            Language::English => ("Only the text leaves", "audio goes", "never the sound"),
+        };
+        assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
+        assert!(hearing.contains(audio), "{language:?} transcribe: {hearing:?}");
+        assert!(
+            !hearing.contains(never) && !hearing.contains(text),
+            "{language:?} transcribe: {hearing:?}"
+        );
+    }
+}
