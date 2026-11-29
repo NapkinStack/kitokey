@@ -10003,7 +10003,9 @@ def minutes_checked(now: dt.datetime) -> None:
             times = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes .body time')].map(t => t.textContent)")
             check(f"{short}: a transcript with no line: no link, and past the hour the time reads as the transcript writes it",
                   browser.execute_script(labels) == [] and times == ["01:05:00"], times)
-            # Before the first line, that line in view: it is the passage, and the page does not move.
+            # Before the first line, that line in view: it is the passage, and the page does not move. Side by side, where
+            # the summary and the line are both in view (under 1400 px a time opens the transcript's tab: DE, D121 4b).
+            browser.set_window_size(1920, 800)
             open_(browser, early)
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
             # In view low in the pane, far from its centre: the link is out of view, so clicked by the page.
@@ -10017,6 +10019,7 @@ def minutes_checked(now: dt.datetime) -> None:
             time.sleep(0.5)
             check(f"{short}: a time before the first line opens that line; in view already, the page stays where it is",
                   first and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
+            browser.set_window_size(1100, 800)
             # Older minutes: exactly as today.
             open_(browser, older)
             wait_for(browser, lambda b: b.find_elements(By.ID, "play") or b.find_elements(By.ID, "no-player"), 10)

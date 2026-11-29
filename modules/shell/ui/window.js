@@ -2754,7 +2754,7 @@ function lineTimes(body, session, transcript, words) {
       // A segment holds its second from its start cut to whole, as the contract counts it.
       const all = lines ? [...lines.children] : [];
       const line = all.findLast((one) => Math.floor(Number(one.dataset.start)) <= second) ?? all[0];
-      // Under 1400 px the transcript is a tab (D121 4b): chosen, as Notion AI's citation opens its transcript, and the
+      // Under 1400 px the transcript is a tab (D121 4b): chosen, as an in-page link to content in another tab opens it, and the
       // focus taken to the line, the link it left now hidden (WAI-ARIA APG: focus follows an in-page link).
       const tabbed = Boolean(lines?.closest("[role=tabpanel]")?.hidden);
       if (tabbed) document.getElementById("meeting-tabs-tab-transcript")?.click();
@@ -3381,7 +3381,7 @@ let trashedFocus = null;
 let meetingBar = null;
 
 // D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
-// Tabs —, « Compte rendu » first, as Granola and Notion AI open on the notes; from 1400 px side by side, the tabs
+// Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
 // gone and their panels plain boxes, nothing left for a screen reader to call a tab. The tab the user chose stays
 // the meeting's while it is shown, through each redraw and each resize; a meeting without a summary yet opens on
 // its transcript.
