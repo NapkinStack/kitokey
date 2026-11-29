@@ -2284,8 +2284,10 @@ def first_read_said(browser, ids, expected, got) -> None:
 # v5's meters and dot loop forever) and none under reduced motion (SC 2.3.3). Expected: picture(n).
 PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
            " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
+           # The rule read by the CSSOM, as its property, not by its text, whose serialisation differs between engines.
            " const still = [...document.styleSheets].flatMap((x) => [...x.cssRules]).some((r) =>"
-           " r.conditionText?.includes('prefers-reduced-motion') && /\\.illus[^{]*\\{[^}]*animation: none/.test(r.cssText));"
+           " r.conditionText?.includes('prefers-reduced-motion') && [...r.cssRules].some((one) =>"
+           " /\\.illus \\.bar/.test(one.selectorText) && one.style.animationName === 'none'));"
            " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
            " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
            " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000), still]")
