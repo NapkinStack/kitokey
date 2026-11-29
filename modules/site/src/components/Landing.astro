@@ -43,7 +43,7 @@ const marks = { fedora: ["/img/brands/fedora-icon-2021.svg", 18, 18], ubuntu: ["
 const mark = (os) => marks[os] && `<img class="mark-${os}" src="${marks[os][0]}" alt="" width="${marks[os][1]}" height="${marks[os][2]}" />`;
 const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ </span>${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`).join("\n");
 ---
-<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")}>
+<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={mailGo}>
   <script slot="head" src="/site.js" defer is:inline></script>
   <script slot="head" src="/hero.js" defer is:inline></script>
   <script slot="head" src="/walk.js" defer is:inline></script>
