@@ -20,15 +20,15 @@
   const said = stage.querySelector(".w-said");
   // A step lasts its animations' time, or 2 s plus its text read at 4 words a second (240 a minute, reading on a
   // screen), the longer (the decider, 2026-11-29): the tab's title and sentence, and the scene's messages it shows ([data-read]). In step 6 « Envoyer » is
-  // pressed only once the dialog is read (--send-ms), and the toast stays until its own words are.
+  // pressed only once the dialog is read (--send-ms); the toast's own reading is within that bound, since the dialog's and
+  // the toast's words are both counted in it (nora's u11).
   const words = (el) => (el?.textContent.match(/[\p{L}\p{N}][\p{L}\p{N}’'.-]*/gu) ?? []).length;
   const read = (n) => (n * 1000) / 4;
   const send = read(words(stage.querySelector(".w-send"))) + 500;
   stage.style.setProperty("--send-ms", `${Math.ceil(send)}ms`);
   const STEPS = [3000, 3500, 5000, 6000, 5000, 5500].map((ms, i) => {
     const said = [tabs[i].querySelector("b"), tabs[i].querySelector(".d"), ...stage.querySelectorAll(`[data-read="${i + 1}"]`)];
-    const own = i === 5 ? send + 600 + read(words(stage.querySelector(".w-toast"))) : 0;
-    return Math.ceil(Math.max(ms, own, 2000 + read(said.reduce((n, el) => n + words(el), 0))));
+    return Math.ceil(Math.max(ms, 2000 + read(said.reduce((n, el) => n + words(el), 0))));
   });
   const N = 44;
   let step = 1, held = false, visible = false, elapsed = 0, secs = 0, lt = 0, ph = 0, tick = 0, started = false;
