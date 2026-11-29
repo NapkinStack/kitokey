@@ -14820,6 +14820,9 @@ def store_shots(now: dt.datetime) -> None:
           len(fetched) == 2 and not any(fetched.values()), fetched)
     cut = {shot: page["cut"] for shot, page in shown.items() if page["cut"]}
     check("no screenshot cuts a meeting's title or line in the list (D103)", len(shown) == 8 and not cut, cut)
+    # The site shows these shots, and it holds no « — » (the decider, 2026-11-29): a meeting's title says it otherwise.
+    dashed = {shot: rows for shot, page in shown.items() if (rows := [row for row in page["said"] if "—" in row])}
+    check("no meeting the list shows holds « — » in its row (#1374)", len(shown) == 8 and not dashed, dashed)
     here = {shot: page["here"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the minutes written on this computer, as every meeting's are (D103)", len(here) == 2 and all(here.values()), here)
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
