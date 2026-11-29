@@ -572,6 +572,13 @@ def redo_open(browser, step: str):
     press(browser, "redo-open")
     if not wait_for(browser, lambda b: b.find_elements(By.ID, item) and b.find_element(By.ID, item).is_displayed(), 3):
         return None
+    # The item clicked once it is what stands at its own middle (the menu laid out, nothing over it); else what
+    # covers it is said, rather than a click intercepted (sam's run of #1342 at 11410e1, as DC's in #1337).
+    over = (f"const i = document.getElementById('{item}'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
+            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
+    if not wait_for(browser, lambda b: b.execute_script(over) is None, 5):
+        check(f"Refaire's « {item} » not covered", False, browser.execute_script(over))
+        return None
     press(browser, item)
     if not wait_for(browser, lambda b: b.execute_script(REDO_DIALOG), 5):
         return None
