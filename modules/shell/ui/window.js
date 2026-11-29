@@ -472,11 +472,11 @@ function galleryChips(words) {
   });
 }
 
-// D120 2b's option card: where an engine runs, a radio group of two, the first chosen; a third at rest kept focused.
+// D120 2b's option card: where the summary engine runs (its sentences true there, #1355), a radio group of two, the first chosen; a third at rest kept focused.
 function galleryOptions(words) {
   const box = element("div", "option-cards");
   box.setAttribute("role", "radiogroup");
-  box.setAttribute("aria-label", words.gallery_parts[5]);
+  box.setAttribute("aria-label", words.engine_write);
   const card = (state, glyph, title, says, checked) => {
     const made = element("label", `option-card${state === "focus" ? " focus" : ""}`);
     const radio = element("input");
@@ -1248,9 +1248,22 @@ function placeToast() {
   if (focused && over(focused, foot)) toast.classList.add("high");
 }
 
-function say(text) {
+// With an action — « Annuler » after a version made current (D121 4a) —, its button last, as GNOME's and Material's
+// toasts; pressed, the toast goes and the action runs. Never the only way back: « Versions » swaps them again.
+function say(text, action = null) {
   clearTimeout(toastFor);
   toast.replaceChildren(icon("check"), element("span", "", text));
+  if (action) {
+    const undo = element("button", "button ghost", action.label);
+    undo.type = "button";
+    undo.addEventListener("click", () => {
+      clearTimeout(toastFor);
+      toast.hidden = true;
+      toast.replaceChildren();
+      action.act();
+    });
+    toast.append(undo);
+  }
   toast.classList.remove("high");
   toast.style.top = toast.style.bottom = "";
   toast.hidden = false;
@@ -2154,30 +2167,107 @@ function startsOnPage(id, words, command) {
 
 // The last version a redo replaced (D113): brought back by one button that names its time and model;
 // the one left becomes the previous, so the same button brings it back.
-function previousBack(words, session, step, previous, model) {
-  const back = element("button", "open");
-  back.type = "button";
-  back.id = `${step}-previous`;
-  const was = [madeOn(words, previous.made), model].filter(Boolean).join(" · ");
-  back.textContent = was ? fill(words.previous_back, was) : words.previous_back.replace(/\s*\(\{\}\)$/, "");
-  const help = element("p", "says", words.previous_help);
-  help.id = `${step}-previous-help`;
+// A version's line in « Versions » (D121 4a): when it was made, by what, how long it took and its cost when its
+// file says (D93, D97) — as its card's line says them; nothing said of what is not known.
+function versionSaid(words, version, by) {
+  return [madeOn(words, version.made), by].filter(Boolean).join(" · ") + tookAndCost(version, words);
+}
+
+// What made a transcript, as its card says it: a service's model by its host, this computer's by its name.
+function heardBy(words, engine, model) {
+  const elsewhere = engine && !["whisper.cpp", "SpeechAnalyzer"].includes(engine);
+  return elsewhere ? (model || "—") + fill(words.written_via, engine) : model ? spoken(model) : engine || "";
+}
+
+// « Refaire ▾ › Versions » (D121 4a): for the summary and the transcript, the version shown and the one kept beside
+// it (D113), each its line. The kept one is made current — said in the toast with « Annuler », which swaps them back —
+// or sent to the trash once asked, « Annuler » focused, its button destructive (PDR-0008); the current one is never
+// deleted. A dialog of rows, each its title, its line and its buttons (GNOME HIG's boxed list); Escape closes it.
+function versionsDialog(session, words, kept) {
+  const name = nameOf(session);
+  const dialog = element("dialog", "dialog versions-dialog");
+  const heading = element("h2", "", words.versions);
+  heading.id = "versions-title";
+  dialog.setAttribute("aria-labelledby", heading.id);
   const failed = element("p", "note warn");
+  failed.setAttribute("role", "status");
   failed.hidden = true;
-  back.addEventListener("click", async () => {
-    waiting(back, true);
-    try {
-      await window.__TAURI__.core.invoke("previous_back", { name: nameOf(session), step });
-      await refresh();
-    } catch (why) {
-      failed.textContent = fill(words.previous_failed, why);
-      failed.hidden = false;
-      waiting(back, false);
+  const refocus = () => document.getElementById("redo-open")?.focus();
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+    refocus();
+  };
+  const said = (text, why) => {
+    failed.textContent = fill(text, why);
+    failed.hidden = false;
+  };
+  dialog.append(heading);
+  for (const { step, title, current, previous } of kept) {
+    const part = element("section", "versions-part");
+    part.append(element("h3", "", title));
+    for (const [which, line] of [["current", current], ["previous", previous]]) {
+      const row = element("div", "version");
+      row.dataset.step = step;
+      row.dataset.which = which;
+      const what = element("div", "what");
+      what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), element("p", "provenance", line));
+      row.append(what);
+      if (which === "previous") {
+        const swap = () => window.__TAURI__.core.invoke("previous_back", { name, step });
+        const made = element("button", "button secondary", words.version_made_current);
+        made.id = `${step}-made-current`;
+        made.addEventListener("click", async () => {
+          waiting(made, true);
+          try {
+            await swap();
+          } catch (why) {
+            waiting(made, false);
+            return said(words.previous_failed, why);
+          }
+          close();
+          await refresh();
+          refocus();
+          say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => say(fill(words.previous_failed, why))) });
+        });
+        const forget = element("button", "button secondary", words.version_forget);
+        forget.id = `${step}-forget`;
+        forget.addEventListener("click", async () => {
+          const yes = await ask({ title: words.version_forget_title, says: words.version_forget_says,
+            cancel: words.send_cancel, confirm: words.version_forget_confirm, destructive: true });
+          if (!yes) return;
+          try {
+            await window.__TAURI__.core.invoke("previous_forgotten", { name, step });
+          } catch (why) {
+            return said(words.version_forget_failed, why);
+          }
+          close();
+          await refresh();
+          refocus();
+        });
+        for (const button of [made, forget]) button.type = "button";
+        const actions = element("div", "actions");
+        actions.append(made, forget);
+        row.append(actions);
+      }
+      part.append(row);
     }
+    dialog.append(part);
+  }
+  const shut = element("button", "button secondary", words.versions_close);
+  shut.type = "button";
+  shut.addEventListener("click", close);
+  const actions = element("div", "actions");
+  actions.append(shut);
+  dialog.append(failed, actions);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
   });
-  const box = element("div", "previous");
-  box.append(back, help, failed);
-  return box;
+  document.body.append(dialog);
+  roundTheDialog(dialog);
+  dialog.showModal();
+  dialog.querySelector(".version button")?.focus();
 }
 
 // A meeting's summary sent to a destination the user set up (D110, PDR-0007), on their gesture each time:
@@ -2433,7 +2523,6 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     other.id = "minutes-other-version";
     card.append(other);
   }
-  if (previous) card.append(previousBack(words, session, "minutes", previous, previous.model ? modelSaid(previous.model) : ""));
   // The transcript corrected after they were written (D62): said, and made again only on a click.
   const corrected = transcript.state === "present" ? Math.max(0, ...transcript.segments.map((segment) => Date.parse(segment.edited ?? "") || 0)) : 0;
   if (corrected > (Date.parse(read.made ?? "") || 0)) {
@@ -2983,12 +3072,6 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     heard.append(lineWith(heardSaid + tookAndCost(read, words), pick), said, box);
   } else heard.append(element("p", "maker", heardSaid + tookAndCost(read, words)));
   card.append(heard);
-  // Its model said as its own line says it: a service's by its host, this computer's by its name.
-  if (previous) {
-    const elsewhere = previous.provider && !["whisper.cpp", "SpeechAnalyzer"].includes(previous.provider);
-    const model = elsewhere ? (previous.model || "—") + fill(words.written_via, previous.provider) : previous.model ? spoken(previous.model) : previous.provider || "";
-    card.append(previousBack(words, session, "transcript", previous, model));
-  }
   if (!read.complete) card.append(element("p", "note", words.being_made));
   if (read.unread > 0) card.append(element("p", "note", fill(words.unread, read.unread)));
   const lines = element("ol", "lines");
@@ -3390,6 +3473,15 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const redoing = [];
   if (minutes.state === "present") redoing.push(["redo-minutes-item", words.redo_title, () => redoDialog(session, words, "minutes")]);
   if (transcript.state === "present") redoing.push(["redo-transcript-item", words.redo_transcript_title, () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))]);
+  // « Versions » (D121 4a), once a version is kept beside the one shown (D113): never a menu item that lists nothing.
+  const kept = [];
+  if (previous_minutes && minutes.state === "present")
+    kept.push({ step: "minutes", title: words.minutes_title, current: versionSaid(words, minutes, minutes.model ? modelSaid(minutes.model) : ""),
+      previous: versionSaid(words, previous_minutes, previous_minutes.model ? modelSaid(previous_minutes.model) : "") });
+  if (previous_transcript && transcript.state === "present")
+    kept.push({ step: "transcript", title: words.transcript_title, current: versionSaid(words, transcript, heardBy(words, transcript.engine, transcript.model)),
+      previous: versionSaid(words, previous_transcript, heardBy(words, previous_transcript.provider, previous_transcript.model)) });
+  if (kept.length) redoing.push(["versions-item", words.versions, () => versionsDialog(session, words, kept)]);
   // Nothing to make again — neither summary nor transcript —: no « Refaire » at all, never a button that does nothing.
   const redo = redoing.length
     ? moreActions(redoing, words, { id: "redo-open", menuId: "redo-menu", glyph: "rotate-ccw", label: words.meeting_redo, name: words.meeting_redo, chevron: true })
