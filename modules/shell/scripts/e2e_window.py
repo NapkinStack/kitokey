@@ -14506,9 +14506,15 @@ def nothing_silent(now: dt.datetime) -> None:
                 " return asked === 'makings' && window.making ? { ...answer, minutes: { name, model: 'm', provider: 'p' } } : answer; } };"
                 "window.restore = () => { window.__TAURI__.core = real; };", "2026-10-20_10-00")
             wait_for(browser, lambda b: b.execute_script("return document.getElementById('context').dataset.making === 'true'"), 8)
+            focused = browser.execute_script("document.getElementById('play')?.focus(); return document.activeElement.id || document.activeElement.tagName")
             browser.execute_script("window.making = false")
             said = wait_for(browser, lambda b: text(b, "context-said") == not_read + "REFUS" and shown(b, "context-said"), 8)
             check(f"a context not read back after a making: said ({language})", said, text(browser, "context-said"))
+            # Said in « Détails » folded (D121 4b): opened to show it, a status, the focus left where it was (D67).
+            where = browser.execute_script("const s = document.getElementById('context-said'), d = s.closest('details');"
+                                           " return [d ? d.open : null, s.getAttribute('role'), document.activeElement.id || document.activeElement.tagName]")
+            check(f"said in « Détails », opened to show it, a status, the focus where it was ({language})",
+                  where == [True, "status", focused], (where, focused))
             check("its text stays as it was", browser.execute_script("return document.getElementById('context-text').value") == "Budget 2026")
             # Read back after the next making: the sentence goes.
             def a_making(refusing: bool) -> None:
