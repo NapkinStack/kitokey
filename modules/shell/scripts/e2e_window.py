@@ -952,7 +952,7 @@ class Window:
             raise SystemExit("tauri-driver did not answer")
         # Settings in tabs (D123): an element of a hidden tab is acted on in its tab, chosen first, as a person would;
         # a lookup or a read never chooses one (TabbedElement). A stand-in browser (tests/e2e_ports.rs) is left as it is.
-        if isinstance(self.browser, webdriver.Remote):
+        if hasattr(self.browser, "_web_element_cls"):
             self.browser._web_element_cls = TabbedElement
         # Whichever window opened: the small one at rest, or the full one's sections named.
         wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
