@@ -16505,13 +16505,14 @@ def main() -> int:
             check("while its minutes are written, the meeting is busy on the page that frees space", held and "en cours de traitement" in " ".join(busy), busy)
             # Elsewhere when they are written — the settings, being changed —: that page is left alone.
             browser.execute_script("location.hash = '#/settings'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes"), 5)
+            # Waited for by script: a lookup would choose « minutes »'s tab and write its address (D123).
+            wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('minutes')"), 5)
             browser.execute_script("window.__kept = document.getElementById('settings').firstElementChild")
             made = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
             check("what a meeting lacks is offered, and made on the word", made)
             time.sleep(2)
-            check("written while another page is shown, that page is not drawn again under the user",
-                  browser.execute_script("return document.getElementById('settings').firstElementChild === window.__kept && location.hash === '#/settings'"))
+            left = browser.execute_script("return [document.getElementById('settings').firstElementChild === window.__kept, location.hash]")
+            check("written while another page is shown, that page is not drawn again under the user", left == [True, "#/settings"], left)
             # The one waiting, now being written, shown: written, its page shows them by itself.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             turn = wait_for(browser, lambda b: (other / "minutes.md").exists(), 10)
