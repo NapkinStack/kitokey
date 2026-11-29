@@ -4128,10 +4128,12 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     if (!engines) return;
     const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
     cards.box.id = `engine-cards-${job}`;
-    // Every control an id of its own (D101): each card's radio and its « Détails », by their place.
+    // Every control an id of its own (D101): each card's radio and its « Détails », by their place. The group one name
+    // over the page's drawings, Settings' only group for that job: the focus and the arrows find it again once saved.
     cards.box.querySelectorAll(".engine-card").forEach((card, at) => {
       const radio = card.querySelector("input[type=radio]");
       radio.id = `engine-${job}-${at}`;
+      radio.name = `settings-engine-${job}`;
       radio.disabled = locked;
       card.querySelector("summary").id = `engine-${job}-${at}-details`;
     });

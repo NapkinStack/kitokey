@@ -8916,7 +8916,9 @@ def focus_swept(now: dt.datetime) -> None:
                 click(browser, other, elsewhere)
                 return other
             browser.execute_script("document.getElementById(arguments[0]).focus()", checked)
-            ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+            # The last radio checked: ↑ to the one before it, as a list's last option (↓ there moved nothing, d122b1 at f0d3f42).
+            last = checked == group[-1][0]
+            ActionChains(browser).send_keys(Keys.ARROW_UP if last else Keys.ARROW_DOWN).perform()
             return "radio"
         if kind == "list":
             if control["options"] < 2:
