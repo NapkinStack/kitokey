@@ -10828,6 +10828,10 @@ def palette_used(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 2, 10)
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
+        # Said where a search is looked for: the sidebar's field says Ctrl+K in its tooltip (criterion 1), never as its own key.
+        hint = browser.execute_script("const f = document.getElementById('find'); return [f.title, f.getAttribute('aria-keyshortcuts')]")
+        check("the sidebar's « Rechercher » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
+              hint == ["Rechercher une action ou une réunion (Ctrl+K)", None], hint)
         # From a field, Ctrl+K is not taken (criterion 1): the sidebar's search keeps the keys.
         browser.find_element(By.ID, "find").click()
         chord(browser, Keys.CONTROL, "k")
