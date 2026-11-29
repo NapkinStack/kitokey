@@ -60,7 +60,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     cards.push(
       { engine: "auto", value: "", name: words.engine_auto, at: "here", state: auto.state, said: autoSaid, facts: words.engine_auto_says, mark: words.engine_default, details: autoDetails, checked: true },
       { engine: "local", value: "local", name: words.engine_here, at: "here", state: auto.state, said: said(auto.state, auto.bytes), facts: words.engine_here_says, details: autoDetails, checked: false },
-      { engine: "online", value: "online", name: words.engine_online_kind, at: "online", state: online, said: said(online), facts: words.engine_online_says, details: services.map((service) => service.name), checked: false },
+      { engine: "online", value: "online", name: words.engine_online_kind, at: "online", state: online, said: said(online), facts: writing ? words.engine_online_says : words.engine_online_hears_says, details: services.map((service) => service.name), checked: false },
     );
   } else {
     const own = scope === "meeting" ? (writing ? offered.chosen.minutes : offered.chosen.transcription) : null;
