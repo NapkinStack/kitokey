@@ -1382,6 +1382,10 @@ pub struct Window {
     /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
     /// none.
     pub engine_online_says: &'static str,
+    /// What an online transcription service does, on the first run's card (#1355; V8: what leaves,
+    /// for where). Shows: an engine card, as its facts. When: the first run, to transcribe. At most:
+    /// about 60 characters. Placeholders: none.
+    pub engine_online_hears_says: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
@@ -2509,6 +2513,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "Online",
             engine_online_kind: "Online service",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
+            engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_ready: "Ready",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
@@ -3109,6 +3114,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
+            engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_ready: "Prêt",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",

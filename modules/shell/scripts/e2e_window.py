@@ -15460,6 +15460,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
           draw('meeting-write', { job: 'write', offered: meeting, scope: 'meeting', services: [service] });
           draw('confidential-write', { job: 'write', offered: kept, scope: 'meeting', services: [service] });
           draw('first', { job: 'write', offered: next, scope: 'first', services: [] });
+          draw('first-transcribe', { job: 'transcribe', offered: next, scope: 'first', services: [service] });
           return [next.auto_writing.model, next.auto_hearing.bytes];
         })().then(done, (why) => done(String(why)));"""
     # One structure, read the same way in every scope: the e2e's one reader of the card.
@@ -15473,6 +15474,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               name: c.querySelector(':scope > label .name')?.textContent ?? null,
               where: c.querySelector(':scope > label .where')?.textContent ?? null,
               said: c.querySelector(':scope > label .state')?.textContent ?? null,
+              facts: c.querySelector(':scope > label .facts')?.textContent ?? null,
               marked: c.querySelector(':scope > label .default') !== null,
               details: c.querySelector(':scope > details > summary') !== null,
               radio: radio ? [radio.name, radio.value, radio.checked, radio.disabled] : null };
@@ -15489,7 +15491,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script("return typeof words === 'object' && words !== null"), 10)
         auto = browser.execute_async_script(mount, service)
         check("the scopes drawn by engineCards(), from models_offered", isinstance(auto, list), auto)
-        cards = {key: browser.execute_script(read, key) for key in ("settings-write", "settings-transcribe", "meeting-write", "confidential-write", "first")}
+        cards = {key: browser.execute_script(read, key) for key in ("settings-write", "settings-transcribe", "meeting-write", "confidential-write", "first", "first-transcribe")}
         every = [card for key in cards if cards[key] for card in cards[key]["cards"]]
         groups = [{card["radio"][0] for card in cards[key]["cards"]} for key in cards if cards[key]]
         check("each scope one group of radios of its own: one name in a scope, none shared between two",
@@ -15537,6 +15539,12 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               [c["radio"][1] for c in first] == ["", "local", "online"] and first[0]["marked"] and first[0]["radio"][2]
               and [c["state"] for c in first] == ["ready", "ready", "key"] and first[1]["at"] == "here" and first[2]["at"] == "online",
               first)
+        # #1355: the « Service en ligne » card says what leaves for its job — the text to write, the audio to transcribe.
+        online = {key: next((c["facts"] for c in (cards[key] or {"cards": []})["cards"] if c["engine"] == "online"), None) for key in ("first", "first-transcribe")}
+        check("the first run's online card says what leaves for its job: the text alone to write, the audio to transcribe — never « jamais le son » there",
+              online["first"] == "Plus rapide. Seul le texte part, jamais le son."
+              and online["first-transcribe"] is not None and "L’audio part" in online["first-transcribe"] and "jamais le son" not in online["first-transcribe"],
+              online)
         # Each card chosen in turn, as a click on its radio: its caller told the card's value and state.
         browser.execute_script("""for (const box of document.querySelectorAll('#cs-cards fieldset'))
             for (const radio of box.querySelectorAll('input[type=radio]')) radio.click();""")
