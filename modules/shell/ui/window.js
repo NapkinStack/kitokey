@@ -4128,6 +4128,13 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     if (!engines) return;
     const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
     cards.box.id = `engine-cards-${job}`;
+    // To transcribe, the default Whisper model is « Auto »'s own, its card naming it: Settings hold no « Auto » apart
+    // from that model, so a card of its own would be a choice the page could never show checked.
+    if (job === "transcribe") {
+      for (const card of cards.box.querySelectorAll(".engine-card[data-engine=whisper]")) {
+        if (JSON.parse(card.querySelector("input").value).model === engines.auto_hearing.model) card.remove();
+      }
+    }
     // Every control an id of its own (D101): each card's radio and its « Détails », by their place. The group one name
     // over the page's drawings, Settings' only group for that job: the focus and the arrows find it again once saved.
     cards.box.querySelectorAll(".engine-card").forEach((card, at) => {
