@@ -3954,6 +3954,9 @@ function minutesRow(minutes, words, locked) {
   const box = element("div", "step");
   const title = element("span", "name", words.minutes_step);
   title.id = "minutes-title";
+  // A group named by its step (WAI-ARIA, group): its fields, named as the transcription's are, told apart by it.
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-labelledby", title.id);
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
   const savedHere = !!minutes.provider && minutes.provider === minutes.ollama_address;
   const own = !!minutes.provider && !savedHere && online < 0;
@@ -4380,6 +4383,9 @@ function showSettings(shown, minutes, words) {
   // named, its key tested at once, then one of its models; an address of one's own under « Avancé ».
   const title = element("span", "name", words.transcription);
   title.id = "transcription-title";
+  // A group named by its step (WAI-ARIA, group): its fields, named as the summary's are, told apart by it.
+  step.setAttribute("role", "group");
+  step.setAttribute("aria-labelledby", title.id);
   // The services that hear, offered by name as the minutes' are (D63); any other, an address of the user's.
   const presetOf = (text) => shown.hearing.findIndex((hearing) => hearing.address === text);
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
@@ -4491,6 +4497,10 @@ function showSettings(shown, minutes, words) {
   const hearing = () => shown.hearing[Number(servicePick.value)];
   const [keyWrap, serviceKey] = guidedField("transcription-key", words.service_key, "password", "", locked);
   serviceKey.autocomplete = "off";
+  // Optional, said under the field and read with it (aria-describedby), outside its label: its name stays « Clé d’API ».
+  const keyHelp = element("p", "says", words.service_key_help);
+  keyHelp.id = "transcription-key-help";
+  serviceKey.setAttribute("aria-describedby", keyHelp.id);
   const keyTest = guidedButton("transcription-key-test", words.key_test, false, locked);
   const keySaid = element("p", "says");
   keySaid.id = "transcription-key-said";
@@ -4646,7 +4656,7 @@ function showSettings(shown, minutes, words) {
   });
   const service = element("div", "fields");
   service.id = "transcription-away";
-  service.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
+  service.append(serviceWrap, keyWrap, keyHelp, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
   row.append(label, pick, hereSave);
   const here = element("p", "status here", words.on_this_computer);
   here.append(element("code", "tag", words.builtin));

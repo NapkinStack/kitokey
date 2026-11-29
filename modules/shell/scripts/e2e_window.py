@@ -425,6 +425,15 @@ def chosen(browser, element_id: str, value: str) -> None:
         check(f"#{element_id}: « {value} » chosen", False, f"#{element_id} offered no « {value} » to choose for 10 s")
 
 
+def advanced_to(browser, path: str, unfolded: bool) -> bool:
+    """A step's « Avancé » brought to the state asked, pressed only when it is not already there: D123 folds it at
+    first, #948 keeps it as the user left it; a sequence says the state it starts from, never toggles blind."""
+    toggle = f"{path}-advanced"
+    if (browser.find_element(By.ID, toggle).get_attribute("aria-expanded") == "true") != unfolded:
+        press(browser, toggle)
+    return wait_for(browser, lambda b: b.find_element(By.ID, toggle).get_attribute("aria-expanded") == ("true" if unfolded else "false"), 3)
+
+
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510)."""
@@ -1784,7 +1793,8 @@ def service_named(now: dt.datetime) -> None:
         check("drawn anew after: nor then", browser.execute_script(said) == "", browser.execute_script(said))
         listed.clear()
         choose(browser, "transcription-service", "0")
-        press(browser, "transcription-advanced")
+        # « Avancé » folded by the user: pressed only if it is unfolded (D123 folds it at first).
+        advanced_to(browser, "transcription", False)
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
         press(browser, "transcription-key-test")
@@ -1804,6 +1814,15 @@ def service_named(now: dt.datetime) -> None:
                                         " return [t.getAttribute('aria-expanded'), !!s && s.getClientRects().length > 0]")
         check("drawn anew before « Enregistrer »: « Avancé » left folded as the user folded it, the service's « Enregistrer » offered (#948)",
               folded == ["false", True], folded)
+        # And the other way (#948): unfolded by the user, drawn anew, it stays unfolded, its address field shown; then
+        # folded again, as the sequence after it starts.
+        advanced_to(browser, "transcription", True)
+        browser.execute_script("window.__old = document.getElementById('transcription-advanced'); refresh()")
+        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('transcription-advanced')"), 5)
+        unfolded = browser.execute_script("const t = document.getElementById('transcription-advanced'), p = document.getElementById('transcription-provider');"
+                                          " return [t.getAttribute('aria-expanded'), !!p && p.getClientRects().length > 0]")
+        check("drawn anew: « Avancé » left unfolded as the user unfolded it, the address field shown (#948, D123)", unfolded == ["true", True], unfolded)
+        advanced_to(browser, "transcription", False)
         # The key typed, not yet saved, still there to be saved with it (#948).
         typed = browser.execute_script("return document.getElementById('transcription-key').value")
         check("drawn anew before « Enregistrer »: the key typed still in its field", typed == "sk-stand-in-not-a-key", len(typed))
@@ -4533,9 +4552,42 @@ def settings_at_rest(now: dt.datetime) -> None:
                 owed = key in ("listening", "storage", "general") or (key == "sharing" and way == "here")
                 check(f"{way}, « {key} »: {'an « Avancé » of its own, folded, not empty' if owed else 'no « Avancé », nothing technical to fold'} (D123)",
                       folds is not None and (len(folds) >= 1 if owed else folds == []) and all(f == ["false", True, True] for f in folds), folds)
+            if way == "online":
+                # The two keys share a name, « Clé d’API »: each told apart by its step, a group named by its title
+                # (WAI-ARIA group, aria-labelledby), and the transcription's « optional » read with its field.
+                browser.execute_script("location.hash = '#/settings/listening'")
+                wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-key"), 10)
+                groups = browser.execute_script(
+                    "return ['transcription-key', 'minutes-key'].map((id) => { const f = document.getElementById(id), g = f?.closest('[role=group]');"
+                    " const t = g && document.getElementById(g.getAttribute('aria-labelledby'));"
+                    " return [f?.labels?.[0]?.textContent.trim() ?? null, t ? t.textContent.trim() : null,"
+                    " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]; })")
+                check("online, « listening »: both keys named « Clé d’API », each in a group named by its step, the two names apart;"
+                      " the transcription's key described « Facultative si votre serveur n’en demande pas. » (D123)",
+                      [g[0] for g in groups] == ["Clé d’API", "Clé d’API"] and all(g[1] for g in groups) and groups[0][1] != groups[1][1]
+                      and groups[0][2] == ["Facultative si votre serveur n’en demande pas."], groups)
             if way == "here":
                 developer = browser.execute_script("const d = document.getElementById('developer'); return d ? d.getClientRects().length > 0 : null")
                 check("here, at rest: the developer mode's switch folded under « Avancé » (D123)", developer is False, developer)
+    # In English too, where the help is its own sentence: « Écoute » with a service for each step at 420 px, the help
+    # under the transcription's key measured inside its card (D95), no name said twice.
+    meetings = WORK / "at-rest-online-en"
+    meetings.mkdir(exist_ok=True)
+    window = Window(meetings, "en_US.UTF-8", ways["online"])
+    window.env.update(XDG_DATA_HOME=str(data))
+    with window as browser:
+        browser.set_window_size(420, 900)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-key-help"), 10)
+        wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+        over = browser.execute_script(SETTINGS_OVERFLOW)
+        help_box = browser.execute_script("const h = document.getElementById('transcription-key-help'), c = h?.closest('section.card');"
+                                          " if (!h || !c) return null; const r = h.getBoundingClientRect(), k = c.getBoundingClientRect();"
+                                          " return [h.textContent.trim(), r.width > 0 && r.left >= k.left - 0.5 && r.right <= k.right + 0.5]")
+        check("online, English, « listening » at 420 px: nothing past its card or the window, the key's help inside its card (D95, D123)",
+              bool(drawn) and over == [] and help_box == ["Optional if your server doesn’t ask for one.", True], (over, help_box))
+        laid = browser.execute_script(SETTINGS_SAID_TWICE)
+        check("online, English, « listening » at 420 px: no name said twice (D123)", laid["twice"] == [], laid)
 
 
 def toasts_said(now: dt.datetime) -> None:

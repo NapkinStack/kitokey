@@ -890,6 +890,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, a field's label. When: a service
     /// hears. At most: one line. Placeholders: none.
     pub service_key: &'static str,
+    /// Shows: Settings, « Modèles », the transcription's step, under the key's field, read with it. When: a
+    /// service hears. At most: one line. Placeholders: none.
+    pub service_key_help: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, a checkbox before anything is sent
     /// (D43). When: a service hears whose host is not this computer. At most: no limit.
     /// Placeholders: {} the host.
@@ -2352,7 +2355,8 @@ pub fn window(language: Language) -> Window {
             service_option: "A service I name",
             service_address: "Service address",
             service_model: "Model",
-            service_key: "API key (if required)",
+            service_key: "API key",
+            service_key_help: "Optional if your server doesn’t ask for one.",
             service_agree: "I agree to send my meetings’ audio to {}",
             service_save: "Save",
             service_test: "Test",
@@ -2960,7 +2964,8 @@ pub fn window(language: Language) -> Window {
             service_option: "Un service que je choisis",
             service_address: "Adresse du service",
             service_model: "Modèle",
-            service_key: "Clé d’API (si demandée)",
+            service_key: "Clé d’API",
+            service_key_help: "Facultative si votre serveur n’en demande pas.",
             service_agree: "J’accepte que le son de mes réunions soit envoyé à {}",
             service_save: "Enregistrer",
             service_test: "Tester",
