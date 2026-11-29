@@ -99,7 +99,7 @@ func dominant(_ samples: [Float], rate: Double) -> Double? {
 
 struct Result: Codable, Sendable {
     let path: String
-    let status: String  // ok · heard_not_the_tone · silence · no_audio · error · not_run · timeout
+    let status: String  // ok · heard_not_the_tone · silence · no_audio · error · not_run
     let rms_dbfs: Float?
     let dominant_hz: Double?
     let buffers: Int
@@ -150,7 +150,7 @@ func limited(_ limit: Double, _ path: String, _ work: @escaping @Sendable (Stage
 extension Result {
     func named(_ stage: Stage, _ limit: Double) -> Result {
         guard status == "timeout" else { return self }
-        return .failed(path, "no answer within \(Int(limit)) s, waiting in \(stage.now)", status: "timeout")
+        return .failed(path, "no answer within \(Int(limit)) s, waiting in \(stage.now)")
     }
 }
 
