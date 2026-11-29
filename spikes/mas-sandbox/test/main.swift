@@ -130,13 +130,16 @@ func describe(_ error: Error) -> String {
 
 func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
 
+/// Resumes a continuation once, whoever answers first.
+final class Once: @unchecked Sendable {
+    let lock = NSLock()
+    var done = false
+    init() {}
+}
+
 /// The answer of `ask`, or `fallback` once `limit` seconds have passed without one: a permission
 /// dialog no one answers (a CI runner) must not hold the run.
 func within<T: Sendable>(_ limit: Double, fallback: T, _ ask: @escaping @Sendable (@escaping @Sendable (T) -> Void) -> Void) async -> T {
-    final class Once: @unchecked Sendable {
-        let lock = NSLock()
-        var done = false
-    }
     let once = Once()
     return await withCheckedContinuation { continuation in
         let finish: @Sendable (T) -> Void = { value in
