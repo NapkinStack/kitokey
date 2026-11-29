@@ -6,8 +6,8 @@
 // crop cut on the right, flat, 55svh tall at most. The picture of the site's theme, the toggle's as well as the
 // system's, at the same scale in both. The window, 1440 × 900 shot at 2×, is drawn smaller than its own size (about
 // 0.76), so the header's « Kitokey » and both audio tracks sit whole in the frame's unmasked part, and its pixels stay
-// twice the drawn ones. Tilted at rest (rotateY(-12deg) rotateX(4deg) under a 1000 px perspective, 128 px under
-// privacy's two cards from 1041 px: the decider's option A, 2026-11-29), straightened while the pointer is over it; under reduced motion or on a touch
+// twice the drawn ones. Tilted at rest (rotateY(-12deg) rotateX(4deg) under a 1000 px perspective, the two cards
+// 128 px under it from 1041 px: the decider's option A and order, 2026-11-29), straightened while the pointer is over it; under reduced motion or on a touch
 // screen, the tilt stays still (the decider, 2026-11-29, on #1368: no straightening by the scroll, which Firefox
 // lacks and which ends before anyone looks). The hero 900 px tall at most at 1440. The checks are spec-d's 16, as the audit amended them (its fix 9),
 // plus its fixes 1, 2 and 6.
@@ -66,6 +66,9 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(page, /class="pins?"|data-pin=/, "a numbered mark");
     const block = between(between(page, `id="${PRIVACY[lang]}"`, "</section>"), '<div class="pshot', "</figure>");
     assert.match(block, /^<div class="pshot rise"><ul class="pl">/);
+    // The decider (2026-11-29): the screens first, then the two cards, in the source as on the screen.
+    const privacy = between(page, `id="${PRIVACY[lang]}"`, "</section>");
+    assert.ok(privacy.indexOf('<div class="pshot') > 0 && privacy.indexOf('<div class="pshot') < privacy.indexOf('<div class="io'), "the cards before the screens");
     assert.doesNotMatch(block, /<ol|<p[ >]/, "a numbered list or a description");
     const list = between(block, '<ul class="pl">', "</ul>");
     const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, li]) => li);
@@ -142,7 +145,7 @@ async function measure(page) {
     return {
       iw: innerWidth, ih: innerHeight, scroll: document.scrollingElement.scrollWidth, site: document.documentElement.dataset.site,
       F: { left: F.left, right: F.right, top: F.top, height: F.height }, L: { left: L.left, right: L.right, bottom: L.bottom, width: L.width }, shLeft: sh.left,
-      gap: Math.round(P.top - io.bottom), centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
+      gap: Math.round(io.top - P.bottom), first: P.top < io.top, centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
       gradients: (style.maskImage || style.webkitMaskImage || "").match(/linear-gradient/g)?.length ?? 0,
       shown: shown.length, src: img?.currentSrc ?? "", alt: img?.alt ?? "", hidden: img?.hasAttribute("aria-hidden"),
       natural: img ? [img.naturalWidth, img.naturalHeight] : [],
@@ -204,9 +207,11 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
             if (Math.abs(m.centre - width / 2) > 2) fail("the block not centred");
             if (m.gradients !== 1) fail("a right dissolve");
           }
-          // Under privacy's two cards: 128 px from 1041 px (option A), 64 px below, 40 px on a phone.
+          // The screens before privacy's two cards (the decider, 2026-11-29), at every width; the cards 128 px under them
+          // from 1041 px (option A's space), 64 px below, 40 px on a phone.
+          if (!m.first) fail("the cards above the screens");
           const gap = width > 1040 ? 128 : width > 640 ? 64 : 40;
-          if (Math.abs(m.gap - gap) > 1) fail(`${m.gap} px under the cards, not ${gap}`);
+          if (Math.abs(m.gap - gap) > 1) fail(`the cards ${m.gap} px under the screens, not ${gap}`);
           if (width === 1440) {
             const row = width - m.L.left;
             if (!(m.L.width <= 0.3 * row && width - m.F.left >= 0.65 * row)) fail("shares of the row");
