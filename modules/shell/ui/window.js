@@ -4128,7 +4128,13 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     if (!engines) return;
     const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
     cards.box.id = `engine-cards-${job}`;
-    for (const radio of cards.box.querySelectorAll("input[type=radio]")) radio.disabled = locked;
+    // Every control an id of its own (D101): each card's radio and its « Détails », by their place.
+    cards.box.querySelectorAll(".engine-card").forEach((card, at) => {
+      const radio = card.querySelector("input[type=radio]");
+      radio.id = `engine-${job}-${at}`;
+      radio.disabled = locked;
+      card.querySelector("summary").id = `engine-${job}-${at}-details`;
+    });
     cards.onChange(({ value }) => engineChosen(job, value));
     const toggle = element("button", "disclose-advanced");
     toggle.type = "button";
@@ -5112,6 +5118,8 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   if (focusMinutes) {
     focusMinutes = false;
     tabs.choose("listening");
+    // The minutes' setup is folded under its engine cards (D122): unfolded first, as a person would.
+    if (!engineAdvanced.write) document.getElementById("engine-advanced-write")?.click();
     document.getElementById("minutes-online")?.click();
     const minutesPick = document.getElementById("minutes-service");
     minutesPick?.scrollIntoView({ block: "center" });

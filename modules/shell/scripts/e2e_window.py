@@ -507,9 +507,10 @@ REVEAL = ("let found = [];"
           " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
           " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
           " if (fold) document.getElementById('general-advanced')?.click();"
-          # A job's setup, folded under its engine cards (D122): its « Avancé » unfolded, as a person would.
-          " const engine = !arguments[2] && shown && found[0]?.closest('.engine-advanced[hidden]');"
-          " if (engine) document.querySelector(`[aria-controls=\"${engine.id}\"]`)?.click();")
+          # A job's setup, folded under its engine cards (D122): its « Avancé » unfolded, as a person would — for a
+          # list of its controls too, read as they are shown.
+          " for (const engine of new Set(shown ? found.map((e) => e.closest('.engine-advanced[hidden]')).filter(Boolean) : []))"
+          " document.querySelector(`[aria-controls=\"${engine.id}\"]`)?.click();")
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -8708,9 +8709,12 @@ def focus_kept(now: dt.datetime) -> None:
                  lambda b: keys(b, Keys.ARROW_DOWN), lambda: re.search(r"^language = ", settings(), re.M) is not None)
             # The model changed (the decider: « dans les réglages durant le changement de modèle »): the
             # transcription's, saved at once; the minutes', on this computer, saved by its « Enregistrer ».
+            # The default model chosen is « Auto », written as no `model` (D122): saved is the file's `model` line changed.
+            model_line = lambda: (re.search(r"^model = .*$", settings(), re.M) or [None])[0]
+            was_model = model_line()
             kept(browser, "Settings, the transcription's model chosen by the arrows", "model",
                  lambda b: keys(b, Keys.ARROW_UP if b.execute_script("return document.getElementById('model').selectedIndex") > 0 else Keys.ARROW_DOWN),
-                 lambda: "ggml-large-v3-turbo-q8_0" in settings())
+                 lambda: model_line() != was_model)
             if wait_for(browser, lambda b: b.find_elements(By.ID, "minutes") and b.find_element(By.ID, "minutes").is_displayed(), 5):
                 browser.execute_script("const t = document.getElementById('minutes'); t.scrollIntoView({block: 'center'}); t.focus();")
                 time.sleep(0.4)
