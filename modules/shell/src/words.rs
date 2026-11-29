@@ -554,9 +554,6 @@ pub struct Window {
     /// Shows: the sidebar and the recording bar, as a button. When: record button label while the
     /// recording stops. At most: about 24 characters. Placeholders: none.
     pub record_stopping: &'static str,
-    /// Shows: a meeting's page, its Redo… panel, as a button. When: closes the Redo panel. At most:
-    /// about 16 characters. Placeholders: none.
-    pub redo_cancel: &'static str,
     /// Shows: Settings, beside a setting just saved. When: for a moment after it is. At most: one
     /// line. Placeholders: none.
     pub saved: &'static str,
@@ -624,8 +621,29 @@ pub struct Window {
     /// gallery shown. At most: one line. Placeholders: none.
     pub gallery_title: &'static str,
     /// Shows: the gallery's sections: its buttons, its banners, its dialogs, its engine cards, its chips, its option
-    /// cards, its progress, its toasts (D120). When: the gallery shown. At most: one line each. Placeholders: none.
-    pub gallery_parts: [&'static str; 8],
+    /// cards, its progress, its toasts (D120), its tabs (D123). When: the gallery shown. At most: one line each.
+    /// Placeholders: none.
+    pub gallery_parts: [&'static str; 9],
+    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, privacy, general (D123,
+    /// ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 20 characters each,
+    /// the five on one row at 1100 px in French. Placeholders: none.
+    pub settings_tabs: [&'static str; 5],
+    /// Shows: the heading of the privacy tab's section, its full name (D123). When: Settings' privacy tab shown.
+    /// At most: about 30 characters. Placeholders: none.
+    pub storage_title: &'static str,
+    /// Shows: « Général »'s last part, its heading (D123). When: Settings' « Général » shown. At most: one word.
+    /// Placeholders: none.
+    pub about_title: &'static str,
+    /// Shows: the licence, under « À propos » (D123, PDR-0001). When: Settings' « Général » shown. At most: one
+    /// line. Placeholders: none.
+    pub about_licence: &'static str,
+    /// Shows: « À propos »'s three links, as buttons — the source code, the components' licences, the privacy
+    /// policy (D123). When: Settings' « Général » shown. At most: about 30 characters each. Placeholders: none.
+    pub about_links: [&'static str; 3],
+    /// Shows: how the updates come, under « À propos »: through the Microsoft Store (Windows), through the
+    /// system's package manager (Linux) (D123, PDR-0001, PDR-0004). When: Settings' « Général » shown, on that
+    /// system; none on macOS. At most: one line each. Placeholders: none.
+    pub about_updates: [&'static str; 2],
     /// The menu of a meeting's rarer actions (D89), and a setting's name before its value.
     /// Shows: a meeting's page, as a name for a screen reader. When: icon button (tooltip) of the
     /// menu of rarer actions. At most: no limit. Placeholders: none.
@@ -928,6 +946,26 @@ pub struct Window {
     /// Shows: Settings, « Général », a switch: its name, then its line under it. When: always. At
     /// most: one line for the name, the line wraps. Placeholders: none.
     pub reminder: [&'static str; 2],
+    /// J, K and « ? » as shortcuts, a single key each (D128, WCAG 2.2 SC 2.1.4). Shows: Settings,
+    /// « Général », a switch: its name, then its line under it. When: always. At most: one line for
+    /// the name, the line wraps. Placeholders: none.
+    pub single_keys: [&'static str; 2],
+    /// The sheet of the window's shortcuts (D128), its title. Shows: a dialog opened by « ? ». When:
+    /// asked. At most: about 30 characters. Placeholders: none.
+    pub keys_title: &'static str,
+    /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Échap,
+    /// J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
+    /// line. Placeholders: none.
+    pub keys_does: [&'static str; 9],
+    /// The keys named in the user's language: Shift, then Escape (D128). Shows: the sheet and the
+    /// tooltips, in a shortcut. When: always. At most: 6 characters. Placeholders: none.
+    pub keys_named: [&'static str; 2],
+    /// Closes the sheet (D128). Shows: the sheet, as its button. When: asked. At most: 12
+    /// characters. Placeholders: none.
+    pub keys_close: &'static str,
+    /// The sheet's two column headers: the keys, then what they do (D128, WCAG 2.2 SC 1.3.1). Shows: the
+    /// sheet, atop its table. When: asked. At most: about 10 characters each. Placeholders: none.
+    pub keys_heads: [&'static str; 2],
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -1298,20 +1336,12 @@ pub struct Window {
     /// The button beside the meeting last stopped (D92). Shows: the bar at rest. When: the meeting
     /// ready, stopped or failed; a press opens its page. At most: 12 characters. Placeholders: none.
     pub bar_last_open: &'static str,
-    /// « Avancé » (D90, board 6; D91), closed by default, in the bar opened and in *Refaire…*: the
-    /// meeting's own models, Settings' choice first, said as such — what it holds said on it.
-    /// Shows: the recording bar and Redo…, as a button. When: disclosure: per-meeting models.
-    /// At most: about 30 characters. Placeholders: none.
-    pub bar_advanced: &'static str,
     /// Shows: the recording bar and Redo…, as a label. When: per-meeting transcription model.
     /// At most: about 30 characters. Placeholders: none.
     pub models_transcription: &'static str,
     /// Shows: the recording bar and Redo…, as a label. When: per-meeting minutes model. At most:
     /// about 30 characters. Placeholders: none.
     pub models_minutes: &'static str,
-    /// Shows: the recording bar and Redo…, as a choice of a list. When: first choice: Settings'
-    /// model. At most: about 60 characters. Placeholders: {} model.
-    pub models_settings: &'static str,
     /// Shows: the recording bar and Redo…, as a choice of a list. When: no model chosen in
     /// Settings. At most: about 30 characters. Placeholders: none.
     pub models_none: &'static str,
@@ -1386,9 +1416,31 @@ pub struct Window {
     /// (D126, mock-up v5). Shows: the first run, its top right, as marks. When: Kitokey's first
     /// start. At most: about 20 characters. Placeholders: {} the screen's number.
     pub first_step: &'static str,
-    /// Shows: the recording bar and Redo…, as a help line. When: per-meeting choice does not change
-    /// Settings. At most: no limit. Placeholders: none.
-    pub models_own_note: &'static str,
+    /// The first run's second screen, its title (D126, mock-up v5's screen 1b). Shows: the first run,
+    /// as its heading. When: after the first screen. At most: about 50 characters. Placeholders: none.
+    pub first_sound_title: &'static str,
+    /// Under it: what to do so that the two meters move (D126). Shows: the first run, under its
+    /// heading. When: after the first screen. At most: one line. Placeholders: none.
+    pub first_sound_lead: &'static str,
+    /// What is prepared meanwhile: the engine that hears, downloading (D126). Shows: the first run's
+    /// second screen, above its progress. When: it downloads. At most: about 40 characters.
+    /// Placeholders: none.
+    pub first_getting: &'static str,
+    /// How far it came, before its speed is known (D126). Shows: under the progress. When: it
+    /// downloads. At most: about 25 characters. Placeholders: {} the size come, {} the whole size.
+    pub first_got: &'static str,
+    /// How far it came and how long is left (D126). Shows: under the progress. When: it downloads.
+    /// At most: about 40 characters. Placeholders: {} the size come, {} the whole size, {} the time left.
+    pub first_got_left: &'static str,
+    /// That it comes once (D126), before `welcome_fetch_from`, which says where from and that it is checked.
+    /// Shows: under the progress. When: it downloads. At most: one line. Placeholders: none.
+    pub first_once: &'static str,
+    /// Back to the first screen (D126). Shows: the first run's second screen, as a button. When:
+    /// always there. At most: 12 characters. Placeholders: none.
+    pub first_back: &'static str,
+    /// The sound heard, on to the last screen (D126). Shows: the first run's second screen, as its
+    /// primary button. When: always there. At most: 16 characters. Placeholders: none.
+    pub first_works: &'static str,
     /// Shows: the recording bar and Redo…, as an error. When: choice not saved. At most: no limit.
     /// Placeholders: {} failure sentence.
     pub models_not_kept: &'static str,
@@ -1455,9 +1507,14 @@ pub struct Window {
     /// Shows: the « Dates mentionnées » panel, the label of the day the dates are read against. When: it is
     /// open. At most: about 20 characters. Placeholders: none.
     pub dates_day: &'static str,
-    /// Shows: the « Dates mentionnées » panel, a button. When: a meeting not confidential. At most: about 28
-    /// characters. Placeholders: none.
+    /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's asked again first
+    /// (PDR-0007 §4). At most: about 28 characters. Placeholders: none.
     pub dates_google: &'static str,
+    /// Shows: the « Dates mentionnées » panel, the question asked when a confidential meeting's dates are to go to
+    /// Google Calendar, before « Ouvrir » or « Annuler » (PDR-0007 §4, #1319): all that leaves (each date, its
+    /// passage, the person it concerns, the meeting's title), and where. When: a confidential meeting, each time.
+    /// At most: about 180 characters. Placeholders: none.
+    pub dates_confidential_ask: &'static str,
     /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's too. At most: about
     /// 40 characters. Placeholders: none.
     pub dates_ics: &'static str,
@@ -1514,19 +1571,17 @@ pub struct Window {
     /// Shows: « Faire de la place », the sidebar's foot, as a status. When: after freeing. At most:
     /// no limit. Placeholders: none.
     pub free_done: &'static str,
-    /// *Refaire…* on the minutes (D11's sixth board): the panel's title, question, note and gesture.
-    /// Shows: a meeting's page, as a name for a screen reader. When: icon button (tooltip) opening
-    /// the Redo panel. At most: no limit. Placeholders: none.
-    pub redo: &'static str,
-    /// Shows: a meeting's page, its Redo… panel, as a heading. When: redo the minutes. At most: no
+    /// « Refaire ▾ » on the minutes (D11's sixth board; D121, criterion 3): the dialog's title and note.
+    /// Shows: a meeting's page, its Redo dialog, as a heading. When: redo the minutes. At most: no
     /// limit. Placeholders: none.
     pub redo_title: &'static str,
-    /// Shows: a meeting's page, its Redo… panel, as a help line. When: uses this meeting's models.
-    /// At most: no limit. Placeholders: none.
-    pub redo_with: &'static str,
-    /// Shows: a meeting's page, its Redo… panel, as a help line. When: current minutes go to trash
+    /// Shows: a meeting's page, its Redo dialog, as a help line. When: current minutes go to trash
     /// once new ones are ready. At most: no limit. Placeholders: none.
     pub redo_note: &'static str,
+    /// The formats a summary is written in (D130): the six built in, in `formats::BUILT_IN`'s order.
+    /// Shows: Redo…'s list of formats, and the summary's line naming its format. When: a built-in
+    /// format is offered or named. At most: about 20 characters. Placeholders: none.
+    pub format_names: [&'static str; 6],
     /// Shows: the summary's redo panel, its one button that starts, naming the making and its model
     /// (D96): « Refaire le compte rendu avec Qwen3 14b ». When: a summary model is known, the meeting's,
     /// the one chosen in « Avancé » or Settings'; else `redo_title`. At most: wraps inside the panel.
@@ -2152,7 +2207,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Couldn’t reload the context: {}",
             record_starting: "Starting…",
             record_stopping: "Stopping…",
-            redo_cancel: "Cancel",
             saved: "Saved",
             small_not_confidential: "This meeting isn’t confidential. Open it to mark it as confidential.",
             trial_over: "Your trial has ended. Your meetings stay yours: you can still read, play and export them.",
@@ -2182,6 +2236,16 @@ pub fn window(language: Language) -> Window {
                 "Option cards",
                 "Progress",
                 "Toasts",
+                "Tabs",
+            ],
+            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Privacy", "General"],
+            storage_title: "Storage and privacy",
+            about_title: "About",
+            about_licence: "Free software under GPL v3",
+            about_links: ["Source code", "Components’ licences", "Privacy policy"],
+            about_updates: [
+                "Updates through the Microsoft Store.",
+                "Updates through your system’s package manager (Copr, PPA).",
             ],
             more_actions: "More actions",
             meeting_share: "Share",
@@ -2206,8 +2270,8 @@ pub fn window(language: Language) -> Window {
             here: "You",
             remote: "Others",
             voice: "voice {}",
-            here_described: "You — your microphone",
-            remote_described: "Others — the call’s audio",
+            here_described: "You (your microphone)",
+            remote_described: "Others (the call’s audio)",
             speakers_open: "Name the speakers…",
             speakers_save: "Save",
             speakers_cancel: "Cancel",
@@ -2277,6 +2341,25 @@ pub fn window(language: Language) -> Window {
                 "Remind me to tell participants",
                 "When a recording starts, a reminder prompts you to announce it.",
             ],
+            single_keys: [
+                "Single-key shortcuts",
+                "One key to move between meetings (J, K) or to see the shortcuts. Turn them off if voice control sets them off.",
+            ],
+            keys_title: "Keyboard shortcuts",
+            keys_does: [
+                "Record, or stop",
+                "Search in the page",
+                "Open Settings",
+                "Copy the summary",
+                "Fold or unfold the sidebar",
+                "Go back",
+                "Next meeting",
+                "Previous meeting",
+                "Show these shortcuts",
+            ],
+            keys_named: ["Shift", "Esc"],
+            keys_close: "Close",
+            keys_heads: ["Key", "Action"],
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -2412,10 +2495,8 @@ pub fn window(language: Language) -> Window {
             bar_last_stopped: "{}: stopped",
             bar_last_failed: "{}: {}",
             bar_last_open: "Open",
-            bar_advanced: "Advanced — models",
             models_transcription: "Transcription model",
             models_minutes: "Summary model",
-            models_settings: "From Settings: {}",
             models_none: "no model chosen",
             engine_transcribe: "Transcription engine",
             engine_write: "Summary engine",
@@ -2439,7 +2520,14 @@ pub fn window(language: Language) -> Window {
             first_later: "I’ll choose later",
             first_next: "Continue",
             first_step: "Step {} of 3",
-            models_own_note: "For this meeting only; Settings stay the same.",
+            first_sound_title: "Let’s check the sound while everything gets ready.",
+            first_sound_lead: "Say a few words. Both meters should move.",
+            first_getting: "Downloading the listening engine",
+            first_got: "{} of {}",
+            first_got_left: "{} of {} · about {}",
+            first_once: "Only once.",
+            first_back: "Back",
+            first_works: "It works",
             models_not_kept: "Choice not saved: {}",
             models_not_read: "Couldn’t load the models: {}",
             models_gone_transcription: "The transcription model chosen for this meeting is no longer installed — the one in Settings will be used.",
@@ -2460,6 +2548,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Tick the ones to put in your calendar. Nothing leaves this computer until you choose where.",
             dates_day: "Meeting day",
             dates_google: "Open in Google Calendar",
+            dates_confidential_ask: "This meeting is confidential: its dates, each with the words it was said in, the person it concerns and the meeting’s title, will leave this computer for Google Calendar.",
             dates_ics: "Save as a calendar file (.ics)",
             dates_saved: "Saved in {}.",
             check_failed: "Kitokey can’t listen to your microphone or the meeting audio right now. Close this panel and open it again.",
@@ -2481,9 +2570,8 @@ pub fn window(language: Language) -> Window {
             free_do_whole: "Move meetings to trash",
             free_busy: "in progress",
             free_done: "Done — moved to the trash.",
-            redo: "Redo…",
             redo_title: "Write the summary again",
-            redo_with: "Uses this meeting’s models (choose them under “Advanced”).",
+            format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
             redo_minutes_do: "Write the summary again with {}",
             redo_transcript_do: "Write the transcript again with {}",
@@ -2713,7 +2801,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Impossible de relire le contexte\u{a0}: {}",
             record_starting: "Démarrage…",
             record_stopping: "Arrêt…",
-            redo_cancel: "Annuler",
             saved: "Enregistré",
             small_not_confidential: "Cette réunion n’est pas confidentielle. Ouvrez-la pour la marquer comme telle.",
             trial_over: "Votre essai est terminé. Vos réunions restent à vous\u{a0}: vous pouvez toujours les lire, les écouter et les exporter.",
@@ -2743,6 +2830,16 @@ pub fn window(language: Language) -> Window {
                 "Cartes d’option",
                 "Progression",
                 "Messages brefs",
+                "Onglets",
+            ],
+            settings_tabs: ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"],
+            storage_title: "Stockage et confidentialité",
+            about_title: "À propos",
+            about_licence: "Logiciel libre sous GPL v3",
+            about_links: ["Code source", "Licences des composants", "Politique de confidentialité"],
+            about_updates: [
+                "Mises à jour par le Microsoft Store.",
+                "Mises à jour par le gestionnaire de paquets de votre système (Copr, PPA).",
             ],
             more_actions: "Plus d’actions",
             meeting_share: "Partager",
@@ -2767,8 +2864,8 @@ pub fn window(language: Language) -> Window {
             here: "Vous",
             remote: "Les autres",
             voice: "voix {}",
-            here_described: "Vous — votre micro",
-            remote_described: "Les autres — le son de l’appel",
+            here_described: "Vous (votre micro)",
+            remote_described: "Les autres (le son de l’appel)",
             speakers_open: "Nommer les intervenants…",
             speakers_save: "Enregistrer",
             speakers_cancel: "Annuler",
@@ -2841,6 +2938,25 @@ pub fn window(language: Language) -> Window {
                 "Me rappeler de prévenir les participants",
                 "Au début de chaque enregistrement, un rappel vous invite à annoncer que la réunion est enregistrée.",
             ],
+            single_keys: [
+                "Raccourcis à une touche",
+                "Une seule touche pour passer d’une réunion à l’autre (J, K) ou voir les raccourcis. Coupez-les si la commande vocale les déclenche.",
+            ],
+            keys_title: "Raccourcis clavier",
+            keys_does: [
+                "Enregistrer, ou arrêter",
+                "Rechercher dans la page",
+                "Ouvrir les Réglages",
+                "Copier le compte rendu",
+                "Replier ou déplier la barre latérale",
+                "Revenir en arrière",
+                "Réunion suivante",
+                "Réunion précédente",
+                "Afficher ces raccourcis",
+            ],
+            keys_named: ["Maj", "Échap"],
+            keys_close: "Fermer",
+            keys_heads: ["Touche", "Action"],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
@@ -2979,10 +3095,8 @@ pub fn window(language: Language) -> Window {
             bar_last_stopped: "{}\u{a0}: arrêtée",
             bar_last_failed: "{}\u{a0}: {}",
             bar_last_open: "Ouvrir",
-            bar_advanced: "Avancé — modèles",
             models_transcription: "Modèle de transcription",
             models_minutes: "Modèle du compte rendu",
-            models_settings: "Celui des Réglages\u{a0}: {}",
             models_none: "aucun modèle choisi",
             engine_transcribe: "Moteur de transcription",
             engine_write: "Moteur de rédaction",
@@ -3006,7 +3120,14 @@ pub fn window(language: Language) -> Window {
             first_later: "Je choisirai plus tard",
             first_next: "Continuer",
             first_step: "Étape {} sur 3",
-            models_own_note: "Pour cette réunion uniquement\u{202f}; les Réglages ne changent pas.",
+            first_sound_title: "On vérifie le son pendant que tout se prépare.",
+            first_sound_lead: "Parlez un peu. Les deux jauges doivent bouger.",
+            first_getting: "Téléchargement du moteur d’écoute",
+            first_got: "{} sur {}",
+            first_got_left: "{} sur {} · environ {}",
+            first_once: "Une seule fois.",
+            first_back: "Retour",
+            first_works: "Ça marche",
             models_not_kept: "Choix non enregistré\u{a0}: {}",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
             models_gone_transcription: "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé.",
@@ -3027,6 +3148,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Cochez celles à mettre dans votre agenda. Rien ne quitte cet ordinateur avant que vous choisissiez où.",
             dates_day: "Jour de la réunion",
             dates_google: "Ouvrir dans Google Agenda",
+            dates_confidential_ask: "Cette réunion est confidentielle\u{a0}: ses échéances, avec la phrase où chacune a été dite, la personne concernée et le titre de la réunion, vont quitter cet ordinateur pour Google Agenda.",
             dates_ics: "Enregistrer un fichier d’agenda (.ics)",
             dates_saved: "Enregistré dans {}.",
             check_failed: "Kitokey ne parvient pas à écouter votre micro ni le son de la réunion. Fermez ce panneau et rouvrez-le.",
@@ -3051,9 +3173,15 @@ pub fn window(language: Language) -> Window {
             free_do_whole: "Mettre les réunions à la corbeille",
             free_busy: "en cours de traitement",
             free_done: "C’est fait\u{a0}: tout est dans la corbeille.",
-            redo: "Refaire…",
             redo_title: "Refaire le compte rendu",
-            redo_with: "Refait avec les modèles de cette réunion (à choisir dans «\u{a0}Avancé\u{a0}»).",
+            format_names: [
+                "Général",
+                "Point individuel",
+                "Point d’équipe",
+                "Appel client",
+                "Entretien",
+                "Revue de projet",
+            ],
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
             redo_minutes_do: "Refaire le compte rendu avec {}",
             redo_transcript_do: "Refaire la transcription avec {}",
@@ -3595,34 +3723,34 @@ pub fn cause_own(cause: Cause, language: Language) -> Option<&'static str> {
     use Language::{English, French};
     Some(match (cause, language) {
         (Cause::TooSlow, English) => {
-            "{}, chosen for this meeting, took too long to respond. Try again later or choose a faster model in Redo…\u{a0}› Advanced."
+            "{}, chosen for this meeting, took too long to respond. Try again later or choose a faster engine in Redo\u{a0}› Write the summary again."
         }
         (Cause::TooSlow, French) => {
-            "{}, choisi pour cette réunion, n’a pas répondu à temps. Réessayez plus tard ou choisissez un modèle plus rapide dans Refaire…\u{a0}› Avancé."
+            "{}, choisi pour cette réunion, n’a pas répondu à temps. Réessayez plus tard ou choisissez un moteur plus rapide dans Refaire\u{a0}› Refaire le compte rendu."
         }
         (Cause::UnknownModel, English) => {
-            "The service doesn’t recognize {}, chosen for this meeting. Choose another in Redo…\u{a0}› Advanced."
+            "The service doesn’t recognize {}, chosen for this meeting. Choose another in Redo\u{a0}› Write the summary again."
         }
         (Cause::UnknownModel, French) => {
-            "Le service ne reconnaît pas {}, choisi pour cette réunion. Choisissez-en un autre dans Refaire…\u{a0}› Avancé."
+            "Le service ne reconnaît pas {}, choisi pour cette réunion. Choisissez-en un autre dans Refaire\u{a0}› Refaire le compte rendu."
         }
         (Cause::Down, English) => {
-            "The service is having problems. Try again later. If {} runs on this computer, it may be too large for its memory — choose a smaller one in Redo…\u{a0}› Advanced."
+            "The service is having problems. Try again later. If {} runs on this computer, it may be too large for its memory: choose a smaller one in Redo\u{a0}› Write the summary again."
         }
         (Cause::Down, French) => {
-            "Le service rencontre un problème. Réessayez plus tard. Si {} tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u{a0}: choisissez-en un plus petit dans Refaire…\u{a0}› Avancé."
+            "Le service rencontre un problème. Réessayez plus tard. Si {} tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u{a0}: choisissez-en un plus petit dans Refaire\u{a0}› Refaire le compte rendu."
         }
         (Cause::CutShort, English) => {
-            "{}, chosen for this meeting, stopped before finishing. Choose a model that handles longer answers in Redo…\u{a0}› Advanced."
+            "{}, chosen for this meeting, stopped before finishing. Choose an engine that handles longer answers in Redo\u{a0}› Write the summary again."
         }
         (Cause::CutShort, French) => {
-            "{}, choisi pour cette réunion, s’est arrêté avant la fin. Choisissez un modèle capable de réponses plus longues dans Refaire…\u{a0}› Avancé."
+            "{}, choisi pour cette réunion, s’est arrêté avant la fin. Choisissez un moteur capable de réponses plus longues dans Refaire\u{a0}› Refaire le compte rendu."
         }
         (Cause::NotMinutes, English) => {
-            "{}, chosen for this meeting, didn’t produce a summary. Try again or choose another model in Redo…\u{a0}› Advanced."
+            "{}, chosen for this meeting, didn’t produce a summary. Try again or choose another engine in Redo\u{a0}› Write the summary again."
         }
         (Cause::NotMinutes, French) => {
-            "{}, choisi pour cette réunion, n’a pas produit de compte rendu. Réessayez ou choisissez un autre modèle dans Refaire…\u{a0}› Avancé."
+            "{}, choisi pour cette réunion, n’a pas produit de compte rendu. Réessayez ou choisissez un autre moteur dans Refaire\u{a0}› Refaire le compte rendu."
         }
         _ => return None,
     })

@@ -21,6 +21,9 @@ export async function pages(dir = dist) {
 // whole (src/lib/nb.mjs, its own tests in v7-content and look-v7); a test of the words reads them unwrapped.
 export const unwrapped = (html) => html.replace(/<span class="nb">([^<]*)<\/span>/g, "$1");
 
+// The pages kept out of the index: the 404, and the three /notify answers with (ADR-0021).
+export const unindexed = (at) => at === "/404.html" || /^\/(en|fr)\/notify\/(sent|failed|confirmed)\/$/.test(at);
+
 export function route(file) {
   return file.slice(dist.length).replace(/index\.html$/, "");
 }
@@ -48,3 +51,17 @@ export async function serve() {
 // The machine's own Chromium or Chrome: playwright-core downloads no browser.
 export const chromium = process.env.CHROME_PATH
   ?? ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"].find(existsSync);
+
+// The text's font as a wider one sets it: `system-ui` is Noto Sans on the decider's machine, a DejaVu-like font on
+// GitHub's Ubuntu runner and on many visitors' screens (the coordinator, 2026-11-29: CI run 46250475858). A layout check
+// runs in both; this one fails when the machine lacks the font, rather than passing on a fallback.
+export const WIDE = "DejaVu Sans";
+export async function widened(page) {
+  await page.addStyleTag({ content: `body { font-family: "${WIDE}", monospace !important; }` });
+  const there = await page.evaluate((font) => {
+    const c = document.createElement("canvas").getContext("2d"), text = "Ubuntu 24.04 mmmiii";
+    c.font = `16px monospace`; const fallback = c.measureText(text).width;
+    c.font = `16px "${font}", monospace`; return c.measureText(text).width !== fallback;
+  }, WIDE);
+  if (!there) throw new Error(`${WIDE} is not installed: the wide font's checks cannot run`);
+}
