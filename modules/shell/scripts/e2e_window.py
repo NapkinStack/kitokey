@@ -5680,7 +5680,7 @@ def speakers_named(now: dt.datetime) -> None:
         focused = browser.execute_script("return document.activeElement.id")
         labels = browser.execute_script("return ['speaker-me', 'speaker-others'].map(id => document.getElementById(id).closest('label').textContent)")
         check("the panel opens with the focus on « Vous »'s field, each field labelled by its side",
-              opened and focused == "speaker-me" and labels == ["Vous — votre micro", "Les autres — le son de l’appel"]
+              opened and focused == "speaker-me" and labels == ["Vous (votre micro)", "Les autres (le son de l’appel)"]
               and browser.find_element(By.ID, "speakers-open").get_attribute("aria-expanded") == "true", [focused, labels])
         ActionChains(browser).send_keys("Sarah").perform()
         # Back to the window while typing (window.js's focus draws the page anew): the panel and what is typed stay.
