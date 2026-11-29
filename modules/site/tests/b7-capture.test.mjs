@@ -66,9 +66,14 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(page, /class="pins?"|data-pin=/, "a numbered mark");
     const block = between(between(page, `id="${PRIVACY[lang]}"`, "</section>"), '<div class="pshot', "</figure>");
     assert.match(block, /^<div class="pshot rise"><ul class="pl">/);
-    // The decider (2026-11-29): the screens first, then the two cards, in the source as on the screen.
+    // The decider (2026-11-29, on #1382's preview): the kicker and title, the screens, the lead, then the two cards, in
+    // the source as on the screen.
     const privacy = between(page, `id="${PRIVACY[lang]}"`, "</section>");
-    assert.ok(privacy.indexOf('<div class="pshot') > 0 && privacy.indexOf('<div class="pshot') < privacy.indexOf('<div class="io'), "the cards before the screens");
+    const at = (mark) => privacy.indexOf(mark);
+    assert.ok(at('<div class="pshot') > 0 && at('<div class="pshot') < at('<div class="io'), "the cards before the screens");
+    assert.ok(at('<div class="pshot') < at('<p class="io-lead') && at('<p class="io-lead') < at('<div class="io '), "the lead not between the screens and the cards");
+    assert.equal(privacy.split(landing.sovereign[lang].lead.slice(0, 20)).length, 2, "the lead not said once");
+    assert.doesNotMatch(between(privacy, '<div class="sh', "</div>"), /<p>/, "the lead still under the title");
     assert.doesNotMatch(block, /<ol|<p[ >]/, "a numbered list or a description");
     const list = between(block, '<ul class="pl">', "</ul>");
     const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, li]) => li);
@@ -133,7 +138,7 @@ async function measure(page) {
   await page.waitForFunction(() => [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
   return page.evaluate(() => {
     const box = (e) => e.getBoundingClientRect();
-    const f = document.querySelector(".pshot-f"), F = box(f), io = box(document.querySelector(".pshot").closest("section").querySelector(".io")), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot"));
+    const f = document.querySelector(".pshot-f"), F = box(f), io = box(document.querySelector(".pshot").closest("section").querySelector(".io")), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot")), LD = box(document.querySelector(".io-lead"));
     const sh = box(document.querySelector(".pshot").closest("section").querySelector(".sh"));
     const style = getComputedStyle(f);
     const shown = [...f.querySelectorAll("img")].filter((i) => i.offsetParent !== null);
@@ -145,7 +150,7 @@ async function measure(page) {
     return {
       iw: innerWidth, ih: innerHeight, scroll: document.scrollingElement.scrollWidth, site: document.documentElement.dataset.site,
       F: { left: F.left, right: F.right, top: F.top, height: F.height }, L: { left: L.left, right: L.right, bottom: L.bottom, width: L.width }, shLeft: sh.left,
-      gap: Math.round(io.top - P.bottom), first: P.top < io.top, centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
+      gap: Math.round(LD.top - P.bottom), above: Math.round(io.top - LD.bottom), first: P.top < LD.top && LD.top < io.top, centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
       gradients: (style.maskImage || style.webkitMaskImage || "").match(/linear-gradient/g)?.length ?? 0,
       shown: shown.length, src: img?.currentSrc ?? "", alt: img?.alt ?? "", hidden: img?.hasAttribute("aria-hidden"),
       natural: img ? [img.naturalWidth, img.naturalHeight] : [],
@@ -207,11 +212,13 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
             if (Math.abs(m.centre - width / 2) > 2) fail("the block not centred");
             if (m.gradients !== 1) fail("a right dissolve");
           }
-          // The screens before privacy's two cards (the decider, 2026-11-29), at every width; the cards 128 px under them
-          // from 1041 px (option A's space), 64 px below, 40 px on a phone.
-          if (!m.first) fail("the cards above the screens");
+          // The screens, the lead, then privacy's two cards (the decider, 2026-11-29), at every width: the lead 128 px under
+          // the screens from 1041 px (option A's space), 64 px below, 40 px on a phone; the cards under it as under a title.
+          if (!m.first) fail("not the screens, the lead, then the cards");
           const gap = width > 1040 ? 128 : width > 640 ? 64 : 40;
-          if (Math.abs(m.gap - gap) > 1) fail(`the cards ${m.gap} px under the screens, not ${gap}`);
+          if (Math.abs(m.gap - gap) > 1) fail(`the lead ${m.gap} px under the screens, not ${gap}`);
+          const above = width > 640 ? 48 : 32;
+          if (Math.abs(m.above - above) > 1) fail(`the cards ${m.above} px under the lead, not ${above}`);
           if (width === 1440) {
             const row = width - m.L.left;
             if (!(m.L.width <= 0.3 * row && width - m.F.left >= 0.65 * row)) fail("shares of the row");
