@@ -181,6 +181,9 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
           if (!m.alt || m.hidden) fail("the picture not described");
           // Smaller than the app's own size, and sharp: its pixels at least twice the drawn ones.
           if (!(m.imgWidth > 0 && m.natural[0] >= 2 * m.imgWidth)) fail("drawn past the app's own size, or blurred");
+          // The decider's cap (#1368, 2026-11-29): the window drawn 1100 px wide at 1440, never wider at any width.
+          if (m.imgWidth > 1100) fail(`drawn ${m.imgWidth} px wide, over 1100`);
+          if (width === 1440 && Math.abs(m.imgWidth - 1100) > 2) fail(`drawn ${m.imgWidth} px wide at 1440, not 1100`);
           if (width > 640) {
             // « Kitokey » and both tracks whole above the fade, within the screen: only the right may be cut.
             const { brand, tracks } = BOXES[lang][scheme];
