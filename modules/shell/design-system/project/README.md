@@ -1,6 +1,6 @@
 # Kitokey — design system
 
-Exported from the code by `modules/shell/scripts/design-export.py`, from commit `6dfcfe2cbed67afcbaba5cc4a15e06a1e850127f` (2026-11-29T06:22:07+01:00). The code is the
+Exported from the code by `modules/shell/scripts/design-export.py`, from commit `62f4c44decfd2f16a9c4d1e34e0c1d6e95d7df04` (2026-11-29T10:43:51+01:00). The code is the
 source: `modules/shell/ui/tokens.css` and `ui/components.css`. A design explored here comes back as a pull request on
 those two files, never as an edit of this export.
 
