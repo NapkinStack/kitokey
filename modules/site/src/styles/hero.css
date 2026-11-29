@@ -39,7 +39,8 @@ html[data-site="dark"] .halo::after { mix-blend-mode: screen; opacity: .04; }
 .top .theme-toggle .ico { width: 20px; height: 20px; }
 
 /* ---- The hero ---- */
-.hero { position: relative; padding: 40px 0 112px; }
+/* B7.1b: 56 px under the proofs' line, the hero 900 px tall at most at 1440 (it was 951). */
+.hero { position: relative; padding: 40px 0 56px; }
 .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
 .hero .pitch { position: relative; }
 .hero h1 { font-family: var(--display); font-weight: 780; font-size: clamp(38px, 4vw, 54px); line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
@@ -170,12 +171,21 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
 .cta-note .mark { width: auto; height: .85em; height: 1.2cap; }
 .cta-note .mark.on-dark, html[data-site="dark"] .cta-note .mark.on-light { display: none; }
 html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
-/* B5: the app itself on a row of its own under the promise, the wrap's whole width, as Linear's and Granola's heroes
-   show theirs: one window in a frame, its caption under it. The Store's own screenshot (D103's store_shots), light in
-   both themes, lifted on the dark ground. */
-.hero .wrap.shot-w { display: block; margin-top: 64px; }
-.hero .shot-f { margin: 0; padding: 10px; border: 1px solid var(--border-subtle); border-radius: calc(var(--r-xl) + 10px); background: color-mix(in srgb, var(--bg-surface) 60%, transparent); box-shadow: var(--e2); }
-.hero .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); outline: 1px solid var(--border-subtle); }
-html[data-site="dark"] .hero .shot-f { border-color: var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
-.hero .shot-f figcaption { margin-top: 12px; color: var(--text-secondary); font-size: 14px; text-align: center; }
-@media (max-width: 640px) { .hero .wrap.shot-w { margin-top: 40px; } .hero .shot-f { padding: 6px; border-radius: calc(var(--r-xl) + 6px); } }
+/* B7 (the audit, bonus 2): what a buyer can check, one line of words under the hero, no logo. */
+.hero .wrap.proofs-w { display: block; margin-top: 48px; }
+.proofs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; margin: 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+.proofs span + span::before { content: "·"; margin: 0 12px; color: var(--text-tertiary); }
+/* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, its sentence under. */
+.hero-notify { flex: 1 1 100%; display: grid; gap: 6px; }
+.hero-notify .notify-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.hero-notify input[type="email"] { flex: 1 1 220px; min-height: 48px; padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-control); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 16px; }
+.hero-notify button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--sp-5); border: 0; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
+.hero-notify button:hover { background: var(--accent-hover); }
+.hero-notify .mark { display: inline-block; width: 1cap; height: 1cap; margin-right: 8px; background: currentColor; -webkit-mask: url(/img/brands/windows-logo-2021.svg) center / contain no-repeat; mask: url(/img/brands/windows-logo-2021.svg) center / contain no-repeat; }
+.hero-notify .notify-said { margin: 0; font-size: 13px; color: var(--text-tertiary); }
+.hero-notify .notify-said a { color: var(--accent); }
+.hero-notify .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 640px) { .hero-notify button { width: 100%; justify-content: center; } }
+/* B7 (the audit, bonus 5): the dots kept out of the text's column: masked under it at a wide screen, half as strong on a phone. */
+@media (min-width: 1041px) { .hero .voices { -webkit-mask-image: linear-gradient(90deg, transparent 0 48%, #000 62%); mask-image: linear-gradient(90deg, transparent 0 48%, #000 62%); } }
+@media (max-width: 640px) { .hero .voices { opacity: .5; } }

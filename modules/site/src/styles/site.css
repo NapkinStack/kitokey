@@ -28,6 +28,7 @@
   --record: #C2352D; --private: #6E56CF; --private-bg: #F3F0FF;
   --track-me: var(--accent); --track-others: #0F766E; --focus: #2253CF;
   --mark: #FDE68A;
+  --glow-a: rgb(34 83 207/.22); --glow-b: rgb(110 86 207/.20); --bezel: color-mix(in srgb, var(--bg-surface) 55%, transparent);
   --e1: 0 1px 2px rgb(17 19 24/.05), 0 4px 12px -8px rgb(30 50 100/.12);
   --e2: 0 1px 2px rgb(20 30 55/.06), 0 10px 24px -12px rgb(30 50 100/.18);
   --e3: 0 1px 2px rgb(0 0 0/.08), 0 24px 56px -20px rgb(30 50 100/.30);
@@ -81,37 +82,35 @@ p { text-wrap: pretty; }
 .ico { width: 1.5rem; height: 1.5rem; flex: none; }
 
 /* Install: the commands on a dark block, one tab per system. */
-/* On the grid of every other section (v7): its heading at the wrap's left, its commands no wider than 860 px. */
-.get .code { max-width: 860px; }
-/* In the dark theme, the commands' block is edged in the control's ink, so it stands out of the canvas (nora, #1318). */
-html[data-site="dark"] .code { outline: 1px solid var(--border-control); }
-.code { position: relative; background: #0F1218; color: #E6EAF2; border-radius: 20px; padding: 1.4rem; margin-top: 2rem; }
-.code pre { margin: 0; overflow-x: auto; font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
-.code pre .p { color: #8AB0FF; user-select: none; }
-/* « Copy » on the commands' first line, at the block's right (GitHub's and Stripe's code blocks): no band above them.
-   1.4rem of padding, a 44 px button centred on a .95rem × 1.8 line. */
-.code-bar { position: absolute; top: calc(1.4rem + .95rem * .9 - 22px); right: 1.4rem; font-size: .9rem; }
-.code pre { padding-right: 7rem; }
-/* The systems' tabs above the code (B5), on the page's ground as Docker's and Tailscale's docs draw theirs: the chosen
-   one in the text's colour over the accent's line, the others in the secondary text's. */
-.get .os-tabs { max-width: 860px; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2rem; border-bottom: 1px solid var(--border-subtle); }
-.get .os-tabs + .code { margin-top: 0; border-top-left-radius: 0; }
-.os-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-bottom: -1px; padding: .3rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
+/* B6 (the decider, 2026-11-28): the install a card of the site, no longer a narrow black slab. Light on the page's
+   ground, the content's whole width, a fine edge; its systems' tabs and « Copy » in its header; the commands in monospace
+   on a tinted ground under it; Fedora's note under the card (Docker's, Stripe's and Tailscale's docs). In the dark
+   theme its edge in the control's ink, 3:1 against the canvas (nora, #1318). */
+.code { position: relative; margin-top: 2rem; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; }
+html[data-site="dark"] .code { border-color: var(--border-control); }
+.code-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 8px; border-bottom: 1px solid var(--border-subtle); }
+.code pre { margin: 0; padding: 1.2rem 1.4rem; overflow-x: auto; background: var(--bg-sunken); font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
+.code pre .p { color: var(--accent); user-select: none; }
+/* The systems' tabs (WAI-ARIA APG): the chosen one in the text's colour over the accent's line, the others in the
+   secondary text's, the line on the header's edge. */
+.get .os-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.os-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; margin-bottom: -1px; padding: .3rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
 .os-tab:hover { color: var(--text-primary); }
 .os-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
-.copy { background: #262C3A; color: #F2F4F8; border: 0; border-radius: 999px; min-height: 44px; padding: .3rem .95rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
-.copy:hover { background: #333B4D; }
-.code :focus-visible { outline-color: #8AB0FF; }
-.os-note { color: #B7BFCE; font-size: .9rem; margin: .9rem 0 0; }
-.os-note a { color: #8AB0FF; }
-.os-note code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; color: #E6EAF2; }
+.copy { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-bottom-color: var(--border-control); border-radius: var(--r-md); min-height: 36px; padding: .2rem .9rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.copy:hover { background: var(--bg-hover); }
+.code :focus-visible { outline-color: var(--accent); }
+/* Under the card, 10 px (9c at 443a83c: `.end p` had taken its margin, the note stuck to the card). */
+.get .os-note { color: var(--text-secondary); font-size: .9rem; margin: 10px 0 0; }
+.os-note a { color: var(--accent); }
+.os-note code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; color: var(--text-primary); }
 @media (max-width: 420px) { .code pre { font-size: .8rem; } }
-/* On a phone « Copy » on a line of its own above the commands (the audit at 5bab75a: at 390 and 360 px it covered the
-   first one, the pre's right padding met only at the end of its scroll); the systems' tabs tighter, on one line. */
+/* On a phone the tabs take the header's whole line and « Copy » a line of its own under them, still above the commands
+   (the audit at 5bab75a); the tabs tighter, on one line, their text 14 px at least (d30dbd1, at 360 px). */
 @media (max-width: 640px) {
-  .code-bar { position: static; display: flex; justify-content: flex-end; margin-bottom: .6rem; }
-  .code pre { padding-right: 0; }
-  .get .os-tabs { gap: 0; }
+  .code-h { flex-wrap: wrap; padding: 0; border-bottom: 0; }
+  .get .os-tabs { flex: 1 0 100%; gap: 0; padding: 0 4px; border-bottom: 1px solid var(--border-subtle); }
+  .code-h .copy { margin: 8px 12px 0 auto; }
   .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; }
 }
 /* At 360 px the French third tab wrapped (the coordinator's run at d30dbd1), and again in a wider system font, as
@@ -137,6 +136,7 @@ html[data-site="dark"] {
   --success: #63D49C; --warning: #F5B54A; --warning-bg: #2A2214;
   --record: #FF7A72; --private: #B9A6FF; --private-bg: #221D38;
   --track-others: #F2C14E; --focus: #8AB0FF; --mark: #FBBF24;
+  --glow-a: rgb(138 176 255/.26); --glow-b: rgb(185 166 255/.16); --bezel: rgb(255 255 255/.04);
   --e1: 0 1px 2px rgb(0 0 0/.12), 0 4px 12px -8px rgb(0 0 0/.3), inset 0 0 0 1px rgb(255 255 255/.06);
   --e2: 0 1px 2px rgb(0 0 0/.15), 0 10px 24px -12px rgb(0 0 0/.45), inset 0 0 0 1px rgb(255 255 255/.06);
   --e3: 0 1px 2px rgb(0 0 0/.2), 0 24px 56px -20px rgb(0 0 0/.75), inset 0 0 0 1px rgb(255 255 255/.06);
@@ -161,7 +161,8 @@ main section[id] { scroll-margin-top: calc(var(--sp-3) - 104px); }
 @media (max-width: 640px) { main section[id] { scroll-margin-top: calc(var(--sp-3) - 72px); } }
 /* The install tabs' marks at one optical height, each its own colours (the decider, 2026-11-28). */
 .os-tab img { height: 18px; width: auto; flex: none; }
-/* Debian's red on any ground: on a white plate of its own, its rect unchanged (box-shadow), its colours too. */
-.os-tab .mark-debian { background: #FFFFFF; border-radius: 3px; box-shadow: 0 0 0 3px #FFFFFF; }
+/* Debian's red on any ground: on a round white plate of its own, like Ubuntu's disc (9c at 443a83c: the square one
+   jarred in the dark at 390 px); the swirl contained in an 18 px square, the plate 24 px. */
+.os-tab .mark-debian { background: #FFFFFF; border-radius: 50%; width: 18px; height: 18px; padding: 3px; object-fit: contain; }
 /* Ubuntu's white Circle of Friends on the light ground: on its own orange (#E95420, Ubuntu's), its file unchanged (BRANDS.md). */
 .os-tab .mark-ubuntu { background: #E95420; border-radius: 3px; box-shadow: 0 0 0 3px #E95420; }

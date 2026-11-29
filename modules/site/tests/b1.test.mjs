@@ -38,7 +38,7 @@ test("the language switch: a globe, then the other language's name in full, in t
   for (const [lang, other, name] of [["fr", "en", "English"], ["en", "fr", "Français"]]) {
     const html = await page(lang);
     const switcher = html.match(/<a class="lang"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    assert.match(switcher, new RegExp(`^<a class="lang" href="/${other}/" hreflang="${other}">`), `/${lang}/: ${switcher.slice(0, 80)}`);
+    assert.match(switcher, new RegExp(`^<a class="lang" href="/${other}/" hreflang="${other}" title="[^"]+">`), `/${lang}/: ${switcher.slice(0, 80)}`);
     assert.match(switcher, /^<a[^>]*><svg class="ico"[^>]*aria-hidden="true"/, `/${lang}/: no globe first`);
     assert.match(switcher, new RegExp(`<span lang="${other}">${name}</span></a>$`), `/${lang}/: « ${name} »`);
     assert.doesNotMatch(switcher, /aria-label/, `/${lang}/: a name other than the one shown`);
@@ -72,10 +72,11 @@ test("the privacy section says what GDPR is spared, as a fact, never a badge of 
   }
 });
 
-test("« Reste sur votre ordinateur » begins with the lock", async () => {
+// B7 point 4 (2026-11-29): the lock moved from before the title into the box's tile, the title right after it.
+test("« Toujours sur votre ordinateur » follows the lock, in its tile", async () => {
   for (const lang of ["fr", "en"]) {
-    const h3 = (await page(lang)).match(/<div class="box here">[\s\S]*?<h3>([\s\S]*?)<\/h3>/)?.[1] ?? "";
-    assert.match(h3, /^<svg[^>]*><use href="#i-lock"\/><\/svg>/, `/${lang}/: « ${text(h3)} »`);
+    const head = (await page(lang)).match(/<div class="box here"><div class="box-h">([\s\S]*?)<h3>/)?.[1] ?? "";
+    assert.match(head, /^<span class="tile priv"><svg[^>]*><use href="#i-lock"\/><\/svg><\/span><div>$/, `/${lang}/: « ${head} »`);
   }
 });
 
