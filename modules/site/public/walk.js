@@ -1,8 +1,8 @@
-// kitokey.com, site v7 (validated by the decider on 2026-11-26): the walkthrough. Four steps in a loop (record 3 s,
-// confidential 3.5 s, the two voices 5 s, the minutes 6 s), playing only while the scene is visible and the tab shown,
+// kitokey.com, site v7 (validated by the decider on 2026-11-26): the walkthrough. Six steps in a loop (record 3 s,
+// confidential 3.5 s, the two voices 5 s, the minutes 6 s, then, B3, the dates 5 s and the minutes sent 5.5 s), playing only while the scene is visible and the tab shown,
 // held while hovered or focused. A tab shows its step and the loop goes on from there; the arrows, Home and End move
 // between the tabs (WAI-ARIA's tabs pattern). On a narrow screen and under reduced motion the scene is not displayed
-// (walk.css): four static cards stand for it, and nothing here runs. #walk-1 to #walk-4 in the address shows that
+// (walk.css): six static cards stand for it, and nothing here runs. #walk-1 to #walk-6 in the address shows that
 // step at its end and holds it, for a capture.
 (() => {
   "use strict";
@@ -18,7 +18,7 @@
   const page = stage.querySelector(".w-page");
   // The panel's own text, for a screen reader: the selected step's sentence (the scene's layers are hidden from it).
   const said = stage.querySelector(".w-said");
-  const STEPS = [3000, 3500, 5000, 6000];
+  const STEPS = [3000, 3500, 5000, 6000, 5000, 5500];
   const N = 44;
   let step = 1, held = false, visible = false, elapsed = 0, secs = 0, lt = 0, ph = 0, tick = 0, started = false;
 
@@ -85,17 +85,17 @@
     const now = Date.now(), dt = lt ? Math.min(0.25, (now - lt) / 1000) : 0;
     lt = now;
     if (step <= 3) { ph += dt; secs += dt; paint(); }
-    if (!held) { elapsed += dt * 1000; if (elapsed >= STEPS[step - 1]) show((step % 4) + 1); }
+    if (!held) { elapsed += dt * 1000; if (elapsed >= STEPS[step - 1]) show((step % STEPS.length) + 1); }
   };
   const run = () => { if (visible && !tick && !document.hidden && !reduce.matches) tick = setInterval(loop, 125); };
 
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => { show(i + 1); run(); });
     tab.addEventListener("keydown", (e) => {
-      const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: 3 }[e.key];
+      const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
-      const j = (to + 4) % 4;
+      const j = (to + tabs.length) % tabs.length;
       tabs[j].focus();
       tabs[j].click();
     });
@@ -106,7 +106,7 @@
   walk.addEventListener("focusin", () => hold(true));
   walk.addEventListener("focusout", (e) => hold(walk.contains(e.relatedTarget) || walk.matches(":hover")));
 
-  const frozen = /^#walk-([1-4])$/.exec(location.hash);
+  const frozen = /^#walk-([1-6])$/.exec(location.hash);
   if (frozen) {
     walk.classList.add("frozen");
     ph = 1.3; secs = 12;

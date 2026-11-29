@@ -624,10 +624,26 @@ pub struct Window {
     /// cards, its progress, its toasts (D120), its tabs (D123). When: the gallery shown. At most: one line each.
     /// Placeholders: none.
     pub gallery_parts: [&'static str; 9],
-    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, storage and privacy,
-    /// general (D123, ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 28
-    /// characters each. Placeholders: none.
+    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, privacy, general (D123,
+    /// ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 20 characters each,
+    /// the five on one row at 1100 px in French. Placeholders: none.
     pub settings_tabs: [&'static str; 5],
+    /// Shows: the heading of the privacy tab's section, its full name (D123). When: Settings' privacy tab shown.
+    /// At most: about 30 characters. Placeholders: none.
+    pub storage_title: &'static str,
+    /// Shows: « Général »'s last part, its heading (D123). When: Settings' « Général » shown. At most: one word.
+    /// Placeholders: none.
+    pub about_title: &'static str,
+    /// Shows: the licence, under « À propos » (D123, PDR-0001). When: Settings' « Général » shown. At most: one
+    /// line. Placeholders: none.
+    pub about_licence: &'static str,
+    /// Shows: « À propos »'s three links, as buttons — the source code, the components' licences, the privacy
+    /// policy (D123). When: Settings' « Général » shown. At most: about 30 characters each. Placeholders: none.
+    pub about_links: [&'static str; 3],
+    /// Shows: how the updates come, under « À propos »: through the Microsoft Store (Windows), through the
+    /// system's package manager (Linux) (D123, PDR-0001, PDR-0004). When: Settings' « Général » shown, on that
+    /// system; none on macOS. At most: one line each. Placeholders: none.
+    pub about_updates: [&'static str; 2],
     /// The menu of a meeting's rarer actions (D89), and a setting's name before its value.
     /// Shows: a meeting's page, as a name for a screen reader. When: icon button (tooltip) of the
     /// menu of rarer actions. At most: no limit. Placeholders: none.
@@ -1491,9 +1507,14 @@ pub struct Window {
     /// Shows: the « Dates mentionnées » panel, the label of the day the dates are read against. When: it is
     /// open. At most: about 20 characters. Placeholders: none.
     pub dates_day: &'static str,
-    /// Shows: the « Dates mentionnées » panel, a button. When: a meeting not confidential. At most: about 28
-    /// characters. Placeholders: none.
+    /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's asked again first
+    /// (PDR-0007 §4). At most: about 28 characters. Placeholders: none.
     pub dates_google: &'static str,
+    /// Shows: the « Dates mentionnées » panel, the question asked when a confidential meeting's dates are to go to
+    /// Google Calendar, before « Ouvrir » or « Annuler » (PDR-0007 §4, #1319): all that leaves (each date, its
+    /// passage, the person it concerns, the meeting's title), and where. When: a confidential meeting, each time.
+    /// At most: about 180 characters. Placeholders: none.
+    pub dates_confidential_ask: &'static str,
     /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's too. At most: about
     /// 40 characters. Placeholders: none.
     pub dates_ics: &'static str,
@@ -2245,7 +2266,15 @@ pub fn window(language: Language) -> Window {
                 "Toasts",
                 "Tabs",
             ],
-            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Storage and privacy", "General"],
+            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Privacy", "General"],
+            storage_title: "Storage and privacy",
+            about_title: "About",
+            about_licence: "Free software under GPL v3",
+            about_links: ["Source code", "Components’ licences", "Privacy policy"],
+            about_updates: [
+                "Updates through the Microsoft Store.",
+                "Updates through your system’s package manager (Copr, PPA).",
+            ],
             more_actions: "More actions",
             meeting_share: "Share",
             export_pdf: "Export to PDF",
@@ -2547,6 +2576,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Tick the ones to put in your calendar. Nothing leaves this computer until you choose where.",
             dates_day: "Meeting day",
             dates_google: "Open in Google Calendar",
+            dates_confidential_ask: "This meeting is confidential: its dates, each with the words it was said in, the person it concerns and the meeting’s title, will leave this computer for Google Calendar.",
             dates_ics: "Save as a calendar file (.ics)",
             dates_saved: "Saved in {}.",
             check_failed: "Kitokey can’t listen to your microphone or the meeting audio right now. Close this panel and open it again.",
@@ -2840,12 +2870,14 @@ pub fn window(language: Language) -> Window {
                 "Messages brefs",
                 "Onglets",
             ],
-            settings_tabs: [
-                "Enregistrement",
-                "Écoute et rédaction",
-                "Partage",
-                "Stockage et confidentialité",
-                "Général",
+            settings_tabs: ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"],
+            storage_title: "Stockage et confidentialité",
+            about_title: "À propos",
+            about_licence: "Logiciel libre sous GPL v3",
+            about_links: ["Code source", "Licences des composants", "Politique de confidentialité"],
+            about_updates: [
+                "Mises à jour par le Microsoft Store.",
+                "Mises à jour par le gestionnaire de paquets de votre système (Copr, PPA).",
             ],
             more_actions: "Plus d’actions",
             meeting_share: "Partager",
@@ -3154,6 +3186,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Cochez celles à mettre dans votre agenda. Rien ne quitte cet ordinateur avant que vous choisissiez où.",
             dates_day: "Jour de la réunion",
             dates_google: "Ouvrir dans Google Agenda",
+            dates_confidential_ask: "Cette réunion est confidentielle\u{a0}: ses échéances, avec la phrase où chacune a été dite, la personne concernée et le titre de la réunion, vont quitter cet ordinateur pour Google Agenda.",
             dates_ics: "Enregistrer un fichier d’agenda (.ics)",
             dates_saved: "Enregistré dans {}.",
             check_failed: "Kitokey ne parvient pas à écouter votre micro ni le son de la réunion. Fermez ce panneau et rouvrez-le.",

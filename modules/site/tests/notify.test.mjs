@@ -213,12 +213,13 @@ for (const [why, brevo] of [
 const page = (lang, path = "") => readFile(join(dist, lang, path, "index.html"), "utf8").then(unwrapped);
 
 for (const lang of ["fr", "en"]) {
-  test(`/${lang}/: one form posts to /notify on the site itself: the address, the language, the honeypot hidden from everyone`, async () => {
+  // B7 (the audit, bonus 1): two forms, the hero's and the price card's (#notify), each the same fields.
+  test(`/${lang}/: the hero's and the price's forms post to /notify on the site itself: the address, the language, the honeypot hidden from everyone`, async () => {
     const html = await page(lang);
     const forms = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? [];
-    assert.equal(forms.length, 1);
-    const [f] = forms;
-    assert.match(f, /^<form[^>]* id="notify"/);
+    assert.equal(forms.length, 2);
+    assert.match(forms[1], /^<form[^>]* id="notify"/);
+    for (const f of forms) {
     assert.match(f, /^<form[^>]* method="post"/);
     assert.match(f, /^<form[^>]* action="\/notify"/);
     assert.match(f, /<input[^>]* type="email"[^>]* name="email"|<input[^>]* name="email"[^>]* type="email"/);
@@ -229,12 +230,13 @@ for (const lang of ["fr", "en"]) {
     assert.match(trap, /<input[^>]* name="hp_field"[^>]* tabindex="-1"[^>]* autocomplete="off"/);
     assert.doesNotMatch(trap.match(/name="([^"]*)"/)?.[1] ?? "", /web|url|site|home|mail|name|phone|tel|addr/i, "a trap autofill would fill");
     assert.match(f, new RegExp(`<a href="/${lang}/privacy/">`), "the form does not say where its words are kept");
+    }
   });
 
   test(`/${lang}/: every « Me prévenir de la sortie » leads to the form`, async () => {
     const html = await page(lang);
     const links = [...html.matchAll(/<a class="store-soon" href="([^"]+)"/g)].map((m) => m[1]);
-    assert.ok(links.length >= 2, `${links.length} Store buttons`);
+    assert.ok(links.length >= 1, `${links.length} Store buttons`);
     assert.deepEqual([...new Set(links)], ["#notify"]);
   });
 

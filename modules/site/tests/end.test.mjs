@@ -31,7 +31,7 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com|apps\.microsoft\.com/);
     // Said as plain text, the Windows mark before it, not a grey pill that reads as a disabled button (the coordinator,
     // 2026-11-28, after #1343): the form under it is what can be done.
-    assert.match(html, new RegExp(`<p class="soon-line"><span class="mark" aria-hidden="true"></span>${landing.price[lang].main[9]}</p>`));
+    assert.match(html, new RegExp(`<p class="soon-line"><span class="mark" aria-hidden="true"></span>${landing.price[lang].main[7]}</p>`));
     assert.doesNotMatch(html, /is-soon/, "the grey pill still drawn");
     // Each distribution after its mark, as the install tabs show it (the audit, 2026-11-28).
     const distros = [...html.matchAll(/<span><b><img class="mark-(fedora|ubuntu|debian)" src="\/img\/brands\/[a-z0-9-]+\.svg" alt=""[^>]*>(Fedora|Ubuntu|Debian)<\/b>([^<]+)<\/span>/g)]

@@ -15,6 +15,7 @@ export const words = {
   privacy: { en: "Privacy policy", fr: "Politique de confidentialité", keeps: "docs/privacy.md (D103), this site's /privacy/ (D114)" },
   changed: { en: "Last changed:", fr: "Dernière modification :", keeps: "the policy's first line, the day it last changed (docs/privacy.md)" },
   other: { en: "Français", fr: "English", keeps: "the page in the other language (D114)" },
+  otherTitle: { en: "Lire cette page en français", fr: "Read this page in English", keeps: "B7 (the audit, point 9): the link's hint, in the language it leads to; the link itself the other language's name" },
   theme: { en: ["Switch to the dark theme", "Switch to the light theme"], fr: ["Passer en thème sombre", "Passer en thème clair"], keeps: "public/theme.js, the moon and the sun (the decider's round 9, 2026-11-25)" },
   credit: { en: "Tux: Larry Ewing (lewing@isc.tamu.edu) and The GIMP.", fr: "Tux : Larry Ewing (lewing@isc.tamu.edu) et The GIMP.", keeps: "Tux's own terms, its author credited where it is shown (BRANDS.md, Wikimedia Commons)" },
   footer: { en: "Footer", fr: "Pied de page", keeps: "the footer's links (site v7)" },

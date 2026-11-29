@@ -38,7 +38,7 @@ test("the language switch: a globe, then the other language's name in full, in t
   for (const [lang, other, name] of [["fr", "en", "English"], ["en", "fr", "Français"]]) {
     const html = await page(lang);
     const switcher = html.match(/<a class="lang"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    assert.match(switcher, new RegExp(`^<a class="lang" href="/${other}/" hreflang="${other}">`), `/${lang}/: ${switcher.slice(0, 80)}`);
+    assert.match(switcher, new RegExp(`^<a class="lang" href="/${other}/" hreflang="${other}" title="[^"]+">`), `/${lang}/: ${switcher.slice(0, 80)}`);
     assert.match(switcher, /^<a[^>]*><svg class="ico"[^>]*aria-hidden="true"/, `/${lang}/: no globe first`);
     assert.match(switcher, new RegExp(`<span lang="${other}">${name}</span></a>$`), `/${lang}/: « ${name} »`);
     assert.doesNotMatch(switcher, /aria-label/, `/${lang}/: a name other than the one shown`);
