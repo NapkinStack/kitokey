@@ -106,10 +106,12 @@ test("the hero's dots stay out of its text, the form in the first screen", async
         const got = await page.evaluate(() => {
           const form = document.querySelector(".hero form[action='/notify']").getBoundingClientRect();
           const hero = document.querySelector(".hero").getBoundingClientRect();
-          return { formBottom: Math.round(form.bottom), height: Math.round(hero.height), mask: getComputedStyle(document.querySelector(".hero .voices")).maskImage };
+          return { formBottom: Math.round(form.bottom), height: Math.round(hero.height), mask: getComputedStyle(document.querySelector(".hero .voices")).maskImage, opacity: Number(getComputedStyle(document.querySelector(".hero .voices")).opacity) };
         });
         assert.ok(got.formBottom <= height, `/${lang}/ at ${width}: the form ends at ${got.formBottom}`);
         if (width === 1440) assert.match(got.mask, /linear-gradient/, `/${lang}/: the dots unmasked`);
+        // nora's c3 on #1360: on a phone the dots half as strong, the PR's promise.
+        if (width === 390) assert.ok(got.opacity <= 0.5, `/${lang}/ at 390: the dots' opacity ${got.opacity}`);
         await page.close();
       }
     }
