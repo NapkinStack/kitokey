@@ -2486,7 +2486,7 @@ pub fn window(language: Language) -> Window {
             small_microphone_gone: "The microphone you chose is unplugged — Auto takes over.",
             bar_microphone_recorded: "Recording from {}. Changes apply to the next recording.",
             bar_microphone_next: "Changes apply to the next recording.",
-            bar_context: "What’s the call about? Who’s there?",
+            bar_context: "What’s the call? Who’s there?",
             bar_context_clear: "Clear context",
             bar_context_kept: "Kept for the next recording.",
             bar_last_hearing: "{}: transcribing",
