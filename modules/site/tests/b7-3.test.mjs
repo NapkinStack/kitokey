@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium as executablePath, dist, serve } from "./helpers.mjs";
+import { chromium as executablePath, dist, serve, widened } from "./helpers.mjs";
 import { chromium } from "playwright-core";
 import { say as word } from "../src/lib/words.mjs";
 
@@ -185,6 +185,32 @@ test("at 390 × 844: no sideways scroll, « 69 € » on one line, « Copy » 40
       assert.ok(got.sameLine, `/${lang}/: ${JSON.stringify(got)}`);
       assert.equal(got.pre, "auto", `/${lang}/`);
       await page.close();
+    }
+  });
+});
+
+// The audit's point 6 (the decider's revision of 01:30): « no subscription » said on the price's line, in one piece. A
+// Range over its text, since the span is a flex item: one client rect per line box it takes.
+test("« une fois, sans abonnement » / « once, no subscription » on one line beside the price, at 1440 × 900 and 1280 × 720, in the system's font and a wider one", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (const [width, height] of [[1440, 900], [1280, 720]]) {
+        for (const wide of [false, true]) {
+          const page = await browser.newPage({ viewport: { width, height } });
+          await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+          if (wide) await widened(page);
+          const got = await page.evaluate(() => {
+            const span = document.querySelector(".pcard.main .amount > span:not(.oslogos)");
+            if (!span || !span.firstChild) return { text: null, lines: 0 };
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            return { text: span.textContent, lines: range.getClientRects().length };
+          });
+          assert.ok(/abonnement|subscription/.test(got.text ?? ""), `/${lang}/ ${width} × ${height}${wide ? " wide" : ""}: ${JSON.stringify(got)}`);
+          assert.equal(got.lines, 1, `/${lang}/ ${width} × ${height}${wide ? " wide" : ""}: ${JSON.stringify(got)}`);
+          await page.close();
+        }
+      }
     }
   });
 });
