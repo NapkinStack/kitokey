@@ -12167,6 +12167,8 @@ def models_on_the_page(now: dt.datetime) -> None:
     window.env.update(XDG_DATA_HOME=str(data))
     try:
         with window as browser:
+            # Side by side (under 1400 px the two lines are in two tabs, D121 4b): both lists read at once.
+            browser.set_window_size(1920, 900)
             # Ollama slow: the line is drawn at once, its model named, the list's other models after.
             late.set()
             browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
@@ -12252,15 +12254,18 @@ def models_on_the_page(now: dt.datetime) -> None:
             pick(browser, "transcription", "Whisper page settings")
             gone = wait_for(browser, lambda b: b.execute_script(lists)["transcription"]["go"] is None and b.execute_script(lists)["transcription"]["was"] is None, 3)
             check("the transcript's own model chosen back: its button and the sentence above it gone", gone, browser.execute_script(lists))
-            # At the window's narrowest: each list inside its card, the page never wider than the window.
+            # At the window's narrowest: each list inside its card, its tab chosen, the page never wider than the window.
             browser.set_window_size(420, 800)
             time.sleep(1.5)
-            fits = browser.execute_script(
-                "return ['minutes', 'transcription'].map((step) => { const s = document.getElementById(`page-${step}-model`);"
-                " if (!s) return null; const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect();"
-                " return r.left >= c.left && r.right <= c.right; }).concat(document.documentElement.scrollWidth <= innerWidth)")
+            fits = []
+            for step, tab in (("minutes", "minutes"), ("transcription", "transcript")):
+                show_tab(browser, tab)
+                fits.append(browser.execute_script(
+                    "const s = document.getElementById(`page-${arguments[0]}-model`); if (!s || s.getClientRects().length === 0) return null;"
+                    " const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right", step))
+            fits.append(browser.execute_script("return document.documentElement.scrollWidth <= innerWidth"))
             check("at 420 px: each list inside its card, nothing wider than the window", fits == [True, True, True], fits)
-            browser.set_window_size(1100, 800)
+            browser.set_window_size(1920, 900)
             time.sleep(1.5)
             pick(browser, "minutes", "Mistral 7b")
             if not wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] == "Refaire le compte rendu avec Mistral 7b", 3):
