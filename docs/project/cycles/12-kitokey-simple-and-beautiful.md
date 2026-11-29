@@ -62,7 +62,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given the bar at rest, when it is drawn, then it holds the context's field (« De quoi parle l'appel ? Qui est là ? »), record and expand; while it records, the time, the two voices' meters (PDR-0008's), a stop button calm and neutral — red is the live dot's alone —, one lock that shows and turns « Confidentielle » on and off — open or closed, no « Rendre confidentiel » button —, and one disclosure for the context and the microphone — no engine, no language; a failure is said in two lines then « Ouvrir », never cut in a word; no focus ring shows until the keyboard is used; held by the e2e, axe-core and its shots, in both languages and themes"
+      - "Given the bar at rest, when it is drawn, then it holds the context's field (« Sujet de l'appel, participants »), record and expand; while it records, the time, the two voices' meters (PDR-0008's), a stop button calm and neutral — red is the live dot's alone —, one lock that shows and turns « Confidentielle » on and off — open or closed, no « Rendre confidentiel » button —, and one disclosure for the context and the microphone — no engine, no language; a failure is said in two lines then « Ouvrir », never cut in a word; no focus ring shows until the keyboard is used; held by the e2e, axe-core and its shots, in both languages and themes"
   - id: D126
     title: "A newcomer reaches their first summary in three screens: a choice, a check while it downloads, « Prêt », and an example meeting to try"
     module: shell
@@ -281,6 +281,12 @@ deliverable builds it.
 
 `design-system.md` §4, *Compact bar*; `screens-and-delight.md` §5.7: a recording offers no engine and no
 language.
+
+The context's placeholder was changed on 2026-11-29, on the decider's word relayed by the coordinator. The
+decider turned down the two questions and asked for a placeholder in nouns that says what to type: the call's
+topic, and who takes part. Of the five phrases measured at the bar's 440 px, the coordinator chose
+« Sujet de l'appel, participants », which leaves 35 px in its field, and « Call topic, attendees » in English,
+which leaves 83 px.
 
 ### D126
 
