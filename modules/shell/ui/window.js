@@ -6786,15 +6786,21 @@ function paletteItems() {
   }
   return items;
 }
-// Settings opened, the focus on the section's heading once it is drawn.
+// Settings opened, the focus on the section's heading once it is drawn — and again on the heading drawn anew, should
+// Settings be redrawn while they open, the focus then left on the page; for a second at most, never taken from elsewhere.
 function reachSection(title) {
   location.hash = "#/settings";
   const began = performance.now();
+  let reached = false;
   const look = () => {
     const heading = [...document.querySelectorAll("#settings h2")].find((h) => h.textContent === title && h.offsetParent);
-    if (!heading) return performance.now() - began < 3000 && requestAnimationFrame(look);
-    heading.tabIndex = -1;
-    heading.focus();
+    const lost = document.activeElement === document.body || document.activeElement === null;
+    if (heading && (!reached || lost)) {
+      reached = true;
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+    if (performance.now() - began < (reached ? 1000 : 3000)) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
