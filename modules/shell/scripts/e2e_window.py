@@ -2281,20 +2281,24 @@ def first_read_said(browser, ids, expected, got) -> None:
 
 # D126 3c: a first-run screen's picture, as v5's illus(step) draws it: right before its title, hidden from a screen
 # reader, its colours the tokens' alone (no colour written in it), its motion ended within 5 s (WCAG 2.2 SC 2.2.2:
-# v5's meters and dot loop forever) and none under reduced motion (SC 2.3.3). Expected: picture(n).
+# v5's meters and dot loop forever). Expected: picture(n). Reduced motion: STILL_PICTURES, in CU's less-motion window.
 PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
            " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
-           # The rule read by the CSSOM, as its property, not by its text, whose serialisation differs between engines.
-           " const still = [...document.styleSheets].flatMap((x) => [...x.cssRules]).some((r) =>"
-           " r.conditionText?.includes('prefers-reduced-motion') && [...r.cssRules].some((one) =>"
-           " /\\.illus \\.bar/.test(one.selectorText) && one.style.animationName === 'none'));"
            " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
            " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
-           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000), still]")
+           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000)]")
+# Under less motion asked (SC 2.3.3), the three pictures drawn by the window's own `firstPicture`: nothing of them
+# moves, each line drawn to its end, the ring at its rest. Expected: [[], [], [], '0px', '62px'].
+STILL_PICTURES = ("const made = [1, 2, 3].map((n) => firstPicture(n, { here: 'a', remote: 'b' }));"
+                  " const box = document.createElement('div'); box.append(...made); document.body.append(box);"
+                  " const moving = made.map((m) => [...m.querySelectorAll('*')].filter((e) => getComputedStyle(e).animationName !== 'none')"
+                  ".map((e) => e.getAttribute('class')).concat(m.getAnimations({ subtree: true }).map((a) => a.animationName)));"
+                  " const read = [...moving, getComputedStyle(made[0].querySelector('.w')).strokeDashoffset,"
+                  " getComputedStyle(made[1].querySelector('.ring')).strokeDashoffset]; box.remove(); return read")
 
 
 def picture(step: int) -> list:
-    return [str(step), "true", True, "0 0 320 128", False, True, True]
+    return [str(step), "true", True, "0 0 320 128", False, True]
 
 
 def first_run_screens(now: dt.datetime) -> None:
@@ -2446,8 +2450,11 @@ def first_run_screens(now: dt.datetime) -> None:
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
                 drawn = browser.execute_script(PICTURE, "#first-choice")
-                check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+                check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                       drawn == picture(1), drawn)
+                voices = browser.execute_script("return ['.you', '.others'].map((c) => document.querySelector('#first-choice svg.illus ' + c)?.textContent)")
+                check(f"{lang}: (1) the picture's two words, each its voice's, as the recording bar says them",
+                      voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 for theme in ("light", "dark"):
@@ -2505,7 +2512,7 @@ def first_run_screens(now: dt.datetime) -> None:
                     check("(2) the progress's track edged on the card, 3:1 at least, light and dark (WCAG 2.2 SC 1.4.11)",
                           all(w == "1px" and r >= 3.0 for w, r in track.values()), track)
                 drawn = browser.execute_script(PICTURE, "#first-sound")
-                check(f"{lang}: (2) v5's picture of the two meters and the download, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+                check(f"{lang}: (2) v5's picture of the two meters and the download, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                       drawn == picture(2), drawn)
                 # Each side's disc tinted in its voice, as v5 draws it, never black (a paint WebKit drops is drawn black).
                 tinted = browser.execute_script("return [...document.querySelectorAll('#first-sound svg.illus .tint')].map((c) => [getComputedStyle(c).fill, getComputedStyle(c).fillOpacity])")
@@ -2650,8 +2657,12 @@ def first_run_ready(now: dt.datetime) -> None:
             check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
                   shown, browser.execute_script(pane))
             drawn = browser.execute_script(PICTURE, "#empty")
-            check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
+            check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
+            # The same node after the list is drawn again: its motion is not started over (nora, #1372).
+            browser.execute_script("document.querySelector('#empty svg.illus').dataset.mark = 'kept'; return refresh()")
+            kept = browser.execute_script("return document.querySelector('#empty svg.illus')?.dataset.mark ?? null")
+            check(f"{short}: (3) the list drawn again, the same picture kept, its motion not started over", kept == "kept", kept)
             check(f"{short}: the third screen keeps the sidebar: nothing is a dead end",
                   browser.find_element(By.ID, "sidebar").is_displayed() and browser.find_element(By.ID, "settings-link").is_displayed())
             # axe in each theme, its colours put on the page where the desktop shows the other one (as shot_themed does).
@@ -2678,6 +2689,8 @@ def first_run_ready(now: dt.datetime) -> None:
                 plain = wait_for(browser, lambda b: (b.execute_script(pane) or [None])[0] not in (None, texts[0]), 10)
                 check("a meeting there once, then gone in the same session: the empty window says its ordinary words, no longer ready",
                       plain, browser.execute_script(pane))
+                gone = browser.execute_script("return document.querySelector('#empty svg.illus') === null")
+                check("no longer ready: screen (3)'s picture gone from the empty pane", gone)
             else:
                 press(browser, "empty-record")
                 live = wait_for(browser, lambda b: b.execute_script("return document.getElementById('record').classList.contains('live')"), 10)
@@ -2696,6 +2709,9 @@ def first_run_ready(now: dt.datetime) -> None:
                 shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
                 check(f"{short}, less motion asked: the same third screen", shown and browser.execute_script(LESS_MOTION),
                       (browser.execute_script(pane), browser.execute_script(LESS_MOTION)))
+                still_pictures = browser.execute_script(STILL_PICTURES)
+                check(f"{short}, less motion asked: the three pictures still, their lines drawn, the ring at rest (WCAG 2.2 SC 2.3.3)",
+                      still_pictures == [[], [], [], "0px", "62px"], still_pictures)
                 for theme in ("light", "dark"):
                     browser.execute_script(neutral)
                     shot_themed(browser, f"d126-ready-{short}-still-{theme}", theme)
