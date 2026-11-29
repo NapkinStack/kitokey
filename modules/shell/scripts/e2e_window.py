@@ -7333,6 +7333,10 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                     unmoved = []
                     for group in led:
                         kind, _, name = group.partition(" ")
+                        # A radio alone in its group — Settings' « Auto » with no other engine to write (D122) — has no
+                        # other to move to: Tab reached it, which is 2.1.1's; BY skips it the same way.
+                        if kind == "radio" and browser.execute_script("return document.querySelectorAll(`input[type=radio][name='${CSS.escape(arguments[0])}']`).length", name) < 2:
+                            continue
                         lead = browser.execute_script(KEY_LEAD, kind, name.removeprefix("in "))
                         if lead is None:
                             unmoved.append((group, "its Tab stop gone from the page"))
