@@ -9387,17 +9387,17 @@ def context_before_start(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
         got = browser.execute_script(field)
         check("fr light: at rest, the context's field is in the row, empty, named, open; no ✕, no sentence, the bar 48 high",
-              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "De quoi parle l’appel\u202f? Qui est là\u202f?"
+              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet de l’appel, participants"
               and got["name"] == "De quoi parle la réunion ? Qui y participe ?" and not got["closed"]
               and not got["clear"] and not got["kept_shown"] and got["height"] == 48, got)
         if not got["shown"]:
             return
         fit(browser, "fr light: at rest, the field empty")
-        got = browser.execute_script(placeholder_fits, ["Sujet de l’appel\u202f? Qui est là\u202f?"])
-        # Measured, not checked: what a shorter sentence would leave, for the decider to choose on figures (the coordinator, 2026-11-29).
+        got = browser.execute_script(placeholder_fits)
+        # Measured: what the sentence leaves, for whoever changes it next (D125, the coordinator, 2026-11-29).
         print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
               + "".join(f" « {text} » would leave {left} px;" for text, left in got["others"]))
-        check("fr light: at rest, 440 wide, the placeholder « De quoi parle l’appel ? Qui est là ? » whole in its field, 12 px to spare for other fonts (D125)",
+        check("fr light: at rest, 440 wide, the placeholder « Sujet de l’appel, participants » whole in its field, 12 px to spare for other fonts (D125)",
               got["width"] == 440 and got["needs"] + 12 <= got["room"] and got["scroll"][0] <= got["scroll"][1], got)
         order = tab_round(browser, 5)
         check("fr light: Tab goes round the row — options, whole window, hide, the context, then ● — as board 5 orders it from the context",
@@ -9516,14 +9516,14 @@ def context_before_start(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
         got = browser.execute_script(placeholder_fits)
         print(f"    measured: en dark, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
-        check("en dark: at rest, 440 wide, the placeholder « What’s the call? Who’s there? » whole in its field, 12 px to spare for other fonts (D125)",
-              got["text"] == "What’s the call? Who’s there?" and got["width"] == 440 and got["needs"] + 12 <= got["room"]
+        check("en dark: at rest, 440 wide, the placeholder « Call topic, attendees » whole in its field, 12 px to spare for other fonts (D125)",
+              got["text"] == "Call topic, attendees" and got["width"] == 440 and got["needs"] + 12 <= got["room"]
               and got["scroll"][0] <= got["scroll"][1], got)
         browser.find_element(By.ID, "small-next-context").click()
         keys(browser, typed)
         got = browser.execute_script(field)
         check("en dark: at rest, the row's field, its ✕, and the sentence kept for the next recording until cleared",
-              got["placeholder"] == "What’s the call? Who’s there?" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
+              got["placeholder"] == "Call topic, attendees" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
               and got["kept"] == "Kept for the next recording." and got["kept_shown"] and got["clear"] and not got["closed"], got)
         fit(browser, "en dark: at rest, a context kept")
         time.sleep(0.3)
