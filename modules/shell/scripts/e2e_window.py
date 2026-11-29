@@ -4085,6 +4085,17 @@ def models_advanced(now: dt.datetime) -> None:
             check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Mistral 7b" and got.get("marked") == ["Qwen3 14b"], got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
+            # Its own model on this computer no longer listed by Ollama: neither gone (a local provider is always usable,
+            # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
+            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+            got = redo_open(browser, "minutes") or {}
+            check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
+                  got.get("checked") == "Qwen3 14b" and got.get("marked") == ["Qwen3 14b"] and "ancien" not in " ".join(got.get("names", [])), got)
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "mistral:7b"}}))
             # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
             failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
             # The notification, read before the page: the same sentence.
