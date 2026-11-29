@@ -10004,22 +10004,30 @@ def minutes_checked(now: dt.datetime) -> None:
             check(f"{short}: a transcript with no line: no link, and past the hour the time reads as the transcript writes it",
                   browser.execute_script(labels) == [] and times == ["01:05:00"], times)
             # Before the first line, that line in view: it is the passage, and the page does not move. Side by side, where
-            # the summary and the line are both in view (under 1400 px a time opens the transcript's tab: DE, D121 4b).
-            browser.set_window_size(1920, 800)
-            open_(browser, early)
-            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
-            # In view low in the pane, far from its centre: the link is out of view, so clicked by the page.
-            browser.execute_script(
-                "document.querySelector('#meeting .lines li').scrollIntoView({block: 'end'});"
-                "const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting'))); pane.scrollTop += 40")
-            at = browser.execute_script(scrolled)
-            check(f"{short}: the first line in view before a click", browser.execute_script(in_view, 5) and at > 0, at)
-            browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
-            first = wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3)
-            time.sleep(0.5)
-            check(f"{short}: a time before the first line opens that line; in view already, the page stays where it is",
-                  first and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
-            browser.set_window_size(1100, 800)
+            # the summary and the line are both in view (under 1400 px a time opens the transcript's tab: DE, D121 4b);
+            # 500 px high, so that the pane scrolls with one card a column. The size before it given back, whatever happens.
+            before_size = browser.get_window_size()
+            browser.set_window_size(1920, 500)
+            try:
+                open_(browser, early)
+                wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
+                # In view low in the pane, far from its centre: the link is out of view, so clicked by the page.
+                scrolls = browser.execute_script(
+                    "document.querySelector('#meeting .lines li').scrollIntoView({block: 'end'});"
+                    "const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (!pane) return false; pane.scrollTop += 40; return true")
+                check(f"{short}: precondition, 1920×500: the pane scrolls (scrollTop > 0) once the first line is brought low", scrolls,
+                      "no element holding the meeting has scrolled: the page is no taller than the window")
+                if scrolls:
+                    at = browser.execute_script(scrolled)
+                    check(f"{short}: the first line in view before a click", browser.execute_script(in_view, 5) and at > 0, at)
+                    browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
+                    first = wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3)
+                    time.sleep(0.5)
+                    check(f"{short}: a time before the first line opens that line; in view already, the page stays where it is",
+                          first and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
+            finally:
+                browser.set_window_size(before_size["width"], before_size["height"])
             # Older minutes: exactly as today.
             open_(browser, older)
             wait_for(browser, lambda b: b.find_elements(By.ID, "play") or b.find_elements(By.ID, "no-player"), 10)
