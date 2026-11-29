@@ -41,6 +41,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.client_config import ClientConfig
+from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from selenium.webdriver.support.wait import WebDriverWait
@@ -493,20 +494,71 @@ def said_in_place(browser, words: str) -> list:
         " && e.textContent.trim() === arguments[0] && e.getClientRects().length).map((e) => e.id || e.className)", words)
 
 
-# A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
-# id, or by a CSS selector (arguments[1] true): the first match, or every match (arguments[2] true) when all lie in
-# one hidden panel — a list asked across tabs chooses none; Settings itself shown, never opened by a lookup. One element
-# asked inside « Général »'s folded « Avancé » — where D123 moved « Refaire la configuration » —: « Avancé » unfolded
-# too. That one only: the other « Avancé » (a service's address, the summary's) stay as the scenario folds them (Z, CB).
-REVEAL = ("let found = [];"
-          " try { found = arguments[1] ? [...document.querySelectorAll(arguments[0])] : [document.getElementById(arguments[0])]; } catch (e) {}"
-          " found = found.filter(Boolean); if (!arguments[2]) found = found.slice(0, 1);"
-          " const panels = new Set(found.map((e) => e.closest('#settings [role=tabpanel]')));"
-          " const p = panels.size === 1 ? [...panels][0] : null;"
-          " const shown = document.getElementById('settings')?.getClientRects().length;"
-          " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
-          " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
-          " if (fold) document.getElementById('general-advanced')?.click();")
+# A setting's tab chosen when it is not (D123): the tab of the panel that holds the element of that id, clicked —
+# for a scenario that then reads it by script, as a person who went there.
+REVEAL = ("const p = document.getElementById(arguments[0])?.closest('#settings [role=tabpanel]');"
+          " if (p && p.hidden) document.getElementById(p.getAttribute('aria-labelledby'))?.click();")
+
+
+# An element itself (arguments[0]), acted on (TabbedElement): its tab chosen, « Général »'s « Avancé » unfolded.
+REVEAL_ELEMENT = ("const e = arguments[0], p = e.closest('#settings [role=tabpanel]');"
+                  " const shown = document.getElementById('settings')?.getClientRects().length;"
+                  " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
+                  " if (shown && e.closest('#general-advanced-panel[hidden]')) document.getElementById('general-advanced')?.click();")
+# Read as in its tab, nothing chosen (D123): its hidden panel shown for the read alone, its attribute put back —
+# no tab chosen, no address written, nothing the page hears.
+UNHIDE_PANEL = ("const p = arguments[0].closest('#settings [role=tabpanel]');"
+                " if (!p || !p.hidden || !document.getElementById('settings')?.getClientRects().length) return null;"
+                " p.hidden = false; return p")
+HIDE_PANEL = "arguments[0].hidden = true"
+
+
+class TabbedElement(WebElement):
+    """An element of the window under D123's tabs. Acted on — clicked, typed in, cleared —, its tab is chosen first,
+    as a person goes there; read — its text, whether it shows, its box —, it is read as in its tab, with nothing
+    chosen: a lookup that only waits or reads never changes what the user sees (CA, K, Z, CB, N: 2026-11-29)."""
+
+    def _acted(self):
+        self.parent.execute_script(REVEAL_ELEMENT, self)
+
+    def _read(self, read):
+        panel = self.parent.execute_script(UNHIDE_PANEL, self)
+        try:
+            return read()
+        finally:
+            if panel is not None:
+                self.parent.execute_script(HIDE_PANEL, panel)
+
+    def click(self):
+        self._acted()
+        super().click()
+
+    def send_keys(self, *value):
+        self._acted()
+        super().send_keys(*value)
+
+    def clear(self):
+        self._acted()
+        super().clear()
+
+    @property
+    def text(self):
+        return self._read(lambda: WebElement.text.fget(self))
+
+    def is_displayed(self):
+        return self._read(lambda: WebElement.is_displayed(self))
+
+    @property
+    def rect(self):
+        return self._read(lambda: WebElement.rect.fget(self))
+
+    @property
+    def size(self):
+        return self._read(lambda: WebElement.size.fget(self))
+
+    @property
+    def location(self):
+        return self._read(lambda: WebElement.location.fget(self))
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -898,27 +950,10 @@ class Window:
             self.driver_process.wait(timeout=10)
             self.end_kitokey()
             raise SystemExit("tauri-driver did not answer")
-        # Settings in tabs (D123): a setting asked by its id is found in its tab, chosen first, as a person would.
-        finding = getattr(self.browser, "find_element", None)
-        findings = getattr(self.browser, "find_elements", None)
-
-        def reveal(by, value, every):
-            if by in (By.ID, By.CSS_SELECTOR) and value:
-                self.browser.execute_script(REVEAL, value, by == By.CSS_SELECTOR, every)
-
-        def find_in_its_tab(by=By.ID, value=None):
-            reveal(by, value, False)
-            return finding(by, value)
-
-        def find_all_in_their_tab(by=By.ID, value=None):
-            reveal(by, value, True)
-            return findings(by, value)
-
-        # A stand-in browser (tests/e2e_ports.rs) has no finding of its own: left as it is.
-        if finding is not None:
-            self.browser.find_element = find_in_its_tab
-        if findings is not None:
-            self.browser.find_elements = find_all_in_their_tab
+        # Settings in tabs (D123): an element of a hidden tab is acted on in its tab, chosen first, as a person would;
+        # a lookup or a read never chooses one (TabbedElement). A stand-in browser (tests/e2e_ports.rs) is left as it is.
+        if isinstance(self.browser, webdriver.Remote):
+            self.browser._web_element_cls = TabbedElement
         # Whichever window opened: the small one at rest, or the full one's sections named.
         wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
         return self.browser
@@ -3442,9 +3477,10 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
                   grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
-            # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
-            # unfolds it, Tab reaches its switch; each stop's focus seen.
-            browser.execute_script("document.querySelector('#settings input, #settings select, #settings button').focus()")
+            # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from « Général »'s tab to « Avancé », Enter
+            # unfolds it, Tab reaches its switch; each stop's focus seen. « Général » chosen by its tab (D123).
+            press(browser, "settings-tab-general")
+            browser.execute_script("document.getElementById('settings-tab-general').focus()")
             # The focus seen, measured: its ring drawn — an outline or a shadow —, on the element or on the
             # choice that holds it; `:focus-visible` alone is true under `outline: none` (WCAG 2.4.7).
             stop = ("const ring = (n) => { if (!n) return false; const s = getComputedStyle(n);"
@@ -11642,9 +11678,9 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
             saved = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 5)
             redrawn = wait_for(browser, lambda b: b.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes')"), 5)
             time.sleep(1)
-            # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
-            # back to the list, before its note is looked at (D123) — a note in a hidden tab has no box to see.
-            browser.find_element(By.ID, "minutes")
+            # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab by its tab, as a
+            # person goes back to the list, before its note is looked at (D123) — a note in a hidden tab has no box to see.
+            press(browser, "settings-tab-listening")
             got = browser.execute_script("const m = document.getElementById('minutes'), n = document.getElementById('minutes-unsaved');"
                                          " return {value: m ? m.value : null, note: !!n && n.getClientRects().length > 0}")
             check("Settings: a model chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948)",
@@ -16510,8 +16546,8 @@ def main() -> int:
             made = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
             check("what a meeting lacks is offered, and made on the word", made)
             time.sleep(2)
-            check("written while another page is shown, that page is not drawn again under the user",
-                  browser.execute_script("return document.getElementById('settings').firstElementChild === window.__kept && location.hash === '#/settings'"))
+            left = browser.execute_script("return [document.getElementById('settings').firstElementChild === window.__kept, location.hash]")
+            check("written while another page is shown, that page is not drawn again under the user", left == [True, "#/settings"], left)
             # The one waiting, now being written, shown: written, its page shows them by itself.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             turn = wait_for(browser, lambda b: (other / "minutes.md").exists(), 10)
