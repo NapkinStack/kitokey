@@ -9895,6 +9895,9 @@ def minutes_checked(now: dt.datetime) -> None:
                 "const l = document.querySelector('#meeting .minutes button.line-time'), s = getComputedStyle(l),"
                 " b = getComputedStyle(document.querySelector('#meeting .minutes .body li')); return [parseFloat(s.fontSize) < parseFloat(b.fontSize), s.textDecorationLine, s.backgroundColor]")
             check(f"{short}: small, quiet, and a link by more than its colour", quiet[0] and quiet[1] == "underline" and quiet[2] == "rgba(0, 0, 0, 0)", quiet)
+            # D75's link side by side, as it was; under 1400 px it opens the transcript's tab (DE, D121 4b).
+            browser.set_window_size(1920, 800)
+            wait_for(browser, lambda b: b.execute_script("return !document.querySelector('#meeting [role=tabpanel]')"), 5)
             check(f"{short}: the passages are below the fold before a click", not browser.execute_script(in_view, 50))
             browser.execute_script(links)[0].click()
             shown = wait_for(browser, lambda b: b.execute_script(in_view, 50), 3)
@@ -12789,7 +12792,7 @@ def meeting_tabs(now: dt.datetime) -> None:
         {"type": "complete", "duration": 1800.0, "made": "2026-10-23T10:42:00+02:00", "made_in": 125, "cost": 0.012, "currency": "USD"},
     ]))
     minutes = lambda made: ("---\ncontract: minutes/v4\nmade: " + made + "\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\nmade_in: 3.2\n---\n\n"
-                            "## 1.\n\nUn compte rendu court.\n\n## 2.\n\n- Rien.\n\n## 3.\n\n- Rien.\n")
+                            "## 1.\n\nUn compte rendu court.\n\n## 2.\n\n- Relire la transcription — Marc — aujourd’hui [00:04]\n\n## 3.\n\n- Rien.\n")
     (folder / "minutes.md").write_text(minutes("2026-10-23T11:00:00+02:00"))
     TABS = ("const l = document.querySelector('#meeting [role=tablist]'); if (!l) return null;"
             " const tabs = [...l.querySelectorAll('[role=tab]')];"
@@ -12814,6 +12817,13 @@ def meeting_tabs(now: dt.datetime) -> None:
               bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
               and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
         check("each card keeps its line of provenance, in either tab (D93, D97)", len(makers(browser)) == 2, makers(browser))
+        # A time of the summary (D75) opens the transcript's tab, the focus on its line, the link it left hidden.
+        browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
+        opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
+        line = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? a.dataset.start : null")
+        check("1100 px: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
+              opened and line is not None and float(line) == 4.0, (browser.execute_script(TABS), line))
+        press(browser, "meeting-tabs-tab-minutes")
         press(browser, "meeting-tabs-tab-transcript")
         tabs = browser.execute_script(TABS)
         check("« Transcription » clicked: chosen, its card shown, the summary's not",
@@ -13025,6 +13035,8 @@ def transcript_corrected(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "corrected-since"), 10)
+        # The transcript's tab, chosen to correct, is kept: the summary's chosen to read it (D121 4b).
+        show_tab(browser, "minutes")
         check("the minutes written before it say the transcript was corrected since, and offer « Refaire le compte rendu avec les corrections »",
               offered and "corrigée depuis la rédaction de ce compte rendu" in browser.find_element(By.ID, "corrected-since").text
               and browser.find_element(By.ID, "redo-corrections").text == "Refaire le compte rendu avec les corrections")

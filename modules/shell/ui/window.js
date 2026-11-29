@@ -2754,12 +2754,17 @@ function lineTimes(body, session, transcript, words) {
       // A segment holds its second from its start cut to whole, as the contract counts it.
       const all = lines ? [...lines.children] : [];
       const line = all.findLast((one) => Math.floor(Number(one.dataset.start)) <= second) ?? all[0];
+      // Under 1400 px the transcript is a tab (D121 4b): chosen, as Notion AI's citation opens its transcript, and the
+      // focus taken to the line, the link it left now hidden (WAI-ARIA APG: focus follows an in-page link).
+      const tabbed = Boolean(lines?.closest("[role=tabpanel]")?.hidden);
+      if (tabbed) document.getElementById("meeting-tabs-tab-transcript")?.click();
       if (line?.hidden) {
         const search = document.getElementById("search");
         search.value = "";
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
+      if (tabbed && line?.tabIndex === 0) line.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
