@@ -4458,6 +4458,17 @@ def toasts_said(now: dt.datetime) -> None:
         refusal = lambda b: b.find_element(By.ID, "not-saved")
         check("drawn again after it, the refusal is still said (#655)",
               drawn and refusal(browser).is_displayed() and "REFUS" in refusal(browser).text, (drawn, refusal(browser).text))
+        # At a tab's own address (D123 widened #655's rule to `#/settings/<tab>`): the page drawn again there, the
+        # refusal still said. The node marked, so that the check reads the new drawing's, not the one before.
+        browser.execute_script("const e = document.getElementById('not-saved'); if (e) e.dataset.before = 'yes'")
+        browser.execute_script("location.hash = '#/settings/listening'")
+        redrawn = wait_for(browser, lambda b: b.execute_script(
+            "const e = document.getElementById('not-saved'); return !!e && !e.dataset.before"), 5)
+        at_tab = browser.execute_script(
+            "const e = document.getElementById('not-saved'); return [location.hash, !!e && !e.dataset.before,"
+            " !!e && !e.hidden && e.getClientRects().length > 0, e ? e.textContent : null]")
+        check("at a tab's address, drawn again, the refusal is still said (#655, D123)",
+              redrawn and at_tab[1] and at_tab[2] and "REFUS" in (at_tab[3] or ""), at_tab)
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: not b.find_elements(By.ID, "not-saved") or not refusal(b).is_displayed(), 5)
         browser.execute_script("location.hash = '#/settings'")
