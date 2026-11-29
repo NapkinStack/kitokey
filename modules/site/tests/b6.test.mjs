@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium as executablePath, dist, serve } from "./helpers.mjs";
+import { chromium as executablePath, dist, serve, widened, WIDE } from "./helpers.mjs";
 import { chromium } from "playwright-core";
 import { landing } from "../src/lib/landing.mjs";
 
@@ -54,38 +54,43 @@ for (const lang of ["fr", "en"]) {
   // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 }
 
-test("the price fits one screen under the header, its title not under it, at 1440 × 800 and 1280 × 720, in both languages", async () => {
+test("the price fits one screen under the header, its title not under it, at 1440 × 800 and 1280 × 720, in both languages, in the system's font and a wider one", async () => {
   await look(async (browser, origin) => {
     for (const [width, height] of [[1440, 800], [1280, 720]]) {
-      for (const lang of ["fr", "en"]) {
+      for (const lang of ["fr", "en"]) for (const wide of [false, true]) {
         const page = await browser.newPage({ viewport: { width, height } });
         await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+        if (wide) await widened(page);
         const got = await page.evaluate((id) => {
           const s = document.getElementById(id);
           s.scrollIntoView({ behavior: "instant" }); // html scrolls smoothly: measured at once, it would be mid-way (9c, 7344266)
           const head = document.querySelector("header").getBoundingClientRect().bottom;
           const last = [...s.querySelector(".wrap").children].at(-1).getBoundingClientRect();
-          return { title: Math.round(s.querySelector("h2").getBoundingClientRect().top - head), end: Math.round(innerHeight - last.bottom) };
+          // Each block's height, so that a failure says where the room went (the cards' own blocks, then the section's).
+          const tall = (e) => Math.round(e.getBoundingClientRect().height);
+          const blocks = { section: [...s.querySelector(".wrap").children].map(tall), main: [...s.querySelectorAll(".pcard.main > *")].filter((e) => e.offsetParent).map((e) => `${e.className || e.tagName}:${tall(e)}`) };
+          return { title: Math.round(s.querySelector("h2").getBoundingClientRect().top - head), end: Math.round(innerHeight - last.bottom), blocks };
         }, price[lang]);
-        assert.ok(got.title >= 0 && got.end >= 0, `/${lang}/ at ${width} × ${height}: ${JSON.stringify(got)}`);
+        assert.ok(got.title >= 0 && got.end >= 0, `/${lang}/ at ${width} × ${height}${wide ? `, in ${WIDE}` : ""}: ${JSON.stringify(got)}`);
         await page.close();
       }
     }
   });
 });
 
-test("the Linux card has no empty band: its last block within 32 px of the one before, the two cards one height", async () => {
+test("the Linux card has no empty band: its last block within 32 px of the one before, the two cards one height, in the system's font and a wider one", async () => {
   await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
+    for (const lang of ["fr", "en"]) for (const wide of [false, true]) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 800 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      if (wide) await widened(page);
       const got = await page.evaluate(() => {
         const kids = [...document.querySelector(".pcard.linux").children].filter((e) => e.offsetParent);
         const gap = kids.slice(1).map((e, i) => e.getBoundingClientRect().top - kids[i].getBoundingClientRect().bottom);
         const [a, b] = [".pcard.main", ".pcard.linux"].map((c) => document.querySelector(c).getBoundingClientRect().height);
-        return { gap: Math.round(Math.max(...gap)), heights: Math.round(Math.abs(a - b)) };
+        return { gap: Math.round(Math.max(...gap)), heights: Math.round(Math.abs(a - b)), blocks: kids.map((e) => `${e.className || e.tagName}:${Math.round(e.getBoundingClientRect().height)}`) };
       });
-      assert.ok(got.gap <= 32 && got.heights <= 1, `/${lang}/: ${JSON.stringify(got)}`);
+      assert.ok(got.gap <= 32 && got.heights <= 1, `/${lang}/${wide ? ` in ${WIDE}` : ""}: ${JSON.stringify(got)}`);
       await page.close();
     }
   });
