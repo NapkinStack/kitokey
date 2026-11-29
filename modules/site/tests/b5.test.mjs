@@ -32,15 +32,7 @@ for (const lang of ["fr", "en"]) {
     for (const [, os] of tabs) assert.match(get, new RegExp(`id="os-panel-${os}" role="tabpanel" aria-labelledby="os-tab-${os}"`));
   });
 
-  // B7 (the audit, points 1 and 2) moved it from the hero to the head of the features.
-  test(`/${lang}/: the app's capture heads the features, framed and captioned`, async () => {
-    const page = await html(lang);
-    const features = between(page, `id="${lang === "fr" ? "fonctions" : "features"}"`, "</section>");
-    const shot = features.indexOf('<figure class="shot-f');
-    assert.ok(shot > 0 && shot < features.indexOf('class="feats'), "before the cards");
-    assert.match(features.slice(shot), /<img class="shot"[^>]*>[\s\S]*?<figcaption>[^<]+<\/figcaption>/);
-    assert.equal((page.match(/class="shot"/g) ?? []).length, 1, "once on the page");
-  });
+  // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 }
 
 async function look(fn) {
@@ -123,27 +115,7 @@ test("the history scene's arrow: a half-turn whose end runs level, its head two 
   assert.equal(ax - tx, ty - ay, "at 45°");
 });
 
-test("at 1440 px, the capture heads the features: the wrap's whole width, framed, under the section's heading", async () => {
-  await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const got = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect();
-        // B6: the frame is a window (.win), its title bar above the page; the figure holds it and its caption (B7: in the features).
-        const frame = document.querySelector(".mid .shot-f"), f = box(frame), win = frame.querySelector(".win"), img = box(frame.querySelector(".shot"));
-        const wrap = frame.closest(".wrap"), ws = getComputedStyle(wrap), wb = box(wrap), head = box(wrap.querySelector(".sh"));
-        const style = getComputedStyle(win), w = box(win);
-        return { left: Math.round(f.left - wb.left - parseFloat(ws.paddingLeft)), right: Math.round(wb.right - parseFloat(ws.paddingRight) - f.right), under: Math.round(f.top - head.bottom),
-          framed: style.borderTopStyle !== "none" && box(win.querySelector(".win-bar")).bottom <= img.top + 1, inside: img.left >= w.left && img.right <= w.right };
-      });
-      assert.ok(Math.abs(got.left) <= 1 && Math.abs(got.right) <= 1, `/${lang}/: the wrap's whole width: ${JSON.stringify(got)}`);
-      assert.ok(got.under >= 0, `/${lang}/: under the heading: ${JSON.stringify(got)}`);
-      assert.ok(got.framed && got.inside, `/${lang}/: the image inside a frame: ${JSON.stringify(got)}`);
-      await page.close();
-    }
-  });
-});
+// B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
 // The independent audit at 5bab75a (2026-11-28): at 390 and 360 px « Copy » covered the first command. B6 puts it in the
 // card's header, beside the tabs (on a phone, under them): above the commands, never over their text.

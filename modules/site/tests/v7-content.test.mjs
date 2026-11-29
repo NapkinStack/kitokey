@@ -42,20 +42,7 @@ test("the hero's note begins with v7's sparkles", async () => {
   }
 });
 
-test("the app's page stands where its placeholder was: the Store's screenshot in the page's language, lazy, sized, described", async () => {
-  for (const lang of ["fr", "en"]) {
-    const html = await page(lang);
-    assert.doesNotMatch(html, /class="shot-ph"/);
-    const shots = [...html.matchAll(/<img class="shot"[^>]*>/g)].map(([tag]) => ({ tag, src: tag.match(/src="([^"]+)"/)?.[1], alt: tag.match(/alt="([^"]*)"/)?.[1] }));
-    assert.equal(shots.length, 1, `/${lang}/`);
-    const [shot] = shots;
-    assert.equal(shot.src, `/img/app/meeting-${lang}-wide.webp`); // B7: 1320 CSS px of the app, its 2× in srcset
-    assert.ok(existsSync(join(dist, shot.src)), `${shot.src} not built`);
-    assert.match(shot.tag, /loading="lazy"/);
-    assert.match(shot.tag, /width="1320" height="760"/);
-    assert.ok(shot.alt && shot.alt.length > 20, `/${lang}/: alt « ${shot.alt} »`);
-  }
-});
+// B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
 test("Fedora, Ubuntu and Debian: their logo in their tab, decorative; Fedora's and Debian's projects linked in their panel", async () => {
   for (const lang of ["fr", "en"]) {

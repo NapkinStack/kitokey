@@ -37,6 +37,17 @@
 .mid .sw2::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--border-control); }
 .mid .proof, .mid .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .mid .proof { margin-top: 20px; }
+/* B7.1b, the decider's option 2: the preview on the right (55 %), the four proofs stacked on its left, opaque, 48 px over
+   its edge (Linear's and Granola's feature sections). The picture of the site's theme, the toggle's as the system's. */
+.mid .pshot { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); align-items: center; margin-top: 48px; }
+.mid .pshot-f { grid-column: 2; grid-row: 1; margin: 0; }
+.mid .pshot-f .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); border: 1px solid var(--border-subtle); box-shadow: var(--e3); }
+.mid .pshot-f .on-dark, html[data-site="dark"] .mid .pshot-f .on-light { display: none; }
+html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
+html[data-site="dark"] .mid .pshot-f .shot { border-color: var(--border-control); }
+.mid .pshot .proof { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0 -48px 0 0; position: relative; z-index: 1; }
+.mid .pshot .pf { box-shadow: var(--e2); }
+html.js-reveal .mid .pshot .proof > :nth-child(4) { transition-delay: 180ms; }
 .mid .pf, .mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }
 .mid .pf .tile, .mid .ft .tile, .mid .case .tile { width: 40px; height: 40px; margin-bottom: 6px; background: var(--bg-tint); box-shadow: none; }
 .mid .pf .tile.priv { background: var(--private-bg); }
@@ -88,12 +99,12 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 
 
 @media (max-width: 1180px) { .mid .proof, .mid .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1040px) { .mid .io, .mid .cases { grid-template-columns: 1fr; } }
+@media (max-width: 1040px) { .mid .io, .mid .cases, .mid .pshot { grid-template-columns: 1fr; } .mid .pshot-f, .mid .pshot .proof { grid-column: 1; grid-row: auto; } .mid .pshot .proof { margin: 24px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .mid { padding: 72px 0; }
   .mid .sh { margin-bottom: 32px; }
   .mid .sh p { font-size: 16.5px; }
-  .mid .proof, .mid .feats { grid-template-columns: 1fr; }
+  .mid .proof, .mid .feats, .mid .pshot .proof { grid-template-columns: 1fr; }
   .mid .pf, .mid .ft { padding: 18px; }
   .mid .box { padding: 20px 16px; border-radius: var(--r-lg); }
   .mid .item { padding: 12px; gap: 4px 12px; }
