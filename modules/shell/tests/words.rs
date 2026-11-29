@@ -3046,3 +3046,16 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
         }
     }
 }
+
+/// The two speakers' labels, in each language (D124): the source in parentheses, never after a dash or a colon
+/// (`docs/voice.md` V3). They name the two tracks on a meeting's page, in its legends and the speakers' dialog.
+#[test]
+fn the_speakers_labels_say_their_source_in_parentheses() {
+    for (language, here, remote) in [
+        (Language::French, "Vous (votre micro)", "Les autres (le son de l’appel)"),
+        (Language::English, "You (your microphone)", "Others (the call’s audio)"),
+    ] {
+        let said = words::window(language);
+        assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
+    }
+}
