@@ -550,6 +550,15 @@ REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if
                " go: [...d.querySelectorAll('.actions button')].map((b) => b.textContent.trim())}")
 
 
+# The meeting shown is drawn with what the shell has made, and nothing is being made: no redraw is owed to it.
+PAGE_SETTLED = (
+    "const done = arguments[0], s = document.getElementById('minutes-state'), t = document.getElementById('transcript-state');"
+    " if (document.getElementById('meeting').hidden || !s || !decodeURIComponent(location.hash).endsWith('/' + s.dataset.name)) return done(false);"
+    " window.__TAURI__.core.invoke('makings').then((m) => done(m.minutes === null && m.transcript === null"
+    " && String(m.made[s.dataset.name] ?? 0) === s.dataset.made"
+    " && (!t || String(m.transcripts_made[s.dataset.name] ?? 0) === t.dataset.made)), () => done(false));")
+
+
 def redo_open(browser, step: str):
     """The bar's « Refaire ▾ » (D121, criterion 3), its item for a step — "minutes" or "transcription" —, its dialog
     awaited: what it shows (REDO_DIALOG), or None when it does not open."""
@@ -557,6 +566,9 @@ def redo_open(browser, step: str):
         return browser.execute_script(REDO_DIALOG)
     item = "redo-minutes-item" if step == "minutes" else "redo-transcript-item"
     wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+    # The page settled first: nothing being made, and its cards drawn with what the shell has made. Otherwise
+    # the page draws itself again (window.js, `moved`) under the menu just opened (sam's run of #1342 at c623057).
+    wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
     press(browser, "redo-open")
     if not wait_for(browser, lambda b: b.find_elements(By.ID, item) and b.find_element(By.ID, item).is_displayed(), 3):
         return None
