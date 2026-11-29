@@ -145,6 +145,13 @@ test("« Copy » copies the shown commands without « $ », says « Copied »; r
       assert.equal(copied, shown.replace(/^\$ /gm, "").trim(), `/${lang}/`);
       assert.doesNotMatch(copied, /^\$ /m);
       assert.equal(copied.split("\n").length, shown.split("\n").length, `/${lang}/: every command`);
+      // After 2 s, « Copied » goes back: the word, the pictogram, and no state (nora's v10 at 43b8150).
+      const back = () => {
+        const b = document.querySelector(".get .copy");
+        return [b.querySelector(".copy-l").textContent, b.querySelector("use").getAttribute("href"), "state" in b.dataset];
+      };
+      await page.waitForFunction((copy) => { const b = document.querySelector(".get .copy"); return b.querySelector(".copy-l").textContent === copy && !("state" in b.dataset); }, SAY[lang].copy, { timeout: 3000 }).catch(() => {});
+      assert.deepEqual(await page.evaluate(back), [SAY[lang].copy, "#i-copy", false], `/${lang}/: back to « Copy » after 2 s`);
       await context.close();
 
       const refused = await browser.newContext({ viewport: { width: 1440, height: 900 } });
