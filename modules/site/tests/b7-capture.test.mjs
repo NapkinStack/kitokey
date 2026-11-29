@@ -259,7 +259,8 @@ test("at 1440 px, the frame tilted before it scrolls in, flat once its middle is
       assert.deepEqual(moving.scrollers, [], "an ancestor that scrolls holds the frame's view timeline");
       // Within a few pixels of the middle the progress is a hair under its end: flat is « none », or a matrix whose
       // tilt is under half a degree (cos 0.5° = 0.99996).
-      const flat = moving.at === "none" || (moving.at.startsWith("matrix3d(") && Number(moving.at.slice(9).split(",")[0]) > 0.99996);
+      // The first coefficient is cos of the tilt, for matrix() as for matrix3d(); the identity may come as either.
+      const flat = moving.at === "none" || Number(moving.at.match(/^matrix(?:3d)?\(([^,]+)/)?.[1]) > 0.99996;
       assert.ok(Math.abs(moving.off) <= 4 && flat, `/${lang}/: not flat at the middle: ${JSON.stringify(moving)}`);
       assert.equal(moving.animations, 1);
       await page.close();
