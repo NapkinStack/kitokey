@@ -97,9 +97,9 @@ func dominant(_ samples: [Float], rate: Double) -> Double? {
     return best.power > 0 ? best.hz : nil
 }
 
-struct Result: Codable {
+struct Result: Codable, Sendable {
     let path: String
-    let status: String  // ok · heard_not_the_tone · silence · no_audio · error · not_run
+    let status: String  // ok · heard_not_the_tone · silence · no_audio · error · not_run · timeout
     let rms_dbfs: Float?
     let dominant_hz: Double?
     let buffers: Int
@@ -130,6 +130,30 @@ func describe(_ error: Error) -> String {
 
 func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
 
+/// The call a path is in, named when its time runs out.
+final class Stage: @unchecked Sendable {
+    private let lock = NSLock()
+    private var name = "starting"
+    func set(_ value: String) { lock.lock(); name = value; lock.unlock() }
+    var now: String { lock.lock(); defer { lock.unlock() }; return name }
+}
+
+/// A path's result, or a named failure once `limit` seconds have passed: a call waiting on a
+/// dialog no one answers (a CI runner) must not hold the run.
+func limited(_ limit: Double, _ path: String, _ work: @escaping @Sendable (Stage) async -> Result) async -> Result {
+    let stage = Stage()
+    return await within(limit, fallback: Result.failed(path, "PLACEHOLDER", status: "timeout")) { answer in
+        Task { answer(await work(stage)) }
+    }.named(stage, limit)
+}
+
+extension Result {
+    func named(_ stage: Stage, _ limit: Double) -> Result {
+        guard status == "timeout" else { return self }
+        return .failed(path, "no answer within \(Int(limit)) s, waiting in \(stage.now)", status: "timeout")
+    }
+}
+
 /// Resumes a continuation once, whoever answers first.
 final class Once: @unchecked Sendable {
     let lock = NSLock()
@@ -139,7 +163,7 @@ final class Once: @unchecked Sendable {
 
 /// The answer of `ask`, or `fallback` once `limit` seconds have passed without one: a permission
 /// dialog no one answers (a CI runner) must not hold the run.
-func within<T: Sendable>(_ limit: Double, fallback: T, _ ask: @escaping @Sendable (@escaping @Sendable (T) -> Void) -> Void) async -> T {
+func within<T: Sendable>(_ limit: Double, fallback: T, _ ask: @escaping (@escaping @Sendable (T) -> Void) -> Void) async -> T {
     let once = Once()
     return await withCheckedContinuation { continuation in
         let finish: @Sendable (T) -> Void = { value in
@@ -157,7 +181,7 @@ func within<T: Sendable>(_ limit: Double, fallback: T, _ ask: @escaping @Sendabl
 // MARK: - 1. Core Audio's process tap on Kitokey Tone
 
 @available(macOS 14.2, *)
-func tap(pid: pid_t?) async -> Result {
+func tap(pid: pid_t?, stage: Stage) async -> Result {
     let path = "1. Core Audio process tap"
     guard let pid else { return .failed(path, "Kitokey Tone did not start", status: "not_run") }
     var address = AudioObjectPropertyAddress(
@@ -166,6 +190,7 @@ func tap(pid: pid_t?) async -> Result {
     var asked = pid
     var process = AudioObjectID(kAudioObjectUnknown)
     var size = UInt32(MemoryLayout<AudioObjectID>.size)
+    stage.set("kAudioHardwarePropertyTranslatePIDToProcessObject")
     var code = AudioObjectGetPropertyData(
         AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<pid_t>.size), &asked, &size, &process)
     guard code == noErr, process != kAudioObjectUnknown else {
@@ -176,6 +201,7 @@ func tap(pid: pid_t?) async -> Result {
     description.isPrivate = true
     description.muteBehavior = .unmuted
     var tapID = AudioObjectID(kAudioObjectUnknown)
+    stage.set("AudioHardwareCreateProcessTap")
     code = AudioHardwareCreateProcessTap(description, &tapID)
     guard code == noErr else { return .failed(path, "AudioHardwareCreateProcessTap: \(status(code))") }
     defer { AudioHardwareDestroyProcessTap(tapID) }
@@ -198,6 +224,7 @@ func tap(pid: pid_t?) async -> Result {
         kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: description.uuid.uuidString]],
     ]
     var device = AudioObjectID(kAudioObjectUnknown)
+    stage.set("AudioHardwareCreateAggregateDevice")
     code = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &device)
     guard code == noErr else { return .failed(path, "AudioHardwareCreateAggregateDevice: \(status(code))") }
     defer { AudioHardwareDestroyAggregateDevice(device) }
@@ -209,10 +236,14 @@ func tap(pid: pid_t?) async -> Result {
     guard code == noErr, let proc else { return .failed(path, "AudioDeviceCreateIOProcIDWithBlock: \(status(code))") }
     defer { AudioDeviceDestroyIOProcID(device, proc) }
     // The first start of a device holding a tap asks for « system audio recording ».
+    stage.set("AudioDeviceStart")
     code = AudioDeviceStart(device, proc)
     guard code == noErr else { return .failed(path, "AudioDeviceStart: \(status(code))") }
+    stage.set("recording")
     await pause(seconds)
+    stage.set("AudioDeviceStop")
     AudioDeviceStop(device, proc)
+    stage.set("AudioHardwareDestroyAggregateDevice")
     return heard.measure(path)
 }
 
@@ -243,10 +274,11 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     func stream(_ stream: SCStream, didStopWithError error: Error) { stopped = error }
 }
 
-func screenCaptureKit() async -> Result {
+func screenCaptureKit(stage: Stage) async -> Result {
     let path = "2. ScreenCaptureKit audio"
     do {
         // Throws when « Screen & System Audio Recording » is not allowed for this app.
+        stage.set("SCShareableContent")
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first else { return .failed(path, "no display offered") }
         let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
@@ -265,8 +297,11 @@ func screenCaptureKit() async -> Result {
         try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: queue)
         // Without a screen output, the stream logs an error for each frame it cannot hand over.
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: queue)
+        stage.set("SCStream.startCapture")
         try await stream.startCapture()
+        stage.set("recording")
         await pause(seconds)
+        stage.set("SCStream.stopCapture")
         try? await stream.stopCapture()
         if let stopped = output.stopped { return .failed(path, "stopped: \(describe(stopped))") }
         return output.heard.measure(path)
@@ -277,12 +312,10 @@ func screenCaptureKit() async -> Result {
 
 // MARK: - 3. The microphone, a control
 
-func microphone() async -> Result {
+func microphone(stage: Stage) async -> Result {
     let path = "3. Microphone (control)"
-    let allowed: Bool? = await within(30, fallback: nil) { answer in
-        AVCaptureDevice.requestAccess(for: .audio) { answer($0) }
-    }
-    guard let allowed else { return .failed(path, "no answer to the microphone dialog within 30 s", status: "not_run") }
+    stage.set("AVCaptureDevice.requestAccess")
+    let allowed = await AVCaptureDevice.requestAccess(for: .audio)
     guard allowed else { return .failed(path, "microphone access refused", status: "silence") }
     let engine = AVAudioEngine()
     let input = engine.inputNode
@@ -293,8 +326,11 @@ func microphone() async -> Result {
     input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
         if let channel = buffer.floatChannelData?[0] { heard.add(channel, count: Int(buffer.frameLength)) }
     }
+    stage.set("AVAudioEngine.start")
     do { try engine.start() } catch { return .failed(path, "AVAudioEngine.start: \(describe(error))") }
+    stage.set("recording")
     await pause(seconds)
+    stage.set("AVAudioEngine.stop")
     engine.stop()
     input.removeTap(onBus: 0)
     return heard.measure(path)
@@ -353,16 +389,16 @@ func run(say: @escaping (String) -> Void) async -> URL? {
     var results: [Result] = []
     say("1/3 — process tap de Core Audio, 5 s…")
     if #available(macOS 14.2, *) {
-        results.append(await tap(pid: pid))
+        results.append(await limited(20, "1. Core Audio process tap") { await tap(pid: pid, stage: $0) })
     } else {
         results.append(.failed("1. Core Audio process tap", "needs macOS 14.2 (AudioHardwareCreateProcessTap)", status: "not_run"))
     }
     say(results.last!.line)
     say("2/3 — audio de ScreenCaptureKit, 5 s…")
-    results.append(await screenCaptureKit())
+    results.append(await limited(20, "2. ScreenCaptureKit audio") { await screenCaptureKit(stage: $0) })
     say(results.last!.line)
     say("3/3 — micro (contrôle), 5 s…")
-    results.append(await microphone())
+    results.append(await limited(20, "3. Microphone (control)") { await microphone(stage: $0) })
     say(results.last!.line)
     let possible = results.prefix(2).contains { $0.viable }
     let report = Report(
