@@ -66,7 +66,8 @@ html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
 @keyframes pshot-straighten { to { transform: none; } }
 @supports (animation-timeline: view()) {
   @media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
-    .mid .pshot-f { animation: pshot-straighten linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+    /* Longhands, never the shorthand: the build would fold the timeline into `animation`, which Chromium refuses whole. */
+    .mid .pshot-f { animation-name: pshot-straighten; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
   }
 }
 .mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }

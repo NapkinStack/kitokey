@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium as executablePath, dist, root, serve, unwrapped } from "./helpers.mjs";
 import { chromium } from "playwright-core";
@@ -98,7 +98,12 @@ test("middle.css: the old cards' rules gone, the features' cards and the theme s
   assert.match(css, /^\.mid \.pshot-f \.on-dark, html\[data-site="dark"\] \.mid \.pshot-f \.on-light \{ display: none; \}$/m, "the theme switch");
   assert.match(css, /^html\[data-site="dark"\] \.mid \.pshot-f \.on-dark \{ display: block; \}$/m, "the theme switch");
   assert.doesNotMatch(css, /pshot[\w-]*:hover/, "a hover on the capture: the scroll straightens it");
-  assert.match(css, /@supports \(animation-timeline: view\(\)\) \{\n  @media \([^)]*\) and \(prefers-reduced-motion: no-preference\) \{\n    \.mid \.pshot-f \{ animation: pshot-straighten linear both; animation-timeline: view\(\); animation-range: entry 0% cover 50%; \}/);
+  assert.match(css, /@supports \(animation-timeline: view\(\)\) \{\n  @media \([^)]*\) and \(prefers-reduced-motion: no-preference\) \{\n(?:    \/\*[^*]*\*\/\n)?    \.mid \.pshot-f \{ animation-name: pshot-straighten; [^}]*animation-timeline: view\(\); animation-range: entry 0% cover 50%; \}/);
+  // As built: the timeline never folded into the `animation` shorthand, which Chromium drops whole.
+  const built = (await Promise.all((await readdir(join(dist, "_astro"))).filter((f) => f.endsWith(".css")).map((f) => readFile(join(dist, "_astro", f), "utf8")))).join("");
+  const rule = built.match(/\.mid \.pshot-f\{[^}]*view\(\)[^}]*\}/)?.[0] ?? "";
+  assert.match(rule, /animation-timeline:view\(\)/, rule);
+  assert.doesNotMatch(rule, /animation:[^;}]*view\(\)/, rule);
 });
 
 test("at 1440 px, the hero 900 px tall at most", async () => {
@@ -248,7 +253,10 @@ test("at 1440 px, the frame tilted before it scrolls in, flat once its middle is
       await page.goto(`${origin}/${lang}/`, { waitUntil: "networkidle" });
       const moving = await straightened(page);
       assert.ok(moving.before.startsWith("matrix3d"), `/${lang}/: not tilted before: ${JSON.stringify(moving)}`);
-      assert.ok(Math.abs(moving.off) <= 4 && moving.at === "none", `/${lang}/: not flat at the middle: ${JSON.stringify(moving)}`);
+      // Within a few pixels of the middle the progress is a hair under its end: flat is « none », or a matrix whose
+      // tilt is under half a degree (cos 0.5° = 0.99996).
+      const flat = moving.at === "none" || (moving.at.startsWith("matrix3d(") && Number(moving.at.slice(9).split(",")[0]) > 0.99996);
+      assert.ok(Math.abs(moving.off) <= 4 && flat, `/${lang}/: not flat at the middle: ${JSON.stringify(moving)}`);
       assert.equal(moving.animations, 1);
       await page.close();
       const still = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
