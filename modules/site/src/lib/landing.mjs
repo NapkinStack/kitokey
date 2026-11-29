@@ -179,28 +179,24 @@ const raw = {
   price: {
     fr: {
       kicker: "Prix et systèmes", h: "Essayez avant de payer.", soon: "Bientôt",
-      // B6 (the decider, 2026-11-28): one list of what both include, under the cards; each card its price, its facts.
-      main: ["Windows et macOS", "69 €", "une fois", "Un seul paiement, les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
+      // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
+      main: ["Windows et macOS", "69 €", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis le code source"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
-      common: ["Inclus partout", ["La transcription et le compte rendu, sur votre ordinateur", "Confidentielle, d’un geste sur le cadenas", "Le partage d’un geste vers Slack, Discord ou un webhook"]],
-      nosub: ["Pas d’abonnement", ", ni sur Windows et macOS, ni sur Linux."],
     },
     en: {
       kicker: "Price and systems", h: "Try before you pay.", soon: "Soon",
-      main: ["Windows and macOS", "$69", "once", "One payment, the updates of version 1 included.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
+      main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
         "After the trial, your meetings stay readable. On macOS soon, at the same price.", "Coming soon to the Microsoft Store"],
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from the source code"], ["Debian", "from the source code"]],
         "Its source code is public, under GPL v3.", "Install on Linux"],
-      common: ["Included everywhere", ["The transcript and the minutes, on your computer", "Confidential, in one gesture on the lock", "Sharing in one gesture to Slack, Discord or a webhook"]],
-      nosub: ["No subscription", ", neither on Windows and macOS nor on Linux."],
     },
     keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac, the Store's button once its listing exists; PDR-0001 and PDR-0005, a trial of at least 14 days and 10 meetings, no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 and Debian 13 built from the source; LICENSE, GPL v3",
   },
   need: {
-    fr: ["Ce qu’il faut à l’ordinateur", "Un ordinateur récent avec 16 Go de mémoire."],
-    en: ["What your computer needs", "A recent computer with 16 GB of memory."],
+    fr: ["Configuration requise : un ordinateur récent avec 16 Go de mémoire.", "Voir le détail"],
+    en: ["Requirements: a recent computer with 16 GB of memory.", "See details"],
     keeps: "README.md, « What a computer needs »: 16 GB at least",
   },
   faq: {
@@ -213,7 +209,8 @@ const raw = {
       ["Le compte rendu peut-il se tromper\u202f?", ["Oui. Il est écrit par une IA, et Kitokey le rappelle en tête de chaque compte rendu. Relisez-le avant de le remettre. La transcription se corrige ligne par ligne, et chaque phrase se réécoute."]],
       ["Combien de temps faut-il pour le compte rendu\u202f?", ["Cela dépend de votre ordinateur et de la durée de l’appel, puisque le travail se fait chez vous et pas sur un serveur. Comptez quelques minutes plutôt que quelques secondes. Il démarre tout seul à la fin de l’appel, dès qu’un moteur de rédaction est prêt."]],
       ["Que se passe-t-il à la fin de l’essai\u202f?", ["L’essai dure au moins 14 jours et 10 réunions. Ensuite, Kitokey vous propose d’acheter avant tout nouvel enregistrement. Les réunions déjà faites restent à vous\u00a0: vous les lisez et les réécoutez, que vous achetiez ou non."]],
-      ["Quelles langues sont transcrites\u202f?", ["Kitokey détecte la langue parlée, ou vous la choisissez pour une réunion parmi huit\u00a0: le français, l’anglais, l’allemand, l’espagnol, l’italien, le portugais, le néerlandais et l’arabe."]]]],
+      ["Quelles langues sont transcrites\u202f?", ["Kitokey détecte la langue parlée, ou vous la choisissez pour une réunion parmi huit\u00a0: le français, l’anglais, l’allemand, l’espagnol, l’italien, le portugais, le néerlandais et l’arabe."]],
+      ["Quel ordinateur faut-il ?", ["Un ordinateur récent avec 16 Go de mémoire, ou aucun matériel particulier avec un moteur en ligne : <a href=\"#besoins\">la configuration requise</a> donne le détail."]]]],
     en: ["Questions", "What people ask us before they try.", [
       ["Does my client see anything?", ["No. No bot joins the call and nothing shows on their side. Kitokey records your computer’s sound, your microphone on one side, the call on the other.", "It is up to you to tell them you are recording and to get their agreement. Kitokey reminds you as each call starts."]],
       ["Does it fit my professional secrecy?", ["Here is what Kitokey does, so that you can judge. The audio, the transcript and the minutes are written on your computer, in a folder you choose. Kitokey has no server and asks for no account. An online engine is used only if you choose one, and never for a confidential meeting.", "What your profession requires, only your order or your bar can say. Kitokey does not replace their advice."]],
@@ -223,8 +220,9 @@ const raw = {
       ["Can the minutes be wrong?", ["Yes. They are written by an AI, and Kitokey says so at the top of each one. Read them over before you hand them over. The transcript can be corrected line by line, and each line played again."]],
       ["How long do the minutes take?", ["It depends on your computer and the length of the call, since the work is done on your computer and not on a server. Count a few minutes rather than a few seconds. They start on their own when the call ends, as soon as a writing engine is ready."]],
       ["What happens when the trial ends?", ["The trial lasts at least 14 days and 10 meetings. Then Kitokey offers to buy before any new recording. The meetings already made stay yours: you read them and play them again, whether you buy or not."]],
-      ["Which languages are transcribed?", ["Kitokey detects the language spoken, or you choose it for a meeting among eight: French, English, German, Spanish, Italian, Portuguese, Dutch and Arabic."]]]],
-    keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder (settings.rs reminder = true); PDR-0001 and PDR-0003, no server, no account; D60 and D118, a confidential meeting never online; the trash (D113); the sides named (#1205); minutes/v5's AI line; the transcript corrected (ADR-0014) and a line played (D26); the minutes started after a recording (#1276); PDR-0005, the trial and the meetings kept readable; spoken.rs, the eight languages offered",
+      ["Which languages are transcribed?", ["Kitokey detects the language spoken, or you choose it for a meeting among eight: French, English, German, Spanish, Italian, Portuguese, Dutch and Arabic."]],
+      ["What computer do I need?", ["A recent computer with 16 GB of memory, or no special hardware with an online engine: <a href=\"#needs\">the requirements</a> give the details."]]]],
+    keeps: "capture: the computer's sound, two sides, no bot (D103); the reminder (settings.rs reminder = true); PDR-0001 and PDR-0003, no server, no account; D60 and D118, a confidential meeting never online; the trash (D113); the sides named (#1205); minutes/v5's AI line; the transcript corrected (ADR-0014) and a line played (D26); the minutes started after a recording (#1276); PDR-0005, the trial and the meetings kept readable; spoken.rs, the eight languages offered; README.md, « What a computer needs », for the last",
   },
   final: {
     fr: ["Essayez-le sur votre prochain rendez-vous client.", "Installez-le avant l’appel, cliquez sur Enregistrer, et lisez le compte rendu quand vous raccrochez. Essai gratuit, puis 69\u00a0€ une fois."],
@@ -232,14 +230,14 @@ const raw = {
     keeps: "the app's record button; PDR-0009, the price after a free trial",
   },
   install: {
-    en: ["Install", "Install Kitokey.", "Pick your system, open a terminal and paste the commands.", "Copy", "System", "Copied", "Select and copy"],
-    fr: ["Installer", "Installez Kitokey.", "Choisissez votre système, ouvrez un terminal et collez les commandes.", "Copier", "Système", "Copié", "Sélectionnez et copiez"],
+    en: ["Install", "Install Kitokey.", "Pick your system, open a terminal and paste the commands.", "Copy", "System", "Copied", "Select and copy", "Copy the commands"],
+    fr: ["Installer", "Installez Kitokey.", "Choisissez votre système, ouvrez un terminal et collez les commandes.", "Copier", "Système", "Copié", "Sélectionnez et copiez", "Copier les commandes"],
     keeps: "README.md, « Install it », the commands below",
   },
   channelNotes: {
-    en: { fedora: "On Fedora®, the package comes from Copr, the Fedora Project’s build service. The project: <a href=\"https://fedoraproject.org/\">fedoraproject.org</a>.", debian: "On Debian 13, the package built for Ubuntu 24.04 installs and starts. Debian 12 is not supported yet. The project: <a href=\"https://www.debian.org/\">debian.org</a>.", ubuntu: "On Ubuntu 24.04, build the package. It needs <code>git</code>, <a href=\"https://docs.astral.sh/uv/\">uv</a> and <code>podman</code>. If <code>nstack</code> is then not found, <code>uv tool update-shell</code> puts it on your path. The build takes a while." },
-    fr: { fedora: "Sur Fedora®, le paquet vient de Copr, le service de construction du projet Fedora. Le projet : <a href=\"https://fedoraproject.org/\">fedoraproject.org</a>.", debian: "Sur Debian 13, le paquet construit pour Ubuntu 24.04 s’installe et démarre. Debian 12 n’est pas encore pris en charge. Le projet : <a href=\"https://www.debian.org/\">debian.org</a>.", ubuntu: "Sur Ubuntu 24.04, compilez le paquet. Il faut <code>git</code>, <a href=\"https://docs.astral.sh/uv/\">uv</a> et <code>podman</code>. Si <code>nstack</code> est ensuite introuvable, <code>uv tool update-shell</code> le met dans votre chemin. La construction prend un moment." },
-    keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; Debian's logo page, the image a link to debian.org « appreciated »; README.md: « Needs git, uv and podman », and uv tool update-shell when nstack is not found; README.md, « Install it »: the Ubuntu package installs and starts on Debian 13, not on 12 (#1214)",
+    en: { fedora: "Package published on Copr, the <a href=\"https://fedoraproject.org/\">Fedora® Project</a>’s build service." },
+    fr: { fedora: "Paquet publié sur Copr, le service de construction du <a href=\"https://fedoraproject.org/\">projet Fedora®</a>." },
+    keeps: "README.md, Fedora from Copr; Fedora's trademark guidelines, Business websites: a prominent link to the Fedora Project's website where the logo cannot be one (in a tab), « Fedora® » at its first mention; the decider, 2026-11-29: Fedora's note alone, none for Ubuntu and Debian",
   },
   hardware: {
     fr: [["chip", "Tout sur votre ordinateur", "Le choix par défaut.", ["16 Go de mémoire au moins, 24 à 32 Go pour être à l’aise", "Une carte graphique Vulkan, même intégrée", "10 Go libres pour les deux moteurs", "Environ 2 Go libres par heure enregistrée, puis 0,2 Go gardés par heure", "Ollama, gratuit, installé à part pour rédiger le compte rendu"]],

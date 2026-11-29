@@ -44,7 +44,8 @@ test("the hero's note begins with v7's sparkles", async () => {
 
 // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
-test("Fedora, Ubuntu and Debian: their logo in their tab, decorative; Fedora's and Debian's projects linked in their panel", async () => {
+// B7.3 (#1362, the decider, 2026-11-29): Fedora's note alone, in its panel's foot; Debian's link was « appreciated », not owed.
+test("Fedora, Ubuntu and Debian: their logo in their tab, decorative; Fedora's project linked in its panel", async () => {
   for (const lang of ["fr", "en"]) {
     const html = await page(lang);
     const tab = (os) => html.match(new RegExp(`<button type="button" class="os-tab" data-os="${os}"[\\s\\S]*?</button>`))?.[0] ?? "";
@@ -52,8 +53,9 @@ test("Fedora, Ubuntu and Debian: their logo in their tab, decorative; Fedora's a
       assert.match(tab(os), new RegExp(`<img[^>]*src="/img/brands/${logo}[^"]*\\.svg"[^>]*alt=""`), `/${lang}/: ${os}'s tab has no logo`);
       assert.match(text(tab(os)), new RegExp(os === "fedora" ? "Fedora" : "Debian"), `/${lang}/: ${os}'s tab lost its name`);
       assert.doesNotMatch(tab(os), /<a /, `/${lang}/: a link in ${os}'s tab`);
-      const panel = html.match(new RegExp(`<p class="os-note" data-os="${os}"[\\s\\S]*?</p>`))?.[0] ?? "";
-      assert.match(panel, new RegExp(`<a href="${site.replace(/[.]/g, "\\.")}"`), `/${lang}/: ${os}'s panel does not link ${site}`);
+      if (os !== "fedora") continue;
+      const panel = html.match(new RegExp(`<div class="os-panel"[^>]*data-os="${os}"[\\s\\S]*?</div>`))?.[0] ?? "";
+      assert.match(panel, new RegExp(`<p class="os-foot"><a href="${site.replace(/[.]/g, "\\.")}"|<p class="os-foot">[^<]*<a href="${site.replace(/[.]/g, "\\.")}"`), `/${lang}/: ${os}'s panel does not link ${site}`);
     }
     assert.match(tab("ubuntu"), /<img[^>]*src="\/img\/brands\/ubuntu-cof-white\.svg"[^>]*alt=""/, `/${lang}/: Ubuntu's tab has no logo`);
   }

@@ -29,7 +29,8 @@ async function look(fn) {
 }
 
 for (const lang of ["fr", "en"]) {
-  test(`/${lang}/: one list of what is included, under both cards; each card its price, its three facts, the Windows one the form`, async () => {
+  // B7.3 (#1362, the audit, points 6 and 7): the list of what both include gone, the requirements' line under the cards instead.
+  test(`/${lang}/: under both cards the requirements' line, no list of what is included; each card its price, its three facts, the Windows one the form`, async () => {
     const section = between(await html(lang), `id="${price[lang]}"`, "</section>");
     assert.doesNotMatch(section, /class="incl/, "a list inside a card");
     const cards = [...section.matchAll(/<article class="pcard[^"]*">([\s\S]*?)<\/article>/g)].map(([, card]) => card);
@@ -37,18 +38,17 @@ for (const lang of ["fr", "en"]) {
     for (const card of cards) assert.match(card, /class="amount"[\s\S]*class="strip"/);
     assert.match(cards[0], /<form class="notify" id="notify"/);
     const after = section.slice(section.lastIndexOf("</article>"));
-    const items = [...after.matchAll(/<li>[\s\S]*?<\/li>/g)];
-    assert.ok(after.includes('class="common"') && items.length >= 3, "the common list after the cards");
-    for (const item of landing.price[lang].common[1]) assert.ok(after.includes(item), item);
+    assert.doesNotMatch(after, /class="common"/, "the common list after the cards");
+    assert.match(after, /<details class="need req"/, "the requirements' line after the cards");
   });
 
-  test(`/${lang}/: the install's tabs and « Copy » in the card's header, Fedora's note under the card`, async () => {
+  test(`/${lang}/: the install's tabs and « Copy » in the card's header, Fedora's note in its panel's foot (B7.3)`, async () => {
     const get = between(await html(lang), 'class="wrap get"', "</section>");
     const head = between(get, 'class="code-h"', 'class="os-panel"');
     assert.match(head, /role="tablist"/);
     assert.match(head, /<button class="copy"/);
-    const card = get.slice(get.indexOf('<div class="code"'), get.indexOf('<p class="os-note"'));
-    assert.ok(get.indexOf('<p class="os-note"') > 0 && !card.includes("os-note"), "Fedora's note inside the card");
+    assert.doesNotMatch(get, /class="os-note"/, "a note under the card");
+    assert.match(between(get, 'id="os-panel-fedora"', "</div>"), /<p class="os-foot">/, "Fedora's note in its panel");
   });
 
   // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
@@ -122,27 +122,8 @@ test("the install is a light card of the content's width, edged, its commands on
 
 // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
-// 9c's reading of 443a83c (2026-11-28): Fedora's note 8 to 12 px under the card (`.end p` took its margin), the install
-// as far from the questions as « What a computer needs » is from the install (no 104 + 104 px), Debian's plate round.
-test("Fedora's note 8 to 12 px under the install's card; the install as far from the questions as the needs from the install", async () => {
-  await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const got = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect();
-        const card = box(document.querySelector(".get .code"));
-        const note = [...document.querySelectorAll(".get .os-note")].find((e) => e.offsetParent);
-        const gap = (a, b) => Math.round(box(b.querySelector(".sh")).top - box([...a.querySelector(".wrap").children].filter((e) => e.offsetParent).at(-1)).bottom);
-        const get = document.querySelector(".wrap.get").closest("section");
-        return { note: Math.round(box(note).top - card.bottom), needs: gap(get.previousElementSibling, get), faq: gap(get, get.nextElementSibling) };
-      });
-      assert.ok(got.note >= 8 && got.note <= 12, `/${lang}/: ${JSON.stringify(got)}`);
-      assert.ok(Math.abs(got.faq - got.needs) <= 8, `/${lang}/: ${JSON.stringify(got)}`);
-      await page.close();
-    }
-  });
-});
+// 9c's reading of 443a83c (Fedora's note 8 to 12 px under the card, the needs' section as far from the install as the
+// install from the questions) removed with B7.3 (#1362): the note is in the card's foot, the needs a line in the price.
 
 test("Debian's mark on a round plate, in the install's tabs and in the price's strip", async () => {
   const css = await readFile(new URL("../src/styles/site.css", import.meta.url), "utf8") + await readFile(new URL("../src/styles/end.css", import.meta.url), "utf8");
@@ -152,13 +133,14 @@ test("Debian's mark on a round plate, in the install's tabs and in the price's s
 });
 
 // nora's mutant n2 at acd6796 survived: Fedora's note left shown under another system's tab, and no check went red.
-// The note belongs to its system's tab (site.js): shown with Fedora's, hidden and out of sight under Ubuntu's and Debian's.
+// The note belongs to its system's tab: shown with Fedora's, out of sight under Ubuntu's and Debian's (B7.3: in its
+// panel's foot, hidden with its panel).
 test("the install's note follows its system's tab: Fedora's shown with Fedora, hidden under Ubuntu and Debian", async () => {
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const notes = () => page.evaluate(() => [...document.querySelectorAll(".get .os-note")].map((e) => [e.dataset.os, e.hidden, e.getClientRects().length > 0]));
+      const notes = () => page.evaluate(() => [...document.querySelectorAll(".get .os-foot")].map((e) => [e.closest(".os-panel").dataset.os, !!e.closest("[hidden]"), e.getClientRects().length > 0]));
       const chosen = (os) => notes().then((all) => all.map(([note, hidden, seen]) => [note, note === os ? [false, true] : [true, false], [hidden, seen]]));
       assert.ok((await notes()).some(([os]) => os === "fedora"), `/${lang}/: no Fedora note`);
       for (const os of ["fedora", "ubuntu", "debian", "fedora"]) {
