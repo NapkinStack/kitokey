@@ -150,7 +150,8 @@ test("« Copy » copies the shown commands without « $ », says « Copied »; r
         const b = document.querySelector(".get .copy");
         return [b.querySelector(".copy-l").textContent, b.querySelector("use").getAttribute("href"), "state" in b.dataset];
       };
-      await page.waitForFunction((copy) => { const b = document.querySelector(".get .copy"); return b.querySelector(".copy-l").textContent === copy && !("state" in b.dataset); }, SAY[lang].copy, { timeout: 3000 }).catch(() => {});
+      // The bound 6 s, not 3: the timer is 2 s, and a loaded machine (load ~12) ran out of 3 s once (#1378).
+      await page.waitForFunction((copy) => { const b = document.querySelector(".get .copy"); return b.querySelector(".copy-l").textContent === copy && !("state" in b.dataset); }, SAY[lang].copy, { timeout: 6000 }).catch(() => {});
       assert.deepEqual(await page.evaluate(back), [SAY[lang].copy, "#i-copy", false], `/${lang}/: back to « Copy » after 2 s`);
       await context.close();
 
