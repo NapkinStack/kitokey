@@ -88,7 +88,7 @@ p { text-wrap: pretty; }
    theme its edge in the control's ink, 3:1 against the canvas (nora, #1318). */
 .code { position: relative; margin-top: 2rem; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; }
 html[data-site="dark"] .code { border-color: var(--border-control); }
-.code-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 8px; border-bottom: 1px solid var(--border-subtle); }
+.code-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px; border-bottom: 1px solid var(--border-subtle); }
 .code pre { margin: 0; padding: 1.2rem 1.4rem; overflow-x: auto; background: var(--bg-sunken); font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
 .code pre .p { color: var(--accent); user-select: none; }
 /* The systems' tabs (WAI-ARIA APG): the chosen one in the text's colour over the accent's line, the others in the
@@ -97,21 +97,26 @@ html[data-site="dark"] .code { border-color: var(--border-control); }
 .os-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; margin-bottom: -1px; padding: .3rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
 .os-tab:hover { color: var(--text-primary); }
 .os-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
-.copy { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-bottom-color: var(--border-control); border-radius: var(--r-md); min-height: 36px; padding: .2rem .9rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+/* « Copy » (B7.3, the audit, point 8): a ghost button of 32 px, its pictogram and its word, at the header's right, 8 px
+   from its edge; its state for 2 s: « Copied » with a check in the success's ink, refused « Select and copy » with an alert. */
+.copy { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.copy .ico { width: 16px; height: 16px; flex: none; }
 .copy:hover { background: var(--bg-hover); }
-.code :focus-visible { outline-color: var(--accent); }
-/* Under the card, 10 px (9c at 443a83c: `.end p` had taken its margin, the note stuck to the card). */
-.get .os-note { color: var(--text-secondary); font-size: .9rem; margin: 10px 0 0; }
-.os-note a { color: var(--accent); }
-.os-note code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; color: var(--text-primary); }
+.copy[data-state="copied"] .ico { color: var(--success); }
+.code :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Fedora's note in its panel's foot, one line, as GitHub's and Stripe's code blocks end (B7.3, the decider: Fedora's alone). */
+.os-foot { margin: 0; padding: 10px 16px; background: var(--bg-sunken); border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: 13px; }
+.os-foot a { color: var(--accent); }
 @media (max-width: 420px) { .code pre { font-size: .8rem; } }
-/* On a phone the tabs take the header's whole line and « Copy » a line of its own under them, still above the commands
-   (the audit at 5bab75a); the tabs tighter, on one line, their text 14 px at least (d30dbd1, at 360 px). */
+/* On a phone (B7.3): the tabs and « Copy » on one line, the tabs scrolled sideways when they do not fit, « Copy » its
+   pictogram alone in 40 × 40 (WCAG 2.5.8), its word shown under it for its 2 s; the tabs' text 14 px at least (d30dbd1). */
 @media (max-width: 640px) {
-  .code-h { flex-wrap: wrap; padding: 0; border-bottom: 0; }
-  .get .os-tabs { flex: 1 0 100%; gap: 0; padding: 0 4px; border-bottom: 1px solid var(--border-subtle); }
-  .code-h .copy { margin: 8px 12px 0 auto; }
-  .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; }
+  .code-h { padding: 0 4px 0 0; gap: 4px; }
+  .get .os-tabs { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 0; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+  .code-h .copy { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .code-h .copy .copy-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .code-h .copy[data-state] .copy-l { width: auto; height: auto; overflow: visible; clip-path: none; top: calc(100% + 4px); right: 0; padding: 4px 8px; border-radius: var(--r-sm); background: var(--text-primary); color: var(--bg-surface); font-size: 12px; z-index: 2; }
+  .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; flex: none; margin-bottom: 0; }
 }
 /* At 360 px the French third tab wrapped (the coordinator's run at d30dbd1), and again in a wider system font, as
    GitHub's runner and many screens set system-ui (CI run 46250475858): tighter still, its text 13 px, about 20 px spare

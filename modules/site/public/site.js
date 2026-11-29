@@ -9,8 +9,8 @@
       t.setAttribute("aria-selected", String(t === tab));
       t.tabIndex = t === tab ? 0 : -1;
     }
-    // The chosen system's panel and its note (under the card, B6); the others hidden.
-    for (const el of document.querySelectorAll(".os-panel, .os-note")) el.hidden = el.dataset.os !== tab.dataset.os;
+    // The chosen system's panel, its note in its foot (B7.3); the others hidden.
+    for (const el of document.querySelectorAll(".os-panel")) el.hidden = el.dataset.os !== tab.dataset.os;
   };
   for (const tab of tabs) {
     tab.addEventListener("click", () => show(tab));
@@ -31,19 +31,33 @@
   const button = box?.querySelector("button.copy");
   if (button) {
     button.hidden = false;
-    const label = button.textContent;
+    // B7.3 (the audit, point 8): its word and pictogram say the state for 2 s, « Copied » or, refused, « Select and
+    // copy » with the commands selected, so that Ctrl+C works at once; the status says it to a screen reader.
+    const word = button.querySelector(".copy-l"), use = button.querySelector("use");
+    const label = word.textContent;
     const status = document.getElementById("copy-status");
+    let back;
+    const said = (state, text, icon) => {
+      button.dataset.state = state;
+      word.textContent = text;
+      use.setAttribute("href", `#i-${icon}`);
+    };
     button.addEventListener("click", async () => {
-      const source = box.querySelector(".os-panel:not([hidden]) .os-code");
+      const source = box.querySelector(".os-panel:not([hidden]) .os-code code");
       if (!source) return;
+      clearTimeout(back);
       try {
         await navigator.clipboard.writeText(source.textContent.replace(/^\$ /gm, "").trim());
-        button.textContent = box.dataset.copied;
+        said("copied", box.dataset.copied, "check");
       } catch {
-        button.textContent = box.dataset.failed;
+        said("failed", box.dataset.failed, "alert");
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
       }
-      if (status) status.textContent = button.textContent;
-      setTimeout(() => { button.textContent = label; }, 2000);
+      if (status) status.textContent = word.textContent;
+      back = setTimeout(() => { said("", label, "copy"); delete button.dataset.state; }, 2000);
     });
   }
 

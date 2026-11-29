@@ -112,6 +112,30 @@ deliverables:
     state: ready
     acceptance:
       - "Given `posting/v1` expanded by its expand step (03-contracts.md), when its input names the parts to send — among the title, the summary, the actions, the key points, the dates —, then `kitokey-send` sends those alone, for each kind; without the field it sends as before; never the audio, never the transcript; held by the contract's tests, the comparator (ADR-0005) on its schema, and the module's tests per kind"
+  - id: D102
+    title: "The package for the Microsoft Store carries Kitokey's real identity, updates and licenses through the Store, and passes Microsoft's certification kit"
+    module: install
+    state: ready          # re-entered under its id (deferred at cycle 11's closure) on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays
+    acceptance:
+      - "Given the identity Partner Center shows once the name is reserved, when CI builds the MSIX, then its `Identity` and `PublisherDisplayName` are Partner Center's, read from `identity.json` with no placeholder left — the build fails on one —, and the package installs, upgrades and is removed in CI as D54 already proves with the test certificate; held by CI's Windows job"
+      - "Given the MSIX build, when it is made, then cycle 07's self-updater is off in it — the Store updates the package —, and its trial is the app's own — PDR-0005's rule, held by D83's counter, the Store's trial set to « Unlimited » in Partner Center and the Store selling the licence (the decider, 2026-11-20: « essai (a) ») —; held by a test of the build, each switch read from the built package"
+      - "Given that package, when it is built, then its size is recorded with the commit in a file of the repository, the baseline every later threshold reads; and when the Windows App Certification Kit runs on it in CI, every required test passes, its report kept with the run — half a day first proves the kit runs on CI's runner; a test it cannot run headless is named in the sheet with why, never skipped silently"
+  - id: D133
+    title: "On macOS, a licence key bought once opens Kitokey offline: signed with Kitokey's Ed25519 key, checked with the public key built in, nothing sent; the trial as on every system until then"
+    module: shell
+    state: ready          # entered cycle 12 on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays; both are framed and advanced from now on
+    acceptance:
+      - "Given a key made by the batch tool — Ed25519 over `{id, edition, max_version}` and nothing personal, ADR-0017's format —, when it is pasted into Kitokey on macOS, with spaces, line breaks or another case, then the licence reads « Bought » with no network call, is kept on the machine and read again at the next start; a key changed by one character, signed by another key, or whose `max_version` is below the running major version is refused, the refusal saying which and what to do; held by `licence.rs`'s tests, each case a key the test signs with a key made for it"
+      - "Given no key, when a recording starts on macOS, then the trial's gate is the one of every system — 14 days or 10 meetings, whichever comes last (PDR-0005, D83) —, and a key accepted ends it; held by `tests/trial.rs` run with the macOS licence, and by the window's e2e pasting a key made for it (the licence's stand-in, `KITOKEY_LICENCE`, never in a release build)"
+      - "Given the repository, when the shell is built, then the public key built in is the batch's — its fingerprint written beside it —, no private key is in the tree, and the alphabet of a key holds no look-alike (ADR-0017, condition 3); held by a test of the shell and by the repository's secret scan"
+  - id: D134
+    title: "The macOS app is signed with a Developer ID, hardened, and sent for notarisation by CI — the chain proven today with a certificate the run makes, the real notarisation waiting on the Apple account"
+    module: install
+    state: ready          # entered cycle 12 on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays; both are framed and advanced from now on
+    acceptance:
+      - "Given a signing identity in CI's secrets, when `macos-app.yml` builds the app, then each program and the app are signed with it, with the hardened runtime and a secure timestamp, `codesign --verify --deep --strict` passes, and the identity's name is printed in the run; proven without an account by a self-signed certificate the run makes in a keychain of its own, no secret in it; with no identity, the build stays ad hoc and says so in the run's summary, never silently; held by CI's macOS job"
+      - "Given the hardened app, when it starts on CI's runner, then its process lives 10 s without a crash, and `codesign -d --entitlements :-` shows the entitlements of a file of the repository — the microphone, the system's sound —, each with its reason written beside it; held by CI's macOS job. The microphone actually asked for is a person's, on the notarised package (*What needs a person*)"
+      - "Given App Store Connect API key secrets, when they are set, then the job sends the zipped app to `notarytool`, waits, staples the ticket and checks it with `spctl`; when they are not, that step is named in the run's summary as not run, and why; the real notarisation is a dependency dated by the Apple account, not this criterion's"
 ---
 
 # Cycle 12 — Kitokey, simple and beautiful
@@ -293,6 +317,41 @@ Entered on 2026-11-26 with D131, on the coordinator's arbitration of the decider
 « Partager » sends, chosen by the user, needs `posting/v1` to take it — its expand step, in `send`, before
 D121's choice in the shell. P2.
 
+### D133
+
+Entered on 2026-11-29, on the decider's word relayed by the coordinator: macOS and Windows are what pays; both are framed
+and advanced from now on. [ADR-0017](../../adr/0017-macos-sold-through-a-merchant-of-record-a-signed-key-checked-offline-tauri-s-updater.md)
+(accepted 2026-11-20) decides the key's format and its offline check. Its merchant, FastSpring, is reopened for study since
+2026-11-21, which does not touch the key: « The key is ours, whatever the merchant ». The batch tool that signs keys
+offline lives in `shell/scripts/`, beside the check that reads them, since the tests need it; ADR-0017 names `install`
+for it, and one module per deliverable keeps it in `shell`. `minisign-verify` is already the shell's (ADR-0010): the
+author reuses it if it reads a raw Ed25519 signature, else a new dependency goes through `security.md`, which applies
+here in any case — a key, and a check that must refuse. Out: the merchant, its purchase page, « Acheter » on macOS
+(cycle 13, once the merchant is settled).
+
+### D134
+
+Entered on 2026-11-29, on the same word. The app is assembled by `install/mac/build.sh`, which signs ad hoc today
+(`codesign --force --sign -`), not by Tauri's bundler: Tauri's `APPLE_CERTIFICATE` and `APPLE_SIGNING_IDENTITY` are its
+bundler's ([Tauri, macOS signing](https://v2.tauri.app/distribute/sign/macos/), updated 2026-05-17); here the same secrets
+feed `codesign` and `xcrun notarytool` directly, the author to confirm. « Notarization is required when using a
+Developer ID Application certificate » (same page). A self-signed certificate proves the chain — the keychain, the
+identity, the hardened runtime, the verification —, but Gatekeeper refuses it: `spctl` is criterion 3's alone. A
+runner without a screen cannot show macOS's request for the microphone: criterion 2 reads the entitlements and the
+process alive, and the request itself is a person's gesture. Not verified on 2026-11-29: Apple's notarisation pages
+served their titles only; the entitlements' names under the hardened runtime are the author's to read on Apple's page.
+Its author: sam, after D122b-1 (the coordinator, 2026-11-29).
+
+### D102
+
+Re-entered on 2026-11-29, on the same word, under its id and with its three criteria (deferred at cycle 11's early
+closure, 2026-11-26). Read on 2026-11-29: the kit already runs at every run of `windows-app.yml`, and `certify.ps1`
+fails the run on a required test not passed and on a kit that did not run; `install/windows/certification.md` records
+« PASS overall, 24 tests, 1 failed », the one optional. What criterion 3 still lacks: the package's size, recorded with
+its commit in a file of the repository. Criteria 1 and 2 wait on the Partner Center account, its validation in progress
+with a support ticket open (the coordinator, 2026-11-29): if it is not given by 2026-12-03, D102 is deferred again at
+the closure, its criterion 3 merged, and cycle 13 carries it under the same id.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -303,6 +362,9 @@ D121's choice in the shell. P2.
 | D120 | An agent | Once D120 is merged: publish `design-system/` as the « Design System » artifact, updated in place at each release, its commit in its README |
 | D120, D121, D123, D126 | An agent | Neither the pull request's author nor its verifier: compare its tokens value by value in both themes, its components and its before and after shots with the accepted v5 mock-up; validate when each difference is an accessibility fix held by a test or a part the pull request names as later, else bring it to the coordinator. The decider delegated this on 2026-11-27 |
 | D126 | The decider | On the package an agent built, run the first run from a new account: say how long it took to the first summary, on the example |
+| D134 | The decider | Join the Apple Developer Program: [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) → *Start your enrollment*, an Apple Account with two-factor authentication — as an organisation, a D-U-N-S number —; « 99 USD per membership year » (read 2026-11-29). Create the certificate: *Certificates, Identifiers & Profiles* → *Certificates* → *+* → *Software*: *Developer ID* → *Developer ID Application*, with a certificate signing request (« Required role: Account Holder », [Apple](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/), read 2026-11-29); export it as `.p12` into the repository's CI secrets, never into the tree. Create an App Store Connect API key: *Users and Access* → *Integrations* → *Team Keys* → *Generate API Key*, « Account Holder or Admin » ([Apple](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/), read 2026-11-29 through a summary, its words not quoted) |
+| D134 | The decider | On the notarised package, on a Mac: open Kitokey, start a recording, and say whether macOS asked for the microphone and the system's sound with Kitokey's words, and whether the recording holds both |
+| D102 | The decider | Once Partner Center validates the account (« Manual reviews typically take 2–5 business days », [Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29): *Apps and games* → *New product* → *MSIX or PWA app* → the name → *Check availability* → *Reserve product name* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name)); then the app → *Product management* → *Product identity*: send the coordinator `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details)); then *Pricing and availability*: 69 € (PDR-0009), *Free trial* → *Unlimited* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability)) |
 
 ## Out of scope
 

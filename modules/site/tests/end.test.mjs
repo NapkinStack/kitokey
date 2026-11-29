@@ -1,6 +1,6 @@
 // Site v7, the end (validated by the decider on 2026-11-26): the price and the trial as PDR-0009 and PDR-0005 set
 // them, no Store badge before its listing, Linux free from its distributions, what a computer needs as README.md
-// says, the nine questions, the last call and the footer with Tux's credit. Nothing the app does not keep.
+// says, the ten questions, the last call and the footer with Tux's credit. Nothing the app does not keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -12,6 +12,7 @@ import { words } from "../src/lib/words.mjs";
 const page = (lang) => readFile(join(dist, lang, "index.html"), "utf8").then(unwrapped);
 const section = async (lang, id) => (await page(lang)).match(new RegExp(`<section class="end[^"]*"[^>]* id="${id}"[\\s\\S]*?</section>`))?.[0] ?? "";
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+// B7.3 (#1362): the needs a folded line in the price's section, their anchor kept.
 const ids = { fr: ["prix", "besoins", "faq"], en: ["price", "needs", "faq"] };
 
 for (const lang of ["fr", "en"]) {
@@ -21,7 +22,7 @@ for (const lang of ["fr", "en"]) {
     assert.match(said, lang === "fr" ? /69 € une fois/ : /\$69 once/);
     assert.match(said, lang === "fr" ? /14 jours d’essai au moins/ : /14 days of trial at least/);
     assert.match(said, lang === "fr" ? /10 réunions au moins/ : /10 meetings at least/);
-    assert.match(said, lang === "fr" ? /Pas d’abonnement/ : /No subscription/);
+    assert.match(said, lang === "fr" ? /69 € une fois, sans abonnement/ : /\$69 once, no subscription/);
     assert.match(said, lang === "fr" ? /Sur macOS bientôt, au même prix/ : /On macOS soon, at the same price/);
     assert.doesNotMatch(said, /exportable|export/i, "the meetings said exportable after the trial");
   });
@@ -42,19 +43,19 @@ for (const lang of ["fr", "en"]) {
   });
 
   test(`/${lang}/: what a computer needs is folded, its two ways README.md's, Ollama said for the private minutes`, async () => {
-    const html = await section(lang, ids[lang][1]);
-    assert.match(html, /<details class="need">/);
+    const html = (await section(lang, ids[lang][0])).match(new RegExp(`<details class="need req" id="${ids[lang][1]}"[\\s\\S]*?</details>`))?.[0] ?? "";
+    assert.ok(html, "the needs' line in the price's section");
     const ways = [...html.matchAll(/<div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
     assert.deepEqual(ways, landing.hardware[lang].map(([, h]) => h));
     assert.match(text(html), /Ollama/);
     assert.doesNotMatch(text(html), /Confidentialité assurée|Confidentiality assured/);
   });
 
-  test(`/${lang}/: nine questions, the first open, the client's and the professional secrecy's among them, no compliance promised`, async () => {
+  test(`/${lang}/: ten questions, the first open, the client's and the professional secrecy's among them, no compliance promised`, async () => {
     const html = await section(lang, ids[lang][2]);
     const asked = [...html.matchAll(/<details(?: open)?><summary><span>([^<]+)<\/span><svg/g)].map((m) => m[1]);
     assert.deepEqual(asked, landing.faq[lang][2].map(([q]) => q));
-    assert.equal(asked.length, 9);
+    assert.equal(asked.length, 10);
     assert.match(html, /<details open><summary>/);
     const said = text(html);
     for (const word of ["conforme", "compliant", "RGPD", "GDPR", "HIPAA", "HDS", "certifi"]) assert.ok(!said.includes(word), word);
