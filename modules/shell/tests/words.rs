@@ -1831,7 +1831,17 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 26] = [
+const KEPT: [(&str, &str, &str); 28] = [
+    (
+        "ellipsis",
+        r#"window.version_forget[0] "Delete…""#,
+        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
+    ),
+    (
+        "ellipsis",
+        r#"window.version_forget[0] "Supprimer…""#,
+        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
+    ),
     (
         "ellipsis",
         r#"menu.minuting[0] "Rédaction du compte rendu…""#,
@@ -3043,6 +3053,27 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
         for export in ["Export", "export", "PDF"] {
             assert!(!window.send_too_large.contains(export), "{}", window.send_too_large);
         }
+    }
+}
+
+#[test]
+fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
+    // #1355: a summary service gets the text alone; a transcription service gets the audio, once
+    // agreed. The transcription engine's « Online » card never promises the sound stays (V8).
+    for language in BOTH {
+        let window = serde_json::to_value(words::window(language)).unwrap();
+        let writing = window["engine_online_says"].as_str().unwrap_or_default();
+        let hearing = window["engine_online_hears_says"].as_str().unwrap_or_default();
+        let (text, audio, never) = match language {
+            Language::French => ("Seul le texte part", "L’audio part", "jamais le son"),
+            Language::English => ("Only the text leaves", "audio goes", "never the sound"),
+        };
+        assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
+        assert!(hearing.contains(audio), "{language:?} transcribe: {hearing:?}");
+        assert!(
+            !hearing.contains(never) && !hearing.contains(text),
+            "{language:?} transcribe: {hearing:?}"
+        );
     }
 }
 
