@@ -1585,7 +1585,7 @@ def service_named(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
         browser.find_element(By.ID, "transcription-provider").send_keys("hears.example/v1")
         browser.find_element(By.ID, "transcription-own-save").click()
-        bad = wait_for(browser, lambda b: "l’adresse doit commencer par https://" in b.execute_script(said), 5)
+        bad = wait_for(browser, lambda b: "Copiez l’adresse complète du service" in b.execute_script(said), 5)
         browser.find_element(By.ID, "transcription-provider").clear()
         browser.find_element(By.ID, "transcription-provider").send_keys("https://localhost.hears.example/v1")
         browser.find_element(By.ID, "transcription-model").send_keys("whisper-1")
@@ -2254,7 +2254,7 @@ def ollama_pulled(now: dt.datetime) -> None:
     # No Ollama answering: where to get it is said, and nothing offered — Kitokey never installs it.
     with Window(meetings, "fr_FR.UTF-8") as browser:
         browser.find_element(By.ID, "settings-link").click()
-        absent = wait_for(browser, lambda b: "ollama.com" in b.execute_script(row))
+        absent = wait_for(browser, lambda b: "Nécessite Ollama (gratuit)" in b.execute_script(row))
         check("no Ollama: the row says it is needed and where to get it, with no button",
               absent and not browser.find_elements(By.CSS_SELECTOR, '[data-offered="qwen3:8b"] button'), browser.execute_script(row))
     server.shutdown()
@@ -2779,11 +2779,11 @@ def first_run(now: dt.datetime) -> None:
         check("« Je ne sais pas »: the private mode, who transcribes, who writes, the reminder, each said plainly",
               shown and "Vos réunions ne quittent pas cet ordinateur." in said and "Transcription" in said and "Whisper large v3 turbo" in said
               and "Compte rendu" in said and "Qwen3 8b" in said and "Rappel" in said and "ggml" not in said, said)
-        check("Ollama not answering: the minutes wait for it, with ollama.com", "ollama.com" in said, said)
+        check("Ollama not answering: the minutes wait for it, saying to open or install it", "installez-le gratuitement" in said, said)
         # #781: Ollama asked again from where it is said missing; « Plus tard » says what it leaves waiting.
         again = browser.execute_script("const b = document.getElementById('welcome-ollama-again');"
-                                       " return b ? [b.tagName, b.textContent, b.closest('.welcome-wait')?.textContent.includes('ollama.com') ?? false] : null")
-        check("Ollama not answering: « Réessayer » beside ollama.com, a button (#781)", again == ["BUTTON", "Réessayer", True], again)
+                                       " return b ? [b.tagName, b.textContent, b.closest('.welcome-wait')?.textContent.includes('installez-le gratuitement') ?? false] : null")
+        check("Ollama not answering: « Réessayer » beside the way to get Ollama, a button (#781)", again == ["BUTTON", "Réessayer", True], again)
         first_read_said(browser, ("welcome-later",), ["Plus tard — vos réunions attendront le modèle"],
                         [browser.find_element(By.ID, "welcome-later").text])
         # Once the card is past its fade's first frame (#965).
@@ -2825,7 +2825,7 @@ def first_run(now: dt.datetime) -> None:
         with window as browser:
             until_question(browser)
             press(browser, "welcome-next")
-            silent = wait_for(browser, lambda b: "ollama.com" in b.execute_script(summary), 5)
+            silent = wait_for(browser, lambda b: "installez-le gratuitement" in b.execute_script(summary), 5)
             # The ask itself refused: logged with its kind, never silent (D29), the summary as it was.
             browser.execute_script(
                 "const t = window.__TAURI__, core = t.core; window.logged = [];"
@@ -2838,7 +2838,7 @@ def first_run(now: dt.datetime) -> None:
                 " put(Object.assign({}, t, { core: refusing })); window.restoreCore = () => put(t);")
             press(browser, "welcome-ollama-again")
             logged = wait_for(browser, lambda b: b.execute_script("return window.logged.length") > 0, 5)
-            kept = wait_for(browser, lambda b: "ollama.com" in b.execute_script(summary) and b.find_elements(By.ID, "welcome-ollama-again"), 5)
+            kept = wait_for(browser, lambda b: "installez-le gratuitement" in b.execute_script(summary) and b.find_elements(By.ID, "welcome-ollama-again"), 5)
             check("« Réessayer », the ask refused: logged with its kind, the summary as it was, « Réessayer » still offered (#781)",
                   logged and kept and browser.execute_script("return window.logged")[0]["kind"] == "ScenarioY",
                   [browser.execute_script("return window.logged"), browser.execute_script(summary)])
@@ -2847,8 +2847,8 @@ def first_run(now: dt.datetime) -> None:
             press(browser, "welcome-ollama-again")
             answered = wait_for(browser, lambda b: "Ollama n’a pas encore qwen3:8b" in b.execute_script(summary), 5)
             said = browser.execute_script(summary)
-            check("Ollama started, then « Réessayer »: the summary says it answers, without its model — no ollama.com, no Réessayer (#781)",
-                  silent and answered and "ollama.com" not in said and not browser.find_elements(By.ID, "welcome-ollama-again"), said)
+            check("Ollama started, then « Réessayer »: the summary says it answers, without its model — no way to get Ollama, no Réessayer (#781)",
+                  silent and answered and "installez-le gratuitement" not in said and not browser.find_elements(By.ID, "welcome-ollama-again"), said)
     finally:
         late.shutdown()
 
@@ -2957,7 +2957,7 @@ def first_run(now: dt.datetime) -> None:
         # Once the card is past its fade's first frame, where `.text` is '' (#965).
         wait_for(browser, lambda b: buttons(b) == later_en, 5)
         english = buttons(browser)
-        check("in English: « Later » says what waits, « Try again » beside ollama.com (#781)",
+        check("in English: « Later » says what waits, « Try again » beside the way to get Ollama (#781)",
               english == ["Later — your meetings will wait for the model", "Try again"], english)
         seen(browser, "d58-3-summary-private-dark")
         press(browser, "welcome-back")
@@ -3090,8 +3090,8 @@ def first_run(now: dt.datetime) -> None:
             wait_for(browser, lambda b: "Mode privé" in b.execute_script(summary), 5)
             wait_for(browser, lambda b: b.find_element(By.ID, "welcome-go").text != "", 2)
             said, label = browser.execute_script(summary), browser.find_element(By.ID, "welcome-go").text
-            check("Ollama answering without qwen3:8b: the minutes wait for it, Settings fetch it — no ollama.com",
-                  "Ollama n’a pas encore qwen3:8b" in said and "ollama.com" not in said, said)
+            check("Ollama answering without qwen3:8b: the minutes wait for it, Settings fetch it — no way to get Ollama",
+                  "Ollama n’a pas encore qwen3:8b" in said and "installez-le gratuitement" not in said, said)
             check("the model missing: Télécharger, its size and host shown, nothing fetched before the click",
                   label == "Télécharger le modèle (300 ko)" and f"Depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
             for round_, way in enumerate(("refused", "cut", "whole")):

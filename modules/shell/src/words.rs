@@ -2280,7 +2280,7 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
             offered_ollama_good: "For summaries, on this computer, with Ollama",
-            offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
+            offered_needs_ollama: "Requires Ollama (free)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
@@ -2299,7 +2299,7 @@ pub fn window(language: Language) -> Window {
             service_saved: "Saved. {} will transcribe your next meetings.",
             service_saved_here: "Saved: this computer hears your next meetings.",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
-            service_address_bad: "Not saved: the address must start with https:// or http://, for example https://api.groq.com/openai/v1.",
+            service_address_bad: "Not saved. Copy the service’s whole address from its documentation.",
             service_model_named: "Not saved: enter the model name, for example whisper-large-v3.",
             installed: "installed, {}",
             keep_other: "Other duration…",
@@ -2667,7 +2667,7 @@ pub fn window(language: Language) -> Window {
             welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Remind me to tell participants at the start",
             welcome_reminder_off: "Off (you can turn it on in Settings)",
-            welcome_ollama_silent: "Ollama isn’t responding on this computer, so the summary will wait. Ollama is free at ollama.com.",
+            welcome_ollama_silent: "Ollama isn’t responding on this computer, so the summary will wait. Open Ollama, or install it for free.",
             welcome_ollama_lacks: "Ollama doesn’t have {} yet, so the summary will wait. Download it in one click in Settings.",
             welcome_fetch: "Download the model ({})",
             welcome_fetch_from: "From {}, verified before use.",
@@ -2874,7 +2874,7 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
             offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
-            offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
+            offered_needs_ollama: "Nécessite Ollama (gratuit)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
@@ -2893,7 +2893,7 @@ pub fn window(language: Language) -> Window {
             service_saved: "Enregistré\u{a0}: {} transcrira vos prochaines réunions.",
             service_saved_here: "Enregistré\u{a0}: cet ordinateur transcrira vos prochaines réunions.",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
-            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https:// ou http://, par exemple https://api.groq.com/openai/v1.",
+            service_address_bad: "Non enregistré. Copiez l’adresse complète du service depuis sa documentation.",
             service_model_named: "Non enregistré\u{a0}: indiquez le nom du modèle, par exemple whisper-large-v3.",
             installed: "installé, {}",
             keep_other: "Autre durée…",
@@ -3283,7 +3283,7 @@ pub fn window(language: Language) -> Window {
             welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
-            welcome_ollama_silent: "Ollama ne répond pas sur cet ordinateur\u{a0}: le compte rendu attendra. Ollama est gratuit, sur ollama.com.",
+            welcome_ollama_silent: "Ollama ne répond pas sur cet ordinateur\u{a0}: le compte rendu attendra. Ouvrez Ollama, ou installez-le gratuitement.",
             welcome_ollama_lacks: "Ollama n’a pas encore {}\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
             welcome_fetch: "Télécharger le modèle ({})",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
@@ -3460,8 +3460,8 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::ModelUnnamed, French) => "indiquez un modèle, puis réessayez.",
         (Failure::ModelAbsent, English) => "this model isn’t installed. Download it in Settings.",
         (Failure::ModelAbsent, French) => "ce modèle n’est pas installé. Téléchargez-le dans les Réglages.",
-        (Failure::BadAddress, English) => "invalid address. Enter the full address, starting with https://.",
-        (Failure::BadAddress, French) => "adresse invalide. Saisissez l’adresse complète, commençant par https://.",
+        (Failure::BadAddress, English) => "this address doesn’t work. Copy the service’s whole address, then try again.",
+        (Failure::BadAddress, French) => "cette adresse ne fonctionne pas. Copiez l’adresse complète du service, puis réessayez.",
         (Failure::FolderUnnamed, English) => "choose a folder, then try again.",
         (Failure::FolderUnnamed, French) => "choisissez un dossier, puis réessayez.",
         (Failure::FolderNotWhole, English) => "enter the folder’s full path (starting with / or ~).",
@@ -3522,10 +3522,10 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::DestinationNamed, English) => "a destination already has this name. Choose another.",
         (Failure::DestinationNamed, French) => "une destination porte déjà ce nom. Choisissez-en un autre.",
         (Failure::DestinationRefused, English) => {
-            "this address is refused: paste the channel’s webhook address, starting with https://, not one on this computer or its network."
+            "this address can’t be used. Copy the channel’s address from its settings, then try again."
         }
         (Failure::DestinationRefused, French) => {
-            "cette adresse est refusée\u{a0}: collez l’adresse du webhook du canal, qui commence par https://, et non une adresse de cet ordinateur ou de son réseau."
+            "cette adresse ne peut pas servir. Copiez l’adresse du canal depuis ses réglages, puis réessayez."
         }
     }
     .to_string()
@@ -4157,11 +4157,11 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
         // the model Kitokey's window fetches.
         (Minutes::OllamaWaits { silent: true }, English) => (
             "The summary is waiting for Ollama",
-            "Confidential meeting: the summary must be written on this computer, but Ollama isn’t responding. Ollama is free at ollama.com.".to_string(),
+            "Confidential meeting: the summary must be written on this computer, but Ollama isn’t responding. Open Ollama, or install it for free.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: true }, French) => (
             "Le compte rendu attend Ollama",
-            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama ne répond pas. Ollama est gratuit, sur ollama.com.".to_string(),
+            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama ne répond pas. Ouvrez Ollama, ou installez-le gratuitement.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: false }, English) => (
             "The summary is waiting for Ollama",

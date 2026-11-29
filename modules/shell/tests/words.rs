@@ -995,11 +995,11 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         assert!(!sentence.contains('\''), "{sentence}");
     }
     assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
-    assert!(french.welcome_ollama_silent.contains("ordinateur\u{a0}:") && french.welcome_ollama_silent.contains("ollama.com"));
+    assert!(french.welcome_ollama_silent.contains("ordinateur\u{a0}:") && french.welcome_ollama_silent.contains("installez-le gratuitement"));
     assert_eq!(french.welcome_private[0], "Mode privé");
     assert_eq!(english.welcome_private[0], "Private mode");
     assert_eq!(english.welcome_connected[0], "Connected mode");
-    assert!(english.welcome_ollama_silent.contains("ollama.com"));
+    assert!(english.welcome_ollama_silent.contains("install it for free"));
 }
 
 #[test]
