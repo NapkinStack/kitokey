@@ -4312,6 +4312,30 @@ def settings_tabbed(now: dt.datetime) -> None:
             " cut: l.scrollWidth > l.clientWidth + 1, heading: p?.querySelector('h2, h3')?.textContent.trim()}")
         check("Settings' tabs on one row in French at 1100 px, none cut off; « Confidentialité »'s heading « Stockage et confidentialité » (D123)",
               row["tops"] == 1 and not row["cut"] and row["heading"] == "Stockage et confidentialité", row)
+        # Narrower than its row (420 px, WCAG 1.4.10): the tabs wrap, all five in sight, none scrolled; the rows in
+        # the page's order, read as the arrows go; a tab chosen moves none (NN/g: rows that jump) — coordinator, 2026-11-29.
+        size = browser.get_window_size()
+        browser.set_window_size(420, 700)
+        laid = ("const l = document.querySelector('#settings [role=tablist]'); const c = document.getElementById('settings');"
+                " if (!l || !l.getClientRects().length) return null; const b = l.getBoundingClientRect(), w = c.getBoundingClientRect();"
+                " const t = [...l.querySelectorAll('[role=tab]')].map((x) => { const r = x.getBoundingClientRect();"
+                " return [x.dataset.key, Math.round(r.top), Math.round(r.left), r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.left >= w.left - 0.5 && r.right <= w.right + 0.5]; });"
+                " return {tabs: t, scrolled: l.scrollWidth > l.clientWidth + 1, rows: new Set(t.map((x) => x[1])).size}")
+        wait_for(browser, lambda b: b.execute_script(laid) is not None, 5)
+        narrow = browser.execute_script(laid)
+        order = [key for key, *_ in sorted(narrow["tabs"], key=lambda t: (t[1], t[2]))] if narrow else None
+        moved = []
+        for key in homes:
+            browser.execute_script("document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`)?.click()", key)
+            again = browser.execute_script(laid)
+            if again is None or [t[:3] for t in again["tabs"]] != [t[:3] for t in narrow["tabs"]]:
+                moved.append([key, again and again["tabs"]])
+        check("Settings' tabs at 420 px: wrapped, all five inside the page and its list, none scrolled; read in the arrows' order;"
+              " a tab chosen moves none (D123, WCAG 1.4.10)",
+              narrow is not None and all(t[3] for t in narrow["tabs"]) and not narrow["scrolled"] and narrow["rows"] > 1
+              and order == list(homes) and moved == [], (narrow, order, moved))
+        browser.set_window_size(size["width"], size["height"])
+        browser.execute_script("document.querySelector('#settings [role=tab][data-key=recording]')?.click()")
         everything = [id for ids in homes.values() for id in ids]
         found = dict(browser.execute_script(home_of, everything))
         misplaced = {id: found.get(id) for key, ids in homes.items() for id in ids if found.get(id) != key}
