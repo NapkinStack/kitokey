@@ -12800,6 +12800,20 @@ def meeting_tabs(now: dt.datetime) -> None:
     minutes = lambda made: ("---\ncontract: minutes/v4\nmade: " + made + "\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\nmade_in: 3.2\n---\n\n"
                             "## 1.\n\nUn compte rendu court.\n\n## 2.\n\n- Relire la transcription — Marc — aujourd’hui [00:04]\n\n## 3.\n\n- Rien.\n")
     (folder / "minutes.md").write_text(minutes("2026-10-23T11:00:00+02:00"))
+    # The same meeting with a sound the window plays: its lines take the focus (D26's keys).
+    playable = meetings / "2026-10-22_10-00"
+    session(playable, now - dt.timedelta(days=2), 1, {})
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 10))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (playable / "session.json").write_text(json.dumps(record))
+    for kept in ("transcript.jsonl", "minutes.md"):
+        (playable / kept).write_text((folder / kept).read_text())
     TABS = ("const l = document.querySelector('#meeting [role=tablist]'); if (!l) return null;"
             " const tabs = [...l.querySelectorAll('[role=tab]')];"
             " return {shown: l.getClientRects().length > 0, named: l.getAttribute('aria-label'), said: tabs.map((t) => t.textContent.trim()),"
@@ -12869,6 +12883,17 @@ def meeting_tabs(now: dt.datetime) -> None:
         time.sleep(0.3)
         shot_themed(browser, "d121-tabs-420-light", "light")
         shot_themed(browser, "d121-tabs-420-dark", "dark")
+        # A meeting that plays, at 1100 px: a time of the summary takes the focus to the line itself, its player there.
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
+        ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and (b.execute_script(TABS) or {}).get("chosen") == ["minutes"]
+                         and b.execute_script("return document.querySelector('#meeting .lines li')?.getAttribute('role')") == "button", 10)
+        browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
+        opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
+        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? Number(a.dataset.start) : (a?.id || a?.tagName)")
+        check("1100 px, a meeting that plays: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
+              ready and opened and landed == 4, (ready, browser.execute_script(TABS), landed))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
 
 
 def sidebar_folded(now: dt.datetime) -> None:
