@@ -183,6 +183,8 @@ html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
 .hero .wrap.proofs-w { display: block; margin-top: 48px; }
 .proofs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; margin: 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
 .proofs span + span::before { content: "·"; margin: 0 12px; color: var(--text-tertiary); }
+/* The final audit's B2: on a phone the band wraps; no « · » there, which would start a line, the items spaced instead. */
+@media (max-width: 640px) { .proofs { gap: 6px 16px; } .proofs span + span::before { content: none; } }
 /* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, its sentence under. */
 .hero-notify { flex: 1 1 100%; display: grid; gap: 6px; }
 .hero-notify .notify-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

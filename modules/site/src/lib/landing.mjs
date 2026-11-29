@@ -178,7 +178,7 @@ const raw = {
   },
   price: {
     fr: {
-      kicker: "Prix et systèmes", h: "Essayez avant de payer.", soon: "Bientôt",
+      kicker: "Tarifs", h: "Essayez avant de payer.", soon: "Bientôt",
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
       main: ["Windows et macOS", "69 €", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
@@ -186,7 +186,7 @@ const raw = {
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
     },
     en: {
-      kicker: "Price and systems", h: "Try before you pay.", soon: "Soon",
+      kicker: "Pricing", h: "Try before you pay.", soon: "Soon",
       main: ["Windows and macOS", "$69", "once, no subscription", "Updates of version 1 included.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
         "After the trial, your meetings stay readable. On macOS soon, at the same price.", "Coming soon to the Microsoft Store"],
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from the source code"], ["Debian", "from the source code"]],

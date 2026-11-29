@@ -3,9 +3,6 @@
 .end { padding: 104px 0; }
 .end-band { background: color-mix(in srgb, var(--bg-surface) 62%, transparent); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
 .end .sh { max-width: 720px; margin-bottom: 48px; }
-/* The price in one screen of 1440 × 900 (B5), and of 1280 × 720 (B6, 9c at 443a83c: 16 px over): its heading closer to
-   its cards, the cards' padding and gaps tighter. */
-.end .sh:has(+ .price) { margin-bottom: 14px; }
 /* The kicker, v7's (l. 177): above its title's lead (.sh p), never taking its size or colour. */
 .end .sh .kicker { font-size: 14px; margin: 0 0 var(--sp-3); font-weight: 700; color: var(--accent); letter-spacing: .01em; }
 .end h2 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 3.1vw, 42px); line-height: 1.1; letter-spacing: -.02em; margin: 0; }
@@ -139,6 +136,8 @@ html[data-site="dark"] .end .illus .doc { stroke: var(--border-control); filter:
   .end .amount b { font-size: 44px; }
   /* « 69 € » whole on a phone (the audit, beyond the ten, 3): the systems' marks take the next line when the words need it. */
   .end .amount { flex-wrap: wrap; row-gap: 8px; }
+  /* The final audit's B3: on a phone the systems' marks head the card, at its left, above the price. */
+  .end .amount .oslogos { order: -1; flex-basis: 100%; margin-left: 0; }
   .end .strip span { padding: 10px; } .end .strip b { font-size: 15px; }
   .end .need-body { grid-template-columns: 1fr; }
   .end details.req .need-body { padding: 16px; }
