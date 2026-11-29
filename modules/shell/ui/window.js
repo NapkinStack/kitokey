@@ -472,11 +472,11 @@ function galleryChips(words) {
   });
 }
 
-// D120 2b's option card: where an engine runs, a radio group of two, the first chosen; a third at rest kept focused.
+// D120 2b's option card: where the summary engine runs (its sentences true there, #1355), a radio group of two, the first chosen; a third at rest kept focused.
 function galleryOptions(words) {
   const box = element("div", "option-cards");
   box.setAttribute("role", "radiogroup");
-  box.setAttribute("aria-label", words.gallery_parts[5]);
+  box.setAttribute("aria-label", words.engine_write);
   const card = (state, glyph, title, says, checked) => {
     const made = element("label", `option-card${state === "focus" ? " focus" : ""}`);
     const radio = element("input");
