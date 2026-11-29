@@ -822,7 +822,10 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     )
     .unwrap();
     let chosen = read(&path).unwrap();
-    assert_eq!((chosen.engine, chosen.minutes_model.as_deref()), (Engine::SpeechAnalyzer, Some("mistral")));
+    assert_eq!(
+        (chosen.engine, chosen.minutes_model.as_deref()),
+        (Engine::SpeechAnalyzer, Some("mistral"))
+    );
     // « Auto » for both jobs: Settings' defaults for what hears, nothing for what writes.
     let defaults = Settings::default();
     let auto = Settings {
@@ -834,7 +837,10 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     };
     write(&path, &auto).unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    let keys: Vec<&str> = text.lines().filter_map(|line| line.split_once('=').map(|(key, _)| key.trim())).collect();
+    let keys: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.split_once('=').map(|(key, _)| key.trim()))
+        .collect();
     for engine in ["engine", "model", "minutes_provider", "minutes_model"] {
         assert!(!keys.contains(&engine), "« Auto » left `{engine}` in the file:\n{text}");
     }

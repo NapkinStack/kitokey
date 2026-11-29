@@ -1868,6 +1868,17 @@ def service_named(now: dt.datetime) -> None:
                   raw and told.startswith(TEST_CAUSES[-1][1]) and "kitokey-transcription:" not in told and "earlier line" not in told, told)
         finally:
             code.unlink(missing_ok=True)
+        # « Auto » chosen back in Settings (D122b): each job's choice leaves the file, nothing else does.
+        browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                     " window.__TAURI__.core.invoke('minutes_saved', {provider: arguments[0], model: 'writer', key: null}).then(done, done)", stand)
+        autos = [browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                              " window.__TAURI__.core.invoke('settings_saved', {change: {auto: arguments[0]}}).then(() => done('saved'), (why) => done(String(why)))", job)
+                 for job in ("transcribe", "write")]
+        text = window.file.read_text()
+        keys = {line.split("=")[0].strip() for line in text.splitlines() if "=" in line}
+        check("« Auto » for both jobs: no service, no model, no engine left in the file; the rest left as it was",
+              autos == ["saved", "saved"] and not keys & {"engine", "model", "transcription_provider", "transcription_model", "minutes_provider", "minutes_model"}
+              and {"sessions", "developer"} <= keys, [autos, text])
     server.shutdown()
 
 
