@@ -5,6 +5,7 @@ What this product must do, and why — never how. What a record holds and how it
 
 | No. | Title | Status | Criterion to check on |
 |---|---|---|---|
+| [0010](./0010-on-macos-a-14-day-trial-through-the-mac-app-store.md) | On macOS, a 14-day trial through the Mac App Store, the meetings never locked | Accepted (2026-11-29) | 2027-06-30: an unlock bought after a trial, App Review accepting the trial, and no report of meetings locked |
 | [0009](./0009-kitokey-sells-to-professionals-whose-client-calls-are-confidential.md) | Kitokey sells to professionals whose client calls are confidential: one promise, 69 € once, the Store's page | Proposed | 2026-12-31: the new site published, every claim true of main |
 | [0008](./0008-kitokey-speaks-the-colours-and-words-users-already-know.md) | Kitokey speaks the colours and the words its users already know: two voices blue and amber, red for recording and deleting, violet for confidential, « moteur » and « format » | Proposed (2026-11-26) | 2027-03-31: each colour in one meaning on cycle 12's screenshots, no user confusing a deletion, a recording or a confidential meeting |
 | [0007](./0007-a-summary-leaves-for-a-channel-on-a-gesture-never-a-confidential-one.md) | A summary leaves for a channel on the user's gesture, each time; a confidential meeting never does | Accepted (2026-11-20) | 2027-01-31: summaries sent to a channel the colleagues use, none without a gesture, none confidential, no address outside the keyring |
