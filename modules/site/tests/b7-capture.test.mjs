@@ -236,12 +236,15 @@ test("the picture is one image to a screen reader, named by sv.shot, in both the
 async function straightened(page) {
   const before = await page.evaluate(() => getComputedStyle(document.querySelector(".pshot-f")).transform);
   for (let i = 0; i < 3; i++) {
-    await page.evaluate(() => { const r = document.querySelector(".pshot-f").getBoundingClientRect(); scrollBy(0, (r.top + r.bottom) / 2 - innerHeight / 2); });
+    // Instant: the page scrolls smoothly (site.css, scroll-behavior), and a read during that glide finds the frame still below.
+    await page.evaluate(() => { const r = document.querySelector(".pshot-f").getBoundingClientRect(); scrollBy({ top: (r.top + r.bottom) / 2 - innerHeight / 2, behavior: "instant" }); });
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   }
   return page.evaluate((before) => {
     const f = document.querySelector(".pshot-f"), r = f.getBoundingClientRect();
-    return { before, at: getComputedStyle(f).transform, off: Math.round((r.top + r.bottom) / 2 - innerHeight / 2), animations: f.getAnimations().length,
+    // view() follows the nearest ancestor that scrolls: none may, but the page (overflow: clip rather than hidden).
+    const scrollers = []; for (let n = f.parentElement; n && n !== document.documentElement; n = n.parentElement) { const o = getComputedStyle(n); if (/hidden|auto|scroll/.test(o.overflowX + o.overflowY)) scrollers.push(n.className || n.tagName); }
+    return { before, scrollers, at: getComputedStyle(f).transform, off: Math.round((r.top + r.bottom) / 2 - innerHeight / 2), animations: f.getAnimations().length,
       duration: getComputedStyle(f).transitionDuration, hidden: [...document.querySelectorAll(".pshot.rise > *")].filter((e) => getComputedStyle(e).opacity !== "1").length };
   }, before);
 }
@@ -253,6 +256,7 @@ test("at 1440 px, the frame tilted before it scrolls in, flat once its middle is
       await page.goto(`${origin}/${lang}/`, { waitUntil: "networkidle" });
       const moving = await straightened(page);
       assert.ok(moving.before.startsWith("matrix3d"), `/${lang}/: not tilted before: ${JSON.stringify(moving)}`);
+      assert.deepEqual(moving.scrollers, [], "an ancestor that scrolls holds the frame's view timeline");
       // Within a few pixels of the middle the progress is a hair under its end: flat is « none », or a matrix whose
       // tilt is under half a degree (cos 0.5° = 0.99996).
       const flat = moving.at === "none" || (moving.at.startsWith("matrix3d(") && Number(moving.at.slice(9).split(",")[0]) > 0.99996);
