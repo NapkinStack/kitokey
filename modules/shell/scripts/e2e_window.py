@@ -2507,6 +2507,10 @@ def first_run_screens(now: dt.datetime) -> None:
                 drawn = browser.execute_script(PICTURE, "#first-sound")
                 check(f"{lang}: (2) v5's picture of the two meters and the download, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s and none if reduced",
                       drawn == picture(2), drawn)
+                # Each side's disc tinted in its voice, as v5 draws it, never black (a paint WebKit drops is drawn black).
+                tinted = browser.execute_script("return [...document.querySelectorAll('#first-sound svg.illus .tint')].map((c) => [getComputedStyle(c).fill, getComputedStyle(c).fillOpacity])")
+                check(f"{lang}: (2) the picture's two discs tinted in their voice's colour at 16 %, never black",
+                      len(tinted) == 2 and all(fill != "rgb(0, 0, 0)" and opacity == "0.16" for fill, opacity in tinted), tinted)
                 violations = axe_violations(browser)
                 check(f"{lang}: (2) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 # No machine's address in a published shot: the stand-in's host said as the published one is (huggingface.co).
