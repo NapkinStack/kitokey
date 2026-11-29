@@ -11137,6 +11137,14 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
             press(browser, "redo-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
+            # The page just drawn again: the item clicked once it is what stands at its own middle; else, what covers it
+            # is said (the verifier's run at f0744ff, a click intercepted here).
+            over = ("const i = document.getElementById('redo-transcript-item'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
+                    " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
+            clear = wait_for(browser, lambda b: b.execute_script(over) is None, 5)
+            if not clear:
+                check("the menu's « Refaire la transcription » not covered, the page drawn again", False, browser.execute_script(over))
+                return
             press(browser, "redo-transcript-item")
             warned = wait_for(browser, lambda b: b.execute_script(loses), 5) and browser.execute_script(loses)
             check("« Refaire la transcription » of a corrected transcript says, before it starts, that its corrections will be lost (ADR-0014)",
