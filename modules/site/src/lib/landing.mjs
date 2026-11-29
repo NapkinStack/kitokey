@@ -29,7 +29,7 @@ const raw = {
   heroShot: {
     fr: "La page d’une réunion dans Kitokey : son compte rendu, ses actions datées et sa transcription.",
     en: "A meeting’s page in Kitokey: its minutes, its dated actions and its transcript.",
-    keeps: "the Store's screenshot (D103's store_shots), as the privacy section showed it until B5",
+    keeps: "the app's own page, shot by a run of modules/shell's end-to-end tests on a meeting invented for it, the hero's « Atelier Lumen » (B6, 2026-11-28), as store_shots frames it (D103)",
   },
   buy: {
     fr: ["Essai gratuit, puis 69 € une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
@@ -123,7 +123,7 @@ const raw = {
       leaves: ["Ne sort que si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
       chosen: [["file", "Un service en ligne, si vous le choisissez", "Avec votre clé, pour aller plus vite. Il reçoit le texte pour rédiger, ou le son pour transcrire, selon ce que vous lui confiez."], ["share", "Un compte rendu que vous envoyez", "Vers Slack ou Discord, d’un geste, quand vous le décidez."]],
       proof: [["lock", "Confidentielle, vraiment", "Une réunion confidentielle n’est jamais confiée à un moteur en ligne."], ["download", "Téléchargé une fois", "Les moteurs se téléchargent une fois, au premier usage."], ["code", "Vérifiable", "Le code source est public, sous GPL v3. Chacun peut lire ce que fait Kitokey."], ["eyeoff", "Ni cookie ni traceur", "Ce site ne vous suit pas, et Kitokey non plus."]],
-      shot: "La page d’une réunion dans Kitokey : la revue produit de la semaine, sa forme d’onde à deux voix, son compte rendu, ses actions datées et sa transcription.",
+      shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », sa forme d’onde à deux voix, son compte rendu, ses actions datées et sa transcription.",
     },
     en: {
       kicker: "Privacy", h: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
@@ -132,7 +132,7 @@ const raw = {
       leaves: ["Leaves only if you choose", "None of this is on at first.", "Off"],
       chosen: [["file", "An online service, if you choose one", "With your key, to go faster. It receives the text to write, or the sound to transcribe, as you entrust it."], ["share", "Minutes you send", "To Slack or Discord, in one gesture, when you decide."]],
       proof: [["lock", "Confidential, really", "A confidential meeting is never given to an online engine."], ["download", "Downloaded once", "The engines are downloaded once, on first use."], ["code", "Checkable", "The source code is public, under GPL v3. Anyone can read what Kitokey does."], ["eyeoff", "No cookie, no tracker", "This site does not follow you, and neither does Kitokey."]],
-      shot: "A meeting’s page in Kitokey: the weekly product review, its two voices’ waveform, its summary, its dated actions and its transcript.",
+      shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, its two voices’ waveform, its summary, its dated actions and its transcript.",
     },
     keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site. The capture is a placeholder until D121 is filmed",
   },
@@ -179,20 +179,21 @@ const raw = {
   price: {
     fr: {
       kicker: "Prix et systèmes", h: "Essayez avant de payer.", soon: "Bientôt",
-      main: ["Windows et macOS", "69 €", "une fois", "Un seul paiement, sans renouvellement.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
-        "Ce qui est inclus", ["La transcription et le compte rendu, sur votre ordinateur", "Confidentielle, d’un geste sur le cadenas", "Le partage d’un geste vers Slack, Discord ou un webhook", "Les mises à jour de la version 1"],
-        "Après l’essai, vos réunions restent lisibles, même sans acheter. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
+      // B6 (the decider, 2026-11-28): one list of what both include, under the cards; each card its price, its facts.
+      main: ["Windows et macOS", "69 €", "une fois", "Un seul paiement, les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
+        "Après l’essai, vos réunions restent lisibles. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis le code source"], ["Debian", "depuis le code source"]],
-        "Ce qui est inclus", ["La transcription et le compte rendu, sur votre ordinateur", "Confidentielle, d’un geste sur le cadenas", "Le partage d’un geste vers Slack, Discord ou un webhook", "Le code source public, sous GPL v3"], "Installer sur Linux"],
+        "Son code source est public, sous GPL v3.", "Installer sur Linux"],
+      common: ["Inclus partout", ["La transcription et le compte rendu, sur votre ordinateur", "Confidentielle, d’un geste sur le cadenas", "Le partage d’un geste vers Slack, Discord ou un webhook"]],
       nosub: ["Pas d’abonnement", ", ni sur Windows et macOS, ni sur Linux."],
     },
     en: {
       kicker: "Price and systems", h: "Try before you pay.", soon: "Soon",
-      main: ["Windows and macOS", "$69", "once", "One payment, no renewal.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
-        "What is included", ["The transcript and the minutes, on your computer", "Confidential, in one gesture on the lock", "Sharing in one gesture to Slack, Discord or a webhook", "The updates of version 1"],
-        "After the trial, your meetings stay readable, even without buying. On macOS soon, at the same price.", "Coming soon to the Microsoft Store"],
+      main: ["Windows and macOS", "$69", "once", "One payment, the updates of version 1 included.", "The free trial", [["14 days", "of trial at least"], ["10 meetings", "at least"], ["No account", "nothing to create"]],
+        "After the trial, your meetings stay readable. On macOS soon, at the same price.", "Coming soon to the Microsoft Store"],
       linux: ["Linux", "Free", "The same Kitokey, with no trial and no payment.", "The distributions", [["Fedora", "from a repository"], ["Ubuntu", "from the source code"], ["Debian", "from the source code"]],
-        "What is included", ["The transcript and the minutes, on your computer", "Confidential, in one gesture on the lock", "Sharing in one gesture to Slack, Discord or a webhook", "The public source code, under GPL v3"], "Install on Linux"],
+        "Its source code is public, under GPL v3.", "Install on Linux"],
+      common: ["Included everywhere", ["The transcript and the minutes, on your computer", "Confidential, in one gesture on the lock", "Sharing in one gesture to Slack, Discord or a webhook"]],
       nosub: ["No subscription", ", neither on Windows and macOS nor on Linux."],
     },
     keeps: "PDR-0009, 69 € once on Windows and macOS after a free trial, 69 $ where the price is said in English (amended in #1311), the same price on the Mac, the Store's button once its listing exists; PDR-0001 and PDR-0005, a trial of at least 14 days and 10 meetings, no account, minor versions included, the meetings readable after it; PDR-0001, free on Linux; README.md, Fedora from Copr, Ubuntu 24.04 and Debian 13 built from the source; LICENSE, GPL v3",

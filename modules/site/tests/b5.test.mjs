@@ -23,8 +23,9 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the install's systems are tabs above the code, each tied to its panel (WAI-ARIA APG tabs)`, async () => {
     const page = await html(lang);
     const get = page.slice(page.indexOf('class="wrap get"'));
+    // B6: the tablist in the card's header, before the commands (it was above the black block, outside it, in B5).
     const list = get.indexOf('role="tablist"');
-    assert.ok(list > 0 && list < get.indexOf('class="code"'), "the tablist before the code block, outside it");
+    assert.ok(list > get.indexOf('class="code-h"') && list < get.indexOf('class="os-panel"'), "the tablist in the card's header, before the commands");
     const tabs = [...get.matchAll(/<button type="button" class="os-tab" data-os="(\w+)" role="tab" id="os-tab-\1" aria-controls="os-panel-\1" aria-selected="(true|false)"/g)];
     assert.deepEqual(tabs.map(([, os]) => os), ["fedora", "ubuntu", "debian"]);
     assert.deepEqual(tabs.map(([, , on]) => on), ["true", "false", "false"]);
@@ -129,10 +130,11 @@ test("at 1440 px, the capture is a row of its own under the hero: the wrap's who
       const got = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect();
         const pitch = box(document.querySelector(".hero .pitch")), scene = box(document.querySelector(".hero .scene"));
-        const frame = document.querySelector(".hero .shot-f"), f = box(frame), img = box(frame.querySelector(".shot"));
-        const style = getComputedStyle(frame);
+        // B6: the frame is a window (.win), its title bar above the page; the figure holds it and its caption.
+        const frame = document.querySelector(".hero .shot-f"), f = box(frame), win = frame.querySelector(".win"), img = box(frame.querySelector(".shot"));
+        const style = getComputedStyle(win), w = box(win);
         return { left: Math.round(f.left - pitch.left), right: Math.round(scene.right - f.right), under: Math.round(f.top - Math.max(pitch.bottom, scene.bottom)),
-          framed: parseFloat(style.paddingTop) >= 6 && style.borderTopStyle !== "none", inside: img.left > f.left && img.right < f.right };
+          framed: style.borderTopStyle !== "none" && box(win.querySelector(".win-bar")).bottom <= img.top + 1, inside: img.left >= w.left && img.right <= w.right };
       });
       assert.ok(Math.abs(got.left) <= 1 && Math.abs(got.right) <= 1, `/${lang}/: from the pitch's left to the scene's right: ${JSON.stringify(got)}`);
       assert.ok(got.under >= 0, `/${lang}/: under both columns: ${JSON.stringify(got)}`);
@@ -142,29 +144,22 @@ test("at 1440 px, the capture is a row of its own under the hero: the wrap's who
   });
 });
 
-// The independent audit at 5bab75a (2026-11-28): at 390 and 360 px « Copy » covered the first command, the pre's
-// right padding met only at the end of its scroll. On a wide screen « Copy » on the first line, beside the commands;
-// on a phone, on a line of its own above them (GitHub's and Stripe's docs do both). Never over a command's text.
-test("the install's « Copy »: on the commands' first line on a wide screen, above them on a phone, never over their text", async () => {
+// The independent audit at 5bab75a (2026-11-28): at 390 and 360 px « Copy » covered the first command. B6 puts it in the
+// card's header, beside the tabs (on a phone, under them): above the commands, never over their text.
+test("the install's « Copy »: in the card's header, above the commands, never over their text, at 1440, 390 and 360 px", async () => {
   await look(async (browser, origin) => {
     for (const width of [1440, 390, 360]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.goto(`${origin}/en/#still`, { waitUntil: "networkidle" });
       const got = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect();
-        const code = box(document.querySelector(".get .code")), copy = box(document.querySelector(".get .copy"));
-        const pre = document.querySelector(".os-panel:not([hidden]) .os-code"), line = parseFloat(getComputedStyle(pre).lineHeight), p = box(pre);
+        const copy = document.querySelector(".get .copy"), c = copy.getBoundingClientRect();
+        const pre = document.querySelector(".os-panel:not([hidden]) .os-code"), p = pre.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(pre.querySelector("code"));
-        const over = [...range.getClientRects()].some((r) => r.width && !(r.right <= copy.left || copy.right <= r.left || r.bottom <= copy.top || copy.bottom <= r.top));
-        return { gap: Math.round(p.top - code.top), pad: parseFloat(getComputedStyle(document.querySelector(".get .code")).paddingTop),
-          mid: Math.round(copy.top + copy.height / 2 - (p.top + line / 2)), above: copy.bottom <= p.top + 1, over };
+        const over = [...range.getClientRects()].some((r) => r.width && !(r.right <= c.left || c.right <= r.left || r.bottom <= c.top || c.bottom <= r.top));
+        return { header: !!copy.closest(".code-h"), above: c.bottom <= p.top + 1, over };
       });
-      assert.equal(got.over, false, `${width} px: « Copy » over the commands' text: ${JSON.stringify(got)}`);
-      if (width > 640) {
-        assert.ok(got.gap <= got.pad + 1, `${width} px: the commands start at the block's padding: ${JSON.stringify(got)}`);
-        assert.ok(Math.abs(got.mid) <= 2, `${width} px: « Copy » centred on the first line: ${JSON.stringify(got)}`);
-      } else assert.ok(got.above, `${width} px: « Copy » above the commands: ${JSON.stringify(got)}`);
+      assert.deepEqual(got, { header: true, above: true, over: false }, `${width} px`);
       await page.close();
     }
   });
