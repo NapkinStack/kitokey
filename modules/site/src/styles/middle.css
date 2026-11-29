@@ -130,6 +130,9 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
    on the page by its negative margins; the window keeps the bleed's scale and its bottom fade, and closes on the right. */
 @media (min-width: 1600px) {
   .mid .pshot { width: 1478px; margin-inline: calc(50% - 739px); }
+  /* The vanishing point on the window's right edge: tilted -12° under 1000 px, the edge that comes forward stays where
+     it lies flat, so the whole window stays in the screen (option A, Chromium at 1600 px: 1691 px without it). */
+  .mid .pshot-s { perspective-origin: 100% 50%; }
   .mid .pshot-f { width: 1122px; max-width: none; padding: 10px; border-right: 1px solid var(--border-subtle); border-radius: 24px; }
   .mid .pshot-f .shot { border-radius: 15px; }
 }
