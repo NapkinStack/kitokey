@@ -9851,7 +9851,7 @@ def minutes_checked(now: dt.datetime) -> None:
     (dear / "minutes.md").write_text(front.format(version="v3", more="cost: 1e30\ncurrency: EUR\n") + body)
     # A time before the first line, that line already in view; nothing heard, and a time past the hour.
     (early / "transcript.jsonl").write_text(head + "".join(line for line in said.splitlines(True)[5:]) + '{"type":"complete","duration":120.0}\n')
-    (early / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Un début [00:05]\n")
+    (early / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Un début [00:05]\n- Un milieu [01:10]\n")
     (hollow / "transcript.jsonl").write_text(head + '{"type":"complete","duration":0.0}\n')
     (hollow / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Le long [65:00]\n")
     open_ = lambda b, folder: (b.execute_script(f"location.hash = '#/meeting/{folder.name}'"), wait_for(
@@ -10019,29 +10019,42 @@ def minutes_checked(now: dt.datetime) -> None:
             times = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes .body time')].map(t => t.textContent)")
             check(f"{short}: a transcript with no line: no link, and past the hour the time reads as the transcript writes it",
                   browser.execute_script(labels) == [] and times == ["01:05:00"], times)
-            # Before the first line, that line in view: it is the passage, and the page does not move. Side by side, where
-            # the summary and the line are both in view (under 1400 px a time opens the transcript's tab: DE, D121 4b);
-            # 500 px high, so that the pane scrolls with one card a column. The size before it given back, whatever happens.
+            # Side by side (under 1400 px a time opens the transcript's tab: DE, D121 4b), the size before it given back.
             before_size = browser.get_window_size()
-            browser.set_window_size(1920, 500)
+            browser.set_window_size(1920, 800)
             try:
                 open_(browser, early)
                 wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
-                # In view low in the pane, far from its centre: the link is out of view, so clicked by the page.
-                scrolls = browser.execute_script(
-                    "document.querySelector('#meeting .lines li').scrollIntoView({block: 'end'});"
-                    "const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
-                    " if (!pane) return false; pane.scrollTop += 40; return true")
-                check(f"{short}: precondition, 1920×500: the pane scrolls (scrollTop > 0) once the first line is brought low", scrolls,
-                      "no element holding the meeting has scrolled: the page is no taller than the window")
-                if scrolls:
+                # A time before the first line: that line is its passage.
+                browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
+                check(f"{short}: a time before the first line opens that line", wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3),
+                      browser.execute_script(marked))
+                # In view already, the page stays: the line of the time clicked, in the middle of the transcript, brought into
+                # view off the centre of a pane that has scrolled to it (a scroll to the centre or the start would move it);
+                # then its time clicked, nothing moves.
+                browser.execute_script(away)
+                centred = browser.execute_script(
+                    "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
+                    " if (!l) return 'no line'; l.scrollIntoView({block: 'end'});"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (pane) pane.scrollTop += 40; return !!pane")
+                check(f"{short}: precondition: the pane has scrolled (scrollTop > 0) to the line of 01:10", centred is True,
+                      "the example's transcript is too short for this case" if centred is False else centred)
+                check(f"{short}: precondition: that line in view before the click", browser.execute_script(in_view, 35))
+                off = browser.execute_script(
+                    "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (!l || !pane) return null; const r = l.getBoundingClientRect(), p = pane.getBoundingClientRect();"
+                    " const top = Math.max(p.top, 0), bottom = Math.min(p.bottom, innerHeight);"
+                    " return Math.round(Math.abs((r.top + r.bottom) / 2 - (top + bottom) / 2))")
+                check(f"{short}: precondition: that line in view and more than 60 px from the pane's centre", off is not None and off > 60, off)
+                if centred is True:
                     at = browser.execute_script(scrolled)
-                    check(f"{short}: the first line in view before a click", browser.execute_script(in_view, 5) and at > 0, at)
-                    browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
-                    first = wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3)
+                    browser.execute_script("arguments[0].click()", browser.execute_script(links)[1])
+                    reached = wait_for(browser, lambda b: "numéro 35," in b.execute_script(marked), 3)
                     time.sleep(0.5)
-                    check(f"{short}: a time before the first line opens that line; in view already, the page stays where it is",
-                          first and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
+                    check(f"{short}: its time clicked, its line in view already: the line marked, the page stays where it is",
+                          reached and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
             finally:
                 browser.set_window_size(before_size["width"], before_size["height"])
             # Older minutes: exactly as today.
@@ -12170,6 +12183,8 @@ def models_on_the_page(now: dt.datetime) -> None:
     window.env.update(XDG_DATA_HOME=str(data))
     try:
         with window as browser:
+            # Side by side (under 1400 px the two lines are in two tabs, D121 4b): both lists read at once.
+            browser.set_window_size(1920, 900)
             # Ollama slow: the line is drawn at once, its model named, the list's other models after.
             late.set()
             browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
@@ -12255,15 +12270,18 @@ def models_on_the_page(now: dt.datetime) -> None:
             pick(browser, "transcription", "Whisper page settings")
             gone = wait_for(browser, lambda b: b.execute_script(lists)["transcription"]["go"] is None and b.execute_script(lists)["transcription"]["was"] is None, 3)
             check("the transcript's own model chosen back: its button and the sentence above it gone", gone, browser.execute_script(lists))
-            # At the window's narrowest: each list inside its card, the page never wider than the window.
+            # At the window's narrowest: each list inside its card, its tab chosen, the page never wider than the window.
             browser.set_window_size(420, 800)
             time.sleep(1.5)
-            fits = browser.execute_script(
-                "return ['minutes', 'transcription'].map((step) => { const s = document.getElementById(`page-${step}-model`);"
-                " if (!s) return null; const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect();"
-                " return r.left >= c.left && r.right <= c.right; }).concat(document.documentElement.scrollWidth <= innerWidth)")
+            fits = []
+            for step, tab in (("minutes", "minutes"), ("transcription", "transcript")):
+                show_tab(browser, tab)
+                fits.append(browser.execute_script(
+                    "const s = document.getElementById(`page-${arguments[0]}-model`); if (!s || s.getClientRects().length === 0) return null;"
+                    " const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right", step))
+            fits.append(browser.execute_script("return document.documentElement.scrollWidth <= innerWidth"))
             check("at 420 px: each list inside its card, nothing wider than the window", fits == [True, True, True], fits)
-            browser.set_window_size(1100, 800)
+            browser.set_window_size(1920, 900)
             time.sleep(1.5)
             pick(browser, "minutes", "Mistral 7b")
             if not wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] == "Refaire le compte rendu avec Mistral 7b", 3):
