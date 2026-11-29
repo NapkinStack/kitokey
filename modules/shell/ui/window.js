@@ -3699,6 +3699,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   details.open = same && detailsOpen === nameOf(session);
   const summary = element("summary", "", words.meeting_details);
   summary.id = "meeting-details-summary";
+  // Lucide's chevron before its words, turned a quarter when open (mock-up v5, `details.adv`).
+  summary.prepend(icon("chevron-right"));
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
   // The pill at the right, on a line of its own under the name and its bar (mock-up v5 draws it at the bar's end; beside

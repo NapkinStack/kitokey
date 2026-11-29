@@ -13223,6 +13223,13 @@ def meeting_details(now: dt.datetime) -> None:
         check("1100 px: « Détails de la réunion », a native disclosure, folded, its summary first",
               bool(details) and details["tag"] == "DETAILS" and details["open"] is False and details["summary"] == "Détails de la réunion"
               and details["first"], details)
+        # As mock-up v5's `details.adv`: no marker of the browser's, Lucide's chevron before its words, turned a quarter open.
+        MARK = ("const s = document.querySelector('#meeting-details > summary'), g = s && s.firstElementChild;"
+                " return s ? {display: getComputedStyle(s).display, list: getComputedStyle(s).listStyleType,"
+                " chevron: !!g && g.matches('svg.glyph'), turned: g ? getComputedStyle(g).transform : null} : null")
+        mark = browser.execute_script(MARK)
+        check("its summary as v5's: no browser marker, a chevron first, not turned while folded",
+              bool(mark) and mark["display"] == "flex" and mark["list"] == "none" and mark["chevron"] and mark["turned"] == "none", mark)
         check("the context, the spoken language and the folder in it, the folder nowhere else",
               bool(details) and details["context"] and details["language"] and details["folder"] and details["folders"] == 1, details)
         pill = browser.execute_script(PILL)
@@ -13254,6 +13261,16 @@ def meeting_details(now: dt.datetime) -> None:
         opened = wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
         shown = browser.find_element(By.ID, "meeting-language").is_displayed()
         check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
+        turned = (browser.execute_script(MARK) or {}).get("turned")
+        check("open: its chevron turned a quarter", turned == "matrix(0, 1, -1, 0, 0, 0)", turned)
+        # « Ouvrir le dossier » refused (the shell's refusal stood in for): its reason said under the header, never silent (D67).
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'open_folder' ? Promise.reject('REFUS dossier') : real.invoke(asked, ...rest) };"
+                               " window.restoreFolder = () => { window.__TAURI__.core = real; };")
+        browser.find_element(By.ID, "open-folder").click()
+        refused = wait_for(browser, lambda b: "REFUS dossier" in b.find_element(By.ID, "trash-said").text, 5)
+        browser.execute_script("window.restoreFolder()")
+        check("« Ouvrir le dossier » refused: its reason said, shown (D67)", refused, browser.find_element(By.ID, "trash-said").text)
         browser.execute_script("window.__old = document.getElementById('meeting-details'); refresh()")
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('meeting-details'); return !!t && t !== window.__old"), 10)
         check("drawn again: still open", (browser.execute_script(DETAILS) or {}).get("open") is True, browser.execute_script(DETAILS))
