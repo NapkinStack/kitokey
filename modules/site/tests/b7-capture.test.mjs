@@ -1,16 +1,17 @@
-// Lot B7, PR 1b (D114), the decider's option 2 (relayed by the coordinator, 2026-11-29, over the audit's points 1 and 2):
-// the app's capture in Privacy, where the proof cards' grid was, and no longer in Features. A vertical preview of a
-// meeting's page (its header, then its minutes), about 55 % of the width on the right, rounded and lifted; the four
-// proof cards stacked on its left, opaque, over its edge by about 48 px, as Linear's and Granola's feature sections set
-// cards over a product shot. They rise one after the other; nothing moves under reduced motion. On a phone, the image
-// then the cards, nothing over it. The capture in the site's theme, the toggle's as well as the system's. No marks.
-// The hero 900 px tall at most at 1440.
+// Lot B7, PR 1b (D114), direction D of the capture block, validated by the decider on 2026-11-29 (spec-d and its
+// independent audit, kitokey-team/site-proto/b7-capture/): in Privacy, the four proofs as a short list on the left (an
+// icon and a title, no number), the app's page bleeding off the viewport's right edge, tilted from its left edge as
+// Linear's and Raycast's product shots, faded at its bottom. From 1600 px (the decider's rule), the whole window, the
+// block centred on the page; below, the bleed. On a phone (the decider's rule), the proofs 2 × 2, then the minutes'
+// crop cut on the right, flat, 55svh tall at most. The picture of the site's theme, the toggle's as well as the
+// system's, at the same scale in both. The hero 900 px tall at most at 1440. The checks are spec-d's 16, as the audit
+// amended them (its fix 9), plus its fixes 1, 2 and 6.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium as executablePath, dist, serve, unwrapped } from "./helpers.mjs";
+import { chromium as executablePath, dist, root, serve, unwrapped } from "./helpers.mjs";
 import { chromium } from "playwright-core";
 import { landing } from "../src/lib/landing.mjs";
 
@@ -19,6 +20,23 @@ const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(
 const PRIVACY = { fr: "confidentialite", en: "privacy" };
 const FEATURES = { fr: "fonctions", en: "features" };
 const THEMES = ["light", "dark"];
+// The audit's fix 5: what each title can prove, in the words the decider read.
+const TITLES = {
+  fr: ["Confidentielle en un geste", "Moteurs téléchargés une fois", "Vérifiable, code ouvert", "Zéro traceur"],
+  en: ["Confidential in one click", "Engines downloaded once", "Verifiable, open source", "Zero trackers"],
+};
+const SIZE = { preview: [1320, 1491], minutes: [766, 910] };
+
+// A WebP's own width and height, read from its header (lossy VP8, lossless VP8L or extended VP8X).
+function webpSize(file) {
+  const b = readFileSync(file);
+  assert.equal(b.toString("ascii", 0, 4) + b.toString("ascii", 8, 12), "RIFFWEBP", `${file}: not a WebP`);
+  const chunk = b.toString("ascii", 12, 16);
+  if (chunk === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (chunk === "VP8L") { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; }
+  if (chunk === "VP8X") return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  throw new Error(`${file}: unknown WebP chunk ${chunk}`);
+}
 
 async function look(fn) {
   const { server, origin } = await serve();
@@ -33,35 +51,54 @@ async function look(fn) {
 }
 
 for (const lang of ["fr", "en"]) {
-  test(`/${lang}/: the capture in Privacy, the four proof cards after it; none in the hero or Features, no marks`, async () => {
+  test(`/${lang}/: in Privacy, a list of four proofs, an icon and a title each, no number; no capture in the hero or Features`, async () => {
     const page = await html(lang);
     assert.doesNotMatch(between(page, '<section class="hero"', "</section>"), /class="shot/, "a capture in the hero");
     assert.doesNotMatch(between(page, `id="${FEATURES[lang]}"`, "</section>"), /<figure|class="shot/, "a capture in Features");
     assert.doesNotMatch(page, /class="pins?"|data-pin=/, "a numbered mark");
-    const privacy = between(page, `id="${PRIVACY[lang]}"`, "</section>");
-    const shot = between(privacy, '<div class="pshot">', '<div class="proof rise">');
-    assert.match(shot, /^<div class="pshot"><figure class="pshot-f rise">/);
-    const cards = [...between(privacy, '<div class="proof rise">', "</section>").matchAll(/<article class="pf">[\s\S]*?<h3>([^<]+)<\/h3>/g)].map(([, h]) => h);
-    assert.deepEqual(cards, landing.sovereign[lang].proof.map(([, title]) => title));
+    const block = between(between(page, `id="${PRIVACY[lang]}"`, "</section>"), '<div class="pshot', "</figure>");
+    assert.match(block, /^<div class="pshot rise"><ul class="pl">/);
+    assert.doesNotMatch(block, /<ol|<p[ >]/, "a numbered list or a description");
+    const list = between(block, '<ul class="pl">', "</ul>");
+    const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, li]) => li);
+    assert.equal(items.length, 4);
+    for (const li of items) assert.equal(li.match(/<h3>/g)?.length, 1, li);
+    assert.ok(items[0].includes('class="pl-i priv"'), "the first proof's icon not in the private colour");
+    const titles = items.map((li) => li.match(/<h3>([^<]+)<\/h3>/)[1]);
+    assert.deepEqual(titles, TITLES[lang]);
+    assert.deepEqual(landing.sovereign[lang].proof.map(([, title]) => title), TITLES[lang]);
+    assert.ok(titles.every((t) => !t.includes("100")), "« 100 % »");
+    assert.doesNotMatch(block.replace(/<[^>]+>/g, "\n"), /^\s*\d+\s*$/m, "a number alone");
   });
 
-  test(`/${lang}/: one picture per theme, the preview at 1320 × 1500, the minutes' crop on a phone, lazy, described`, async () => {
+  test(`/${lang}/: one picture per theme, the preview at 1320 × 1491, the minutes' crop at 766 × 910 on a phone, each file its declared size`, async () => {
     const shot = between(await html(lang), '<figure class="pshot-f', "</figure>");
     for (const theme of THEMES) {
       const pic = shot.match(new RegExp(`<picture class="on-${theme}">([\\s\\S]*?)</picture>`))?.[1] ?? "";
-      assert.match(pic, new RegExp(`<source media="\\(max-width: 640px\\)" srcset="/img/app/meeting-${lang}-${theme}-minutes\\.webp" width="838" height="910"`), `${theme}: the phone's crop`);
+      assert.match(pic, new RegExp(`<source media="\\(max-width: 640px\\)" srcset="/img/app/meeting-${lang}-${theme}-minutes\\.webp" width="766" height="910"`), `${theme}: the phone's crop`);
       const img = pic.match(/<img [^>]*>/)?.[0] ?? "";
       assert.match(img, new RegExp(`src="/img/app/meeting-${lang}-${theme}-preview\\.webp"`), `${theme}: the preview`);
-      assert.match(img, /width="1320" height="1500"/);
+      assert.match(img, /width="1320" height="1491"/);
       assert.match(img, /loading="lazy"/);
-      assert.match(img, /alt="[^"]*Atelier Lumen[^"]*"/);
+      assert.ok(img.includes(`alt="${landing.sovereign[lang].shot.replaceAll("\"", "&quot;")}"`), `${theme}: the alt is not sv.shot`);
+      assert.doesNotMatch(img, /aria-hidden/);
       for (const kind of ["preview", "minutes"]) {
-        const file = `/img/app/meeting-${lang}-${theme}-${kind}.webp`;
-        assert.ok(existsSync(join(dist, file)), `${file} not built`);
+        assert.deepEqual(webpSize(join(dist, `img/app/meeting-${lang}-${theme}-${kind}.webp`)), SIZE[kind], `${lang} ${theme} ${kind}`);
       }
     }
   });
 }
+
+test("middle.css: the old cards' rules gone, the features' cards and the theme switch kept, the hover behind a mouse", async () => {
+  const css = await readFile(join(root, "src/styles/middle.css"), "utf8");
+  assert.doesNotMatch(css, /pshot \.proof|\.pf\b/, "the old proof cards' rules");
+  assert.match(css, /^\.mid \.ft \{ background/m, "the features' cards lost their style");
+  assert.match(css, /^\.mid \.pshot-f \.on-dark, html\[data-site="dark"\] \.mid \.pshot-f \.on-light \{ display: none; \}$/m, "the theme switch");
+  assert.match(css, /^html\[data-site="dark"\] \.mid \.pshot-f \.on-dark \{ display: block; \}$/m, "the theme switch");
+  const hovers = css.split("\n").filter((l) => l.includes(".pshot-s:hover"));
+  assert.ok(hovers.length >= 1);
+  for (const l of hovers) assert.match(l, /^@media \(hover: hover\) and \(pointer: fine\)/, l);
+});
 
 test("at 1440 px, the hero 900 px tall at most", async () => {
   await look(async (browser, origin) => {
@@ -75,27 +112,155 @@ test("at 1440 px, the hero 900 px tall at most", async () => {
   });
 });
 
-// Which picture shows, loaded, as the system's scheme says, then once the toggle has turned it.
-async function shown(page) {
+// The block's geometry, its one visible picture loaded first (a size read on an image not loaded is 0).
+async function measure(page) {
   await page.locator(".pshot-f").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent).every((i) => i.complete));
-  return page.evaluate(() => [...document.querySelectorAll(".pshot-f picture")].filter((p) => getComputedStyle(p).display !== "none")
-    .map((p) => { const i = p.querySelector("img"); return { theme: p.className, src: i.currentSrc.split("/").pop(), natural: i.naturalWidth, width: Math.round(i.getBoundingClientRect().width) }; }));
+  await page.waitForFunction(() => [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
+  return page.evaluate(() => {
+    const box = (e) => e.getBoundingClientRect();
+    const f = document.querySelector(".pshot-f"), F = box(f), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot"));
+    const sh = box(document.querySelector(".pshot").closest("section").querySelector(".sh"));
+    const style = getComputedStyle(f);
+    const shown = [...f.querySelectorAll("img")].filter((i) => i.offsetParent !== null);
+    const img = shown[0];
+    const source = img?.closest("picture").querySelector("source");
+    const narrow = matchMedia("(max-width: 640px)").matches;
+    const lis = [...document.querySelectorAll(".pshot .pl li")].map(box);
+    const firstTitle = box(document.querySelector(".pshot .pl h3"));
+    return {
+      iw: innerWidth, ih: innerHeight, scroll: document.scrollingElement.scrollWidth, site: document.documentElement.dataset.site,
+      F: { left: F.left, right: F.right, top: F.top }, L: { left: L.left, right: L.right, bottom: L.bottom, width: L.width }, shLeft: sh.left,
+      centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
+      gradients: (style.maskImage || style.webkitMaskImage || "").match(/linear-gradient/g)?.length ?? 0,
+      shown: shown.length, src: img?.currentSrc ?? "", alt: img?.alt ?? "", hidden: img?.hasAttribute("aria-hidden"),
+      natural: img ? [img.naturalWidth, img.naturalHeight] : [],
+      declared: narrow ? [+source.getAttribute("width"), +source.getAttribute("height")] : img ? [+img.getAttribute("width"), +img.getAttribute("height")] : [],
+      imgWidth: img ? box(img).width : 0,
+      rows: new Set(lis.map((b) => Math.round(b.top))).size, cols: new Set(lis.map((b) => Math.round(b.left))).size,
+      liRight: Math.max(...lis.map((b) => b.right)), titleHeight: firstTitle.height,
+    };
+  });
 }
 
-test("the capture follows the site's theme, the system's and the toggle's", async () => {
+const VIEWPORTS = [[1280, 800], [1440, 900], [1599, 900], [1600, 900], [1920, 1080], [1040, 900], [390, 844]];
+
+test("the block's geometry at each width, in both languages and themes (spec-d checks 3 to 11, the audit's fixes 1, 2, 3, 4, 6)", async () => {
+  const found = [];
+  const scale = {};
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (const scheme of THEMES) {
+        for (const [width, height] of VIEWPORTS) {
+          const page = await browser.newPage({ colorScheme: scheme, reducedMotion: "reduce", viewport: { width, height } });
+          await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+          const m = await measure(page);
+          const at = `/${lang}/ ${scheme} ${width}`;
+          const fail = (why) => found.push([at, why, m]);
+          if (m.scroll !== width) fail("a horizontal scroll");
+          if (m.gradients < 1) fail("no bottom fade");
+          // One picture shown, the site's theme, loaded at its declared size; the phone's crop at 640 px and under.
+          if (m.shown !== 1) fail(`${m.shown} pictures shown`);
+          if (m.site !== scheme || !m.src.includes(`meeting-${lang}-${scheme}-`)) fail("not the site's theme");
+          if (!m.src.includes(width <= 640 ? "-minutes." : "-preview.")) fail("the wrong crop");
+          if (m.natural.join("×") !== m.declared.join("×")) fail("intrinsic size differs from the declared one");
+          if (!m.alt || m.hidden) fail("the picture not described");
+          if (width >= 1280) {
+            if (!m.transform.startsWith("matrix3d")) fail("not tilted");
+            if (m.height !== 580) fail("frame height");
+          }
+          if (width < 1600 && width >= 1280 && !(m.F.right > width)) fail("no bleed under 1600");
+          if (width >= 1600) {
+            if (!(m.F.right < width)) fail("the window cut at 1600 and over");
+            if (Math.abs(m.centre - width / 2) > 2) fail("the block not centred");
+            if (m.gradients !== 1) fail("a right dissolve");
+          }
+          if (width === 1440) {
+            const row = width - m.L.left;
+            if (!(m.L.width <= 0.3 * row && width - m.F.left >= 0.65 * row)) fail("shares of the row");
+            if (Math.abs(m.L.left - m.shLeft) > 1) fail("the list not under the heading");
+            if (!(m.L.right + 40 <= m.F.left)) fail("the list too close to the frame");
+            if (m.titleHeight > 30) fail("the first title on two lines");
+            (scale[lang] ??= {})[scheme] = m.imgWidth;
+          }
+          if (width === 1040) {
+            if (m.transform !== "none") fail("tilted at 1040");
+            if (m.height !== 460) fail("frame height");
+          }
+          if (width === 390) {
+            if (m.transform !== "none") fail("tilted on a phone");
+            if (!(m.height <= 0.55 * height && m.height === 360)) fail("frame height");
+            if (!(m.L.bottom <= m.F.top)) fail("the proofs not first");
+            if (m.rows !== 2 || m.cols !== 2) fail("the proofs not 2 × 2");
+            if (!(m.liRight <= width - 16)) fail("a proof past the margin");
+            if (Math.round(m.F.left) !== 16 || !(m.F.right >= width)) fail("the crop not bleeding right");
+          }
+          await page.close();
+        }
+      }
+    }
+  });
+  // The audit's fix 2: the same scale in both themes.
+  for (const lang of ["fr", "en"]) {
+    if (Math.abs(scale[lang].light - scale[lang].dark) > 1) found.push([`/${lang}/ 1440`, "light and dark at different scales", scale[lang]]);
+  }
+  assert.deepEqual(found, []);
+});
+
+test("the picture is one image to a screen reader, named by sv.shot, in both themes and languages", async () => {
+  const found = [];
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (const scheme of THEMES) {
+        for (const width of [1440, 390]) {
+          const page = await browser.newPage({ colorScheme: scheme, viewport: { width, height: 900 } });
+          await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+          const count = await page.locator(".pshot").getByRole("img", { name: landing.sovereign[lang].shot, exact: true }).count();
+          if (count !== 1) found.push([lang, scheme, width, count]);
+          await page.close();
+        }
+      }
+    }
+  });
+  assert.deepEqual(found, []);
+});
+
+test("the hover's tilt is behind a fine pointer; under reduced motion, no transition and all is there", async () => {
+  await look(async (browser, origin) => {
+    const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+    await page.goto(`${origin}/fr/`, { waitUntil: "networkidle" });
+    await page.locator(".pshot-f").scrollIntoViewIfNeeded();
+    const got = await page.evaluate(() => {
+      const rules = [];
+      const walk = (list, parent) => { for (const r of list) { if (r.cssRules) walk(r.cssRules, r); else if (r.selectorText?.includes(".pshot-s:hover")) rules.push(parent?.conditionText ?? ""); } };
+      for (const sheet of document.styleSheets) { try { walk(sheet.cssRules, null); } catch { /* another origin's sheet */ } }
+      return {
+        rules, duration: getComputedStyle(document.querySelector(".pshot-f")).transitionDuration,
+        hidden: [...document.querySelectorAll(".pshot.rise > *")].filter((e) => getComputedStyle(e).opacity !== "1").length,
+      };
+    });
+    assert.ok(got.rules.length >= 1, "no hover rule");
+    for (const c of got.rules) assert.ok(c.includes("hover: hover") && c.includes("pointer: fine"), c);
+    assert.equal(got.duration, "0s");
+    assert.equal(got.hidden, 0);
+    await page.close();
+  });
+});
+
+test("the theme toggle swaps the picture within 2 s", async () => {
   const found = [];
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
       for (const scheme of THEMES) {
         const page = await browser.newPage({ colorScheme: scheme, viewport: { width: 1440, height: 900 } });
         await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-        const before = await shown(page);
+        await measure(page);
         await page.locator(".theme-toggle").click();
-        const after = await shown(page);
         const other = scheme === "light" ? "dark" : "light";
-        if (before.length !== 1 || before[0].theme !== `on-${scheme}` || !(before[0].natural >= 1320)) found.push([lang, scheme, "system", before]);
-        if (after.length !== 1 || after[0].theme !== `on-${other}` || !(after[0].natural >= 1320)) found.push([lang, scheme, "toggle", after]);
+        const ok = await page.waitForFunction((want) => {
+          const shown = [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent !== null);
+          return shown.length === 1 && shown[0].currentSrc.includes(`-${want}-`) && shown[0].complete && shown[0].naturalWidth > 0;
+        }, other, { timeout: 2000 }).then(() => true, () => false);
+        if (!ok) found.push([lang, scheme]);
         await page.close();
       }
     }
@@ -103,73 +268,23 @@ test("the capture follows the site's theme, the system's and the toggle's", asyn
   assert.deepEqual(found, []);
 });
 
-test("at 1440 px, the preview about 55 % on the right, the four cards opaque on its left, over its edge by about 48 px", async () => {
+test("axe-core finds no WCAG 2.2 A or AA violation in Privacy, at 1440 and 390, light and dark, fr and en", async () => {
+  const source = await readFile(new URL(import.meta.resolve("axe-core/axe.min.js")), "utf8");
   const found = [];
   await look(async (browser, origin) => {
     for (const lang of ["fr", "en"]) {
-      for (const scheme of THEMES) {
-        const page = await browser.newPage({ colorScheme: scheme, viewport: { width: 1440, height: 900 } });
-        await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-        await shown(page);
-        const got = await page.evaluate(() => {
-          const box = (e) => e.getBoundingClientRect();
-          const wrap = document.querySelector(".pshot"), w = box(wrap);
-          const pic = [...document.querySelectorAll(".pshot-f picture")].find((p) => getComputedStyle(p).display !== "none");
-          const img = box(pic.querySelector("img"));
-          const cards = [...document.querySelectorAll(".pshot .pf")];
-          const over = Math.round(Math.max(...cards.map((c) => box(c).right)) - img.left);
-          const opaque = cards.every((c) => /^rgb\(/.test(getComputedStyle(c).backgroundColor));
-          // On top: the point in the overlap of each card is the card's.
-          const above = cards.every((c) => { const b = box(c); return c.contains(document.elementFromPoint(b.right - 8, b.top + b.height / 2)); });
-          const style = getComputedStyle(pic.querySelector("img"));
-          return { share: Math.round(img.width / w.width * 100), right: Math.round(w.right - img.right), over, opaque, above,
-            rounded: parseFloat(style.borderTopLeftRadius) >= 8, lifted: style.boxShadow !== "none", left: cards.every((c) => box(c).left < img.left) };
-        });
-        const ok = got.share >= 50 && got.share <= 60 && Math.abs(got.right) <= 1 && got.over >= 40 && got.over <= 56 && got.opaque && got.above && got.rounded && got.lifted && got.left;
-        if (!ok) found.push([lang, scheme, got]);
-        await page.close();
+      for (const colorScheme of THEMES) {
+        for (const width of [1440, 390]) {
+          const page = await browser.newPage({ colorScheme, viewport: { width, height: 900 } });
+          await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+          await measure(page);
+          await page.addScriptTag({ content: source });
+          const v = await page.evaluate((id) => axe.run(document.getElementById(id), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }, resultTypes: ["violations"] })
+            .then((r) => r.violations.map((x) => [x.id, x.nodes.slice(0, 3).map((n) => n.target.join(" "))])), PRIVACY[lang]);
+          for (const x of v) found.push([lang, colorScheme, width, ...x]);
+          await page.close();
+        }
       }
-    }
-  });
-  assert.deepEqual(found, []);
-});
-
-test("at 390 px, the minutes' crop then the four cards, nothing over it, its text legible", async () => {
-  const found = [];
-  await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const [pic] = await shown(page);
-      const got = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect();
-        const img = box([...document.querySelectorAll(".pshot-f img")].find((i) => i.offsetParent));
-        const cards = [...document.querySelectorAll(".pshot .pf")].map(box);
-        return { under: cards.every((c) => c.top >= img.bottom), inside: cards.every((c) => c.left >= 0 && c.right <= 390), width: document.documentElement.scrollWidth };
-      });
-      // The crop is the app's narrow page (419 CSS px) at 2×: drawn at 0.8 of it or more, its 15 px text stays at 12.
-      const ok = /-minutes\.webp$/.test(pic?.src ?? "") && pic.natural > 0 && pic.width * 2.5 >= pic.natural && got.under && got.inside && got.width === 390;
-      if (!ok) found.push([lang, pic, got]);
-      await page.close();
-    }
-  });
-  assert.deepEqual(found, []);
-});
-
-test("the capture and its cards rise one after the other; under reduced motion, all is there at once", async () => {
-  const found = [];
-  await look(async (browser, origin) => {
-    for (const reducedMotion of ["no-preference", "reduce"]) {
-      const page = await browser.newPage({ reducedMotion, viewport: { width: 1440, height: 900 } });
-      await page.goto(`${origin}/fr/`, { waitUntil: "networkidle" });
-      const got = await page.evaluate(() => ({
-        reveal: document.documentElement.classList.contains("js-reveal"),
-        delays: [...document.querySelectorAll(".pshot .proof > .pf")].map((c) => parseFloat(getComputedStyle(c).transitionDelay) || 0),
-        hidden: [...document.querySelectorAll(".pshot-f > *, .pshot .pf")].filter((e) => getComputedStyle(e).opacity !== "1").length,
-      }));
-      if (reducedMotion === "reduce" && (got.reveal || got.hidden)) found.push([reducedMotion, got]);
-      if (reducedMotion === "no-preference" && !(got.reveal && got.delays.every((d, i) => i === 0 || d > got.delays[i - 1]))) found.push([reducedMotion, got]);
-      await page.close();
     }
   });
   assert.deepEqual(found, []);

@@ -28,6 +28,7 @@
   --record: #C2352D; --private: #6E56CF; --private-bg: #F3F0FF;
   --track-me: var(--accent); --track-others: #0F766E; --focus: #2253CF;
   --mark: #FDE68A;
+  --glow-a: rgb(34 83 207/.22); --glow-b: rgb(110 86 207/.20); --bezel: color-mix(in srgb, var(--bg-surface) 55%, transparent);
   --e1: 0 1px 2px rgb(17 19 24/.05), 0 4px 12px -8px rgb(30 50 100/.12);
   --e2: 0 1px 2px rgb(20 30 55/.06), 0 10px 24px -12px rgb(30 50 100/.18);
   --e3: 0 1px 2px rgb(0 0 0/.08), 0 24px 56px -20px rgb(30 50 100/.30);
@@ -132,6 +133,7 @@ html[data-site="dark"] {
   --success: #63D49C; --warning: #F5B54A; --warning-bg: #2A2214;
   --record: #FF7A72; --private: #B9A6FF; --private-bg: #221D38;
   --track-others: #F2C14E; --focus: #8AB0FF; --mark: #FBBF24;
+  --glow-a: rgb(138 176 255/.26); --glow-b: rgb(185 166 255/.16); --bezel: rgb(255 255 255/.04);
   --e1: 0 1px 2px rgb(0 0 0/.12), 0 4px 12px -8px rgb(0 0 0/.3), inset 0 0 0 1px rgb(255 255 255/.06);
   --e2: 0 1px 2px rgb(0 0 0/.15), 0 10px 24px -12px rgb(0 0 0/.45), inset 0 0 0 1px rgb(255 255 255/.06);
   --e3: 0 1px 2px rgb(0 0 0/.2), 0 24px 56px -20px rgb(0 0 0/.75), inset 0 0 0 1px rgb(255 255 255/.06);

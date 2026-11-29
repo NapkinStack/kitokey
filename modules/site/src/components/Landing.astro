@@ -206,12 +206,15 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           <div class="items">{sv.chosen.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r"><span class="sw2" role="img" aria-label={sv.leaves[2]}></span></span></div>)}</div>
         </div>
       </div>
-      {/* B7.1b, the decider's option 2 (2026-11-29): the app's own page, a preview of a meeting (its header, its minutes),
-          in the site's theme, on the right; the four proofs stacked over its edge, as Linear's and Granola's feature
-          sections set cards over a product shot. On a phone, the crop of its minutes, then the cards. */}
-      <div class="pshot">
-        <figure class="pshot-f rise">{["light", "dark"].map((theme) => <picture class={`on-${theme}`}><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-${theme}-minutes.webp`} width="838" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-${theme}-preview.webp`} alt={sv.shot} width="1320" height="1500" loading="lazy" decoding="async" /></picture>)}</figure>
-        <div class="proof rise">{sv.proof.map(([icon, title, said], i) => <article class="pf"><span class={i === 0 ? "tile priv" : "tile"} set:html={ico(icon)} /><h3>{title}</h3><p>{said}</p></article>)}</div>
+      {/* B7.1b, direction D (the decider, 2026-11-29): the proofs as a short list, then the app's own page (a meeting's
+          header and minutes) bleeding off the right edge, tilted, in the site's theme; whole and centred from 1600 px.
+          On a phone, the proofs 2 × 2, then the crop of its minutes. The list then the frame rise; the frame keeps its
+          own transform, so the reveal moves .pshot's children, never .pshot-f. */}
+      <div class="pshot rise">
+        <ul class="pl">{sv.proof.map(([icon, title], i) => <li><span class={i === 0 ? "pl-i priv" : "pl-i"} set:html={ico(icon)} /><h3>{title}</h3></li>)}</ul>
+        <div class="pshot-s">
+          <figure class="pshot-f">{["light", "dark"].map((theme) => <picture class={`on-${theme}`}><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-${theme}-minutes.webp`} width="766" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-${theme}-preview.webp`} alt={sv.shot} width="1320" height="1491" loading="lazy" decoding="async" /></picture>)}</figure>
+        </div>
       </div>
     </div>
   </section>
