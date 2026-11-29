@@ -1438,6 +1438,9 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const find = document.getElementById("find");
   find.placeholder = words.find_meetings;
   find.setAttribute("aria-label", words.find_meetings);
+  // Ctrl+K said where the eye looks for a search (D128b): in its tooltip, a screen reader's description. Not its
+  // aria-keyshortcuts: those name what focuses this field, and Ctrl+K focuses the palette's.
+  find.title = `${words.palette[0]} (${keysHeld()[5]})`;
   // The search field's icon in it, as the board draws it (D89); the field and it hidden with no meeting.
   if (!find.previousElementSibling) find.before(icon("search"));
   find.hidden = find.parentElement.hidden = sessions.length === 0;
