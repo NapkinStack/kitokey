@@ -159,6 +159,108 @@ function icon(name) {
   return svg;
 }
 
+// « Refaire le compte rendu » and « Refaire la transcription » (D121, criterion 3; no ellipsis, the voice guide D124): a dialog of the page (D120) with D122's
+// engine card for the meeting, its own choice checked — « Par défaut » being Settings' —, the panels' notes, « Annuler »
+// then a button naming the making, never an engine. Another engine chosen is kept for the meeting first, as Refaire…
+// keeps it (D93, D96); then the making starts, said where it is made (D25). Escape keeps everything as it was.
+async function redoDialog(session, words, step, corrected = false) {
+  const back = document.activeElement;
+  const name = nameOf(session);
+  // Not read: said under the bar, where the meeting says what it refused, and no dialog opens.
+  const offered = await window.__TAURI__.core.invoke("models_offered", { name }).catch((why) => {
+    const said = document.getElementById("trash-said");
+    if (said) said.textContent = fill(words.models_not_read, why);
+    return null;
+  });
+  if (!offered) return;
+  const writing = step === "minutes";
+  // The services set up with their key, each model they list (D96); none for a confidential meeting (D60).
+  const services = offered.confidential ? []
+    : await window.__TAURI__.core.invoke("services_offered", { name }).then((all) => all[writing ? "minutes" : "transcription"], () => []);
+  const title = writing ? words.redo_title : words.redo_transcript_title;
+  const dialog = element("dialog", "dialog redo-dialog");
+  const heading = element("h2", "", title);
+  heading.id = "redo-dialog-title";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const cards = engineCards({ job: writing ? "write" : "transcribe", offered, words, scope: "meeting", services });
+  const note = element("p", "says", writing ? words.redo_note : words.redo_transcript_note);
+  note.id = "redo-dialog-note";
+  const notes = [note];
+  // Made again, the transcript alone: the summary there is kept, said so (the decider, 2026-11-18, D113).
+  if (!writing && session.minutes) {
+    const kept = element("p", "says", words.redo_keeps_minutes);
+    kept.id = "redo-dialog-keeps-minutes";
+    notes.push(kept);
+  }
+  // What the meeting chose and cannot be made by now — gone, or a service while confidential —, and Settings not
+  // read: said, « Par défaut » checked in its place, never silently another (D91).
+  const models = element("p", "note warn");
+  models.id = "redo-dialog-models-said";
+  models.textContent = [
+    offered.unreadable ?? "",
+    offered.gone.includes(step) ? (writing ? words.models_gone_minutes : words.models_gone_transcription) : "",
+    offered.unused.includes(step) ? words.models_unused_confidential : "",
+  ].filter(Boolean).join(" ");
+  models.hidden = models.textContent === "";
+  notes.push(models);
+  // Made again, the transcript is another file: a person's corrections are not in it, said before it starts (ADR-0014).
+  if (!writing && corrected) {
+    const lost = element("p", "note warn", words.redo_loses_corrections);
+    lost.id = "redo-dialog-loses-corrections";
+    notes.push(lost);
+  }
+  const wrong = element("p", "note warn");
+  wrong.id = "redo-dialog-wrong";
+  wrong.setAttribute("role", "status");
+  wrong.hidden = true;
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+    if (back instanceof HTMLElement && back.isConnected) back.focus();
+  };
+  const cancel = element("button", "button secondary", words.send_cancel);
+  cancel.type = "button";
+  cancel.id = "redo-dialog-cancel";
+  cancel.addEventListener("click", close);
+  const go = element("button", "button primary", title);
+  go.type = "button";
+  go.id = "redo-dialog-do";
+  go.addEventListener("click", async () => {
+    // Asked, the dialog stays until the shell answers: a refusal is said in it, never in a dialog gone.
+    go.disabled = cancel.disabled = true;
+    try {
+      const own = { transcription: offered.chosen.transcription ?? null, minutes: offered.chosen.minutes ?? null };
+      const value = cards.value();
+      const chosen = { ...own, [writing ? "minutes" : "transcription"]: value ? JSON.parse(value) : null };
+      if (JSON.stringify(chosen) !== JSON.stringify(own)) {
+        await window.__TAURI__.core.invoke("meeting_models_chosen", { name, chosen });
+        pageOffered = null;
+      }
+      await (writing
+        ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null })
+        : window.__TAURI__.core.invoke("transcript_redo_own", { name }));
+      close();
+      readMakings();
+    } catch (why) {
+      wrong.textContent = fill(words.redo_not_done, why);
+      wrong.hidden = false;
+      go.disabled = cancel.disabled = false;
+      go.focus();
+    }
+  });
+  const actions = element("div", "actions");
+  actions.append(cancel, go);
+  dialog.append(heading, cards.box, ...notes, wrong, actions);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    if (!go.disabled) close();
+  });
+  document.body.append(dialog);
+  roundTheDialog(dialog);
+  dialog.showModal();
+  (cards.box.querySelector("input[type=radio]:checked") ?? cards.box.querySelector("input[type=radio]"))?.focus();
+}
+
 // A question the platform asks (D120, PDR-0008): its own modal `<dialog>` — the rest of the window inert, Escape
 // answering no —, its title, what it says, its safe answer first and focused, the other destructive when the
 // action deletes. The focus back where it was. True if the user said yes.
@@ -216,7 +318,7 @@ function roundTheDialog(dialog) {
 // in the window's language and theme, as `components.css` draws it — for the eye and for the e2e (CT).
 function showGallery(words) {
   const page = document.getElementById("gallery");
-  const [buttons, banners, dialogs, engines, chips, options, progresses, toasts] = words.gallery_parts;
+  const [buttons, banners, dialogs, engines, chips, options, progresses, toasts, tabsPart] = words.gallery_parts;
   const specimen = (made, component, state) => {
     made.dataset.component = component;
     made.dataset.state = state;
@@ -289,7 +391,72 @@ function showGallery(words) {
       made.setAttribute("role", "status");
       made.append(icon("check"), element("span", "", said));
       return specimen(made, "toast", state);
-    }))));
+    }))),
+    section(tabsPart, galleryTabs(words)));
+}
+
+// D123's tabs, in the gallery: three of Settings', each its panel and a sentence of it.
+function galleryTabs(words) {
+  const [recording, listening, sharing] = words.settings_tabs;
+  const made = tabsOf("gallery-tabs", tabsPart(words), [
+    ["recording", recording, element("p", "says", words.check_sound_says)],
+    ["listening", listening, element("p", "says", words.engine_auto_says)],
+    ["sharing", sharing, element("p", "says", words.destinations_none)],
+  ]);
+  const box = element("div", "tab-box");
+  box.dataset.component = "tabs";
+  box.dataset.state = "chosen";
+  box.append(made.list, ...made.panels);
+  return box;
+}
+const tabsPart = (words) => words.gallery_parts[8];
+
+// D123's component, the design system's tabs: WAI-ARIA APG's Tabs, automatic activation. A list named by `label`,
+// each item [its key, its words, what its panel holds]; the chosen tab the only stop of Tab, ← → Home End moving
+// and choosing — ← from the first to the last —, its panel next in Tab's order. `changed` hears each choice.
+function tabsOf(id, label, items, chosen = items[0][0], changed = () => {}) {
+  const list = element("div", "tabs");
+  list.setAttribute("role", "tablist");
+  list.setAttribute("aria-label", label);
+  const tabs = [];
+  const panels = [];
+  for (const [key, text, holds] of items) {
+    const tab = element("button", "tab", text);
+    tab.type = "button";
+    tab.id = `${id}-tab-${key}`;
+    tab.dataset.key = key;
+    tab.setAttribute("role", "tab");
+    const panel = element("div", "tab-panel");
+    panel.id = `${id}-panel-${key}`;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.tabIndex = 0;
+    if (holds) panel.append(...[holds].flat());
+    tab.setAttribute("aria-controls", panel.id);
+    tabs.push(tab);
+    panels.push(panel);
+  }
+  const choose = (key, focus = false) => {
+    tabs.forEach((tab, at) => {
+      const on = tab.dataset.key === key;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      panels[at].hidden = !on;
+      if (on && focus) tab.focus();
+    });
+    changed(key);
+  };
+  for (const tab of tabs) tab.addEventListener("click", () => choose(tab.dataset.key));
+  list.addEventListener("keydown", (event) => {
+    const at = tabs.indexOf(document.activeElement);
+    const to = at < 0 ? undefined : { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    choose(tabs[(to + tabs.length) % tabs.length].dataset.key, true);
+  });
+  list.append(...tabs);
+  choose(chosen);
+  return { list, panels, choose };
 }
 
 // D120 2b's chip in its five tones, each with words it says in the window.
@@ -1048,62 +1215,54 @@ async function askAgain(of, said, again) {
   readMakings();
 }
 
-// « Enregistré », a moment, in the line of what was changed (D68, D101): the page is drawn again by
-// what it says, so the sentence is put there after the drawing, by the name of what changed.
-let savedFor = null;
-let lastChanged = "";
-const remembered = (event) => {
-  const control = event.target.closest?.("input, select, textarea, button");
-  if (!control) return;
-  lastChanged = control.id ? `#${CSS.escape(control.id)}` : control.name ? `[name="${CSS.escape(control.name)}"][value="${CSS.escape(control.value)}"]` : "";
-};
-document.addEventListener("change", remembered, true);
-document.addEventListener("click", remembered, true);
-function savedSaid(saved) {
-  clearTimeout(savedFor);
-  savedGone();
-  if (!saved) return;
-  const savedSentence = element("span", "saved-said", words.saved);
-  savedSentence.id = "saved-said";
-  savedSentence.setAttribute("role", "status");
-  savedSentence.setAttribute("aria-live", "polite");
-  // Said in the line changed itself, at its end, as a system's settings say a setting applied on its
-  // own line: over its description, hidden the while — never over its name or its control —, or on
-  // its name's line when it has none, or beside a button in no line. Laid over the line, never in its
-  // flow: the page neither grows nor moves (the coordinator, 2026-11-17, D101).
-  const changed = lastChanged ? document.querySelector(`#settings ${lastChanged}`) : null;
-  const row = changed?.closest("label, .row, .field") ?? null;
-  const box = row ?? changed?.parentElement ?? document.getElementById("settings");
-  box.classList.add("saying");
-  box.append(savedSentence);
-  const description = row?.querySelector(".says:not(:empty)") ?? null;
-  const name = row?.querySelector(".name") ?? null;
-  if (description) {
-    // Its description's own box, the sentence at its end.
-    savedSentence.style.top = `${description.offsetTop}px`;
-    savedSentence.style.left = `${description.offsetLeft}px`;
-    savedSentence.style.width = `${description.offsetWidth}px`;
-    description.classList.add("saved-under");
-  } else if (name) {
-    // The name's line, at the end of the column it is in — its text left as it is.
-    const column = name.parentElement === box ? null : name.parentElement;
-    savedSentence.style.top = `${name.offsetTop}px`;
-    savedSentence.style.left = `${column ? column.offsetLeft : 0}px`;
-    savedSentence.style.width = `${column ? column.offsetWidth : box.clientWidth}px`;
-  } else if (changed) {
-    savedSentence.style.top = `${changed.offsetTop}px`;
-    savedSentence.style.left = `${changed.offsetLeft + changed.offsetWidth + 8}px`;
+// D120, criterion 4: an action that succeeds is said by the window's one toast (`#toast`, a status,
+// components.css's `.toast`), for 5 s, never in place: the copies, the diagnostic, the announcement,
+// « Enregistré » in Settings. A failure stays said in place, beside its cause. The host is there from the
+// start, so that a screen reader hears its first words; the small window gives it a line of its bar.
+let toastFor = null;
+// Where the toast says it: never over the focus (WCAG 2.2 SC 2.4.11), nor over a control for its five seconds
+// (#1329's audit). At the window's foot when it is free; else at its top (`.high`); else, in a dense page, the
+// first band free of controls going up from the foot — over words only; else at the top if the focus is at the foot.
+function placeToast() {
+  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
+    .filter((c) => !toast.contains(c) && c.getClientRects().length);
+  const over = (c, t) => {
+    const r = c.getBoundingClientRect();
+    return t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom;
+  };
+  const focused = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  const free = (t) => !(focused && over(focused, t)) && !controls.some((c) => over(c, t));
+  const foot = toast.getBoundingClientRect();
+  if (free(foot)) return;
+  toast.classList.add("high");
+  if (free(toast.getBoundingClientRect())) return;
+  toast.classList.remove("high");
+  for (let top = foot.top - 4; top >= 8; top -= 4) {
+    if (free({ left: foot.left, right: foot.right, top, bottom: top + foot.height })) {
+      toast.style.top = `${top}px`;
+      toast.style.bottom = "auto";
+      return;
+    }
   }
-  savedFor = setTimeout(savedGone, 1500);
+  if (focused && over(focused, foot)) toast.classList.add("high");
 }
 
-// « Enregistré » gone, and what it was laid over shown again.
-function savedGone() {
-  const sentence = document.getElementById("saved-said");
-  if (!sentence) return;
-  sentence.closest(".saying")?.classList.remove("saying");
-  for (const under of document.querySelectorAll(".saved-under")) under.classList.remove("saved-under");
-  sentence.remove();
+function say(text) {
+  clearTimeout(toastFor);
+  toast.replaceChildren(icon("check"), element("span", "", text));
+  toast.classList.remove("high");
+  toast.style.top = toast.style.bottom = "";
+  toast.hidden = false;
+  if (!document.body.classList.contains("small-window")) placeToast();
+  toastFor = setTimeout(() => {
+    toast.hidden = true;
+    toast.replaceChildren();
+  }, 5000);
+}
+
+// « Enregistré », once a setting is written (D68): the toast says it, the page neither grows nor moves (D101).
+function savedSaid(saved) {
+  if (saved) say(words.saved);
 }
 
 // Each reading of the makings numbered: an answer a later reading has overtaken is dropped — the
@@ -1120,7 +1279,8 @@ async function readMakings() {
   // The minutes or the transcript of the meeting shown written since its page was drawn, however
   // quickly: drawn again, to show them — unless the user has a panel open there, or is typing in
   // it, which a redraw would take from under them; then once that is done.
-  const busy = document.querySelector("#meeting .redo, #meeting input:focus, #meeting textarea:focus");
+  // « Refaire ▾ »'s dialog (D121) is the page's too, though outside #meeting: its « Refaire » to come back to.
+  const busy = document.querySelector("#meeting input:focus, #meeting textarea:focus, dialog.redo-dialog[open]");
   const drawn = (id) => document.getElementById(id)?.dataset.made;
   const moved = opened && makings
     && ((String(makings.made[opened] ?? 0) !== drawn("minutes-state") && minutesState(opened)?.kind !== "making")
@@ -1200,7 +1360,8 @@ function paintRecord(recording, stopping) {
   const ending = recordAsked === false || (recordAsked === null && stopping);
   const said = ending ? words.record_stopping : live ? words.record_stop : words.record_start;
   document.getElementById("record-said").textContent = said;
-  document.getElementById("record").title = recordKeys ? `${said} (${recordKeys})` : said;
+  // Ctrl+R in the window (D128); the desktop's own shortcut beside it, which works from anywhere.
+  document.getElementById("record").title = `${said} (${[keysHeld()[0], recordKeys].filter(Boolean).join(" · ")})`;
   document.getElementById("record").classList.toggle("live", live);
   // The name says it too (D89): its dot red and larger while recording, the cut around it following.
   document.querySelector(".brand").classList.toggle("live", live);
@@ -1235,7 +1396,7 @@ function paintRefused(refused) {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, unreadable, refused }) {
   document.documentElement.lang = words.locale;
   // The header's gesture, as the board has it: start or stop, with the shortcut beside.
   // The sidebar's secondary actions: icons, each with its tooltip and its name; the header's one
@@ -1246,6 +1407,12 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     button.title = name;
     button.setAttribute("aria-label", name);
   }
+  // D128: Settings' and the recording's own shortcuts, in the tooltip and to a screen reader.
+  const settingsLink = document.getElementById("settings-link");
+  settingsLink.title = `${words.settings} (${keysHeld()[2]})`;
+  settingsLink.setAttribute("aria-keyshortcuts", "Control+Comma");
+  document.getElementById("record").setAttribute("aria-keyshortcuts", "Control+R");
+  singleKeys = single_keys;
   document.getElementById("free-link").hidden = sessions.length === 0;
   // At rest too: the small window is the user's to choose (D35).
   document.getElementById("small-link").hidden = false;
@@ -1353,6 +1520,12 @@ const element = (tag, className, text) => {
   if (text !== undefined) made.textContent = text;
   return made;
 };
+// The window's one toast (`say`, D120 criterion 4), made once `element` is.
+const toast = element("div", "toast");
+toast.id = "toast";
+toast.setAttribute("role", "status");
+toast.hidden = true;
+document.body.append(toast);
 
 // A meeting's context (D59): the field, its count, and the script it is written in. Never more
 // than the shell takes, counted as it counts: in characters, not in UTF-16's units.
@@ -1756,284 +1929,6 @@ function offer(card, label, id, command, session, words) {
   });
   card.append(button);
   return button;
-}
-
-// « Avancé » (D91, board 6), closed by default: the meeting's own models — the transcription's and the
-// minutes' —, each on Settings' choice first, said as such; the same in the bar and in *Refaire…*.
-// `offered` is models_offered's answer; `chosen(models)` keeps a choice, and refused, the lists go
-// back to what was kept. A confidential meeting is offered no service (D60).
-function modelsAdvanced(words, prefix, offered, chosen) {
-  const box = element("div", "models-advanced");
-  const toggle = element("button", "disclose-advanced");
-  toggle.type = "button";
-  toggle.id = `${prefix}-advanced`;
-  toggle.setAttribute("aria-controls", `${prefix}-advanced-panel`);
-  toggle.append(icon("chevron-right"), element("span", "", words.bar_advanced));
-  const panel = element("div", "models-advanced-panel");
-  panel.id = `${prefix}-advanced-panel`;
-  const unfold = (now) => {
-    toggle.setAttribute("aria-expanded", String(now));
-    toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
-    panel.hidden = !now;
-  };
-  toggle.addEventListener("click", () => unfold(toggle.getAttribute("aria-expanded") !== "true"));
-  unfold(false);
-  const here = (provider) => provider === offered.ollama_address;
-  const writerSaid = (provider, model) => `${modelSaid(model)}${here(provider) ? ` — ${words.on_computer}` : fill(words.written_via, via(provider))}`;
-  // Who hears and who writes as Settings name them: what « Celui des Réglages » means.
-  const settingsHear =
-    offered.engine === "speechanalyzer" ? "SpeechAnalyzer"
-    : offered.engine === "service" && offered.transcription_model ? `${offered.transcription_model}${fill(words.written_via, via(offered.transcription_provider ?? ""))}`
-    : spoken(offered.model);
-  // Settings' entry short: the model alone, where a service is named only when it sends the meeting away.
-  const settingsWrite =
-    offered.minutes_provider && offered.minutes_model ? `${modelSaid(offered.minutes_model)}${here(offered.minutes_provider) ? "" : fill(words.written_via, via(offered.minutes_provider))}`
-    : words.models_none;
-  // Settings' own choice, as an entry of its list would be: offered once, as Settings' — unless it is the
-  // meeting's own, which stays shown as chosen.
-  const settingsHearing =
-    offered.engine === "speechanalyzer" ? JSON.stringify({ engine: "speechanalyzer" })
-    : offered.engine === "service" && offered.transcription_model ? JSON.stringify({ engine: "service", provider: offered.transcription_provider, model: offered.transcription_model })
-    : JSON.stringify({ engine: "whisper", model: offered.model });
-  const settingsWriting = offered.minutes_provider && offered.minutes_model ? JSON.stringify({ provider: offered.minutes_provider, model: offered.minutes_model }) : "";
-  const ownHear = offered.chosen.transcription ? JSON.stringify(offered.chosen.transcription) : "";
-  const ownWrite = offered.chosen.minutes ? JSON.stringify({ provider: offered.chosen.minutes.provider, model: offered.chosen.minutes.model }) : "";
-  const hearing = [["", fill(words.models_settings, settingsHear)]];
-  const offer = (list, value, said, settings, own) => {
-    if (value !== settings || value === own) list.push([value, said]);
-  };
-  for (const model of offered.whisper) offer(hearing, JSON.stringify({ engine: "whisper", model }), spoken(model), settingsHearing, ownHear);
-  if (offered.apple) offer(hearing, JSON.stringify({ engine: "speechanalyzer" }), "SpeechAnalyzer", settingsHearing, ownHear);
-  if (offered.service) {
-    const [provider, model] = offered.service;
-    offer(hearing, JSON.stringify({ engine: "service", provider, model }), `${model}${fill(words.written_via, via(provider))}`, settingsHearing, ownHear);
-  }
-  const writing = [["", fill(words.models_settings, settingsWrite)]];
-  for (const model of offered.ollama) {
-    offer(writing, JSON.stringify({ provider: offered.ollama_address, model }), writerSaid(offered.ollama_address, model), settingsWriting, ownWrite);
-  }
-  const list = (id, label, options, value, gone) => {
-    const row = element("label", "models-row");
-    row.htmlFor = id;
-    const pick = element("select");
-    pick.id = id;
-    // What the meeting chose and is no longer offered — gone, or a service it may no longer have — is
-    // shown as chosen, said gone below: never silently another.
-    const all = value && !options.some(([known]) => known === value) && !gone ? [...options, [value, JSON.parse(value).model ?? JSON.parse(value).engine]] : options;
-    for (const [known, said] of all) {
-      const option = element("option", "", said);
-      option.value = known;
-      pick.append(option);
-    }
-    pick.value = gone ? "" : value;
-    // A name longer than the list is wide: said whole under it — a native list never wraps.
-    const whole = element("span", "says whole");
-    whole.id = `${id}-whole`;
-    whole.hidden = true;
-    row.append(element("span", "name", label), pick, whole);
-    return [row, pick];
-  };
-  const measure = document.createElement("canvas").getContext("2d");
-  // Said for the list's width as it is drawn: each change of it — « Avancé » opened, the window resized
-  // — measures again (ResizeObserver), and each choice (`changed`). Painted at the next frame, never in
-  // the observer's own turn: the line it shows or hides changes the bar's height, which the bar's own
-  // observer answers by resizing the window — in the same turn, the browser reports a loop as an error.
-  const sized = new ResizeObserver((entries) => {
-    const picks = entries.map(({ target }) => target);
-    requestAnimationFrame(() => picks.filter((pick) => pick.isConnected).forEach((pick) => paintWhole(pick)));
-  });
-  const paintWhole = (pick) => {
-    const whole = pick.parentElement?.querySelector(".whole");
-    if (!whole || pick.clientWidth === 0) return;
-    const style = getComputedStyle(pick);
-    measure.font = `${style.fontSize} ${style.fontFamily}`;
-    const text = pick.options[pick.selectedIndex]?.textContent ?? "";
-    // The list's own room: its padding and its arrow, about 36 px.
-    const cut = Math.ceil(measure.measureText(text).width) + 36 > pick.clientWidth;
-    whole.textContent = cut ? text : "";
-    whole.hidden = !cut;
-  };
-  const gone = new Set(offered.gone);
-  let [hearRow, hearPick] = list(`${prefix}-transcription-model`, words.models_transcription, hearing, ownHear, gone.has("transcription"));
-  let [writeRow, writePick] = list(`${prefix}-minutes-model`, words.models_minutes, writing, ownWrite, gone.has("minutes"));
-  const said = element("p", "note warn");
-  said.id = `${prefix}-models-said`;
-  said.setAttribute("role", "status");
-  const goneSaid = [
-    offered.unreadable ?? "",
-    gone.has("transcription") ? words.models_gone_transcription : "",
-    gone.has("minutes") ? words.models_gone_minutes : "",
-    offered.unused.length > 0 ? words.models_unused_confidential : "",
-  ].filter(Boolean).join(" ");
-  said.textContent = goneSaid;
-  said.hidden = goneSaid === "";
-  let kept = [hearPick.value, writePick.value];
-  const models = () => ({
-    transcription: hearPick.value ? JSON.parse(hearPick.value) : null,
-    minutes: writePick.value ? JSON.parse(writePick.value) : null,
-  });
-  const changed = async () => {
-    try {
-      await chosen(models());
-      kept = [hearPick.value, writePick.value];
-      said.textContent = "";
-      said.hidden = true;
-    } catch (why) {
-      hearPick = putBack(hearPick, kept[0]);
-      writePick = putBack(writePick, kept[1]);
-      for (const pick of [hearPick, writePick]) {
-        pick.addEventListener("change", changed);
-        sized.observe(pick);
-      }
-      said.textContent = fill(words.models_not_kept, why);
-      said.hidden = false;
-    }
-    paintWhole(hearPick);
-    paintWhole(writePick);
-  };
-  hearPick.addEventListener("change", changed);
-  writePick.addEventListener("change", changed);
-  sized.observe(hearPick);
-  sized.observe(writePick);
-  // What a choice here changes, said before the lists.
-  panel.append(element("p", "says", words.models_own_note), hearRow, writeRow, said);
-  box.append(toggle, panel);
-  // Each service set up with its key (D96): every model it lists, grouped under its name, as people
-  // say them — never Settings' own again, nor one already offered.
-  const grouped = (pick, offeredServices, valueOf, saidOf, settings) => {
-    const known = new Set([...pick.options].map((option) => option.value));
-    for (const service of offeredServices) {
-      const group = element("optgroup");
-      group.label = service.name;
-      for (const model of service.models) {
-        const value = valueOf(service.address, model);
-        if (known.has(value) || value === settings) continue;
-        const option = element("option", "", saidOf(service.address, model));
-        option.value = value;
-        group.append(option);
-        known.add(value);
-      }
-      if (group.childElementCount > 0) pick.append(group);
-    }
-    paintWhole(pick);
-  };
-  const services = (offeredServices) => {
-    grouped(writePick, offeredServices.minutes, (provider, model) => JSON.stringify({ provider, model }), writerSaid, settingsWriting);
-    grouped(hearPick, offeredServices.transcription, (provider, model) => JSON.stringify({ engine: "service", provider, model }),
-      (provider, model) => `${modelSaid(model)}${fill(words.written_via, via(provider))}`, settingsHearing);
-  };
-  // The model a step will be made by, as people say it — Settings' when none is chosen —, or null when
-  // there is none (D96: the button that starts names it).
-  const named = (step) => {
-    const chosen = models()[step];
-    if (step === "minutes") {
-      const model = chosen ? chosen.model : offered.minutes_provider && offered.minutes_model;
-      return model ? modelSaid(model) : null;
-    }
-    const heard = chosen ?? (offered.engine === "speechanalyzer" ? { engine: "speechanalyzer" }
-      : offered.engine === "service" && offered.transcription_model ? { engine: "service", model: offered.transcription_model }
-      : offered.model ? { engine: "whisper", model: offered.model } : null);
-    if (!heard) return null;
-    return heard.engine === "speechanalyzer" ? "SpeechAnalyzer" : heard.engine === "service" ? modelSaid(heard.model) : spoken(heard.model);
-  };
-  return { box, toggle, panel, models, unfold, services, named, get picks() { return [hearPick, writePick]; } };
-}
-
-// A panel of *Refaire…* closes on *Annuler* or Escape: nothing changed, the focus back on *Refaire…* (D68).
-function closes(panel, go, button, words) {
-  const cancel = element("button", "open", words.redo_cancel);
-  cancel.type = "button";
-  cancel.id = `${panel.id}-cancel`;
-  const close = () => {
-    panel.replaceWith(button);
-    button.focus();
-  };
-  cancel.addEventListener("click", close);
-  // From the panel, or from nowhere — its title clicked; a field elsewhere keeps its own Escape.
-  const onEscape = (event) => {
-    if (!panel.isConnected) return document.removeEventListener("keydown", onEscape);
-    if (event.key !== "Escape") return;
-    const at = document.activeElement;
-    if (at === document.body || panel.contains(at)) close();
-  };
-  document.addEventListener("keydown", onEscape);
-  const row = element("div", "redo-actions");
-  go.replaceWith(row);
-  row.append(go, cancel);
-  return panel;
-}
-
-// *Refaire…* (D11's sixth board, D91): made again by the meeting's own models, Settings' first; its
-// « Avancé », closed, chooses them — kept for the meeting once Refaire is pressed, never on Annuler.
-function redoWith(offered, session, words, button, id, title, notes, again, step, doing) {
-  const panel = element("section", "redo");
-  panel.id = id;
-  panel.append(element("h3", "", title), element("p", "says", words.redo_with));
-  const advanced = modelsAdvanced(words, id, offered, async () => {});
-  // The services set up, read as the panel opens: their models join the list when they answer (D96).
-  if (!offered.confidential) {
-    window.__TAURI__.core.invoke("services_offered", { name: nameOf(session) }).then(advanced.services, () => {});
-  }
-  const go = element("button", "primary");
-  go.type = "button";
-  go.id = id.replace(/-panel$/, "-do");
-  // The one button that starts names the making and its model, as chosen (D96); with none, the making.
-  const name = () => {
-    const model = advanced.named(step);
-    go.textContent = model ? fill(doing, model) : title;
-  };
-  name();
-  for (const pick of advanced.picks) pick.addEventListener("change", name);
-  go.addEventListener("click", async () => {
-    waiting(go, true);
-    try {
-      const chosen = advanced.models();
-      const own = { transcription: offered.chosen.transcription ?? null, minutes: offered.chosen.minutes ?? null };
-      if (JSON.stringify(chosen) !== JSON.stringify(own)) {
-        await window.__TAURI__.core.invoke("meeting_models_chosen", { name: nameOf(session), chosen });
-        // Another choice kept: the page's lists read it again (D93).
-        pageOffered = null;
-      }
-      await again();
-      // Asked: the panel goes, the making is said where it is made (D25).
-      panel.replaceWith(button);
-      readMakings();
-    } catch (why) {
-      // Not started: said why and what to do, the button kept for another try (#771).
-      wrong.textContent = fill(words.redo_not_done, why);
-      wrong.hidden = false;
-      waiting(go, false);
-    }
-  });
-  const wrong = element("p", "note warn");
-  wrong.hidden = true;
-  panel.append(advanced.box, ...notes, wrong, go);
-  return closes(panel, go, button, words);
-}
-
-function redoPanel(offered, session, words, button) {
-  return redoWith(offered, session, words, button, "redo-panel", words.redo_title, [element("p", "says", words.redo_note)], () =>
-    window.__TAURI__.core.invoke("minutes_redo", { name: nameOf(session), provider: null, model: null }), "minutes", words.redo_minutes_do);
-}
-
-function redoTranscriptPanel(offered, session, words, button, corrected) {
-  const note = element("p", "says", words.redo_transcript_note);
-  note.id = "redo-transcript-note";
-  const notes = [note];
-  // Made again, the transcript alone: the summary there is kept, said so (the decider, 2026-11-18, D113).
-  if (session.minutes) {
-    const kept = element("p", "says", words.redo_keeps_minutes);
-    kept.id = "redo-keeps-minutes";
-    notes.push(kept);
-  }
-  // Made again, the transcript is another file: a person's corrections are not in it (ADR-0014).
-  if (corrected) {
-    const lost = element("p", "note warn", words.redo_loses_corrections);
-    lost.id = "redo-loses-corrections";
-    notes.push(lost);
-  }
-  return redoWith(offered, session, words, button, "redo-transcript-panel", words.redo_transcript_title, notes, () =>
-    window.__TAURI__.core.invoke("transcript_redo_own", { name: nameOf(session) }), "transcription", words.redo_transcript_do);
 }
 
 // D93, criterion 5: what a meeting's page offers to make it by — models_offered's answer, read once a
@@ -2469,23 +2364,12 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     }
     return card;
   }
-  // Refaire… (D11's sixth board): another model, this time only; the minutes stay until the new
-  // ones are whole.
-  const redo = iconButton("rotate-ccw", words.redo, "redo-minutes");
-  redo.addEventListener("click", async () => {
-    const offered = await window.__TAURI__.core.invoke("models_offered", { name: nameOf(session) }).catch((why) => {
-      redo.after(element("p", "note warn", fill(words.models_not_read, why)));
-      return null;
-    });
-    if (offered === null) return;
-    const panel = redoPanel(offered, session, words, redo);
-    redo.replaceWith(panel);
-    panel.querySelector("button:enabled").focus();
-  });
-  // Copied in one click, as written, to paste where the user writes (D45): said in place, a moment. As
+  // Copied in one click, as written, to paste where the user writes (D45): said by the toast, a failure in place. As
   // rich text and as Markdown together, so that a document or a chat keeps its headings and lists, and
   // a plain field takes the Markdown (D109). Without ClipboardItem, the Markdown alone, as before.
   const copy = iconButton("copy", words.copy_minutes, "copy-minutes");
+  copy.title = `${words.copy_minutes} (${keysHeld()[3]})`;
+  copy.setAttribute("aria-keyshortcuts", "Control+Shift+C");
   const copied = element("span", "says copied");
   copied.id = "minutes-copied";
   copied.setAttribute("role", "status");
@@ -2501,14 +2385,14 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
       } else {
         await navigator.clipboard.writeText(read.markdown);
       }
-      copied.textContent = words.minutes_copied;
-      setTimeout(() => mine === said && (copied.textContent = ""), 2000);
+      if (mine === said) copied.textContent = "";
+      say(words.minutes_copied);
     } catch {
       copied.textContent = words.minutes_not_copied;
     }
   });
   const actions = element("span", "minutes-actions");
-  actions.append(copied, copy, redo);
+  actions.append(copied, copy);
   top.append(actions);
   sendPart(card, top, actions, session, words);
   // When they were made first, then who wrote them, the model as people say it (D93); what is not
@@ -3047,20 +2931,8 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
   // Its icon in the field, as the sidebar's search (D89).
   const finding = element("div", "finding");
   finding.append(icon("search"), search);
-  // Refaire…: another Whisper model of this computer, this time only; beside the search (board 4).
-  const redo = iconButton("rotate-ccw", words.redo, "redo-transcript");
-  redo.addEventListener("click", async () => {
-    const offered = await window.__TAURI__.core.invoke("models_offered", { name: nameOf(session) }).catch((why) => {
-      redo.after(element("p", "note warn", fill(words.models_not_read, why)));
-      return null;
-    });
-    if (offered === null) return;
-    const panel = redoTranscriptPanel(offered, session, words, redo, read.segments.some((segment) => segment.edited));
-    redo.replaceWith(panel);
-    panel.querySelector("button:enabled").focus();
-  });
-  // Copied in one click, each line with when and who said it, as the page names them (D109); said in
-  // place, a moment, as the minutes' copy is.
+  // Copied in one click, each line with when and who said it, as the page names them (D109); said by the
+  // toast, a failure in place, as the minutes' copy is.
   const copy = iconButton("copy", words.copy_transcript, "copy-transcript");
   const copied = element("span", "says copied");
   copied.id = "transcript-copied";
@@ -3071,13 +2943,13 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const lines = read.segments.map((segment) => fill(words.transcript_copied_line, clock(segment.start), whoSaid(segment, words, names), segment.text));
     try {
       await navigator.clipboard.writeText(`${lines.join("\n")}\n`);
-      copied.textContent = words.minutes_copied;
-      setTimeout(() => mine === said && (copied.textContent = ""), 2000);
+      if (mine === said) copied.textContent = "";
+      say(words.minutes_copied);
     } catch {
       copied.textContent = words.transcript_not_copied;
     }
   });
-  top.append(finding, copied, copy, redo);
+  top.append(finding, copied, copy);
   // Nommer les intervenants… (#1205), once complete: the two sides' names in two labelled fields, as Otter and
   // Zoom rename a speaker from the transcript; kept with the meeting, every line following at once.
   if (names && read.complete) top.append(speakersButton(card, names, read, words, session));
@@ -3513,8 +3385,14 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     menu.prepend(note);
     menu.setAttribute("aria-describedby", note.id);
   }
-  const redo = actionButton("rotate-ccw", words.meeting_redo, "redo-open");
-  redo.addEventListener("click", press("redo-minutes"));
+  // « Refaire ▾ » (D121, criterion 3): a menu as « Partager »'s, each making again in a dialog with D122's engine card.
+  const redoing = [];
+  if (minutes.state === "present") redoing.push(["redo-minutes-item", words.redo_title, () => redoDialog(session, words, "minutes")]);
+  if (transcript.state === "present") redoing.push(["redo-transcript-item", words.redo_transcript_title, () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))]);
+  // Nothing to make again — neither summary nor transcript —: no « Refaire » at all, never a button that does nothing.
+  const redo = redoing.length
+    ? moreActions(redoing, words, { id: "redo-open", menuId: "redo-menu", glyph: "rotate-ccw", label: words.meeting_redo, name: words.meeting_redo, chevron: true })
+    : null;
   // A meeting refused the trash (being recorded or made): said in place, nothing moved.
   const refused = element("p", "note warn");
   refused.id = "trash-said";
@@ -3528,14 +3406,15 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // In developer mode: this meeting's logs, to send to whoever looks into it — nothing of the
   // meeting is in them (D29).
   if (developer) {
-    // What became of it, said where a screen reader hears it.
+    // A failure said where a screen reader hears it; what it copied, by the toast.
     const copied = element("span", "says", "");
     copied.setAttribute("role", "status");
     rarer.push(["copy-diagnostic", words.copy_diagnostic, async () => {
       try {
         const lines = await window.__TAURI__.core.invoke("diagnostic", { name });
         await navigator.clipboard.writeText(lines);
-        copied.textContent = lines ? words.diagnostic_copied : words.diagnostic_empty;
+        copied.textContent = "";
+        say(lines ? words.diagnostic_copied : words.diagnostic_empty);
       } catch {
         copied.textContent = words.diagnostic_not_copied;
       }
@@ -3543,7 +3422,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     top.append(copied);
   }
   rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words, refused), true]);
-  actions.append(share, redo, moreActions(rarer, words));
+  actions.append(...[share, redo].filter(Boolean), moreActions(rarer, words));
   top.append(refused);
   // The way back is the pane's, under 840 px alone (D61).
   top.append(actions);
@@ -4782,6 +4661,21 @@ function showSettings(shown, minutes, words) {
   const remindSaid = element("span", "said");
   remindSaid.append(element("span", "name", words.reminder[0]), element("span", "says", words.reminder[1]));
   remind.append(remindSaid, box);
+  // J, K and « ? » (D128): a single key each, the user's to turn off (WCAG 2.2 SC 2.1.4).
+  const single = element("label", "row");
+  const singleBox = element("input");
+  singleBox.type = "checkbox";
+  singleBox.id = "single-keys";
+  singleBox.setAttribute("role", "switch");
+  singleBox.checked = shown.single_keys;
+  singleBox.disabled = locked;
+  singleBox.addEventListener("change", () => {
+    singleKeys = singleBox.checked;
+    save({ single_keys: singleBox.checked });
+  });
+  const singleSaid = element("span", "said");
+  singleSaid.append(element("span", "name", words.single_keys[0]), element("span", "says", words.single_keys[1]));
+  single.append(singleSaid, singleBox);
   // When another application takes the microphone (D30), as board 4 has it: offer to record,
   // or do nothing.
   const offer = element("div", "row");
@@ -5020,7 +4914,7 @@ function showSettings(shown, minutes, words) {
   checkButton.addEventListener("click", () => checkSound(words, checkButton));
   check.append(checkSaid, checkButton);
   // Outside Windows' package, no startup task: nothing offered (D84).
-  more.append(speaks, looks, remind, check, offer, ...(shown.autostart_offered ? [start] : []), keys, redo);
+  more.append(speaks, looks, remind, single, check, offer, ...(shown.autostart_offered ? [start] : []), keys, redo);
   // What becomes of a recording: where it goes and how long its sound stays, after what is made.
   after.append(where, exporting, keep, sending);
 
@@ -5711,11 +5605,12 @@ function showSmall(words) {
   announced.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(announcement);
-      said_copied.textContent = words.minutes_copied;
+      said_copied.textContent = "";
+      say(words.minutes_copied);
     } catch {
       said_copied.textContent = words.announcement_not_copied;
+      setTimeout(() => (said_copied.textContent = ""), 2000);
     }
-    setTimeout(() => (said_copied.textContent = ""), 2000);
   });
   const meters = element("span", "meters");
   meters.append(
@@ -5859,7 +5754,7 @@ function showSmall(words) {
     lastLine.hidden = text === "";
   };
   const lines = element("div", "bar-lines");
-  lines.append(lastLine, keptNext, announce, ...checks.map((check) => check.sentence), unkeptSaid);
+  lines.append(lastLine, keptNext, announce, ...checks.map((check) => check.sentence), unkeptSaid, toast);
   const options = element("div", "bar-options");
   options.id = "small-options";
   options.append(rest, live);
@@ -6749,6 +6644,101 @@ document.addEventListener("keydown", (event) => {
   if (typing || narrow.matches || document.getElementById("frame").hidden || document.body.classList.contains("small-window")) return;
   event.preventDefault();
   fold(!document.body.classList.contains("folded"));
+});
+
+// D128a: Kitokey by the keyboard. Ctrl+R records or stops, Ctrl+F reaches the page's search, Ctrl+, opens
+// Settings, Ctrl+Maj+C copies the summary, Échap goes back; J and K the next and the previous meeting, « ? »
+// the sheet that lists them — a single key each, turned off by Settings' « Raccourcis à une touche » (WCAG 2.2
+// SC 2.1.4). None is taken while a field, a dialog or a menu has the keys: what is typed is typed.
+let singleKeys = true;
+// The keys, in the sheet's order (words.keys_does says what each does): Maj and Échap in the user's language.
+const keysHeld = () => ["Ctrl+R", "Ctrl+F", "Ctrl+,", `Ctrl+${words.keys_named[0]}+C`, "Ctrl+B", words.keys_named[1], "J", "K", "?"];
+function keysSheet() {
+  const back = document.activeElement;
+  const sheet = element("dialog", "dialog keys-sheet");
+  sheet.id = "keys-sheet";
+  const title = element("h2", "", words.keys_title);
+  title.id = "keys-sheet-title";
+  sheet.setAttribute("aria-labelledby", title.id);
+  const table = element("table", "keys-table");
+  // Its two columns named (WCAG 2.2 SC 1.3.1): what a screen reader says before each cell.
+  const head = element("thead");
+  const headRow = element("tr");
+  for (const said of words.keys_heads) {
+    const th = element("th", "", said);
+    th.setAttribute("scope", "col");
+    headRow.append(th);
+  }
+  head.append(headRow);
+  table.append(head);
+  for (const [at, keys] of keysHeld().entries()) {
+    const does = words.keys_does[at];
+    const row = element("tr");
+    const held = element("td");
+    held.append(element("kbd", "", keys));
+    row.append(held, element("td", "", does));
+    table.append(row);
+  }
+  const close = element("button", "button secondary", words.keys_close);
+  close.type = "button";
+  const actions = element("div", "actions");
+  actions.append(close);
+  sheet.append(title, table, actions);
+  document.body.append(sheet);
+  const gone = () => {
+    sheet.remove();
+    if (back instanceof HTMLElement && back.isConnected) back.focus();
+  };
+  close.addEventListener("click", () => sheet.close());
+  sheet.addEventListener("close", gone);
+  // Tab and Shift+Tab round its controls, never onto the <dialog> itself (#1312).
+  roundTheDialog(sheet);
+  sheet.showModal();
+  close.focus();
+}
+document.addEventListener("keydown", (event) => {
+  if (event.altKey || event.isComposing || event.defaultPrevented || document.body.classList.contains("small-window")) return;
+  if (document.getElementById("frame").hidden) return;
+  const typing = event.target.closest?.("textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])");
+  // A dialog, a menu open or a panel of the meeting's own keeps its keys (Échap above all).
+  const held = document.querySelector("dialog[open], .menu:not([hidden]), #meeting .redo");
+  if (typing || held) return;
+  const ctrl = event.ctrlKey || event.metaKey;
+  const meeting = !document.getElementById("meeting").hidden;
+  const press = (id) => document.getElementById(id)?.click();
+  const acts = ctrl
+    ? event.shiftKey
+      ? { KeyC: () => meeting && press("copy-minutes") }[event.code]
+      : {
+          KeyR: () => press("record"),
+          Comma: () => (location.hash = "#/settings"),
+          KeyF: () => {
+            const search = meeting ? document.getElementById("search") : null;
+            if (search && !search.hidden) return search.focus();
+            if (document.body.classList.contains("folded")) fold(false);
+            document.getElementById("find").focus();
+          },
+        }[event.code]
+    : event.shiftKey && event.key !== "?"
+      ? undefined
+      : event.key === "Escape"
+        ? location.hash.startsWith("#/settings") || meeting ? () => (history.length > 1 ? history.back() : (location.hash = "#/")) : undefined
+        : !singleKeys
+          ? undefined
+          : event.key === "?"
+            ? keysSheet
+            : { j: 1, k: -1 }[event.key.toLowerCase()] && (() => {
+                const rows = [...document.querySelectorAll("#groups li:not([hidden]) .session")];
+                const at = rows.findIndex((row) => row.getAttribute("href") === location.hash);
+                const next = rows[at < 0 ? 0 : at + { j: 1, k: -1 }[event.key.toLowerCase()]];
+                if (!next) return;
+                next.focus();
+                location.hash = next.getAttribute("href");
+              });
+  if (!acts) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  acts();
 });
 // ↑ and ↓ on the list: the meeting above or below shown in the pane, the focus on its row (D61).
 document.getElementById("groups").addEventListener("keydown", (event) => {
