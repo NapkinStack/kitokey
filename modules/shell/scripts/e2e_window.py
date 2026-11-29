@@ -4408,6 +4408,8 @@ for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 }
 for (const s of root.querySelectorAll('select')) if (seen(s) && s.selectedOptions[0]) out.push(s.selectedOptions[0].textContent.trim());
 for (const f of root.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')) if (seen(f) && f.value) out.push(f.value);
+// A folder's button as one line, its parts together: a path said « Dossier personnel / … / Kitokey » (#1232).
+for (const f of root.querySelectorAll('.path')) if (seen(f)) out.push(f.innerText.replace(/\\s+/g, ' ').trim());
 return out"""
 # Each card's names that say another's first words again (« Modèle » over « Modèle de transcription »); each button
 # whose words hold an emoji; each banner past the pane.
@@ -4433,7 +4435,7 @@ def technical(text: str, ids: set[str]) -> list[str]:
     address or a port, a path, an engine's id, a count of bytes under a megabyte."""
     found = []
     for name, pattern in (("address", r"https?://|\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]+(?:\.[\w-]+)+(?::\d+)?/|\b[\w-]+\.[\w.-]+:\d{2,5}\b"),
-                          ("path", r"(?:^|[\s«(])(?:~?/[\w.-]+){2,}|\b[A-Za-z]:\\"),
+                          ("path", r"(?:^|[\s«(])(?:~?/[\w.-]+){2,}|\b[A-Za-z]:\\|\S / \S"),
                           ("bytes", r"\b\d[\d\s  ,.]*\s?(?:octets?|bytes?|Ko|kB|KB|KiB|o|B)\b")):
         if re.search(pattern, text):
             found.append(f"{name}: {text}")
@@ -4452,8 +4454,13 @@ def settings_at_rest(now: dt.datetime) -> None:
     ids = {Path(model["address"]).stem for model in registry["whisper"]} | {"whisper-1", "gpt-4.1-mini", "ggml-", ".bin"}
     exports = WORK / "at-rest-exports"
     exports.mkdir(exist_ok=True)
-    model = WORK / "at-rest-model.bin"
-    model.write_bytes(b"\0" * 16)
+    # A model of the list, where Kitokey keeps them, as large as a megabyte or more: what a person has. In a data
+    # folder of its own: the run's other scenarios count the models there.
+    data = WORK / "data-at-rest"
+    model = data / "kitokey" / "models" / "ggml-small-q8_0.bin"
+    model.parent.mkdir(parents=True, exist_ok=True)
+    with model.open("wb") as file:
+        file.truncate(2_000_000)
     ways = {
         "here": f'reminder = false\ndeveloper = true\nexport = "{exports}"\nmodel = "{model}"\n',
         "online": (f'reminder = false\nmodel = "{model}"\nengine = "service"\ntranscription_provider = "https://hears.example/v1"\n'
@@ -4463,7 +4470,9 @@ def settings_at_rest(now: dt.datetime) -> None:
     for way, more in ways.items():
         meetings = WORK / f"at-rest-{way}"
         meetings.mkdir(exist_ok=True)
-        with Window(meetings, "fr_FR.UTF-8", more) as browser:
+        window = Window(meetings, "fr_FR.UTF-8", more)
+        window.env.update(XDG_DATA_HOME=str(data))
+        with window as browser:
             for key in ("recording", "listening", "sharing", "storage", "general"):
                 browser.set_window_size(1100, 800)
                 browser.execute_script(f"location.hash = '#/settings/{key}'")
@@ -4483,12 +4492,17 @@ def settings_at_rest(now: dt.datetime) -> None:
                         laid = browser.execute_script(SETTINGS_SAID_TWICE)
                         check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
                               drawn and laid == {"twice": [], "emoji": [], "banners": []}, laid)
-                # « Avancé » folded in each tab, the developer mode's under it: a disclosure (ARIA APG), closed.
-                fold = browser.execute_script(
+                # « Avancé » in each tab with something technical to hold, the developer mode's under « Général »'s: a
+                # disclosure (ARIA APG), closed, never empty — « Enregistrement » holds nothing technical, « Partage »
+                # only a folder of exports or a destination's address.
+                folds = browser.execute_script(
                     "const p = document.querySelector('#settings [role=tabpanel]:not([hidden])');"
-                    " const t = p && [...p.querySelectorAll('button.disclose-advanced')].find((b) => b.textContent.trim() === 'Avancé');"
-                    " return t ? [t.getAttribute('aria-expanded'), !!document.getElementById(t.getAttribute('aria-controls'))] : null")
-                check(f"{way}, « {key} »: an « Avancé » of its own, folded (D123)", fold == ["false", True], fold)
+                    " return p ? [...p.querySelectorAll('button.disclose-advanced')].filter((b) => b.textContent.trim() === 'Avancé')"
+                    ".map((t) => { const c = document.getElementById(t.getAttribute('aria-controls'));"
+                    " return [t.getAttribute('aria-expanded'), !!c && c.hidden, !!c && c.children.length > 0]; }) : null")
+                owed = key in ("listening", "storage", "general") or (key == "sharing" and way == "here")
+                check(f"{way}, « {key} »: {'an « Avancé » of its own, folded, not empty' if owed else 'no « Avancé », nothing technical to fold'} (D123)",
+                      folds is not None and (len(folds) >= 1 if owed else folds == []) and all(f == ["false", True, True] for f in folds), folds)
             if way == "here":
                 developer = browser.execute_script("const d = document.getElementById('developer'); return d ? d.getClientRects().length > 0 : null")
                 check("here, at rest: the developer mode's switch folded under « Avancé » (D123)", developer is False, developer)
@@ -6589,8 +6603,12 @@ def destinations_kept(now: dt.datetime) -> None:
             add("slack", "#équipe", good)
             kept = wait_for(browser, lambda b: len(b.execute_script(rows)) == 1, 10)
             row = browser.execute_script(rows)[0] if kept else ""
-            check("checked, the destination is listed: its name, its kind, its address as its host and the end of its path",
-                  kept and "#équipe" in row and "Slack" in row and "hooks.example" in row and secret not in row and secret[-4:] in row, row)
+            # At rest its name and its kind; its address, as its host and the end of its path, under « Partage »'s
+            # « Avancé », folded (D123, criterion 2).
+            whole = browser.execute_script("const p = document.getElementById('sharing-advanced-panel'); return p ? [p.hidden, p.textContent] : null")
+            check("checked, the destination is listed: its name and its kind at rest; its address as its host and the end of its path under « Avancé » (D123)",
+                  kept and "#équipe" in row and "Slack" in row and "hooks.example" not in row and secret[-4:] not in row
+                  and whole is not None and whole[0] and "hooks.example" in whole[1] and secret not in whole[1] and secret[-4:] in whole[1], [row, whole])
             check("the address field is emptied once kept", browser.find_element(By.ID, "destination-address").get_attribute("value") == "")
             # For an eye (lina's): the card with one destination, at the two widths, in both looks.
             for width in (1100, 420):
