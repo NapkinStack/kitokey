@@ -10620,9 +10620,9 @@ def dates_mentioned(now: dt.datetime) -> None:
             wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("items"), 5)
             got = browser.execute_script(panel)
             check(f"{language}: each date in full, the action's words, its passage; the month's end not offered; nothing ticked; "
-                  "the meeting's day shown, the 24th though it started at 23:30; no « échéance »",
-                  got["day"] == "2026-11-24" and got["items"] == [[thursday, "Envoyer le devis — Inès", "Inès, tu envoies le devis jeudi ?\nOui, jeudi.", False],
-                                                                  [december, "Rappeler Jiří — Marc", "Marc rappelle Jiří le 12 décembre.", False]]
+                  "the meeting's day shown, the 24th though it started at 23:30; no « échéance »; who in parentheses, no « — » (D124)",
+                  got["day"] == "2026-11-24" and got["items"] == [[thursday, "Envoyer le devis (Inès)", "Inès, tu envoies le devis jeudi ?\nOui, jeudi.", False],
+                                                                  [december, "Rappeler Jiří (Marc)", "Marc rappelle Jiří le 12 décembre.", False]]
                   and "échéance" not in got["text"].lower() and got["google"] == [False, True], got)
             browser.execute_script("const d = document.getElementById('dates-day'); d.value = '2026-11-27'; d.dispatchEvent(new Event('change'))")
             moved = wait_for(browser, lambda b: ((b.execute_script(panel) or {}).get("items") or [[None]])[0][0] == later, 5)
