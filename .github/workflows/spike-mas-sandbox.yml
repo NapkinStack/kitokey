@@ -1,0 +1,73 @@
+name: Spike — Mac App Store sandbox
+
+# A throwaway branch's own workflow, never merged: builds spikes/mas-sandbox — « Kitokey Test »,
+# sandboxed, and « Kitokey Tone », the other app it tries to hear — and keeps their zip for the Mac
+# a person runs it on. Then it runs the test once on the runner, where no one grants a permission:
+# each path must end in a named failure, and nothing may crash.
+
+on:
+  push:
+    branches: [spike/mas-sandbox]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-mas-sandbox
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Spike — build, then run without permissions
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build, sign ad hoc, zip
+        run: |
+          sw_vers
+          uname -m
+          xcrun swiftc --version
+          bash spikes/mas-sandbox/build.sh "$RUNNER_TEMP/spike"
+
+      - name: The zip, kept for the person's Mac
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-sandbox-test.zip
+          path: ${{ runner.temp }}/spike/kitokey-sandbox-test.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run once, no permission granted
+        run: |
+          apps=$RUNNER_TEMP/run
+          mkdir -p "$apps"
+          (cd "$apps" && unzip -q "$RUNNER_TEMP/spike/kitokey-sandbox-test.zip")
+          result=$HOME/Downloads/kitokey-sandbox-result.json
+          rm -f "$result"
+          open -n "$apps/Kitokey Test.app" --args --auto
+          for _ in $(seq 1 120); do
+            [ -s "$result" ] && break
+            sleep 1
+          done
+          ours='process == "KitokeyTest" OR process == "KitokeyTone"'
+          log show --last 3m --style compact --predicate "$ours" | tail -40 || true
+          if ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i kitokey; then
+            echo "a crash report"
+            exit 1
+          fi
+          test -s "$result"
+          cat "$result"
+          python3 - "$result" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["sandboxed"] is True, "the test ran without the sandbox"
+          assert len(report["paths"]) == 3, report["paths"]
+          for path in report["paths"]:
+              assert path["status"] in {"ok", "heard_not_the_tone", "silence", "no_audio", "error", "not_run"}, path
+              assert path["viable"] or path["error"] or path["status"] == "heard_not_the_tone", path
+              print(path["path"], "→", path["status"], path.get("error"))
+          PY
