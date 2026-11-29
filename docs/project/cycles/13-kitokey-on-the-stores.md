@@ -60,7 +60,7 @@ deliverables:
 > The framework's words: `.nstack/handbook/glossary.md`.
 
 Framed by ines, 2026-11-29, from lina's gap analysis (`kitokey-team/cycle13-store-gap.md`,
-2026-11-29), ADR-0017, PDR-0001, PDR-0004, cycle 11's file. On the decider's word of 2026-11-29 (~19:00), relayed by the
+2026-11-29), ADR-0017, PDR-0001, PDR-0004, cycle 11's file. On the decider's word of 2026-11-29, relayed by the
 coordinator: macOS and Windows are what pays; both are framed and advanced from now on. Stays `proposed`; accepted
 during cycle 12, it gains `accepted_on` and starts at cycle 12's closure (framing §3).
 
