@@ -6,7 +6,8 @@
 // crop cut on the right, flat, 55svh tall at most. The picture of the site's theme, the toggle's as well as the
 // system's, at the same scale in both. The window, 1440 × 900 shot at 2×, is drawn smaller than its own size (about
 // 0.76), so the header's « Kitokey » and both audio tracks sit whole in the frame's unmasked part, and its pixels stay
-// twice the drawn ones. Tilted at rest, straightened while the pointer is over it; under reduced motion or on a touch
+// twice the drawn ones. Tilted at rest (rotateY(-12deg) rotateX(4deg) under a 1000 px perspective, 128 px under
+// privacy's two cards from 1041 px: the decider's option A, 2026-11-29), straightened while the pointer is over it; under reduced motion or on a touch
 // screen, the tilt stays still (the decider, 2026-11-29, on #1368: no straightening by the scroll, which Firefox
 // lacks and which ends before anyone looks). The hero 900 px tall at most at 1440. The checks are spec-d's 16, as the audit amended them (its fix 9),
 // plus its fixes 1, 2 and 6.
@@ -103,6 +104,9 @@ test("middle.css: the old cards' rules gone, the features' cards and the theme s
   assert.match(css, /^\.mid \.pshot-f \.on-dark, html\[data-site="dark"\] \.mid \.pshot-f \.on-light \{ display: none; \}$/m, "the theme switch");
   assert.match(css, /^html\[data-site="dark"\] \.mid \.pshot-f \.on-dark \{ display: block; \}$/m, "the theme switch");
   assert.doesNotMatch(css, /animation-timeline|view\(\)|pshot-straighten/, "the scroll's straightening is back");
+  // Option A (the decider, 2026-11-29): a stronger tilt under a closer perspective.
+  assert.match(css, /^\.mid \.pshot-s \{[^}]*perspective: 1000px;/m, "the container's perspective");
+  assert.match(css, /^\.mid \.pshot-f \{[^}]*transform: rotateY\(-12deg\) rotateX\(4deg\);/m, "the tilt at rest");
   // Only a mouse that can hover, only with motion allowed: a touch screen and reduced motion keep the tilt still.
   assert.match(css, /@media \(min-width: 1041px\) and \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{\n(?:  \/\*[^*]*\*\/\n)?  \.mid \.pshot-f \{ transition: transform 400ms ease-out; \}\n  \.mid \.pshot-s:hover \.pshot-f \{ transform: none; \}\n\}/);
   assert.equal(css.match(/pshot[\w-]*:hover/g)?.length, 1, "a hover outside that one rule");
@@ -126,7 +130,7 @@ async function measure(page) {
   await page.waitForFunction(() => [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
   return page.evaluate(() => {
     const box = (e) => e.getBoundingClientRect();
-    const f = document.querySelector(".pshot-f"), F = box(f), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot"));
+    const f = document.querySelector(".pshot-f"), F = box(f), io = box(document.querySelector(".pshot").closest("section").querySelector(".io")), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot"));
     const sh = box(document.querySelector(".pshot").closest("section").querySelector(".sh"));
     const style = getComputedStyle(f);
     const shown = [...f.querySelectorAll("img")].filter((i) => i.offsetParent !== null);
@@ -138,7 +142,7 @@ async function measure(page) {
     return {
       iw: innerWidth, ih: innerHeight, scroll: document.scrollingElement.scrollWidth, site: document.documentElement.dataset.site,
       F: { left: F.left, right: F.right, top: F.top, height: F.height }, L: { left: L.left, right: L.right, bottom: L.bottom, width: L.width }, shLeft: sh.left,
-      centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
+      gap: Math.round(P.top - io.bottom), centre: (P.left + P.right) / 2, height: f.offsetHeight, transform: style.transform,
       gradients: (style.maskImage || style.webkitMaskImage || "").match(/linear-gradient/g)?.length ?? 0,
       shown: shown.length, src: img?.currentSrc ?? "", alt: img?.alt ?? "", hidden: img?.hasAttribute("aria-hidden"),
       natural: img ? [img.naturalWidth, img.naturalHeight] : [],
@@ -197,6 +201,9 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
             if (Math.abs(m.centre - width / 2) > 2) fail("the block not centred");
             if (m.gradients !== 1) fail("a right dissolve");
           }
+          // Under privacy's two cards: 128 px from 1041 px (option A), 64 px below, 40 px on a phone.
+          const gap = width > 1040 ? 128 : width > 640 ? 64 : 40;
+          if (Math.abs(m.gap - gap) > 1) fail(`${m.gap} px under the cards, not ${gap}`);
           if (width === 1440) {
             const row = width - m.L.left;
             if (!(m.L.width <= 0.3 * row && width - m.F.left >= 0.65 * row)) fail("shares of the row");
