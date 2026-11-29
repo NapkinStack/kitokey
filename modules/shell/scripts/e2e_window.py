@@ -9332,6 +9332,13 @@ def context_before_start(now: dt.datetime) -> None:
              "return {value: a.value, placeholder: a.placeholder, name: a.getAttribute('aria-label'), closed: a.readOnly || a.disabled, shown: seen(a),"
              " in_row: !!a.closest('.bar-row'), kept: k ? k.textContent : null, kept_shown: seen(k), clear: seen(x), clear_name: x ? x.getAttribute('aria-label') : null,"
              " described: (a.getAttribute('aria-describedby') || '').split(' '), height: innerHeight}")
+    # The placeholder whole in its field (D125): its text measured in the field's own font against the room
+    # inside its padding, and the field's own scroll, at the bar's one width, 440.
+    placeholder_fits = ("const a = document.getElementById('small-next-context'); const s = getComputedStyle(a);"
+                        "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
+                        "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
+                        "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
+                        " scroll: [a.scrollWidth, a.clientWidth], width: innerWidth}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
@@ -9378,12 +9385,15 @@ def context_before_start(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
         got = browser.execute_script(field)
         check("fr light: at rest, the context's field is in the row, empty, named, open; no ✕, no sentence, the bar 48 high",
-              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet, participants…"
+              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "De quoi parle l’appel\u202f? Qui est là\u202f?"
               and got["name"] == "De quoi parle la réunion ? Qui y participe ?" and not got["closed"]
               and not got["clear"] and not got["kept_shown"] and got["height"] == 48, got)
         if not got["shown"]:
             return
         fit(browser, "fr light: at rest, the field empty")
+        got = browser.execute_script(placeholder_fits)
+        check("fr light: at rest, 440 wide, the placeholder « De quoi parle l’appel ? Qui est là ? » whole in its field, not cut (D125)",
+              got["width"] == 440 and got["needs"] <= got["room"] and got["scroll"][0] <= got["scroll"][1], got)
         order = tab_round(browser, 5)
         check("fr light: Tab goes round the row — options, whole window, hide, the context, then ● — as board 5 orders it from the context",
               order == ["small-more", "small-full", "small-hide", "small-next-context", "small-record"], order)
@@ -9499,11 +9509,15 @@ def context_before_start(now: dt.datetime) -> None:
     typed = "Q4 budget with Inès Durand and the purchasing team."
     with window as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
+        got = browser.execute_script(placeholder_fits)
+        check("en dark: at rest, 440 wide, the placeholder « What’s the call about? Who’s there? » whole in its field, not cut (D125)",
+              got["text"] == "What’s the call about? Who’s there?" and got["width"] == 440 and got["needs"] <= got["room"]
+              and got["scroll"][0] <= got["scroll"][1], got)
         browser.find_element(By.ID, "small-next-context").click()
         keys(browser, typed)
         got = browser.execute_script(field)
         check("en dark: at rest, the row's field, its ✕, and the sentence kept for the next recording until cleared",
-              got["placeholder"] == "Topic, participants…" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
+              got["placeholder"] == "What’s the call about? Who’s there?" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
               and got["kept"] == "Kept for the next recording." and got["kept_shown"] and got["clear"] and not got["closed"], got)
         fit(browser, "en dark: at rest, a context kept")
         time.sleep(0.3)
