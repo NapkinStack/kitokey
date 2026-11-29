@@ -7450,7 +7450,8 @@ def versions_kept(now: dt.datetime) -> None:
     is kept (D113); its dialog lists the current one and the kept one, each with its line of provenance — when, its
     model —; the kept one is made current, said in a toast with « Annuler », which swaps them back; or deleted after
     a confirmation, « Annuler » focused, its button destructive (PDR-0008), to the trash; the current one cannot be
-    deleted; the card no longer offers « Revenir à la version précédente ». Each gesture read on disk. In French."""
+    deleted; the card no longer offers « Revenir à la version précédente ». The transcript's kept version deleted with
+    the summary made on it (#1070), refused while the meeting is being made. Each gesture read on disk. In French."""
     print("VE. « Refaire ▾ › Versions »: the kept version made current, said with « Annuler », or deleted after asking (D121 4a)")
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.minutes_waiting.length === 0)")
@@ -7471,6 +7472,10 @@ def versions_kept(now: dt.datetime) -> None:
     current, kept = meeting / "minutes.md", meeting / "minutes-previous.md"
     held = lambda path: path.read_text() if path.is_file() else "the file absent"
     trashed = WORK / "data" / "Trash" / "files"
+    # What the trash holds, by name; and what came into it since `before` under a name starting with `start` — read
+    # by its text, never by a name another scenario may have put there first (sam's n6 on #1371).
+    binned = lambda: {p.name: p.read_text() for p in trashed.iterdir() if p.is_file()} if trashed.exists() else {}
+    came = lambda before, start: sorted(text for name, text in binned().items() if name not in before and name.startswith(start))
 
     def versions(browser):
         """The menu's « Versions » pressed, its dialog awaited: its rows, or None when it is not offered."""
@@ -7526,15 +7531,55 @@ def versions_kept(now: dt.datetime) -> None:
               asked == ["Supprimer la version précédente\u202f?", "Annuler", [["Annuler", False], ["Supprimer", True]]], asked)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         check("Escape keeps it", wait_for(None, lambda b: held(kept) == first, 2) and kept.is_file())
-        versions(browser)
-        if browser.find_elements(By.ID, "minutes-forget"):
-            press(browser, "minutes-forget")
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
-            browser.execute_script("[...document.getElementById('ask-title').closest('dialog').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Supprimer').click()")
+        def forget(step):
+            """« Versions › Supprimer… » of `step` pressed and confirmed."""
+            versions(browser)
+            if browser.find_elements(By.ID, f"{step}-forget"):
+                press(browser, f"{step}-forget")
+                wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
+                browser.execute_script("[...document.getElementById('ask-title').closest('dialog').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Supprimer').click()")
+
+        before = binned()
+        forget("minutes")
         gone = wait_for(None, lambda b: not kept.exists(), 10)
         check("confirmed: the kept one to the trash, the current one untouched, « Versions » no longer offered",
-              gone and held(current) == second and (trashed / "minutes-previous.md").is_file() and (page(), versions(browser))[1] is None,
-              [gone, sorted(p.name for p in trashed.iterdir()) if trashed.exists() else None])
+              gone and held(current) == second and came(before, "minutes-previous") == [first] and (page(), versions(browser))[1] is None,
+              [gone, sorted(binned())])
+        # The transcript's kept version (criterion 4), with the summary made on it: one version (#1070). Each file read
+        # on disk after each gesture: refused while the meeting is being made, then deleted with its summary.
+        stamp = lambda at, text: ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-' + text + '","language":"fr","context":null}\n'
+                                  '{"type":"segment","speaker":"me","track":"local","start":0.5,"end":1.5,"text":"' + text + '."}\n'
+                                  '{"type":"complete","duration":2.0,"made":"' + at + '"}\n')
+        summary = lambda at, said_: ('---\ncontract: minutes/v4\nmade: ' + at + '\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n'
+                                     '## Points saillants\n\n' + said_ + '\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n')
+        transcript, transcript_kept = meeting / "transcript.jsonl", meeting / "transcript-previous.jsonl"
+        pair = {transcript: stamp("2026-10-18T15:00:00+02:00", "deuxieme"), transcript_kept: stamp("2026-10-18T13:00:00+02:00", "premiere"),
+                current: summary("2026-10-18T15:05:00+02:00", "Sur la deuxième."), kept: summary("2026-10-18T13:05:00+02:00", "Sur la première.")}
+        for path, text in pair.items():
+            path.write_text(text)
+        as_written = lambda: all(held(path) == text for path, text in pair.items())
+        before = binned()
+        (WORK / "hold-minutes").touch()
+        try:
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
+            holding = wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then(m => m.minutes !== null)"), 15)
+            refused = browser.execute_script("return window.__TAURI__.core.invoke('previous_forgotten', {name: arguments[0], step: 'transcript'})"
+                                             ".then(() => null, (why) => String(why?.message ?? why))", meeting.name)
+            kept_then = as_written() and came(before, "") == []
+            browser.execute_script("return window.__TAURI__.core.invoke('making_cancelled', {name: arguments[0]})", meeting.name)
+            wait_for(browser, lambda b: b.execute_script(idle), 15)
+        finally:
+            (WORK / "hold-minutes").unlink(missing_ok=True)
+            (WORK / "held-minutes").unlink(missing_ok=True)
+        check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
+              holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
+        page()
+        forget("transcript")
+        both = wait_for(None, lambda b: not transcript_kept.exists() and not kept.exists(), 10)
+        check("the transcript's kept version deleted with the summary made on it, both to the trash; the current ones untouched (#1070)",
+              both and held(transcript) == pair[transcript] and held(current) == pair[current]
+              and came(before, "transcript-previous") == [pair[transcript_kept]] and came(before, "minutes-previous") == [pair[kept]],
+              [both, held(transcript_kept)[:60], held(kept)[:60], sorted(set(binned()) - set(before))])
 
 
 def previous_transcript_back(now: dt.datetime) -> None:
