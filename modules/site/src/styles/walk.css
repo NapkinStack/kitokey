@@ -62,7 +62,6 @@
 .av-c { background: #B4532A; } .av-h { background: #56607A; } .av-l { background: #7A5A3C; } .av-s { background: #2253CF; }
 .w-note { left: 340px; right: 32px; top: 60px; margin: 0; font-size: 13px; color: var(--text-secondary); display: flex; gap: 8px; align-items: center; }
 .w-note .ico { color: var(--accent); }
-.w-lockchip { left: 32px; top: 88px; }
 .w-ban2 { left: 340px; right: 32px; top: 40px; display: flex; gap: 8px; align-items: flex-start; background: var(--private-bg); color: var(--text-primary); border-radius: var(--r-md); outline: 1px solid color-mix(in srgb, var(--private) 28%, transparent); font-size: 12.5px; line-height: 17px; padding: 9px 12px; }
 .w-ban2 .ico { color: var(--private); width: 14px; height: 14px; margin-top: 1px; }
 /* The meeting page, shortened. */
@@ -80,8 +79,6 @@
 .w-page.on .privpill, .privpill.on { background: var(--private-bg); color: var(--private); }
 .w-page.on .privpill .sw, .privpill.on .sw { background: var(--private); }
 .w-page.on .privpill .sw::after, .privpill.on .sw::after { left: 14px; }
-.w-page .chip-private { opacity: 0; transition: opacity var(--d-base); }
-.w-page.on .chip-private { opacity: 1; }
 .w-page .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border-subtle); margin-bottom: 12px; }
 .w-page .tab { height: 32px; font-weight: 600; font-size: 14px; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; display: flex; align-items: center; }
 .w-page .tab.t-tr { color: var(--text-primary); border-bottom-color: var(--accent); }
@@ -102,19 +99,18 @@
 
 /* The steps: 1 record, 2 confidential, 3 the two voices, 4 the minutes, 5 the dates, 6 the minutes sent. A layer in
    two steps keeps its place. */
-.w-bar, .w-cloud, .w-call, .w-note, .w-page, .w-lane, .w-ban2, .w-lockchip, .w-dates, .w-send, .w-toast { opacity: 0; transform: translateY(10px); transition: opacity .3s ease-in-out, transform .5s ease-in-out; }
+.w-bar, .w-cloud, .w-call, .w-note, .w-page, .w-lane, .w-ban2, .w-dates, .w-send, .w-toast { opacity: 0; transform: translateY(10px); transition: opacity .3s ease-in-out, transform .5s ease-in-out; }
 [data-step="1"] .w-bar, [data-step="2"] .w-bar, [data-step="3"] .w-bar,
 [data-step="1"] .w-lane, [data-step="2"] .w-lane, [data-step="3"] .w-lane,
 [data-step="1"] .w-call, [data-step="2"] .w-call, [data-step="1"] .w-note,
-[data-step="2"] .w-ban2, [data-step="2"] .w-lockchip, [data-step="3"] .w-page, [data-step="4"] .w-page, [data-step="4"] .w-cloud,
+[data-step="2"] .w-ban2, [data-step="3"] .w-page, [data-step="4"] .w-page, [data-step="4"] .w-cloud,
 [data-step="5"] .w-page, [data-step="6"] .w-page, [data-step="5"] .w-dates, [data-step="6"] .w-send, [data-step="6"] .w-toast {
   opacity: 1; transform: none; transition: opacity .52s ease-in-out .22s, transform .52s ease-in-out .22s; }
 [data-step="4"] .w-lane { opacity: .5; transform: none; transition: opacity .52s ease-in-out .22s; }
-[data-step="2"] .w-lockchip { transition-delay: .8s; }
 [data-step="2"] .w-ban2 { transition-delay: 1s; }
 [data-step="4"] .w-cloud { transition-delay: .55s; }
 [data-step="5"] .w-dates, [data-step="6"] .w-send { transition-delay: .5s; }
-[data-step="6"] .w-toast { transition-delay: 2.6s; }
+[data-step="6"] .w-toast { transition-delay: calc(var(--send-ms, 2000ms) + 600ms); }
 /* The bar's lock: off, turned on in step 2 with a short pulse, on afterwards. */
 .w-bar .lockt { position: relative; }
 .w-bar .lockt .ico { position: absolute; }
@@ -175,9 +171,9 @@
 @keyframes walk-pick { 40% { transform: scale(.96); } to { background: var(--bg-tint); border-color: var(--accent); color: var(--accent); } }
 [data-step="5"] .wd-done { animation: walk-rise .45s var(--ease-out) 2.2s both; }
 @keyframes walk-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-[data-step="6"] .wbtn.go { animation: walk-go .4s 2s both; }
+[data-step="6"] .wbtn.go { animation: walk-go .4s var(--send-ms, 2000ms) both; }
 /* The dialog closes as the toast says it sent (the audit at 5bab75a), as the app's does. */
-[data-step="6"] .w-send { animation: walk-close .3s ease-in-out 2.4s forwards; }
+[data-step="6"] .w-send { animation: walk-close .3s ease-in-out calc(var(--send-ms, 2000ms) + 400ms) forwards; }
 @keyframes walk-close { to { opacity: 0; transform: translateY(10px); } }
 @keyframes walk-go { 50% { transform: scale(.95); } to { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
@@ -192,8 +188,6 @@
 .step .n { margin: 20px 12px 6px; font-size: 13px; font-weight: 700; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 .step h3 { margin: 0 12px; }
 .step p:not(.n) { margin: 8px 12px 0; color: var(--text-secondary); font-size: 15.5px; line-height: 1.5; }
-.step.priv h3 { display: flex; align-items: center; gap: 8px; }
-.step.priv h3 .ico { color: var(--private); width: 20px; height: 20px; }
 .pbanner { display: flex; gap: 8px; align-items: flex-start; background: var(--private-bg); color: var(--text-primary); border-radius: var(--r-md); font-size: 12.5px; line-height: 17px; padding: 9px 12px; }
 .pbanner .ico { color: var(--private); width: 14px; height: 14px; margin-top: 1px; }
 .mini { background: var(--bg-surface); border-radius: var(--r-md); box-shadow: var(--e1); outline: 1px solid var(--border-subtle); padding: 10px 12px; width: 100%; max-width: 250px; font-size: 12px; line-height: 16px; display: grid; gap: 7px; text-align: left; }

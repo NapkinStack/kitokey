@@ -121,12 +121,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             <span class="lockt"><Fragment set:html={ico("unlock", "ico i-off")} /><Fragment set:html={ico("lock", "ico i-on")} /></span>
             <span class="stop"><i></i></span>
           </div>
-          <span class="w-lockchip chip chip-private" aria-hidden="true"><Fragment set:html={ico("lock")} />{wk.lockOn}</span>
-          <div class="w-cloud" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
+          <div class="w-cloud" data-read="4" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
           {wk.lanes.map(([who, from], i) => <div class={`w-lane ${i ? "ot" : "me"}`} aria-hidden="true"><div class="lh"><Fragment set:html={ico(i ? "speaker" : "mic")} />{who} <small>{from}</small></div><div class="lane" data-lane={i ? "ot" : "me"}></div></div>)}
           <svg class="w-flow" aria-hidden="true"><path class="f-me" d="M300 194 C320 194 322 210 340 214" /><path class="f-ot" d="M300 312 C320 312 322 236 340 232" /></svg>
-          <p class="w-note" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
-          <div class="w-ban2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
+          <p class="w-note" data-read="1" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
+          <div class="w-ban2" data-read="2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
           <div class="w-call" aria-hidden="true">
             <div class="callwin"><div class="cb">{t("scene")[1]}</div><div class="cg">
               {[["Camille", "ot", "c"], ["Hugo", "ot", "h"], ["Léa", "ot", "l"], [t("scene")[2], "me", "s"]].map(([name, who, letter]) => (
@@ -135,7 +134,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             </div></div>
           </div>
           <article class="w-page" aria-hidden="true">
-            <div class="hdr"><span class="num">{t("scene")[3]}</span><span class="chip chip-private"><Fragment set:html={ico("lock")} />{t("scene")[4]}</span></div>
+            <div class="hdr"><span class="num">{t("scene")[3]}</span></div>
             <div class="ttl">{t("scene")[5]}</div>
             <div class="meta">{wk.meta}</div>
             <div class="acts"><span class="share">{wk.share}</span><span class="sp"></span><span class="privpill"><Fragment set:html={ico("lock")} />{t("scene")[4]}<span class="sw"></span></span></div>
@@ -153,18 +152,18 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             </div>
           </article>
           {/* B3: the dates to a calendar (step 5), the minutes sent (step 6): the app's own panels, over its page. */}
-          <div class="w-dates" aria-hidden="true">
+          <div class="w-dates" data-read="5" aria-hidden="true">
             <div class="wd-h"><Fragment set:html={ico("calendar")} /><b>{wk.dates.title}</b></div>
             {wk.dates.rows.map(([what, day]) => <div class="wd-row"><span class="tick"><Fragment set:html={ico("check")} /></span><span>{what}</span><span class="chip">{day}</span></div>)}
             <div class="wd-acts"><span class="wbtn">{wk.dates.google}</span><span class="wbtn pick">{wk.dates.ics}</span></div>
             <p class="wd-done"><Fragment set:html={ico("check")} />{wk.dates.saved}</p>
           </div>
-          <div class="w-send" aria-hidden="true">
+          <div class="w-send" data-read="6" aria-hidden="true">
             <b class="ws-h">{wk.send.to}</b><span class="ws-via">{wk.send.via}</span>
             <div class="ws-ask"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div>
             <div class="ws-acts"><span class="wbtn">{wk.send.cancel}</span><span class="wbtn go">{wk.send.confirm}</span></div>
           </div>
-          <p class="w-toast" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
+          <p class="w-toast" data-read="6" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
         </div>
       </div>
       <div class="flow">
@@ -179,7 +178,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               {i === 5 && <div class="mini"><div class="mini-h">{wk.send.to}</div><div class="pbanner"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div><div class="mini-p">{wk.send.done}</div></div>}
             </div>
             <p class="n">{i + 1}</p>
-            <h3>{i === 1 && <Fragment set:html={ico("lock")} />}{title}</h3>
+            <h3>{title}</h3>
             <p>{wk.cards[i]}</p>
           </article>
         ))}
@@ -199,8 +198,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
       <div class="sh rise"><p class="kicker">{sv.kicker}</p><h2 id={`${privacyId}-h`}>{sv.h}</h2><p>{sv.lead}</p></div>
       <div class="io rise">
         <div class="box here">
-          <div class="box-h"><div><h3><Fragment set:html={ico("lock")} />{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
-          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("lock")} /></div>)}</div>
+          <div class="box-h"><span class="tile priv" set:html={ico("lock")} /><div><h3>{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
+          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("check")} /></div>)}</div>
         </div>
         <div class="box">
           <div class="box-h"><span class="tile" set:html={ico("cloud")} /><div><h3>{sv.leaves[0]}</h3><p>{sv.leaves[1]}</p></div></div>
