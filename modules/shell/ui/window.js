@@ -3374,6 +3374,46 @@ let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Refaire ».
 let meetingBar = null;
 
+// D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
+// Tabs —, « Compte rendu » first, as Granola and Notion AI open on the notes; from 1400 px side by side, the tabs
+// gone and their panels plain boxes, nothing left for a screen reader to call a tab. The tab the user chose stays
+// the meeting's while it is shown, through each redraw and each resize; a meeting without a summary yet opens on
+// its transcript.
+const WIDE = matchMedia("(min-width: 1400px)");
+let meetingTab = null;
+let meetingLaidOut = null;
+WIDE.addEventListener("change", () => meetingLaidOut?.());
+function meetingTabs(columns, name, words, summary, transcript, summarised) {
+  const first = meetingTab?.name === name ? meetingTab.key : summarised ? "minutes" : "transcript";
+  let chosenByUser = false;
+  const made = tabsOf("meeting-tabs", words.meeting_tabs, [["minutes", words.minutes_title, summary], ["transcript", words.transcript_title, transcript]],
+    first, (key) => { if (chosenByUser) meetingTab = { name, key }; });
+  chosenByUser = true;
+  const laidOut = () => {
+    const wide = WIDE.matches;
+    made.list.hidden = wide;
+    for (const panel of made.panels) {
+      if (wide) {
+        panel.removeAttribute("role");
+        panel.removeAttribute("aria-labelledby");
+        panel.removeAttribute("tabindex");
+        panel.hidden = false;
+      } else {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", panel.id.replace("-panel-", "-tab-"));
+        panel.tabIndex = 0;
+      }
+    }
+    if (!wide) {
+      const key = made.list.querySelector("[aria-selected=true]")?.dataset.key ?? first;
+      made.panels.forEach((panel) => { panel.hidden = !panel.id.endsWith(`-panel-${key}`); });
+    }
+  };
+  meetingLaidOut = laidOut;
+  laidOut();
+  columns.append(made.list, ...made.panels);
+}
+
 // Asked first in the platform's own dialog (D120's `ask`, PDR-0008): what the meeting holds, that the system's trash
 // restores it, « Annuler » focused, the confirm destructive; Escape answers no, the focus back on « Plus ». Yes: sent
 // as « Faire de la place » sends it, the whole folder to the system's trash; refused (being recorded or made), said.
@@ -3591,7 +3631,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  columns.append(minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version), transcriptCard(transcript, words, session, onPage, previous_transcript, speakers));
+  meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state === "present");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
