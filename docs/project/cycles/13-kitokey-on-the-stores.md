@@ -1,9 +1,9 @@
 ---
-goal: "Kitokey is on sale where it pays: on the Microsoft Store, certified, with its trial and its listing of today's screens; on macOS, signed, notarised, licensed offline and updating itself — and its e2e and its speed can be trusted to ship"
+goal: "Kitokey is on sale where it pays: on the Microsoft Store, certified, with its trial and its listing of today's screens; on the Mac App Store, sandboxed, its trial and its purchase through StoreKit, on TestFlight — and its e2e and its speed can be trusted to ship"
 status: proposed          # the decider accepts; accepted during cycle 12, it gains accepted_on and starts at cycle 12's closure (C5)
 appetite_days: 5          # the decider, 2026-11-29: less than a week
 start: 2026-12-03         # cycle 12's closure
-end: 2026-12-08           # start + appetite; ADR-0017's success criterion reads 2026-12-18
+end: 2026-12-08           # start + appetite; ADR-0022's success criterion reads 2027-01-31
 deliverables:
   - id: D102
     title: "The package for the Microsoft Store carries Kitokey's real identity, updates and licenses through the Store, and passes Microsoft's certification kit"
@@ -13,20 +13,20 @@ deliverables:
       - "Given the identity Partner Center shows once the name is reserved, when CI builds the MSIX, then its `Identity` and `PublisherDisplayName` are Partner Center's, read from `identity.json` with no placeholder left — the build fails on one —, and the package installs, upgrades and is removed in CI as D54 already proves with the test certificate; held by CI's Windows job"
       - "Given the MSIX build, when it is made, then cycle 07's self-updater is off in it — the Store updates the package —, and its trial is the app's own — PDR-0005's rule, held by D83's counter, the Store's trial set to « Unlimited » in Partner Center and the Store selling the licence (the decider, 2026-11-20: « essai (a) ») —; held by a test of the build, each switch read from the built package"
       - "Given that package, when it is built, then its size is recorded with the commit in a file of the repository, the baseline every later threshold reads; and when the Windows App Certification Kit runs on it in CI, every required test passes, its report kept with the run — half a day first proves the kit runs on CI's runner; a test it cannot run headless is named in the sheet with why, never skipped silently"
-  - id: D135
-    title: "Kitokey on macOS updates itself: Tauri's updater reads a static feed, checks each update's Ed25519 signature with the public key built in, and installs it on the user's word; never in a Store package"
+  - id: D139
+    title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
     module: shell
     state: proposed
     acceptance:
-      - "Given a feed beside the release and a newer version in it, when Kitokey on macOS starts or the user asks, then it says the version and what it brings, and installs it on the user's gesture only; an update signed by another key, or altered by one byte, is refused and said, nothing installed; held by the shell's tests against a local feed, each update signed with a key made for the test"
-      - "Given a build for the Store or for Linux, when it starts, then the updater never runs (ADR-0017, D102 2026-11-20: Windows' is the Store's; Linux's the system's); held by a test of the build, read from the built program"
-  - id: D136
-    title: "Each macOS release publishes its update: the notarised `.app.tar.gz`, its `.sig` and the feed, signed in CI with a key kept out of the repository"
+      - "Given Kitokey from the Mac App Store and no purchase, when it starts the first time, then it says, before the trial starts, its duration, what stops when it ends and the price of the unlock (App Review Guidelines 3.1.1); when the user starts the trial, the « 14-day Trial » item at Tier 0 is bought through StoreKit, and recording is allowed for 14 days from that purchase; held by the shell's tests against StoreKit's test configuration, the date stood in"
+      - "Given the trial ended and no unlock, when a recording is asked for, then it is refused with the unlock offered, and every meeting already made opens, plays and exports as before (PDR-0001); given the unlock bought or restored, then recording is allowed, with no key and nothing sent by Kitokey; held by the window's e2e with StoreKit stood in, never in a release build"
+  - id: D140
+    title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
     module: install
     state: proposed
     acceptance:
-      - "Given the updater's private key in CI's secrets (`TAURI_SIGNING_PRIVATE_KEY`), when a release is built, then `Kitokey.app.tar.gz`, `Kitokey.app.tar.gz.sig` and the feed are published beside it, the feed naming the version, the signature and the address; no private key in the tree, the secret scan says so; held by CI's macOS job and a check of the published files"
-      - "Given the previous release installed, when the new one is published, then the previous one finds it, checks it and installs it; held by an e2e on CI's macOS runner from the previous build's artefact"
+      - "Given a build D134 uploaded to App Store Connect, when App Store Connect has processed it, then CI's release job offers it on TestFlight to the internal testers, its build number with the commit in the run's summary; without App Store Connect's API key, the step is named as not run and why; held by CI's macOS job"
+      - "Given the listing, when it is made, then its screenshots are D137's views at the sizes App Store Connect asks for the Mac, in French and English, and its review notes say why the transcription models are downloaded after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i); held by a test of the listing's files"
   - id: D137
     title: "The Store's screenshots show today's Kitokey: the four views of each language made again by the e2e after cycle 12's redesign"
     module: shell
@@ -54,23 +54,22 @@ deliverables:
 > The framework's words: `.nstack/handbook/glossary.md`.
 
 Framed by ines, 2026-11-29, from lina's gap analysis (`kitokey-team/cycle13-store-gap.md`,
-2026-11-29), ADR-0017, PDR-0001, PDR-0004, cycle 11's file. On the decider's word of 2026-11-29, relayed by the
+2026-11-29), ADR-0022 and PDR-0010 (2026-11-29, the Mac App Store spike's result), PDR-0001, PDR-0004, cycle 11's file. On the decider's word of 2026-11-29, relayed by the
 coordinator: macOS and Windows are what pays; both are framed and advanced from now on. Stays `proposed`; accepted
 during cycle 12, it gains `accepted_on` and starts at cycle 12's closure (framing §3).
 
 ## Goal
 
 Cycle 12 made Kitokey simple and beautiful; nothing of it is sold yet. Windows waits on its account and its submission,
-macOS on everything ADR-0017 decided. This cycle puts both on sale, and makes the release trustworthy enough to ship
+macOS on everything ADR-0022 decided. This cycle puts both on sale, and makes the release trustworthy enough to ship
 often: the e2e's rate of false reds, the speed held by budgets.
 
 ```mermaid
 flowchart LR
-    A["Apple account<br/>(Apple's validation awaited)"]:::person --> N["D134 notarised<br/>(cycle 12)"]:::c12
-    K["Updater key, offline<br/>(the decider)"]:::person --> P["D136 update published"]:::build
-    N --> P --> U["D135 the app updates itself"]:::build
-    L["D133 licence offline<br/>(cycle 12)"]:::c12 --> B["D138 « Acheter » on macOS<br/>(Later)"]:::blocked
-    M["The merchant decided<br/>(ADR-0017 reopened)"]:::person --> B
+    A["Apple account<br/>(Apple's validation awaited)"]:::person --> N["D134 built for the Mac App Store<br/>(cycle 12)"]:::c12
+    N --> T["D140 on TestFlight, submitted"]:::build
+    Q["D139 trial and purchase<br/>through StoreKit"]:::build --> T
+    G["Paid Apps agreement<br/>(the decider)"]:::person --> T
     W["Partner Center validated<br/>(ticket open)"]:::person --> I["D102 identity, size"]:::build --> S["Submission<br/>(the decider)"]:::person
     C["D137 screenshots of today"]:::build --> S
     classDef person fill:#7c2d12,color:#fff
@@ -80,18 +79,17 @@ flowchart LR
 ```
 
 **Legend** — brown: a person's gesture, the dependency it dates · grey: cycle 12's (its amendment) · green: built in
-this cycle · blue: built once a person's decision is given, in *Later* until then. D104 and D105 stand apart: no
+this cycle. D104 and D105 stand apart: no
 dependency.
 
 ## Deliverables
 
 **Five days** (the decider, 2026-11-29): the scope is cut to fit, never the appetite (framing playbook). **D102, D137,
-D135 and D136 are P1**: the cycle's criteria. **D104 and D105 are P2**: in the cycle, built only if the time remains once
-the P1 items are merged. D138 waits on the merchant and is in *Later* until the decider settles it. *(framer, to
-confirm.)*
+D139 and D140 are P1**: the cycle's criteria. **D104 and D105 are P2**: in the cycle, built only if the time remains once
+the P1 items are merged. *(framer, to confirm.)*
 
 **The Apple account** was created by the decider on 2026-11-29 and is waiting for Apple's validation: a dated
-dependency, as Partner Center's is for D102. Once validated, it is enough for notarisation; no gesture on the
+dependency, as Partner Center's is for D102. Once validated, it is enough for the Mac App Store's upload; no gesture on the
 certificates is possible before then.
 
 ### D102
@@ -101,16 +99,13 @@ few days, a support ticket open (the coordinator, 2026-11-29): `identity.json` s
 submission itself is the decider's gesture after D102 and D137 (*What needs a person*); Microsoft's certification is a
 dependency, not a deliverable: the team cannot finish it alone.
 
-### D135, D136
+### D139, D140
 
-ADR-0017's updater. Split by module: the check in `shell`, the publication in `install`. The private key is generated
-offline by the decider and never enters the repository; « If you lose this key you will NOT be able to publish new
-updates » ([Tauri, updater](https://v2.tauri.app/plugin/updater/), updated 2026-11-25): its backup is the decider's.
-Tauri's updater artefacts on macOS are `myapp.app.tar.gz` and `myapp.app.tar.gz.sig`, made with
-`bundle.createUpdaterArtifacts: true` (same page). The app is assembled by `install/mac/build.sh`, not Tauri's bundler:
-whether the artefacts come from the bundler or from `tauri signer sign` is D136's first question *(framer, to confirm by
-the author)*. D136's second criterion needs D134's notarisation real: until Apple validates the account, it is held
-with a self-signed build, the notarised run named as not run.
+The Mac App Store, decided by the decider on 2026-11-29 on the spike's result: [ADR-0022](../../adr/0022-macos-sold-through-the-mac-app-store.md)
+and its trial, [PDR-0010](../../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md). Split by module: the trial and the purchase in `shell`, the submission in `install`. Apple sells,
+licenses and updates: no key, no updater, no merchant (2.4.5 vi and vii). The trial is time-based (3.1.1). The models'
+download after installation is the review's risk (2.4.5 iv): D140's notes say why, and App Review answers it. D140's
+upload needs the Apple account validated and the Paid Apps agreement signed: until then, the run says the step not run.
 
 ### D137
 
@@ -122,41 +117,24 @@ screen)*. The listing's text is merged (456e6fdf); the privacy policy is publish
 Deferred at cycle 11's closure, re-entered under their ids. D105's baseline runs in a window the coordinator plans, the
 machine alone.
 
-### D138, in *Later*
-
-Not a criterion of this cycle while the merchant is not settled; it re-enters under its id once it is
-*(framer, to confirm)*. Its criterion, as framed: given the trial on macOS, when the user presses « Acheter », then the
-merchant's page opens in the browser, and the key it delivers, pasted, opens Kitokey (D133); what a key covers — how
-many Macs, which major version (ADR-0017, condition 4) — is said on the window's purchase line; held by the e2e with
-the merchant's address stood in. It waits on the merchant: ADR-0017 decides FastSpring, its study reopened on 2026-11-21 (`docs/project/reviews/2026-11-21-payments-portfolio.md`)
-« the decision stands until the decider decides ». FastSpring's pre-defined list: the product's page → *Fulfillments* →
-*Edit* → *+ Add Fulfillment* → *Generate a License* → *Choose a Generator…* → *Pre-Defined List*; what it does once the
-list runs out is still not documented ([FastSpring](https://developer.fastspring.com/docs/license-key-fulfillments.md),
-updated 2026-01-21, read 2026-11-29). The macOS listing — the site's purchase page — is the `site` module's: a
-deliverable of its own once the merchant is known *(framer, to confirm)*.
-
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
 | D102 | The decider | Once Partner Center validates the account (« Manual reviews typically take 2–5 business days », [Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29): *Apps and games* → *New product* → *MSIX or PWA app* → the name → *Check availability* → *Reserve product name* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name), read 2026-11-29); the app → *Product management* → *Product identity*: send the coordinator the three `Package/…` values ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details)); *Pricing and availability*: 69 € (PDR-0009), *Free trial* → *Unlimited* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability)) |
 | D102, D137 | The decider | The submission: the product's *Product release* → *Start submission*; the listing in French and English, the privacy policy's address; then *Submit for certification* on the *Application overview* page ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission), read 2026-11-29). Paste `install/windows/certification.md`'s notes in *Notes for certification* |
-| D135, D136 | The decider | On their own machine, offline: `npm run tauri signer generate -- -w ~/.tauri/kitokey.key` ([Tauri](https://v2.tauri.app/plugin/updater/)); keep the private key and its password backed up off the repository; put the private key in CI's secret `TAURI_SIGNING_PRIVATE_KEY` (and its password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`); hand the public key to the author |
-| D138 | The decider | Settle the merchant (ADR-0017's study, reopened 2026-11-21): keep FastSpring — then its account, its contract and its written quote, ADR-0017's condition —, or say which; then sign the first batch of keys offline with D133's tool and paste it in the merchant's pre-defined list |
-| D134 (cycle 12), D136 | The decider | The Apple account is created (2026-11-29), Apple's validation awaited; once validated, the Developer ID certificate and the API key: cycle 12's amendment, *What needs a person* |
+| D134 (cycle 12), D139, D140 | The decider | The Apple account is created (2026-11-29), Apple's validation awaited; once validated, in App Store Connect: the Paid Apps agreement (*Agreements, Tax, and Banking*), the app's record with its bundle identifier, D139's two in-app purchases (« 14-day Trial » at Tier 0, the unlock at PDR-0009's price), and the API key for CI — the literal paths read on Apple's pages before they are sent |
 
 ## Out of scope
 
-- The Mac App Store: a second build, sandboxed, without key or updater (ADR-0017); a spike on the system's sound in the
-  sandbox first.
-- A server of Kitokey's: none, as ADR-0017 holds.
+- A direct sale on macOS beside the Mac App Store: a second build and a second licence, only if App Review refuses the
+  models' download.
+- A server of Kitokey's: none, as ADR-0017 held and ADR-0022 keeps.
 
 ## Later
 
-- D138, « Acheter » on macOS: once the decider settles the merchant (above).
 - Linux, Ubuntu 24.04 and Debian 13: an apt source with updates (a Launchpad PPA, or an apt repository signed by us). Free:
   it does not pay. See the open question.
-- A key's revocation list shipped in an update (ADR-0017, accepted debt).
 
 ## Open questions
 
@@ -164,14 +142,12 @@ deliverable of its own once the merchant is known *(framer, to confirm)*.
 dependencies (*Deliverables*).
 
 **Not blocking:**
-1. The merchant for macOS: until it is settled, D138 stays in *Later* and the cycle ships macOS updating and licensed,
-   not yet sold.
+1. Whether App Review accepts the models downloaded after installation (2.4.5 iv): known at D140's first review.
 2. The order of the P1 items within five days, should Apple's or Partner Center's validation come late *(framer, to
    confirm)*.
 3. Ubuntu/Debian: in this cycle (a PPA is a person's account on Launchpad and a packaging job), or later? Not verified
    today: Launchpad's menu paths.
-4. D136's artefacts from Tauri's bundler or from `tauri signer sign` beside `build.sh`: the author reads it.
-5. What a key covers — how many Macs —: the decider's, said on the purchase line (ADR-0017, condition 4).
+4. `kitokey-capture`'s `cpal` loopback in the sandbox: the spike proved Apple's process tap, not `cpal`'s use of it — D134's author checks it first.
 
 ## Closure
 
