@@ -7330,12 +7330,14 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                     controls = browser.execute_script(KEY_CONTROLS, KEY_ACTING)
                     # A group counts once Tab reached one of it and an arrow, from its member reached, goes to another.
                     led = {group: mark for mark, _, _, group, leads in controls if group and leads and mark in reached}
-                    unmoved = []
+                    unmoved, alone = [], []
                     for group in led:
                         kind, _, name = group.partition(" ")
                         # A radio alone in its group — Settings' « Auto » with no other engine to write (D122) — has no
                         # other to move to: Tab reached it, which is 2.1.1's; BY skips it the same way.
-                        if kind == "radio" and browser.execute_script("return document.querySelectorAll(`input[type=radio][name='${CSS.escape(arguments[0])}']`).length", name) < 2:
+                        members = browser.execute_script("return document.querySelectorAll(`input[type=radio][name='${CSS.escape(arguments[0])}']`).length", name) if kind == "radio" else 0
+                        if kind == "radio" and members < 2:
+                            alone.append((group, members))
                             continue
                         lead = browser.execute_script(KEY_LEAD, kind, name.removeprefix("in "))
                         if lead is None:
@@ -7361,7 +7363,9 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                     hidden = [("Tab", name, part) for _, name, _, part in forth if part is not True] + [("Shift+Tab", name, part) for _, name, _, part in back if part is not True]
                     said = f"{short}, {theme}: {what}"
                     # Which roving groups were credited, said in a green run too: the verifier reads them there.
-                    print(f"    {said}: {len(forth)} Tab stops; groups reached by Tab and an arrow: {sorted(moving)}")
+                    print(f"    {said}: {len(forth)} Tab stops; groups reached by Tab and an arrow: {sorted(set(moving) - {g for g, _ in alone})};"
+                          f" radios alone, reached by Tab: {sorted(alone)}")
+                    check(f"{said}, a radio group left without an arrow holds one radio alone (D122)", all(n == 1 for _, n in alone), alone)
                     check(f"{said}, each Tab stop shows its focus (WCAG 2.4.7, D106)", shown and forth and unseen == [], (len(forth), unseen))
                     check(f"{said}, no stop entirely hidden, by Tab or Shift+Tab (WCAG 2.4.11, D106)", shown and forth and hidden == [], hidden)
                     check(f"{said}, every control reached by the keyboard, a roving group by its arrows (WCAG 2.1.1, D106)",
