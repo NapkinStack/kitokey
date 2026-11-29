@@ -196,16 +196,6 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
   <section class="mid" id={privacyId} aria-labelledby={`${privacyId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{sv.kicker}</p><h2 id={`${privacyId}-h`}>{sv.h}</h2><p>{sv.lead}</p></div>
-      <div class="io rise">
-        <div class="box here">
-          <div class="box-h"><span class="tile priv" set:html={ico("lock")} /><div><h3>{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
-          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("check")} /></div>)}</div>
-        </div>
-        <div class="box">
-          <div class="box-h"><span class="tile" set:html={ico("cloud")} /><div><h3>{sv.leaves[0]}</h3><p>{sv.leaves[1]}</p></div></div>
-          <div class="items">{sv.chosen.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r"><span class="sw2" role="img" aria-label={sv.leaves[2]}></span></span></div>)}</div>
-        </div>
-      </div>
       {/* B7.1b, direction D (the decider, 2026-11-29): the proofs as a short list, then the app's own page (a meeting's
           header and minutes) bleeding off the right edge, tilted, in the site's theme; whole and centred from 1600 px.
           On a phone, the proofs 2 × 2, then the crop of its minutes. The list then the frame rise; the frame keeps its
@@ -214,6 +204,16 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <ul class="pl">{sv.proof.map(([icon, title], i) => <li><span class={i === 0 ? "pl-i priv" : "pl-i"} set:html={ico(icon)} /><h3>{title}</h3></li>)}</ul>
         <div class="pshot-s">
           <figure class="pshot-f">{["light", "dark"].map((theme) => <picture class={`on-${theme}`}><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-${theme}-minutes.webp`} width="766" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-${theme}-preview.webp`} alt={sv.shot} width="2880" height="1800" loading="lazy" decoding="async" /></picture>)}</figure>
+        </div>
+      </div>
+      <div class="io rise">
+        <div class="box here">
+          <div class="box-h"><span class="tile priv" set:html={ico("lock")} /><div><h3>{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
+          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("check")} /></div>)}</div>
+        </div>
+        <div class="box">
+          <div class="box-h"><span class="tile" set:html={ico("cloud")} /><div><h3>{sv.leaves[0]}</h3><p>{sv.leaves[1]}</p></div></div>
+          <div class="items">{sv.chosen.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r"><span class="sw2" role="img" aria-label={sv.leaves[2]}></span></span></div>)}</div>
         </div>
       </div>
     </div>
