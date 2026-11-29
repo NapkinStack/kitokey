@@ -978,16 +978,44 @@ def axe_violations(browser) -> list:
     # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
     # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
     # (a recording's beat) are not, nor a paused one.
+    # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
+    moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
+              " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
     result = browser.execute_script(
-        "return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
+        "let t0 = 0;"
+        " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
         ".map((a) => a.finished.catch(() => null)))"
-        ".then(() => axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']}))"
-        f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')}}}))",
+        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
+        f" t0, t1: Math.round(document.timeline.currentTime), moving: {moving},"
+        " related: r.violations.concat(r.incomplete).flatMap((v) => v.nodes.slice(0, 3).map((n) => [v.id, n.target.join(' '),"
+        " [...n.any, ...n.all, ...n.none].flatMap((c) => (c.relatedNodes || []).slice(0, 2).map((x) => x.target.join(' ')))]))}))",
         AXE_TAGS)
     # What axe judged, and what it left to a person (« incomplete »: a contrast over an image or a
     # gradient, say): a clean page with nothing judged would pass for nothing.
     print(f"    axe: {result['passes']} rule(s) passed; left to a person: {result['incomplete']}")
+    if result["violations"]:
+        axe_diagnosis(browser, result)
     return result["violations"] if result["passes"] else [("axe judged no rule", None, 0, [])]
+
+
+def axe_diagnosis(browser, result: dict) -> None:
+    """A finding of axe, said with what the page was doing (#1357): a check that fails now and then under load
+    names its cause in its own log. Nothing here changes the check's verdict."""
+    print(f"    axe diagnosis: ran {result['t0']}–{result['t1']} ms; animations then: {result['moving']}")
+    print(f"    axe diagnosis: related nodes: {result['related']}")
+    # Each failing node's colour, and its ancestors' opacity, transform and first backgrounds, as the engine has them now.
+    chain = ("return arguments[0].map((sel) => { const n = document.querySelector(sel); if (!n) return [sel, null]; let o = 1, moved = [], bgs = [];"
+             " for (let e = n; e; e = e.parentElement) { const s = getComputedStyle(e); o *= Number(s.opacity);"
+             " if (s.transform !== 'none') moved.push((e.id || e.tagName) + ' ' + s.transform);"
+             " if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && bgs.length < 2) bgs.push((e.id || e.tagName) + ' ' + s.backgroundColor); }"
+             " return [sel, getComputedStyle(n).color, Number(o.toFixed(3)), moved, bgs] })")
+    print(f"    axe diagnosis: nodes now: {browser.execute_script(chain, [t for v in result['violations'] for t in v[3]])}")
+    time.sleep(1)
+    again = browser.execute_script(
+        "return axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}}).then((r) => r.violations.map((v) => [v.id, v.nodes.length]))",
+        AXE_TAGS)
+    print(f"    axe diagnosis: axe again 1 s later: {again}")
 
 # The sidebar's primary actions shown, by their ids: one at a time (D69).
 PRIMARIES = "return [...document.querySelectorAll('#sidebar .primary')].filter(b => b.offsetParent).map(b => b.id)"
