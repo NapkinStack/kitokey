@@ -255,3 +255,62 @@ test("at 390 × 844 the header's « Tell me » shows once the hero's form has le
     }
   });
 });
+
+// The final audit of B7 (kitokey-team site-audit/b7-final-2026-11-29), its three blocking points and n1, through the
+// coordinator on 2026-11-29.
+test("B1: the price's heading stands 48 px above its cards, 32 px on a phone, as every other section's", async () => {
+  await look(async (browser, origin) => {
+    for (const [width, height, gap] of [[1440, 900, 48], [390, 844, 32]]) {
+      for (const lang of ["fr", "en"]) {
+        const page = await browser.newPage({ viewport: { width, height } });
+        await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+        const got = await page.evaluate((id) => {
+          const s = document.getElementById(id);
+          return Math.round(s.querySelector(".price").getBoundingClientRect().top - s.querySelector(".sh").getBoundingClientRect().bottom);
+        }, ID[lang].price);
+        assert.equal(got, gap, `/${lang}/ at ${width} px`);
+        await page.close();
+      }
+    }
+  });
+});
+
+test("B2: at 390 and 360 px, no line of the hero's proofs starts with « · »: no separator drawn on a phone", async () => {
+  await look(async (browser, origin) => {
+    for (const width of [390, 360]) {
+      for (const lang of ["fr", "en"]) {
+        const page = await browser.newPage({ viewport: { width, height: 844 } });
+        await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+        const got = await page.evaluate(() => [...document.querySelectorAll(".proofs span")].map((s) => {
+          const before = getComputedStyle(s, "::before");
+          return [s.textContent, before.content !== "none" && before.display !== "none" ? before.content : null];
+        }));
+        assert.ok(got.length >= 3 && got.every(([, sep]) => sep === null), `/${lang}/ at ${width} px: ${JSON.stringify(got)}`);
+        await page.close();
+      }
+    }
+  });
+});
+
+test("B3: at 390 px, the systems' marks head the paid card, above its price, at the card's inner left edge", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      const got = await page.evaluate(() => {
+        const card = document.querySelector(".pcard.main"), style = getComputedStyle(card);
+        const logos = card.querySelector(".oslogos").getBoundingClientRect(), amount = card.querySelector(".amount b").getBoundingClientRect();
+        const inner = card.getBoundingClientRect().left + card.clientLeft + parseFloat(style.paddingLeft);
+        return { above: logos.bottom <= amount.top, left: Math.round(logos.left - inner) };
+      });
+      assert.ok(got.above && Math.abs(got.left) <= 2, `/${lang}/: ${JSON.stringify(got)}`);
+      await page.close();
+    }
+  });
+});
+
+for (const [lang, name] of [["fr", "Tarifs"], ["en", "Pricing"]]) {
+  test(`/${lang}/: n1, the price's kicker says its menu entry, « ${name} »`, async () => {
+    assert.match(section(await html(lang), ID[lang].price), new RegExp(`<p class="kicker">${name}</p>`));
+  });
+}
