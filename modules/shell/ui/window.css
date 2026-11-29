@@ -601,11 +601,16 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .small-context { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
 #small .context-text { resize: none; }
 
-/* A meeting said confidential (D60's board): the settings' card, a lock before its words. */
+/* A meeting said confidential (D121 4b, mock-up v5): a toggle pill at the end of the header's bar, its lock before its
+   word, violet when on (PDR-0008). */
 .lock { color: var(--soft); }
-.confidential { flex-wrap: nowrap; gap: 10px; cursor: pointer; }
-.confidential.on .lock { color: var(--ok); }
-.confidential input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.privpill { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--sp-8); padding: 0 var(--sp-3); border: 1px solid var(--color-divider);
+  border-radius: var(--r-pill); background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer; }
+.privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
+.privpill .lock { color: inherit; }
+.privpill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* « Détails de la réunion » (D121 4b): a native disclosure, its summary a quiet line, folded at each meeting opened. */
+.meeting-details > summary { cursor: pointer; font-weight: 600; color: var(--soft); padding: var(--sp-2) 0; }
 .chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-weight: 600; }
 .chip.locked .lock { color: inherit; }
 
