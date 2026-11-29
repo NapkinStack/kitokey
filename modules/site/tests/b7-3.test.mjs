@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium as executablePath, dist, serve } from "./helpers.mjs";
 import { chromium } from "playwright-core";
+import { say as word } from "../src/lib/words.mjs";
 
 const html = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 const text = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/[  ]/g, " ").trim();
@@ -205,6 +206,42 @@ test("the Windows mark beside the price drawn whole: no radius, clip, border or 
         assert.deepEqual(got.box, [30, 30], `/${lang}/, ${theme}`);
         await page.close();
       }
+    }
+  });
+});
+
+// « Beyond the ten », 3: no menu on a phone, but a compact « Notify me » in the sticky header once the hero's form has left
+// the screen (Linear's and Raycast's phones), beside the language and the theme; a link to the price's form.
+for (const lang of ["fr", "en"]) {
+  const go = word("notify", lang).at(-1);
+  test(`/${lang}/: the header's compact « ${go} », the hero's own words, a link to the price's form, on the landing alone`, async () => {
+    const top = (await html(lang)).match(/<header class="top"[\s\S]*?<\/header>/)?.[0] ?? "";
+    assert.match(top, new RegExp(`<a class="top-notify" href="#notify">${go}</a>`));
+    const privacy = await readFile(join(dist, lang, "privacy", "index.html"), "utf8");
+    assert.doesNotMatch(privacy, /top-notify/);
+  });
+}
+
+test("at 390 × 844 the header's « Tell me » shows once the hero's form has left the screen, the page still 390 wide", async () => {
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      const seen = () => page.evaluate(() => {
+        const a = document.querySelector(".top .top-notify"), r = a.getBoundingClientRect(), h = document.querySelector(".top").getBoundingClientRect();
+        return { shown: a.getClientRects().length > 0, inHeader: r.top >= h.top && r.bottom <= h.bottom && r.right <= innerWidth, scroll: document.documentElement.scrollWidth };
+      });
+      assert.equal((await seen()).shown, false, `/${lang}/: shown over the hero's form`);
+      await page.evaluate(() => scrollTo(0, document.querySelector(".hero-notify").getBoundingClientRect().bottom + scrollY + 200));
+      await page.waitForFunction(() => document.querySelector(".top .top-notify").getClientRects().length > 0, null, { timeout: 3000 }).catch(() => {});
+      assert.deepEqual(await seen(), { shown: true, inHeader: true, scroll: 390 }, `/${lang}/`);
+      await page.close();
+
+      const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await wide.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      await wide.evaluate(() => scrollTo(0, 3000));
+      assert.equal(await wide.evaluate(() => document.querySelector(".top .top-notify").getClientRects().length), 0, `/${lang}/: shown at 1440`);
+      await wide.close();
     }
   });
 });
