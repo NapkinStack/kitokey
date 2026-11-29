@@ -68,6 +68,17 @@ for (const lang of ["fr", "en"]) {
     assert.match(form, /<input[^>]*type="email"[^>]*aria-label="[^"]+"/, "the field's name");
   });
 
+  // nora's o8 on #1360: each e-mail field described by its own form's sentence on the address's use (WCAG 1.3.1).
+  test(`/${lang}/: each release form's e-mail field is described by its own form's sentence`, async () => {
+    const forms = [...(await html(lang)).matchAll(/<form[^>]*action="\/notify"[\s\S]*?<\/form>/g)].map(([f]) => f);
+    assert.equal(forms.length, 2, "the hero's form and the price card's");
+    for (const form of forms) {
+      const said = form.match(/<p class="notify-said" id="([^"]+)">/)?.[1];
+      assert.ok(said, "the form's sentence has an id");
+      assert.match(form, new RegExp(`<input[^>]*type="email"[^>]*aria-describedby="${said}"`), `the field names #${said}`);
+    }
+  });
+
   test(`/${lang}/: a line of checkable proof under the hero, words only`, async () => {
     const page = await html(lang);
     const proof = between(page, '<p class="proofs"', "</p>");
