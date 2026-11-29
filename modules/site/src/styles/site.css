@@ -118,7 +118,10 @@ html[data-site="dark"] .code { border-color: var(--border-control); }
   .code-h .copy[data-state] .copy-l { width: auto; height: auto; overflow: visible; clip-path: none; top: calc(100% + 4px); right: 0; padding: 4px 8px; border-radius: var(--r-sm); background: var(--text-primary); color: var(--bg-surface); font-size: 12px; z-index: 2; }
   .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; flex: none; margin-bottom: 0; }
 }
-@media (max-width: 400px) { .os-tab { padding: .3rem .35rem; gap: .3rem; font-size: .875rem; } }
+/* At 360 px the French third tab wrapped (the coordinator's run at d30dbd1), and again in a wider system font, as
+   GitHub's runner and many screens set system-ui (CI run 46250475858): tighter still, its text 13 px, about 20 px spare
+   in DejaVu Sans at 360 px. */
+@media (max-width: 400px) { .os-tab { padding: .3rem .25rem; gap: .25rem; font-size: .8125rem; } }
 
 @keyframes glide { from { transform: translateY(22px); } }
 
