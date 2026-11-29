@@ -17,7 +17,7 @@
 /* v7's two columns (l. 526, the rule that applies there). */
 .end .price { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 /* B6: each card's blocks spread over its height, so that the shorter one has no empty band at its foot (the decider). */
-.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 24px 28px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 20px 24px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
 .end .pcard.main { outline: 0; border: 2px solid transparent; box-shadow: var(--e3);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--bg-surface)), var(--bg-surface) 38%) padding-box,
               linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--track-others) 75%, var(--accent)) 55%, color-mix(in srgb, var(--accent) 30%, var(--border-subtle))) border-box; }
@@ -31,12 +31,14 @@
 html[data-site="dark"] .end .on-dark { display: block; }
 .end .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-small); background: var(--bg-sunken); color: var(--text-secondary); }
 .end .chip-warning { background: var(--warning-bg); color: var(--warning); font-weight: 600; }
-.end .pblock { display: grid; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+.end .pblock { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
 .end .amount { display: flex; align-items: baseline; gap: 10px; }
 /* B6: the systems' marks at the right of the price, on its line. */
 .end .amount .oslogos { margin-left: auto; align-self: center; }
 .end .amount b { font-family: var(--display); font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.03em; white-space: nowrap; }
 .end .amount span { color: var(--text-secondary); font-size: 18px; font-weight: 600; }
+/* « once, no subscription » on one line, in a wider system font too (B6's DejaVu Sans test at 1280 × 720). */
+.end .amount > span:not(.oslogos) { white-space: nowrap; }
 .end .pnote { color: var(--text-secondary); font-size: 15px; }
 .end .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-md); background: var(--bg-tint); overflow: hidden; }
 .end .linux .strip { background: var(--bg-sunken); }
