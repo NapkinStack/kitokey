@@ -231,7 +231,8 @@ test("the hover's tilt is behind a fine pointer; under reduced motion, no transi
     await page.locator(".pshot-f").scrollIntoViewIfNeeded();
     const got = await page.evaluate(() => {
       const rules = [];
-      const walk = (list, parent) => { for (const r of list) { if (r.cssRules) walk(r.cssRules, r); else if (r.selectorText?.includes(".pshot-s:hover")) rules.push(parent?.conditionText ?? ""); } };
+      // A style rule has cssRules too (CSS nesting): read its selector before going down into it.
+      const walk = (list, parent) => { for (const r of list) { if (r.selectorText?.includes(".pshot-s:hover")) rules.push(parent?.conditionText ?? ""); if (r.cssRules) walk(r.cssRules, r.conditionText === undefined ? parent : r); } };
       for (const sheet of document.styleSheets) { try { walk(sheet.cssRules, null); } catch { /* another origin's sheet */ } }
       return {
         rules, duration: getComputedStyle(document.querySelector(".pshot-f")).transitionDuration,
