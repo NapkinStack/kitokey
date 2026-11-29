@@ -12822,6 +12822,10 @@ def meeting_tabs(now: dt.datetime) -> None:
     (playable / "session.json").write_text(json.dumps(record))
     for kept in ("transcript.jsonl", "minutes.md"):
         (playable / kept).write_text((folder / kept).read_text())
+    # A meeting with a transcript and no summary yet: it opens on its transcript.
+    unsummarised = meetings / "2026-10-21_10-00"
+    session(unsummarised, now - dt.timedelta(days=3), 30, {"local.wav": 1000})
+    (unsummarised / "transcript.jsonl").write_text((folder / "transcript.jsonl").read_text())
     TABS = ("const l = document.querySelector('#meeting [role=tablist]'); if (!l) return null;"
             " const tabs = [...l.querySelectorAll('[role=tab]')];"
             " return {shown: l.getClientRects().length > 0, named: l.getAttribute('aria-label'), said: tabs.map((t) => t.textContent.trim()),"
@@ -12902,6 +12906,14 @@ def meeting_tabs(now: dt.datetime) -> None:
         check("1100 px, a meeting that plays: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
               ready and opened and landed == 4, (ready, browser.execute_script(TABS), landed))
         browser.execute_script("document.querySelector('audio.track')?.pause()")
+        # No summary yet, at 1100 px: « Transcription » chosen, its panel shown.
+        browser.execute_script(f"location.hash = '#/meeting/{unsummarised.name}'")
+        drawn = wait_for(browser, lambda b: b.execute_script("const m = document.getElementById('meeting'); return !m.hidden && m.dataset.name")
+                         == unsummarised.name and b.execute_script(TABS), 10)
+        tabs = browser.execute_script(TABS)
+        panel = browser.execute_script("const p = document.getElementById('meeting-tabs-panel-transcript'); return !!p && !p.hidden && p.getClientRects().length > 0")
+        check("1100 px, a meeting without a summary: it opens on « Transcription », aria-selected, its panel shown",
+              drawn and bool(tabs) and tabs["chosen"] == ["transcript"] and panel and shown(browser, "#meeting .transcript"), (tabs, panel))
 
 
 def sidebar_folded(now: dt.datetime) -> None:
