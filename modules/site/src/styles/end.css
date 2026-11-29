@@ -20,7 +20,7 @@
 /* v7's two columns (l. 526, the rule that applies there). */
 .end .price { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 /* B6: each card's blocks spread over its height, so that the shorter one has no empty band at its foot (the decider). */
-.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 20px 24px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.end .pcard { background: var(--bg-surface); border-radius: var(--r-xl); padding: 20px 24px; box-shadow: var(--e2); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
 .end .pcard.main { outline: 0; border: 2px solid transparent; box-shadow: var(--e3);
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--bg-surface)), var(--bg-surface) 38%) padding-box,
               linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--track-others) 75%, var(--accent)) 55%, color-mix(in srgb, var(--accent) 30%, var(--border-subtle))) border-box; }
@@ -55,7 +55,9 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .strip .mark-ubuntu { background: #E95420; border-radius: 50%; box-shadow: 0 0 0 3px #E95420; }
 html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-radius: 50%; width: 18px; height: 18px; padding: 3px; object-fit: contain; }
 /* B6: Linux's distributions one under the other, each its way beside its name, the card's height filled. */
-.end .linux .strip { grid-template-columns: 1fr; }
+/* The distributions take the card's spare height, so its blocks keep their gap whatever the font (GitHub's runner sets
+   system-ui wider: 33 px between them, CI run 46254532862); the gaps 6 px, 16 px saved on the price's screen at 1280 × 720. */
+.end .linux .strip { grid-template-columns: 1fr; flex: 1; }
 .end .linux .strip span { display: flex; align-items: baseline; gap: 10px; padding: 12px; }
 .end .linux .strip span + span { border-left: 0; border-top: 1px solid var(--border-subtle); }
 .end .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
