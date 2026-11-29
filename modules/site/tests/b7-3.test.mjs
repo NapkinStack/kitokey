@@ -258,9 +258,9 @@ test("at 390 × 844 the header's « Tell me » shows once the hero's form has le
 
 // The final audit of B7 (kitokey-team site-audit/b7-final-2026-11-29), its three blocking points and n1, through the
 // coordinator on 2026-11-29.
-test("B1: the price's heading stands 48 px above its cards, 32 px on a phone, as every other section's", async () => {
+test("B1: the price's heading stands 48 px above its cards, 32 px on a phone or a screen under 760 px tall (its one screen, B6)", async () => {
   await look(async (browser, origin) => {
-    for (const [width, height, gap] of [[1440, 900, 48], [390, 844, 32]]) {
+    for (const [width, height, gap] of [[1440, 900, 48], [1440, 800, 48], [1280, 720, 32], [390, 844, 32]]) {
       for (const lang of ["fr", "en"]) {
         const page = await browser.newPage({ viewport: { width, height } });
         await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
