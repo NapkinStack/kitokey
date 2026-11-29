@@ -135,9 +135,19 @@ test("« Copy » copies the shown commands without « $ », says « Copied »; r
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
       const page = await context.newPage();
+      // The page's clock faked and paused (#1378): its 2 s timer runs only as the test moves time, whatever the
+      // machine's load. Waits are polled from here, never by the page's own timers or frames, which the clock holds.
+      await page.clock.install();
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10000));
+      const until = async (holds) => {
+        for (let tries = 0; tries < 100; tries++) {
+          if (await page.evaluate(holds)) return;
+          await new Promise((done) => setTimeout(done, 50));
+        }
+      };
       await page.click(".get .copy");
-      await page.waitForFunction(() => document.getElementById("copy-status").textContent !== "");
+      await until(() => document.getElementById("copy-status").textContent !== "");
       const said = await page.evaluate(() => [document.querySelector(".get .copy .copy-l").textContent, document.getElementById("copy-status").textContent]);
       assert.deepEqual(said, [SAY[lang].copied, SAY[lang].copied], `/${lang}/`);
       const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -150,8 +160,10 @@ test("« Copy » copies the shown commands without « $ », says « Copied »; r
         const b = document.querySelector(".get .copy");
         return [b.querySelector(".copy-l").textContent, b.querySelector("use").getAttribute("href"), "state" in b.dataset];
       };
-      // The bound 6 s, not 3: the timer is 2 s, and a loaded machine (load ~12) ran out of 3 s once (#1378).
-      await page.waitForFunction((copy) => { const b = document.querySelector(".get .copy"); return b.querySelector(".copy-l").textContent === copy && !("state" in b.dataset); }, SAY[lang].copy, { timeout: 6000 }).catch(() => {});
+      // 1.9 s after the copy, « Copied » still; at 2.1 s, back: neither sooner nor later than 2 s (marc's m1, nora's v10).
+      await page.clock.runFor(1900);
+      assert.deepEqual(await page.evaluate(back), [SAY[lang].copied, "#i-check", true], `/${lang}/: still « Copied » at 1.9 s`);
+      await page.clock.runFor(200);
       assert.deepEqual(await page.evaluate(back), [SAY[lang].copy, "#i-copy", false], `/${lang}/: back to « Copy » after 2 s`);
       await context.close();
 
