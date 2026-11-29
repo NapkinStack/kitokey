@@ -303,7 +303,7 @@ with its tone class. 24 px high.
     "OptionCard": ("Choices", 230, """An option card is one choice among a few: a native radio in its label, its icon on a tile, its title and
 a sentence. Chosen, it is edged in the accent on the tint. The radios give the group and the arrow keys.
 """, """<div style="padding:16px;background:var(--color-canvas)">
-  <div class="option-cards" role="radiogroup" aria-label="Où il tourne">
+  <div class="option-cards" role="radiogroup" aria-label="Moteur de rédaction">
     <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Privé et gratuit. Un peu plus lent.</span></span></label>
     <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Plus rapide. Seul le texte part, jamais le son.</span></span></label>
   </div>

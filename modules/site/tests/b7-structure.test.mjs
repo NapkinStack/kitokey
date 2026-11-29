@@ -16,8 +16,9 @@ const NAV = {
   en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Use cases"], ["price", "Pricing"], ["faq", "FAQ"]],
 };
 const ORDER = {
-  fr: ["parcours", "fonctions", "confidentialite", "pour-qui", "prix", "besoins", "installer", "faq"],
-  en: ["how", "features", "privacy", "who", "price", "needs", "install", "faq"],
+  // B7.3 (#1362): the needs a line in the price's section, no section of their own.
+  fr: ["parcours", "fonctions", "confidentialite", "pour-qui", "prix", "installer", "faq"],
+  en: ["how", "features", "privacy", "who", "price", "install", "faq"],
 };
 
 async function look(fn) {

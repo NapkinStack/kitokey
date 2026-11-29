@@ -36,6 +36,8 @@ html[data-site="dark"] .halo::after { mix-blend-mode: screen; opacity: .04; }
 .top .theme-toggle { width: 44px; height: 44px; border-radius: var(--r-sm); border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-secondary); display: inline-grid; place-items: center; cursor: pointer; }
 .top .theme-toggle:hover { background: var(--bg-hover); }
 .top .theme-toggle[hidden] { display: none; }
+.top .top-notify { display: none; align-items: center; height: 36px; padding: 0 12px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.top .top-notify:hover { background: var(--accent-hover); color: var(--on-accent); }
 .top .theme-toggle .ico { width: 20px; height: 20px; }
 
 /* ---- The hero ---- */
@@ -140,6 +142,12 @@ html.js-reveal .rise.in > * { opacity: 1; transform: none; }
   .scene { max-width: 640px; }
   .top .nav { display: none; }
   .top .lang { margin-left: auto; }
+  /* B7.3: the compact « Tell me » beside the language and the theme, once past the hero's form; the language then its
+     globe alone, its name still said (the page stays 390 wide). */
+  .top .wrap { gap: var(--sp-3); }
+  .top.past-hero .top-notify { display: inline-flex; }
+  .top.past-hero .lang span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .top.past-hero .lang { justify-content: center; }
 }
 @media (max-width: 640px) {
   .hero { padding: 24px 0 64px; }
@@ -175,6 +183,8 @@ html[data-site="dark"] .cta-note .mark.on-dark { display: inline; }
 .hero .wrap.proofs-w { display: block; margin-top: 48px; }
 .proofs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; margin: 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
 .proofs span + span::before { content: "·"; margin: 0 12px; color: var(--text-tertiary); }
+/* The final audit's B2: on a phone the band wraps; no « · » there, which would start a line, the items spaced instead. */
+@media (max-width: 640px) { .proofs { gap: 6px 16px; } .proofs span + span::before { content: none; } }
 /* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, its sentence under. */
 .hero-notify { flex: 1 1 100%; display: grid; gap: 6px; }
 .hero-notify .notify-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

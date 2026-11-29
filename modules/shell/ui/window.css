@@ -788,3 +788,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .palette-option[aria-selected="true"] { background: var(--color-tint); outline: var(--ring-width) solid var(--color-accent); outline-offset: calc(var(--ring-width) * -1); }
 .palette-none { padding: var(--sp-4); }
 .palette-none:empty { display: none; }
+
+/* « Versions » (D121 4a): each version a row — its title and its line, its buttons at its end —, as GNOME's boxed list. */
+.versions-dialog h3 { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-small); color: var(--color-text-soft); }
+.versions-dialog .version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-divider); }
+.versions-dialog .version .title { margin: 0; font-weight: 600; }
+.versions-dialog .version .provenance { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+.versions-dialog .version .actions { display: flex; gap: var(--sp-2); }
