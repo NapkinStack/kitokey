@@ -29,7 +29,6 @@ function firstPicture(step, words) {
   svg.setAttribute("viewBox", "0 0 320 128");
   svg.setAttribute("aria-hidden", "true");
   svg.dataset.step = step;
-  const tint = (v) => `fill:color-mix(in srgb, var(${v}) 16%, transparent)`;
   const doc = `<rect class="doc" x="236" y="24" width="72" height="84" rx="12"/>
     <line class="ln" x1="252" y1="46" x2="292" y2="46"/><line class="ln" x1="252" y1="60" x2="284" y2="60"/><line class="ln" x1="252" y1="74" x2="292" y2="74"/>
     <line x1="252" y1="90" x2="266" y2="90" stroke="var(--color-voice-you)" stroke-width="4" stroke-linecap="round"/><line x1="274" y1="90" x2="288" y2="90" stroke="var(--color-voice-others)" stroke-width="4" stroke-linecap="round"/>
@@ -45,8 +44,8 @@ function firstPicture(step, words) {
   }
   if (step === 2) {
     const bars = (y, v, hs) => hs.map((h, i) => `<rect class="bar" style="animation-delay:${((i * 0.13) % 0.9).toFixed(2)}s" x="${66 + i * 12}" y="${y - h / 2}" width="5" height="${h}" rx="2.5" fill="var(${v})"/>`).join("");
-    svg.innerHTML = `<circle cx="34" cy="42" r="18" class="tint" style="${tint("--color-voice-you")}"/>${bars(42, "--color-voice-you", [10, 18, 26, 14, 22, 30, 16, 24, 12, 20, 28, 14])}
-      <circle cx="34" cy="88" r="18" class="tint" style="${tint("--color-voice-others")}"/>${bars(88, "--color-voice-others", [16, 24, 12, 28, 18, 10, 22, 30, 14, 20, 12, 24])}
+    svg.innerHTML = `<circle cx="34" cy="42" r="18" class="tint" fill="var(--color-voice-you)" fill-opacity=".16"/>${bars(42, "--color-voice-you", [10, 18, 26, 14, 22, 30, 16, 24, 12, 20, 28, 14])}
+      <circle cx="34" cy="88" r="18" class="tint" fill="var(--color-voice-others)" fill-opacity=".16"/>${bars(88, "--color-voice-others", [16, 24, 12, 28, 18, 10, 22, 30, 14, 20, 12, 24])}
       <circle cx="268" cy="64" r="28" fill="none" stroke="var(--color-sunken)" stroke-width="5"/><circle class="ring" cx="268" cy="64" r="28"/>
       <path d="M268 53v20M260 66l8 8 8-8" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     glyphs.push(["mic", 24, 32, 20, "--color-voice-you", 1.75], ["volume-2", 24, 78, 20, "--color-voice-others", 1.75]);
