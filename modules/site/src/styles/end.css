@@ -3,9 +3,6 @@
 .end { padding: 104px 0; }
 .end-band { background: color-mix(in srgb, var(--bg-surface) 62%, transparent); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
 .end .sh { max-width: 720px; margin-bottom: 48px; }
-/* The price in one screen of 1440 × 900 (B5), and of 1280 × 720 (B6, 9c at 443a83c: 16 px over): its heading closer to
-   its cards, the cards' padding and gaps tighter. */
-.end .sh:has(+ .price) { margin-bottom: 14px; }
 /* The kicker, v7's (l. 177): above its title's lead (.sh p), never taking its size or colour. */
 .end .sh .kicker { font-size: 14px; margin: 0 0 var(--sp-3); font-weight: 700; color: var(--accent); letter-spacing: .01em; }
 .end h2 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 3.1vw, 42px); line-height: 1.1; letter-spacing: -.02em; margin: 0; }
@@ -38,8 +35,10 @@ html[data-site="dark"] .end .on-dark { display: block; }
 .end .amount { display: flex; align-items: baseline; gap: 10px; }
 /* B6: the systems' marks at the right of the price, on its line. */
 .end .amount .oslogos { margin-left: auto; align-self: center; }
-.end .amount b { font-family: var(--display); font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.03em; }
+.end .amount b { font-family: var(--display); font-weight: 700; font-size: 52px; line-height: 1; letter-spacing: -.03em; white-space: nowrap; }
 .end .amount span { color: var(--text-secondary); font-size: 18px; font-weight: 600; }
+/* « once, no subscription » on one line, in a wider system font too (B6's DejaVu Sans test at 1280 × 720). */
+.end .amount > span:not(.oslogos) { white-space: nowrap; }
 .end .pnote { color: var(--text-secondary); font-size: 15px; }
 .end .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-md); background: var(--bg-tint); overflow: hidden; }
 .end .linux .strip { background: var(--bg-sunken); }
@@ -83,26 +82,23 @@ html[data-site="dark"] .end .strip .mark-debian { background: #FFFFFF; border-ra
 .end .install-l { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 var(--sp-5); border-radius: var(--r-md); background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-bottom-color: var(--border-control); font-weight: 600; text-decoration: none; }
 .end .install-l:hover { background: var(--bg-hover); }
 /* B6: what both include, once, under the two cards: one centred line of checks, no subscription the last. */
-.end .common { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 20px; margin-top: 12px; }
-.end .common-h { font-size: 14px; font-weight: 700; color: var(--text-primary); }
-.end .common .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; }
-.end .common .checks li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.end .common .checks .ico { margin-top: 0; }
-.end .nosub b { color: var(--text-primary); }
-
-/* What a computer needs, folded. */
-/* The needs' and the install's foot: the next section's own top padding alone above it (9c at 443a83c: 104 + 104 px
-   before the questions); .end.x, so that the phone's .end padding does not take it back. */
-.end.end-need, .end.end-get { padding-bottom: 0; }
-.end details.need { background: var(--bg-surface); border-radius: var(--r-lg); outline: 1px solid var(--border-subtle); box-shadow: var(--e1); }
+/* What a computer needs, folded: a line under the price's cards (B7.3, the audit, point 7), centred under both, its
+   body the cards' width once open. */
+/* The install's foot: the questions' own top padding alone above them (9c at 443a83c: 104 + 104 px); .end.x, so that
+   the phone's .end padding does not take it back. */
+.end.end-get { padding-bottom: 0; }
+.end details.req { margin-top: 14px; }
+.end details.req summary { justify-content: center; gap: 8px; padding: 6px 0; font-size: 15px; color: var(--text-secondary); }
+.end details.req summary .ico { width: 18px; height: 18px; }
+.end details.req .more { color: var(--accent); font-weight: 600; }
+.end details.req summary:hover .more { text-decoration: underline; }
+.end details.req .chev { margin-left: 0; color: var(--accent); }
+.end details.req .need-body { margin-top: 10px; padding: 20px; background: var(--bg-surface); border-radius: var(--r-lg); outline: 1px solid var(--border-subtle); box-shadow: var(--e1); }
 .end details.need summary, .end .faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; }
 .end details.need summary::-webkit-details-marker, .end .faq summary::-webkit-details-marker { display: none; }
-.end details.need summary { padding: 22px 26px; }
-.end details.need summary b { font-family: var(--display); font-size: 20px; letter-spacing: -.01em; }
-.end details.need summary span.s { display: block; color: var(--text-secondary); font-size: 15px; }
 .end .chev { margin-left: auto; color: var(--text-tertiary); transition: transform var(--d-base) var(--ease-out); }
 .end details[open] > summary .chev { transform: rotate(180deg); }
-.end .need-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 26px 26px; }
+.end .need-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .end .need-body > div { background: var(--bg-canvas); border-radius: var(--r-md); padding: 20px; }
 .end .need-body h3 { font-size: 17px; margin-bottom: 4px; }
 .end .need-body p { color: var(--text-secondary); font-size: 15px; margin-bottom: 10px; }
@@ -137,13 +133,21 @@ html[data-site="dark"] .end .illus .doc { stroke: var(--border-control); filter:
 .end.final .cta { justify-content: center; margin-top: var(--sp-8); }
 
 @media (max-width: 1040px) { .end .price, .end .faq-grid { grid-template-columns: 1fr; } .end .faq-grid { gap: 24px; } }
+/* The price in one screen (B5, B6) on a short screen: its heading at the phone's 32 px, the system's other gap, rather
+   than 48 (the final audit's B1 at 578ae5c: 1280 × 720 8 px over; the coordinator's choice, 2026-11-29). */
+@media (max-height: 760px) { .end .sh:has(+ .price) { margin-bottom: 32px; } }
 @media (max-width: 640px) {
   .end { padding: 72px 0; }
   .end .sh { margin-bottom: 32px; }
   .end .pcard { padding: 24px 20px; }
   .end .amount b { font-size: 44px; }
+  /* « 69 € » whole on a phone (the audit, beyond the ten, 3): the systems' marks take the next line when the words need it. */
+  .end .amount { flex-wrap: wrap; row-gap: 8px; }
+  /* The final audit's B3: on a phone the systems' marks head the card, at its left, above the price. */
+  .end .amount .oslogos { order: -1; flex-basis: 100%; margin-left: 0; }
   .end .strip span { padding: 10px; } .end .strip b { font-size: 15px; }
-  .end .need-body { grid-template-columns: 1fr; padding: 0 16px 16px; }
-  .end details.need summary { padding: 18px 16px; }
+  .end .need-body { grid-template-columns: 1fr; }
+  .end details.req .need-body { padding: 16px; }
+  .end details.req summary { justify-content: flex-start; align-items: flex-start; text-align: left; }
   .end .faq .a { padding-right: 0; }
 }

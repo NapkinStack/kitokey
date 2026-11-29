@@ -27,7 +27,7 @@ const wTitles = wk.tabs.map(([title]) => title);
 const [h1a, h1b, lead] = t("hero");
 const [buyLine, storeSoon, linuxFree, macSoon] = t("buy");
 const [sceneAlt, callTitle, you, when, confidential, mTitle, mMeta, mProv, mHigh, mText, mActs, acts] = t("scene");
-const [gEyebrow, gH, gLead, copy, osLabel, copied, failed] = t("install");
+const [gEyebrow, gH, gLead, copy, osLabel, copied, failed, copyName] = t("install");
 const pr = t("price");
 const [faqKicker, faqH, faq] = t("faq");
 const [finalH, finalP] = t("final");
@@ -43,7 +43,7 @@ const marks = { fedora: ["/img/brands/fedora-icon-2021.svg", 18, 18], ubuntu: ["
 const mark = (os) => marks[os] && `<img class="mark-${os}" src="${marks[os][0]}" alt="" width="${marks[os][1]}" height="${marks[os][2]}" />`;
 const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ </span>${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`).join("\n");
 ---
-<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")}>
+<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={mailGo}>
   <script slot="head" src="/site.js" defer is:inline></script>
   <script slot="head" src="/hero.js" defer is:inline></script>
   <script slot="head" src="/walk.js" defer is:inline></script>
@@ -266,16 +266,10 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           <div class="row-b"><a class="install-l" href={`#${installId}`}><Fragment set:html={ico("download")} />{pr.linux[6]}</a></div>
         </article>
       </div>
-      {/* B6: what both include, said once under the two cards; no subscription its last line. */}
-      <div class="common"><p class="common-h">{pr.common[0]}</p><ul class="checks">{pr.common[1].map((item) => <li><Fragment set:html={ico("check")} />{item}</li>)}<li class="nosub"><Fragment set:html={ico("check")} /><span><b>{pr.nosub[0]}</b>{pr.nosub[1]}</span></li></ul></div>
-    </div>
-  </section>
-
-  <section class="end end-need" id={needId} aria-labelledby={`${needId}-h`}>
-    <div class="wrap">
-      <h2 id={`${needId}-h`} class="sr-only">{t("need")[0]}</h2>
-      <details class="need">
-        <summary><span class="tile" set:html={ico("chip")} /><span><b>{t("need")[0]}</b><span class="s">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
+      {/* B7.3 (the audit, point 7): the requirements a line under the cards, folded, as Raycast, Apple and 1Password put
+          « System requirements » by the buy button; its anchor kept (#besoins, #needs). */}
+      <details class="need req" id={needId}>
+        <summary><Fragment set:html={ico("chip")} /><span class="req-s">{t("need")[0]} <span class="more">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
         <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}</div>
       </details>
     </div>
@@ -285,28 +279,29 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     <div class="wrap get">
       <div class="sh"><p class="kicker">{gEyebrow}</p><h2 id="get-h">{gH}</h2><p class="sub">{gLead}</p></div>
       {/* B6: the install a card of the site, its systems' tabs (WAI-ARIA APG, an arrow moving the choice) and « Copy » in
-          its header, the commands under them, Fedora's note under the card. Without the script, every system's commands
-          show, each panel labelled by its tab. */}
+          its header, the commands under them. B7.3 (the audit, point 8, and the decider): Fedora's note alone, in its panel's
+          foot, as GitHub's and Stripe's code blocks; « Copy » a pictogram and its word. Without the script, every system's
+          commands show, each panel labelled by its tab. */}
       <div class="code" data-copied={copied} data-failed={failed}>
         <div class="code-h">
           <div class="os-tabs" role="tablist" aria-label={osLabel}>
             {channels.map(([os, name], i) => <button type="button" class="os-tab" data-os={os} role="tab" id={`os-tab-${os}`} aria-controls={`os-panel-${os}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? "0" : "-1"}>{marks[os] && <Fragment set:html={mark(os)} />}<span>{name}</span></button>)}
           </div>
-          <button class="copy" type="button" aria-describedby="copy-status" hidden>{copy}</button>
+          <button class="copy" type="button" aria-label={copyName} aria-describedby="copy-status" hidden><Fragment set:html={ico("copy")} /><span class="copy-l">{copy}</span></button>
         </div>
         {channels.map(([os, , commands]) => <div class="os-panel" id={`os-panel-${os}`} role="tabpanel" aria-labelledby={`os-tab-${os}`} data-os={os}>
           <pre class="os-code" data-os={os}><code set:html={prompt(commands)} /></pre>
+          {notes[os] && <p class="os-foot" set:html={notes[os]} />}
         </div>)}
         <p class="sr-only" id="copy-status" aria-live="polite"></p>
       </div>
-      {channels.map(([os]) => notes[os] && <p class="os-note" data-os={os} set:html={notes[os]} />)}
     </div>
   </section>
 
   <section class="end" id={faqId} aria-labelledby={`${faqId}-h`}>
     <div class="wrap faq-grid">
       <div class="sh"><p class="kicker">{faqKicker}</p><h2 id={`${faqId}-h`}>{faqH}</h2></div>
-      <div class="faq">{faq.map(([q, answer], i) => <details open={i === 0}><summary><span>{q}</span><Fragment set:html={ico("chev", "ico chev")} /></summary><div class="a">{answer.map((p) => <p>{p}</p>)}</div></details>)}</div>
+      <div class="faq">{faq.map(([q, answer], i) => <details open={i === 0}><summary><span>{q}</span><Fragment set:html={ico("chev", "ico chev")} /></summary><div class="a">{answer.map((p) => <p set:html={p} />)}</div></details>)}</div>
     </div>
   </section>
 
