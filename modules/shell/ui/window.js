@@ -795,6 +795,8 @@ function confidentialCard(session, confidential, words) {
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";
+    // Pressed at once, as a switch moves under the finger; put back if the save is refused.
+    card.setAttribute("aria-pressed", String(on));
     waiting(card, true);
     try {
       const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on });
@@ -805,6 +807,7 @@ function confidentialCard(session, confidential, words) {
       // Said confidential: an open send panel closed; its sends are asked again from now on (D119).
       if (shown.on) document.getElementById("send-panel")?.remove();
     } catch {
+      card.setAttribute("aria-pressed", String(!on));
       said.textContent = words.confidential_not_saved;
       said.hidden = false;
     }
@@ -1706,6 +1709,8 @@ function paintContext() {
   else if (card.dataset.unread) said.textContent = card.dataset.unread;
   else if (said.textContent !== words.context_not_saved) said.textContent = "";
   said.hidden = said.textContent === "";
+  // Not read back: said where the eye is (D67), « Détails » opened to show it.
+  if (card.dataset.unread) { const details = card.closest("details"); if (details) details.open = true; }
   document.getElementById("context-changed").hidden = closed !== null || card.dataset.changed !== "true" || card.dataset.redo !== "true";
 }
 
@@ -3668,16 +3673,21 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   folderOpen.id = "open-folder";
   folderOpen.addEventListener("click", () => window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) })
     .catch((why) => { document.getElementById("trash-said").textContent = why; }));
-  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken], [left, spokenSaid, secretDescribed, gone, folderOpen]);
+  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken], [spokenSaid, gone, folderOpen]);
   // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
   // each time a meeting is opened; open, kept so through each redraw of the same meeting.
   const details = element("details", "meeting-details");
   details.id = "meeting-details";
   details.open = same && detailsOpen === nameOf(session);
-  details.append(element("summary", "", words.meeting_details), settings);
+  const summary = element("summary", "", words.meeting_details);
+  summary.id = "meeting-details-summary";
+  details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill after the bar of actions, at its end (mock-up v5), its sentence beside the header's others.
-  top.append(secret, secretSaid);
+  // The pill at the right, on a line of its own under the name and its bar (mock-up v5 draws it at the bar's end; beside
+  // the name, the bar keeps its line at 1100 px, D89): what had left and what was not saved said before it.
+  const privacy = element("div", "meeting-private");
+  privacy.append(left, secretSaid, secret, secretDescribed);
+  shared.before(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings.
   const making = element("section", "card making");
