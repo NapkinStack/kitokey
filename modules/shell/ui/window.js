@@ -1223,8 +1223,9 @@ let toastFor = null;
 // Where the toast says it: never over the focus (WCAG 2.2 SC 2.4.11), nor over a control for its five seconds
 // (#1329's audit). At the window's foot when it is free; else at its top (`.high`); else, in a dense page, the
 // first band free of controls going up from the foot — over words only; else at the top if the focus is at the foot.
+// A tab panel is focusable by WAI-ARIA APG's pattern (D123) but holds the controls: it is none itself.
 function placeToast() {
-  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
+  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]):not([role=tabpanel])')]
     .filter((c) => !toast.contains(c) && c.getClientRects().length);
   const over = (c, t) => {
     const r = c.getBoundingClientRect();
@@ -4073,6 +4074,13 @@ function spoken(name) {
   return file ? `Whisper ${file[1].replace(/[-_]/g, " ")}` : name;
 }
 
+// The tab `#/settings/<tab>` asks for, the first otherwise (D123).
+const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
+function settingsTab() {
+  const asked = location.hash.match(/^#\/settings\/([a-z]+)$/)?.[1];
+  return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
+}
+
 function showSettings(shown, minutes, words) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
@@ -4100,7 +4108,8 @@ function showSettings(shown, minutes, words) {
   failed.textContent = notSaved ?? "";
   failed.hidden = notSaved === null;
   parts.push(failed);
-  // What is left of the trial, on a trial licence alone (D83): said first, nothing to change.
+  // What is left of the trial, on a trial licence alone (D83): said first, nothing to change — a state above the tabs,
+  // whichever is open (D123); « Général »'s place for the licence waits for controls to buy one (ux-ia §2).
   if (shown.trial !== null) {
     const trial = element("section", "card group state");
     trial.id = "trial-left";
@@ -4123,7 +4132,6 @@ function showSettings(shown, minutes, words) {
     one.querySelector("input").addEventListener("change", () => save({ after: value }));
     made.append(one);
   }
-  parts.push(after);
 
   // Where a summary can be sent (D110, PDR-0007), a part of « Après un enregistrement » — Settings keep
   // their three groups (D95): each destination by its name, its kind, and its address as its host and
@@ -4646,7 +4654,7 @@ function showSettings(shown, minutes, words) {
   step.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
   models.append(step, minutesRow(minutes, words, locked), element("p", "says", words.models_note));
-  parts.push(models);
+
 
   const more = element("section", "card group");
   more.append(element("h2", "", words.general_title));
@@ -4914,9 +4922,9 @@ function showSettings(shown, minutes, words) {
   checkButton.addEventListener("click", () => checkSound(words, checkButton));
   check.append(checkSaid, checkButton);
   // Outside Windows' package, no startup task: nothing offered (D84).
-  more.append(speaks, looks, remind, single, check, offer, ...(shown.autostart_offered ? [start] : []), keys, redo);
-  // What becomes of a recording: where it goes and how long its sound stays, after what is made.
-  after.append(where, exporting, keep, sending);
+  // The single-key shortcuts (D128) are the whole window's, as its language and its look: « Général ».
+  more.append(speaks, looks, single, ...(shown.autostart_offered ? [start] : []));
+
 
   // Last, for whoever looks into a failure: the developer mode (D29), folded at the bottom of
   // « Général » (D95) — a disclosure (ARIA APG), as the redo panel's « Avancé ».
@@ -4979,19 +4987,76 @@ function showSettings(shown, minutes, words) {
     logs.append(logsSaid, openLogs);
     advanced.append(level, logs);
   }
-  // Its last line, for support: the version, as `--version` says it (#1089).
+  // « Refaire la configuration », for whoever wants the first run's questions again: under « Avancé » (D123).
+  advanced.prepend(redo);
+  // « À propos », last of « Général » (D123): the version, as `--version` says it (#1089), for support; the licence
+  // and its source (PDR-0001); the components' licences (#1331); the privacy policy; how the updates come here.
+  // Each link a closed address the shell opens (`about_open`): the page never hands it one.
+  const about = element("section", "about");
+  about.id = "about";
   const version = element("p", "says", `${words.version_said} ${shown.version}`);
   version.id = "app-version";
-  more.append(toggle, advanced, version);
-  parts.push(more);
+  about.append(element("h3", "", words.about_title), version, element("p", "says", words.about_licence));
+  const links = element("div", "about-links");
+  // A link not opened: why, said under them, as the calendar's link says it.
+  const linkSaid = element("p", "says", "");
+  linkSaid.setAttribute("role", "status");
+  for (const [at, which] of ["source", "licences", "privacy"].entries()) {
+    const link = element("button", "button secondary", words.about_links[at]);
+    link.type = "button";
+    link.id = `about-${which}`;
+    link.addEventListener("click", async () => {
+      linkSaid.textContent = "";
+      try {
+        await window.__TAURI__.core.invoke("about_open", { which });
+      } catch (why) {
+        linkSaid.textContent = why;
+      }
+    });
+    links.append(link);
+  }
+  about.append(links, linkSaid);
+  if (shown.updates) about.append(element("p", "says", words.about_updates[shown.updates === "store" ? 0 : 1]));
+  more.append(toggle, advanced, about);
+  // D123: five tabs (#1334's), each setting of today in its own (ux-ia §2). A tab its address, `#/settings/<tab>`,
+  // followed by `replaceState`: no step in the history, and opening Settings rewrites nothing that is asked.
+  const card = (title, ...rows) => {
+    const made = element("section", "card group");
+    made.append(element("h2", "", title), ...rows);
+    return made;
+  };
+  const [recordingName, listeningName, sharingName, storageName, generalName] = words.settings_tabs;
+  const tabs = tabsOf(
+    "settings",
+    words.settings,
+    [
+      ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
+      ["listening", listeningName, [after, models]],
+      ["sharing", sharingName, card(sharingName, sending, exporting)],
+      ["storage", storageName, card(words.storage_title, where, keep)],
+      ["general", generalName, more],
+    ],
+    settingsTab(),
+    (key) => {
+      // The first tab, opened as `#/settings`, keeps that address: only another tab writes its own.
+      const asked = key === SETTINGS_TABS[0] && location.hash === "#/settings" ? "#/settings" : `#/settings/${key}`;
+      if (location.hash === asked || !location.hash.startsWith("#/settings")) return;
+      // The page drawn is the same: its address follows, so that the next drawing gives the focus back there (D101).
+      if (drawnAddress === location.hash) drawnAddress = asked;
+      history.replaceState(null, "", asked);
+    },
+  );
+  parts.push(tabs.list, ...tabs.panels);
   page.replaceChildren(...parts);
   if (focusLanguage) {
     focusLanguage = false;
+    tabs.choose("general");
     document.getElementById("app-language")?.focus();
   }
   // From the assistant's « Choisir mon service »: the minutes' choice, in view and focused.
   if (focusMinutes) {
     focusMinutes = false;
+    tabs.choose("listening");
     document.getElementById("minutes-online")?.click();
     const minutesPick = document.getElementById("minutes-service");
     minutesPick?.scrollIntoView({ block: "center" });
@@ -6211,7 +6276,7 @@ async function showWelcome(again, words) {
       primary = button("welcome-go", "primary", words.welcome_choose, async () => {
         if (!(await save())) return;
         focusMinutes = true;
-        done("#/settings");
+        done("#/settings/listening");
       });
     } else if (engine === "speechanalyzer" && status?.offered && !status.installed) {
       // Apple's model, fetched by macOS on this click, as Settings fetch it (D42).
@@ -6349,8 +6414,11 @@ function placeOf() {
   const control = focused ?? changed;
   if (!control) return place;
   place.id = control.id;
-  // Its boxes with an id, nearest first: where a control the change removed was.
-  for (let up = control.parentElement; up && up.id !== "meeting" && up.id !== "settings"; up = up.parentElement) if (up.id) place.near.push(up.id);
+  // Its boxes with an id, nearest first: where a control the change removed was. A tab's panel is a page of its own
+  // (D123): its first control is no neighbour, the control before it is (« Garder … jours » gone, its list).
+  for (let up = control.parentElement; up && up.id !== "meeting" && up.id !== "settings" && up.getAttribute("role") !== "tabpanel"; up = up.parentElement) {
+    if (up.id) place.near.push(up.id);
+  }
   // The controls with an id before it in the page, nearest first: where the focus goes when it is gone and no
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
@@ -6436,7 +6504,7 @@ async function draw(mine, again) {
   // What the last save could not do is said until the next save, or until Settings is left (#655):
   // dropped as soon as another page is asked, before anything is awaited — a drawing the next one
   // overtakes stops at its first answer, and would leave it to be said again.
-  if (location.hash !== "#/settings") notSaved = null;
+  if (!/^#\/settings(\/[a-z]+)?$/.test(location.hash)) notSaved = null;
   // A refused language is said until its meeting's own page is left (#841): dropped by the same rule, before anything
   // is awaited, or a drawing overtaken there would leave it said on the page come back to (#1306).
   const pageAsked = location.hash.match(/^#\/meeting\/(.+)$/);
@@ -6461,7 +6529,7 @@ async function draw(mine, again) {
     player.stop();
     player = null;
   }
-  const settings = location.hash === "#/settings";
+  const settings = /^#\/settings(\/[a-z]+)?$/.test(location.hash);
   // The first run's assistant, alone in the window: no header, no other page (D58).
   const welcoming = /^#\/welcome(\/again)?$/.test(location.hash);
   const gallery = document.getElementById("gallery");
@@ -6829,7 +6897,16 @@ window.addEventListener("focus", () => {
   inMenu = false;
   if (!choosing && !menu) refresh();
 });
-window.addEventListener("hashchange", () => {
+window.addEventListener("hashchange", (event) => {
+  // « Réglages » asked while Settings are drawn at one of their tabs: the same page — its tab's address kept,
+  // nothing drawn, what is typed stays (D123), as when Settings were one address. Only from that tab itself: from
+  // another address asked meanwhile (a meeting still opening), Settings are drawn anew, and that meeting's late
+  // answer is for an address left (AP).
+  if (location.hash === "#/settings" && drawnAddress?.startsWith("#/settings/") && new URL(event.oldURL).hash === drawnAddress
+    && !document.getElementById("settings").hidden) {
+    history.replaceState(null, "", drawnAddress);
+    return;
+  }
   // Another address: the page still shown, or its agreement, acts on its own meeting: no press and
   // no focus there until what was asked is drawn — never one sent for a meeting left.
   leavePage();
