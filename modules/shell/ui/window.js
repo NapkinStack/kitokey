@@ -2560,7 +2560,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
       box.addEventListener("change", () => (google.disabled = ics.disabled = ticked().length === 0));
       const words_ = element("label", "dates-what");
       const when = element("span", "dates-when", full.format(new Date(`${date}T00:00:00Z`)));
-      words_.append(box, when, element("span", "", action.who ? `${action.what} — ${action.who}` : action.what));
+      words_.append(box, when, element("span", "", action.who ? `${action.what} (${action.who})` : action.what));
       const passage = passageAt(transcript, action.second);
       item.append(words_);
       if (passage) item.append(element("blockquote", "dates-passage", passage));
