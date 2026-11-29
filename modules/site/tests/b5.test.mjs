@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium as executablePath, dist, serve } from "./helpers.mjs";
+import { chromium as executablePath, dist, serve, widened, WIDE } from "./helpers.mjs";
 import { chromium } from "playwright-core";
 import { channels } from "../src/lib/landing.mjs";
 
@@ -170,13 +170,14 @@ test("the install's « Copy »: on the commands' first line on a wide screen, ab
   });
 });
 
-test("at 390 and 360 px, the install's three systems' tabs stand on one line", async () => {
+test("at 390 and 360 px, the install's three systems' tabs stand on one line, in the system's font and in a wider one", async () => {
   await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) for (const width of [390, 360]) {
+    for (const lang of ["fr", "en"]) for (const width of [390, 360]) for (const wide of [false, true]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
+      if (wide) await widened(page);
       const tops = await page.evaluate(() => [...document.querySelectorAll(".os-tab")].map((t) => Math.round(t.getBoundingClientRect().top)));
-      assert.equal(new Set(tops).size, 1, `/${lang}/ at ${width} px: ${tops}`);
+      assert.equal(new Set(tops).size, 1, `/${lang}/ at ${width} px${wide ? `, in ${WIDE}` : ""}: ${tops}`);
       await page.close();
     }
   });
