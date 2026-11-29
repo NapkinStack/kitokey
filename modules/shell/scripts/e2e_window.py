@@ -302,14 +302,15 @@ TEST_CAUSES = [
     ("provider.down", "Le service rencontre un problème. Réessayez plus tard. Si le modèle tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u00a0: choisissez-en un plus petit."),
     ("provider.unreachable", "Impossible de joindre le service. Vérifiez votre connexion, ou qu’il est bien lancé s’il tourne sur cet ordinateur, puis réessayez."),
 ]
-# Settings in at most three groups (D95): each group's heading, in order — the trial's line is no group; and the group the
-# transcription model's state is said in — no card of its own any more (#782).
-SETTINGS_GROUPS = """return [[...document.querySelectorAll('#settings > section:has(> h2)')].map(s => s.querySelector('h2')?.textContent ?? ''),
-  document.getElementById('model-state')?.closest('#settings > section')?.querySelector('h2')?.textContent ?? null,
-  document.getElementById('developer')?.closest('#settings > section')?.querySelector('h2')?.textContent ?? null,
+# Settings' groups (D95), in D123's five tabs: the tabs' names, in order; the tab the transcription model's state is
+# said in and the one that folds the developer mode, its switch folded; the tab of each line named arguments[0] —
+# said once (#782).
+SETTINGS_GROUPS = """const tab = (e) => { const p = e?.closest('#settings [role=tabpanel]'); return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.textContent.trim() ?? null : null; };
+return [[...document.querySelectorAll('#settings [role=tablist] [role=tab]')].map(t => t.textContent.trim()),
+  tab(document.getElementById('model-state')),
+  tab(document.getElementById('developer')),
   document.getElementById('developer')?.getClientRects().length ?? null,
-  [...document.querySelectorAll('#settings .name')].filter(n => n.textContent === arguments[0])
-    .map(n => [n.closest('#settings > section')?.querySelector('h2')?.textContent ?? null, n.closest('.card') === n.closest('#settings > section')])]"""
+  [...document.querySelectorAll('#settings .name')].filter(n => n.textContent === arguments[0]).map(n => tab(n))]"""
 # Whatever of Settings goes past its card or the window: each element's box measured, and a box
 # whose text spills past it — not the page's scroll alone, which saw nothing at 420 px (#782).
 SETTINGS_OVERFLOW = """const out = [], width = document.documentElement.clientWidth;
@@ -492,9 +493,19 @@ def said_in_place(browser, words: str) -> list:
         " && e.textContent.trim() === arguments[0] && e.getClientRects().length).map((e) => e.id || e.className)", words)
 
 
-# A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked.
-REVEAL = ("const p = document.getElementById(arguments[0])?.closest('#settings [role=tabpanel]');"
-          " if (p && p.hidden) document.getElementById(p.getAttribute('aria-labelledby'))?.click();")
+# A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
+# id, or by a CSS selector (arguments[1] true): the first match, or every match (arguments[2] true) when all lie in
+# one hidden panel — a list asked across tabs chooses none; Settings itself shown, never opened by a lookup. One element
+# asked inside a folded disclosure (« Avancé », D123's « Refaire la configuration »): its disclosure unfolded too.
+REVEAL = ("let found = [];"
+          " try { found = arguments[1] ? [...document.querySelectorAll(arguments[0])] : [document.getElementById(arguments[0])]; } catch (e) {}"
+          " found = found.filter(Boolean); if (!arguments[2]) found = found.slice(0, 1);"
+          " const panels = new Set(found.map((e) => e.closest('#settings [role=tabpanel]')));"
+          " const p = panels.size === 1 ? [...panels][0] : null;"
+          " const shown = document.getElementById('settings')?.getClientRects().length;"
+          " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
+          " const fold = !arguments[2] && shown && found[0]?.closest('#settings [hidden]:not([role=tabpanel])');"
+          " if (fold && fold.id) document.querySelector(`#settings [aria-expanded=false][aria-controls=\"${fold.id}\"]`)?.click();")
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -888,15 +899,25 @@ class Window:
             raise SystemExit("tauri-driver did not answer")
         # Settings in tabs (D123): a setting asked by its id is found in its tab, chosen first, as a person would.
         finding = getattr(self.browser, "find_element", None)
+        findings = getattr(self.browser, "find_elements", None)
+
+        def reveal(by, value, every):
+            if by in (By.ID, By.CSS_SELECTOR) and value:
+                self.browser.execute_script(REVEAL, value, by == By.CSS_SELECTOR, every)
 
         def find_in_its_tab(by=By.ID, value=None):
-            if by == By.ID and value:
-                self.browser.execute_script(REVEAL, value)
+            reveal(by, value, False)
             return finding(by, value)
+
+        def find_all_in_their_tab(by=By.ID, value=None):
+            reveal(by, value, True)
+            return findings(by, value)
 
         # A stand-in browser (tests/e2e_ports.rs) has no finding of its own: left as it is.
         if finding is not None:
             self.browser.find_element = find_in_its_tab
+        if findings is not None:
+            self.browser.find_elements = find_all_in_their_tab
         # Whichever window opened: the small one at rest, or the full one's sections named.
         wait_for(self.browser, lambda b: b.find_elements(By.ID, "small-record") or b.execute_script("return (document.getElementById('settings-link').getAttribute('aria-label') || '') !== ''"))
         return self.browser
@@ -3416,9 +3437,10 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
-            check("Settings in three groups, in order; the model's state said once, a line of « Modèles », no card of its own (#782);"
-                  " « Avancé » folded in « Général » (D95)",
-                  grouped == [["Après un enregistrement", "Modèles", "Général"], "Modèles", "Général", 0, [["Modèles", True]]], grouped)
+            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
+            check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
+                  " « Avancé » folded in « Général » (D95, D123)",
+                  grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
             # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
             # unfolds it, Tab reaches its switch; each stop's focus seen.
             browser.execute_script("document.querySelector('#settings input, #settings select, #settings button').focus()")
@@ -3436,12 +3458,16 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                     break
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             opened = browser.find_element(By.ID, "general-advanced").get_attribute("aria-expanded")
-            ActionChains(browser).send_keys(Keys.TAB).perform()
-            stops.append(browser.execute_script(stop))
+            # Unfolded, « Avancé » holds « Refaire la configuration » first, then the switch (D123).
+            for _ in range(2):
+                ActionChains(browser).send_keys(Keys.TAB).perform()
+                stops.append(browser.execute_script(stop))
             print(f"        Settings' stops: {[name for name, _ in stops]}")
-            check("by the keyboard alone: Tab reaches « Avancé », Enter unfolds it, Tab reaches its switch; the focus seen at each stop (D95)",
-                  stops[-2][0] == "general-advanced" and opened == "true" and stops[-1][0] == "developer" and all(seen_ for _, seen_ in stops),
-                  (opened, [s_ for s_ in stops if not s_[1]] or stops[-3:]))
+            check("by the keyboard alone: Tab reaches « Avancé », Enter unfolds it, Tab reaches « Refaire la configuration » then its switch;"
+                  " the focus seen at each stop (D95, D123)",
+                  stops[-3][0] == "general-advanced" and opened == "true" and [n_ for n_, _ in stops[-2:]] == ["welcome-again", "developer"]
+                  and all(seen_ for _, seen_ in stops),
+                  (opened, [s_ for s_ in stops if not s_[1]] or stops[-4:]))
             press(browser, "general-advanced")
             away(browser, lambda: (redo(browser), wait_for(browser, lambda b: "Transcription prête" in notified.read_text(), 15)))
             before = by_settings(browser, "Transcription prête")
@@ -3457,8 +3483,9 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
-            check("in English too: three groups, in order (D95)",
-                  grouped == [["After a recording", "Models", "General"], "Models", "General", 0, [["Models", True]]], grouped)
+            en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
+            check("in English too: its five tabs, in order (D95, D123)",
+                  grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
             check("the tray's menu speaks it at once, with no restart", wait_for(browser, lambda b: tray_labels() == english, 5), tray_labels())
             mark = len(notified.read_text())
             after = by_settings(browser, "Transcript ready")
@@ -7264,6 +7291,12 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         to = browser.execute_script(KEY_ARROWED)
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
+                        # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
+                        # the groups after it are tried on the surface swept (D123).
+                        if group.startswith("tab "):
+                            ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
+                            if not wait_for(browser, drawn, 5):
+                                unmoved.append((group, "← chose no tab back"))
                     moving = {group for group in led if group not in {g for g, _ in unmoved}}
                     # A radio out of Tab's order keeps its tabIndex at 0: the browser leaves it out, the arrows
                     # reach it (HTML's radio group), so a radio is credited by its group whatever its tabIndex.
