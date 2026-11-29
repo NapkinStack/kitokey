@@ -97,7 +97,8 @@ test("the walk shows « Confidentielle » once at most at each step; the banner 
           const shown = (el) => { for (let n = el; n && n.id !== "wstage"; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) < 0.05) return false; } return el.getClientRects().length > 0; };
           const nodes = [];
           const walker = document.createTreeWalker(document.getElementById("wstage"), NodeFilter.SHOW_TEXT);
-          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.toLowerCase().includes(word.toLowerCase()) && shown(n.parentElement)) nodes.push(n.parentElement.className);
+          // What is seen: the panel's sentence for a screen reader (.sr-only) is not.
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.toLowerCase().includes(word.toLowerCase()) && shown(n.parentElement) && !n.parentElement.closest(".sr-only")) nodes.push(n.parentElement.className);
           const sw = document.querySelector("#wstage .w-page .privpill .sw"), ban = document.querySelector("#wstage .w-ban2");
           return { nodes, sw: sw && shown(sw), ban: ban && getComputedStyle(ban).opacity };
         }, word);
@@ -154,7 +155,8 @@ test("each step of the walk lasts 2 s plus its text read at 4 words a second; st
           const duration = ms(getComputedStyle(document.getElementById("walk")).getPropertyValue("--step-ms").trim());
           const send = stage.querySelector(".w-send"), toast = stage.querySelector(".w-toast");
           return { said, duration, send: words(send), toast: words(toast), close: ms(getComputedStyle(send).getPropertyValue("--send-ms").trim() || "0ms"),
-            press: ms(getComputedStyle(stage.querySelector(".wbtn.go")).animationDelay) };
+            // #walk-N freezes every animation at its end (-60s, walk.css): the delay is read with the walk unfrozen.
+            press: (() => { const walk = document.getElementById("walk"); walk.classList.remove("frozen"); const d = ms(getComputedStyle(stage.querySelector(".wbtn.go")).animationDelay); walk.classList.add("frozen"); return d; })() };
         }, [step, MESSAGES[step]]);
         const bound = 2000 + got.said * 1000 / 4;
         if (!(got.duration >= bound)) found.push([lang, step, "duration", got.duration, "<", Math.ceil(bound)]);
