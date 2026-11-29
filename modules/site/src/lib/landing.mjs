@@ -117,7 +117,7 @@ const raw = {
   // holds it in « keeps »; « Bientôt » on what main does not hold yet. French first.
   sovereign: {
     fr: {
-      kicker: "Confidentialité", h: "Vous restez souverain.", lead: "Pas de serveur Kitokey, pas de compte. Ce qui reste sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
+      kicker: "Confidentialité", h: "Privé dès la conception.", stay: "Vous restez souverain.", lead: "Pas de serveur Kitokey, pas de compte. Ce qui reste sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
       here: ["Toujours sur votre ordinateur", "Dans le dossier de votre choix.", "Sur votre ordinateur"],
       stays: [["mic", "L’audio de l’appel", "Votre micro et le son de l’appel, en deux pistes."], ["file", "La transcription", "Écrite par un moteur d’écoute installé chez vous."], ["sparkles", "Le compte rendu", "Rédigé sur cet ordinateur, par défaut."]],
       leaves: ["Seulement si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
@@ -126,7 +126,7 @@ const raw = {
       shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », mar. 17 nov., son compte rendu et ses actions datées.",
     },
     en: {
-      kicker: "Privacy", h: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
+      kicker: "Privacy", h: "Private by design.", stay: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
       here: ["Always on your computer", "In the folder you choose.", "On your computer"],
       stays: [["mic", "The call’s audio", "Your microphone and the call’s sound, in two tracks."], ["file", "The transcript", "Written by a listening engine installed on your computer."], ["sparkles", "The minutes", "Written on this computer, by default."]],
       leaves: ["Only if you choose", "None of this is on at first.", "Off"],

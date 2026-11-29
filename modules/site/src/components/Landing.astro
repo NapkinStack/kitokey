@@ -206,8 +206,9 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           <figure class="pshot-f">{["light", "dark"].map((theme) => <picture class={`on-${theme}`}><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-${theme}-minutes.webp`} width="766" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-${theme}-preview.webp`} alt={sv.shot} width="2880" height="1800" loading="lazy" decoding="async" /></picture>)}</figure>
         </div>
       </div>
-      {/* The lead right above the two cards it introduces (the decider, 2026-11-29, on #1382's preview). */}
-      <p class="io-lead rise">{sv.lead}</p>
+      {/* « Vous restez souverain. » and its lead right above the two cards they introduce (the decider, 2026-11-29, on
+          #1382's preview); the screens above under their own title, the section's. */}
+      <div class="sh rise"><h3>{sv.stay}</h3><p>{sv.lead}</p></div>
       <div class="io rise">
         <div class="box here">
           <div class="box-h"><span class="tile priv" set:html={ico("lock")} /><div><h3>{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
