@@ -14,8 +14,8 @@ const raw = {
     keeps: "docs/store/listing.md (D103); PDR-0001, free on Linux",
   },
   nav: {
-    fr: [["fonctions", "Fonctions"], ["confidentialite", "Confidentialité"], ["pour-qui", "Pour qui"], ["prix", "Tarifs"], ["faq", "Questions"]],
-    en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Who it’s for"], ["price", "Pricing"], ["faq", "FAQ"]],
+    fr: [["fonctions", "Fonctionnalités"], ["confidentialite", "Confidentialité"], ["pour-qui", "Cas d’usage"], ["prix", "Tarifs"], ["faq", "Questions"]],
+    en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Use cases"], ["price", "Pricing"], ["faq", "FAQ"]],
     keeps: "the page's own sections; B7 (the audit of 2026-11-29, validated by the decider): the features in, the walkthrough out, the first section under the hero (Linear's, Raycast's and Granola's menus)",
   },
   // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise, the price, the Store's
@@ -24,12 +24,6 @@ const raw = {
     fr: ["Vos rendez-vous clients ont leur compte rendu.", "Rien ne quitte votre ordinateur.", "Kitokey enregistre l’appel, le transcrit et en écrit le compte rendu, sur votre ordinateur. Il marche avec Zoom, Meet, Teams ou tout autre logiciel d’appel."],
     en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
-  },
-  // B5 (the decider, 2026-11-28): the app's capture in the hero, its caption.
-  heroShot: {
-    fr: "La page d’une réunion dans Kitokey : son compte rendu, ses actions datées et sa transcription.",
-    en: "A meeting’s page in Kitokey: its minutes, its dated actions and its transcript.",
-    keeps: "the app's own page, shot by a run of modules/shell's end-to-end tests on a meeting invented for it, the hero's « Atelier Lumen » (B6, 2026-11-28), as store_shots frames it (D103)",
   },
   // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.
   proofs: {
@@ -128,8 +122,8 @@ const raw = {
       stays: [["mic", "L’audio de l’appel", "Votre micro et le son de l’appel, en deux pistes."], ["file", "La transcription", "Écrite par un moteur d’écoute installé chez vous."], ["sparkles", "Le compte rendu", "Rédigé sur cet ordinateur, par défaut."]],
       leaves: ["Ne sort que si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
       chosen: [["file", "Un service en ligne, si vous le choisissez", "Avec votre clé, pour aller plus vite. Il reçoit le texte pour rédiger, ou le son pour transcrire, selon ce que vous lui confiez."], ["share", "Un compte rendu que vous envoyez", "Vers Slack ou Discord, d’un geste, quand vous le décidez."]],
-      proof: [["lock", "Confidentielle, vraiment", "Une réunion confidentielle n’est jamais confiée à un moteur en ligne."], ["download", "Téléchargé une fois", "Les moteurs se téléchargent une fois, au premier usage."], ["code", "Vérifiable", "Le code source est public, sous GPL v3. Chacun peut lire ce que fait Kitokey."], ["eyeoff", "Ni cookie ni traceur", "Ce site ne vous suit pas, et Kitokey non plus."]],
-      shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », sa forme d’onde à deux voix, son compte rendu, ses actions datées et sa transcription.",
+      proof: [["lock", "Confidentielle en un geste"], ["download", "Moteurs téléchargés une fois"], ["code", "Vérifiable, code ouvert"], ["eyeoff", "Zéro traceur"]],
+      shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », mar. 17 nov., son compte rendu et ses actions datées.",
     },
     en: {
       kicker: "Privacy", h: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
@@ -137,20 +131,20 @@ const raw = {
       stays: [["mic", "The call’s audio", "Your microphone and the call’s sound, in two tracks."], ["file", "The transcript", "Written by a listening engine installed on your computer."], ["sparkles", "The minutes", "Written on this computer, by default."]],
       leaves: ["Leaves only if you choose", "None of this is on at first.", "Off"],
       chosen: [["file", "An online service, if you choose one", "With your key, to go faster. It receives the text to write, or the sound to transcribe, as you entrust it."], ["share", "Minutes you send", "To Slack or Discord, in one gesture, when you decide."]],
-      proof: [["lock", "Confidential, really", "A confidential meeting is never given to an online engine."], ["download", "Downloaded once", "The engines are downloaded once, on first use."], ["code", "Checkable", "The source code is public, under GPL v3. Anyone can read what Kitokey does."], ["eyeoff", "No cookie, no tracker", "This site does not follow you, and neither does Kitokey."]],
-      shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, its two voices’ waveform, its summary, its dated actions and its transcript.",
+      proof: [["lock", "Confidential in one click"], ["download", "Engines downloaded once"], ["code", "Verifiable, open source"], ["eyeoff", "Zero trackers"]],
+      shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, Tue 17 Nov, its minutes and their dated actions.",
     },
-    keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site. The capture is a placeholder until D121 is filmed",
+    keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site, and no telemetry in the app (PDR-0001, PDR-0003): « Zéro traceur »; D119, a meeting made confidential by its one switch: « en un geste ». The capture: the app's own page, shot by a run of modules/shell's end-to-end tests on the hero's made-up « Atelier Lumen », in each theme (B7.1b)",
   },
   who: {
     fr: {
-      kicker: "Pour qui", h: "Un assistant taillé pour votre métier.",
+      kicker: "Cas d’usage", h: "Un assistant taillé pour votre métier.",
       cases: [["client", "Conseil, avocats, experts-comptables, coachs", "Le rendez-vous client", "Vous écoutez votre client au lieu de prendre des notes. Le compte rendu est prêt à relire et à lui remettre.", ["Atelier Lumen, cadrage du projet", "Mar. 17 nov. · 31 min", true]],
         ["hire", "Ressources humaines, managers", "L’entretien de recrutement", "Vous restez attentif au candidat. Ses réponses sont notées, et vous comparez les entretiens sur pièces.", ["Entretien, cheffe de projet", "Mer. 11 nov. · 40 min", true]],
         ["inside", "Direction, finance", "La réunion interne sensible", "Budget, organisation, situation d’une personne. Les décisions et les actions sont notées sans passer par un service en ligne.", ["Comité budget, T1", "Jeu. 19 nov. · 45 min", false]]],
     },
     en: {
-      kicker: "Who it’s for", h: "An assistant made for your line of work.",
+      kicker: "Use cases", h: "An assistant made for your line of work.",
       cases: [["client", "Consultants, lawyers, accountants, coaches", "The client meeting", "You listen to your client instead of taking notes. The minutes are ready to read over and hand over.", ["Atelier Lumen, project kick-off", "Tue 17 Nov · 31 min", true]],
         ["hire", "HR, managers", "The job interview", "You stay with the candidate. Their answers are noted, and you compare interviews on the record.", ["Interview, project manager", "Wed 11 Nov · 40 min", true]],
         ["inside", "Leadership, finance", "The sensitive internal meeting", "Budget, organisation, a person’s situation. Decisions and actions are noted without going through an online service.", ["Budget committee, Q1", "Thu 19 Nov · 45 min", false]]],
@@ -159,7 +153,7 @@ const raw = {
   },
   ready: {
     fr: {
-      kicker: "Fonctions", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.", soon: "Bientôt",
+      kicker: "Fonctionnalités", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.", soon: "Bientôt",
       feats: [["share", "Partager d’un geste", "Vers Slack, Discord ou un webhook, quand vous le décidez : rien ne part jamais tout seul.", false],
         ["calendar", "Les dates dans votre agenda", "Les échéances dites pendant l’appel vont dans Google Agenda ou dans un fichier .ics.", false],
         ["headphones", "Réécouter un passage", "Un chiffre à vérifier ? Cliquez la phrase et vous entendez ce moment précis de l’appel.", false],
