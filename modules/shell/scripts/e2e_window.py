@@ -3437,7 +3437,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   [o.text for o in pick.options] == ["Langue du système", "Français", "English"]
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
-            grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
+            grouped = browser.execute_script(SETTINGS_GROUPS, "État")
             fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
             check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
@@ -3483,7 +3483,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   saved and spoken and label == "Kitokey language"
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
-            grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
+            grouped = browser.execute_script(SETTINGS_GROUPS, "Status")
             en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
             check("in English too: its five tabs, in order (D95, D123)",
                   grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
@@ -14585,18 +14585,18 @@ def pages_seen(now: dt.datetime) -> None:
                     browser.execute_script("document.getElementById('list').scrollTop = 0; scrollTo(0, 0)")
                     time.sleep(0.4)
                     if page == "settings":
-                        # A folder as the desktop's own choosers show one (#1232): its icon, one line in the body's font, its
-                        # own name whole — the path before it cut with « … » when it does not fit —, the whole path its tooltip.
+                        # A folder as GNOME's and macOS's folder buttons show one (D123, replacing #1232's cut path): its icon,
+                        # one line in the body's font, its own name whole, the whole path its tooltip.
                         folder = browser.execute_script(
                             "const b = document.getElementById('sessions-shown'), last = b.querySelector('.last'), box = b.getBoundingClientRect();"
                             "const lh = parseFloat(getComputedStyle(b).lineHeight) || 20;"
                             "return {icon: !!b.querySelector('svg'), mono: getComputedStyle(b).fontFamily.includes('monospace'),"
-                            " lines: Math.round((b.querySelector('.lead')?.getBoundingClientRect().height ?? box.height) / lh),"
+                            " lines: last ? Math.round(last.getBoundingClientRect().height / lh) : 0,"
                             " last: last ? [last.textContent, last.getBoundingClientRect().right <= box.right + 0.5, last.scrollWidth <= last.clientWidth] : null,"
                             " tip: b.title, value: document.getElementById('sessions').value, heard: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null,"
                             " hidden: !!document.getElementById(b.getAttribute('aria-describedby') ?? '')?.hidden,"
                             " none: getComputedStyle(document.getElementById('export-shown')).fontFamily.includes('monospace')}")
-                        check(f"{theme}, {width} px: the meetings' folder an icon and one line in the body's font, its name whole, its path the tooltip (#1232)",
+                        check(f"{theme}, {width} px: the meetings' folder an icon and one line in the body's font, its name whole, its path the tooltip (#1232, D123)",
                               folder["icon"] and not folder["mono"] and folder["lines"] == 1 and folder["last"]
                               and folder["last"][0] == folder["value"].rstrip("/").rsplit("/", 1)[-1] and folder["last"][1] and folder["last"][2]
                               and folder["tip"] == folder["value"] and not folder["none"], folder)

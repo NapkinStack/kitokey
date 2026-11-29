@@ -2073,8 +2073,9 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
   return [pick, said];
 }
 
-// A folder as the desktop's choosers show one (#1232): its icon, then its path on one line — the folders before its
-// own cut with « … » when the line is short, its own name always whole —, the whole path its tooltip.
+// A folder as GNOME's and macOS's folder buttons show one (D123, criterion 2: no path at rest): its icon and its own
+// name, whole; the whole path its tooltip, its description, and said under the tab's « Avancé ». It replaces #1232's
+// path cut in its middle.
 // A folder as people say it (#1232): from their home, « Dossier personnel / Kitokey », or from the root, « / mnt / … ».
 function folderSaid(path, words) {
   const said = path.replace(/^~(?=\/|$)/, words.home).split("/").filter(Boolean).join(" / ");
@@ -2085,12 +2086,7 @@ function pathShown(said, whole, id) {
   const shown = element("button", "path");
   shown.id = id;
   const cut = said.lastIndexOf(" / ");
-  const [lead, last] = cut < 0 ? ["", said] : [said.slice(0, cut), said.slice(cut + 3)];
-  // The separator before its own name its own, never eaten by the ellipsis: « … / pages ».
-  const leadShown = element("span", "lead", lead);
-  const drawn = element("span", "drawn-path");
-  drawn.append(leadShown, element("span", "sep", cut < 0 ? "" : " / "), element("span", "last", last));
-  shown.append(icon("folder"), drawn);
+  shown.append(icon("folder"), element("span", "last", cut < 0 ? said : said.slice(cut + 3)));
   // Its name what it shows (WCAG 2.5.3); the whole path its description, heard after it (ines, #1232) — an element
   // `hidden`, read by the description's reference, neither drawn nor measured.
   const heard = element("span", "", said);
@@ -2099,19 +2095,6 @@ function pathShown(said, whole, id) {
   shown.setAttribute("aria-describedby", heard.id);
   shown.append(heard);
   shown.title = whole;
-  // Cut in its middle to the room it has (#1232), as a path bar does — « / home / … / window » —: the folders after
-  // the first dropped one by one, then all but « … »; nothing hidden past its box (D95's measure), re-cut at each size.
-  const parts = lead.split(" / ");
-  const fit = () => {
-    if (!leadShown.isConnected) return;
-    leadShown.textContent = lead;
-    for (let dropped = 1; leadShown.scrollWidth > leadShown.clientWidth + 1 && dropped <= parts.length; dropped++)
-      leadShown.textContent = dropped >= parts.length - 1 ? "…" : [parts[0], "…", ...parts.slice(dropped + 1)].join(" / ");
-  };
-  // At the next frame, never in the observer's own turn — a change of text there is reported by the browser as a
-  // loop, an error of the page —; and once the page's fonts are in, which widen the text.
-  new ResizeObserver(() => requestAnimationFrame(fit)).observe(shown);
-  document.fonts.ready.then(fit);
   return shown;
 }
 
@@ -3678,6 +3661,37 @@ function choice(name, value, [label, says], checked, disabled) {
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
+// Each other tab's « Avancé » (D123, criterion 2), by its key: unfolded, kept as « Général »'s is.
+const tabAdvanced = {};
+
+// A tab's « Avancé », folded at first: a disclosure (ARIA APG) as « Général »'s, what is technical in the tab under it.
+function advancedFold(key, words, ...rows) {
+  const toggle = element("button", "disclose-advanced");
+  toggle.type = "button";
+  toggle.id = `${key}-advanced`;
+  toggle.setAttribute("aria-controls", `${key}-advanced-panel`);
+  toggle.append(icon("chevron-right"), element("span", "", words.advanced_title));
+  const panel = element("div", "general-advanced");
+  panel.id = `${key}-advanced-panel`;
+  panel.append(...rows);
+  const unfold = (now) => {
+    tabAdvanced[key] = now;
+    toggle.setAttribute("aria-expanded", String(now));
+    toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
+    panel.hidden = !now;
+  };
+  toggle.addEventListener("click", () => unfold(!tabAdvanced[key]));
+  unfold(!!tabAdvanced[key]);
+  return [toggle, panel];
+}
+
+// What a tab says whole under its « Avancé » (D123): a name, then what it is, as written — a folder's path, a
+// destination's address as it is shown once kept.
+function wholeSaid(name, text) {
+  const row = element("p", "row whole-said");
+  row.append(element("span", "name", name), element("span", "says", text));
+  return row;
+}
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
@@ -3805,8 +3819,10 @@ function keyFor(address, serviceAddress, index) {
   return own && keyHost(own) !== keyHost(serviceAddress) ? `host:${keyHost(own)}` : `service:${index}`;
 }
 
-// « Avancé », folded unless the path keeps it unfolded or `own` is saved: what it holds hidden.
-function guidedAdvanced(path, words, own, contents) {
+// « Avancé », folded unless the path keeps it unfolded: what it holds hidden, an address of one's own saved too (D123,
+// criterion 2: nothing technical at rest — it replaces #948's unfolding for an address of one's own; the status line
+// above says where the text goes).
+function guidedAdvanced(path, words, contents) {
   const toggle = element("button", "disclose-advanced");
   toggle.type = "button";
   toggle.id = `${path}-advanced`;
@@ -3822,8 +3838,8 @@ function guidedAdvanced(path, words, own, contents) {
     panel.hidden = !now;
   };
   toggle.addEventListener("click", () => unfold(!guided[path].advanced));
-  // Folded or unfolded by the user, kept across a drawing; else unfolded when what is saved is of its own (#948).
-  unfold(guided[path].advanced ?? own);
+  // Folded or unfolded by the user, kept across a drawing; else folded.
+  unfold(guided[path].advanced ?? false);
   return [toggle, panel];
 }
 
@@ -3905,7 +3921,7 @@ function minutesRow(minutes, words, locked) {
   // unfolded, its own (#968).
   let listedShown = false;
   const paintSave = () => {
-    onlineSave.hidden = !listedShown || (guided.minutes.advanced ?? own);
+    onlineSave.hidden = !listedShown || !!guided.minutes.advanced;
   };
   // The models listed with its key, the one saved chosen.
   const shownListed = (models) => {
@@ -3943,14 +3959,14 @@ function minutesRow(minutes, words, locked) {
   // an id of its own — named by hand.
   address.placeholder = service().address;
   // « Avancé » folded, its address is not what the key is typed for: the service's is (#963).
-  const keyNow = () => keyFor((guided.minutes.advanced ?? own) ? address.value : "", service().address, servicePick.value);
+  const keyNow = () => keyFor(guided.minutes.advanced ? address.value : "", service().address, servicePick.value);
   const keyed = guidedKeyTested("minutes", words, locked, { servicePick, key, keyTest, keySaid, modelsPick },
     (index, typed) => window.__TAURI__.core.invoke("minutes_models", { provider: minutes.online[Number(index)].address, key: typed }), shownSaved, keyNow);
   address.addEventListener("input", keyed.shown);
   const serviceKeyId = () => `service:${servicePick.value}`;
   onlineSave.addEventListener("click", () => save(service().address, modelsPick.value, keyed.typed(serviceKeyId()), serviceKeyId()));
   ownSave.addEventListener("click", () => save(address.value.trim() || service().address, model.value, keyed.typed(keyNow()), keyNow()));
-  const [toggle, advanced] = guidedAdvanced("minutes", words, own, [addressWrap, modelWrap, ownSave]);
+  const [toggle, advanced] = guidedAdvanced("minutes", words, [addressWrap, modelWrap, ownSave]);
   toggle.addEventListener("click", () => {
     paintSave();
     keyed.shown();
@@ -4137,6 +4153,9 @@ function showSettings(shown, minutes, words) {
   // their three groups (D95): each destination by its name, its kind, and its address as its host and
   // the end of its path — never whole; one added is judged before it is kept.
   const sending = element("div", "sending");
+  // Each destination's address as shown once kept (PDR-0007 §6), under « Partage »'s « Avancé »: at rest, its name and
+  // its kind (D123, criterion 2).
+  const destinationsWhole = shown.destinations.map((destination) => wholeSaid(destination.name, destination.shown));
   {
     sending.append(element("h3", "", words.destinations_title), element("p", "says", words.destinations_said));
     const kinds = { webhook: 0, discord: 1, slack: 2 };
@@ -4147,7 +4166,7 @@ function showSettings(shown, minutes, words) {
     shown.destinations.forEach((destination, index) => {
       const row = element("li", "row");
       const rowSaid = element("span", "said");
-      rowSaid.append(element("span", "name", destination.name), element("span", "says", `${words.destination_kinds[kinds[destination.kind]]} · ${destination.shown}`));
+      rowSaid.append(element("span", "name", destination.name), element("span", "says", words.destination_kinds[kinds[destination.kind]]));
       const forget = element("button", "open", words.destination_forget);
       forget.type = "button";
       forget.id = `destination-forget-${index}`;
@@ -4432,7 +4451,7 @@ function showSettings(shown, minutes, words) {
   };
   standsIn();
   // « Avancé » folded, its address is not what the key is typed for: the service's is (#963).
-  const keyNow = () => keyFor((guided.transcription.advanced ?? own) ? address.value : "", hearing().address, servicePick.value);
+  const keyNow = () => keyFor(guided.transcription.advanced ? address.value : "", hearing().address, servicePick.value);
   const keyed = guidedKeyTested("transcription", words, locked, { servicePick, key: serviceKey, keyTest, keySaid, modelsPick: serviceModels },
     (index, typed) => window.__TAURI__.core.invoke("transcription_models", { index: Number(index), key: typed }), shownSaved, keyNow);
   address.addEventListener("input", () => {
@@ -4441,7 +4460,7 @@ function showSettings(shown, minutes, words) {
     keyed.shown();
   });
   const ownSave = guidedButton("transcription-own-save", words.service_save, false, locked);
-  const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, own, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
+  const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
   hearToggle.addEventListener("click", () => {
     paintSaves();
     keyed.shown();
@@ -5025,6 +5044,8 @@ function showSettings(shown, minutes, words) {
     made.append(element("h2", "", title), ...rows);
     return made;
   };
+  // « Partage »'s « Avancé », only when it has something to say whole: an empty fold says nothing (D123).
+  const sharingWhole = [...destinationsWhole, ...(shown.export_said === null ? [] : [wholeSaid(words.export_folder[0], shown.export_said)])];
   const [recordingName, listeningName, sharingName, storageName, generalName] = words.settings_tabs;
   const tabs = tabsOf(
     "settings",
@@ -5032,8 +5053,9 @@ function showSettings(shown, minutes, words) {
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
       ["listening", listeningName, [after, models]],
-      ["sharing", sharingName, card(sharingName, sending, exporting)],
-      ["storage", storageName, card(words.storage_title, where, keep)],
+      ["sharing", sharingName, card(sharingName, sending, exporting, ...(sharingWhole.length ? advancedFold("sharing", words, ...sharingWhole) : []))],
+      ["storage", storageName, card(words.storage_title, where, keep, ...advancedFold("storage", words,
+        wholeSaid(words.sessions_folder[0], shown.sessions_said)))],
       ["general", generalName, more],
     ],
     settingsTab(),
