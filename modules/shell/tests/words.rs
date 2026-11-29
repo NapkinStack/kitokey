@@ -2076,7 +2076,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.transcript_title, "Transcription"),
         (french.chip_transcribing, "Transcription…"),
         (french.heard_by, "Transcrit par {}, sur cet ordinateur"),
-        (french.remote_described, "Les autres — le son de l’appel"),
+        (french.remote_described, "Les autres (le son de l’appel)"),
         (french.no_match, "Aucun résultat."),
         (french.search, "Rechercher dans le texte"),
         (french.interrupted, "Interrompu"),
