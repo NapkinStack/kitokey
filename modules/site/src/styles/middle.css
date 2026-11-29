@@ -65,7 +65,8 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .v .w-me { fill: var(--track-me); }
 .mid .v .w-ot { fill: var(--track-others); }
 .mid .v .off { opacity: .35; }
-.mid .v .dash { stroke-dasharray: 4 4; }
+/* B7 point 3: the interview grid's empty mark, the control's ink. */
+.mid .v .ring { fill: none; stroke: var(--border-control); stroke-width: 1.5; }
 .mid .v .w-mid { stroke: var(--border-control); stroke-width: 1; opacity: .6; }
 .mid .v text { font: 700 11px system-ui, sans-serif; fill: var(--accent); }
 .mid .v text.onacc { fill: var(--on-accent); }

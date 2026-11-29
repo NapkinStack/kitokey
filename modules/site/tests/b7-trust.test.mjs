@@ -109,3 +109,23 @@ test("the walk shows « Confidentielle » once at most at each step; at step 4 t
   });
   assert.deepEqual(found, []);
 });
+
+// Point 3: « Pour qui » as the client scene draws it, people, an arrow, the case's document with its lock. The
+// interview: the candidate facing you, a CV on the table between you, the rated grid (three rows, 2/3, 3/3, 1/3);
+// the client's briefcase beside them (the coordinator, 2026-11-29); the internal meeting: a closed table seen from
+// above, five seats, its minutes, no crossed-out cloud. The three meetings bear the lock the text promises.
+for (const lang of ["fr", "en"]) {
+  test(`/${lang}/: the three cases are people, an arrow and a locked document, each line with its lock`, async () => {
+    const page = await html(lang);
+    const svg = (kind) => page.match(new RegExp(`<svg class="v v-${kind}"[\\s\\S]*?</svg>`))?.[0] ?? "";
+    assert.equal(count(svg("hire"), /<circle class="ring"/g), 3, "the grid's empty marks: 2/3, 3/3, 1/3");
+    assert.equal(count(svg("hire"), /<circle class="accf"/g), 6, "the grid's full marks");
+    assert.match(svg("hire"), /class="doc cv"/, "a CV on the table");
+    assert.match(svg("client"), /class="soft bag"/, "the client's briefcase");
+    assert.doesNotMatch(svg("inside"), /dash/, "no crossed-out cloud");
+    assert.equal(count(svg("inside"), /<circle class="(?:acc|soft)" cx="\d+" cy="\d+" r="7"/g), 5, "five seats");
+    for (const kind of ["client", "hire", "inside"]) assert.match(svg(kind), /<circle class="ok"[^>]*r="11"/, `${kind}: the lock's badge`);
+    const cases = between(page, '<div class="cases', "</section>");
+    assert.equal(count(cases, /<span class="sig"><svg class="ico lock"/g), 3, "each meeting's line locked");
+  });
+}
