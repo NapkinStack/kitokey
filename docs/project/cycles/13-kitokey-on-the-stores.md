@@ -1,6 +1,7 @@
 ---
 goal: "Kitokey is on sale where it pays: on the Microsoft Store, certified, with its trial and its listing of today's screens; on the Mac App Store, sandboxed, its trial and its purchase through StoreKit, on TestFlight — and its e2e and its speed can be trusted to ship"
-status: proposed          # the decider accepts; accepted during cycle 12, it gains accepted_on and starts at cycle 12's closure (C5)
+status: proposed          # accepted during cycle 12: stays proposed until cycle 12's closure starts it (C5)
+accepted_on: 2026-11-29   # the decider's approval of this pull request (#1385), relayed by the coordinator; starts at cycle 12's closure
 appetite_days: 5          # the decider, 2026-11-29: less than a week
 start: 2026-12-03         # cycle 12's closure
 end: 2026-12-08           # start + appetite; ADR-0022's success criterion reads 2027-01-31
