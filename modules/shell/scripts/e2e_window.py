@@ -11012,8 +11012,9 @@ def palette_used(now: dt.datetime) -> None:
               and got.get("selected") == [got.get("activeId")], got)
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
-        check("« reglages », accents aside: each section of Settings, « Réglages » then its name",
-              all(f"Réglages {name}" in sections for name in ("Après un enregistrement", "Modèles", "Général")) and not options(got, "Réunions"), got.get("groups"))
+        check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
+              and not options(got, "Réunions"), got.get("groups"))
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")
         first = got.get("activeId")
@@ -11070,13 +11071,15 @@ def palette_used(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(seen) is None, 3)
         back = browser.execute_script("return document.activeElement?.dataset.paletteFrom ?? null")
         check("opened from a meeting's row: Échap gives the focus back to that row", back == "yes", back)
-        # A section of Settings: Settings opened, the focus on that section's heading.
+        # A tab of Settings: its address (#1354), the focus on that tab, selected (APG's Tabs).
         opened(browser)
         typed(browser, "réglages général")
         chord(browser, Keys.ENTER)
-        at = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/settings"
-                      and b.execute_script("return document.activeElement?.tagName === 'H2' && document.activeElement.textContent") == "Général", 5)
-        check("Entrée on « Réglages, Général »: Settings, the focus on « Général »", at,
+        on_tab = ("const t = document.activeElement; return t?.getAttribute('role') === 'tab' && t.getAttribute('aria-selected') === 'true'"
+                  " && t.textContent")
+        at = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/settings/general"
+                      and b.execute_script(on_tab) == "Général", 5)
+        check("Entrée on « Réglages, Général »: #/settings/general, the focus on its tab « Général », selected", at,
               [browser.execute_script("return location.hash"), browser.execute_script("return document.activeElement?.outerHTML.slice(0, 80)")])
         browser.set_window_size(1100, 800)
 
