@@ -32,7 +32,7 @@ const raw = {
     keeps: "LICENSE (GPL-3.0); PDR-0001 and PDR-0003, no server and no account; the app's « Langue parlée », eight spoken languages offered for a meeting (Windows and Linux; on a Mac, SpeechAnalyzer's French and English); modules/capture, the computer's sound, any calling app (D103)",
   },
   buy: {
-    fr: ["Essai gratuit, puis 69 € une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
+    fr: ["Essai gratuit, puis 69\u202f€ une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
     en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free", "Coming to the Mac, at the same price."],
     keeps: "PDR-0009, 69 € once on macOS and Windows after a free trial, 69 $ where the price is said in English (amended in #1311), the Store's button once its listing exists (until then « Me prévenir de la sortie », leading to the release's form, ADR-0021; no badge); PDR-0001, free on Linux",
   },
@@ -45,7 +45,7 @@ const raw = {
     fr: ["Un appel vidéo en cours. Au-dessus, la barre de Kitokey enregistre depuis 31 minutes. À côté, le compte rendu fini de l’appel, avec ses points saillants et trois actions datées.",
       "Appel vidéo", "Sarah (vous)", "Mar. 17 nov., 14:00", "Confidentielle", "Atelier Lumen, cadrage du projet", "31 min · Sarah · Camille, Hugo et Léa",
       "Écrit sur cet ordinateur. Relisez avant de partager.", "Points saillants",
-      "Le devis est validé à 18 400 €. Le lancement est fixé au lundi 7 décembre, avec un premier point d’étape à mi-parcours.", "Actions",
+      "Le devis est validé à 18\u202f400\u202f€. Le lancement est fixé au lundi 7 décembre, avec un premier point d’étape à mi-parcours.", "Actions",
       [["Sarah", "Envoyer le planning", "Vendredi"], ["Camille", "Signer le bon de commande", "Lundi"], ["Hugo", "Ouvrir les accès au site", "3 déc."]]],
     en: ["A video call in progress. Above it, Kitokey’s bar has been recording for 31 minutes. Beside it, the call’s finished minutes, with their highlights and three dated actions.",
       "Video call", "Sarah (you)", "Tue 17 Nov, 2:00 pm", "Confidential", "Atelier Lumen, project kick-off", "31 min · Sarah · Camille, Hugo and Léa",
@@ -80,9 +80,9 @@ const raw = {
       send: { to: "Envoyer à « Projet Lumen »", via: "Slack", ask: "Cette réunion est confidentielle : son compte rendu va quitter cet ordinateur pour « Projet Lumen ».", cancel: "Annuler", confirm: "Envoyer", done: "Envoyé à « Projet Lumen » à 14:32." },
       share: "Partager", tabsPage: ["Compte rendu", "Transcription"], meta: "31 min · Sarah · Camille, Hugo et Léa · Écrit sur cet ordinateur",
       lines: [["00:03", 0, "On reprend le devis ligne par ligne."], ["00:09", 1, "La formation peut passer à deux jours."],
-        ["00:16", 0, "Alors on reste à 18 400 € pour l’ensemble ?"], ["00:21", 1, "D’accord, et on lance le lundi 7 décembre."]],
+        ["00:16", 0, "Alors on reste à 18\u202f400\u202f€ pour l’ensemble ?"], ["00:21", 1, "D’accord, et on lance le lundi 7 décembre."]],
       writing: ["Rédaction du compte rendu", "sur cet ordinateur"],
-      text: "Le devis est validé à 18 400 €. Le lancement est fixé au lundi 7 décembre.",
+      text: "Le devis est validé à 18\u202f400\u202f€. Le lancement est fixé au lundi 7 décembre.",
       mini: ["Devis validé. Lancement le 7 décembre.", [["Sarah", "Planning détaillé", "Vendredi"], ["Camille", "Bon de commande", "Lundi"]]],
     },
     en: {
@@ -117,7 +117,7 @@ const raw = {
   // holds it in « keeps »; « Bientôt » on what main does not hold yet. French first.
   sovereign: {
     fr: {
-      kicker: "Confidentialité", h: "Vous restez souverain.", lead: "Pas de serveur Kitokey, pas de compte. Ce qui reste sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
+      kicker: "Confidentialité", h: "Privé dès la conception.", stay: "Vous restez souverain.", lead: "Pas de serveur Kitokey, pas de compte. Ce qui reste sur votre ordinateur, et ce qui n’en sort que si vous le décidez. Aucune de vos réunions ne passe par nous, ce qui simplifie vos obligations RGPD.",
       here: ["Toujours sur votre ordinateur", "Dans le dossier de votre choix.", "Sur votre ordinateur"],
       stays: [["mic", "L’audio de l’appel", "Votre micro et le son de l’appel, en deux pistes."], ["file", "La transcription", "Écrite par un moteur d’écoute installé chez vous."], ["sparkles", "Le compte rendu", "Rédigé sur cet ordinateur, par défaut."]],
       leaves: ["Seulement si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
@@ -126,7 +126,7 @@ const raw = {
       shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », mar. 17 nov., son compte rendu et ses actions datées.",
     },
     en: {
-      kicker: "Privacy", h: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
+      kicker: "Privacy", h: "Private by design.", stay: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
       here: ["Always on your computer", "In the folder you choose.", "On your computer"],
       stays: [["mic", "The call’s audio", "Your microphone and the call’s sound, in two tracks."], ["file", "The transcript", "Written by a listening engine installed on your computer."], ["sparkles", "The minutes", "Written on this computer, by default."]],
       leaves: ["Only if you choose", "None of this is on at first.", "Off"],
@@ -180,7 +180,7 @@ const raw = {
     fr: {
       kicker: "Tarifs", h: "Essayez avant de payer.", soon: "Bientôt",
       // B7.3 (the audit, point 6): « no subscription » on the price's line, the band of what both include gone.
-      main: ["Windows et macOS", "69 €", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
+      main: ["Windows et macOS", "69\u202f€", "une fois, sans abonnement", "Les mises à jour de la version 1 comprises.", "L’essai gratuit", [["14 jours", "d’essai au moins"], ["10 réunions", "au moins"], ["Sans compte", "rien à créer"]],
         "Après l’essai, vos réunions restent lisibles. Sur macOS bientôt, au même prix.", "Bientôt dans le Microsoft Store"],
       linux: ["Linux", "Gratuit", "Le même Kitokey, sans essai ni paiement.", "Les distributions", [["Fedora", "depuis un dépôt"], ["Ubuntu", "depuis le code source"], ["Debian", "depuis le code source"]],
         "Son code source est public, sous GPL v3.", "Installer sur Linux"],
