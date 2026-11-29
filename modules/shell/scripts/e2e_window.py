@@ -10013,16 +10013,25 @@ def minutes_checked(now: dt.datetime) -> None:
                 browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
                 check(f"{short}: a time before the first line opens that line", wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3),
                       browser.execute_script(marked))
-                # In view already, the page stays: the line of the time clicked, in the middle of the transcript, brought to
-                # the centre of a pane that has scrolled to it; then its time clicked, nothing moves.
+                # In view already, the page stays: the line of the time clicked, in the middle of the transcript, brought into
+                # view off the centre of a pane that has scrolled to it (a scroll to the centre or the start would move it);
+                # then its time clicked, nothing moves.
                 browser.execute_script(away)
                 centred = browser.execute_script(
                     "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
-                    " if (!l) return 'no line'; l.scrollIntoView({block: 'center'});"
-                    " return [...document.querySelectorAll('*')].some(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')))")
+                    " if (!l) return 'no line'; l.scrollIntoView({block: 'end'});"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (pane) pane.scrollTop += 40; return !!pane")
                 check(f"{short}: precondition: the pane has scrolled (scrollTop > 0) to the line of 01:10", centred is True,
                       "the example's transcript is too short for this case" if centred is False else centred)
                 check(f"{short}: precondition: that line in view before the click", browser.execute_script(in_view, 35))
+                off = browser.execute_script(
+                    "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (!l || !pane) return null; const r = l.getBoundingClientRect(), p = pane.getBoundingClientRect();"
+                    " const top = Math.max(p.top, 0), bottom = Math.min(p.bottom, innerHeight);"
+                    " return Math.round(Math.abs((r.top + r.bottom) / 2 - (top + bottom) / 2))")
+                check(f"{short}: precondition: that line in view and more than 60 px from the pane's centre", off is not None and off > 60, off)
                 if centred is True:
                     at = browser.execute_script(scrolled)
                     browser.execute_script("arguments[0].click()", browser.execute_script(links)[1])
