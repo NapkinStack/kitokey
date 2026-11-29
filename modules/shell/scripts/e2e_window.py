@@ -384,9 +384,32 @@ def shot(browser, name: str) -> None:
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
 
+def show_tab(browser, key: str) -> None:
+    """The meeting's tab — "minutes" or "transcript" — chosen when the page draws them as tabs (D121 4b, under
+    1400 px) and it is not chosen yet; nothing done otherwise: idempotent, side by side or already shown."""
+    tab = f"meeting-tabs-tab-{key}"
+    found = browser.find_elements(By.ID, tab)
+    if found and found[0].is_displayed() and found[0].get_attribute("aria-selected") != "true":
+        found[0].click()
+        wait_for(browser, lambda b: b.find_element(By.ID, tab).get_attribute("aria-selected") == "true", 5)
+
+
+# The key of the meeting's tab that holds an element, when that tab is not the one shown (D121 4b); else null.
+TAB_OF = ("const e = document.getElementById(arguments[0]); const p = e?.closest('#meeting [role=tabpanel][hidden]');"
+          " return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.dataset.key ?? null : null")
+
+
+def tab_for(browser, element_id: str) -> None:
+    """The meeting's tab holding a control chosen first, as a person would before reaching it (D121 4b)."""
+    key = browser.execute_script(TAB_OF, element_id)
+    if key:
+        show_tab(browser, key)
+
+
 def choose(browser, element_id: str, value: str) -> None:
     """A choice in a list of the page as it is: drawn again under the driver — a choice just
     saved draws it anew —, the list is found afresh."""
+    tab_for(browser, element_id)
     for _ in range(5):
         try:
             Select(browser.find_element(By.ID, element_id)).select_by_value(value)
@@ -401,6 +424,7 @@ def typed(browser, element_id: str, text: str) -> bool:
     draws its fields anew, and one not yet there cannot take the focus (#901). A field that never
     comes is a FAIL naming it and what was there — absent, hidden or disabled —, nothing typed, never
     an exception that stops the shard (#907): False, for its caller to stop where nothing could hold."""
+    tab_for(browser, element_id)
     ready = lambda b: any(f.is_displayed() and f.is_enabled() for f in b.find_elements(By.ID, element_id))
     if not wait_for(browser, ready, 10):
         seen = browser.execute_script(
@@ -415,6 +439,7 @@ def typed(browser, element_id: str, text: str) -> bool:
 def chosen(browser, element_id: str, value: str) -> None:
     """A list's value chosen on the list as drawn now: a choice saved draws Settings anew, and the list
     found a moment before is gone (#922). Not chosen within 10 s, a FAIL names it."""
+    tab_for(browser, element_id)
     def choose(b) -> bool:
         try:
             Select(b.find_element(By.ID, element_id)).select_by_value(value)
@@ -428,6 +453,7 @@ def chosen(browser, element_id: str, value: str) -> None:
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510)."""
+    tab_for(browser, element_id)
     for _ in range(10):
         try:
             browser.find_element(By.ID, element_id).click()
@@ -12581,12 +12607,11 @@ def two_panes(now: dt.datetime) -> None:
         check("freeing space opens in the pane, the sidebar kept", freeing and browser.find_element(By.ID, "sidebar").is_displayed())
         browser.execute_script(f"location.hash = '#/meeting/{names[-1]}'")
         wait_for(browser, lambda b: shown(b) == names[-1] and b.find_elements(By.CSS_SELECTOR, ".transcript .lines li"), 10)
-        minutes, transcript, drawn = box(browser, ".minutes"), box(browser, ".transcript"), box(browser, "#meeting .drawn")
-        check("under 1000 px of pane: the minutes, then the transcript below", minutes and transcript and transcript[1] >= minutes[3], (minutes, transcript))
+        # Under 1400 px, the minutes and the transcript are two tabs: DE's (D121 4b).
         browser.set_window_size(1920, 1080)
         wide = wait_for(browser, lambda b: (box(b, ".transcript") or [0, -1])[1] == (box(b, ".minutes") or [0, -2])[1], 5)
         minutes, transcript, drawn, pane = box(browser, ".minutes"), box(browser, ".transcript"), box(browser, "#meeting .drawn"), box(browser, "#pane")
-        check("1000 px and more of pane: the minutes and the transcript side by side, together as wide as the audio",
+        check("1400 px and more: the minutes and the transcript side by side, together as wide as the audio",
               wide and abs(minutes[0] - drawn[0]) <= 1 and abs(transcript[2] - drawn[2]) <= 1, (minutes, transcript, drawn))
         width = browser.execute_script("return window.innerWidth")
         check("the pane as wide as the window leaves it, no width of its own", abs(pane[2] - width) <= 1 and abs(pane[0] - 280) <= 1, (pane, width))
@@ -12745,6 +12770,81 @@ def two_panes(now: dt.datetime) -> None:
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
         check("under 840 px too: the sidebar, then what to do", narrow and not browser.execute_script(
             "return document.documentElement.scrollWidth > window.innerWidth"))
+
+
+def meeting_tabs(now: dt.datetime) -> None:
+    """DE. Under 1400 px, the summary and the transcript two tabs; side by side from 1400 px (D121 4b, criterion 5)."""
+    print("DE. under 1400 px the summary and the transcript are two tabs, « Compte rendu » first; side by side from 1400 px (D121 4b)")
+    meetings = WORK / "tabbed"
+    name = "2026-10-23_10-00"
+    folder = meetings / name
+    session(folder, now - dt.timedelta(days=1), 30, {"local.wav": 1000})
+    (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
+        {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
+        *({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 2.0 * i, "end": 2.0 * i + 1.5,
+           "text": "Une phrase de la transcription."} for i in range(1, 4)),
+        {"type": "complete", "duration": 1800.0, "made": "2026-10-23T10:42:00+02:00", "made_in": 125, "cost": 0.012, "currency": "USD"},
+    ]))
+    minutes = lambda made: ("---\ncontract: minutes/v4\nmade: " + made + "\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\nmade_in: 3.2\n---\n\n"
+                            "## 1.\n\nUn compte rendu court.\n\n## 2.\n\n- Rien.\n\n## 3.\n\n- Rien.\n")
+    (folder / "minutes.md").write_text(minutes("2026-10-23T11:00:00+02:00"))
+    TABS = ("const l = document.querySelector('#meeting [role=tablist]'); if (!l) return null;"
+            " const tabs = [...l.querySelectorAll('[role=tab]')];"
+            " return {shown: l.getClientRects().length > 0, named: l.getAttribute('aria-label'), said: tabs.map((t) => t.textContent.trim()),"
+            " chosen: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.dataset.key),"
+            " stops: tabs.filter((t) => t.tabIndex === 0).map((t) => t.dataset.key),"
+            " panels: tabs.map((t) => { const p = document.getElementById(t.getAttribute('aria-controls'));"
+            " return p && p.getAttribute('role') === 'tabpanel' && p.getAttribute('aria-labelledby') === t.id"
+            " ? (p.querySelector(':scope > .minutes') ? 'minutes' : p.querySelector(':scope > .transcript') ? 'transcript' : 'other') : null; }),"
+            " focused: document.activeElement?.dataset?.key ?? null}")
+    shown = lambda b, selector: b.execute_script("const e = document.querySelector(arguments[0]); return !!e && e.getClientRects().length > 0", selector)
+    box = lambda b, selector: b.execute_script("const r = document.querySelector(arguments[0])?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom] : null", selector)
+    makers = lambda b: lines_seen(b, "#meeting .maker")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: b.execute_script(TABS), 10)
+        tabs = browser.execute_script(TABS)
+        check("1100 px: « Compte rendu » then « Transcription », a tablist named, each tab its panel, the summary's card in the first",
+              bool(tabs) and tabs["shown"] and bool(tabs["named"]) and tabs["said"] == ["Compte rendu", "Transcription"]
+              and tabs["panels"] == ["minutes", "transcript"], tabs)
+        check("the summary chosen, the only stop of Tab, its card shown, the transcript's not (WAI-ARIA APG, Tabs)",
+              bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
+              and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
+        check("each card keeps its line of provenance, in either tab (D93, D97)", len(makers(browser)) == 2, makers(browser))
+        press(browser, "meeting-tabs-tab-transcript")
+        tabs = browser.execute_script(TABS)
+        check("« Transcription » clicked: chosen, its card shown, the summary's not",
+              tabs["chosen"] == ["transcript"] and shown(browser, "#meeting .transcript") and not shown(browser, "#meeting .minutes"), tabs)
+        browser.find_element(By.ID, "meeting-tabs-tab-transcript").send_keys(Keys.ARROW_RIGHT)
+        tabs = browser.execute_script(TABS)
+        check("→ on the last tab: the first chosen and focused (APG, automatic activation)", tabs["chosen"] == ["minutes"] and tabs["focused"] == "minutes", tabs)
+        browser.find_element(By.ID, "meeting-tabs-tab-minutes").send_keys(Keys.ARROW_LEFT)
+        tabs = browser.execute_script(TABS)
+        check("← on the first: the last", tabs["chosen"] == ["transcript"] and tabs["focused"] == "transcript", tabs)
+        # A summary written meanwhile draws the page again: the tab the user chose stays chosen.
+        before = makers(browser)
+        (folder / "minutes.md").write_text(minutes("2026-10-23T11:30:00+02:00"))
+        redrawn = wait_for(browser, lambda b: makers(b) != before, 15)
+        tabs = browser.execute_script(TABS)
+        check("the page drawn again: « Transcription » still chosen, its card shown", redrawn and tabs and tabs["chosen"] == ["transcript"]
+              and shown(browser, "#meeting .transcript"), (redrawn, tabs))
+        browser.set_window_size(1920, 1080)
+        wide = wait_for(browser, lambda b: shown(b, "#meeting .minutes") and shown(b, "#meeting .transcript"), 5)
+        minutes_box, transcript_box = box(browser, "#meeting .minutes"), box(browser, "#meeting .transcript")
+        tabs = browser.execute_script(TABS)
+        check("1920 px: side by side, the summary on the left, at one height; no tab shown", wide and minutes_box and transcript_box
+              and abs(minutes_box[1] - transcript_box[1]) <= 1 and minutes_box[2] <= transcript_box[0]
+              and (tabs is None or not tabs["shown"]), (minutes_box, transcript_box, tabs))
+        panels = browser.execute_script("return document.querySelectorAll('#meeting [role=tabpanel]').length")
+        check("side by side, no tab panel left for a screen reader to announce", panels == 0, panels)
+        browser.set_window_size(420, 800)
+        tabs = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("shown"), 5) and browser.execute_script(TABS)
+        sideways = browser.execute_script("return document.documentElement.scrollWidth > window.innerWidth")
+        check("420 px: the tabs again, the one chosen kept, nothing overflowing sideways",
+              bool(tabs) and tabs["chosen"] == ["transcript"] and shown(browser, "#meeting .transcript") and not sideways, (tabs, sideways))
+        time.sleep(0.3)
+        shot_themed(browser, "d121-tabs-420-light", "light")
+        shot_themed(browser, "d121-tabs-420-dark", "dark")
 
 
 def sidebar_folded(now: dt.datetime) -> None:
@@ -17560,6 +17660,7 @@ def main() -> int:
     press_on_the_page_left(now)
     context_gaps(now)
     two_panes(now)
+    meeting_tabs(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
