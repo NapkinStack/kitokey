@@ -14,8 +14,8 @@ const raw = {
     keeps: "docs/store/listing.md (D103); PDR-0001, free on Linux",
   },
   nav: {
-    fr: [["fonctions", "Fonctions"], ["confidentialite", "Confidentialité"], ["pour-qui", "Pour qui"], ["prix", "Tarifs"], ["faq", "Questions"]],
-    en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Who it’s for"], ["price", "Pricing"], ["faq", "FAQ"]],
+    fr: [["fonctions", "Fonctionnalités"], ["confidentialite", "Confidentialité"], ["pour-qui", "Cas d’usage"], ["prix", "Tarifs"], ["faq", "Questions"]],
+    en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Use cases"], ["price", "Pricing"], ["faq", "FAQ"]],
     keeps: "the page's own sections; B7 (the audit of 2026-11-29, validated by the decider): the features in, the walkthrough out, the first section under the hero (Linear's, Raycast's and Granola's menus)",
   },
   // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise, the price, the Store's
@@ -138,13 +138,13 @@ const raw = {
   },
   who: {
     fr: {
-      kicker: "Pour qui", h: "Un assistant taillé pour votre métier.",
+      kicker: "Cas d’usage", h: "Un assistant taillé pour votre métier.",
       cases: [["client", "Conseil, avocats, experts-comptables, coachs", "Le rendez-vous client", "Vous écoutez votre client au lieu de prendre des notes. Le compte rendu est prêt à relire et à lui remettre.", ["Atelier Lumen, cadrage du projet", "Mar. 17 nov. · 31 min", true]],
         ["hire", "Ressources humaines, managers", "L’entretien de recrutement", "Vous restez attentif au candidat. Ses réponses sont notées, et vous comparez les entretiens sur pièces.", ["Entretien, cheffe de projet", "Mer. 11 nov. · 40 min", true]],
         ["inside", "Direction, finance", "La réunion interne sensible", "Budget, organisation, situation d’une personne. Les décisions et les actions sont notées sans passer par un service en ligne.", ["Comité budget, T1", "Jeu. 19 nov. · 45 min", true]]],
     },
     en: {
-      kicker: "Who it’s for", h: "An assistant made for your line of work.",
+      kicker: "Use cases", h: "An assistant made for your line of work.",
       cases: [["client", "Consultants, lawyers, accountants, coaches", "The client meeting", "You listen to your client instead of taking notes. The minutes are ready to read over and hand over.", ["Atelier Lumen, project kick-off", "Tue 17 Nov · 31 min", true]],
         ["hire", "HR, managers", "The job interview", "You stay with the candidate. Their answers are noted, and you compare interviews on the record.", ["Interview, project manager", "Wed 11 Nov · 40 min", true]],
         ["inside", "Leadership, finance", "The sensitive internal meeting", "Budget, organisation, a person’s situation. Decisions and actions are noted without going through an online service.", ["Budget committee, Q1", "Thu 19 Nov · 45 min", true]]],
@@ -153,7 +153,7 @@ const raw = {
   },
   ready: {
     fr: {
-      kicker: "Fonctions", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.", soon: "Bientôt",
+      kicker: "Fonctionnalités", h: "Votre assistant de réunion, au quotidien.", lead: "Le compte rendu ne reste pas dans un tiroir : il part où vous travaillez.", soon: "Bientôt",
       feats: [["share", "Partager d’un geste", "Vers Slack, Discord ou un webhook, quand vous le décidez : rien ne part jamais tout seul.", false],
         ["calendar", "Les dates dans votre agenda", "Les échéances dites pendant l’appel vont dans Google Agenda ou dans un fichier .ics.", false],
         ["headphones", "Réécouter un passage", "Un chiffre à vérifier ? Cliquez la phrase et vous entendez ce moment précis de l’appel.", false],
