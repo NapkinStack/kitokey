@@ -29,7 +29,7 @@ for (const lang of ["fr", "en"]) {
     const html = await section(lang);
     const stage = html.slice(html.indexOf('id="wstage"'), html.indexOf('<div class="flow">'));
     for (const layer of ["w-bar", "w-cloud", "w-lane me", "w-lane ot", "w-flow", "w-note", "w-ban2", "w-call", "w-page", "w-dates", "w-send"]) {
-      assert.match(stage, new RegExp(`class="${layer}[^"]*" aria-hidden="true"`), layer);
+      assert.match(stage, new RegExp(`class="${layer}[^"]*"(?: data-read="\\d")? aria-hidden="true"`), layer);
     }
     const cards = [...html.matchAll(/<article class="step[^"]*">[\s\S]*?<h3>(?:<svg[\s\S]*?<\/svg>)?([^<]+)<\/h3>\s*<p>([^<]+)<\/p>/g)];
     assert.deepEqual(cards.map((m) => m[1]), landing.walk[lang].tabs.map(([title]) => title));
@@ -87,7 +87,9 @@ async function page({ reduced = false, hash = "" } = {}) {
   return { stage, walk, tabs, said, page: pageEl, world, at, show: () => observer?.([{ isIntersecting: true }]), running: () => timer !== null };
 }
 
-test("the loop waits until the scene is visible, then steps at 3, 3.5, 5, 6, 5 and 5.5 s and starts again", async () => {
+// B7.2: a step lasts its animations' time (3, 3.5, 5, 6, 5, 5.5 s) or 2 s plus its text read at 3 words a second, the
+// longer; here each tab says « tN » and « step N said », 4 words: 3.33 s, longer than step 1's 3 s alone.
+test("the loop waits until the scene is visible, then steps at 3.33, 3.5, 5, 6, 5 and 5.5 s and starts again", async () => {
   const p = await page();
   assert.equal(p.running(), false, "it runs before the scene is seen");
   p.show();
@@ -98,10 +100,9 @@ test("the loop waits until the scene is visible, then steps at 3, 3.5, 5, 6, 5 a
     p.at(t);
     if (p.stage.dataset.step !== last) { last = p.stage.dataset.step; seen.push([t, last]); }
   }
-  // Each step is reached within one tick of its time: 3 s, then 3.5, 5, 6, 5 and 5.5 more, then step 1 again.
-  const near = (t, want) => Math.abs(t - want) <= 250;
-  assert.deepEqual(seen.map(([, s]) => s), ["2", "3", "4", "5", "6", "1"]);
-  for (const [[t], want] of seen.map((s, i) => [s, [3000, 6500, 11500, 17500, 22500, 28000][i]])) assert.ok(near(t, want), `${t} for ${want}`);
+  // The clock is the test's, ticking every 125 ms, so each change falls on a known tick: step 1 ends at the first tick
+  // past 3334 ms plus the first tick's lag (3500), then 3.5, 5, 6, 5 and 5.5 s more. With 3 s alone it fell at 3125.
+  assert.deepEqual(seen, [[3500, "2"], [7000, "3"], [12000, "4"], [18000, "5"], [23000, "6"], [28500, "1"]]);
 });
 
 test("under reduced motion, or with the tab hidden, the loop does not run", async () => {
@@ -159,7 +160,7 @@ test("the panel says the selected step's sentence to a screen reader, its layers
   const p = await page();
   p.show();
   assert.equal(p.said.textContent, "step 1 said");
-  p.at(3125);
+  p.at(3500); // B7.2: step 1 lasts 3.33 s here, its four words read
   assert.equal(p.said.textContent, "step 2 said");
 });
 
@@ -188,7 +189,7 @@ test("hovered or focused, the step holds; it goes on once the pointer and the fo
   p.at(8000);
   assert.equal(p.stage.dataset.step, "1", "it moved while hovered");
   p.walk.listeners.mouseleave();
-  p.at(8000 + 3125);
+  p.at(8000 + 3500); // B7.2: step 1 lasts 3.33 s here
   assert.equal(p.stage.dataset.step, "2", "it did not go on after the pointer left");
   p.walk.listeners.focusin();
   p.at(20000);
@@ -225,8 +226,9 @@ test("steps 5 and 6 have their layers shown in the CSS, the panels over the page
   assert.match(css, /\[data-step="6"\] \.w-send/);
   assert.match(css, /\[data-step="5"\] \.w-page, \[data-step="6"\] \.w-page/);
   assert.match(css, /\.flow \{ display: none; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-  // The audit at 5bab75a: the send dialog closes as the toast (2.6 s) says it sent.
-  assert.match(css, /\[data-step="6"\] \.w-send \{ animation: walk-close [\d.]+s ease-in-out 2\.4s forwards; \}/);
+  // The audit at 5bab75a: the send dialog closes as the toast says it sent; B7.2: once its text is read (--send-ms).
+  assert.match(css, /\[data-step="6"\] \.w-send \{ animation: walk-close [\d.]+s ease-in-out calc\(var\(--send-ms, 2000ms\) \+ 400ms\) forwards; \}/);
+  assert.match(css, /\[data-step="6"\] \.w-toast \{ transition-delay: calc\(var\(--send-ms, 2000ms\) \+ 600ms\); \}/);
 });
 
 // The coordinator's Chromium run at b3c22ac: walk.css's own « rise » took the place of the hero's (one @keyframes name

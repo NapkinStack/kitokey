@@ -121,11 +121,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             <span class="lockt"><Fragment set:html={ico("unlock", "ico i-off")} /><Fragment set:html={ico("lock", "ico i-on")} /></span>
             <span class="stop"><i></i></span>
           </div>
-          <div class="w-cloud" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
+          <div class="w-cloud" data-read="4" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
           {wk.lanes.map(([who, from], i) => <div class={`w-lane ${i ? "ot" : "me"}`} aria-hidden="true"><div class="lh"><Fragment set:html={ico(i ? "speaker" : "mic")} />{who} <small>{from}</small></div><div class="lane" data-lane={i ? "ot" : "me"}></div></div>)}
           <svg class="w-flow" aria-hidden="true"><path class="f-me" d="M300 194 C320 194 322 210 340 214" /><path class="f-ot" d="M300 312 C320 312 322 236 340 232" /></svg>
-          <p class="w-note" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
-          <div class="w-ban2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
+          <p class="w-note" data-read="1" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
+          <div class="w-ban2" data-read="2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
           <div class="w-call" aria-hidden="true">
             <div class="callwin"><div class="cb">{t("scene")[1]}</div><div class="cg">
               {[["Camille", "ot", "c"], ["Hugo", "ot", "h"], ["Léa", "ot", "l"], [t("scene")[2], "me", "s"]].map(([name, who, letter]) => (
@@ -152,18 +152,18 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             </div>
           </article>
           {/* B3: the dates to a calendar (step 5), the minutes sent (step 6): the app's own panels, over its page. */}
-          <div class="w-dates" aria-hidden="true">
+          <div class="w-dates" data-read="5" aria-hidden="true">
             <div class="wd-h"><Fragment set:html={ico("calendar")} /><b>{wk.dates.title}</b></div>
             {wk.dates.rows.map(([what, day]) => <div class="wd-row"><span class="tick"><Fragment set:html={ico("check")} /></span><span>{what}</span><span class="chip">{day}</span></div>)}
             <div class="wd-acts"><span class="wbtn">{wk.dates.google}</span><span class="wbtn pick">{wk.dates.ics}</span></div>
             <p class="wd-done"><Fragment set:html={ico("check")} />{wk.dates.saved}</p>
           </div>
-          <div class="w-send" aria-hidden="true">
+          <div class="w-send" data-read="6" aria-hidden="true">
             <b class="ws-h">{wk.send.to}</b><span class="ws-via">{wk.send.via}</span>
             <div class="ws-ask"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div>
             <div class="ws-acts"><span class="wbtn">{wk.send.cancel}</span><span class="wbtn go">{wk.send.confirm}</span></div>
           </div>
-          <p class="w-toast" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
+          <p class="w-toast" data-read="6" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
         </div>
       </div>
       <div class="flow">

@@ -129,3 +129,40 @@ for (const lang of ["fr", "en"]) {
     assert.equal(count(cases, /<span class="sig"><svg class="ico lock"/g), 3, "each meeting's line locked");
   });
 }
+
+// The decider on the walk (2026-11-29, relayed by the coordinator): step 6's text went by too fast to be read. Each
+// step lasts at least 2 s plus the time to read its visible text at 3 words a second: the selected tab's title and
+// sentence, and the scene's messages that step shows (its note, banner, cloud, dates, the send dialog and its toast);
+// the minutes' page is a picture of the result, not a text to read. In step 6, the dialog closes only once its text is
+// read, and the toast stays until its own is.
+const MESSAGES = { 1: [".w-note"], 2: [".w-ban2"], 3: [], 4: [".w-cloud"], 5: [".w-dates"], 6: [".w-send", ".w-toast"] };
+test("each step of the walk lasts 2 s plus its text read at 3 words a second; step 6's dialog and toast wait for their reading", async () => {
+  const found = [];
+  await look(async (browser, origin) => {
+    for (const lang of ["fr", "en"]) {
+      for (let step = 1; step <= 6; step++) {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.goto(`${origin}/${lang}/#walk-${step}`, { waitUntil: "networkidle" });
+        const got = await page.evaluate(([step, messages]) => {
+          const words = (el) => (el.textContent.match(/[\p{L}\p{N}][\p{L}\p{N}’'.-]*/gu) ?? []).length;
+          const tab = document.querySelector(".wtab[aria-selected='true']");
+          const stage = document.getElementById("wstage");
+          const said = words(tab.querySelector("b")) + words(tab.querySelector(".d")) + messages.reduce((n, q) => n + words(stage.querySelector(q)), 0);
+          const ms = (v) => (v.endsWith("ms") ? parseFloat(v) : parseFloat(v) * 1000);
+          const duration = ms(getComputedStyle(document.getElementById("walk")).getPropertyValue("--step-ms").trim());
+          const send = stage.querySelector(".w-send"), toast = stage.querySelector(".w-toast");
+          return { said, duration, send: words(send), toast: words(toast), close: ms(getComputedStyle(send).getPropertyValue("--send-ms").trim() || "0ms") };
+        }, [step, MESSAGES[step]]);
+        const bound = 2000 + got.said * 1000 / 3;
+        if (!(got.duration >= bound)) found.push([lang, step, "duration", got.duration, "<", Math.ceil(bound)]);
+        if (step === 6) {
+          // The dialog shows at 0.5 s, its « Envoyer » pressed once its text is read, the toast 0.6 s later, then read.
+          if (!(got.close >= 500 + got.send * 1000 / 3)) found.push([lang, step, "dialog", got.close, got.send]);
+          if (!(got.duration >= got.close + 600 + got.toast * 1000 / 3)) found.push([lang, step, "toast", got]);
+        }
+        await page.close();
+      }
+    }
+  });
+  assert.deepEqual(found, []);
+});
