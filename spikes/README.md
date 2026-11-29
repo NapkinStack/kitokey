@@ -1,6 +1,6 @@
 # Spikes
 
-Throwaway probes of the first cycle. Their product is what they record in the cycle's file
+Throwaway probes. Their product is what they record in the cycle's file
 (`docs/project/cycles/`), not this code: nothing here is a module, and nothing here ships.
 
 | Probe | Deliverable | Question |
@@ -9,6 +9,7 @@ Throwaway probes of the first cycle. Their product is what they record in the cy
 | [`d1-shell/`](d1-shell/) | D1, second half | Does a web-view application get a window that renders, a tray icon, and a global shortcut that fires while another window has the focus? |
 | [`d2-local-minutes/`](d2-local-minutes/) | D2 | Are all-local minutes of a French meeting worth keeping, on the decider's laptop? |
 | [`d4-engine/`](d4-engine/) | D4, before its engine is chosen | Does a native engine, linked into a Rust program, transcribe a French meeting as well and as fast as the Python one? |
+| [`mas-sandbox/`](mas-sandbox/) (branch `spike/mas-sandbox`, never merged) | The Mac App Store, before ADR-0017's macOS deliverables | Can an app under the App Sandbox record another app's sound, by Core Audio's process tap or by ScreenCaptureKit's audio? |
 
 ## Running `d2-local-minutes`
 

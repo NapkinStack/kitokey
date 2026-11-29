@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.kitokey.spike.sandbox-test</string>
+	<key>CFBundleName</key>
+	<string>Kitokey Test</string>
+	<key>CFBundleDisplayName</key>
+	<string>Kitokey Test</string>
+	<key>CFBundleExecutable</key>
+	<string>KitokeyTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Test Kitokey : enregistre un son de test, rien n’est envoyé.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Test Kitokey : enregistre un son de test, rien n’est envoyé.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Test Kitokey : enregistre un son de test, rien n’est envoyé.</string>
+</dict>
+</plist>
