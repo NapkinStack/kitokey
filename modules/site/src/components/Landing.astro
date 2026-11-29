@@ -14,24 +14,26 @@ import "../styles/end.css";
 
 const { lang } = Astro.props;
 const t = (key) => w[key][lang];
-const [howId, privacyId, whoId, priceId, faqId] = t("nav").map(([id]) => id);
+// B7: the menu leads to the features first; the walkthrough, the first section under the hero, out of it (the audit, point 5).
+const [readyId, privacyId, whoId, priceId, faqId] = t("nav").map(([id]) => id);
+const howId = lang === "fr" ? "parcours" : "how";
 const installId = lang === "fr" ? "installer" : "install";
 const needId = lang === "fr" ? "besoins" : "needs";
 const wk = t("walk");
 const sv = t("sovereign");
 const wh = t("who");
 const rd = t("ready");
-const readyId = lang === "fr" ? "fonctions" : "features";
 const wTitles = wk.tabs.map(([title]) => title);
 const [h1a, h1b, lead] = t("hero");
 const [buyLine, storeSoon, linuxFree, macSoon] = t("buy");
 const [sceneAlt, callTitle, you, when, confidential, mTitle, mMeta, mProv, mHigh, mText, mActs, acts] = t("scene");
-const [gEyebrow, gH, gLead, copy, osLabel, copied, failed] = t("install");
+const [gEyebrow, gH, gLead, copy, osLabel, copied, failed, copyName] = t("install");
 const pr = t("price");
 const [faqKicker, faqH, faq] = t("faq");
 const [finalH, finalP] = t("final");
 const notes = t("channelNotes");
 const [mailLabel, mailSaid, mailWhat, mailGo] = say("notify", lang);
+// B7: the capture's three marks, each on the card that says it (the audit, points 1 and 2).
 // Each system's own mark, unaltered, decorative beside its name (BRANDS.md); a link cannot sit in a tab, so Fedora's
 // and Debian's projects are linked in their panel.
 // The three distributions' marks, at the install tabs' height (18 px): Fedora's « f » alone, its wordmark a speck at this size;
@@ -41,7 +43,7 @@ const marks = { fedora: ["/img/brands/fedora-icon-2021.svg", 18, 18], ubuntu: ["
 const mark = (os) => marks[os] && `<img class="mark-${os}" src="${marks[os][0]}" alt="" width="${marks[os][1]}" height="${marks[os][2]}" />`;
 const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ </span>${c.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`).join("\n");
 ---
-<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")}>
+<Page lang={lang} title={t("title")} description={t("description")} path="" nav={t("nav")} notify={mailGo}>
   <script slot="head" src="/site.js" defer is:inline></script>
   <script slot="head" src="/hero.js" defer is:inline></script>
   <script slot="head" src="/walk.js" defer is:inline></script>
@@ -55,7 +57,14 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         <div class="buy">
           <p class="buy-line">{buyLine}</p>
           <div class="cta">
-            <a class="store-soon" href="#notify"><span><span class="mark" aria-hidden="true"></span>{storeSoon}</span></a>
+            {/* B7 (the audit, bonus 1): the release's form in the hero, one field and its button on one line, as
+                Superhuman's and Linear's waiting lists were; posted to /notify, no script needed; the price card keeps its own. */}
+            <form class="notify hero-notify" method="post" action="/notify">
+              <div class="notify-row"><input id="hero-email" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder={mailLabel} aria-label={mailLabel} aria-describedby="hero-said" /><button type="submit"><span class="mark" aria-hidden="true"></span>{storeSoon}</button></div>
+              <input type="hidden" name="lang" value={lang} />
+              <div class="trap" aria-hidden="true"><input name="hp_field" type="text" tabindex="-1" autocomplete="off" /></div>
+              <p class="notify-said" id="hero-said">{mailSaid} <a href={`/${lang}/privacy/`}>{mailWhat}</a></p>
+            </form>
             <a class="quiet" href={`#${installId}`}><img class="tux" src="/img/brands/tux.svg" alt="" width="22" height="26" />{linuxFree}</a>
           </div>
         </div>
@@ -90,6 +99,8 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
         </article>
       </div>
     </div>
+    {/* B7 (the audit, bonus 2): what a buyer can check, in words, no third party's logo. */}
+    <div class="wrap proofs-w"><p class="proofs">{t("proofs").map((said) => <span>{said}</span>)}</p></div>
   </section>
 
   <section class="walk-band" id={howId} aria-labelledby={`${howId}-h`}>
@@ -110,12 +121,11 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             <span class="lockt"><Fragment set:html={ico("unlock", "ico i-off")} /><Fragment set:html={ico("lock", "ico i-on")} /></span>
             <span class="stop"><i></i></span>
           </div>
-          <span class="w-lockchip chip chip-private" aria-hidden="true"><Fragment set:html={ico("lock")} />{wk.lockOn}</span>
-          <div class="w-cloud" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
+          <div class="w-cloud" data-read="4" aria-hidden="true"><b>{wk.cloud[0]}</b><span>{wk.cloud[1]}</span></div>
           {wk.lanes.map(([who, from], i) => <div class={`w-lane ${i ? "ot" : "me"}`} aria-hidden="true"><div class="lh"><Fragment set:html={ico(i ? "speaker" : "mic")} />{who} <small>{from}</small></div><div class="lane" data-lane={i ? "ot" : "me"}></div></div>)}
           <svg class="w-flow" aria-hidden="true"><path class="f-me" d="M300 194 C320 194 322 210 340 214" /><path class="f-ot" d="M300 312 C320 312 322 236 340 232" /></svg>
-          <p class="w-note" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
-          <div class="w-ban2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
+          <p class="w-note" data-read="1" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.note}</p>
+          <div class="w-ban2" data-read="2" aria-hidden="true"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div>
           <div class="w-call" aria-hidden="true">
             <div class="callwin"><div class="cb">{t("scene")[1]}</div><div class="cg">
               {[["Camille", "ot", "c"], ["Hugo", "ot", "h"], ["Léa", "ot", "l"], [t("scene")[2], "me", "s"]].map(([name, who, letter]) => (
@@ -124,7 +134,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
             </div></div>
           </div>
           <article class="w-page" aria-hidden="true">
-            <div class="hdr"><span class="num">{t("scene")[3]}</span><span class="chip chip-private"><Fragment set:html={ico("lock")} />{t("scene")[4]}</span></div>
+            <div class="hdr"><span class="num">{t("scene")[3]}</span></div>
             <div class="ttl">{t("scene")[5]}</div>
             <div class="meta">{wk.meta}</div>
             <div class="acts"><span class="share">{wk.share}</span><span class="sp"></span><span class="privpill"><Fragment set:html={ico("lock")} />{t("scene")[4]}<span class="sw"></span></span></div>
@@ -141,6 +151,19 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               </div>
             </div>
           </article>
+          {/* B3: the dates to a calendar (step 5), the minutes sent (step 6): the app's own panels, over its page. */}
+          <div class="w-dates" data-read="5" aria-hidden="true">
+            <div class="wd-h"><Fragment set:html={ico("calendar")} /><b>{wk.dates.title}</b></div>
+            {wk.dates.rows.map(([what, day]) => <div class="wd-row"><span class="tick"><Fragment set:html={ico("check")} /></span><span>{what}</span><span class="chip">{day}</span></div>)}
+            <div class="wd-acts"><span class="wbtn">{wk.dates.google}</span><span class="wbtn pick">{wk.dates.ics}</span></div>
+            <p class="wd-done"><Fragment set:html={ico("check")} />{wk.dates.saved}</p>
+          </div>
+          <div class="w-send" data-read="6" aria-hidden="true">
+            <b class="ws-h">{wk.send.to}</b><span class="ws-via">{wk.send.via}</span>
+            <div class="ws-ask"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div>
+            <div class="ws-acts"><span class="wbtn">{wk.send.cancel}</span><span class="wbtn go">{wk.send.confirm}</span></div>
+          </div>
+          <p class="w-toast" data-read="6" aria-hidden="true"><Fragment set:html={ico("check")} />{wk.send.done}</p>
         </div>
       </div>
       <div class="flow">
@@ -151,45 +174,12 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
               {i === 1 && <><span class="privpill on"><Fragment set:html={ico("lock")} />{t("scene")[4]}<span class="sw"></span></span><div class="pbanner"><Fragment set:html={ico("lock")} /><span>{wk.banner}</span></div></>}
               {i === 2 && <div class="mini"><div class="mini-h">{wk.tabsPage[1]}</div>{wk.lines.slice(0, 2).map(([time, side, said]) => <div class="mini-l"><span class="t">{time}</span><span><b class={side ? "by-ot" : "by-me"}>{wk.lanes[side][0]}</b>{said}</span></div>)}</div>}
               {i === 3 && <div class="mini"><div class="mini-h">{wk.tabsPage[0]}</div><div class="mini-p">{wk.mini[0]}</div>{wk.mini[1].map(([who, what, day]) => <div class="mini-act"><b>{who}</b><span>{what}</span><span class="chip"><Fragment set:html={ico("calendar")} />{day}</span></div>)}</div>}
+              {i === 4 && <div class="mini"><div class="mini-h">{wk.dates.title}</div>{wk.dates.rows.map(([what, day]) => <div class="mini-act"><b class="tick"><Fragment set:html={ico("check")} /></b><span>{what}</span><span class="chip">{day}</span></div>)}<div class="mini-p">{wk.dates.saved}</div></div>}
+              {i === 5 && <div class="mini"><div class="mini-h">{wk.send.to}</div><div class="pbanner"><Fragment set:html={ico("lock")} /><span>{wk.send.ask}</span></div><div class="mini-p">{wk.send.done}</div></div>}
             </div>
             <p class="n">{i + 1}</p>
-            <h3>{i === 1 && <Fragment set:html={ico("lock")} />}{title}</h3>
-            <p>{wk.cards[i]}</p>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <section class="mid" id={privacyId} aria-labelledby={`${privacyId}-h`}>
-    <div class="wrap">
-      <div class="sh rise"><p class="kicker">{sv.kicker}</p><h2 id={`${privacyId}-h`}>{sv.h}</h2><p>{sv.lead}</p></div>
-      <div class="io rise">
-        <div class="box here">
-          <div class="box-h"><span class="tile" set:html={ico("laptop")} /><div><h3><Fragment set:html={ico("lock")} />{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
-          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("laptop")} /></div>)}</div>
-        </div>
-        <div class="box">
-          <div class="box-h"><span class="tile" set:html={ico("cloud")} /><div><h3>{sv.leaves[0]}</h3><p>{sv.leaves[1]}</p></div></div>
-          <div class="items">{sv.chosen.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r"><span class="sw2" role="img" aria-label={sv.leaves[2]}></span></span></div>)}</div>
-        </div>
-      </div>
-      <div class="proof rise">{sv.proof.map(([icon, title, said], i) => <article class="pf"><span class={i === 0 ? "tile priv" : "tile"} set:html={ico(icon)} /><h3>{title}</h3><p>{said}</p></article>)}</div>
-      <figure class="shot-f"><img class="shot" src={`/img/app/meeting-${lang}.webp`} alt={sv.shot} width="1920" height="1080" loading="lazy" decoding="async" /></figure>
-    </div>
-  </section>
-
-  <section class="mid mid-band" id={whoId} aria-labelledby={`${whoId}-h`}>
-    <div class="wrap">
-      <div class="sh rise"><p class="kicker">{wh.kicker}</p><h2 id={`${whoId}-h`}>{wh.h}</h2></div>
-      <div class="cases rise">
-        {wh.cases.map(([icon, people, title, said, [meeting, when, locked]]) => (
-          <article class="case">
-            <span class="tile" set:html={ico(icon)} />
-            <p class="who-l">{people}</p>
             <h3>{title}</h3>
-            <p>{said}</p>
-            <div class="lrow" aria-hidden="true"><b>{meeting}</b><span class="num">{when}</span><span class="sig">{locked && <Fragment set:html={ico("lock", "ico lock")} />}<Fragment set:html={ico("file")} /></span></div>
+            <p>{wk.cards[i]}</p>
           </article>
         ))}
       </div>
@@ -203,18 +193,61 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
     </div>
   </section>
 
+  <section class="mid" id={privacyId} aria-labelledby={`${privacyId}-h`}>
+    <div class="wrap">
+      <div class="sh rise"><p class="kicker">{sv.kicker}</p><h2 id={`${privacyId}-h`}>{sv.h}</h2><p>{sv.lead}</p></div>
+      <div class="io rise">
+        <div class="box here">
+          <div class="box-h"><span class="tile priv" set:html={ico("lock")} /><div><h3>{sv.here[0]}</h3><p>{sv.here[1]}</p></div></div>
+          <div class="items">{sv.stays.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r here-i" role="img" aria-label={sv.here[2]} set:html={ico("check")} /></div>)}</div>
+        </div>
+        <div class="box">
+          <div class="box-h"><span class="tile" set:html={ico("cloud")} /><div><h3>{sv.leaves[0]}</h3><p>{sv.leaves[1]}</p></div></div>
+          <div class="items">{sv.chosen.map(([icon, what, said]) => <div class="item"><Fragment set:html={ico(icon)} /><b>{what}</b><span class="d">{said}</span><span class="r"><span class="sw2" role="img" aria-label={sv.leaves[2]}></span></span></div>)}</div>
+        </div>
+      </div>
+      {/* B7.1b, direction D (the decider, 2026-11-29): the proofs as a short list, then the app's own page (a meeting's
+          header and minutes) bleeding off the right edge, tilted, in the site's theme; whole and centred from 1600 px.
+          On a phone, the proofs 2 × 2, then the crop of its minutes. The list then the frame rise; the frame keeps its
+          own transform, so the reveal moves .pshot's children, never .pshot-f. */}
+      <div class="pshot rise">
+        <ul class="pl">{sv.proof.map(([icon, title], i) => <li><span class={i === 0 ? "pl-i priv" : "pl-i"} set:html={ico(icon)} /><h3>{title}</h3></li>)}</ul>
+        <div class="pshot-s">
+          <figure class="pshot-f">{["light", "dark"].map((theme) => <picture class={`on-${theme}`}><source media="(max-width: 640px)" srcset={`/img/app/meeting-${lang}-${theme}-minutes.webp`} width="766" height="910" /><img class="shot" src={`/img/app/meeting-${lang}-${theme}-preview.webp`} alt={sv.shot} width="2880" height="1800" loading="lazy" decoding="async" /></picture>)}</figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mid mid-band" id={whoId} aria-labelledby={`${whoId}-h`}>
+    <div class="wrap">
+      <div class="sh rise"><p class="kicker">{wh.kicker}</p><h2 id={`${whoId}-h`}>{wh.h}</h2></div>
+      <div class="cases rise">
+        {wh.cases.map(([scene, people, title, said, [meeting, when, locked]]) => (
+          <article class="case">
+            <Scene kind={scene} />
+            <p class="who-l">{people}</p>
+            <h3>{title}</h3>
+            <p>{said}</p>
+            <div class="lrow" aria-hidden="true"><b>{meeting}</b><span class="num">{when}</span><span class="sig">{locked && <Fragment set:html={ico("lock", "ico lock")} />}<Fragment set:html={ico("file")} /></span></div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+
   <section class="end end-band" id={priceId} aria-labelledby={`${priceId}-h`}>
     <div class="wrap">
       <div class="sh rise"><p class="kicker">{pr.kicker}</p><h2 id={`${priceId}-h`}>{pr.h}</h2></div>
       <div class="price rise">
         <article class="pcard main">
-          <div class="pc-top"><div class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /><span class="chip chip-warning">{pr.soon}</span></span></div></div>
           <h3 class="sr-only">{pr.main[0]}</h3>
-          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span></div><p class="pnote">{pr.main[3]}</p></div>
+          {/* B6: the systems' marks on the price's line, one row less (the decider: the price in one screen). */}
+          <div class="pblock"><div class="amount"><b class="num">{pr.main[1]}</b><span>{pr.main[2]}</span><span class="oslogos"><span class="lg win"><img src="/img/brands/windows-logo-2021.svg" alt="Windows" width="30" height="30" /></span><span class="lg apl"><img class="on-light" src="/img/brands/apple-logo-black.svg" alt="macOS" width="26" height="32" /><img class="on-dark" src="/img/brands/apple-logo-white.svg" alt="macOS" width="26" height="32" /><span class="chip chip-warning">{pr.soon}</span></span></span></div><p class="pnote">{pr.main[3]}</p></div>
           <div class="strip" role="group" aria-label={pr.main[4]}>{pr.main[5].map(([big, small]) => <span><b class="num">{big}</b>{small}</span>)}</div>
-          <div class="incl"><p class="incl-h">{pr.main[6]}</p><ul class="checks">{pr.main[7].map((item) => <li><Fragment set:html={ico("check")} />{item}</li>)}</ul></div>
-          <p class="mac">{pr.main[8]}</p>
-          <div class="row-b"><p class="soon-line"><span class="mark" aria-hidden="true"></span>{pr.main[9]}</p></div>
+          <p class="mac">{pr.main[6]}</p>
+          <div class="row-b"><p class="soon-line"><span class="mark" aria-hidden="true"></span>{pr.main[7]}</p></div>
           {/* « Me prévenir de la sortie » (ADR-0021): posted to the site's own /notify, no script needed. The trap is a
               field no person sees nor reaches; a robot that fills it is told it worked. */}
           <form class="notify" id="notify" method="post" action="/notify">
@@ -226,42 +259,40 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
           </form>
         </article>
         <article class="pcard linux">
-          <div class="pc-top"><div class="oslogos"><span class="lg tux-l"><img src="/img/brands/tux.svg" alt="" width="34" height="40" /></span></div></div>
           <h3 class="sr-only">{pr.linux[0]}</h3>
-          <div class="pblock"><div class="amount"><b>{pr.linux[1]}</b></div><p class="pnote">{pr.linux[2]}</p></div>
+          <div class="pblock"><div class="amount"><b>{pr.linux[1]}</b><span class="oslogos"><span class="lg tux-l"><img src="/img/brands/tux.svg" alt="" width="34" height="40" /></span></span></div><p class="pnote">{pr.linux[2]}</p></div>
           <div class="strip" role="group" aria-label={pr.linux[3]}>{pr.linux[4].map(([big, small]) => <span><b><Fragment set:html={mark(big.toLowerCase())} />{big}</b>{small}</span>)}</div>
-          <div class="incl"><p class="incl-h">{pr.linux[5]}</p><ul class="checks">{pr.linux[6].map((item) => <li><Fragment set:html={ico("check")} />{item}</li>)}</ul></div>
-          <div class="row-b"><a class="install-l" href={`#${installId}`}><Fragment set:html={ico("download")} />{pr.linux[7]}</a></div>
+          <p class="mac">{pr.linux[5]}</p>
+          <div class="row-b"><a class="install-l" href={`#${installId}`}><Fragment set:html={ico("download")} />{pr.linux[6]}</a></div>
         </article>
       </div>
-      <p class="nosub"><Fragment set:html={ico("check")} /><span><b>{pr.nosub[0]}</b>{pr.nosub[1]}</span></p>
-    </div>
-  </section>
-
-  <section class="end end-need" id={needId} aria-labelledby={`${needId}-h`}>
-    <div class="wrap">
-      <h2 id={`${needId}-h`} class="sr-only">{t("need")[0]}</h2>
-      <details class="need">
-        <summary><span class="tile" set:html={ico("chip")} /><span><b>{t("need")[0]}</b><span class="s">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
+      {/* B7.3 (the audit, point 7): the requirements a line under the cards, folded, as Raycast, Apple and 1Password put
+          « System requirements » by the buy button; its anchor kept (#besoins, #needs). */}
+      <details class="need req" id={needId}>
+        <summary><Fragment set:html={ico("chip")} /><span class="req-s">{t("need")[0]} <span class="more">{t("need")[1]}</span></span><Fragment set:html={ico("chev", "ico chev")} /></summary>
         <div class="need-body">{t("hardware").map(([, h, sub, lines]) => <div><h3>{h}</h3><p>{sub}</p><ul>{lines.map((x) => <li>{x}</li>)}</ul></div>)}</div>
       </details>
     </div>
   </section>
 
-  <section class="end" id={installId} aria-labelledby="get-h">
+  <section class="end end-get" id={installId} aria-labelledby="get-h">
     <div class="wrap get">
       <div class="sh"><p class="kicker">{gEyebrow}</p><h2 id="get-h">{gH}</h2><p class="sub">{gLead}</p></div>
+      {/* B6: the install a card of the site, its systems' tabs (WAI-ARIA APG, an arrow moving the choice) and « Copy » in
+          its header, the commands under them. B7.3 (the audit, point 8, and the decider): Fedora's note alone, in its panel's
+          foot, as GitHub's and Stripe's code blocks; « Copy » a pictogram and its word. Without the script, every system's
+          commands show, each panel labelled by its tab. */}
       <div class="code" data-copied={copied} data-failed={failed}>
-        <div class="code-bar">
-          <div class="os-tabs" role="group" aria-label={osLabel}>
-            {channels.map(([os, name], i) => <button type="button" class="os-tab" data-os={os} aria-pressed={i === 0 ? "true" : "false"}>{marks[os] && <Fragment set:html={mark(os)} />}<span>{name}</span></button>)}
+        <div class="code-h">
+          <div class="os-tabs" role="tablist" aria-label={osLabel}>
+            {channels.map(([os, name], i) => <button type="button" class="os-tab" data-os={os} role="tab" id={`os-tab-${os}`} aria-controls={`os-panel-${os}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? "0" : "-1"}>{marks[os] && <Fragment set:html={mark(os)} />}<span>{name}</span></button>)}
           </div>
-          <button class="copy" type="button" aria-describedby="copy-status" hidden>{copy}</button>
+          <button class="copy" type="button" aria-label={copyName} aria-describedby="copy-status" hidden><Fragment set:html={ico("copy")} /><span class="copy-l">{copy}</span></button>
         </div>
-        {channels.map(([os, , commands]) => <>
+        {channels.map(([os, , commands]) => <div class="os-panel" id={`os-panel-${os}`} role="tabpanel" aria-labelledby={`os-tab-${os}`} data-os={os}>
           <pre class="os-code" data-os={os}><code set:html={prompt(commands)} /></pre>
-          {notes[os] && <p class="os-note" data-os={os} set:html={notes[os]} />}
-        </>)}
+          {notes[os] && <p class="os-foot" set:html={notes[os]} />}
+        </div>)}
         <p class="sr-only" id="copy-status" aria-live="polite"></p>
       </div>
     </div>
@@ -270,7 +301,7 @@ const prompt = (commands) => commands.split("\n").map((c) => `<span class="p">$ 
   <section class="end" id={faqId} aria-labelledby={`${faqId}-h`}>
     <div class="wrap faq-grid">
       <div class="sh"><p class="kicker">{faqKicker}</p><h2 id={`${faqId}-h`}>{faqH}</h2></div>
-      <div class="faq">{faq.map(([q, answer], i) => <details open={i === 0}><summary><span>{q}</span><Fragment set:html={ico("chev", "ico chev")} /></summary><div class="a">{answer.map((p) => <p>{p}</p>)}</div></details>)}</div>
+      <div class="faq">{faq.map(([q, answer], i) => <details open={i === 0}><summary><span>{q}</span><Fragment set:html={ico("chev", "ico chev")} /></summary><div class="a">{answer.map((p) => <p set:html={p} />)}</div></details>)}</div>
     </div>
   </section>
 

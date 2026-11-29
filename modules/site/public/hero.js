@@ -12,6 +12,11 @@
     const onScroll = () => top.classList.toggle("scrolled", window.scrollY > 8);
     addEventListener("scroll", onScroll, { passive: true });
     onScroll();
+    // B7.3: the header's « Tell me » once the hero's form has left the screen (shown on a phone only, hero.css).
+    const form = document.querySelector(".hero-notify");
+    if (form && "IntersectionObserver" in window) {
+      new IntersectionObserver(([e]) => top.classList.toggle("past-hero", !e.isIntersecting && e.boundingClientRect.top < 0)).observe(form);
+    }
   }
 
   // The bar's two meters, static, from the app's own trace: « Vous » in the accent, « Les autres » in their colour.
