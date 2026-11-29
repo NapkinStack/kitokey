@@ -11641,6 +11641,9 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
             saved = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 5)
             redrawn = wait_for(browser, lambda b: b.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes')"), 5)
             time.sleep(1)
+            # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
+            # back to the list, before its note is looked at (D123) — a note in a hidden tab has no box to see.
+            browser.find_element(By.ID, "minutes")
             got = browser.execute_script("const m = document.getElementById('minutes'), n = document.getElementById('minutes-unsaved');"
                                          " return {value: m ? m.value : null, note: !!n && n.getClientRects().length > 0}")
             check("Settings: a model chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948)",
