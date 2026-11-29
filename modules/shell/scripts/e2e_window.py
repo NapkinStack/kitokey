@@ -7659,8 +7659,10 @@ def versions_kept(now: dt.datetime) -> None:
     (meeting / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
-    first = ("---\ncontract: minutes/v1\nmade: 2026-10-18T13:00:00+02:00\nprovider: local\nmodel: qwen3:14b\ncontext: null\n---\n\n"
-             "## 1.\n\nLa première version.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    # The kept version says how long it took and what it cost (minutes/v4, D97, D51): its line in « Versions » says both.
+    first = ("---\ncontract: minutes/v4\nmade: 2026-10-18T13:00:00+02:00\nprovider: local\nmodel: qwen3:14b\ncontext: null\n"
+             "cost: 0.0123\ncurrency: USD\nmade_in: 125\n---\n\n"
+             "## Points saillants\n\nLa première version.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
     (meeting / "minutes.md").write_text(first)
     settings = 'after = "nothing"\nreminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n'
     current, kept = meeting / "minutes.md", meeting / "minutes-previous.md"
@@ -7697,9 +7699,10 @@ def versions_kept(now: dt.datetime) -> None:
               not browser.find_elements(By.ID, "minutes-previous"), len(browser.find_elements(By.ID, "minutes-previous")))
         listed = versions(browser) or []
         mine = [row for row in listed if row[0] == "minutes"]
-        check("« Versions »: the summary's current one, then the kept one, each its line of provenance — when, its model —; only the kept one made current or deleted",
+        check("« Versions »: the summary's current one, then the kept one, each its line of provenance — when, its model, how long it took and its cost when its file says —; only the kept one made current or deleted",
               len(mine) == 2 and mine[0][1:3] == ["current", "Actuelle"] and "Mistral" in mine[0][3] and mine[0][4] == []
               and mine[1][1:3] == ["previous", "Précédente"] and "18 oct." in mine[1][3] and "Qwen3 14b" in mine[1][3]
+              and "en 2 min 05 s" in mine[1][3] and "0,012" in mine[1][3] and "$" in mine[1][3]
               and mine[1][4] == ["Rendre actuelle", "Supprimer…"], listed)
         found = axe_violations(browser)
         check("fr, light: « Versions » open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
