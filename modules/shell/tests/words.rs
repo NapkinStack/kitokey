@@ -451,8 +451,8 @@ fn audio_sent_to_the_trash_is_said_with_its_counts_and_a_refusal_never_claims_to
     // user's language, without the system's own wording.
     assert_eq!(
         said(Language::English, Err(Refusal::NotAllowed)),
-        "Some audio couldn’t be moved to the trash | The trash refused access. The rest is untouched — \
-         nothing was deleted."
+        "Some audio couldn’t be moved to the trash | The trash refused access. The rest is untouched. \
+         Nothing was deleted."
     );
     assert_eq!(
         said(Language::French, Err(Refusal::NoSpace)),
@@ -2032,14 +2032,14 @@ fn the_bar_says_a_silence_as_the_notifications_do() {
             "Votre micro",
             "Le son de la réunion",
             "n’est pas coupé sur l’appareil et qu’il est allumé",
-            "rien depuis 2\u{a0}min — enregistrement en cours",
+            "depuis 2\u{a0}min. L’enregistrement continue.",
         ),
         (
             Language::English,
             "Your microphone",
             "Meeting audio",
             "isn’t muted on the device and that it’s switched on",
-            "silent for 2 min — still recording",
+            "silent for 2 min. Still recording.",
         ),
     ];
     for (language, me, others, gesture, silent) in cases {
@@ -2383,7 +2383,7 @@ fn a_test_with_a_cause_says_it_alone_the_raw_text_only_in_developer_mode() {
         (Cause::TooMany, "Wait, or check your plan"),
         (
             Cause::Down,
-            "Try again later. If the model runs on this computer, it may be too large for its memory — choose a smaller one",
+            "Try again later. If the model runs on this computer, it may be too large for its memory. Choose a smaller one",
         ),
         (Cause::NoTimes, "Choose one that does in Settings"),
     ] {

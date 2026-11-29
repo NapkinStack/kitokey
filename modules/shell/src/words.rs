@@ -281,7 +281,7 @@ pub fn of(said: &Said, reminder: bool, language: Language) -> Option<Notice> {
         (Said::Silent(Source::Me), French) => ("Aucun son de votre micro", "Rien depuis 10 secondes. L’enregistrement continue."),
         (Said::Silent(Source::Others), English) => (
             "No sound from the meeting",
-            "Nothing for 10 seconds — is the call playing on this computer? Recording continues.",
+            "Nothing for 10 seconds. Is the call playing on this computer? Recording continues.",
         ),
         (Said::Silent(Source::Others), French) => (
             "Aucun son de la réunion",
@@ -419,7 +419,7 @@ pub fn menu(language: Language) -> Menu {
             stopping: "Stopping…",
             quit: "Quit Kitokey",
             open: "Open Kitokey",
-            recording: "Kitokey — recording",
+            recording: "Kitokey is recording",
             transcribe: "Transcribe last recording",
             transcribing: "Transcribing…",
             minutes: "Write summary of last recording",
@@ -432,7 +432,7 @@ pub fn menu(language: Language) -> Menu {
             stopping: "Arrêt en cours…",
             quit: "Quitter Kitokey",
             open: "Ouvrir Kitokey",
-            recording: "Kitokey — enregistrement en cours",
+            recording: "Kitokey enregistre",
             transcribe: "Transcrire le dernier enregistrement",
             transcribing: "Transcription en cours…",
             minutes: "Rédiger le compte rendu du dernier enregistrement",
@@ -2252,7 +2252,7 @@ pub fn window(language: Language) -> Window {
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
             no_minutes: "No summary yet.",
-            being_made: "Still transcribing — more is on its way.",
+            being_made: "Still transcribing. More is on its way.",
             unreadable: "This version of Kitokey can’t read this file.",
             unread: "{} unreadable line(s) skipped.",
             no_match: "No results.",
@@ -2277,7 +2277,7 @@ pub fn window(language: Language) -> Window {
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
-            model_chosen_missing: "{} — not downloaded yet",
+            model_chosen_missing: "{} (not downloaded yet)",
             offered_ollama_size: "about 5 GB",
             offered_ollama_good: "For summaries, on this computer, with Ollama",
             offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
@@ -2307,7 +2307,7 @@ pub fn window(language: Language) -> Window {
             builtin: "built in",
             home: "Home folder",
             transcription: "Transcription",
-            on_this_computer: "On this computer — nothing is sent",
+            on_this_computer: "On this computer, nothing is sent",
             reminder: [
                 "Remind me to tell participants",
                 "When a recording starts, a reminder prompts you to announce it.",
@@ -2338,7 +2338,7 @@ pub fn window(language: Language) -> Window {
             offer_choices: ["Offer to record", "Do nothing"],
             autostart: [
                 "Open Kitokey at login",
-                "Quietly, with no window — so Kitokey still offers to record your calls after a restart.",
+                "Quietly, with no window, so Kitokey still offers to record your calls after a restart.",
             ],
             autostart_held: [
                 "Turned off in Windows: turn it back on in Settings › Apps › Startup.",
@@ -2399,7 +2399,7 @@ pub fn window(language: Language) -> Window {
             ],
             actions_cells: ["Who", "What", "When"],
             unsettled: "not specified",
-            model_recommended: "{} — recommended",
+            model_recommended: "{} (recommended)",
             play: "Play",
             pause: "Pause",
             time_listen: "Play from {}",
@@ -2435,8 +2435,8 @@ pub fn window(language: Language) -> Window {
             small_mic: "Your microphone",
             small_meeting: "Meeting audio",
             small_note: "When you stop, transcription starts on its own. You’ll get a notification.",
-            bar_silent_me: "Your microphone: silent for 2 min — still recording.",
-            bar_silent_others: "Meeting: silent for 2 min — still recording.",
+            bar_silent_me: "Your microphone has been silent for 2 min. Still recording.",
+            bar_silent_others: "The meeting has been silent for 2 min. Still recording.",
             small_nothing: "No signal: check the microphone isn’t muted on the device and that it’s switched on.",
             small_waiting_me: "Your microphone isn’t being recorded right now.",
             small_waiting_others: "Meeting audio isn’t being recorded right now.",
@@ -2451,10 +2451,10 @@ pub fn window(language: Language) -> Window {
             small_microphones: "Microphone for the next recording",
             microphone_auto: "Auto",
             microphone_auto_says: "The one your call uses, otherwise your computer’s.",
-            microphone_absent: "Unplugged for now — Auto takes over.",
-            microphones_unread: "Can’t list microphones right now. Auto still works — try again in a moment.",
+            microphone_absent: "Unplugged for now. Auto takes over.",
+            microphones_unread: "Can’t list microphones right now. Auto still works; try again in a moment.",
             microphone_not_kept: "Your microphone choice wasn’t saved. Choose it again.",
-            small_microphone_gone: "The microphone you chose is unplugged — Auto takes over.",
+            small_microphone_gone: "The microphone you chose is unplugged. Auto takes over.",
             bar_microphone_recorded: "Recording from {}. Changes apply to the next recording.",
             bar_microphone_next: "Changes apply to the next recording.",
             bar_context: "Topic, participants…",
@@ -2501,9 +2501,9 @@ pub fn window(language: Language) -> Window {
             first_works: "It works",
             models_not_kept: "Choice not saved: {}",
             models_not_read: "Couldn’t load the models: {}",
-            models_gone_transcription: "The transcription model chosen for this meeting is no longer installed — the one in Settings will be used.",
-            models_gone_minutes: "The summary service chosen for this meeting is no longer set up — the one in Settings will be used.",
-            models_unused_confidential: "Confidential meeting: the online service isn’t used — everything stays on this computer.",
+            models_gone_transcription: "The transcription model chosen for this meeting is no longer installed. The one in Settings will be used.",
+            models_gone_minutes: "The summary service chosen for this meeting is no longer set up. The one in Settings will be used.",
+            models_unused_confidential: "Confidential meeting: the online service isn’t used, everything stays on this computer.",
             check_sound: "Check the sound",
             check_sound_says: "Test your microphone and meeting audio before recording.",
             check_unavailable: "Unavailable",
@@ -2511,7 +2511,7 @@ pub fn window(language: Language) -> Window {
             check_play: "Play a test sound",
             check_heard: "Kitokey can hear this computer’s sound.",
             check_not_heard: "Kitokey didn’t hear the test sound. Make sure sound is playing from this computer, not another device, then try again.",
-            check_call: "A call is using the microphone, so no test sound — the call would hear it. Have someone speak in the call and watch the meter.",
+            check_call: "A call is using the microphone, so no test sound, or the call would hear it. Have someone speak in the call and watch the meter.",
             check_open_note: "The microphone stays on while this panel is open.",
             check_close: "Close",
             dates_open: "Dates mentioned",
@@ -2522,7 +2522,7 @@ pub fn window(language: Language) -> Window {
             dates_ics: "Save as a calendar file (.ics)",
             dates_saved: "Saved in {}.",
             check_failed: "Kitokey can’t listen to your microphone or the meeting audio right now. Close this panel and open it again.",
-            check_recording: "A recording is in progress — its meters are in the recording bar.",
+            check_recording: "A recording is in progress. Its meters are in the recording bar.",
             free: "Free up space",
             free_what: "What do you want to remove?",
             free_audio: [
@@ -2539,7 +2539,7 @@ pub fn window(language: Language) -> Window {
             free_do_audio: "Move audio to trash",
             free_do_whole: "Move meetings to trash",
             free_busy: "in progress",
-            free_done: "Done — moved to the trash.",
+            free_done: "Done. Moved to the trash.",
             redo_title: "Write the summary again",
             format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
@@ -2581,8 +2581,8 @@ pub fn window(language: Language) -> Window {
             transcript_making: "Transcribing",
             transcript_not_made: "The transcript couldn’t be made. The audio is safe.",
             chip_transcript_failed: "Transcript failed",
-            minutes_unsaved: "Not saved — {} is still used.",
-            minutes_unsaved_none: "Not saved — no summaries will be written until you save.",
+            minutes_unsaved: "Not saved. {} is still used.",
+            minutes_unsaved_none: "Not saved. No summaries will be written until you save.",
             transcript_model_needed: "Waiting for the transcription model.",
             transcript_model_coming: "Waiting for the transcription model (downloading).",
             making_cancel: "Cancel",
@@ -2599,7 +2599,7 @@ pub fn window(language: Language) -> Window {
             agree_eyebrow: "First online summary",
             agree_title: "The text of “{}” is about to leave your computer",
             agree_lead: "To write the summary, Kitokey sends the transcript to the service you chose. Here’s exactly what’s sent.",
-            agree_leaves: ["Sent: the transcript", "What everyone said — {} minutes, about {} words."],
+            agree_leaves: ["Sent: the transcript", "What everyone said: {} minutes, about {} words."],
             agree_context: ["Sent: the context you added", "About {} words."],
             agree_stays: ["Stays here: the audio", "No audio is ever sent."],
             agree_to: "Recipient",
@@ -2614,8 +2614,8 @@ pub fn window(language: Language) -> Window {
             shortcut_where: "You can change it in your system’s keyboard settings.",
             shortcut_open: "Keyboard settings",
             test: "Test",
-            test_sends: "The test sends a short sentence to {} — nothing from your meetings.",
-            test_sends_here: "The test sends a short sentence to Ollama, on this computer — nothing from your meetings.",
+            test_sends: "The test sends a short sentence to {}, nothing from your meetings.",
+            test_sends_here: "The test sends a short sentence to Ollama, on this computer, nothing from your meetings.",
             testing: "Testing…",
             test_answered: "It works: the model responds.",
             test_failed: "The model isn’t responding: {}",
@@ -2631,12 +2631,12 @@ pub fn window(language: Language) -> Window {
             address: "Address (OpenAI-compatible)",
             model_name: "Model",
             key: "API key",
-            key_kept: "Key saved — enter a new one to replace it",
+            key_kept: "Key saved. Enter a new one to replace it",
             where_service: "A service",
             service_name: "Service",
             key_test: "Check the key",
             save: "Save",
-            where_online: "Online — the transcript text is sent",
+            where_online: "Online, the transcript text is sent",
             ollama_lacks: "Ollama has no model named {} on this computer. Pick one from the list or download it with Ollama.",
             ollama_silent: "Ollama isn’t responding or has no models. Start Ollama, then download a model.",
             welcome_title: "Let’s set up Kitokey with one question.",
@@ -2673,7 +2673,7 @@ pub fn window(language: Language) -> Window {
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
-            welcome_later_waits: "Later — your meetings will wait for the model",
+            welcome_later_waits: "Later, your meetings will wait for the model",
             welcome_choose: "Choose my service",
             welcome_again: [
                 "Run setup again",
@@ -2703,7 +2703,7 @@ pub fn window(language: Language) -> Window {
             name_meeting: "Name this meeting",
             name_not_saved: "Name not saved: {}",
             language_as_system: "System language",
-            language_heard_as: "{} — SpeechAnalyzer transcribes in {}",
+            language_heard_as: "{} (SpeechAnalyzer transcribes in {})",
             app_language: [
                 "Kitokey language",
                 "Window, menu and notifications. System dialogs keep the system language.",
@@ -2871,7 +2871,7 @@ pub fn window(language: Language) -> Window {
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
-            model_chosen_missing: "{} — pas encore téléchargé",
+            model_chosen_missing: "{} (pas encore téléchargé)",
             offered_ollama_size: "environ 5 Go",
             offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
             offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
@@ -2901,7 +2901,7 @@ pub fn window(language: Language) -> Window {
             builtin: "intégré",
             home: "Dossier personnel",
             transcription: "Transcription",
-            on_this_computer: "Sur cet ordinateur — rien n’est envoyé",
+            on_this_computer: "Sur cet ordinateur, rien n’est envoyé",
             reminder: [
                 "Me rappeler de prévenir les participants",
                 "Au début de chaque enregistrement, un rappel vous invite à annoncer que la réunion est enregistrée.",
@@ -2996,7 +2996,7 @@ pub fn window(language: Language) -> Window {
             ],
             actions_cells: ["Qui", "Quoi", "Pour quand"],
             unsettled: "non précisé",
-            model_recommended: "{} — recommandé",
+            model_recommended: "{} (recommandé)",
             play: "Écouter",
             pause: "Pause",
             time_listen: "Écouter à partir de {}",
@@ -3031,8 +3031,8 @@ pub fn window(language: Language) -> Window {
             small: "Barre d’enregistrement",
             small_mic: "Votre micro",
             small_meeting: "Le son de la réunion",
-            bar_silent_me: "Votre micro\u{a0}: rien depuis 2\u{a0}min — enregistrement en cours.",
-            bar_silent_others: "La réunion\u{a0}: rien depuis 2\u{a0}min — enregistrement en cours.",
+            bar_silent_me: "Votre micro est silencieux depuis 2\u{a0}min. L’enregistrement continue.",
+            bar_silent_others: "La réunion est silencieuse depuis 2\u{a0}min. L’enregistrement continue.",
             small_nothing: "Aucun signal\u{a0}: vérifiez que le micro n’est pas coupé sur l’appareil et qu’il est allumé.",
             small_waiting_me: "Votre micro n’est pas enregistré pour l’instant.",
             small_waiting_others: "Le son de la réunion n’est pas enregistré pour l’instant.",
@@ -3208,7 +3208,7 @@ pub fn window(language: Language) -> Window {
             agree_lead: "Pour rédiger le compte rendu, Kitokey envoie la transcription au service que vous avez choisi. Voici exactement ce qui est envoyé.",
             agree_leaves: [
                 "Envoyé\u{a0}: la transcription",
-                "Les paroles de tous les participants — {} minutes, environ {} mots.",
+                "Les paroles de tous les participants\u{a0}: {} minutes, environ {} mots.",
             ],
             agree_context: ["Envoyé\u{a0}: le contexte que vous avez ajouté", "Environ {} mots."],
             agree_stays: ["Reste ici\u{a0}: l’audio", "Aucun son n’est jamais envoyé."],
@@ -3225,7 +3225,7 @@ pub fn window(language: Language) -> Window {
             shortcut_open: "Réglages du clavier",
             test: "Tester",
             test_sends: "Le test envoie une courte phrase à {}, rien de vos réunions.",
-            test_sends_here: "Le test envoie une courte phrase à Ollama, sur cet ordinateur — rien de vos réunions.",
+            test_sends_here: "Le test envoie une courte phrase à Ollama, sur cet ordinateur, rien de vos réunions.",
             testing: "Test en cours…",
             test_answered: "Ça fonctionne\u{a0}: le modèle répond.",
             test_failed: "Le modèle ne répond pas\u{a0}: {}",
@@ -3241,12 +3241,12 @@ pub fn window(language: Language) -> Window {
             address: "Adresse (compatible OpenAI)",
             model_name: "Modèle",
             key: "Clé d’API",
-            key_kept: "Clé enregistrée — saisissez-en une nouvelle pour la remplacer",
+            key_kept: "Clé enregistrée. Saisissez-en une nouvelle pour la remplacer",
             where_service: "Un service",
             service_name: "Service",
             key_test: "Vérifier la clé",
             save: "Enregistrer",
-            where_online: "En ligne — le texte de la transcription est envoyé",
+            where_online: "En ligne, le texte de la transcription est envoyé",
             ollama_lacks: "Ollama n’a pas de modèle nommé {} sur cet ordinateur. Choisissez-en un dans la liste ou téléchargez-le avec Ollama.",
             ollama_silent: "Ollama ne répond pas ou n’a aucun modèle. Lancez Ollama, puis téléchargez un modèle.",
             welcome_title: "Configurons Kitokey en une question.",
@@ -3289,7 +3289,7 @@ pub fn window(language: Language) -> Window {
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",
-            welcome_later_waits: "Plus tard — vos réunions attendront le modèle",
+            welcome_later_waits: "Plus tard, vos réunions attendront le modèle",
             welcome_choose: "Choisir mon service",
             welcome_again: [
                 "Refaire la configuration",
@@ -3319,7 +3319,7 @@ pub fn window(language: Language) -> Window {
             name_meeting: "Nommer cette réunion",
             name_not_saved: "Nom non enregistré\u{a0}: {}",
             language_as_system: "Celle du système",
-            language_heard_as: "{} — SpeechAnalyzer transcrit en {}",
+            language_heard_as: "{} (SpeechAnalyzer transcrit en {})",
             app_language: [
                 "Langue de Kitokey",
                 "Fenêtre, menu et notifications. Les boîtes de dialogue du système gardent la langue du système.",
@@ -3730,7 +3730,7 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
     use Language::{English, French};
     match (cause, language) {
         (Cause::Unreachable, English) => {
-            "Can’t reach the service. Check your connection — or that it’s running, if it’s on this computer — then try again."
+            "Can’t reach the service. Check your connection, or that it’s running if it’s on this computer, then try again."
         }
         (Cause::Unreachable, French) => {
             "Impossible de joindre le service. Vérifiez votre connexion, ou qu’il est bien lancé s’il tourne sur cet ordinateur, puis réessayez."
@@ -3750,7 +3750,7 @@ pub fn cause(cause: Cause, language: Language) -> &'static str {
             "Le service limite le nombre de demandes, ou votre quota est atteint. Patientez, ou vérifiez votre abonnement."
         }
         (Cause::Down, English) => {
-            "The service is having problems. Try again later. If the model runs on this computer, it may be too large for its memory — choose a smaller one."
+            "The service is having problems. Try again later. If the model runs on this computer, it may be too large for its memory. Choose a smaller one."
         }
         (Cause::Down, French) => {
             "Le service rencontre un problème. Réessayez plus tard. Si le modèle tourne sur cet ordinateur, il est peut-être trop gros pour sa mémoire\u{a0}: choisissez-en un plus petit."
@@ -3906,7 +3906,7 @@ pub fn trouble(trouble: &Trouble, language: Language) -> Notice {
         }
         (Trouble::NoSession, English) => (
             "No recording to transcribe",
-            "Record a meeting first — it’s transcribed when you stop.",
+            "Record a meeting first. It’s transcribed when you stop.",
         ),
         (Trouble::NoSession, French) => (
             "Aucun enregistrement à transcrire",
@@ -4457,7 +4457,7 @@ pub fn audio_trashed(language: Language, outcome: &Result<(usize, u32), Refusal>
         (Language::English, Err(refusal)) => (
             "Some audio couldn’t be moved to the trash".to_string(),
             format!(
-                "{} The rest is untouched — nothing was deleted.",
+                "{} The rest is untouched. Nothing was deleted.",
                 match refusal {
                     Refusal::NotAllowed => "The trash refused access.",
                     Refusal::NoSpace => "The trash is full.",
@@ -4554,7 +4554,7 @@ pub fn carry_failed(language: Language) -> Notice {
     let (title, body) = match language {
         Language::English => (
             "Some Wholeheard settings weren’t carried over",
-            "Nothing is lost — Kitokey will try again next time it starts.",
+            "Nothing is lost. Kitokey will try again next time it starts.",
         ),
         Language::French => (
             "Réglages de Wholeheard en partie non repris",
