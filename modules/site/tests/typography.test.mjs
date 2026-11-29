@@ -32,3 +32,27 @@ test("the sweep tells each mark from what it must leave alone", () => {
     assert.ok(read(right).every((s) => !AI.test(s)), right);
   }
 });
+
+// An amount and its euro sign never part at a line's end (#1376): French typography, as the site's U+202F before « ? »,
+// puts a no-break space between the number and « € » and between its groups of three digits. Read from each page's raw
+// text, never through `read`, whose space folding would turn a no-break space into an ordinary one.
+const EURO = /\d[\d\s]*\s€/gu;
+export const breakable = (html) => {
+  const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "");
+  return [...text.matchAll(EURO)].map(([amount]) => amount).filter((amount) => /[^\S  ]/u.test(amount));
+};
+
+test("no euro amount can break before its sign or inside its number: a no-break space there, on every page", async () => {
+  let seen = 0;
+  for (const file of await pages()) {
+    const html = await readFile(file, "utf8");
+    seen += [...html.replace(/<[^>]+>/g, "").matchAll(EURO)].length;
+    assert.deepEqual(breakable(html), [], route(file));
+  }
+  assert.ok(seen >= 4, `the landings' amounts were read: ${seen}`);
+});
+
+test("the amounts' sweep tells a breakable space from a no-break one", () => {
+  for (const wrong of ["69 €", "18 400 €", "18 400 €", "18 400 €"]) assert.equal(breakable(`<p>${wrong}</p>`).length, 1, wrong);
+  for (const right of ["69 €", "18 400 €", "69 €", "$69", "le 7 décembre"]) assert.deepEqual(breakable(`<p>${right}</p>`), [], right);
+});
