@@ -42,7 +42,7 @@
 .mid .pf h3, .mid .ft h3 { font-size: 18px; }
 /* The « Fonctions » cards' scenes (planche v4, validated by the decider on 2026-11-27): the final call's line (end.css,
    .illus), the site's tokens, in both themes. */
-.mid .ft .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
+.mid .ft .v, .mid .case .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
 .mid .v .doc { fill: var(--bg-surface); stroke: var(--border-subtle); stroke-width: 1.5; filter: drop-shadow(0 6px 14px rgb(30 50 100/.14)); }
 html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: none; }
 .mid .v .faded { opacity: .7; }
@@ -64,18 +64,13 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .v .w-me { fill: var(--track-me); }
 .mid .v .w-ot { fill: var(--track-others); }
 .mid .v .off { opacity: .35; }
+.mid .v .dash { stroke-dasharray: 4 4; }
 .mid .v .w-mid { stroke: var(--border-control); stroke-width: 1; opacity: .6; }
 .mid .v text { font: 700 11px system-ui, sans-serif; fill: var(--accent); }
 .mid .v text.onacc { fill: var(--on-accent); }
 /* « Bientôt » as planche v4 draws it (.soon): right after the title, on its line, the accent on its tint. */
 .mid .ft h3 .chip { display: inline-flex; margin-left: 6px; height: 20px; padding: 0 8px; vertical-align: 2px; border-radius: var(--r-pill); background: var(--bg-tint); color: var(--accent); font-size: 12px; font-weight: 700; font-family: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; letter-spacing: 0; }
 .mid .pf p, .mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
-/* A meeting's page as the app draws it, in the page's language: the Store's own screenshot (D103's store_shots), light
-   in both themes, framed and lifted on the dark ground. To be filmed again after D121's layout. */
-.mid .shot-f { margin: 20px 0 0; }
-.mid .shot { display: block; width: 100%; height: auto; border-radius: var(--r-xl); box-shadow: var(--e2); outline: 1px solid var(--border-subtle); }
-html[data-site="dark"] .mid .shot { outline: 1px solid var(--border-control); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
-
 /* Who it is for. */
 .mid .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .mid .case { background: var(--bg-surface); border-radius: var(--r-lg); padding: 24px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }
