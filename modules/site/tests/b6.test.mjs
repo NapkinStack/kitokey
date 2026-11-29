@@ -72,7 +72,10 @@ test("the price fits one screen under the header, its title not under it, at 144
           s.scrollIntoView({ behavior: "instant" }); // html scrolls smoothly: measured at once, it would be mid-way (9c, 7344266)
           const head = document.querySelector("header").getBoundingClientRect().bottom;
           const last = [...s.querySelector(".wrap").children].at(-1).getBoundingClientRect();
-          return { title: Math.round(s.querySelector("h2").getBoundingClientRect().top - head), end: Math.round(innerHeight - last.bottom) };
+          // Each block's height, so that a failure says where the room went (the cards' own blocks, then the section's).
+          const tall = (e) => Math.round(e.getBoundingClientRect().height);
+          const blocks = { section: [...s.querySelector(".wrap").children].map(tall), main: [...s.querySelectorAll(".pcard.main > *")].filter((e) => e.offsetParent).map((e) => `${e.className || e.tagName}:${tall(e)}`) };
+          return { title: Math.round(s.querySelector("h2").getBoundingClientRect().top - head), end: Math.round(innerHeight - last.bottom), blocks };
         }, price[lang]);
         assert.ok(got.title >= 0 && got.end >= 0, `/${lang}/ at ${width} × ${height}${wide ? `, in ${WIDE}` : ""}: ${JSON.stringify(got)}`);
         await page.close();
@@ -91,7 +94,7 @@ test("the Linux card has no empty band: its last block within 32 px of the one b
         const kids = [...document.querySelector(".pcard.linux").children].filter((e) => e.offsetParent);
         const gap = kids.slice(1).map((e, i) => e.getBoundingClientRect().top - kids[i].getBoundingClientRect().bottom);
         const [a, b] = [".pcard.main", ".pcard.linux"].map((c) => document.querySelector(c).getBoundingClientRect().height);
-        return { gap: Math.round(Math.max(...gap)), heights: Math.round(Math.abs(a - b)) };
+        return { gap: Math.round(Math.max(...gap)), heights: Math.round(Math.abs(a - b)), blocks: kids.map((e) => `${e.className || e.tagName}:${Math.round(e.getBoundingClientRect().height)}`) };
       });
       assert.ok(got.gap <= 32 && got.heights <= 1, `/${lang}/${wide ? ` in ${WIDE}` : ""}: ${JSON.stringify(got)}`);
       await page.close();
