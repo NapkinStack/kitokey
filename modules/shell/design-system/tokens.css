@@ -39,6 +39,7 @@
 :root {
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
   --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
+  --ring-width: 2px;
   --fs-caption: 12px; --fs-small: 13px; --fs-body: 15px; --fs-title-sm: 17px; --fs-title: 20px; --fs-title-lg: 24px;
   --d-instant: 90ms; --d-fast: 140ms; --d-base: 200ms; --d-slow: 320ms;
   --ease-out: cubic-bezier(.2, .8, .2, 1);

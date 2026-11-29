@@ -6622,7 +6622,7 @@ document.addEventListener("keydown", (event) => {
 // SC 2.1.4). None is taken while a field, a dialog or a menu has the keys: what is typed is typed.
 let singleKeys = true;
 // The keys, in the sheet's order (words.keys_does says what each does): Maj and Échap in the user's language.
-const keysHeld = () => ["Ctrl+R", "Ctrl+F", "Ctrl+,", `Ctrl+${words.keys_named[0]}+C`, "Ctrl+B", words.keys_named[1], "J", "K", "?"];
+const keysHeld = () => ["Ctrl+R", "Ctrl+F", "Ctrl+,", `Ctrl+${words.keys_named[0]}+C`, "Ctrl+B", "Ctrl+K", words.keys_named[1], "J", "K", "?"];
 function keysSheet() {
   const back = document.activeElement;
   const sheet = element("dialog", "dialog keys-sheet");
@@ -6666,6 +6666,138 @@ function keysSheet() {
   sheet.showModal();
   close.focus();
 }
+// D128b: the command palette, Ctrl+K — WAI-ARIA APG's combobox, its listbox in a modal dialog, as VS Code's, Linear's
+// and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Refaire »,
+// « Plus »), each section of Settings — then the meetings by their title, those that hold every word typed, accents
+// and case aside. ↓ ↑ move the active option, the focus kept in the field; Entrée acts; Échap closes, the focus back
+// where it was. D127's search of the texts joins it later.
+function paletteItems() {
+  const items = [];
+  const record = document.getElementById("record");
+  if (record && !record.disabled) items.push([0, [document.getElementById("record-said").textContent], () => record.click()]);
+  if (!document.getElementById("meeting").hidden) {
+    for (const menu of document.querySelectorAll("#meeting-actions .menu[role=menu]")) {
+      for (const item of menu.querySelectorAll("[role=menuitem]")) items.push([0, [menu.getAttribute("aria-label"), item.textContent], () => item.click()]);
+    }
+  }
+  for (const section of [words.after_title, words.models_title, words.general_title]) {
+    items.push([0, [words.settings, section], () => reachSection(section)]);
+  }
+  for (const row of document.querySelectorAll("#groups .session")) {
+    items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href"))]);
+  }
+  return items;
+}
+// Settings opened, the focus on the section's heading once it is drawn.
+function reachSection(title) {
+  location.hash = "#/settings";
+  const began = performance.now();
+  const look = () => {
+    const heading = [...document.querySelectorAll("#settings h2")].find((h) => h.textContent === title && h.offsetParent);
+    if (!heading) return performance.now() - began < 3000 && requestAnimationFrame(look);
+    heading.tabIndex = -1;
+    heading.focus();
+  };
+  requestAnimationFrame(look);
+}
+function palette() {
+  if (document.getElementById("palette")) return;
+  const back = document.activeElement;
+  const dialog = element("dialog", "dialog palette");
+  dialog.id = "palette";
+  dialog.setAttribute("aria-label", words.palette[0]);
+  const field = element("input", "palette-field");
+  field.type = "text";
+  field.autocomplete = "off";
+  field.spellcheck = false;
+  for (const [name, value] of [["role", "combobox"], ["aria-label", words.palette[0]], ["aria-autocomplete", "list"], ["aria-controls", "palette-list"]]) {
+    field.setAttribute(name, value);
+  }
+  const list = element("div", "palette-list");
+  list.id = "palette-list";
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", words.palette[0]);
+  const said = element("p", "note palette-none");
+  said.setAttribute("role", "status");
+  const items = paletteItems();
+  let shown = [];
+  let active = 0;
+  let acted = false;
+  const mark = () => {
+    shown.forEach(([option], at) => option.setAttribute("aria-selected", String(at === active)));
+    if (!shown.length) return field.removeAttribute("aria-activedescendant");
+    field.setAttribute("aria-activedescendant", shown[active][0].id);
+    shown[active][0].scrollIntoView({ block: "nearest" });
+  };
+  const go = () => {
+    const chosen = shown[active];
+    if (!chosen) return;
+    acted = true;
+    dialog.close();
+    chosen[1]();
+  };
+  const draw = () => {
+    const typed = folded(field.value).split(/\s+/).filter(Boolean);
+    list.replaceChildren();
+    shown = [];
+    active = 0;
+    for (const [group, name] of [[0, words.palette[1]], [1, words.palette[2]]]) {
+      const kept = items.filter(([of, parts]) => of === group && typed.every((word) => folded(parts.join(" ")).includes(word)));
+      if (!kept.length) continue;
+      // APG's grouped listbox: each group named by its title, which is no option.
+      const box = element("div", "palette-group");
+      box.setAttribute("role", "group");
+      const title = element("div", "palette-title", name);
+      title.id = `palette-group-${group}`;
+      title.setAttribute("role", "presentation");
+      box.setAttribute("aria-labelledby", title.id);
+      box.append(title);
+      for (const [, parts, act] of kept) {
+        // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
+        const option = element("div", "palette-option");
+        parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
+        const at = shown.length;
+        option.id = `palette-option-${at}`;
+        option.setAttribute("role", "option");
+        // A click keeps the focus in the field, then acts.
+        option.addEventListener("mousedown", (event) => event.preventDefault());
+        option.addEventListener("click", () => {
+          active = at;
+          go();
+        });
+        box.append(option);
+        shown.push([option, act]);
+      }
+      list.append(box);
+    }
+    field.setAttribute("aria-expanded", String(shown.length > 0));
+    list.hidden = !shown.length;
+    said.textContent = shown.length ? "" : fill(words.palette[3], field.value.trim());
+    mark();
+  };
+  field.addEventListener("input", draw);
+  field.addEventListener("keydown", (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step && shown.length) {
+      event.preventDefault();
+      active = Math.min(Math.max(active + step, 0), shown.length - 1);
+      mark();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      go();
+    }
+  });
+  dialog.append(field, list, said);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!acted && back instanceof HTMLElement && back.isConnected) back.focus();
+  });
+  roundTheDialog(dialog);
+  draw();
+  dialog.showModal();
+  field.focus();
+}
 document.addEventListener("keydown", (event) => {
   if (event.altKey || event.isComposing || event.defaultPrevented || document.body.classList.contains("small-window")) return;
   if (document.getElementById("frame").hidden) return;
@@ -6681,6 +6813,7 @@ document.addEventListener("keydown", (event) => {
       ? { KeyC: () => meeting && press("copy-minutes") }[event.code]
       : {
           KeyR: () => press("record"),
+          KeyK: palette,
           Comma: () => (location.hash = "#/settings"),
           KeyF: () => {
             const search = meeting ? document.getElementById("search") : null;
