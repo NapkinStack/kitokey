@@ -25,12 +25,6 @@ const raw = {
     en: ["Every client call gets its minutes.", "Nothing leaves your computer.", "Kitokey records the call, transcribes it and writes its minutes, on your computer. It works with Zoom, Meet, Teams or any other calling app."],
     keeps: "PDR-0009, the promise; docs/store/listing.md: the minutes written on the computer, any calling app, no bot in the call (D103)",
   },
-  // B7 (the audit, points 1 and 2): the app's capture at the head of the features, its caption.
-  heroShot: {
-    fr: "La page d’une réunion dans Kitokey : le compte rendu, ses actions datées et la transcription.",
-    en: "A meeting’s page in Kitokey: the minutes, their dated actions and the transcript.",
-    keeps: "the app's own page, shot by a run of modules/shell's end-to-end tests on a meeting invented for it, the hero's « Atelier Lumen » (B6, 2026-11-28), as store_shots frames it (D103)",
-  },
   // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.
   proofs: {
     fr: ["Code source public (GPL v3)", "Aucun serveur Kitokey", "8 langues", "Zoom, Meet, Teams et les autres"],
@@ -129,7 +123,7 @@ const raw = {
       leaves: ["Ne sort que si vous le choisissez", "Rien de ceci n’est activé au départ.", "Désactivé"],
       chosen: [["file", "Un service en ligne, si vous le choisissez", "Avec votre clé, pour aller plus vite. Il reçoit le texte pour rédiger, ou le son pour transcrire, selon ce que vous lui confiez."], ["share", "Un compte rendu que vous envoyez", "Vers Slack ou Discord, d’un geste, quand vous le décidez."]],
       proof: [["lock", "Confidentielle, vraiment", "Une réunion confidentielle n’est jamais confiée à un moteur en ligne."], ["download", "Téléchargé une fois", "Les moteurs se téléchargent une fois, au premier usage."], ["code", "Vérifiable", "Le code source est public, sous GPL v3. Chacun peut lire ce que fait Kitokey."], ["eyeoff", "Ni cookie ni traceur", "Ce site ne vous suit pas, et Kitokey non plus."]],
-      shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », sa forme d’onde à deux voix, son compte rendu, ses actions datées et sa transcription.",
+      shot: "La page d’une réunion dans Kitokey : « Atelier Lumen, cadrage du projet », mar. 17 nov., son compte rendu et ses actions datées.",
     },
     en: {
       kicker: "Privacy", h: "You stay in control.", lead: "No Kitokey server, no account. What stays on your computer, and what leaves it only if you decide so. None of your meetings goes through us, which keeps your GDPR obligations simpler.",
@@ -138,9 +132,9 @@ const raw = {
       leaves: ["Leaves only if you choose", "None of this is on at first.", "Off"],
       chosen: [["file", "An online service, if you choose one", "With your key, to go faster. It receives the text to write, or the sound to transcribe, as you entrust it."], ["share", "Minutes you send", "To Slack or Discord, in one gesture, when you decide."]],
       proof: [["lock", "Confidential, really", "A confidential meeting is never given to an online engine."], ["download", "Downloaded once", "The engines are downloaded once, on first use."], ["code", "Checkable", "The source code is public, under GPL v3. Anyone can read what Kitokey does."], ["eyeoff", "No cookie, no tracker", "This site does not follow you, and neither does Kitokey."]],
-      shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, its two voices’ waveform, its summary, its dated actions and its transcript.",
+      shot: "A meeting’s page in Kitokey: “Atelier Lumen, project kick-off”, Tue 17 Nov, its minutes and their dated actions.",
     },
-    keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site. The capture is a placeholder until D121 is filmed",
+    keeps: "PDR-0001 and PDR-0003, no server and no account, no telemetry; session-audio, two tracks (modules/capture); the transcription engine (D40) and the summary's « Auto », on this computer by default (D122); D96 and D110, an online service only with the user's key and choice; D116, a send on a gesture; D60 and D118, a confidential meeting never online; registry/models.json, the engines downloaded once; LICENSE, GPL v3; _headers, no third-party request on the site. The capture: the app's own page, shot by a run of modules/shell's end-to-end tests on the hero's made-up « Atelier Lumen », in each theme (B7.1b)",
   },
   who: {
     fr: {

@@ -32,12 +32,13 @@ for (const lang of ["fr", "en"]) {
     assert.ok(sovereign.includes(landing.sovereign[lang].leaves[1]), "what leaves is not said off at first");
   });
 
-  test(`/${lang}/: the app's own page, in its language, described by its alt, at the head of the features (B7); the policy left to the footer`, async () => {
+  // B7.1b (the decider's option 2): the capture in Privacy, one picture per theme, each described.
+  test(`/${lang}/: the app's own page, in its language, described by its alt, in Privacy (B7.1b); the policy left to the footer`, async () => {
     const [ready, sovereign] = await sections(lang);
     assert.doesNotMatch(sovereign, new RegExp(`href="/${lang}/privacy/"`));
-    assert.doesNotMatch(sovereign, /class="shot"/);
-    const alts = [...ready.matchAll(/<img class="shot"[^>]*alt="([^"]*)"/g)].map(([, alt]) => alt);
-    assert.deepEqual(alts, [landing.sovereign[lang].shot]);
+    assert.doesNotMatch(ready, /class="shot"/);
+    const alts = [...sovereign.matchAll(/<img class="shot"[^>]*alt="([^"]*)"/g)].map(([, alt]) => alt);
+    assert.deepEqual(alts, [landing.sovereign[lang].shot, landing.sovereign[lang].shot]);
   });
 
   test(`/${lang}/: three cases, each with its people, its pictogram and a made-up meeting hidden from a screen reader`, async () => {
