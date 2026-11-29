@@ -51,13 +51,7 @@ for (const lang of ["fr", "en"]) {
     assert.ok(get.indexOf('<p class="os-note"') > 0 && !card.includes("os-note"), "Fedora's note inside the card");
   });
 
-  test(`/${lang}/: the hero's capture is its own meeting, in a window with its title bar, a crop of the minutes for a phone`, async () => {
-    const hero = between(await html(lang), '<section class="hero"', "</section>");
-    const shot = hero.slice(hero.indexOf('<figure class="shot-f'));
-    assert.match(shot, /<div class="win-bar" aria-hidden="true">/);
-    assert.match(shot, new RegExp(`<source media="\\(max-width: 640px\\)" srcset="/img/app/meeting-${lang}-minutes\\.webp"`));
-    assert.match(shot, /<img class="shot"[^>]*alt="[^"]*Atelier Lumen/);
-  });
+  // B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 }
 
 test("the price fits one screen under the header, its title not under it, at 1440 × 800 and 1280 × 720, in both languages, in the system's font and a wider one", async () => {
@@ -131,24 +125,7 @@ test("the install is a light card of the content's width, edged, its commands on
   });
 });
 
-test("at 390 px, the hero shows the crop of the minutes, legible: its image at least as wide as the screen's content", async () => {
-  await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
-      const got = await page.evaluate(() => {
-        const img = document.querySelector(".hero .shot");
-        return { src: img.currentSrc, natural: img.naturalWidth, shown: Math.round(img.getBoundingClientRect().width) };
-      });
-      assert.match(got.src, /-minutes\.webp$/, `/${lang}/: ${got.src}`);
-      // Legible: the crop is the app's narrow page (419 CSS px) shot at 2×; drawn at 0.8 of its CSS width or more, its 15 px
-      // text stays at 12 CSS px or more (a crop of the 1920 px shot would draw it at ~7). Loaded: a missing file has
-      // naturalWidth 0, and passed the old check for nothing (b15e325, 228/228 with no crop yet).
-      assert.ok(got.natural > 0 && got.shown * 2.5 >= got.natural, `/${lang}/: ${JSON.stringify(got)}`);
-      await page.close();
-    }
-  });
-});
+// B7.1b (the decider's option 2, 2026-11-29): the capture moved to Privacy; tests/b7-capture.test.mjs holds it.
 
 // 9c's reading of 443a83c (2026-11-28): Fedora's note 8 to 12 px under the card (`.end p` took its margin), the install
 // as far from the questions as « What a computer needs » is from the install (no 104 + 104 px), Debian's plate round.

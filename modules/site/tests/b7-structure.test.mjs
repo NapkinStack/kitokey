@@ -12,8 +12,8 @@ const html = (lang) => readFile(join(dist, lang, "index.html"), "utf8");
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 const text = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const NAV = {
-  fr: [["fonctions", "Fonctions"], ["confidentialite", "Confidentialité"], ["pour-qui", "Pour qui"], ["prix", "Tarifs"], ["faq", "Questions"]],
-  en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Who it’s for"], ["price", "Pricing"], ["faq", "FAQ"]],
+  fr: [["fonctions", "Fonctionnalités"], ["confidentialite", "Confidentialité"], ["pour-qui", "Cas d’usage"], ["prix", "Tarifs"], ["faq", "Questions"]],
+  en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Use cases"], ["price", "Pricing"], ["faq", "FAQ"]],
 };
 const ORDER = {
   fr: ["parcours", "fonctions", "confidentialite", "pour-qui", "prix", "besoins", "installer", "faq"],
@@ -32,8 +32,19 @@ async function look(fn) {
   }
 }
 
+// The decider, 2026-11-29 (relayed by the coordinator): « Fonctionnalités » and « Cas d’usage » / « Use cases », the words
+// SaaS sites use; the three scenes are situations, not people. The menu and each section's kicker say the same; the
+// anchors stay.
 for (const lang of ["fr", "en"]) {
   const other = lang === "fr" ? "en" : "fr";
+
+  test(`/${lang}/: the features' and the use cases' kickers say their menu entries`, async () => {
+    const page = await html(lang);
+    for (const [id, name] of NAV[lang].filter(([id]) => ["fonctions", "features", "pour-qui", "who"].includes(id))) {
+      const section = between(page, `id="${id}"`, "</section>");
+      assert.match(section, new RegExp(`<p class="kicker">${name}</p>`), `#${id}`);
+    }
+  });
 
   test(`/${lang}/: the menu's five entries, Features first, each to a section of the page`, async () => {
     const page = await html(lang);
