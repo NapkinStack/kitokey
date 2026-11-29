@@ -10585,7 +10585,7 @@ def palette_used(now: dt.datetime) -> None:
             " return {modal: d.matches(':modal'), named: d.getAttribute('aria-label'), focused: document.activeElement === c, tag: c?.tagName,"
             " label: c?.getAttribute('aria-label'), expanded: c?.getAttribute('aria-expanded'), auto: c?.getAttribute('aria-autocomplete'),"
             " list: l?.getAttribute('role'), groups: l ? [...l.querySelectorAll('[role=group]')].map((g) => [document.getElementById(g.getAttribute('aria-labelledby'))?.textContent,"
-            "   [...g.querySelectorAll('[role=option]')].map((o) => o.textContent.trim())]) : [],"
+            "   [...g.querySelectorAll('[role=option]')].map((o) => o.textContent.replace(/\\s+/g, ' ').trim())]) : [],"
             " active: a && document.getElementById(a)?.textContent.trim(), selected: l ? [...l.querySelectorAll('[role=option][aria-selected=true]')].map((o) => o.id) : [],"
             " activeId: a, said: d.querySelector('[role=status]')?.textContent ?? null}")
 
@@ -10638,8 +10638,8 @@ def palette_used(now: dt.datetime) -> None:
               and got.get("selected") == [got.get("activeId")], got)
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
-        check("« reglages », accents aside: each section of Settings, « Réglages › … »",
-              all(f"Réglages › {name}" in sections for name in ("Après un enregistrement", "Modèles", "Général")) and not options(got, "Réunions"), got.get("groups"))
+        check("« reglages », accents aside: each section of Settings, « Réglages » then its name",
+              all(f"Réglages {name}" in sections for name in ("Après un enregistrement", "Modèles", "Général")) and not options(got, "Réunions"), got.get("groups"))
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")
         first = got.get("activeId")
@@ -10675,7 +10675,7 @@ def palette_used(now: dt.datetime) -> None:
         opened(browser)
         got = typed(browser, "zzzz")
         check("« zzzz »: « Rien ne correspond à « zzzz » » said, no option, aria-expanded false",
-              got.get("said") == "Rien ne correspond à « zzzz »" and not any(found for _, found in got.get("groups", [])) and got.get("expanded") == "false", got)
+              got.get("said") == "Rien ne correspond à «\u00a0zzzz\u00a0»" and not any(found for _, found in got.get("groups", [])) and got.get("expanded") == "false", got)
         # Entrée with nothing to act on does nothing; Échap closes.
         chord(browser, Keys.ENTER)
         check("Entrée with no option: the palette stays, nothing done", browser.execute_script(seen) is not None and browser.execute_script("return location.hash") == rows[1])
@@ -10698,11 +10698,11 @@ def palette_used(now: dt.datetime) -> None:
         check("opened from a meeting's row: Échap gives the focus back to that row", back == "yes", back)
         # A section of Settings: Settings opened, the focus on that section's heading.
         opened(browser)
-        typed(browser, "réglages › général")
+        typed(browser, "réglages général")
         chord(browser, Keys.ENTER)
         at = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/settings"
                       and b.execute_script("return document.activeElement?.tagName === 'H2' && document.activeElement.textContent") == "Général", 5)
-        check("Entrée on « Réglages › Général »: Settings, the focus on « Général »", at,
+        check("Entrée on « Réglages, Général »: Settings, the focus on « Général »", at,
               [browser.execute_script("return location.hash"), browser.execute_script("return document.activeElement?.outerHTML.slice(0, 80)")])
         browser.set_window_size(1100, 800)
 
