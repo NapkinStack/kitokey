@@ -5930,6 +5930,7 @@ def speakers_named(now: dt.datetime) -> None:
         time.sleep(1.5)
         typed = browser.execute_script("return document.getElementById('speaker-me')?.value ?? null")
         check("back to the window while naming: the panel stays, what was typed kept", typed == "Sarah", typed)
+        show_tab(browser, "transcript")
         browser.find_element(By.ID, "speaker-me").click()
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         closed = wait_for(browser, lambda b: not b.find_elements(By.ID, "speakers-panel"), 5)
@@ -9926,6 +9927,7 @@ def minutes_checked(now: dt.datetime) -> None:
             stop = browser.execute_script("return document.querySelector('#meeting .lines li[tabindex=\"0\"]').textContent")
             check(f"{short}: Tab goes on from its passage, the line starting at 110.6 s for a time of 110", "numéro 55," in stop, stop)
             # A search that hides the passage gives way to it.
+            show_tab(browser, "transcript")
             search = browser.find_element(By.ID, "search")
             browser.execute_script("arguments[0].scrollIntoView({block: 'nearest'})", search)
             search.send_keys("numéro 3,")
@@ -10164,6 +10166,7 @@ def word_after_a_gap(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, ".lines li") and b.find_elements(By.ID, "play"), 10)
         browser.find_element(By.ID, "play").click()
         wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && !a.paused"), 10)
+        show_tab(browser, "transcript")
         browser.find_elements(By.CSS_SELECTOR, ".lines li")[1].click()
         at = lambda b: b.execute_script("return document.querySelector('audio.track').currentTime")
         jumped = wait_for(browser, lambda b: 8.0 <= at(b) < 8.6 and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "8", 5)
@@ -15438,11 +15441,12 @@ def trial_over(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit") and b.find_elements(By.ID, "play")
                  and b.find_elements(By.ID, "copy-minutes"), 10)
         check("a meeting is still read: its transcript and its minutes",
-              "Bonjour à tous." in browser.find_element(By.CSS_SELECTOR, "#meeting .lines").text
-              and "Le budget est validé." in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes").text)
+              "Bonjour à tous." in browser.find_element(By.CSS_SELECTOR, "#meeting .lines").get_attribute("textContent")
+              and "Le budget est validé." in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes").get_attribute("textContent"))
         browser.find_element(By.ID, "play").click()
         check("and played", wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && !a.paused"), 10))
         browser.find_element(By.ID, "play").click()
+        show_tab(browser, "transcript")
         browser.find_element(By.CSS_SELECTOR, "#meeting .lines .edit").click()
         wait_for(browser, lambda b: b.execute_script("return document.activeElement.id") == "correcting", 2)
         keys(browser, Keys.END, " Et à toutes.", Keys.ENTER)
@@ -16083,6 +16087,7 @@ def main() -> int:
                 ],
                 said,
             )
+            show_tab(browser, "transcript")
             search = browser.find_element(By.ID, "search")
             search.send_keys("ETRE")
             visible = browser.execute_script(
@@ -17491,6 +17496,7 @@ def main() -> int:
             check("a meeting under a minute says its seconds (#312)", lasting == "6 s", lasting)
             browser.find_element(By.ID, "search").send_keys(" ")
             check("a space typed in a field is the field's", not browser.execute_script("return document.querySelector('audio.track').paused"))
+            show_tab(browser, "transcript")
             browser.find_elements(By.CSS_SELECTOR, ".lines li")[2].click()
             jumped = wait_for(browser, lambda b: abs(at(b) - 4.2) < 0.6
                               and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "4.2", 5)
