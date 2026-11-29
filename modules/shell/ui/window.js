@@ -973,6 +973,7 @@ function paintState(said, shown, of) {
     stopped.id = "making-stopped";
     said.replaceChildren(stopped);
     if (cancelledFrom?.id === said.id && cancelledFrom.name === said.dataset.name && offered && !offered.hidden) {
+      tabHolding(offered);
       offered.focus();
       cancelledFrom = null;
     }
@@ -3391,8 +3392,14 @@ let meetingBar = null;
 // Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
 // gone and their panels plain boxes, nothing left for a screen reader to call a tab. The tab the user chose stays
 // the meeting's while it is shown, through each redraw and each resize; a meeting without a summary yet opens on
-// its transcript.
+// its transcript; one whose summary cannot be read opens on it, where that is said (D67).
 const WIDE = matchMedia("(min-width: 1400px)");
+// The meeting's tab holding an element chosen when that tab is hidden, before the element is focused: a focus given
+// inside a hidden panel is lost on the page's body (D121 4b, D101).
+function tabHolding(shown) {
+  const panel = shown?.closest("#meeting [role=tabpanel]");
+  if (panel?.hidden) document.getElementById(panel.getAttribute("aria-labelledby"))?.click();
+}
 let meetingTab = null;
 let meetingLaidOut = null;
 WIDE.addEventListener("change", () => meetingLaidOut?.());
@@ -3463,6 +3470,7 @@ function cancelledFocused() {
   if (!said || said.dataset.name !== cancelledFrom.name || !said.classList.contains("stopped")) return;
   const offered = document.getElementById(said.id === "minutes-state" ? "make-minutes" : "make-transcript");
   if (!offered || offered.hidden) return;
+  tabHolding(offered);
   offered.focus();
   cancelledFrom = null;
 }
@@ -3645,7 +3653,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
-    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state === "present");
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
@@ -6928,7 +6936,10 @@ document.addEventListener("keydown", (event) => {
           Comma: () => (location.hash = "#/settings"),
           KeyF: () => {
             const search = meeting ? document.getElementById("search") : null;
-            if (search && !search.hidden) return search.focus();
+            if (search && !search.hidden) {
+              tabHolding(search);
+              return search.focus();
+            }
             if (document.body.classList.contains("folded")) fold(false);
             document.getElementById("find").focus();
           },

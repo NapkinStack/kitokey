@@ -11243,14 +11243,18 @@ def actions_rows(now: dt.datetime) -> None:
         time.sleep(0.3)
         # Who made each version, said once (#1231): « sur cet ordinateur » never both in the list and after it, and
         # each list as wide as the name it shows — never as wide as its longest option.
-        makers = browser.execute_script(
-            "const shown = (n) => n.nodeName === 'SELECT' ? (n.options[n.selectedIndex]?.textContent ?? '') : n.nodeType === 3 ? n.textContent"
-            " : [...n.childNodes].map(shown).join('');"
-            "const c = document.createElement('canvas').getContext('2d');"
-            "return [...document.querySelectorAll('#meeting .maker')].filter(p => p.querySelector('select.page-model')).map(p => {"
-            " const s = p.querySelector('select.page-model'), st = getComputedStyle(s);"
-            " c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;"
-            " return [shown(p), Math.round(s.getBoundingClientRect().width - c.measureText(s.options[s.selectedIndex]?.textContent ?? '').width)]; })")
+        # Each list in its own tab under 1400 px (D121 4b): read with its tab chosen.
+        makers = []
+        for tab in ("transcript", "minutes"):  # the summary last, as the shot below shows it
+            show_tab(browser, tab)
+            makers += browser.execute_script(
+              "const shown = (n) => n.nodeName === 'SELECT' ? (n.options[n.selectedIndex]?.textContent ?? '') : n.nodeType === 3 ? n.textContent"
+              " : [...n.childNodes].map(shown).join('');"
+              "const c = document.createElement('canvas').getContext('2d');"
+              "return [...document.querySelectorAll('#meeting .maker')].filter(p => p.querySelector('select.page-model') && p.getClientRects().length > 0).map(p => {"
+              " const s = p.querySelector('select.page-model'), st = getComputedStyle(s);"
+              " c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;"
+              " return [shown(p), Math.round(s.getBoundingClientRect().width - c.measureText(s.options[s.selectedIndex]?.textContent ?? '').width)]; })")
         check("each version's maker said once — « sur cet ordinateur » not repeated after its list — and its list as wide as the name shown (#1231)",
               len(makers) == 2 and all(said.count("sur cet ordinateur") <= 1 and 0 <= room <= 16 for said, room in makers), makers)
         shot(browser, "d46-actions-rows")
@@ -16931,10 +16935,13 @@ def main() -> int:
             (asked / "minutes.md").unlink()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            # Offered once what was being made for it is read as ended.
-            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes") and b.find_element(By.ID, "make-minutes").is_displayed())
+            # Offered once what was being made for it is read as ended. Without a summary, the page opens on the transcript
+            # (D121 4b): its maker read there, then the summary's tab chosen, where the offer is.
+            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes") and b.find_elements(By.CSS_SELECTOR, "#meeting .made .maker"))
             heard = lines_seen(browser, "#meeting .made .maker")[0]
             check("the meeting's page says where its transcript was made, on its card (D89)", heard.endswith("sur cet ordinateur"), heard)
+            show_tab(browser, "minutes")
+            wait_for(browser, lambda b: b.find_element(By.ID, "make-minutes").is_displayed(), 5)
             (WORK / "slow-minutes").touch()
             browser.find_element(By.ID, "make-minutes").click()
             state = lambda b: b.find_element(By.ID, "minutes-state").text if b.find_elements(By.ID, "minutes-state") else ""
