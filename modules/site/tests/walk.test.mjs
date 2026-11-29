@@ -87,9 +87,9 @@ async function page({ reduced = false, hash = "" } = {}) {
   return { stage, walk, tabs, said, page: pageEl, world, at, show: () => observer?.([{ isIntersecting: true }]), running: () => timer !== null };
 }
 
-// B7.2: a step lasts its animations' time (3, 3.5, 5, 6, 5, 5.5 s) or 2 s plus its text read at 3 words a second, the
-// longer; here each tab says « tN » and « step N said », 4 words: 3.33 s, longer than step 1's 3 s alone.
-test("the loop waits until the scene is visible, then steps at 3.33, 3.5, 5, 6, 5 and 5.5 s and starts again", async () => {
+// B7.2: a step lasts its animations' time (3, 3.5, 5, 6, 5, 5.5 s) or 2 s plus its text read at 4 words a second, the
+// longer; here each tab says « tN » and « step N said », 4 words: 3 s, no longer than step 1's own.
+test("the loop waits until the scene is visible, then steps at 3, 3.5, 5, 6, 5 and 5.5 s and starts again", async () => {
   const p = await page();
   assert.equal(p.running(), false, "it runs before the scene is seen");
   p.show();
@@ -100,9 +100,9 @@ test("the loop waits until the scene is visible, then steps at 3.33, 3.5, 5, 6, 
     p.at(t);
     if (p.stage.dataset.step !== last) { last = p.stage.dataset.step; seen.push([t, last]); }
   }
-  // The clock is the test's, ticking every 125 ms, so each change falls on a known tick: step 1 ends at the first tick
-  // past 3334 ms plus the first tick's lag (3500), then 3.5, 5, 6, 5 and 5.5 s more. With 3 s alone it fell at 3125.
-  assert.deepEqual(seen, [[3500, "2"], [7000, "3"], [12000, "4"], [18000, "5"], [23000, "6"], [28500, "1"]]);
+  // The clock is the test's, ticking every 125 ms, so each change falls on a known tick: one tick's lag past 3 s, then
+  // 3.5, 5, 6, 5 and 5.5 s more.
+  assert.deepEqual(seen, [[3125, "2"], [6625, "3"], [11625, "4"], [17625, "5"], [22625, "6"], [28125, "1"]]);
 });
 
 test("under reduced motion, or with the tab hidden, the loop does not run", async () => {
@@ -160,7 +160,7 @@ test("the panel says the selected step's sentence to a screen reader, its layers
   const p = await page();
   p.show();
   assert.equal(p.said.textContent, "step 1 said");
-  p.at(3500); // B7.2: step 1 lasts 3.33 s here, its four words read
+  p.at(3125);
   assert.equal(p.said.textContent, "step 2 said");
 });
 
@@ -189,7 +189,7 @@ test("hovered or focused, the step holds; it goes on once the pointer and the fo
   p.at(8000);
   assert.equal(p.stage.dataset.step, "1", "it moved while hovered");
   p.walk.listeners.mouseleave();
-  p.at(8000 + 3500); // B7.2: step 1 lasts 3.33 s here
+  p.at(8000 + 3125);
   assert.equal(p.stage.dataset.step, "2", "it did not go on after the pointer left");
   p.walk.listeners.focusin();
   p.at(20000);

@@ -18,11 +18,11 @@
   const page = stage.querySelector(".w-page");
   // The panel's own text, for a screen reader: the selected step's sentence (the scene's layers are hidden from it).
   const said = stage.querySelector(".w-said");
-  // A step lasts its animations' time, or 2 s plus its text read at 3 words a second, the longer (the decider,
-  // 2026-11-29): the tab's title and sentence, and the scene's messages it shows ([data-read]). In step 6 « Envoyer » is
+  // A step lasts its animations' time, or 2 s plus its text read at 4 words a second (240 a minute, reading on a
+  // screen), the longer (the decider, 2026-11-29): the tab's title and sentence, and the scene's messages it shows ([data-read]). In step 6 « Envoyer » is
   // pressed only once the dialog is read (--send-ms), and the toast stays until its own words are.
   const words = (el) => (el?.textContent.match(/[\p{L}\p{N}][\p{L}\p{N}’'.-]*/gu) ?? []).length;
-  const read = (n) => (n * 1000) / 3;
+  const read = (n) => (n * 1000) / 4;
   const send = read(words(stage.querySelector(".w-send"))) + 500;
   stage.style.setProperty("--send-ms", `${Math.ceil(send)}ms`);
   const STEPS = [3000, 3500, 5000, 6000, 5000, 5500].map((ms, i) => {
