@@ -496,7 +496,8 @@ def said_in_place(browser, words: str) -> list:
 # A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
 # id, or by a CSS selector (arguments[1] true): the first match, or every match (arguments[2] true) when all lie in
 # one hidden panel — a list asked across tabs chooses none; Settings itself shown, never opened by a lookup. One element
-# asked inside a folded disclosure (« Avancé », D123's « Refaire la configuration »): its disclosure unfolded too.
+# asked inside « Général »'s folded « Avancé » — where D123 moved « Refaire la configuration » —: « Avancé » unfolded
+# too. That one only: the other « Avancé » (a service's address, the summary's) stay as the scenario folds them (Z, CB).
 REVEAL = ("let found = [];"
           " try { found = arguments[1] ? [...document.querySelectorAll(arguments[0])] : [document.getElementById(arguments[0])]; } catch (e) {}"
           " found = found.filter(Boolean); if (!arguments[2]) found = found.slice(0, 1);"
@@ -504,8 +505,8 @@ REVEAL = ("let found = [];"
           " const p = panels.size === 1 ? [...panels][0] : null;"
           " const shown = document.getElementById('settings')?.getClientRects().length;"
           " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
-          " const fold = !arguments[2] && shown && found[0]?.closest('#settings [hidden]:not([role=tabpanel])');"
-          " if (fold && fold.id) document.querySelector(`#settings [aria-expanded=false][aria-controls=\"${fold.id}\"]`)?.click();")
+          " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
+          " if (fold) document.getElementById('general-advanced')?.click();")
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -15900,7 +15901,9 @@ def main() -> int:
             # the desktop being in use —: the gesture made again on the new one.
             def changed(act):
                 for _ in range(5):
-                    before = browser.find_element(By.ID, "reminder")
+                    # The page's mark, taken without choosing its tab (D123): « reminder » is in « Enregistrement », and a
+                    # lookup that chose it would hide the field `act` was given (« keep-other », in « Confidentialité »).
+                    before = browser.execute_script("return document.getElementById('reminder')")
                     try:
                         act()
                         break
