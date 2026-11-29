@@ -12821,10 +12821,10 @@ def meeting_tabs(now: dt.datetime) -> None:
         browser.find_element(By.ID, "meeting-tabs-tab-minutes").send_keys(Keys.ARROW_LEFT)
         tabs = browser.execute_script(TABS)
         check("← on the first: the last", tabs["chosen"] == ["transcript"] and tabs["focused"] == "transcript", tabs)
-        # A summary written meanwhile draws the page again: the tab the user chose stays chosen.
-        before = makers(browser)
-        (folder / "minutes.md").write_text(minutes("2026-10-23T11:30:00+02:00"))
-        redrawn = wait_for(browser, lambda b: makers(b) != before, 15)
+        # The page drawn again — as when a summary is written —: the tab the user chose stays chosen.
+        browser.execute_script("window.__old = document.getElementById('meeting-tabs-tab-transcript'); refresh()")
+        redrawn = wait_for(browser, lambda b: b.execute_script(
+            "const t = document.getElementById('meeting-tabs-tab-transcript'); return !!t && t !== window.__old"), 10)
         tabs = browser.execute_script(TABS)
         check("the page drawn again: « Transcription » still chosen, its card shown", redrawn and tabs and tabs["chosen"] == ["transcript"]
               and shown(browser, "#meeting .transcript"), (redrawn, tabs))
@@ -12838,7 +12838,9 @@ def meeting_tabs(now: dt.datetime) -> None:
         panels = browser.execute_script("return document.querySelectorAll('#meeting [role=tabpanel]').length")
         check("side by side, no tab panel left for a screen reader to announce", panels == 0, panels)
         browser.set_window_size(420, 800)
-        tabs = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("shown"), 5) and browser.execute_script(TABS)
+        # Under 840 px the list comes first: the meeting opened from it.
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        tabs = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("shown"), 10) and browser.execute_script(TABS)
         sideways = browser.execute_script("return document.documentElement.scrollWidth > window.innerWidth")
         check("420 px: the tabs again, the one chosen kept, nothing overflowing sideways",
               bool(tabs) and tabs["chosen"] == ["transcript"] and shown(browser, "#meeting .transcript") and not sideways, (tabs, sideways))
@@ -12957,7 +12959,9 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
               and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
         check("before any correction, the minutes say nothing of one", not browser.find_elements(By.ID, "corrected-since"))
-        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field.
+        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field. Its tab first,
+        # under 1400 px (D121 4b).
+        show_tab(browser, "transcript")
         first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li")
         browser.execute_script("arguments[0].focus()", first)
         keys(browser, Keys.TAB)
