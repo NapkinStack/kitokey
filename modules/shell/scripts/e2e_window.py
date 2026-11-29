@@ -9339,7 +9339,8 @@ def context_before_start(now: dt.datetime) -> None:
                         "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
                         "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
                         "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
-                        " scroll: [a.scrollWidth, a.clientWidth], width: innerWidth}")
+                        " scroll: [a.scrollWidth, a.clientWidth], width: innerWidth,"
+                        " others: (arguments[0] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
@@ -9392,7 +9393,10 @@ def context_before_start(now: dt.datetime) -> None:
         if not got["shown"]:
             return
         fit(browser, "fr light: at rest, the field empty")
-        got = browser.execute_script(placeholder_fits)
+        got = browser.execute_script(placeholder_fits, ["Sujet de l’appel\u202f? Qui est là\u202f?"])
+        # Measured, not checked: what a shorter sentence would leave, for the decider to choose on figures (the coordinator, 2026-11-29).
+        print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
+              + "".join(f" « {text} » would leave {left} px;" for text, left in got["others"]))
         check("fr light: at rest, 440 wide, the placeholder « De quoi parle l’appel ? Qui est là ? » whole in its field, 12 px to spare for other fonts (D125)",
               got["width"] == 440 and got["needs"] + 12 <= got["room"] and got["scroll"][0] <= got["scroll"][1], got)
         order = tab_round(browser, 5)
@@ -9511,6 +9515,7 @@ def context_before_start(now: dt.datetime) -> None:
     with window as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
         got = browser.execute_script(placeholder_fits)
+        print(f"    measured: en dark, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
         check("en dark: at rest, 440 wide, the placeholder « What’s the call? Who’s there? » whole in its field, 12 px to spare for other fonts (D125)",
               got["text"] == "What’s the call? Who’s there?" and got["width"] == 440 and got["needs"] + 12 <= got["room"]
               and got["scroll"][0] <= got["scroll"][1], got)
