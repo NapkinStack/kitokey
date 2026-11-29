@@ -16579,9 +16579,10 @@ def main() -> int:
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             offered = redo_offered(browser, "transcription")
-            check("Refaire's dialog offers Settings' model first, « Par défaut », then the Whisper models of this computer (D121, D122)",
-                  offered == ["Whisper large v3 turbo", "Whisper small"], offered)
-            redo_pick(browser, "transcription", 1)
+            # Settings hear with « Auto » here: its card first, « Par défaut » (D122, as BO), then this computer's Whisper models.
+            check("Refaire's dialog offers Settings' choice first, « Auto », « Par défaut », then the Whisper models of this computer (D121, D122)",
+                  offered == ["Auto", "Whisper large v3 turbo", "Whisper small"], offered)
+            redo_choose(browser, "Whisper small")
             browser.find_element(By.ID, "redo-dialog-do").click()
             kept = asked / "transcript-previous.jsonl"
             redone = wait_for(browser, lambda b: kept.is_file() and kept.read_text() == heard, 10)
@@ -16632,7 +16633,7 @@ def main() -> int:
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             paths = [browser.execute_script("return window.__TAURI__.core.invoke('settings_shown').then(s => s.model)")]
-            redo_pick(browser, "transcription", 1)
+            redo_choose(browser, "Whisper small")
             browser.find_element(By.ID, "redo-dialog-do").click()
             # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
             bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
