@@ -3678,6 +3678,8 @@ function choice(name, value, [label, says], checked, disabled) {
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
+// Each job's « Avancé » under its engine cards (D122): its setup folded at first, kept over the page's drawings.
+const engineAdvanced = { transcribe: false, write: false };
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
@@ -4081,7 +4083,7 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
-function showSettings(shown, minutes, words) {
+function showSettings(shown, minutes, words, engines = null, services = { minutes: [], transcription: [] }) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
@@ -4095,6 +4097,56 @@ function showSettings(shown, minutes, words) {
     notSaved = failed;
     await refresh();
     savedSaid(failed === null);
+  };
+  // A card chosen (D122): « Auto » names nothing for its job; a Whisper model, SpeechAnalyzer or a service as their
+  // own controls save them — a service with its key kept, a transcription's host only once agreed to (D43).
+  const engineChosen = async (job, value) => {
+    if (value === "") return save({ auto: job });
+    const chosen = JSON.parse(value);
+    if (job === "transcribe" && chosen.engine === "whisper") {
+      const model = shown.models.find((one) => one.path.split(/[\\/]/).pop() === chosen.model);
+      return model ? save({ model: model.path }) : refresh();
+    }
+    if (job === "transcribe" && chosen.engine === "speechanalyzer") return save({ engine: "speechanalyzer" });
+    let failed = null;
+    try {
+      const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
+      const notKept = job === "write"
+        ? await window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
+        : await window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host });
+      if (notKept !== null) failed = fill(words.key_not_kept, notKept);
+    } catch (why) {
+      failed = fill(words.not_saved, why);
+    }
+    notSaved = failed;
+    await refresh();
+    savedSaid(failed === null);
+  };
+  // A job's engine cards first, its setup as it was — the way, the models, the service, the downloads — folded under
+  // « Avancé » (D122, D123: nothing technical at rest), a disclosure (ARIA APG) as « Général »'s. `kept` stays outside.
+  const engineFolded = (job, step, title, kept = []) => {
+    if (!engines) return;
+    const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
+    cards.box.id = `engine-cards-${job}`;
+    for (const radio of cards.box.querySelectorAll("input[type=radio]")) radio.disabled = locked;
+    cards.onChange(({ value }) => engineChosen(job, value));
+    const toggle = element("button", "disclose-advanced");
+    toggle.type = "button";
+    toggle.id = `engine-advanced-${job}`;
+    toggle.setAttribute("aria-controls", `engine-advanced-${job}-panel`);
+    toggle.append(icon("chevron-right"), element("span", "", words.advanced_title));
+    const panel = element("div", "engine-advanced");
+    panel.id = `engine-advanced-${job}-panel`;
+    panel.append(...[...step.childNodes].filter((node) => node !== title && !kept.includes(node)));
+    const unfold = (now) => {
+      engineAdvanced[job] = now;
+      toggle.setAttribute("aria-expanded", String(now));
+      toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
+      panel.hidden = !now;
+    };
+    toggle.addEventListener("click", () => unfold(!engineAdvanced[job]));
+    unfold(engineAdvanced[job]);
+    step.replaceChildren(title, cards.box, toggle, panel, ...kept);
   };
   const parts = [];
   if (locked) {
@@ -4653,7 +4705,10 @@ function showSettings(shown, minutes, words) {
   unfoldOffered(offeredOpen);
   step.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
-  models.append(step, minutesRow(minutes, words, locked), element("p", "says", words.models_note));
+  engineFolded("transcribe", step, title, [spokenRow]);
+  const minutesStep = minutesRow(minutes, words, locked);
+  engineFolded("write", minutesStep, minutesStep.querySelector("#minutes-title"));
+  models.append(step, minutesStep, element("p", "says", words.models_note));
 
 
   const more = element("section", "card group");
@@ -6675,13 +6730,16 @@ async function draw(mine, again) {
   else delete page.dataset.at;
   paintMakings();
   if (settings) {
-    const [shown, minutes] = await Promise.all([
+    // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
+    const [shown, minutes, offered, services] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
+      window.__TAURI__.core.invoke("models_offered", { name: null }).catch(() => null),
+      window.__TAURI__.core.invoke("services_offered", { name: null }).catch(() => ({ minutes: [], transcription: [] })),
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
-    showSettings(shown, minutes, words);
+    showSettings(shown, minutes, words, offered, services);
   }
 }
 
