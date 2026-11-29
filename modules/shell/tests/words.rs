@@ -2084,7 +2084,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.transcript_title, "Transcription"),
         (french.chip_transcribing, "Transcription…"),
         (french.heard_by, "Transcrit par {}, sur cet ordinateur"),
-        (french.remote_described, "Les autres — le son de l’appel"),
+        (french.remote_described, "Les autres (le son de l’appel)"),
         (french.no_match, "Aucun résultat."),
         (french.search, "Rechercher dans le texte"),
         (french.interrupted, "Interrompu"),
@@ -3053,5 +3053,18 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
         for export in ["Export", "export", "PDF"] {
             assert!(!window.send_too_large.contains(export), "{}", window.send_too_large);
         }
+    }
+}
+
+/// The two speakers' labels, in each language (D124): the source in parentheses, never after a dash or a colon
+/// (`docs/voice.md` V3). They name the two tracks on a meeting's page, in its legends and the speakers' dialog.
+#[test]
+fn the_speakers_labels_say_their_source_in_parentheses() {
+    for (language, here, remote) in [
+        (Language::French, "Vous (votre micro)", "Les autres (le son de l’appel)"),
+        (Language::English, "You (your microphone)", "Others (the call’s audio)"),
+    ] {
+        let said = words::window(language);
+        assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
     }
 }

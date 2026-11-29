@@ -550,6 +550,15 @@ REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if
                " go: [...d.querySelectorAll('.actions button')].map((b) => b.textContent.trim())}")
 
 
+# The meeting shown is drawn with what the shell has made, and nothing is being made: no redraw is owed to it.
+PAGE_SETTLED = (
+    "const done = arguments[0], s = document.getElementById('minutes-state'), t = document.getElementById('transcript-state');"
+    " if (document.getElementById('meeting').hidden || !s || !decodeURIComponent(location.hash).endsWith('/' + s.dataset.name)) return done(false);"
+    " window.__TAURI__.core.invoke('makings').then((m) => done(m.minutes === null && m.transcript === null"
+    " && String(m.made[s.dataset.name] ?? 0) === s.dataset.made"
+    " && (!t || String(m.transcripts_made[s.dataset.name] ?? 0) === t.dataset.made)), () => done(false));")
+
+
 def redo_open(browser, step: str):
     """The bar's « Refaire ▾ » (D121, criterion 3), its item for a step — "minutes" or "transcription" —, its dialog
     awaited: what it shows (REDO_DIALOG), or None when it does not open."""
@@ -557,8 +566,18 @@ def redo_open(browser, step: str):
         return browser.execute_script(REDO_DIALOG)
     item = "redo-minutes-item" if step == "minutes" else "redo-transcript-item"
     wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+    # The page settled first: nothing being made, and its cards drawn with what the shell has made. Otherwise
+    # the page draws itself again (window.js, `moved`) under the menu just opened (sam's run of #1342 at c623057).
+    wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
     press(browser, "redo-open")
     if not wait_for(browser, lambda b: b.find_elements(By.ID, item) and b.find_element(By.ID, item).is_displayed(), 3):
+        return None
+    # The item clicked once it is what stands at its own middle (the menu laid out, nothing over it); else what
+    # covers it is said, rather than a click intercepted (sam's run of #1342 at 11410e1, as DC's in #1337).
+    over = (f"const i = document.getElementById('{item}'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
+            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
+    if not wait_for(browser, lambda b: b.execute_script(over) is None, 5):
+        check(f"Refaire's « {item} » not covered", False, browser.execute_script(over))
         return None
     press(browser, item)
     if not wait_for(browser, lambda b: b.execute_script(REDO_DIALOG), 5):
@@ -1041,16 +1060,44 @@ def axe_violations(browser) -> list:
     # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
     # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
     # (a recording's beat) are not, nor a paused one.
+    # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
+    moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
+              " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
     result = browser.execute_script(
-        "return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
+        "let t0 = 0;"
+        " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
         ".map((a) => a.finished.catch(() => null)))"
-        ".then(() => axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}, resultTypes: ['violations', 'incomplete']}))"
-        f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')}}}))",
+        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
+        f" t0, t1: Math.round(document.timeline.currentTime), moving: {moving},"
+        " related: r.violations.concat(r.incomplete).flatMap((v) => v.nodes.slice(0, 3).map((n) => [v.id, n.target.join(' '),"
+        " [...n.any, ...n.all, ...n.none].flatMap((c) => (c.relatedNodes || []).slice(0, 2).map((x) => x.target.join(' ')))]))}))",
         AXE_TAGS)
     # What axe judged, and what it left to a person (« incomplete »: a contrast over an image or a
     # gradient, say): a clean page with nothing judged would pass for nothing.
     print(f"    axe: {result['passes']} rule(s) passed; left to a person: {result['incomplete']}")
+    if result["violations"]:
+        axe_diagnosis(browser, result)
     return result["violations"] if result["passes"] else [("axe judged no rule", None, 0, [])]
+
+
+def axe_diagnosis(browser, result: dict) -> None:
+    """A finding of axe, said with what the page was doing (#1357): a check that fails now and then under load
+    names its cause in its own log. Nothing here changes the check's verdict."""
+    print(f"    axe diagnosis: ran {result['t0']}–{result['t1']} ms; animations then: {result['moving']}")
+    print(f"    axe diagnosis: related nodes: {result['related']}")
+    # Each failing node's colour, and its ancestors' opacity, transform and first backgrounds, as the engine has them now.
+    chain = ("return arguments[0].map((sel) => { const n = document.querySelector(sel); if (!n) return [sel, null]; let o = 1, moved = [], bgs = [];"
+             " for (let e = n; e; e = e.parentElement) { const s = getComputedStyle(e); o *= Number(s.opacity);"
+             " if (s.transform !== 'none') moved.push((e.id || e.tagName) + ' ' + s.transform);"
+             " if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && bgs.length < 2) bgs.push((e.id || e.tagName) + ' ' + s.backgroundColor); }"
+             " return [sel, getComputedStyle(n).color, Number(o.toFixed(3)), moved, bgs] })")
+    print(f"    axe diagnosis: nodes now: {browser.execute_script(chain, [t for v in result['violations'] for t in v[3]])}")
+    time.sleep(1)
+    again = browser.execute_script(
+        "return axe.run(document, {runOnly: {type: 'tag', values: arguments[0]}}).then((r) => r.violations.map((v) => [v.id, v.nodes.length]))",
+        AXE_TAGS)
+    print(f"    axe diagnosis: axe again 1 s later: {again}")
 
 # The sidebar's primary actions shown, by their ids: one at a time (D69).
 PRIMARIES = "return [...document.querySelectorAll('#sidebar .primary')].filter(b => b.offsetParent).map(b => b.id)"
@@ -4075,6 +4122,17 @@ def models_advanced(now: dt.datetime) -> None:
             check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Mistral 7b" and got.get("marked") == ["Qwen3 14b"], got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
+            # Its own model on this computer no longer listed by Ollama: neither gone (a local provider is always usable,
+            # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
+            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+            got = redo_open(browser, "minutes") or {}
+            check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
+                  got.get("checked") == "Qwen3 14b" and got.get("marked") == ["Qwen3 14b"] and "ancien" not in " ".join(got.get("names", [])), got)
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
+            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "mistral:7b"}}))
             # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
             failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
             # The notification, read before the page: the same sentence.
@@ -4783,8 +4841,9 @@ def microphone_chosen(now: dt.datetime) -> None:
                 (taping / "mic-gone").touch()
                 check(f"{short} {theme}: gone again, said again", wait_for(browser, lambda b: b.execute_script(said) == gone, 5), browser.execute_script(said))
                 (taping / "mic-back-waits").touch()
-                wait_for(browser, lambda b: b.execute_script(said) != gone, 5)
-                check(f"{short} {theme}: back with no call, it says the microphone is not recorded for now", browser.execute_script(said) == waits, browser.execute_script(said))
+                # Waited for what it says, not for « gone » to end: between the two the line is empty for a tick (#1327).
+                check(f"{short} {theme}: back with no call, it says the microphone is not recorded for now",
+                      wait_for(browser, lambda b: b.execute_script(said) == waits, 5), browser.execute_script(said))
                 # Gone, and the recording ends so: the next one does not begin by saying it.
                 (taping / "mic-gone").touch()
                 check(f"{short} {theme}: gone a third time, said", wait_for(browser, lambda b: b.execute_script(said) == gone, 5), browser.execute_script(said))
@@ -5654,7 +5713,7 @@ def speakers_named(now: dt.datetime) -> None:
         focused = browser.execute_script("return document.activeElement.id")
         labels = browser.execute_script("return ['speaker-me', 'speaker-others'].map(id => document.getElementById(id).closest('label').textContent)")
         check("the panel opens with the focus on « Vous »'s field, each field labelled by its side",
-              opened and focused == "speaker-me" and labels == ["Vous — votre micro", "Les autres — le son de l’appel"]
+              opened and focused == "speaker-me" and labels == ["Vous (votre micro)", "Les autres (le son de l’appel)"]
               and browser.find_element(By.ID, "speakers-open").get_attribute("aria-expanded") == "true", [focused, labels])
         ActionChains(browser).send_keys("Sarah").perform()
         # Back to the window while typing (window.js's focus draws the page anew): the panel and what is typed stay.
@@ -6886,6 +6945,38 @@ def gallery_shown(now: dt.datetime) -> None:
             check(f"{short}, {theme}: a card's radio reached by an arrow shows its card's ring, 2 px at least (WCAG 2.4.7, #1313)",
                   all(sent and before and got and got[0] != before[0] and got[1] and got[2] == "solid" and got[3] >= 2
                       for sent, before, got in arrowed), arrowed)
+            # D123's component (the design system's tabs): WAI-ARIA APG's Tabs, automatic activation. One list, named;
+            # each tab its panel; the chosen one the only stop of Tab; ← → Home End move and choose, ← from the first
+            # to the last; the panel next in Tab's order; the focus ring seen, an arrow's included (#1313).
+            tabs = ("const l = document.querySelector('#gallery [role=tablist]'); if (!l) return null;"
+                    " const t = [...l.querySelectorAll('[role=tab]')]; const a = document.activeElement;"
+                    " return {named: !!(l.getAttribute('aria-label') || l.getAttribute('aria-labelledby')), count: t.length,"
+                    " chosen: t.map((x) => x.getAttribute('aria-selected') === 'true'), stops: t.map((x) => x.tabIndex),"
+                    " panels: t.map((x) => { const p = document.getElementById(x.getAttribute('aria-controls')); return !!p && p.getAttribute('role') === 'tabpanel'"
+                    " && p.getAttribute('aria-labelledby') === x.id && p.hidden === (x.getAttribute('aria-selected') !== 'true'); }),"
+                    " focus: t.indexOf(a), panel: a?.getAttribute('role') === 'tabpanel',"
+                    " ring: t.includes(a) ? getComputedStyle(a).outlineStyle !== 'none' : null}")
+            seen = browser.execute_script(tabs)
+            check(f"{short}, {theme}: the tabs, a list named, each tab its panel, one chosen, the only stop of Tab (WAI-ARIA APG, D123)",
+                  seen is not None and seen["named"] and seen["count"] >= 3 and seen["chosen"].count(True) == 1 and all(seen["panels"])
+                  and sorted(seen["stops"]) == [-1] * (seen["count"] - 1) + [0], seen)
+            walked = []
+            if seen:
+                browser.execute_script("document.querySelector('#gallery [role=tab][aria-selected=true]').focus()")
+                for key in (Keys.ARROW_RIGHT, Keys.END, Keys.HOME, Keys.ARROW_LEFT):
+                    ActionChains(browser).send_keys(key).perform()
+                    got = browser.execute_script(tabs)
+                    if key == Keys.ARROW_RIGHT:
+                        # A tab reached by the keyboard, its ring as a person sees it (#1334's audit).
+                        browser.execute_script("document.querySelector('#gallery [role=tablist]').scrollIntoView({block: 'center'})")
+                        shot(browser, f"d123-tab-keyboard-{short}-{theme}")
+                    walked.append([got["focus"], got["chosen"].index(True) if True in got["chosen"] else None, all(got["panels"]), got["ring"]])
+                ActionChains(browser).send_keys(Keys.TAB).perform()
+                walked.append(browser.execute_script(tabs)["panel"])
+                browser.execute_script("document.querySelector('#gallery [role=tab]').click()")
+            last = (seen or {}).get("count", 0) - 1
+            check(f"{short}, {theme}: → the next tab chosen, End the last, Home the first, ← from the first the last, each panel shown, the ring seen; Tab to the panel (APG, D123)",
+                  walked == [[1, 1, True, True], [last, last, True, True], [0, 0, True, True], [last, last, True, True], True], walked)
             found = axe_violations(browser)
             check(f"{short}, {theme}: no violation of axe's WCAG 2.2 A and AA rules (D120)", found == [], found)
             for width in (420, 1100):
@@ -11094,7 +11185,13 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             press(browser, "redo-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "redo-minutes-item")
-            wait_for(browser, lambda b: b.execute_script(dialog), 5)
+            reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
+            # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
+            # mutant m6 on #1337: « Par défaut » is both the first card and the first choice, so only this tells them apart).
+            focused = browser.execute_script("const a = document.activeElement; return a?.matches('dialog[open] input[type=radio]:checked')"
+                                             " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
+            check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
+                  bool(reopened) and reopened.get("checked") not in (None, "") and "Mistral" in (focused or ""), [reopened, focused])
             time.sleep(3.5)  # two of the header's readings (1.5 s)
             under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
             keys(Keys.ESCAPE)
@@ -11159,6 +11256,14 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
             press(browser, "redo-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
+            # The page just drawn again: the item clicked once it is what stands at its own middle; else, what covers it
+            # is said (the verifier's run at f0744ff, a click intercepted here).
+            over = ("const i = document.getElementById('redo-transcript-item'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
+                    " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
+            clear = wait_for(browser, lambda b: b.execute_script(over) is None, 5)
+            if not clear:
+                check("the menu's « Refaire la transcription » not covered, the page drawn again", False, browser.execute_script(over))
+                return
             press(browser, "redo-transcript-item")
             warned = wait_for(browser, lambda b: b.execute_script(loses), 5) and browser.execute_script(loses)
             check("« Refaire la transcription » of a corrected transcript says, before it starts, that its corrections will be lost (ADR-0014)",
@@ -16587,9 +16692,10 @@ def main() -> int:
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             offered = redo_offered(browser, "transcription")
-            check("Refaire's dialog offers Settings' model first, « Par défaut », then the Whisper models of this computer (D121, D122)",
-                  offered == ["Whisper large v3 turbo", "Whisper small"], offered)
-            redo_pick(browser, "transcription", 1)
+            # Settings hear with « Auto » here: its card first, « Par défaut » (D122, as BO), then this computer's Whisper models.
+            check("Refaire's dialog offers Settings' choice first, « Auto », « Par défaut », then the Whisper models of this computer (D121, D122)",
+                  offered == ["Auto", "Whisper large v3 turbo", "Whisper small"], offered)
+            redo_choose(browser, "Whisper small")
             browser.find_element(By.ID, "redo-dialog-do").click()
             kept = asked / "transcript-previous.jsonl"
             redone = wait_for(browser, lambda b: kept.is_file() and kept.read_text() == heard, 10)
@@ -16640,7 +16746,7 @@ def main() -> int:
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             paths = [browser.execute_script("return window.__TAURI__.core.invoke('settings_shown').then(s => s.model)")]
-            redo_pick(browser, "transcription", 1)
+            redo_choose(browser, "Whisper small")
             browser.find_element(By.ID, "redo-dialog-do").click()
             # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
             bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
