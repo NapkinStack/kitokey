@@ -111,7 +111,8 @@ test("the requirements open at a click, two ways shown, and their line is in the
       await page.goto(`${origin}/${lang}/#still`, { waitUntil: "networkidle" });
       const at = await page.evaluate((needs) => {
         const d = document.getElementById(needs), cards = document.querySelector(".price").getBoundingClientRect();
-        scrollTo(0, scrollY + cards.bottom - innerHeight + 80);
+        // Instant: the page scrolls smoothly, and a measure taken mid-way read the line 5 000 px down (the coordinator's run at f7a6547).
+        scrollTo({ top: scrollY + cards.bottom - innerHeight + 80, behavior: "instant" });
         const s = d.querySelector("summary").getBoundingClientRect(), c = document.querySelector(".price").getBoundingClientRect();
         return { cardsFoot: c.bottom, line: [s.top, s.bottom], inner: innerHeight, centre: Math.abs((s.left + s.right) / 2 - (c.left + c.right) / 2) };
       }, ID[lang].needs);
@@ -200,8 +201,10 @@ test("the Windows mark beside the price drawn whole: no radius, clip, border or 
           const r = img.getBoundingClientRect();
           return { chain: out, box: [Math.round(r.width), Math.round(r.height)] };
         });
+        // An image's own overflow is « clip » by the browser's default, with no effect on it: its boxes' alone must be visible.
         for (const [who, radius, overflow, border, shadow, clip] of got.chain) {
-          assert.deepEqual([radius, overflow, border, shadow, clip], ["0px", "visible", "0px", "none", "none"], `/${lang}/, ${theme}: ${who} ${JSON.stringify(got)}`);
+          const want = ["0px", who === "IMG" ? overflow : "visible", "0px", "none", "none"];
+          assert.deepEqual([radius, overflow, border, shadow, clip], want, `/${lang}/, ${theme}: ${who} ${JSON.stringify(got)}`);
         }
         assert.deepEqual(got.box, [30, 30], `/${lang}/, ${theme}`);
         await page.close();
