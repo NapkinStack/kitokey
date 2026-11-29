@@ -66,14 +66,19 @@ for (const lang of ["fr", "en"]) {
     assert.doesNotMatch(page, /class="pins?"|data-pin=/, "a numbered mark");
     const block = between(between(page, `id="${PRIVACY[lang]}"`, "</section>"), '<div class="pshot', "</figure>");
     assert.match(block, /^<div class="pshot rise"><ul class="pl">/);
-    // The decider (2026-11-29, on #1382's preview): the kicker and title, the screens, the lead, then the two cards, in
-    // the source as on the screen.
+    // The decider (2026-11-29, on #1382's preview) and the coordinator's copy: the kicker, the screens' own title, the
+    // screens, then « Vous restez souverain. » with its lead right above the two cards, in the source as on the screen.
     const privacy = between(page, `id="${PRIVACY[lang]}"`, "</section>");
+    const sv = landing.sovereign[lang];
     const at = (mark) => privacy.indexOf(mark);
-    assert.ok(at('<div class="pshot') > 0 && at('<div class="pshot') < at('<div class="io'), "the cards before the screens");
-    assert.ok(at('<div class="pshot') < at('<p class="io-lead') && at('<p class="io-lead') < at('<div class="io '), "the lead not between the screens and the cards");
-    assert.equal(privacy.split(landing.sovereign[lang].lead.slice(0, 20)).length, 2, "the lead not said once");
-    assert.doesNotMatch(between(privacy, '<div class="sh', "</div>"), /<p>/, "the lead still under the title");
+    const marks = [`<h2 id="${PRIVACY[lang]}-h">${sv.h}</h2>`, '<div class="pshot', `<h3>${sv.stay}</h3>`, `<p>${sv.lead}</p>`, '<div class="io '];
+    assert.equal(sv.h, { fr: "Privé dès la conception.", en: "Private by design." }[lang]);
+    assert.equal(sv.stay, { fr: "Vous restez souverain.", en: "You stay in control." }[lang]);
+    assert.ok(marks.every((m) => at(m) > 0), `missing: ${marks.filter((m) => at(m) <= 0)}`);
+    assert.deepEqual(marks.map(at), marks.map(at).toSorted((a, b) => a - b), "not the title, the screens, « " + sv.stay + " », its lead, then the cards");
+    assert.equal(privacy.split(sv.lead.slice(0, 20)).length, 2, "the lead not said once");
+    assert.equal(privacy.split(sv.stay).length, 2, "« " + sv.stay + " » not said once");
+    assert.equal(privacy.match(/class="kicker"/g)?.length, 1, "the kicker not once, on top");
     assert.doesNotMatch(block, /<ol|<p[ >]/, "a numbered list or a description");
     const list = between(block, '<ul class="pl">', "</ul>");
     const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, li]) => li);
@@ -138,7 +143,7 @@ async function measure(page) {
   await page.waitForFunction(() => [...document.querySelectorAll(".pshot-f img")].filter((i) => i.offsetParent).every((i) => i.complete && i.naturalWidth > 0));
   return page.evaluate(() => {
     const box = (e) => e.getBoundingClientRect();
-    const f = document.querySelector(".pshot-f"), F = box(f), io = box(document.querySelector(".pshot").closest("section").querySelector(".io")), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot")), LD = box(document.querySelector(".io-lead"));
+    const f = document.querySelector(".pshot-f"), F = box(f), io = box(document.querySelector(".pshot").closest("section").querySelector(".io")), L = box(document.querySelector(".pshot .pl")), P = box(document.querySelector(".pshot")), LD = box(document.querySelector(".pshot ~ .sh"));
     const sh = box(document.querySelector(".pshot").closest("section").querySelector(".sh"));
     const style = getComputedStyle(f);
     const shown = [...f.querySelectorAll("img")].filter((i) => i.offsetParent !== null);
@@ -212,11 +217,12 @@ test("the block's geometry at each width, in both languages and themes (spec-d c
             if (Math.abs(m.centre - width / 2) > 2) fail("the block not centred");
             if (m.gradients !== 1) fail("a right dissolve");
           }
-          // The screens, the lead, then privacy's two cards (the decider, 2026-11-29), at every width: the lead 128 px under
-          // the screens from 1041 px (option A's space), 64 px below, 40 px on a phone; the cards under it as under a title.
-          if (!m.first) fail("not the screens, the lead, then the cards");
+          // The screens, « Vous restez souverain. » and its lead, then privacy's two cards (the decider, 2026-11-29), at every
+          // width: that title 128 px under the screens from 1041 px (option A's space), 64 px below, 40 px on a phone; the cards
+          // under its lead as under any title.
+          if (!m.first) fail("not the screens, the title and lead, then the cards");
           const gap = width > 1040 ? 128 : width > 640 ? 64 : 40;
-          if (Math.abs(m.gap - gap) > 1) fail(`the lead ${m.gap} px under the screens, not ${gap}`);
+          if (Math.abs(m.gap - gap) > 1) fail(`the title ${m.gap} px under the screens, not ${gap}`);
           const above = width > 640 ? 48 : 32;
           if (Math.abs(m.above - above) > 1) fail(`the cards ${m.above} px under the lead, not ${above}`);
           if (width === 1440) {
