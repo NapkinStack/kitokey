@@ -6861,7 +6861,7 @@ function keysSheet() {
 }
 // D128b: the command palette, Ctrl+K — WAI-ARIA APG's combobox, its listbox in a modal dialog, as VS Code's, Linear's
 // and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Refaire »,
-// « Plus »), each section of Settings — then the meetings by their title, those that hold every word typed, accents
+// « Plus »), each tab of Settings — then the meetings by their title, those that hold every word typed, accents
 // and case aside. ↓ ↑ move the active option, the focus kept in the field; Entrée acts; Échap closes, the focus back
 // where it was. D127's search of the texts joins it later.
 function paletteItems() {
@@ -6873,27 +6873,25 @@ function paletteItems() {
       for (const item of menu.querySelectorAll("[role=menuitem]")) items.push([0, [menu.getAttribute("aria-label"), item.textContent], () => item.click()]);
     }
   }
-  for (const section of [words.after_title, words.models_title, words.general_title]) {
-    items.push([0, [words.settings, section], () => reachSection(section)]);
-  }
+  SETTINGS_TABS.forEach((key, at) => items.push([0, [words.settings, words.settings_tabs[at]], () => reachTab(key)]));
   for (const row of document.querySelectorAll("#groups .session")) {
     items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href"))]);
   }
   return items;
 }
-// Settings opened, the focus on the section's heading once it is drawn — and again on the heading drawn anew, should
-// Settings be redrawn while they open, the focus then left on the page; for a second at most, never taken from elsewhere.
-function reachSection(title) {
-  location.hash = "#/settings";
+// A tab of Settings by its address (#1354), the focus on that tab once it is drawn, selected — APG's Tabs — and again on
+// the tab drawn anew, should Settings be redrawn while they open, the focus then left on the page; for a second at most,
+// never taken from elsewhere.
+function reachTab(key) {
+  location.hash = `#/settings/${key}`;
   const began = performance.now();
   let reached = false;
   const look = () => {
-    const heading = [...document.querySelectorAll("#settings h2")].find((h) => h.textContent === title && h.offsetParent);
+    const tab = document.querySelector(`#settings [role=tab][data-key="${key}"][aria-selected="true"]`);
     const lost = document.activeElement === document.body || document.activeElement === null;
-    if (heading && (!reached || lost)) {
+    if (tab?.offsetParent && (!reached || lost)) {
       reached = true;
-      heading.tabIndex = -1;
-      heading.focus();
+      tab.focus();
     }
     if (performance.now() - began < (reached ? 1000 : 3000)) requestAnimationFrame(look);
   };
