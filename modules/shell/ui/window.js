@@ -1249,6 +1249,11 @@ function placeToast() {
 
 function say(text) {
   clearTimeout(toastFor);
+  // A modal dialog open (« Ajouter au calendrier »): said inside it, as the page under it is inert, its toast hidden
+  // and unheard (HTML's top layer); back in the page once none is open.
+  const open = [...document.querySelectorAll("dialog[open]")].pop();
+  if (open && toast.parentElement !== open) open.append(toast);
+  else if (!open && toast.closest("dialog")) document.body.append(toast);
   toast.replaceChildren(icon("check"), element("span", "", text));
   toast.classList.remove("high");
   toast.style.top = toast.style.bottom = "";
@@ -2246,25 +2251,25 @@ function sendPart(card, top, actions, session, words) {
       document.getElementById("send-panel")?.remove();
       open.setAttribute("aria-expanded", "false");
       open.disabled = true;
-      said.classList.remove("unseen");
       said.textContent = fill(words.send_sending, destination);
-      const before = sends.childElementCount;
       try {
         const result = await window.__TAURI__.core.invoke("summary_sent", { name, destination, confirmed });
-        said.textContent = outcome(result, destination);
+        // Sent: said by the window's toast, never in place (D120, criterion 4); its line under the summary keeps it.
+        // Not sent: said in place, what to do with it.
+        const told = outcome(result, destination);
+        if (result.outcome === "sent") {
+          said.textContent = "";
+          say(told);
+        } else said.textContent = told;
         offered = result.sending.destinations;
         open.title = sendName();
         open.setAttribute("aria-label", open.title);
         secret = result.sending.confidential;
         if (confidentialShown?.name === name) confidentialShown.paint(result.confidential);
         listSends(result.sending);
-        // Sent and listed: its line under the summary says it, and the notice is told to a screen reader only (#1252) —
-        // never the same send twice in a row. Sent but not recorded (its record unwritable): the notice stays shown.
-        said.classList.toggle("unseen", result.outcome === "sent" && sends.childElementCount > before);
         sayFailed(result.sending, destination);
         if (!result.sending.offered) open.remove();
       } catch {
-        said.classList.remove("unseen");
         said.textContent = words.send_not_sent;
       } finally {
         open.disabled = false;
@@ -2531,9 +2536,6 @@ function datesPanel(mentioned, session, transcript, words, back) {
   ics.type = "button";
   ics.id = "dates-ics";
   ics.disabled = true;
-  const saved = element("p", "note");
-  saved.id = "dates-saved";
-  saved.setAttribute("role", "status");
   const said = element("p", "note warn");
   said.id = "dates-said";
   said.setAttribute("role", "status");
@@ -2541,7 +2543,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
   const goes = element("div", "dates-goes");
   goes.append(ics, google);
   dayLabel.append(day);
-  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, saved, said);
+  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, said);
   const full = new Intl.DateTimeFormat(document.documentElement.lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
@@ -2572,13 +2574,13 @@ function datesPanel(mentioned, session, transcript, words, back) {
   day.addEventListener("change", () => day.value && draw(day.value));
   ics.addEventListener("click", async () => {
     said.hidden = true;
-    saved.textContent = "";
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
     if (!to) return;
     const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}`, date, what: action.what, who: action.who, passage }));
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates });
-      saved.textContent = fill(words.dates_saved, to.split(/[\\/]/).pop());
+      // A success is said by the window's toast, never in place (D120, criterion 4); a failure stays in place.
+      say(fill(words.dates_saved, to.split(/[\\/]/).pop()));
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
@@ -3324,7 +3326,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   actions.id = "meeting-actions";
   meetingBar = actions;
   const press = (id) => () => document.getElementById(id)?.click();
-  // What an export became, said once in place (#1252): the file's name, or why it could not be written.
+  // What an export became, said once: its file's name by the window's toast (D120, criterion 4), or in place why it
+  // could not be written (#1252).
   const shared = element("p", "note");
   shared.id = "share-said";
   shared.setAttribute("role", "status");
@@ -3336,7 +3339,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     if (!to) return;
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
-      shared.textContent = fill(words.export_done, to.split(/[\\/]/).pop());
+      say(fill(words.export_done, to.split(/[\\/]/).pop()));
     } catch (why) {
       shared.textContent = sentenceOf(String(why));
     }
@@ -4175,8 +4178,8 @@ function showSettings(shown, minutes, words) {
             // Kept: the address leaves the page at once; the list, drawn again, names it.
             address.value = "";
             return refresh().then(() => {
-              const said = document.getElementById("destination-said");
-              if (said) said.textContent = fill(words.destination_added, named.value.trim());
+              // Said by the window's toast, never in place (D120, criterion 4).
+              say(fill(words.destination_added, named.value.trim()));
             });
           },
           (why) => {
@@ -4429,19 +4432,21 @@ function showSettings(shown, minutes, words) {
       serviceSaid.textContent = fill(words.service_agree_first, hostOf(provider) || "—");
       return box.focus();
     }
-    const saved = await invoke("transcription_saved", {
+    const [ok, saved] = await invoke("transcription_saved", {
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
-      if (notKept !== null) return fill(words.key_not_kept, notKept);
+      if (notKept !== null) return [false, fill(words.key_not_kept, notKept)];
       // Saved: the key no longer kept in the page (#964).
       keyed.forget(keyId);
       // This computer's: said so, never as an address and a port (#775).
-      return isHere(hostOf(provider)) ? words.service_saved_here : fill(words.service_saved, hostOf(provider));
-    }, (why) => fill(words.not_saved, why));
+      return [true, isHere(hostOf(provider)) ? words.service_saved_here : fill(words.service_saved, hostOf(provider))];
+    }, (why) => [false, fill(words.not_saved, why)]);
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
-    serviceAnswer.said = saved;
-    serviceSaid.textContent = saved;
+    // Saved: said by the window's toast, never in place (D120, criterion 4); what went wrong stays in place.
+    serviceAnswer.said = ok ? "" : saved;
+    serviceSaid.textContent = serviceAnswer.said;
+    if (ok) say(saved);
   };
   const serviceKeyId = () => `service:${servicePick.value}`;
   saveService.addEventListener("click", () => saveHearing(hearing().address, serviceModels.value, keyed.typed(serviceKeyId()), serviceKeyId(), agreeBox, null, serviceModels));
@@ -5979,15 +5984,18 @@ function showFree(listing, busy, words) {
     said.setAttribute("aria-live", "polite");
     go.addEventListener("click", async () => {
       go.disabled = true;
+      let freed = false;
       try {
         await window.__TAURI__.core.invoke("freed", { names: chosen.map(nameOf), whole });
         ticked.clear();
         page.dataset.ticked = "[]";
-        page.dataset.said = words.free_done;
+        freed = true;
       } catch (why) {
         page.dataset.said = fill(words.not_saved, why);
       }
       await refresh();
+      // Said by the window's toast once the page is drawn again, never in place (D120, criterion 4).
+      if (freed) say(words.free_done);
     });
     total.append(sum, go);
     said.textContent = page.dataset.said ?? "";
