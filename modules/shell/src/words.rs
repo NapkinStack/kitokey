@@ -1309,7 +1309,7 @@ pub struct Window {
     /// The context typed before the start, in the row at rest (D91, board 5): its placeholder, its ✕,
     /// and under the row while one is kept, that it waits for the next recording.
     /// Shows: the recording bar, as a field's placeholder. When: context field before a recording.
-    /// At most: about 28 characters. Placeholders: none.
+    /// At most: what the field holds at the bar's 440 px, which BB measures (D125). Placeholders: none.
     pub bar_context: &'static str,
     /// Shows: the recording bar, as a name for a screen reader. When: icon button (tooltip): clear
     /// context. At most: no limit. Placeholders: none.
@@ -2486,7 +2486,7 @@ pub fn window(language: Language) -> Window {
             small_microphone_gone: "The microphone you chose is unplugged — Auto takes over.",
             bar_microphone_recorded: "Recording from {}. Changes apply to the next recording.",
             bar_microphone_next: "Changes apply to the next recording.",
-            bar_context: "Topic, participants…",
+            bar_context: "What’s the call about? Who’s there?",
             bar_context_clear: "Clear context",
             bar_context_kept: "Kept for the next recording.",
             bar_last_hearing: "{}: transcribing",
@@ -3086,7 +3086,7 @@ pub fn window(language: Language) -> Window {
             small_microphone_gone: "Le micro choisi est débranché\u{a0}: Auto prend le relais.",
             bar_microphone_recorded: "Micro utilisé\u{a0}: {}. Un changement s’appliquera au prochain enregistrement.",
             bar_microphone_next: "Un changement s’appliquera au prochain enregistrement.",
-            bar_context: "Sujet, participants…",
+            bar_context: "De quoi parle l’appel\u{202f}? Qui est là\u{202f}?",
             bar_context_clear: "Effacer le contexte",
             bar_context_kept: "Conservé pour le prochain enregistrement.",
             bar_last_hearing: "{}\u{a0}: transcription en cours",
