@@ -55,19 +55,16 @@
   border-radius: 24px 0 0 24px; background: var(--bezel); border: 1px solid var(--border-subtle); border-right: 0; box-shadow: var(--e3);
   transform: rotateY(-7deg) rotateX(3deg); transform-origin: 0 50%;
   -webkit-mask-image: linear-gradient(#000 62%, transparent 98%); mask-image: linear-gradient(#000 62%, transparent 98%); }
-/* Never past the app's own 1:1 (the decider, 2026-11-29): the preview, 2200 px at 2×, drawn 1100 px wide at most. */
+/* The window, 1440 px shot at 2×, drawn 1100 px wide (about 0.76, the decider on #1368, 2026-11-29): « Kitokey » and both
+   audio tracks in sight, its pixels twice the drawn ones. */
 .mid .pshot-f picture { display: block; width: 1100px; }
 .mid .pshot-f .shot { display: block; width: 100%; height: auto; border-radius: 15px 0 0 0; }
 .mid .pshot-f .on-dark, html[data-site="dark"] .mid .pshot-f .on-light { display: none; }
 html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
-/* The frame straightens as it scrolls in, flat once its middle reaches the screen's (the decider, 2026-11-29): a
-   scroll-driven animation, where the browser has one; elsewhere and under reduced motion, the tilt stays still. */
-@keyframes pshot-straighten { to { transform: none; } }
-@supports (animation-timeline: view()) {
-  @media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
-    /* Longhands, never the shorthand: the build would fold the timeline into `animation`, which Chromium refuses whole. */
-    .mid .pshot-f { animation-name: pshot-straighten; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
-  }
+@media (min-width: 1041px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Straightened while the pointer is over the block, its container, so the tilted edge never flickers in and out. */
+  .mid .pshot-f { transition: transform 400ms ease-out; }
+  .mid .pshot-s:hover .pshot-f { transform: none; }
 }
 .mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }
 .mid .ft .tile, .mid .case .tile { width: 40px; height: 40px; margin-bottom: 6px; background: var(--bg-tint); box-shadow: none; }
