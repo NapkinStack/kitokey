@@ -9974,15 +9974,18 @@ def minutes_checked(now: dt.datetime) -> None:
                 check(f"{short}: its audio {why}: a time brings its passage into view, and says that alone",
                       got == [[at, passage.format(at)] for at in ("01:40", "01:50", "01:10")], got)
                 browser.execute_script(away)
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[0].click()
                 shown = wait_for(browser, lambda b: b.execute_script(in_view, 50), 3)
                 check(f"{short}: its audio {why}: the passage shown and marked, nothing plays, the page's own sentence kept",
                       shown and "numéro 50," in browser.execute_script(marked) and browser.execute_script(audio) is None
                       and browser.find_element(By.ID, "no-player").is_displayed(), browser.execute_script(marked))
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[2].click()
                 wait_for(browser, lambda b: b.execute_script(in_view, 35), 3)
                 check(f"{short}: one passage marked at a time", browser.execute_script(
                     "return document.querySelectorAll('#meeting .lines li.now').length") == 1 and "numéro 35," in browser.execute_script(marked), browser.execute_script(marked))
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[1].click()
                 check(f"{short}: its audio {why}: a time of 110 marks the line starting at 110.6 s, not the one before",
                       wait_for(browser, lambda b: "numéro 55," in b.execute_script(marked), 3), browser.execute_script(marked))
@@ -12817,12 +12820,15 @@ def meeting_tabs(now: dt.datetime) -> None:
               bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
               and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
         check("each card keeps its line of provenance, in either tab (D93, D97)", len(makers(browser)) == 2, makers(browser))
-        # A time of the summary (D75) opens the transcript's tab, the focus on its line, the link it left hidden.
+        # A time of the summary (D75) opens the transcript's tab, its line marked, the focus in the tab: on the line when
+        # lines take it (a player there), else on its panel — never lost with the link it left hidden.
         browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
         opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
-        line = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? a.dataset.start : null")
-        check("1100 px: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
-              opened and line is not None and float(line) == 4.0, (browser.execute_script(TABS), line))
+        landed = browser.execute_script(
+            "const a = document.activeElement; return [a?.id ?? null, document.querySelector('#meeting .lines li.now')?.dataset.start ?? null]")
+        check("1100 px: a time of the summary chooses « Transcription », marks the line it names, the focus on its panel (D75, APG)",
+              opened and landed[0] == "meeting-tabs-panel-transcript" and landed[1] is not None and float(landed[1]) == 4.0,
+              (browser.execute_script(TABS), landed))
         press(browser, "meeting-tabs-tab-minutes")
         press(browser, "meeting-tabs-tab-transcript")
         tabs = browser.execute_script(TABS)

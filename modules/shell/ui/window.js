@@ -2764,7 +2764,8 @@ function lineTimes(body, session, transcript, words) {
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
-      if (tabbed && line?.tabIndex === 0) line.focus({ preventScroll: true });
+      // The line when lines take the focus (a player there), else the transcript's panel.
+      if (tabbed) (line?.tabIndex === 0 ? line : lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
