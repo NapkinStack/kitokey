@@ -20,11 +20,12 @@ for (const lang of ["fr", "en"]) {
     const all = await sections(lang);
     assert.equal(all.length, 3);
     const titles = all.map((s) => s.match(/<h2 id="[^"]+">([^<]+)<\/h2>/)?.[1]);
-    assert.deepEqual(titles, [landing.sovereign[lang].h, landing.who[lang].h, landing.ready[lang].h]);
+    // B7 (the audit, point 5): the features first, right after the walkthrough.
+    assert.deepEqual(titles, [landing.ready[lang].h, landing.sovereign[lang].h, landing.who[lang].h]);
   });
 
   test(`/${lang}/: what stays is the audio, the transcript and the minutes; what leaves is off at first, the service and the send`, async () => {
-    const [sovereign] = await sections(lang);
+    const [, sovereign] = await sections(lang);
     const stays = [...sovereign.matchAll(/<div class="item">[\s\S]*?<b>([^<]+)<\/b>[\s\S]*?(role="img" aria-label="([^"]+)"[^>]*>)/g)].map((m) => [m[1], m[3]]);
     assert.deepEqual(stays.map(([what]) => what), [...landing.sovereign[lang].stays, ...landing.sovereign[lang].chosen].map(([, what]) => what));
     assert.deepEqual(stays.map(([, label]) => label), [...Array(3).fill(landing.sovereign[lang].here[2]), ...Array(2).fill(landing.sovereign[lang].leaves[2])]);
@@ -32,7 +33,7 @@ for (const lang of ["fr", "en"]) {
   });
 
   test(`/${lang}/: the app's own page, in its language, described by its alt, moved to the hero (B5); the policy left to the footer`, async () => {
-    const [sovereign] = await sections(lang);
+    const [, sovereign] = await sections(lang);
     assert.doesNotMatch(sovereign, new RegExp(`href="/${lang}/privacy/"`));
     assert.doesNotMatch(sovereign, /class="shot"/);
     const page = await readFile(join(dist, lang, "index.html"), "utf8");
@@ -42,13 +43,13 @@ for (const lang of ["fr", "en"]) {
   });
 
   test(`/${lang}/: three cases, each with its people, its pictogram and a made-up meeting hidden from a screen reader`, async () => {
-    const [, who] = await sections(lang);
+    const [, , who] = await sections(lang);
     const cases = [...who.matchAll(/<article class="case">[\s\S]*?<p class="who-l">([^<]+)<\/p>\s*<h3>([^<]+)<\/h3>[\s\S]*?<div class="lrow" aria-hidden="true">/g)];
     assert.deepEqual(cases.map((m) => [m[1], m[2]]), landing.who[lang].cases.map(([, people, title]) => [people, title]));
   });
 
   test(`/${lang}/: eight features, « ${lang === "fr" ? "Bientôt" : "Soon"} » on the PDF, the search and the formats alone, nothing about importing`, async () => {
-    const [, , ready] = await sections(lang);
+    const [ready] = await sections(lang);
     const feats = [...ready.matchAll(/<article class="ft">[\s\S]*?<h3>([^<]+)(<span class="chip">([^<]+)<\/span>)?<\/h3>/g)];
     assert.equal(feats.length, 8);
     assert.deepEqual(feats.filter((m) => m[3]).map((m) => m[1]), SOON[lang]);

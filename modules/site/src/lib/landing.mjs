@@ -14,9 +14,9 @@ const raw = {
     keeps: "docs/store/listing.md (D103); PDR-0001, free on Linux",
   },
   nav: {
-    fr: [["parcours", "Comment ça marche"], ["confidentialite", "Confidentialité"], ["pour-qui", "Pour qui"], ["prix", "Prix"], ["faq", "Questions"]],
-    en: [["how", "How it works"], ["privacy", "Privacy"], ["who", "Who it’s for"], ["price", "Price"], ["faq", "Questions"]],
-    keeps: "the page's own sections",
+    fr: [["fonctions", "Fonctions"], ["confidentialite", "Confidentialité"], ["pour-qui", "Pour qui"], ["prix", "Tarifs"], ["faq", "Questions"]],
+    en: [["features", "Features"], ["privacy", "Privacy"], ["who", "Who it’s for"], ["price", "Pricing"], ["faq", "FAQ"]],
+    keeps: "the page's own sections; B7 (the audit of 2026-11-29, validated by the decider): the features in, the walkthrough out, the first section under the hero (Linear's, Raycast's and Granola's menus)",
   },
   // Site v7, the hero (validated by the decider on 2026-11-26): PDR-0009's promise, the price, the Store's
   // button, and a drawn scene of the call, the bar and the minutes. French first.
@@ -31,6 +31,12 @@ const raw = {
     en: "A meeting’s page in Kitokey: its minutes, its dated actions and its transcript.",
     keeps: "the app's own page, shot by a run of modules/shell's end-to-end tests on a meeting invented for it, the hero's « Atelier Lumen » (B6, 2026-11-28), as store_shots frames it (D103)",
   },
+  // B7 (the audit, bonus 2): what can be checked, said in words, no third party's logo; each its source in keeps.
+  proofs: {
+    fr: ["Code source public (GPL v3)", "Aucun serveur Kitokey", "8 langues", "Zoom, Meet, Teams et les autres"],
+    en: ["Public source code (GPL v3)", "No Kitokey server", "8 languages", "Zoom, Meet, Teams and the rest"],
+    keeps: "LICENSE (GPL-3.0); PDR-0001 and PDR-0003, no server and no account; the app's « Langue parlée », eight spoken languages offered for a meeting (Windows and Linux; on a Mac, SpeechAnalyzer's French and English); modules/capture, the computer's sound, any calling app (D103)",
+  },
   buy: {
     fr: ["Essai gratuit, puis 69 € une fois.", "Me prévenir de la sortie", "Linux, gratuit", "Bientôt sur Mac, au même prix."],
     en: ["Free trial, then $69 once.", "Tell me when it’s out", "Linux, free", "Coming to the Mac, at the same price."],
@@ -43,12 +49,12 @@ const raw = {
   },
   scene: {
     fr: ["Un appel vidéo en cours. Au-dessus, la barre de Kitokey enregistre depuis 31 minutes. À côté, le compte rendu fini de l’appel, avec ses points saillants et trois actions datées.",
-      "Appel vidéo", "Sarah (vous)", "Aujourd’hui, 14:00", "Confidentielle", "Atelier Lumen, cadrage du projet", "31 min · Sarah · Camille, Hugo et Léa",
+      "Appel vidéo", "Sarah (vous)", "Mar. 17 nov., 14:00", "Confidentielle", "Atelier Lumen, cadrage du projet", "31 min · Sarah · Camille, Hugo et Léa",
       "Écrit sur cet ordinateur. Relisez avant de partager.", "Points saillants",
       "Le devis est validé à 18 400 €. Le lancement est fixé au lundi 7 décembre, avec un premier point d’étape à mi-parcours.", "Actions",
       [["Sarah", "Envoyer le planning", "Vendredi"], ["Camille", "Signer le bon de commande", "Lundi"], ["Hugo", "Ouvrir les accès au site", "3 déc."]]],
     en: ["A video call in progress. Above it, Kitokey’s bar has been recording for 31 minutes. Beside it, the call’s finished minutes, with their highlights and three dated actions.",
-      "Video call", "Sarah (you)", "Today, 2:00 pm", "Confidential", "Atelier Lumen, project kick-off", "31 min · Sarah · Camille, Hugo and Léa",
+      "Video call", "Sarah (you)", "Tue 17 Nov, 2:00 pm", "Confidential", "Atelier Lumen, project kick-off", "31 min · Sarah · Camille, Hugo and Léa",
       "Written on this computer. Read it before you share it.", "Highlights",
       "The quote is approved at €18,400. The launch is set for Monday 7 December, with a first checkpoint halfway.", "Actions",
       [["Sarah", "Send the schedule", "Friday"], ["Camille", "Sign the purchase order", "Monday"], ["Hugo", "Open the site’s access", "3 Dec"]]],
@@ -76,7 +82,7 @@ const raw = {
       lanes: [["Vous", "votre micro"], ["Les autres", "le son de l’appel"]], note: "Rien à installer dans Zoom, Meet ou Teams.",
       banner: "Cette réunion est confidentielle. Aucune IA en ligne ne la lit, et le partage demande votre confirmation.",
       // Steps 5 and 6 in the app's words (modules/shell, words.rs: dates_*, send_*), a made-up destination.
-      dates: { title: "Dates mentionnées", rows: [["Planning détaillé", "Ven. 4 déc."], ["Lancement", "Lun. 7 déc."]], google: "Ouvrir dans Google Agenda", ics: "Enregistrer un fichier d’agenda (.ics)", saved: "Enregistré dans Téléchargements." },
+      dates: { title: "Dates mentionnées", rows: [["Planning détaillé", "Ven. 20 nov."], ["Lancement", "Lun. 7 déc."]], google: "Ouvrir dans Google Agenda", ics: "Enregistrer un fichier d’agenda (.ics)", saved: "Enregistré dans Téléchargements." },
       send: { to: "Envoyer à « Projet Lumen »", via: "Slack", ask: "Cette réunion est confidentielle : son compte rendu va quitter cet ordinateur pour « Projet Lumen ».", cancel: "Annuler", confirm: "Envoyer", done: "Envoyé à « Projet Lumen » à 14:32." },
       share: "Partager", tabsPage: ["Compte rendu", "Transcription"], meta: "31 min · Sarah · Camille, Hugo et Léa · Écrit sur cet ordinateur",
       lines: [["00:03", 0, "On reprend le devis ligne par ligne."], ["00:09", 1, "La formation peut passer à deux jours."],
@@ -102,7 +108,7 @@ const raw = {
       lockOn: "Confidential, on", cloud: ["Online service", "Never for this meeting"],
       lanes: [["You", "your microphone"], ["Others", "the call’s sound"]], note: "Nothing to install in Zoom, Meet or Teams.",
       banner: "This meeting is confidential. No online AI reads it, and sharing it asks for your confirmation.",
-      dates: { title: "Dates mentioned", rows: [["Detailed schedule", "Fri 4 Dec"], ["Launch", "Mon 7 Dec"]], google: "Open in Google Calendar", ics: "Save as a calendar file (.ics)", saved: "Saved in Downloads." },
+      dates: { title: "Dates mentioned", rows: [["Detailed schedule", "Fri 20 Nov"], ["Launch", "Mon 7 Dec"]], google: "Open in Google Calendar", ics: "Save as a calendar file (.ics)", saved: "Saved in Downloads." },
       send: { to: "Send to “Projet Lumen”", via: "Slack", ask: "This meeting is confidential: its summary will leave this computer for “Projet Lumen”.", cancel: "Cancel", confirm: "Send", done: "Sent to “Projet Lumen” at 14:32." },
       share: "Share", tabsPage: ["Minutes", "Transcript"], meta: "31 min · Sarah · Camille, Hugo and Léa · Written on this computer",
       lines: [["00:03", 0, "Let’s go through the quote line by line."], ["00:09", 1, "The training can go down to two days."],
