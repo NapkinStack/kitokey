@@ -2373,6 +2373,28 @@ def first_read_said(browser, ids, expected, got) -> None:
     later = [browser.find_element(By.ID, i).text for i in ids]
     print(f"  #965  first read {got}, a second later {later}; the page just after the first read: {now}")
 
+# D126 3c: a first-run screen's picture, as v5's illus(step) draws it: right before its title, hidden from a screen
+# reader, its colours the tokens' alone (no colour written in it), its motion ended within 5 s (WCAG 2.2 SC 2.2.2:
+# v5's meters and dot loop forever). Expected: picture(n). Reduced motion: STILL_PICTURES, in CU's less-motion window.
+PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
+           " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
+           " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
+           " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
+           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000)]")
+# Under less motion asked (SC 2.3.3), the three pictures drawn by the window's own `firstPicture`: nothing of them
+# moves, each line drawn to its end, the ring at its rest. Expected: [[], [], [], '0px', '62px'].
+STILL_PICTURES = ("const made = [1, 2, 3].map((n) => firstPicture(n, { here: 'a', remote: 'b' }));"
+                  " const box = document.createElement('div'); box.append(...made); document.body.append(box);"
+                  " const moving = made.map((m) => [...m.querySelectorAll('*')].filter((e) => getComputedStyle(e).animationName !== 'none')"
+                  ".map((e) => e.getAttribute('class')).concat(m.getAnimations({ subtree: true }).map((a) => a.animationName)));"
+                  " const read = [...moving, getComputedStyle(made[0].querySelector('.w')).strokeDashoffset,"
+                  " getComputedStyle(made[1].querySelector('.ring')).strokeDashoffset]; box.remove(); return read")
+
+
+def picture(step: int) -> list:
+    return [str(step), "true", True, "0 0 320 128", False, True]
+
+
 def first_run_screens(now: dt.datetime) -> None:
     """CV. D126, the first run's screen (1) (criterion 1 as #1280 amended it, mock-up v5's screen 1), in French and
     in English, shot in both themes: three cards by kind of engine, no list of models — « Auto », marked « Par défaut »,
@@ -2521,6 +2543,12 @@ def first_run_screens(now: dt.datetime) -> None:
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
+                drawn = browser.execute_script(PICTURE, "#first-choice")
+                check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
+                      drawn == picture(1), drawn)
+                voices = browser.execute_script("return ['.you', '.others'].map((c) => document.querySelector('#first-choice svg.illus ' + c)?.textContent)")
+                check(f"{lang}: (1) the picture's two words, each its voice's, as the recording bar says them",
+                      voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 for theme in ("light", "dark"):
@@ -2577,6 +2605,13 @@ def first_run_screens(now: dt.datetime) -> None:
                     browser.execute_script("document.documentElement.style.cssText = ''")
                     check("(2) the progress's track edged on the card, 3:1 at least, light and dark (WCAG 2.2 SC 1.4.11)",
                           all(w == "1px" and r >= 3.0 for w, r in track.values()), track)
+                drawn = browser.execute_script(PICTURE, "#first-sound")
+                check(f"{lang}: (2) v5's picture of the two meters and the download, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
+                      drawn == picture(2), drawn)
+                # Each side's disc tinted in its voice, as v5 draws it, never black (a paint WebKit drops is drawn black).
+                tinted = browser.execute_script("return [...document.querySelectorAll('#first-sound svg.illus .tint')].map((c) => [getComputedStyle(c).fill, getComputedStyle(c).fillOpacity])")
+                check(f"{lang}: (2) the picture's two discs tinted in their voice's colour at 16 %, never black",
+                      len(tinted) == 2 and all(fill != "rgb(0, 0, 0)" and opacity == "0.16" for fill, opacity in tinted), tinted)
                 violations = axe_violations(browser)
                 check(f"{lang}: (2) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
                 # No machine's address in a published shot: the stand-in's host said as the published one is (huggingface.co).
@@ -2683,7 +2718,7 @@ def first_run_ready(now: dt.datetime) -> None:
     action — its sidebar there, so that nothing is a
     dead end. Each gesture does what it says: the example opens its meeting, « Enregistrer » records. Started
     again later, the empty pane says what it said before. In both languages and themes, axe clean. Its
-    illustration comes with the other two screens (D126, next pull request)."""
+    picture before « Prêt », as the other two screens have theirs (D126 3c)."""
     print("CU. the first run ends on « Prêt. Enregistrez votre premier appel. », record or try the example (D126)")
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
@@ -2715,6 +2750,13 @@ def first_run_ready(now: dt.datetime) -> None:
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
             check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
                   shown, browser.execute_script(pane))
+            drawn = browser.execute_script(PICTURE, "#empty")
+            check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
+                  drawn == picture(3), drawn)
+            # The same node after the list is drawn again: its motion is not started over (nora, #1372).
+            browser.execute_script("document.querySelector('#empty svg.illus').dataset.mark = 'kept'; return refresh()")
+            kept = browser.execute_script("return document.querySelector('#empty svg.illus')?.dataset.mark ?? null")
+            check(f"{short}: (3) the list drawn again, the same picture kept, its motion not started over", kept == "kept", kept)
             check(f"{short}: the third screen keeps the sidebar: nothing is a dead end",
                   browser.find_element(By.ID, "sidebar").is_displayed() and browser.find_element(By.ID, "settings-link").is_displayed())
             # axe in each theme, its colours put on the page where the desktop shows the other one (as shot_themed does).
@@ -2741,6 +2783,8 @@ def first_run_ready(now: dt.datetime) -> None:
                 plain = wait_for(browser, lambda b: (b.execute_script(pane) or [None])[0] not in (None, texts[0]), 10)
                 check("a meeting there once, then gone in the same session: the empty window says its ordinary words, no longer ready",
                       plain, browser.execute_script(pane))
+                gone = browser.execute_script("return document.querySelector('#empty svg.illus') === null")
+                check("no longer ready: screen (3)'s picture gone from the empty pane", gone)
             else:
                 press(browser, "empty-record")
                 live = wait_for(browser, lambda b: b.execute_script("return document.getElementById('record').classList.contains('live')"), 10)
@@ -2759,6 +2803,9 @@ def first_run_ready(now: dt.datetime) -> None:
                 shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
                 check(f"{short}, less motion asked: the same third screen", shown and browser.execute_script(LESS_MOTION),
                       (browser.execute_script(pane), browser.execute_script(LESS_MOTION)))
+                still_pictures = browser.execute_script(STILL_PICTURES)
+                check(f"{short}, less motion asked: the three pictures still, their lines drawn, the ring at rest (WCAG 2.2 SC 2.3.3)",
+                      still_pictures == [[], [], [], "0px", "62px"], still_pictures)
                 for theme in ("light", "dark"):
                     browser.execute_script(neutral)
                     shot_themed(browser, f"d126-ready-{short}-still-{theme}", theme)
@@ -14863,8 +14910,8 @@ def pages_seen(now: dt.datetime) -> None:
 # the moment it starts. Who spoke is the page's own — « Vous », « Réunion · voix 1 » —: names are said, never labelled.
 STORE_MEETINGS = {
     "fr": {
-        "titles": ["Point d’équipe hebdo", "Point individuel — Hugo", "Atelier Lumen — cadrage du projet",
-                   "Atelier Lumen — devis et planning", "Comité de pilotage — T4", "Revue produit de la semaine"],
+        "titles": ["Point d’équipe hebdo", "Point individuel avec Hugo", "Atelier Lumen, cadrage du projet",
+                   "Atelier Lumen, devis et planning", "Comité de pilotage T4", "Revue produit de la semaine"],
         "minutes": ("## 1.\n\nLa 2.4 sort jeudi comme prévu ; l’export PDF suit la semaine d’après, le temps de couvrir deux cas. Les tickets du support baissent de 15\u00a0% ce mois-ci, la moitié encore sur la connexion SSO ; l’activation passe de 41 à 48\u00a0%.\n\n"
                     "## 2.\n\n- Prévenir le support du report de l’export — Hugo — demain [@190]\n"
                     "- Préparer les notes de version — Camille — mercredi [@192]\n"
@@ -14948,8 +14995,8 @@ STORE_MEETINGS = {
         },
     },
     "en": {
-        "titles": ["Weekly team check-in", "1:1 — Hugo", "Lumen Studio — project kickoff",
-                   "Lumen Studio — quote call", "Steering committee — Q4", "Weekly product review"],
+        "titles": ["Weekly team check-in", "1:1 with Hugo", "Lumen Studio, project kickoff",
+                   "Lumen Studio, quote call", "Steering committee Q4", "Weekly product review"],
         "minutes": ("## 1.\n\n2.4 ships on Thursday as planned; the PDF export follows the week after, to cover two more cases. Support tickets are down 15% this month, half still about SSO sign-in; activation goes from 41 to 48%.\n\n"
                     "## 2.\n\n- Tell support the export is delayed — Hugo — tomorrow [@190]\n"
                     "- Write the release notes — Camille — Wednesday [@192]\n"
@@ -15416,6 +15463,9 @@ def store_shots(now: dt.datetime) -> None:
           len(fetched) == 2 and not any(fetched.values()), fetched)
     cut = {shot: page["cut"] for shot, page in shown.items() if page["cut"]}
     check("no screenshot cuts a meeting's title or line in the list (D103)", len(shown) == 8 and not cut, cut)
+    # The site shows these shots, and it holds no « — » (the decider, 2026-11-29): a meeting's title says it otherwise.
+    dashed = {shot: rows for shot, page in shown.items() if (rows := [row for row in page["said"] if "—" in row])}
+    check("no meeting the list shows holds « — » in its row (#1374)", len(shown) == 8 and not dashed, dashed)
     here = {shot: page["here"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the minutes written on this computer, as every meeting's are (D103)", len(here) == 2 and all(here.values()), here)
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
