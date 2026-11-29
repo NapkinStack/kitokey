@@ -62,7 +62,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given the bar at rest, when it is drawn, then it holds the context's field (« De quoi parle l'appel ? Qui est là ? »), record and expand; while it records, the time, the two voices' meters (PDR-0008's), a stop button calm and neutral — red is the live dot's alone —, one lock that shows and turns « Confidentielle » on and off — open or closed, no « Rendre confidentiel » button —, and one disclosure for the context and the microphone — no engine, no language; a failure is said in two lines then « Ouvrir », never cut in a word; no focus ring shows until the keyboard is used; held by the e2e, axe-core and its shots, in both languages and themes"
+      - "Given the bar at rest, when it is drawn, then it holds the context's field (« Sujet de l'appel, participants »), record and expand; while it records, the time, the two voices' meters (PDR-0008's), a stop button calm and neutral — red is the live dot's alone —, one lock that shows and turns « Confidentielle » on and off — open or closed, no « Rendre confidentiel » button —, and one disclosure for the context and the microphone — no engine, no language; a failure is said in two lines then « Ouvrir », never cut in a word; no focus ring shows until the keyboard is used; held by the e2e, axe-core and its shots, in both languages and themes"
   - id: D126
     title: "A newcomer reaches their first summary in three screens: a choice, a check while it downloads, « Prêt », and an example meeting to try"
     module: shell
@@ -123,19 +123,19 @@ deliverables:
   - id: D133
     title: "On macOS, a licence key bought once opens Kitokey offline: signed with Kitokey's Ed25519 key, checked with the public key built in, nothing sent; the trial as on every system until then"
     module: shell
-    state: ready          # entered cycle 12 on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays; both are framed and advanced from now on
+    state: dropped        # dropped 2026-11-29 on the decider's word, relayed by the coordinator: macOS is sold through the Mac App Store (ADR-0022), which forbids a licence key (App Review 2.4.5 vi); never built
     acceptance:
       - "Given a key made by the batch tool — Ed25519 over `{id, edition, max_version}` and nothing personal, ADR-0017's format —, when it is pasted into Kitokey on macOS, with spaces, line breaks or another case, then the licence reads « Bought » with no network call, is kept on the machine and read again at the next start; a key changed by one character, signed by another key, or whose `max_version` is below the running major version is refused, the refusal saying which and what to do; held by `licence.rs`'s tests, each case a key the test signs with a key made for it"
       - "Given no key, when a recording starts on macOS, then the trial's gate is the one of every system — 14 days or 10 meetings, whichever comes last (PDR-0005, D83) —, and a key accepted ends it; held by `tests/trial.rs` run with the macOS licence, and by the window's e2e pasting a key made for it (the licence's stand-in, `KITOKEY_LICENCE`, never in a release build)"
       - "Given the repository, when the shell is built, then the public key built in is the batch's — its fingerprint written beside it —, no private key is in the tree, and the alphabet of a key holds no look-alike (ADR-0017, condition 3); held by a test of the shell and by the repository's secret scan"
   - id: D134
-    title: "The macOS app is signed with a Developer ID, hardened, and sent for notarisation by CI — the chain proven today with a certificate the run makes, the real notarisation waiting on the Apple account"
+    title: "The macOS app is built for the Mac App Store: sandboxed, its entitlements each with its reason, signed for distribution and uploaded by CI — the chain proven today without the account, the upload waiting on it"
     module: install
-    state: ready          # entered cycle 12 on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays; both are framed and advanced from now on
+    state: ready          # entered cycle 12 on the decider's word of 2026-11-29; its criteria rewritten on 2026-11-29 on the decider's word, relayed by the coordinator: the Mac App Store, not a Developer ID download (ADR-0022)
     acceptance:
-      - "Given a signing identity in CI's secrets, when `macos-app.yml` builds the app, then each program and the app are signed with it, with the hardened runtime and a secure timestamp, `codesign --verify --deep --strict` passes, and the identity's name is printed in the run; proven without an account by a self-signed certificate the run makes in a keychain of its own, no secret in it; with no identity, the build stays ad hoc and says so in the run's summary, never silently; held by CI's macOS job"
-      - "Given the hardened app, when it starts on CI's runner, then its process lives 10 s without a crash, and `codesign -d --entitlements :-` shows the entitlements of a file of the repository — the microphone, the system's sound —, each with its reason written beside it; held by CI's macOS job. The microphone actually asked for is a person's, on the notarised package (*What needs a person*)"
-      - "Given App Store Connect API key secrets, when they are set, then the job sends the zipped app to `notarytool`, waits, staples the ticket and checks it with `spctl`; when they are not, that step is named in the run's summary as not run, and why; the real notarisation is a dependency dated by the Apple account, not this criterion's"
+      - "Given CI's macOS job, when `macos-app.yml` builds the app, then it is sandboxed with the entitlements of a file of the repository — `com.apple.security.app-sandbox`, `com.apple.security.device.audio-input`, `com.apple.security.network.client`, and no other unless its reason is written —, each with its reason beside it, `codesign -d --entitlements :-` shows exactly those, and its `Info.plist` carries the microphone's and the system sound's usage sentences in Kitokey's words; held by CI's macOS job"
+      - "Given the sandboxed app, when it starts on CI's runner, then its process lives 10 s without a crash and its helper programs start inside the sandbox; the microphone and the system's sound actually recorded by Kitokey in the sandbox are a person's, on the TestFlight build (*What needs a person*); held by CI's macOS job"
+      - "Given an Apple distribution identity, its provisioning profile and App Store Connect API key secrets, when they are set, then the job signs the app with them, packages it with Xcode's tools as App Review 2.4.5 (ii) asks, and uploads it to App Store Connect, the build number with the commit in the run's summary; proven without the account by an identity the run makes, the signature checked with `codesign --verify --deep --strict`; when the secrets are not set, the upload is named in the run's summary as not run, and why; held by CI's macOS job"
 ---
 
 # Cycle 12 — Kitokey, simple and beautiful
@@ -282,6 +282,12 @@ deliverable builds it.
 `design-system.md` §4, *Compact bar*; `screens-and-delight.md` §5.7: a recording offers no engine and no
 language.
 
+The context's placeholder was changed on 2026-11-29, on the decider's word relayed by the coordinator. The
+decider turned down the two questions and asked for a placeholder in nouns that says what to type: the call's
+topic, and who takes part. Of the five phrases measured at the bar's 440 px, the coordinator chose
+« Sujet de l'appel, participants », which leaves 35 px in its field, and « Call topic, attendees » in English,
+which leaves 83 px.
+
 ### D126
 
 `screens-and-delight.md` §2 A and fact 2: today's first run ends on an empty list, and the first meeting is
@@ -319,6 +325,12 @@ D121's choice in the shell. P2.
 
 ### D133
 
+**Dropped on 2026-11-29**, never built: on the decider's word, relayed by the coordinator, macOS is sold through the
+Mac App Store ([ADR-0022](../../adr/0022-macos-sold-through-the-mac-app-store.md)), where « They may not present a
+license screen at launch, require license keys, or implement their own copy protection » (App Review Guidelines 2.4.5
+(vi), read 2026-11-29). Its trial is Apple's in-app purchase ([PDR-0010](../../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md)),
+built in cycle 13. What follows is the section as it entered.
+
 Entered on 2026-11-29, on the decider's word relayed by the coordinator: macOS and Windows are what pays; both are framed
 and advanced from now on. [ADR-0017](../../adr/0017-macos-sold-through-a-merchant-of-record-a-signed-key-checked-offline-tauri-s-updater.md)
 (accepted 2026-11-20) decides the key's format and its offline check. Its merchant, FastSpring, is reopened for study since
@@ -330,6 +342,13 @@ here in any case — a key, and a check that must refuse. Out: the merchant, its
 (cycle 13, once the merchant is settled).
 
 ### D134
+
+**Criteria rewritten on 2026-11-29**, on the decider's word relayed by the coordinator: the Mac App Store, not a
+Developer ID download ([ADR-0022](../../adr/0022-macos-sold-through-the-mac-app-store.md)). The Mac App Store spike
+(2026-11-29, ADR-0022's prior art) recorded the system's sound and the microphone inside the sandbox; its entitlements
+are the first criterion's. Notarisation and `spctl` leave the criteria: the Mac App Store signs and checks what it
+sells. Whether the helper programs need `com.apple.security.inherit` is the author's first question (its Apple page did
+not load on 2026-11-29). Its author unchanged: sam. What follows is the section as it entered.
 
 Entered on 2026-11-29, on the same word. The app is assembled by `install/mac/build.sh`, which signs ad hoc today
 (`codesign --force --sign -`), not by Tauri's bundler: Tauri's `APPLE_CERTIFICATE` and `APPLE_SIGNING_IDENTITY` are its
@@ -362,8 +381,8 @@ the closure, its criterion 3 merged, and cycle 13 carries it under the same id.
 | D120 | An agent | Once D120 is merged: publish `design-system/` as the « Design System » artifact, updated in place at each release, its commit in its README |
 | D120, D121, D123, D126 | An agent | Neither the pull request's author nor its verifier: compare its tokens value by value in both themes, its components and its before and after shots with the accepted v5 mock-up; validate when each difference is an accessibility fix held by a test or a part the pull request names as later, else bring it to the coordinator. The decider delegated this on 2026-11-27 |
 | D126 | The decider | On the package an agent built, run the first run from a new account: say how long it took to the first summary, on the example |
-| D134 | The decider | Join the Apple Developer Program: [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) → *Start your enrollment*, an Apple Account with two-factor authentication — as an organisation, a D-U-N-S number —; « 99 USD per membership year » (read 2026-11-29). Create the certificate: *Certificates, Identifiers & Profiles* → *Certificates* → *+* → *Software*: *Developer ID* → *Developer ID Application*, with a certificate signing request (« Required role: Account Holder », [Apple](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/), read 2026-11-29); export it as `.p12` into the repository's CI secrets, never into the tree. Create an App Store Connect API key: *Users and Access* → *Integrations* → *Team Keys* → *Generate API Key*, « Account Holder or Admin » ([Apple](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/), read 2026-11-29 through a summary, its words not quoted) |
-| D134 | The decider | On the notarised package, on a Mac: open Kitokey, start a recording, and say whether macOS asked for the microphone and the system's sound with Kitokey's words, and whether the recording holds both |
+| D134 | The decider | Done on 2026-11-29: the Apple Developer Program account created, Apple's validation awaited. Once validated, in App Store Connect: the Paid Apps agreement (*Business* → *Agreements* → the *Paid Apps* row → *View and Agree to Terms*, Account Holder; read 2026-11-29 through a summary of [Apple's page](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements)), the app's record with its bundle identifier, the distribution certificates and an API key for CI, each path read on Apple's page before it is sent; secrets in the repository's CI secrets, never in the tree |
+| D134 | The decider | On the TestFlight build, on a Mac: open Kitokey, start a recording, and say whether macOS asked for the microphone and the system's sound with Kitokey's words, and whether the recording holds both — once with headphones on, once on the speakers, as the spike was run |
 | D102 | The decider | Once Partner Center validates the account (« Manual reviews typically take 2–5 business days », [Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29): *Apps and games* → *New product* → *MSIX or PWA app* → the name → *Check availability* → *Reserve product name* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name)); then the app → *Product management* → *Product identity*: send the coordinator `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details)); then *Pricing and availability*: 69 € (PDR-0009), *Free trial* → *Unlimited* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability)) |
 
 ## Out of scope

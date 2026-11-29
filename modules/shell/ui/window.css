@@ -545,6 +545,26 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 /* Its marks to come in the edge role, not v5's sunken: 3.7:1 on the card in both themes (WCAG 2.2 SC 1.4.11; lina, #1307). */
 .first-steps i { width: 24px; height: 6px; border-radius: var(--r-pill); background: var(--color-edge); }
 .first-steps i.on { background: var(--color-accent); }
+/* Each screen's picture (D126 3c, v5's illus(step)), in the tokens alone. Its motion is over within 5 s, v5's loops
+   ended — the meters 3 times, the dot twice (WCAG 2.2 SC 2.2.2) —, each ending where it rests; none if reduced. */
+.illus { display: block; width: min(360px, 100%); height: auto; margin: 0 auto var(--sp-2); overflow: visible; }
+.illus .lbl { font: 600 var(--fs-caption) var(--font-text); }
+.illus .doc { fill: var(--color-surface); stroke: var(--illus-edge); stroke-width: 1.5; filter: var(--illus-shadow); }
+.illus .ln { stroke: var(--color-text-faint); stroke-width: 4; stroke-linecap: round; opacity: .55; }
+.illus .w { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: illus-draw var(--d-picture) var(--ease-out) var(--d-fast) forwards; }
+.illus .w.o { animation-delay: var(--d-slow); }
+.illus .bar { transform-box: fill-box; transform-origin: center; animation: illus-level var(--d-picture) ease-in-out 3 alternate both; }
+.illus .ring { fill: none; stroke: var(--color-accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 268px 64px; animation: illus-fill calc(var(--d-picture) * 2) var(--ease-out) var(--d-base) forwards; }
+.illus .dot { transform-box: fill-box; transform-origin: center; animation: illus-breathe calc(var(--d-picture) * 4 / 3) ease-in-out 2 alternate forwards; }
+@keyframes illus-draw { to { stroke-dashoffset: 0; } }
+@keyframes illus-level { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes illus-fill { to { stroke-dashoffset: 62; } }
+@keyframes illus-breathe { from { transform: scale(1); } to { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .illus .w, .illus .bar, .illus .ring, .illus .dot { animation: none; }
+  .illus .w { stroke-dashoffset: 0; }
+  .illus .ring { stroke-dashoffset: 62; }
+}
 .welcome-mode { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); display: flex; flex-direction: column; gap: 2px; }
 .welcome-mode.connected { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .welcome-mode h1 { font-size: 19px; }
