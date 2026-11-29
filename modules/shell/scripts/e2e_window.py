@@ -4396,6 +4396,104 @@ def settings_tabbed(now: dt.datetime) -> None:
             check(f"« {key} »: no violation of axe's WCAG 2.2 A and AA rules (D123)", found == [], found)
 
 
+# What a person reads of Settings at rest (D123, criterion 2): the visible text of the page above the tabs and of the
+# tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold.
+SETTINGS_AT_REST = """const out = [], seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]');
+const root = document.getElementById('settings');
+const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+  const p = n.parentElement, text = n.textContent.trim();
+  if (!text || !p || p.closest('select, script, style') || !seen(p)) continue;
+  out.push(text);
+}
+for (const s of root.querySelectorAll('select')) if (seen(s) && s.selectedOptions[0]) out.push(s.selectedOptions[0].textContent.trim());
+for (const f of root.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')) if (seen(f) && f.value) out.push(f.value);
+return out"""
+# Each card's names that say another's first words again (« Modèle » over « Modèle de transcription »); each button
+# whose words hold an emoji; each banner past the pane.
+SETTINGS_SAID_TWICE = """const seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]'), out = {twice: [], emoji: [], banners: []};
+const words = (e) => e.textContent.replace(/\\s+/g, ' ').trim().toLowerCase();
+for (const card of document.querySelectorAll('#settings section.card')) {
+  if (!seen(card)) continue;
+  const names = [...card.querySelectorAll('h2, h3, h4, legend, label, .name, dt')].filter(seen).map(words).filter(Boolean);
+  for (const a of names) for (const b of names) if (a !== b && b.startsWith(a + ' ')) out.twice.push(`${a} › ${b}`);
+}
+for (const b of document.querySelectorAll('#settings button')) if (seen(b) && /\\p{Extended_Pictographic}/u.test(b.textContent)) out.emoji.push(b.textContent.trim());
+const pane = document.getElementById('pane').getBoundingClientRect();
+for (const b of document.querySelectorAll('#pane .banner')) {
+  if (!seen(b)) continue;
+  const r = b.getBoundingClientRect();
+  if (r.left < pane.left - 0.5 || r.right > pane.right + 0.5) out.banners.push(`${b.id || b.className}: ${Math.round(r.left)}–${Math.round(r.right)} in ${Math.round(pane.left)}–${Math.round(pane.right)}`);
+}
+return out"""
+
+
+def technical(text: str, ids: set[str]) -> list[str]:
+    """What of a sentence read at rest is technical (D123, criterion 2; the audit's density rule 3, 2026-11-26): an
+    address or a port, a path, an engine's id, a count of bytes under a megabyte."""
+    found = []
+    for name, pattern in (("address", r"https?://|\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]+(?:\.[\w-]+)+(?::\d+)?/|\b[\w-]+\.[\w.-]+:\d{2,5}\b"),
+                          ("path", r"(?:^|[\s«(])(?:~?/[\w.-]+){2,}|\b[A-Za-z]:\\"),
+                          ("bytes", r"\b\d[\d\s  ,.]*\s?(?:octets?|bytes?|Ko|kB|KB|KiB|o|B)\b")):
+        if re.search(pattern, text):
+            found.append(f"{name}: {text}")
+    found += [f"engine id: {text}" for one in sorted(ids) if one in text]
+    return found
+
+
+def settings_at_rest(now: dt.datetime) -> None:
+    """DD. D123, criterion 2: each of Settings' five tabs at rest holds no address, port, path, engine id or byte count —
+    those live under « Avancé », folded in each tab, and the developer mode's under it —; at 420 px a banner stays
+    inside the pane, no name says another's first words again, no button holds an emoji; D95's measure (nothing past
+    its card or the window) holds at 1920, 840, 600 and 420 px, in each tab. Read with the computer's engines, a
+    folder of exports and the developer mode on; then with a service for each step, its address of its own."""
+    print("DD. Settings at rest, each tab: nothing technical said, « Avancé » folded in each; 1920 to 420 px (D123)")
+    registry = json.loads((Path(__file__).parent.parent / "registry" / "models.json").read_text())
+    ids = {Path(model["address"]).stem for model in registry["whisper"]} | {"whisper-1", "gpt-4.1-mini", "ggml-", ".bin"}
+    exports = WORK / "at-rest-exports"
+    exports.mkdir(exist_ok=True)
+    model = WORK / "at-rest-model.bin"
+    model.write_bytes(b"\0" * 16)
+    ways = {
+        "here": f'reminder = false\ndeveloper = true\nexport = "{exports}"\nmodel = "{model}"\n',
+        "online": (f'reminder = false\nmodel = "{model}"\nengine = "service"\ntranscription_provider = "https://hears.example/v1"\n'
+                   'transcription_model = "whisper-1"\ntranscription_agreed = "hears.example"\n'
+                   'minutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\nminutes_agreed = "writes.example"\n'),
+    }
+    for way, more in ways.items():
+        meetings = WORK / f"at-rest-{way}"
+        meetings.mkdir(exist_ok=True)
+        with Window(meetings, "fr_FR.UTF-8", more) as browser:
+            for key in ("recording", "listening", "sharing", "storage", "general"):
+                browser.set_window_size(1100, 800)
+                browser.execute_script(f"location.hash = '#/settings/{key}'")
+                drawn = wait_for(browser, lambda b, key=key: b.execute_script(
+                    "const t = document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`);"
+                    " return !!t && t.getAttribute('aria-selected') === 'true'", key), 10)
+                for width in (1920, 840, 600, 420):
+                    browser.set_window_size(width, 900)
+                    wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+                    said = [one for text in browser.execute_script(SETTINGS_AT_REST) for one in technical(text, ids)]
+                    check(f"{way}, « {key} » at {width} px, at rest: no address, port, path, engine id or byte count said (D123)",
+                          drawn and said == [], said[:8])
+                    over = browser.execute_script(SETTINGS_OVERFLOW)
+                    check(f"{way}, « {key} » at {width} px: nothing past its card or the window, each box measured (D95, D123)",
+                          drawn and over == [], over)
+                    if width == 420:
+                        laid = browser.execute_script(SETTINGS_SAID_TWICE)
+                        check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
+                              drawn and laid == {"twice": [], "emoji": [], "banners": []}, laid)
+                # « Avancé » folded in each tab, the developer mode's under it: a disclosure (ARIA APG), closed.
+                fold = browser.execute_script(
+                    "const p = document.querySelector('#settings [role=tabpanel]:not([hidden])');"
+                    " const t = p && [...p.querySelectorAll('button.disclose-advanced')].find((b) => b.textContent.trim() === 'Avancé');"
+                    " return t ? [t.getAttribute('aria-expanded'), !!document.getElementById(t.getAttribute('aria-controls'))] : null")
+                check(f"{way}, « {key} »: an « Avancé » of its own, folded (D123)", fold == ["false", True], fold)
+            if way == "here":
+                developer = browser.execute_script("const d = document.getElementById('developer'); return d ? d.getClientRects().length > 0 : null")
+                check("here, at rest: the developer mode's switch folded under « Avancé » (D123)", developer is False, developer)
+
+
 def toasts_said(now: dt.datetime) -> None:
     """CY. D120, criterion 4: a setting written and a meeting's diagnostic copied are said by the window's one toast
     (`#toast`, a status) for five seconds, never in place; in view, over neither the control pressed nor the focus
@@ -17429,6 +17527,7 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
+    settings_at_rest(now)
     focus_swept(now)
     meeting_actions_bar(now)
     meeting_exported(now)
