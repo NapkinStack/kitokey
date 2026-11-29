@@ -6953,6 +6953,8 @@ function palette() {
         // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
         const option = element("div", "palette-option");
         parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
+        // The chevron is hidden from a screen reader: the path read with its parts apart, « Réglages, Général ».
+        if (parts.length > 1) option.setAttribute("aria-label", parts.join(", "));
         const at = shown.length;
         option.id = `palette-option-${at}`;
         option.setAttribute("role", "option");
