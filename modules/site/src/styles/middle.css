@@ -34,12 +34,43 @@
 .mid .here-i { color: var(--text-tertiary); }
 .mid .sw2 { display: block; width: 36px; height: 22px; border-radius: var(--r-pill); border: 1.5px solid var(--border-control); position: relative; }
 .mid .sw2::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--border-control); }
-.mid .proof, .mid .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.mid .proof { margin-top: 20px; }
-.mid .pf, .mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }
-.mid .pf .tile, .mid .ft .tile, .mid .case .tile { width: 40px; height: 40px; margin-bottom: 6px; background: var(--bg-tint); box-shadow: none; }
-.mid .pf .tile.priv { background: var(--private-bg); }
-.mid .pf h3, .mid .ft h3 { font-size: 18px; }
+.mid .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+/* B7.1b, direction D (the decider, 2026-11-29; spec-d and its audit): the proofs as a short list on the left, the app's
+   page bleeding off the viewport's right edge, tilted from its left edge (Linear's, Raycast's product shots), faded at
+   its bottom. From 1600 px, the whole window, the block centred. On a phone, the proofs 2 × 2, then the minutes' crop
+   bleeding right, flat. The picture of the site's theme, the toggle's as the system's. */
+.mid#confidentialite, .mid#privacy { overflow-x: clip; }
+.mid .pshot { display: grid; grid-template-columns: clamp(220px, 22vw, 300px) minmax(0, 1fr); gap: 56px; align-items: center;
+  margin-top: 64px; margin-right: calc(50% - 50vw); }
+.mid .pl { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mid .pl li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border-subtle); }
+.mid .pl li:last-child { border-bottom: 0; }
+.mid .pl-i { flex: none; width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--bg-tint); color: var(--accent); }
+.mid .pl-i.priv { background: var(--private-bg); color: var(--private); }
+.mid .pl h3 { font-size: 19px; line-height: 1.2; letter-spacing: -.015em; }
+.mid .pshot-s { position: relative; isolation: isolate; min-width: 0; perspective: 1800px; }
+.mid .pshot-s::before { content: ""; position: absolute; z-index: -1; inset: -14% 0 12% -12%; pointer-events: none;
+  background: radial-gradient(45% 50% at 30% 35%, var(--glow-a), transparent 70%), radial-gradient(40% 45% at 65% 55%, var(--glow-b), transparent 70%); }
+.mid .pshot-f { margin: 0; width: calc(100% + 40px); max-width: 1110px; height: 580px; overflow: hidden; padding: 10px 0 0 10px;
+  border-radius: 24px 0 0 24px; background: var(--bezel); border: 1px solid var(--border-subtle); border-right: 0; box-shadow: var(--e3);
+  transform: rotateY(-7deg) rotateX(3deg); transform-origin: 0 50%;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent 98%); mask-image: linear-gradient(#000 62%, transparent 98%); }
+/* Never past the app's own 1:1 (the decider, 2026-11-29): the preview, 2200 px at 2×, drawn 1100 px wide at most. */
+.mid .pshot-f picture { display: block; width: 1100px; }
+.mid .pshot-f .shot { display: block; width: 100%; height: auto; border-radius: 15px 0 0 0; }
+.mid .pshot-f .on-dark, html[data-site="dark"] .mid .pshot-f .on-light { display: none; }
+html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
+/* The frame straightens as it scrolls in, flat once its middle reaches the screen's (the decider, 2026-11-29): a
+   scroll-driven animation, where the browser has one; elsewhere and under reduced motion, the tilt stays still. */
+@keyframes pshot-straighten { to { transform: none; } }
+@supports (animation-timeline: view()) {
+  @media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
+    .mid .pshot-f { animation: pshot-straighten linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+  }
+}
+.mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }
+.mid .ft .tile, .mid .case .tile { width: 40px; height: 40px; margin-bottom: 6px; background: var(--bg-tint); box-shadow: none; }
+.mid .ft h3 { font-size: 18px; }
 /* The « Fonctions » cards' scenes (planche v4, validated by the decider on 2026-11-27): the final call's line (end.css,
    .illus), the site's tokens, in both themes. */
 .mid .ft .v, .mid .case .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
@@ -70,7 +101,7 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .v text.onacc { fill: var(--on-accent); }
 /* « Bientôt » as planche v4 draws it (.soon): right after the title, on its line, the accent on its tint. */
 .mid .ft h3 .chip { display: inline-flex; margin-left: 6px; height: 20px; padding: 0 8px; vertical-align: 2px; border-radius: var(--r-pill); background: var(--bg-tint); color: var(--accent); font-size: 12px; font-weight: 700; font-family: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; letter-spacing: 0; }
-.mid .pf p, .mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+.mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
 /* Who it is for. */
 .mid .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .mid .case { background: var(--bg-surface); border-radius: var(--r-lg); padding: 24px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }
@@ -85,14 +116,41 @@ html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: non
 .mid .lrow .sig .lock { color: var(--private); }
 
 
-@media (max-width: 1180px) { .mid .proof, .mid .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .mid .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1040px) { .mid .io, .mid .cases { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .mid { padding: 72px 0; }
   .mid .sh { margin-bottom: 32px; }
   .mid .sh p { font-size: 16.5px; }
-  .mid .proof, .mid .feats { grid-template-columns: 1fr; }
-  .mid .pf, .mid .ft { padding: 18px; }
+  .mid .feats { grid-template-columns: 1fr; }
+  .mid .ft { padding: 18px; }
   .mid .box { padding: 20px 16px; border-radius: var(--r-lg); }
   .mid .item { padding: 12px; gap: 4px 12px; }
+}
+
+/* Direction D (audit fix 3): from 1600 px, room for the list and the whole window. The block, wider than .wrap, is centred
+   on the page by its negative margins; the window keeps the bleed's scale and its bottom fade, and closes on the right. */
+@media (min-width: 1600px) {
+  .mid .pshot { width: 1478px; margin-inline: calc(50% - 739px); }
+  .mid .pshot-f { width: 1122px; max-width: none; padding: 10px; border-right: 1px solid var(--border-subtle); border-radius: 24px; }
+  .mid .pshot-f .shot { border-radius: 15px; }
+}
+@media (max-width: 1040px) {
+  .mid .pshot { grid-template-columns: 1fr; gap: 32px; }
+  .mid .pl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-right: 32px; }
+  .mid .pl li, .mid .pl li:last-child { border: 1px solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); padding: 12px 14px; box-shadow: var(--e1); }
+  .mid .pshot-f { height: 460px; width: 100%; transform: none; }
+  .mid .pshot-f picture { width: min(max(100%, 860px), 1100px); }
+}
+/* The phone (the decider's rule): the proofs 2 × 2, then the minutes' crop cut on the right, 55svh at most, faded, flat. */
+@media (max-width: 640px) {
+  .mid .pshot { margin-top: 40px; gap: 24px; }
+  .mid .pl { margin-right: 16px; gap: 8px; }
+  .mid .pl li { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
+  .mid .pl-i { width: 32px; height: 32px; border-radius: 10px; }
+  .mid .pl-i .ico { width: 18px; height: 18px; }
+  .mid .pl h3 { font-size: 15.5px; line-height: 1.25; }
+  .mid .pshot-f { height: 360px; height: min(360px, 55svh); padding: 6px 0 0 6px; border-radius: 18px 0 0 18px; }
+  .mid .pshot-f picture { width: 383px; }   /* the minutes' crop, 766 px at 2×, at 1:1 */
+  .mid .pshot-f .shot { border-radius: 12px 0 0 0; }
 }
