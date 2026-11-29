@@ -3,7 +3,9 @@
 use std::{fs, path::Path};
 
 use kitokey_shell::{
-    settings::{self, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write},
+    settings::{
+        self, AUTO_HEARING, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write, write_clearing,
+    },
     words::Language,
 };
 
@@ -736,7 +738,7 @@ fn a_microphone_chosen_is_kept_and_auto_takes_it_away() {
     let mut auto = again;
     auto.microphone = None;
     auto.microphone_description = None;
-    write(&path, &auto).unwrap();
+    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
     let text = fs::read_to_string(&path).unwrap();
     assert!(!text.contains("microphone"), "{text}");
     assert!(text.contains("# mine"), "{text}");
@@ -808,7 +810,7 @@ fn the_bars_next_choices_left_by_an_earlier_kitokey_are_removed_at_start_and_not
 /// choice is left in the file — no `model` nor `engine` to hear, no `minutes_provider` nor `minutes_model`
 /// to write —, and a file without them reads as « Auto ». The rest of the file is left as it was.
 #[test]
-fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_auto() {
+fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_auto_the_default_model_named_is_written() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("settings.toml");
     let other = folder.path().join("ggml-medium.bin");
@@ -835,7 +837,7 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
         minutes_model: None,
         ..chosen
     };
-    write(&path, &auto).unwrap();
+    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
     let text = fs::read_to_string(&path).unwrap();
     let keys: Vec<&str> = text
         .lines()
@@ -849,6 +851,30 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     let again = read(&path).unwrap();
     assert_eq!(
         (again.engine, again.model, again.minutes_provider, again.minutes_model),
-        (defaults.engine, defaults.model, None, None)
+        (defaults.engine, defaults.model.clone(), None, None)
     );
+    // From another model, the default one chosen by name, not « Auto »: written, as any model chosen.
+    write(
+        &path,
+        &Settings {
+            model: other.clone(),
+            ..read(&path).unwrap()
+        },
+    )
+    .unwrap();
+    write(
+        &path,
+        &Settings {
+            model: defaults.model.clone(),
+            ..read(&path).unwrap()
+        },
+    )
+    .unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        text.lines()
+            .any(|line| line.split_once('=').is_some_and(|(key, _)| key.trim() == "model")),
+        "the default model chosen by name is written:\n{text}"
+    );
+    assert_eq!(read(&path).unwrap().model, defaults.model);
 }

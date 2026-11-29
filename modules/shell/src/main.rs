@@ -293,8 +293,13 @@ impl Shell {
 
     /// The settings written for a command.
     fn write_or_told(&self, settings: &Settings) -> Result<(), Told> {
+        self.write_clearing_or_told(settings, &[])
+    }
+
+    /// `write_or_told`, the `cleared` keys gone from the file (« Auto », D122).
+    fn write_clearing_or_told(&self, settings: &Settings, cleared: &[&str]) -> Result<(), Told> {
         let file = settings::file().ok_or_else(|| self.told(Failure::SettingsUnwritten, "this system names no folder for settings"))?;
-        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))
+        settings::write_clearing(&file, settings, cleared).map_err(|error| self.told(Failure::SettingsUnwritten, error))
     }
 }
 
@@ -3142,6 +3147,10 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
         settings.engine = engine;
     }
     // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
+    let cleared = match change.auto {
+        Some(Job::Transcribe) => settings::AUTO_HEARING,
+        _ => &[][..],
+    };
     match change.auto {
         Some(Job::Transcribe) => {
             let defaults = Settings::default();
@@ -3156,7 +3165,7 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
         }
         None => {}
     }
-    shell.write_or_told(&settings)?;
+    shell.write_clearing_or_told(&settings, cleared)?;
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).

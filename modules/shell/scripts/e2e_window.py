@@ -2987,9 +2987,8 @@ def first_run(now: dt.datetime) -> None:
         press(browser, "welcome-later")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
         after = window.file.read_text()
-        # Back to this computer, Whisper is Settings' own: no `engine` key at all, as a file without one reads (D122).
         check("private from a service: the engine back to this computer",
-              not any(line.split("=")[0].strip() == "engine" for line in after.splitlines()), after)
+              'engine = "whisper"' in after, after)
         check("and nothing else: the service's fields, the reminder, the model and the folder as they were",
               all(line in after.splitlines() for line in kept), (kept, after))
 
@@ -8709,12 +8708,9 @@ def focus_kept(now: dt.datetime) -> None:
                  lambda b: keys(b, Keys.ARROW_DOWN), lambda: re.search(r"^language = ", settings(), re.M) is not None)
             # The model changed (the decider: « dans les réglages durant le changement de modèle »): the
             # transcription's, saved at once; the minutes', on this computer, saved by its « Enregistrer ».
-            # The default model chosen is « Auto », written as no `model` (D122): saved is the file's `model` line changed.
-            model_line = lambda: (re.search(r"^model = .*$", settings(), re.M) or [None])[0]
-            was_model = model_line()
             kept(browser, "Settings, the transcription's model chosen by the arrows", "model",
                  lambda b: keys(b, Keys.ARROW_UP if b.execute_script("return document.getElementById('model').selectedIndex") > 0 else Keys.ARROW_DOWN),
-                 lambda: model_line() != was_model)
+                 lambda: "ggml-large-v3-turbo-q8_0" in settings())
             if wait_for(browser, lambda b: b.find_elements(By.ID, "minutes") and b.find_element(By.ID, "minutes").is_displayed(), 5):
                 browser.execute_script("const t = document.getElementById('minutes'); t.scrollIntoView({block: 'center'}); t.focus();")
                 time.sleep(0.4)

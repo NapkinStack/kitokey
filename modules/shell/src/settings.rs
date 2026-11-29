@@ -502,6 +502,16 @@ pub fn from_home(written: PathBuf) -> PathBuf {
 /// `read` refuses is never written over: the user's choice in it would be lost. Written whole or
 /// not at all, with the file's permissions, through a link to where it points.
 pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
+    write_clearing(path, settings, &[])
+}
+
+/// What « Auto » to hear clears (D122): Settings name no engine nor model, as a file without them reads.
+/// A service to hear, once `None`, is removed by `write` itself.
+pub const AUTO_HEARING: &[&str] = &["engine", "model"];
+
+/// `write`, then the `cleared` keys gone from the file — « Auto » chosen (`AUTO_HEARING`): only it clears
+/// them; the default model chosen by name is written as any other.
+pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io::Result<()> {
     use toml_edit::{DocumentMut, Item, Value};
 
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
@@ -593,22 +603,11 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
             }),
         );
     }
-    // « Auto » to hear (D122): chosen back, Settings' own Whisper and its default model are no key at all,
-    // as a file without them reads; a key written by hand and not changed is left as it is.
-    let defaults = Settings::default();
     if settings.model != before.model {
-        if settings.model == defaults.model {
-            document.remove("model");
-        } else {
-            set(&mut document, "model", text(&settings.model));
-        }
+        set(&mut document, "model", text(&settings.model));
     }
     if settings.engine != before.engine {
-        if settings.engine == defaults.engine {
-            document.remove("engine");
-        } else {
-            set(&mut document, "engine", Value::from(settings.engine.as_str()));
-        }
+        set(&mut document, "engine", Value::from(settings.engine.as_str()));
     }
     if settings.keep_audio != before.keep_audio {
         set(
@@ -701,6 +700,9 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
         } else {
             set(&mut document, "format_default", Value::from(formats.default.as_str()));
         }
+    }
+    for key in cleared {
+        document.remove(key);
     }
     // Said by `after` now, once `after` is written: the key it replaced would contradict it.
     if document.contains_key("after") {
