@@ -10736,6 +10736,20 @@ def renaming(now: dt.datetime) -> None:
               [again, live_again, browser.execute_script(alive), browser.execute_script(resting)])
 
 
+def words_folded(now: dt.datetime) -> None:
+    """DH. D127: the window folds words — accents and case aside — as tests/folding.json says, the table the shell's
+    tests/folding.rs reads too: the sidebar's search and the shell's agree."""
+    print("DH. words folded in the window as tests/folding.json says, as the shell folds them (D127)")
+    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
+    meetings = WORK / "folded"
+    meetings.mkdir(parents=True, exist_ok=True)
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        wait_for(browser, lambda b: b.find_element(By.ID, "find").is_displayed(), 10)
+        folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
+        check("the window folds words as tests/folding.json says, as the shell does",
+              len(folding) == len(table) > 0 and all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
+
+
 def confidential_locked(now: dt.datetime) -> None:
     """CP. #1204, D125: while it records, the bar's row holds one lock, a toggle button — pressed, the meeting is
     confidential, its file written; named for a screen reader and in its tooltip, at 3:1 at least pressed; never at
@@ -18047,6 +18061,7 @@ def main() -> int:
     dates_mentioned(now)
     keys_taught(now)
     palette_used(now)
+    words_folded(now)
     confidential_locked(now)
     bar_stop_neutral(now)
     announced(now)
