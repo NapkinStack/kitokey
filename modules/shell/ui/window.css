@@ -259,6 +259,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .sending h3 { margin: 0; font-size: 15px; }
 .sending > .disclose-advanced { align-self: flex-start; }
 .fields > .field.whole { flex-basis: 100%; }
+/* A field and its caption held together (the transcription key's help): the field inside keeps its own height. */
+.field > .field { flex: none; }
 .tag { margin-left: 6px; font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; flex: none; }
 .path { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--soft); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: text; }
 /* Its own name whole; a name longer than the line breaks rather than hides (D95). */

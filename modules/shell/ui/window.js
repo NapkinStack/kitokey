@@ -4500,7 +4500,9 @@ function showSettings(shown, minutes, words) {
   // Optional, said under the field and read with it (aria-describedby), outside its label: its name stays « Clé d’API ».
   const keyHelp = element("p", "says", words.service_key_help);
   keyHelp.id = "transcription-key-help";
-  serviceKey.setAttribute("aria-describedby", keyHelp.id);
+  // Under its own field, as wide as it, never across the row under « Service » (WCAG 1.3.1; v5's captions in their .field).
+  const keyField = element("div", "field");
+  keyField.append(keyWrap, keyHelp);
   const keyTest = guidedButton("transcription-key-test", words.key_test, false, locked);
   const keySaid = element("p", "says");
   keySaid.id = "transcription-key-said";
@@ -4553,10 +4555,21 @@ function showSettings(shown, minutes, words) {
   };
   standsIn();
   // « Avancé » folded, its address is not what the key is typed for: the service's is (#963).
-  const keyNow = () => keyFor(guided.transcription.advanced ? address.value : "", hearing().address, servicePick.value);
+  const keyAddress = () => (guided.transcription.advanced ? address.value : "");
+  const keyNow = () => keyFor(keyAddress(), hearing().address, servicePick.value);
+  // « Optional » is true only where the key goes to an address of one's own: a named service asks for its own (D123).
+  const helpPainted = () => {
+    const typed = keyAddress().trim();
+    const own = !!typed && !shown.hearing.some((one) => hostOf(one.address) === hostOf(typed));
+    keyHelp.hidden = !own;
+    if (own) serviceKey.setAttribute("aria-describedby", keyHelp.id);
+    else serviceKey.removeAttribute("aria-describedby");
+  };
+  helpPainted();
   const keyed = guidedKeyTested("transcription", words, locked, { servicePick, key: serviceKey, keyTest, keySaid, modelsPick: serviceModels },
     (index, typed) => window.__TAURI__.core.invoke("transcription_models", { index: Number(index), key: typed }), shownSaved, keyNow);
   address.addEventListener("input", () => {
+    helpPainted();
     ownAgreeHost(hostOf(ownAddress()));
     ownAgreeBox.checked = false;
     keyed.shown();
@@ -4564,6 +4577,7 @@ function showSettings(shown, minutes, words) {
   const ownSave = guidedButton("transcription-own-save", words.service_save, false, locked);
   const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
   hearToggle.addEventListener("click", () => {
+    helpPainted();
     paintSaves();
     keyed.shown();
   });
@@ -4656,7 +4670,7 @@ function showSettings(shown, minutes, words) {
   });
   const service = element("div", "fields");
   service.id = "transcription-away";
-  service.append(serviceWrap, keyWrap, keyHelp, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
+  service.append(serviceWrap, keyField, keyTest, keySaid, modelsWrap, agreeWrap, saveService, hearToggle, hearAdvanced, testService, serviceSaid);
   row.append(label, pick, hereSave);
   const here = element("p", "status here", words.on_this_computer);
   here.append(element("code", "tag", words.builtin));
