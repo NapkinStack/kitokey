@@ -6070,7 +6070,14 @@ def speakers_by_line(now: dt.datetime) -> None:
     print("DJ. each line of a transcript named by the user: one line, or a voice everywhere, kept across a redo (D131)")
     meetings = WORK / "speakers-by-line"
     meeting = meetings / "2026-11-30_14-00"
-    session(meeting, now - dt.timedelta(hours=2), 30, {"local.wav": 1000}, form="v3")
+    session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
+    # A sound that plays, as AB's: each line a button in the order of Tab, one at a time (D26, D62).
+    with wave.open(str(meeting / "local.wav"), "wb") as made:
+        made.setparams((2, 3, 48000, 0, "NONE", "not compressed"))
+        made.writeframes(bytes(6 * 48000 * 10))
+    (meeting / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((meeting / "session.json").read_text())
+    (meeting / "session.json").write_text(json.dumps(record | {"tracks": {"local": {"device": "Mic"}}}))
     current = meeting / "transcript.jsonl"
     current.write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
@@ -6159,7 +6166,7 @@ def speakers_by_line(now: dt.datetime) -> None:
               shown and browser.execute_script(said_now) == "Saisissez un nom, ou appuyez sur Échap pour annuler."
               and browser.execute_script(typed) == "   " and all("given" not in line for line in held()) and voices() is None,
               [browser.execute_script(said_now), browser.execute_script(typed), voices()])
-        ActionChains(browser).send_keys(Keys.CONTROL, "a").perform()
+        browser.execute_script("document.getElementById('voice-name')?.select()")
         ActionChains(browser).send_keys("Personne").perform()
         # Back to the window while typing (window.js's focus draws the page anew): the field and what is typed stay.
         browser.execute_script("window.dispatchEvent(new Event('focus'))")
