@@ -10066,7 +10066,7 @@ def minutes_checked(now: dt.datetime) -> None:
             check(f"{short}: Space too, without pausing what plays; a line starting within that second is its passage", spaced, browser.execute_script(audio))
             check(f"{short}: what a failure said before is gone",
                   browser.execute_script("return document.getElementById('not-played').textContent") == "", browser.execute_script("return document.getElementById('not-played').textContent"))
-            stop = browser.execute_script("return document.querySelector('#meeting .lines li[tabindex=\"0\"]').textContent")
+            stop = browser.execute_script("return document.querySelector('#meeting .lines li:has(> .at[tabindex=\"0\"])').textContent")
             check(f"{short}: Tab goes on from its passage, the line starting at 110.6 s for a time of 110", "numéro 55," in stop, stop)
             # A search that hides the passage gives way to it.
             show_tab(browser, "transcript")
@@ -13317,10 +13317,10 @@ def meeting_tabs(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
         ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and (b.execute_script(TABS) or {}).get("chosen") == ["minutes"]
-                         and b.execute_script("return document.querySelector('#meeting .lines li')?.getAttribute('role')") == "button", 10)
+                         and b.execute_script("return document.querySelector('#meeting .lines li .at')?.tagName") == "BUTTON", 10)
         browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
         opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
-        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? Number(a.dataset.start) : (a?.id || a?.tagName)")
+        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li .at') ? Number(a.closest('li').dataset.start) : (a?.id || a?.tagName)")
         check("1100 px, a meeting that plays: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
               ready and opened and landed == 4, (ready, browser.execute_script(TABS), landed))
         browser.execute_script("document.querySelector('audio.track')?.pause()")
@@ -18384,17 +18384,19 @@ def main() -> int:
             up = wait_for(browser, lambda b: slider(b) == "5", 5)
             drawing.send_keys(Keys.ARROW_DOWN)
             check("up and down, page up and page down, as a slider's keys", down and up and wait_for(browser, lambda b: slider(b) == "0", 5), slider(browser))
-            stops = lambda b: b.execute_script("return [...document.querySelectorAll('.lines li')].map(li => li.tabIndex)")
+            stops = lambda b: b.execute_script("return [...document.querySelectorAll('.lines li')].map(li => li.querySelector('.at')?.tabIndex)")
             # The line clicked last is the one in Tab's order.
             check("one line in the order of Tab, the one clicked last", stops(browser) == [-1, -1, 0], stops(browser))
-            first = browser.find_elements(By.CSS_SELECTOR, ".lines li")[0]
+            # Each line's time the button that plays it, the line itself none (#1409: no button around buttons).
+            first = browser.find_elements(By.CSS_SELECTOR, ".lines li .at")[0]
             first.send_keys(Keys.ARROW_DOWN)
-            line = browser.find_elements(By.CSS_SELECTOR, ".lines li")[1]
+            line = browser.find_elements(By.CSS_SELECTOR, ".lines li .at")[1]
             focused = browser.execute_script("return document.activeElement === arguments[0]", line)
             check("the arrow moves the line in the order of Tab", stops(browser) == [-1, 0, -1], stops(browser))
             line.send_keys(Keys.ENTER)
             entered = wait_for(browser, lambda b: abs(at(b) - 2.5) < 0.6, 5)
-            check("down to a line, Enter plays from it", focused and entered and line.get_attribute("role") == "button", at(browser))
+            check("down to a line, Enter on its time plays from it", focused and entered and line.tag_name == "button"
+                  and browser.execute_script("return document.querySelector('.lines li').getAttribute('role')") is None, at(browser))
             # A search that hides that line: the first line shown takes its place in Tab's order.
             browser.find_element(By.ID, "search").send_keys("Commençons")
             sought = wait_for(browser, lambda b: stops(b) == [-1, -1, 0], 5)

@@ -2788,8 +2788,8 @@ function lineTimes(body, session, transcript, words) {
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
-      // The line when lines take the focus (a player there), else the transcript's panel.
-      if (tabbed) (line?.tabIndex === 0 ? line : lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+      // The line's time when it takes the focus (a player there), else the transcript's panel.
+      if (tabbed) (line?.querySelector("button.at") ?? lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
@@ -2901,13 +2901,14 @@ function marking(root, wanted) {
 
 // The one line of a transcript in the order of Tab: this one, the others reached by the arrows.
 function roam(lines, line) {
-  if (!line || line.tabIndex === -1 && !line.hasAttribute("role")) return;
+  if (!line?.querySelector("button.at")) return;
   for (const other of lines.children) {
-    if (!other.hasAttribute("role")) continue;
-    other.tabIndex = other === line ? 0 : -1;
+    const time = other.querySelector("button.at");
+    if (!time) continue;
+    time.tabIndex = other === line ? 0 : -1;
     // Its pencil follows it in the order of Tab: one line, one pencil reached by Tab (D62).
     const pencil = other.querySelector(".edit");
-    if (pencil) pencil.tabIndex = other.tabIndex;
+    if (pencil) pencil.tabIndex = time.tabIndex;
   }
 }
 
@@ -3114,7 +3115,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const line = element("li");
     line.dataset.track = segment.track;
     line.dataset.start = String(segment.start);
-    // A click on a line, or Enter on it, plays the meeting from it (D26).
+    // A click on a line, or on its time, plays the meeting from it (D26).
     const from = () => {
       if (!player || player.name !== nameOf(session)) return;
       player.seek(segment.start);
@@ -3124,23 +3125,24 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       roam(lines, line);
       from();
     });
-    // By the keyboard: one line in the order of Tab, the arrows to the others; Enter or Space
-    // plays from it, as a button's keys do.
-    if (player?.name === nameOf(session)) {
-      line.setAttribute("role", "button");
-      line.tabIndex = lines.children.length === 0 ? 0 : -1;
-      line.addEventListener("keydown", (event) => {
+    // By the keyboard, its time is the button (#1409: a line around buttons is no button, as Otter and
+    // Granola put play on the timestamp): one line's time in the order of Tab, the arrows to the others;
+    // Enter or Space plays from it, its click reaching the line's.
+    const time = element(player?.name === nameOf(session) ? "button" : "span", "at", clock(segment.start));
+    if (time.tagName === "BUTTON") {
+      time.type = "button";
+      time.setAttribute("aria-label", fill(words.time_listen, clock(segment.start)));
+      time.tabIndex = lines.children.length === 0 ? 0 : -1;
+      time.addEventListener("keydown", (event) => {
+        // Enter held down: the first press alone plays.
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
         // The next line shown: one a search hides is passed over.
         let next = { ArrowDown: line.nextElementSibling, ArrowUp: line.previousElementSibling }[event.key];
         while (next?.hidden) next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
-        if (next) {
-          event.preventDefault();
-          roam(lines, next);
-          next.focus();
-        }
-        if (event.key !== "Enter" && event.key !== " ") return;
+        if (!next) return;
         event.preventDefault();
-        if (!event.repeat) from();
+        roam(lines, next);
+        next.querySelector("button.at")?.focus();
       });
     }
     const who = whoSaid(segment, words, names);
@@ -3148,7 +3150,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const text = element("span", "text", segment.text);
     said.append(element("span", `who ${segment.track}`, who), text);
     if (segment.edited) said.append(element("span", "edited", words.corrected));
-    line.append(element("span", "at", clock(segment.start)), said);
+    line.append(time, said);
     // Corrected by whoever listens, once complete (D62): the line becomes a field; Enter or leaving
     // it keeps what is typed, Escape leaves it as it was.
     if (read.complete) {
@@ -3160,7 +3162,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       pencil.dataset.name = nameOf(session);
       pencil.setAttribute("aria-label", fill(words.correct_line, clock(segment.start)));
       pencil.title = pencil.getAttribute("aria-label");
-      pencil.tabIndex = line.hasAttribute("role") ? line.tabIndex : 0;
+      pencil.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
       // Its own keys: Enter on it opens the field, never plays the line it sits in.
       pencil.addEventListener("keydown", (event) => event.stopPropagation());
       pencil.addEventListener("click", (event) => {
@@ -3234,7 +3236,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     }
     nothing.hidden = shown > 0;
     // The line in the order of Tab hidden: the first one shown takes its place.
-    const stop = [...lines.children].find((line) => line.tabIndex === 0);
+    const stop = [...lines.children].find((line) => line.querySelector("button.at")?.tabIndex === 0);
     if (stop?.hidden) roam(lines, [...lines.children].find((line) => !line.hidden));
   });
   card.append(lines, nothing);
