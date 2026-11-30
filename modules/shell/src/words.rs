@@ -976,6 +976,10 @@ pub struct Window {
     /// actions then the meetings; what is said when nothing matches. Shows: the palette, opened by
     /// Ctrl+K. When: asked. At most: about 40 characters. Placeholders: the last, {} the word typed.
     pub palette: [&'static str; 4],
+    /// The sidebar's search by what was said (D127): the headings of its three groups of results, where the words
+    /// typed were found — the meetings' titles, their summaries, their transcripts. Shows: the sidebar, while a word
+    /// is typed in its search. When: asked. At most: about 20 characters each. Placeholders: none.
+    pub found: [&'static str; 3],
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -2406,6 +2410,7 @@ pub fn window(language: Language) -> Window {
             keys_close: "Close",
             keys_heads: ["Key", "Action"],
             palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
+            found: ["Titles", "Summaries", "Transcripts"],
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -3023,6 +3028,7 @@ pub fn window(language: Language) -> Window {
                 "Réunions",
                 "Rien ne correspond à «\u{a0}{}\u{a0}»",
             ],
+            found: ["Titres", "Comptes rendus", "Transcriptions"],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
