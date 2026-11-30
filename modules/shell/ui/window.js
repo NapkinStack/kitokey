@@ -3688,13 +3688,15 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   gone.id = "models-gone";
   gone.textContent = models_gone.map((step) => (step === "transcription" ? words.models_gone_transcription : words.models_gone_minutes)).join(" ");
   gone.hidden = models_gone.length === 0;
-  // The meeting's folder, in « Détails » (D121 4b): refused, said where the trash's refusal is.
-  const folderOpen = element("button", "open", words.open_folder);
+  // The meeting's folder, in « Détails » (D121 4b): refused, said where the trash's refusal is. On the row of the context
+  // and the language, as they are drawn: its icon, its word, its own width (mock-up v5's folder, v5-accepted.html:733).
+  const folderOpen = element("button", "setting");
+  folderOpen.append(icon("folder"), element("b", "value", words.open_folder));
   folderOpen.type = "button";
   folderOpen.id = "open-folder";
   folderOpen.addEventListener("click", () => window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) })
     .catch((why) => { document.getElementById("trash-said").textContent = why; }));
-  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken], [spokenSaid, gone, folderOpen]);
+  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
   // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
   // each time a meeting is opened; open, kept so through each redraw of the same meeting.
   const details = element("details", "meeting-details");

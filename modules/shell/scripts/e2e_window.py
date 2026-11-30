@@ -13274,6 +13274,7 @@ def meeting_details(now: dt.datetime) -> None:
                       placed and place["title"] >= 200 and place["nameWithBar"], place)
                 time.sleep(0.3)
                 shot_themed(browser, f"d121-details-{width}-light", "light")
+                shot_themed(browser, f"d121-details-{width}-dark", "dark")
             else:
                 check(f"{width} px: the pill on its own line under the bar, the name and the bar on one line (D89)",
                       placed and place["nameWithBar"], place)
@@ -13304,6 +13305,7 @@ def meeting_details(now: dt.datetime) -> None:
         ring = browser.execute_script("const e = document.activeElement, s = getComputedStyle(e); return [e.id, e.matches(':focus-visible'), s.outlineStyle, s.outlineWidth]")
         check("reached by Tab: the pill's focus ring drawn (WCAG 2.4.7)", tabbed and ring[1] and ring[2] != "none" and ring[3] != "0px", ring)
         shot_themed(browser, "d121-pill-focus-1100-light", "light")
+        shot_themed(browser, "d121-pill-focus-1100-dark", "dark")
         # By the keyboard: Space, then Enter, each a toggle, as a button's keys are.
         browser.execute_script("document.getElementById('confidential-switch').focus()")
         browser.switch_to.active_element.send_keys(Keys.SPACE)
@@ -13337,6 +13339,17 @@ def meeting_details(now: dt.datetime) -> None:
         check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
         turned = (browser.execute_script(MARK) or {}).get("turned")
         check("open: its chevron turned a quarter", turned == "matrix(0, 1, -1, 0, 0, 0)", turned)
+        # « Ouvrir le dossier » drawn as its neighbours (the v5 re-audit, 2026-11-30): its folder icon, its word, its own
+        # width — no wider than its icon, its word, its gap, its padding and its border —, on their row.
+        FOLDER = ("const b = document.getElementById('open-folder'), t = document.getElementById('context-toggle'), s = getComputedStyle(b);"
+                  " const kids = [...b.children], px = (v) => parseFloat(v) || 0;"
+                  " const natural = kids.reduce((w, k) => w + k.getBoundingClientRect().width, 0) + px(s.columnGap) * Math.max(0, kids.length - 1)"
+                  " + px(s.paddingLeft) + px(s.paddingRight) + px(s.borderLeftWidth) + px(s.borderRightWidth);"
+                  " return {width: Math.round(b.getBoundingClientRect().width), natural: Math.round(natural), icon: !!b.querySelector(':scope > svg'),"
+                  " word: b.textContent.trim(), row: Math.abs(b.getBoundingClientRect().top - t.getBoundingClientRect().top) < 4}")
+        folder_ = browser.execute_script(FOLDER)
+        check("« Ouvrir le dossier » as its neighbours: its folder icon, its word, its own width, not stretched, on their row",
+              folder_["icon"] and folder_["word"] == "Ouvrir le dossier" and folder_["width"] <= folder_["natural"] + 1 and folder_["row"], folder_)
         shot_themed(browser, "d121-details-open-1100-light", "light")
         shot_themed(browser, "d121-details-open-1100-dark", "dark")
         # « Ouvrir le dossier » refused (the shell's refusal stood in for): its reason said under the header, never silent (D67).
@@ -13369,6 +13382,15 @@ def meeting_details(now: dt.datetime) -> None:
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
+        # Open at 420 px, for the v5 audit: its row may wrap, « Ouvrir le dossier » still at its own width.
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
+        narrow = browser.execute_script(FOLDER)
+        check("420 px, « Détails » open: « Ouvrir le dossier » at its own width, not stretched", narrow["width"] <= narrow["natural"] + 1, narrow)
+        time.sleep(0.3)
+        shot_themed(browser, "d121-details-open-420-light", "light")
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is False, 3)
         browser.set_window_size(1100, 800)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-1100-light", "light")
