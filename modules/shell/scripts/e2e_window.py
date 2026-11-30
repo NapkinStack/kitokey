@@ -13673,10 +13673,10 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
               and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
         check("before any correction, the minutes say nothing of one", not browser.find_elements(By.ID, "corrected-since"))
-        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field. Its tab first,
-        # under 1400 px (D121 4b).
+        # By the keyboard alone: Tab from the first line's time — the line's own stop, #1409 — reaches its pencil;
+        # Enter opens the field. Its tab first, under 1400 px (D121 4b).
         show_tab(browser, "transcript")
-        first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li")
+        first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li button.at")
         browser.execute_script("arguments[0].focus()", first)
         keys(browser, Keys.TAB)
         on_pencil = browser.execute_script("return document.activeElement.classList.contains('edit')")
