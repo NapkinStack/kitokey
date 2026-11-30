@@ -7177,7 +7177,7 @@ function keysSheet() {
 // and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Refaire »,
 // « Plus »), each tab of Settings — then the meetings by their title, those that hold every word typed, accents
 // and case aside. ↓ ↑ move the active option, the focus kept in the field; Entrée acts; Échap closes, the focus back
-// where it was. D127's search of the texts joins it later.
+// where it was. D127's search joins it: the meetings that hold the words in what was said or written, each once.
 function paletteItems() {
   const items = [];
   const record = document.getElementById("record");
@@ -7189,7 +7189,7 @@ function paletteItems() {
   }
   SETTINGS_TABS.forEach((key, at) => items.push([0, [words.settings, words.settings_tabs[at]], () => reachTab(key)]));
   for (const row of document.querySelectorAll("#groups .session")) {
-    items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href"))]);
+    items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href")), row.getAttribute("href")]);
   }
   return items;
 }
@@ -7234,6 +7234,7 @@ function palette() {
   let shown = [];
   let active = 0;
   let acted = false;
+  let asked = 0;
   const mark = () => {
     shown.forEach(([option], at) => option.setAttribute("aria-selected", String(at === active)));
     if (!shown.length) return field.removeAttribute("aria-activedescendant");
@@ -7247,46 +7248,81 @@ function palette() {
     dialog.close();
     chosen[1]();
   };
+  // APG's grouped listbox: each group named by its title, which is no option.
+  const group = (at, name) => {
+    const box = element("div", "palette-group");
+    box.setAttribute("role", "group");
+    const title = element("div", "palette-title", name);
+    title.id = `palette-group-${at}`;
+    title.setAttribute("role", "presentation");
+    box.setAttribute("aria-labelledby", title.id);
+    box.append(title);
+    return box;
+  };
+  const optionOf = (parts, act) => {
+    // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
+    const option = element("div", "palette-option");
+    parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
+    // The chevron is hidden from a screen reader: the path read with its parts apart, « Réglages, Général ».
+    if (parts.length > 1) option.setAttribute("aria-label", parts.join(", "));
+    const at = shown.length;
+    option.id = `palette-option-${at}`;
+    option.setAttribute("role", "option");
+    // A click keeps the focus in the field, then acts.
+    option.addEventListener("mousedown", (event) => event.preventDefault());
+    option.addEventListener("click", () => {
+      active = at;
+      go();
+    });
+    shown.push([option, act]);
+    return option;
+  };
+  const told = () => {
+    field.setAttribute("aria-expanded", String(shown.length > 0));
+    list.hidden = !shown.length;
+    said.textContent = shown.length ? "" : fill(words.palette[3], field.value.trim());
+    mark();
+  };
   const draw = () => {
     const typed = folded(field.value).split(/\s+/).filter(Boolean);
     list.replaceChildren();
     shown = [];
     active = 0;
-    for (const [group, name] of [[0, words.palette[1]], [1, words.palette[2]]]) {
-      const kept = items.filter(([of, parts]) => of === group && typed.every((word) => folded(parts.join(" ")).includes(word)));
+    for (const [at, name] of [[0, words.palette[1]], [1, words.palette[2]]]) {
+      const kept = items.filter(([of, parts]) => of === at && typed.every((word) => folded(parts.join(" ")).includes(word)));
       if (!kept.length) continue;
-      // APG's grouped listbox: each group named by its title, which is no option.
-      const box = element("div", "palette-group");
-      box.setAttribute("role", "group");
-      const title = element("div", "palette-title", name);
-      title.id = `palette-group-${group}`;
-      title.setAttribute("role", "presentation");
-      box.setAttribute("aria-labelledby", title.id);
-      box.append(title);
-      for (const [, parts, act] of kept) {
-        // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
-        const option = element("div", "palette-option");
-        parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
-        // The chevron is hidden from a screen reader: the path read with its parts apart, « Réglages, Général ».
-        if (parts.length > 1) option.setAttribute("aria-label", parts.join(", "));
-        const at = shown.length;
-        option.id = `palette-option-${at}`;
-        option.setAttribute("role", "option");
-        // A click keeps the focus in the field, then acts.
-        option.addEventListener("mousedown", (event) => event.preventDefault());
-        option.addEventListener("click", () => {
-          active = at;
-          go();
-        });
-        box.append(option);
-        shown.push([option, act]);
-      }
+      const box = group(at, name);
+      for (const [, parts, act] of kept) box.append(optionOf(parts, act));
       list.append(box);
     }
-    field.setAttribute("aria-expanded", String(shown.length > 0));
-    list.hidden = !shown.length;
-    said.textContent = shown.length ? "" : fill(words.palette[3], field.value.trim());
-    mark();
+    told();
+    // D127's search (D128 criterion 2): the meetings whose summary or transcript holds the words, after those named so,
+    // each once, its passage beneath, as Spotlight and Raycast show a hit; Entrée opens it there (`cue`). They come when
+    // the shell answers, the active option kept: they only ever join the list's end.
+    const now = ++asked;
+    if (!typed.length) return;
+    window.__TAURI__.core.invoke("searched", { typed: field.value }).then((result) => {
+      if (now !== asked || !dialog.open || !result) return;
+      const listed = new Set(items.filter(([of, parts]) => of === 1 && typed.every((word) => folded(parts.join(" ")).includes(word))).map(([, , , href]) => href));
+      for (const [tab, hit] of [...result.minutes.map((hit) => ["minutes", hit]), ...result.transcripts.map((hit) => ["transcript", hit])]) {
+        const href = `#/meeting/${encodeURIComponent(nameOf(hit))}`;
+        const row = document.querySelector(`#groups a.session[href="${CSS.escape(href)}"]`);
+        if (listed.has(href) || !row) continue;
+        listed.add(href);
+        const box = list.querySelector("#palette-group-1")?.parentElement ?? list.appendChild(group(1, words.palette[2]));
+        const option = optionOf([row.querySelector(".day").textContent], () => {
+          cue = { name: nameOf(hit), tab, start: hit.start };
+          location.hash = href;
+        });
+        const passage = element("span", "palette-said");
+        if (hit.start !== null) passage.append(element("span", "at", clock(hit.start)), " ");
+        passage.append(hit.passage);
+        marking(passage, field.value.trim().split(/\s+/));
+        option.append(" ", passage);
+        box.append(option);
+      }
+      told();
+    }, () => {});
   };
   field.addEventListener("input", draw);
   field.addEventListener("keydown", (event) => {
