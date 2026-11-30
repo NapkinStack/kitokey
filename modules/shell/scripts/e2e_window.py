@@ -13237,11 +13237,20 @@ def meeting_details(now: dt.datetime) -> None:
               bool(pill) and pill["tag"] == "BUTTON" and pill["type"] == "button" and pill["pressed"] == "false" and pill["name"] == "Confidentielle"
               and pill["role"] is None and pill["head"] and pill["lock"] and details and not details["pill"], pill)
         check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
+        # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
+        SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
+              " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
+              " knob: w ? getComputedStyle(w, '::after').transform : null} : null")
+        sw = browser.execute_script(SW)
+        check("as v5's: its word at 600, its little switch last, hidden from a screen reader, its knob at rest while off",
+              bool(sw) and sw["weight"] == "600" and sw["sw"] and sw["knob"] == "none", sw)
         # A click: said confidential, the file written, violet; drawn again, still so.
         browser.find_element(By.ID, "confidential-switch").click()
         on = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
         pill = browser.execute_script(PILL)
         check("a click: aria-pressed true, the meeting said confidential on disk, the pill violet (PDR-0008)", on and pill["violet"], pill)
+        knob = wait_for(browser, lambda b: (b.execute_script(SW) or {}).get("knob") not in (None, "none"), 2)
+        check("on: its little switch's knob slid", knob, browser.execute_script(SW))
         browser.execute_script("window.__old = document.getElementById('confidential-switch'); refresh()")
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('confidential-switch'); return !!t && t !== window.__old"), 10)
         pill = browser.execute_script(PILL)

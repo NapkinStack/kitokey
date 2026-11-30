@@ -816,7 +816,10 @@ function confidentialCard(session, confidential, words) {
     waiting(card, false);
     readMakings();
   });
-  card.append(element("span", "name", words.confidential_chip));
+  // Its little switch after its word (mock-up v5), drawn only: the button's aria-pressed says the state.
+  const sw = element("span", "sw");
+  sw.setAttribute("aria-hidden", "true");
+  card.append(element("span", "name", words.confidential_chip), sw);
   paint(confidential);
   confidentialShown = { name, paint };
   return [card, left, said, described];
