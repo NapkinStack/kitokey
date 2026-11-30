@@ -4537,6 +4537,8 @@ def settings_at_rest(now: dt.datetime) -> None:
                     over = browser.execute_script(SETTINGS_OVERFLOW)
                     check(f"{way}, « {key} » at {width} px: nothing past its card or the window, each box measured (D95, D123)",
                           drawn and over == [], over)
+                    if width in (840, 420):
+                        shot(browser, f"d123-{way}-{key}-{width}")  # before and after, for the audit against v5
                     if width == 420:
                         laid = browser.execute_script(SETTINGS_SAID_TWICE)
                         check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
@@ -4579,6 +4581,10 @@ def settings_at_rest(now: dt.datetime) -> None:
         browser.set_window_size(420, 900)
         browser.execute_script("location.hash = '#/settings/listening'")
         drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-key-help"), 10)
+        for width in (840, 420):  # before and after, for the audit against v5, the same widths as in French
+            browser.set_window_size(width, 900)
+            wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+            shot(browser, f"d123-online-en-listening-{width}")
         wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
         over = browser.execute_script(SETTINGS_OVERFLOW)
         help_box = browser.execute_script("const h = document.getElementById('transcription-key-help'), c = h?.closest('section.card');"
