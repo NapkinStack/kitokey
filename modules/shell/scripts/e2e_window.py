@@ -13146,6 +13146,70 @@ def two_panes(now: dt.datetime) -> None:
             "return document.documentElement.scrollWidth > window.innerWidth"))
 
 
+def lines_play_from_their_time(now: dt.datetime) -> None:
+    """DK. #1409: a line of a meeting that plays is no button around buttons. Its time is the button that plays from
+    it (as Otter and Granola put play on the timestamp), one line's time in the order of Tab, the arrows moving it
+    (D26), its pencil following it (D62); a click anywhere on the line still plays from it. axe on the page."""
+    print("DK. a line of a meeting that plays: its time plays from it, the line no button around buttons (#1409, D26, D62)")
+    meetings = WORK / "lines-from-their-time"
+    meeting = meetings / "2026-11-30_15-00"
+    session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
+    # A sound that plays, as AB's, ten seconds of it; the transcript complete, so each line has its pencil (D62).
+    with wave.open(str(meeting / "local.wav"), "wb") as made:
+        made.setparams((2, 3, 48000, 0, "NONE", "not compressed"))
+        made.writeframes(bytes(6 * 48000 * 10))
+    (meeting / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((meeting / "session.json").read_text())
+    (meeting / "session.json").write_text(json.dumps(record | {"tracks": {"local": {"device": "Mic"}}}))
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":1.0,"text":"On commence."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":1.5,"end":3.0,"text":"Les tests passent."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
+        '{"type":"complete","duration":7.0}\n')
+    at = lambda b: b.execute_script("const a = document.querySelector('audio.track'); return a && !a.paused ? a.currentTime : -1")
+    # Each line as its role, its own place in Tab's order, its time's tag, name and place, and its pencil's place.
+    lines = ("return [...document.querySelectorAll('#meeting .transcript .lines li')].map(l => { const t = l.querySelector('.at');"
+             " return [l.getAttribute('role'), l.getAttribute('tabindex'), t?.tagName ?? null, t?.getAttribute('aria-label') ?? null,"
+             " t?.getAttribute('tabindex') ?? null, l.querySelector('.edit')?.getAttribute('tabindex') ?? null] })")
+    stops = lambda b: [line[4:] for line in b.execute_script(lines)]
+    focused = "const a = document.activeElement; return a?.matches('#meeting .lines li *') ? [a.className, a.closest('li').dataset.start] : (a?.id || a?.tagName)"
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+        ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and len(b.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .edit")) == 4, 15)
+        check("precondition: a meeting that plays, its transcript complete, each of its four lines with its pencil", ready)
+        show_tab(browser, "transcript")
+        got = browser.execute_script(lines)
+        check("each line's time a button named « Écouter à partir de » that time, the first alone in Tab's order with its pencil;"
+              " the line itself no button, out of Tab's order",
+              got == [[None, None, "BUTTON", f"Écouter à partir de {time_}", "0" if i == 0 else "-1", "0" if i == 0 else "-1"]
+                      for i, time_ in enumerate(("00:00", "00:01", "00:03", "00:05"))], got)
+        violations = axe_violations(browser)
+        check("axe: a meeting that plays, its lines and their pencils, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        # By the keyboard alone: the first line's time, ↓, Enter.
+        browser.execute_script("document.querySelector('#meeting .transcript .lines .at')?.focus()")
+        browser.switch_to.active_element.send_keys(Keys.ARROW_DOWN)
+        moved = wait_for(browser, lambda b: b.execute_script(focused) == ["at", "1.5"], 3)
+        check("↓ on a line's time: the next line's time focused, it and its pencil alone in Tab's order (D26, D62)",
+              moved and stops(browser) == [["-1", "-1"], ["0", "0"], ["-1", "-1"], ["-1", "-1"]], (browser.execute_script(focused), stops(browser)))
+        browser.switch_to.active_element.send_keys(Keys.ENTER)
+        played = wait_for(browser, lambda b: 1.4 <= at(b) < 2.8, 8)
+        check("Enter on it plays from its line, the focus staying on it (D26)", played and browser.execute_script(focused) == ["at", "1.5"],
+              (at(browser), browser.execute_script(focused)))
+        browser.switch_to.active_element.send_keys(Keys.TAB)
+        check("Tab from it: its pencil (D62)", browser.execute_script("return document.activeElement?.id") == "correct-remote-1.5",
+              browser.execute_script(focused))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+        # By the mouse: a click on a line's words plays from it, its time now the one in Tab's order.
+        browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .text")[3].click()
+        clicked = wait_for(browser, lambda b: 5.4 <= at(b) < 6.8, 8)
+        check("a click on a line's words plays from it, its time the one in Tab's order (D26)",
+              clicked and stops(browser) == [["-1", "-1"], ["-1", "-1"], ["-1", "-1"], ["0", "0"]], (at(browser), stops(browser)))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+
+
 def meeting_tabs(now: dt.datetime) -> None:
     """DE. Under 1400 px, the summary and the transcript two tabs; side by side from 1400 px (D121 4b, criterion 5)."""
     print("DE. under 1400 px the summary and the transcript are two tabs, « Compte rendu » first; side by side from 1400 px (D121 4b)")
@@ -18442,6 +18506,7 @@ def main() -> int:
     meeting_language(now)
     transcript_corrected(now)
     corrections_gated(now)
+    lines_play_from_their_time(now)
     press_on_the_page_left(now)
     context_gaps(now)
     two_panes(now)
