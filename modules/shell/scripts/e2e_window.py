@@ -11159,6 +11159,12 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             cued = wait_for(browser, lambda b: (a := b.execute_script(audio)) is not None and abs(a[0] - 75.4) <= 0.5, 10)
             check(f"{short}, the player cued at the line, paused", cued and browser.execute_script(audio)[1] is True, browser.execute_script(audio))
 
+            # « Transcription » chosen on that meeting first: its page would open on it, not on its default tab.
+            browser.execute_script(f"location.hash = '#/meeting/{summarised.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-tabs-tab-transcript')") is not None
+                     and b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name, 10)
+            browser.find_element(By.ID, "meeting-tabs-tab-transcript").click()
+            wait_for(browser, lambda b: b.execute_script(selected, "meeting-tabs-tab-transcript") == "true", 3)
             back(browser)
             typed(browser, "budget")
             wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
@@ -11166,7 +11172,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             summary = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name
                                and b.execute_script(selected, "meeting-tabs-tab-minutes") == "true", 10)
-            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu »", summary,
+            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu », « Transcription » chosen there before", summary,
                   [browser.execute_script("return location.hash"), browser.execute_script(selected, "meeting-tabs-tab-minutes")])
 
             back(browser)
@@ -11178,16 +11184,22 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                   wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == titled.name, 10),
                   browser.execute_script("return location.hash"))
 
-            # Typed fast: « budget », then at once « janvier » — only the summary that holds it, and it stays so.
+            # Typed fast: « b », « bu », « budget », then « budget janvier », two words apart in one passage — every
+            # answer but the last held 800 ms, as a long search would come back after the newer one: only the last
+            # words' results are shown, each word marked, and they stay.
             back(browser)
-            field = browser.find_element(By.ID, "find")
-            field.click()
-            ActionChains(browser).send_keys("budget").key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys("janvier").perform()
-            last = wait_for(browser, lambda b: b.execute_script(results) == [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["janvier"], None]]]], 10)
+            browser.execute_script("const core = window.__TAURI__.core, invoke = core.invoke; window.__invoke = invoke;"
+                                   " core.invoke = (command, args) => command === 'searched' && !args.typed.includes('janvier')"
+                                   " ? new Promise((done) => setTimeout(() => done(invoke(command, args)), 800)) : invoke(command, args)")
+            held = browser.execute_script("return window.__TAURI__.core.invoke !== window.__invoke")
+            browser.find_element(By.ID, "find").click()
+            ActionChains(browser).send_keys("b").pause(0.1).send_keys("u").pause(0.1).send_keys("dget janvier").perform()
+            wanted = [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["budget", "janvier"], None]]]]
+            last = wait_for(browser, lambda b: b.execute_script(results) == wanted, 10)
             time.sleep(1.5)
-            check(f"{short}, typed fast, only the last words' results are shown, and they stay",
-                  last and browser.execute_script(results) == [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["janvier"], None]]]],
-                  browser.execute_script(results))
+            check(f"{short}, typed fast, the older answers coming last: only the last words' results, each word marked, and they stay",
+                  held and last and browser.execute_script(results) == wanted, [held, browser.execute_script(results)])
+            browser.execute_script("window.__TAURI__.core.invoke = window.__invoke")
 
             typed(browser, "zzzyx")
             none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)

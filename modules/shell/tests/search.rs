@@ -212,6 +212,17 @@ fn a_search_a_newer_one_replaced_stops_and_says_so() {
 }
 
 #[test]
+fn a_newer_search_asked_makes_the_older_one_no_longer_current() {
+    // The shell's own counter (`Shell::searches`): what `searched` hands `found` as « still current ».
+    let searches = search::Searches::default();
+    let older = searches.begin();
+    assert!(searches.current(older), "alone, a search is current");
+    let newer = searches.begin();
+    assert!(!searches.current(older), "a newer search asked, the older one stops");
+    assert!(searches.current(newer), "the newer one goes on");
+}
+
+#[test]
 fn words_fold_as_the_window_folds_them() {
     // The same table the window's e2e reads against `folded` in ui/window.js: the sidebar and `searched` agree.
     let table: serde_json::Value =
