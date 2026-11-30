@@ -4496,12 +4496,18 @@ def technical(text: str, ids: set[str]) -> list[str]:
 KEYS_IN_VIEW = ("const k = document.getElementById('transcription-key'); if (!k) return false; window.__scrolled = [];"
                 " for (let e = k.parentElement; e; e = e.parentElement) window.__scrolled.push([e, e.scrollTop]);"
                 " k.scrollIntoView({block: 'center'}); return true")
+BOTH_KEYS_IN_VIEW = KEYS_IN_VIEW.replace("k.scrollIntoView({block: 'center'})", "k.scrollIntoView({block: 'start'})")
 SCROLL_BACK = "for (const [e, top] of window.__scrolled ?? []) e.scrollTop = top"
 # The transcription key's help: shown, and what its field is described by.
 KEY_HELP = ("const f = document.getElementById('transcription-key'), h = document.getElementById('transcription-key-help');"
             " return [!!h && !h.hidden && h.getClientRects().length > 0,"
             " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]")
 # « Avancé »'s address typed as a person does: « named » types the named service's own, shown as its placeholder.
+# The help's box within the key field's in x, and below it: [within, help box, field box].
+HELP_UNDER_KEY = ("const h = document.getElementById('transcription-key-help'), f = document.getElementById('transcription-key');"
+                  " if (!h || !f || h.hidden) return null; const a = h.getBoundingClientRect(), b = f.getBoundingClientRect();"
+                  " return [a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.bottom - 0.5,"
+                  " [Math.round(a.left), Math.round(a.right)], [Math.round(b.left), Math.round(b.right)]]")
 ADDRESS_TYPED = ("const f = document.getElementById('transcription-provider'); f.value = arguments[0] === 'named' ? f.placeholder : arguments[0];"
                  " f.dispatchEvent(new Event('input', {bubbles: true}))")
 
@@ -4556,6 +4562,9 @@ def settings_at_rest(now: dt.datetime) -> None:
                         if key == "listening" and way == "online" and browser.execute_script(KEYS_IN_VIEW):
                             shot(browser, f"d123-online-listening-keys-{width}")
                             browser.execute_script(SCROLL_BACK)
+                        if key == "listening" and way == "online" and width == 840 and browser.execute_script(BOTH_KEYS_IN_VIEW):
+                            shot(browser, "d123-online-listening-both-keys-840")  # the two « Clé d’API », each in its step
+                            browser.execute_script(SCROLL_BACK)
                     if width == 420:
                         laid = browser.execute_script(SETTINGS_SAID_TWICE)
                         check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
@@ -4592,6 +4601,18 @@ def settings_at_rest(now: dt.datetime) -> None:
                 own = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [True, ["Facultative si votre serveur n’en demande pas."]], 3)
                 check("online, « listening », « Avancé » unfolded on an address of one's own: « Facultative si votre serveur n’en demande pas. »"
                       " under the key, read with it (aria-describedby) (D123)", unfolded and own, browser.execute_script(KEY_HELP))
+                # Under its own field, never across the row under « Service »: a caption says the field it stands under
+                # (WCAG 1.3.1, 3.3.2; v5's captions sit in their .field).
+                for width in (840, 420):
+                    browser.set_window_size(width, 900)
+                    wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+                    under = browser.execute_script(HELP_UNDER_KEY)
+                    check(f"online, « listening » at {width} px, an address of one's own: the key's help within its field's width, under it (D123)",
+                          under is not None and under[0], under)
+                    if browser.execute_script(KEYS_IN_VIEW):
+                        shot(browser, f"d123-online-listening-own-help-{width}")
+                        browser.execute_script(SCROLL_BACK)
+                browser.set_window_size(1100, 800)
                 browser.execute_script(ADDRESS_TYPED, "named")
                 named = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [False, []], 3)
                 check("online, « listening », « Avancé » unfolded on the named service's own address: no « optional » under its key (D123)",
