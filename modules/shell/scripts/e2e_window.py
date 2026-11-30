@@ -15686,8 +15686,11 @@ def settings_engine_cards(now: dt.datetime) -> None:
                                      " Promise.all([invoke('settings_shown'), invoke('minutes_shown')])"
                                      ".then(([shown, minutes]) => { showSettings(shown, minutes, words, null); done(true); }, (why) => done(String(why)))")
         bare = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('engine-cards-transcribe') && !document.getElementById('engine-cards-write')"), 5)
-        shown = browser.execute_script("return ['model', 'minutes'].map((id) => !!document.getElementById(id)?.getClientRects().length)")
-        check("models_offered refused: no engine cards, the setup shown unfolded as before D122", bare and shown == [True, True], [bare, shown])
+        # Each job's setup in its step, no fold around it: a control of each shown, as before D122.
+        shown = browser.execute_script("return [document.querySelectorAll('.engine-advanced, [id^=engine-advanced-]').length,"
+                                       " ...['model', 'minutes-title'].map((id) => { const step = id === 'model' ? document.getElementById(id)?.closest('.step')"
+                                       " : document.getElementById(id)?.parentElement; return !!step && [...step.querySelectorAll('select, input')].some((c) => c.getClientRects().length); })]")
+        check("models_offered refused: no engine cards, the setup shown unfolded as before D122", bare and shown == [0, True, True], [bare, shown])
     tags.shutdown()
 
 
