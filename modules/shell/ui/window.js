@@ -1637,11 +1637,24 @@ function cued(page, name) {
   if (cue?.name !== name) return;
   const { tab, start } = cue;
   cue = null;
-  if (tab === "minutes") tabHolding(document.getElementById("meeting-tabs-panel-minutes"));
-  if (tab !== "transcript") return;
+  // The result pressed is gone with the search: the focus goes to what it opened, never the body (#1400). From a
+  // summary, its tab where the page is tabbed; else the meeting's name, as a page opened says it (APG).
+  const name_ = page.querySelector(".meeting-title h1");
+  const toName = () => {
+    if (!name_) return;
+    name_.tabIndex = -1;
+    name_.focus({ preventScroll: true });
+  };
+  const summary = document.getElementById("meeting-tabs-panel-minutes");
+  if (tab === "minutes") tabHolding(summary);
+  if (tab !== "transcript") {
+    if (tab === "minutes" && summary?.getAttribute("role") === "tabpanel") summary.focus({ preventScroll: true });
+    else toName();
+    return;
+  }
   const lines = page.querySelector(".lines");
   const line = lines && [...lines.children].find((one) => Number(one.dataset.start) === start);
-  if (!line) return;
+  if (!line) return toName();
   tabHolding(line);
   roam(lines, line);
   (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
