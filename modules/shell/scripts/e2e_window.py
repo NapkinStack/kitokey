@@ -13280,6 +13280,19 @@ def meeting_details(now: dt.datetime) -> None:
         browser.switch_to.active_element.send_keys(Keys.SPACE)
         off = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "false" and not (folder / "confidential").exists(), 5)
         check("Space: not confidential any more, the file gone, the pill no longer violet", off and not browser.execute_script(PILL)["violet"], browser.execute_script(PILL))
+        # Refused on the page for real (its folder read-only), the pill pressed at once is put back: said under the
+        # header, aria-pressed false, not violet, nothing on disk — never promising what is not so (nora's y2).
+        folder.chmod(0o555)
+        try:
+            browser.find_element(By.ID, "confidential-switch").click()
+            said_ = "const s = document.getElementById('confidential-said'); return s && !s.hidden ? s.textContent : ''"
+            refused = wait_for(browser, lambda b: "Impossible de marquer la réunion comme confidentielle" in b.execute_script(said_), 5)
+            pill = browser.execute_script(PILL) or {}
+            check("« Confidentielle » refused on the page: said under the header, aria-pressed back to false, not violet, nothing on disk",
+                  refused and pill.get("pressed") == "false" and not pill.get("violet") and not (folder / "confidential").exists(),
+                  (browser.execute_script(said_), pill))
+        finally:
+            folder.chmod(0o755)
         browser.execute_script("document.getElementById('confidential-switch').focus()")
         browser.switch_to.active_element.send_keys(Keys.ENTER)
         again = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
