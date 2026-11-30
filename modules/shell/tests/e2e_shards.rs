@@ -1,0 +1,54 @@
+//! The window's e2e cut in shards by `scripts/e2e_shards.py`, balanced by `scripts/e2e_times.txt`
+//! (#862): each shard runs under `scripts/e2e.sh`'s timeout of 1200 s, so no shard is planned beyond
+//! 1000 s, the rest a margin for a loaded machine. One scenario too long for any shard is split, never
+//! given more time (#1413). Unix only, as the module's other tests that drive its scripts.
+#![cfg(unix)]
+
+use std::{collections::HashMap, fs, process::Command};
+
+/// The most a shard is planned for, in seconds: `e2e.sh`'s 1200 s less a margin (#1413).
+const PLANNED_AT_MOST: f64 = 1000.0;
+
+#[test]
+fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
+    let here = env!("CARGO_MANIFEST_DIR");
+    let Ok(output) = Command::new("python3")
+        .args([
+            "-I",
+            &format!("{here}/scripts/e2e_shards.py"),
+            "lists",
+            "3",
+            &format!("{here}/scripts/e2e_window.py"),
+            &format!("{here}/scripts/e2e_times.txt"),
+        ])
+        .output()
+    else {
+        assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
+        eprintln!("python3 is not there: the shards are not planned");
+        return;
+    };
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    // Each scenario's time as the planner reads it, one not listed counted as the median.
+    let times = fs::read_to_string(format!("{here}/scripts/e2e_times.txt")).unwrap();
+    let measured: HashMap<&str, f64> = times
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let (name, seconds) = line.split_once(' ').unwrap();
+            (name, seconds.trim().parse().unwrap())
+        })
+        .collect();
+    let mut sorted: Vec<f64> = measured.values().copied().collect();
+    sorted.sort_by(f64::total_cmp);
+    let half = sorted.len() / 2;
+    let median = if sorted.len() % 2 == 0 { (sorted[half - 1] + sorted[half]) / 2.0 } else { sorted[half] };
+    let shards = String::from_utf8_lossy(&output.stdout);
+    let planned: Vec<(f64, &str)> = shards
+        .lines()
+        .map(|shard| (shard.split(',').map(|name| measured.get(name).copied().unwrap_or(median)).sum(), shard))
+        .collect();
+    assert_eq!(planned.len(), 3, "{shards}");
+    for (seconds, shard) in &planned {
+        assert!(*seconds <= PLANNED_AT_MOST, "a shard planned for {seconds:.0} s, beyond {PLANNED_AT_MOST} s: {shard}");
+    }
+}
