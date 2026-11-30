@@ -1058,10 +1058,18 @@ type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it
 /// has not read yet.
+/// What the search found (D127): where the words typed are, by group — each hit a meeting's own words, never the shell's.
+#[derive(serde::Serialize)]
+struct Searched {
+    titles: Vec<search::Hit>,
+    minutes: Vec<search::Hit>,
+    transcripts: Vec<search::Hit>,
+}
+
 /// The meetings that hold the words typed (D127), read off the window's thread; `None` when a newer search replaced
 /// this one before it ended: the last words typed win.
 #[tauri::command]
-async fn searched(app: AppHandle, typed: String) -> Option<search::Found> {
+async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
     use std::sync::atomic::Ordering::SeqCst;
     let asked = app.state::<Shell>().searches.fetch_add(1, SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
@@ -1069,7 +1077,11 @@ async fn searched(app: AppHandle, typed: String) -> Option<search::Found> {
         let current = || shell.searches.load(SeqCst) == asked;
         let recorded = shell.recorded.lock().unwrap().clone();
         let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
-        search::found(&listed, &typed, &current)
+        search::found(&listed, &typed, &current).map(|found| Searched {
+            titles: found.titles,
+            minutes: found.minutes,
+            transcripts: found.transcripts,
+        })
     })
     .await
     .ok()

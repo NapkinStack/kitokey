@@ -249,7 +249,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .link:hover { text-decoration: underline; }
 
 /* The meetings by week (D11's first board): each week's title, then its meetings, a breath between weeks. */
-#groups { display: flex; flex-direction: column; gap: 24px; }
+#groups, #found { display: flex; flex-direction: column; gap: 24px; }
 .fields:empty { display: none; }
 /* The summary's guided steps (D95): a step's sentence, its « Avancé » and its fields each on a line. */
 .fields > .fields, .fields > .says, .fields > .disclose-advanced { flex-basis: 100%; }
@@ -661,11 +661,15 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .marks .glyph { stroke-width: 1.75; }
 .sidebar .holds:not(:has(> :not([hidden]))) { display: none; }
 .sidebar .session .when { flex: 1 1 auto; }
-.sidebar .session .day { font-size: 14px; }
-.sidebar .session .on { font-size: 12px; }
+.sidebar .session .day, .sidebar .found .passage { font-size: 14px; }
+.sidebar .session .on, .sidebar .found .of, .sidebar .found .at { font-size: 12px; }
 .sidebar .holds { gap: 4px; font-size: 11.5px; }
 .sidebar .chip { padding: 2px 6px; border-radius: 6px; }
 .sidebar .session:hover { background: var(--raised); }
+/* The search's results (D127a), grouped as the meetings are, set as their rows: each its passage on two lines at most,
+   then its meeting and, from a transcript, its time. */
+.sidebar .found .passage { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sidebar .found .of, .sidebar .found .at { color: var(--soft); font-variant-numeric: tabular-nums; }
 .sidebar .session[aria-current="page"] { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
 .foot { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .foot .weight { padding: 0 4px; gap: 6px; font-size: 12.5px; }

@@ -1531,7 +1531,105 @@ function sought() {
     section.hidden = !some;
     any ||= some;
   }
-  document.getElementById("none-found").hidden = any || typed === "";
+  // « Nothing found » once the shell answered (`found`), never while it reads: no flash of it before the results.
+  document.getElementById("none-found").hidden = true;
+  found(document.getElementById("find").value, typed, any);
+}
+
+// D127a: the words typed sought in the meetings' summaries and transcripts too, by the shell (`searched`): the results
+// grouped by where they were found, in a fixed order as Spotlight and GNOME's search keep theirs — « Titres »,
+// « Comptes rendus », « Transcriptions » —, each its passage, the words marked and, from a transcript, its time, as
+// Otter shows a passage; one per meeting and group. Until they come, the rows filtered by their title stay; the last
+// words typed win; the shell unread, the rows filtered by their title are what is shown, as before.
+let searchAsked = 0;
+// The meeting a result opened, until its page is drawn: its tab, and from a transcript its line.
+let cue = null;
+async function found(value, typed, titled) {
+  const asked = ++searchAsked;
+  const box = document.getElementById("found");
+  const groups = document.getElementById("groups");
+  const shown = (on) => {
+    box.hidden = !on;
+    groups.hidden = on;
+    if (!on) box.replaceChildren();
+  };
+  if (typed === "") return shown(false);
+  let result = null;
+  try {
+    result = await window.__TAURI__.core.invoke("searched", { typed: value });
+  } catch {
+    if (asked === searchAsked) {
+      shown(false);
+      document.getElementById("none-found").hidden = titled;
+    }
+    return;
+  }
+  // Replaced, here or by the shell: the newer search draws.
+  if (asked !== searchAsked || result === null) return;
+  const parts = [];
+  [["titles", null], ["minutes", "minutes"], ["transcripts", "transcript"]].forEach(([key, tab], at) => {
+    if (result[key].length === 0) return;
+    const section = element("section", "group found-group");
+    const heading = element("h2", "found-head", words.found[at]);
+    heading.id = `found-${key}`;
+    section.setAttribute("aria-labelledby", heading.id);
+    const list = element("ol");
+    for (const hit of result[key]) {
+      const name = nameOf(hit);
+      const link = element("a", "card session found");
+      link.href = `#/meeting/${encodeURIComponent(name)}`;
+      // The meeting it is in, named as its row names it: its title, or its day.
+      const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"] .day`);
+      const passage = element("span", "passage", hit.passage);
+      marking(passage, typed);
+      link.append(passage, element("span", "of", row?.textContent ?? name));
+      if (hit.start !== null) link.append(element("span", "at", clock(hit.start)));
+      link.addEventListener("click", () => (cue = { name, tab, start: hit.start }));
+      const item = element("li");
+      item.append(link);
+      list.append(item);
+    }
+    section.append(heading, list);
+    parts.push(section);
+  });
+  box.replaceChildren(...parts);
+  shown(parts.length > 0);
+  document.getElementById("none-found").hidden = parts.length > 0;
+}
+// ↓ from the search to the first result; ↓ and ↑ through them, ↑ from the first back to the search: the results a
+// list the arrows walk, each a link Tab reaches too.
+document.getElementById("find").addEventListener("keydown", (event) => {
+  const first = document.querySelector("#found:not([hidden]) a.found");
+  if (event.key === "ArrowDown" && first) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+document.getElementById("found").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const links = [...document.querySelectorAll("#found a.found")];
+  const at = links.indexOf(document.activeElement);
+  if (at === -1) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  (next < 0 ? document.getElementById("find") : links[Math.min(next, links.length - 1)]).focus();
+});
+// The page a result opened, once drawn: on the tab holding what was found; from a transcript, its line in view and
+// focused, the player cued there, not playing (D127a).
+function cued(page, name) {
+  if (cue?.name !== name) return;
+  const { tab, start } = cue;
+  cue = null;
+  if (tab === "minutes") tabHolding(document.getElementById("meeting-tabs-panel-minutes"));
+  if (tab !== "transcript") return;
+  const lines = page.querySelector(".lines");
+  const line = lines && [...lines.children].find((one) => Number(one.dataset.start) === start);
+  if (!line) return;
+  tabHolding(line);
+  roam(lines, line);
+  (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+  line.scrollIntoView({ block: "center" });
+  if (player?.name === name) player.seek(start);
 }
 
 // How long the small window says the reminder, in seconds (D50).
@@ -3719,6 +3817,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     nameField(button.parentElement, button, session, words, typing.value, namingRefused, typing.focused);
     if (typing.focused) document.getElementById("naming").setSelectionRange(typing.caret, typing.end);
   }
+  cued(page, nameOf(session));
 }
 
 // A name refused while its field stays open, until the page is left.
