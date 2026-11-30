@@ -4492,6 +4492,13 @@ def technical(text: str, ids: set[str]) -> list[str]:
     return found
 
 
+# The two keys' fields in view for a shot, then every scroll put back as it was: the checks after it read the page at rest.
+KEYS_IN_VIEW = ("const k = document.getElementById('transcription-key'); if (!k) return false; window.__scrolled = [];"
+                " for (let e = k.parentElement; e; e = e.parentElement) window.__scrolled.push([e, e.scrollTop]);"
+                " k.scrollIntoView({block: 'center'}); return true")
+SCROLL_BACK = "for (const [e, top] of window.__scrolled ?? []) e.scrollTop = top"
+
+
 def settings_at_rest(now: dt.datetime) -> None:
     """DD. D123, criterion 2: each of Settings' five tabs at rest holds no address, port, path, engine id or byte count —
     those live under « Avancé », folded in each tab, and the developer mode's under it —; at 420 px a banner stays
@@ -4539,6 +4546,9 @@ def settings_at_rest(now: dt.datetime) -> None:
                           drawn and over == [], over)
                     if width in (840, 420):
                         shot(browser, f"d123-{way}-{key}-{width}")  # before and after, for the audit against v5
+                        if key == "listening" and way == "online" and browser.execute_script(KEYS_IN_VIEW):
+                            shot(browser, f"d123-online-listening-keys-{width}")
+                            browser.execute_script(SCROLL_BACK)
                     if width == 420:
                         laid = browser.execute_script(SETTINGS_SAID_TWICE)
                         check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
@@ -4585,6 +4595,9 @@ def settings_at_rest(now: dt.datetime) -> None:
             browser.set_window_size(width, 900)
             wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
             shot(browser, f"d123-online-en-listening-{width}")
+            if browser.execute_script(KEYS_IN_VIEW):
+                shot(browser, f"d123-online-en-listening-keys-{width}")
+                browser.execute_script(SCROLL_BACK)
         wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
         over = browser.execute_script(SETTINGS_OVERFLOW)
         help_box = browser.execute_script("const h = document.getElementById('transcription-key-help'), c = h?.closest('section.card');"
