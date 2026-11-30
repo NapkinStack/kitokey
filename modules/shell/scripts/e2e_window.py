@@ -16294,9 +16294,13 @@ def settings_engine_cards(now: dt.datetime) -> None:
         # The setup reached as a person reaches it: its « Avancé » unfolded, kept unfolded once drawn again.
         browser.find_element(By.ID, "model")
         unfolded = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model')?.getClientRects().length > 0"), 3)
-        browser.execute_script("refresh()")
-        kept = wait_for(browser, lambda b: (b.execute_script(read, "transcribe") or {}).get("advanced") == ["true", "engine-advanced-transcribe-panel"], 5)
-        check("the model's list reached: « Avancé » unfolded, kept unfolded when Settings are drawn again", unfolded and kept, browser.execute_script(read, "transcribe"))
+        # Read once Settings are drawn again, never off the page as it was: the toggle marked, a new one awaited (v3 on #1395).
+        browser.execute_script("document.getElementById('engine-advanced-transcribe').dataset.before = 'yes'; refresh()")
+        redrawn = wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('engine-advanced-transcribe'); return !!t && !t.dataset.before"), 5)
+        kept = redrawn and (browser.execute_script(read, "transcribe") or {}).get("advanced") == ["true", "engine-advanced-transcribe-panel"] \
+            and browser.execute_script("return document.getElementById('model')?.getClientRects().length > 0")
+        check("the model's list reached: « Avancé » unfolded, kept unfolded when Settings are drawn again", unfolded and kept,
+              [redrawn, browser.execute_script(read, "transcribe")])
         found = axe_violations(browser)
         check("fr, light: « Écoute et rédaction » with its engine cards, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         # Two « Avancé » in the tab, each described by its job's title (ines on #1395, WCAG 2.4.6).
