@@ -1586,7 +1586,7 @@ async function found(value, typed, titled) {
       marking(passage, typed);
       // From a transcript, its time before the passage, as the transcript sets a line's: never under a date, where
       // it would read as an hour.
-      const said = element("span", "said");
+      const said = element("span", "found-line");
       if (hit.start !== null) said.append(element("span", "at", clock(hit.start)));
       said.append(passage);
       link.append(said, element("span", "of", of?.textContent ?? name));
