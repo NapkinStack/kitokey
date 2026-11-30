@@ -3007,7 +3007,12 @@ pub fn window(language: Language) -> Window {
             keys_named: ["Maj", "Échap"],
             keys_close: "Fermer",
             keys_heads: ["Touche", "Action"],
-            palette: ["Rechercher une action ou une réunion", "Actions", "Réunions", "Rien ne correspond à «\u{a0}{}\u{a0}»"],
+            palette: [
+                "Rechercher une action ou une réunion",
+                "Actions",
+                "Réunions",
+                "Rien ne correspond à «\u{a0}{}\u{a0}»",
+            ],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
