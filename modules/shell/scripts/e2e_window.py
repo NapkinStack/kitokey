@@ -16490,7 +16490,23 @@ def formats_redone(now: dt.datetime) -> None:
     kept = ('reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformat_default = "point_client"\n'
             'formats_hidden = ["interview"]\n\n[[formats]]\nstructure = "point_client"\nname = "Point client"\nactions = 1\n'
             'sections = [{ title = "Contexte", about = "Où en est le client" }, { title = "Suites", about = "Qui fait quoi, pour quand" }]\n')
-    window = Window(meetings, "fr_FR.UTF-8", kept)
+    # Ollama on this computer, its recommended model held: the making the confidential switch starts (D60).
+    class Ollama(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_GET(self):
+            body = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
+    threading.Thread(target=ollama.serve_forever, daemon=True).start()
+    window = Window(meetings, "fr_FR.UTF-8", kept, ollama=f"http://127.0.0.1:{ollama.server_port}")
     args = WORK / "summary-args"
     offered = ("const p = document.getElementById('redo-format');"
                " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
@@ -16565,6 +16581,25 @@ def formats_redone(now: dt.datetime) -> None:
         time.sleep(1)
         line = browser.execute_script("return document.getElementById('minutes-format')?.textContent ?? null")
         check("minutes in a format deleted since: no line naming it, never its id", line is None, line)
+        # lina's F4 on #1340: a format chosen in Refaire serves that making alone. The next one, started outside Refaire
+        # — the switch said confidential, its minutes a service's —, is in Settings' default, through write_minutes_from.
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        redone(browser, "stand_up")
+        chosen = args.read_text().split()
+        text = (meeting / "minutes.md").read_text()
+        # Its minutes said written by a service (the stand-in names none): the switch makes them again here.
+        text = re.sub(r"(?m)^provider: .*\n", "", text, count=1)
+        (meeting / "minutes.md").write_text(text.replace("---\n", '---\nprovider: "writes.example"\n', 1))
+        args.unlink(missing_ok=True)
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        press(browser, "confidential-switch")
+        made = wait_for(None, lambda b: args.exists(), 15) and args.read_text().split()
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        check("Refaire in Point d’équipe, then made again here as the switch says confidential: Settings' default, its file, never Point d’équipe",
+              chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
 def settings_engine_cards(now: dt.datetime) -> None:
