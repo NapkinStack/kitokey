@@ -107,9 +107,14 @@ carries the trailer every commit of an agent carries (`AGENTS.md`, *Identity*). 
 **When: at a cycle's boundary** — close the cycle, take the update, then accept the next one.
 Upgrading mid-cycle changes the judge while a cycle is being judged.
 
-**Everyone else, once that pull request is merged**, installs the same version — the first
-command above. Until then every `nstack` command says, before anything else, that the
-workstation is behind the project.
+**Everyone else, once that pull request is merged**, installs the same version —
+`bash .nstack/install-engine.sh`, which installs the version the project records, published or
+not. Until then every `nstack` command says, before anything else, that the workstation is
+behind the project, and pre-push refuses. `nstack update` ends with these steps (*After the
+merge*), a conflict's refusal too, and with the forge's: `nstack settings` prints what
+the repository lacks for the new version — a label, a rule — and `nstack settings --apply` makes
+it under your own credential; pr-check says a missing `verified` label (G11) on every pull request
+that owes a sheet.
 
 The merge keeps the project's adaptations and never touches the modules' code. A conflict
 stays marked in the file, uncommitted: the team decides, and both the hook and CI reject
@@ -205,8 +210,9 @@ author, when it is opened:
 
 Issues → Labels:
 
-- [ ] Labels `cross-module`, `over-budget`, `out-of-cycle`, `request`, `bug`, `architecture`, `debt` and `acceptance` — the first three make the exceptions
-  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); the other five are
+- [ ] Labels `cross-module`, `over-budget`, `out-of-cycle`, `verified`, `request`, `bug`, `architecture`, `debt` and `acceptance` — the first three make the exceptions
+  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); `verified` is the verifier's gesture after signing
+  the sheet in a comment (`.nstack/playbooks/verification.md`); the other five are
   the ones the issue templates put on an issue, which GitHub drops without a word when the
   label does not exist
 
@@ -239,7 +245,9 @@ writes it for an agent made before.
 **Your agent tool's configuration is still yours.** The tool you start — Claude Code, another —
 reads its own configuration from your home (`~/.claude` for Claude Code): your sandbox, your
 hooks, your permissions apply to the agent too. For Claude Code, `nstack agent run <name> -- claude`
-adds `--settings` with a file of the agent's own: when your sandbox is on, it lets the agent reach
+adds `--settings` with a file of the agent's own, `<agents home>/<name>/claude-settings.json`. At each run nstack
+lays again the keys it owns there — `sandbox.network`, `sandbox.filesystem.allowWrite` and its `env` keys — and
+keeps every other: set the agent's `model` or `effortLevel` in that file. When your sandbox is on, it lets the agent reach
 the forge — on github.com, the host of a run's logs too — and write its `gh` folder, and sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for git behind the
 sandbox's proxy — nothing more; it never turns the sandbox off, and settings your organisation
 manages still win over it. So that the agent builds and tests there, it also opens a cache of the
@@ -251,10 +259,19 @@ that `git switch -c <branch> origin/main` and a plain `git push` never write `.g
 the sandbox protects. The sandbox also protects `.claude/skills/` — an agent never rewrites its own
 instructions —, so git could not write the committed skills there: the clone leaves that folder out
 of its working tree (a sparse checkout: still in every commit), and the agent gets the default
-branch's skills from a folder of its own (`--add-dir`), refreshed at each run. A sandbox outside
+branch's skills from a folder of its own, refreshed at each run, laid as a plugin of the session
+(`--plugin-dir`): a folder added with `--add-dir` would ask Claude Code's trust question at every
+start, which an unattended agent cannot answer. In the agent's session the skills are therefore
+named `project:<skill>`, from their folder (`/project:tests`); Claude Code still picks one by its
+description. A sandbox outside
 that clone puts mount points over the paths it protects, `.claude/skills/` among them: the tree is
 then not the commit, and `nstack attest` refuses it and names them — a record is made outside the
-sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider. Unix sockets — audio, display, the session bus — stay closed unless the
+sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider.
+`nstack update`, `nstack update --forge` and `nstack config` rewrite the framework's files, which
+an agent tool's sandbox protects — whatever the tool: a read-only mount, Landlock, Seatbelt. Each
+first tries what this session can write, refuses before it changes anything, names the paths, and
+is run outside the sandbox the same way; a file its own mode closes is
+opened with `chmod u+w`, one another program holds is freed by closing that program. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
 Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's

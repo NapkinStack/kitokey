@@ -25,8 +25,13 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "services_offered",
+        2,
+        "an addition to the engine cards of « Refaire ▾ »'s dialog and of Settings (D96, D121, D122): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+    ),
+    (
+        "models_offered",
         1,
-        "an addition to the redo list (D96): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+        "Settings' engine cards (D122): not read, no cards are drawn and each job's setup is there under « Avancé », every choice as before; the next drawing reads again",
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
     (
@@ -113,7 +118,7 @@ const SILENT: &[(&str, usize, &str)] = &[
         2,
         "an offer: returns `Ok` on what it reads, and is simply absent otherwise",
     ),
-    ("URL", 8, "no command: an address that does not parse is kept as it was typed"),
+    ("URL", 9, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
 

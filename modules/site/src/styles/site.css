@@ -28,6 +28,7 @@
   --record: #C2352D; --private: #6E56CF; --private-bg: #F3F0FF;
   --track-me: var(--accent); --track-others: #0F766E; --focus: #2253CF;
   --mark: #FDE68A;
+  --glow-a: rgb(34 83 207/.22); --glow-b: rgb(110 86 207/.20); --bezel: color-mix(in srgb, var(--bg-surface) 55%, transparent);
   --e1: 0 1px 2px rgb(17 19 24/.05), 0 4px 12px -8px rgb(30 50 100/.12);
   --e2: 0 1px 2px rgb(20 30 55/.06), 0 10px 24px -12px rgb(30 50 100/.18);
   --e3: 0 1px 2px rgb(0 0 0/.08), 0 24px 56px -20px rgb(30 50 100/.30);
@@ -39,7 +40,7 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; overflow-x: clip; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg-canvas); color: var(--text-primary); overflow-x: clip;
   font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Cantarell, "Noto Sans", sans-serif;
@@ -66,7 +67,9 @@ p { text-wrap: pretty; }
 /* The legal notice: each field and its value on a line, the field in the secondary text. */
 .legal { display: grid; grid-template-columns: minmax(10rem, max-content) 1fr; gap: .5rem 1.5rem; margin: 0; }
 .legal dt { color: var(--text-secondary); }
-.legal dd { margin: 0; }
+.legal dd { margin: 0; overflow-wrap: anywhere; }
+/* At a phone's width, each value under its name: none cut at the screen's edge (the audit, 2026-11-28). */
+@media (max-width: 480px) { .legal { grid-template-columns: 1fr; gap: .15rem; } .legal dd + dt { margin-top: .6rem; } }
 .prose .changed { color: var(--text-secondary); margin: 1rem 0 2rem; }
 .prose table { border-collapse: collapse; width: 100%; background: var(--bg-surface); border-radius: 12px; overflow: hidden; outline: 1px solid var(--border-subtle); }
 .prose th, .prose td { border-bottom: 1px solid var(--border-subtle); padding: .7rem .8rem; text-align: left; vertical-align: top; }
@@ -79,24 +82,46 @@ p { text-wrap: pretty; }
 .ico { width: 1.5rem; height: 1.5rem; flex: none; }
 
 /* Install: the commands on a dark block, one tab per system. */
-/* On the grid of every other section (v7): its heading at the wrap's left, its commands no wider than 860 px. */
-.get .code { max-width: 860px; }
-/* In the dark theme, the commands' block is edged in the control's ink, so it stands out of the canvas (nora, #1318). */
-html[data-site="dark"] .code { outline: 1px solid var(--border-control); }
-.code { position: relative; background: #0F1218; color: #E6EAF2; border-radius: 20px; padding: 1.4rem; margin-top: 2rem; }
-.code pre { margin: 0; overflow-x: auto; font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
-.code pre .p { color: #8AB0FF; user-select: none; }
-.code-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .6rem; font-size: .9rem; }
-.os-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
-.os-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: .3rem .85rem .3rem .45rem; border-radius: 999px; border: 1px solid #333B4D; background: transparent; color: #DDE2EC; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
-.os-tab[aria-pressed="true"] { background: #262C3A; border-color: #4A5468; color: #FFFFFF; }
-.copy { background: #262C3A; color: #F2F4F8; border: 0; border-radius: 999px; min-height: 44px; padding: .3rem .95rem; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
-.copy:hover { background: #333B4D; }
-.code :focus-visible { outline-color: #8AB0FF; }
-.os-note { color: #B7BFCE; font-size: .9rem; margin: .9rem 0 0; }
-.os-note a { color: #8AB0FF; }
-.os-note code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; color: #E6EAF2; }
+/* B6 (the decider, 2026-11-28): the install a card of the site, no longer a narrow black slab. Light on the page's
+   ground, the content's whole width, a fine edge; its systems' tabs and « Copy » in its header; the commands in monospace
+   on a tinted ground under it; Fedora's note under the card (Docker's, Stripe's and Tailscale's docs). In the dark
+   theme its edge in the control's ink, 3:1 against the canvas (nora, #1318). */
+.code { position: relative; margin-top: 2rem; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; }
+html[data-site="dark"] .code { border-color: var(--border-control); }
+.code-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px; border-bottom: 1px solid var(--border-subtle); }
+.code pre { margin: 0; padding: 1.2rem 1.4rem; overflow-x: auto; background: var(--bg-sunken); font: .95rem/1.8 ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace; }
+.code pre .p { color: var(--accent); user-select: none; }
+/* The systems' tabs (WAI-ARIA APG): the chosen one in the text's colour over the accent's line, the others in the
+   secondary text's, the line on the header's edge. */
+.get .os-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.os-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; margin-bottom: -1px; padding: .3rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; }
+.os-tab:hover { color: var(--text-primary); }
+.os-tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
+/* « Copy » (B7.3, the audit, point 8): a ghost button of 32 px, its pictogram and its word, at the header's right, 8 px
+   from its edge; its state for 2 s: « Copied » with a check in the success's ink, refused « Select and copy » with an alert. */
+.copy { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.copy .ico { width: 16px; height: 16px; flex: none; }
+.copy:hover { background: var(--bg-hover); }
+.copy[data-state="copied"] .ico { color: var(--success); }
+.code :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Fedora's note in its panel's foot, one line, as GitHub's and Stripe's code blocks end (B7.3, the decider: Fedora's alone). */
+.os-foot { margin: 0; padding: 10px 16px; background: var(--bg-sunken); border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: 13px; }
+.os-foot a { color: var(--accent); }
 @media (max-width: 420px) { .code pre { font-size: .8rem; } }
+/* On a phone (B7.3): the tabs and « Copy » on one line, the tabs scrolled sideways when they do not fit, « Copy » its
+   pictogram alone in 40 × 40 (WCAG 2.5.8), its word shown under it for its 2 s; the tabs' text 14 px at least (d30dbd1). */
+@media (max-width: 640px) {
+  .code-h { padding: 0 4px 0 0; gap: 4px; }
+  .get .os-tabs { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 0; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+  .code-h .copy { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .code-h .copy .copy-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .code-h .copy[data-state] .copy-l { width: auto; height: auto; overflow: visible; clip-path: none; top: calc(100% + 4px); right: 0; padding: 4px 8px; border-radius: var(--r-sm); background: var(--text-primary); color: var(--bg-surface); font-size: 12px; z-index: 2; }
+  .os-tab { padding: .3rem .55rem; gap: .4rem; font-size: .9rem; flex: none; margin-bottom: 0; }
+}
+/* At 360 px the French third tab wrapped (the coordinator's run at d30dbd1), and again in a wider system font, as
+   GitHub's runner and many screens set system-ui (CI run 46250475858): tighter still, its text 13 px, about 20 px spare
+   in DejaVu Sans at 360 px. */
+@media (max-width: 400px) { .os-tab { padding: .3rem .25rem; gap: .25rem; font-size: .8125rem; } }
 
 @keyframes glide { from { transform: translateY(22px); } }
 
@@ -116,6 +141,7 @@ html[data-site="dark"] {
   --success: #63D49C; --warning: #F5B54A; --warning-bg: #2A2214;
   --record: #FF7A72; --private: #B9A6FF; --private-bg: #221D38;
   --track-others: #F2C14E; --focus: #8AB0FF; --mark: #FBBF24;
+  --glow-a: rgb(138 176 255/.26); --glow-b: rgb(185 166 255/.16); --bezel: rgb(255 255 255/.04);
   --e1: 0 1px 2px rgb(0 0 0/.12), 0 4px 12px -8px rgb(0 0 0/.3), inset 0 0 0 1px rgb(255 255 255/.06);
   --e2: 0 1px 2px rgb(0 0 0/.15), 0 10px 24px -12px rgb(0 0 0/.45), inset 0 0 0 1px rgb(255 255 255/.06);
   --e3: 0 1px 2px rgb(0 0 0/.2), 0 24px 56px -20px rgb(0 0 0/.75), inset 0 0 0 1px rgb(255 255 255/.06);
@@ -126,8 +152,22 @@ html[data-site="dark"] {
 }
 
 /* /404.html: two short blocks on the site's ground, French then English, each its way home. */
-.lost-page { display: grid; gap: 2.5rem; padding-top: clamp(4rem, 3rem + 6vw, 8rem); padding-bottom: clamp(4rem, 3rem + 6vw, 8rem); }
+.lost-page { display: grid; place-items: center; text-align: center; gap: 2.5rem; padding-top: clamp(4rem, 3rem + 6vw, 8rem); padding-bottom: clamp(4rem, 3rem + 6vw, 8rem); }
 .lost h1, .lost .lost-h { font-family: var(--display); font-size: clamp(2rem, 1.4rem + 2.6vw, 3.2rem); font-weight: 800; letter-spacing: -.03em; margin: 0 0 .5rem; color: var(--text-primary); }
 .lost p { margin: 0 0 1rem; font-size: 1.15rem; color: var(--text-secondary); }
 .lost .home { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; }
 .lost .home:hover { background: var(--accent-hover); }
+.lost .home + .home { margin-left: var(--sp-3); }
+.lost .lost-code { margin: 0; font-family: var(--display); font-size: clamp(5rem, 3rem + 10vw, 9rem); font-weight: 800; line-height: 1; letter-spacing: -.04em; color: var(--accent); }
+
+/* A section reached by the nav lands its heading just under the sticky header (scroll-padding-top, 64 px) and a small step
+   (the decider, 2026-11-28): its own top padding (104 px, 72 px under 640 px) taken back, but --sp-3. */
+main section[id] { scroll-margin-top: calc(var(--sp-3) - 104px); }
+@media (max-width: 640px) { main section[id] { scroll-margin-top: calc(var(--sp-3) - 72px); } }
+/* The install tabs' marks at one optical height, each its own colours (the decider, 2026-11-28). */
+.os-tab img { height: 18px; width: auto; flex: none; }
+/* Debian's red on any ground: on a round white plate of its own, like Ubuntu's disc (9c at 443a83c: the square one
+   jarred in the dark at 390 px); the swirl contained in an 18 px square, the plate 24 px. */
+.os-tab .mark-debian { background: #FFFFFF; border-radius: 50%; width: 18px; height: 18px; padding: 3px; object-fit: contain; }
+/* Ubuntu's white Circle of Friends on the light ground: on its own orange (#E95420, Ubuntu's), its file unchanged (BRANDS.md). */
+.os-tab .mark-ubuntu { background: #E95420; border-radius: 3px; box-shadow: 0 0 0 3px #E95420; }
