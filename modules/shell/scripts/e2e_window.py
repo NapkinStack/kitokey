@@ -13176,6 +13176,17 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
     stops = lambda b: [line[4:] for line in b.execute_script(lines)]
     focused = "const a = document.activeElement; return a?.matches('#meeting .lines li *') ? [a.className, a.closest('li').dataset.start] : (a?.id || a?.tagName)"
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        def opened() -> bool:
+            # Under 840 px the list comes first: the meeting opened from it again, its transcript's tab chosen.
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting") or b.find_element(By.ID, "meeting").get_attribute("hidden") is not None, 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            drawn = wait_for(browser, lambda b: b.execute_script("const m = document.getElementById('meeting'); return !m.hidden && m.dataset.name")
+                             == meeting.name and len(b.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .edit")) == 4, 10)
+            show_tab(browser, "transcript")
+            time.sleep(0.3)
+            return drawn
+
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
         ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and len(b.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .edit")) == 4, 15)
@@ -13188,6 +13199,16 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
                       for i, time_ in enumerate(("00:00", "00:01", "00:03", "00:05"))], got)
         violations = axe_violations(browser)
         check("axe: a meeting that plays, its lines and their pencils, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        # Before and after (#1409): the line in Tab's order focused as the keyboard reaches it, at 1100 and 420 px.
+        for width in (1100, 420):
+            browser.set_window_size(width, 800)
+            opened()
+            browser.execute_script("const s = document.querySelector('#meeting .lines .at[tabindex=\"0\"], #meeting .lines li[tabindex=\"0\"]');"
+                                   " s?.scrollIntoView({block: 'center'}); s?.focus()")
+            for theme in ("light", "dark"):
+                shot_themed(browser, f"dk-line-focused-{width}-{theme}", theme)
+        browser.set_window_size(1100, 800)
+        opened()
         # By the keyboard alone: the first line's time, ↓, Enter.
         browser.execute_script("document.querySelector('#meeting .transcript .lines .at')?.focus()")
         browser.switch_to.active_element.send_keys(Keys.ARROW_DOWN)
