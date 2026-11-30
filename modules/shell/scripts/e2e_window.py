@@ -384,9 +384,32 @@ def shot(browser, name: str) -> None:
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
 
+def show_tab(browser, key: str) -> None:
+    """The meeting's tab — "minutes" or "transcript" — chosen when the page draws them as tabs (D121 4b, under
+    1400 px) and it is not chosen yet; nothing done otherwise: idempotent, side by side or already shown."""
+    tab = f"meeting-tabs-tab-{key}"
+    found = browser.find_elements(By.ID, tab)
+    if found and found[0].is_displayed() and found[0].get_attribute("aria-selected") != "true":
+        found[0].click()
+        wait_for(browser, lambda b: b.find_element(By.ID, tab).get_attribute("aria-selected") == "true", 5)
+
+
+# The key of the meeting's tab that holds an element, when that tab is not the one shown (D121 4b); else null.
+TAB_OF = ("const e = document.getElementById(arguments[0]); const p = e?.closest('#meeting [role=tabpanel][hidden]');"
+          " return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.dataset.key ?? null : null")
+
+
+def tab_for(browser, element_id: str) -> None:
+    """The meeting's tab holding a control chosen first, as a person would before reaching it (D121 4b)."""
+    key = browser.execute_script(TAB_OF, element_id)
+    if key:
+        show_tab(browser, key)
+
+
 def choose(browser, element_id: str, value: str) -> None:
     """A choice in a list of the page as it is: drawn again under the driver — a choice just
     saved draws it anew —, the list is found afresh."""
+    tab_for(browser, element_id)
     for _ in range(5):
         try:
             Select(browser.find_element(By.ID, element_id)).select_by_value(value)
@@ -401,6 +424,7 @@ def typed(browser, element_id: str, text: str) -> bool:
     draws its fields anew, and one not yet there cannot take the focus (#901). A field that never
     comes is a FAIL naming it and what was there — absent, hidden or disabled —, nothing typed, never
     an exception that stops the shard (#907): False, for its caller to stop where nothing could hold."""
+    tab_for(browser, element_id)
     ready = lambda b: any(f.is_displayed() and f.is_enabled() for f in b.find_elements(By.ID, element_id))
     if not wait_for(browser, ready, 10):
         seen = browser.execute_script(
@@ -415,6 +439,7 @@ def typed(browser, element_id: str, text: str) -> bool:
 def chosen(browser, element_id: str, value: str) -> None:
     """A list's value chosen on the list as drawn now: a choice saved draws Settings anew, and the list
     found a moment before is gone (#922). Not chosen within 10 s, a FAIL names it."""
+    tab_for(browser, element_id)
     def choose(b) -> bool:
         try:
             Select(b.find_element(By.ID, element_id)).select_by_value(value)
@@ -428,6 +453,7 @@ def chosen(browser, element_id: str, value: str) -> None:
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510)."""
+    tab_for(browser, element_id)
     for _ in range(10):
         try:
             browser.find_element(By.ID, element_id).click()
@@ -3989,6 +4015,14 @@ def cancelled_at_once(now: dt.datetime) -> None:
             offered = running and wait_for(browser, lambda b: b.execute_script("const c = document.getElementById('making-cancel'); return !!c && c.getClientRects().length > 0"), 10)
             check("a first transcript: « Annuler » on its page while it is made", offered)
             if offered:
+                # Under 1400 px, the summary's tab chosen by the person before « Annuler » from the page's bar: the
+                # « make it » drawn after it sits on the tab not shown, which the focus chooses to reach (D121 4b, lina's n12).
+                size = browser.get_window_size()
+                browser.set_window_size(1100, 800)
+                show_tab(browser, "minutes")
+                tabbed = browser.execute_script(
+                    "return document.getElementById('meeting-tabs-tab-minutes')?.getAttribute('aria-selected') === 'true'"
+                    " && !document.getElementById('making-cancel').closest('#meeting [role=tabpanel]')")
                 press(browser, "making-cancel")
                 ended = wait_for(browser, lambda b: b.execute_script(idle), 2)
                 check("a first transcript cancelled: ended within two seconds, nothing of it left in the meeting's folder",
@@ -3996,8 +4030,9 @@ def cancelled_at_once(now: dt.datetime) -> None:
                 # The focus given to what the page offers in its place, never left on the button gone (D92, #938).
                 focus = "return document.activeElement ? document.activeElement.id || document.activeElement.tagName : ''"
                 given = wait_for(browser, lambda b: b.execute_script(focus) == "make-transcript", 2)
-                check("a first transcript cancelled: the focus on « make it » that its card offers, never on the page's body",
-                      given, browser.execute_script(focus))
+                chosen_tab = "return document.querySelector('#meeting [role=tab][aria-selected=true]')?.dataset.key ?? null"
+                check("a first transcript cancelled, the summary's tab chosen under 1400 px: the focus on « make it » that its card offers, its tab chosen, never on the page's body",
+                      tabbed and given and browser.execute_script(chosen_tab) == "transcript", [tabbed, browser.execute_script(focus), browser.execute_script(chosen_tab)])
                 # Given once: moved by the user afterwards, a later drawing — the window coming forward —
                 # leaves it where they put it (#938, ines' mutant G).
                 browser.execute_script("document.getElementById('rename').focus()")
@@ -4005,6 +4040,7 @@ def cancelled_at_once(now: dt.datetime) -> None:
                                                  " return new Promise((done) => setTimeout(() => done(document.querySelector('#meeting .columns') !== before), 1500))")
                 check("a first transcript cancelled, the focus then moved by the user: the page drawn again leaves it there",
                       given and redrawn and browser.execute_script(focus) == "rename", [given, redrawn, browser.execute_script(focus)])
+                browser.set_window_size(size["width"], size["height"])
         finally:
             (WORK / "hold-hearing").unlink(missing_ok=True)
         browser.execute_script("return window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})", fresh.name, str(b))
@@ -5951,6 +5987,7 @@ def speakers_named(now: dt.datetime) -> None:
         time.sleep(1.5)
         typed = browser.execute_script("return document.getElementById('speaker-me')?.value ?? null")
         check("back to the window while naming: the panel stays, what was typed kept", typed == "Sarah", typed)
+        show_tab(browser, "transcript")
         browser.find_element(By.ID, "speaker-me").click()
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         closed = wait_for(browser, lambda b: not b.find_elements(By.ID, "speakers-panel"), 5)
@@ -9855,7 +9892,7 @@ def minutes_checked(now: dt.datetime) -> None:
     (dear / "minutes.md").write_text(front.format(version="v3", more="cost: 1e30\ncurrency: EUR\n") + body)
     # A time before the first line, that line already in view; nothing heard, and a time past the hour.
     (early / "transcript.jsonl").write_text(head + "".join(line for line in said.splitlines(True)[5:]) + '{"type":"complete","duration":120.0}\n')
-    (early / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Un début [00:05]\n")
+    (early / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Un début [00:05]\n- Un milieu [01:10]\n")
     (hollow / "transcript.jsonl").write_text(head + '{"type":"complete","duration":0.0}\n')
     (hollow / "minutes.md").write_text(front.format(version="v3", more="") + "## 1.\n\nRien.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Le long [65:00]\n")
     open_ = lambda b, folder: (b.execute_script(f"location.hash = '#/meeting/{folder.name}'"), wait_for(
@@ -9915,6 +9952,9 @@ def minutes_checked(now: dt.datetime) -> None:
                 "const l = document.querySelector('#meeting .minutes button.line-time'), s = getComputedStyle(l),"
                 " b = getComputedStyle(document.querySelector('#meeting .minutes .body li')); return [parseFloat(s.fontSize) < parseFloat(b.fontSize), s.textDecorationLine, s.backgroundColor]")
             check(f"{short}: small, quiet, and a link by more than its colour", quiet[0] and quiet[1] == "underline" and quiet[2] == "rgba(0, 0, 0, 0)", quiet)
+            # D75's link side by side, as it was; under 1400 px it opens the transcript's tab (DE, D121 4b).
+            browser.set_window_size(1920, 800)
+            wait_for(browser, lambda b: b.execute_script("return !document.querySelector('#meeting [role=tabpanel]')"), 5)
             check(f"{short}: the passages are below the fold before a click", not browser.execute_script(in_view, 50))
             browser.execute_script(links)[0].click()
             shown = wait_for(browser, lambda b: b.execute_script(in_view, 50), 3)
@@ -9947,6 +9987,7 @@ def minutes_checked(now: dt.datetime) -> None:
             stop = browser.execute_script("return document.querySelector('#meeting .lines li[tabindex=\"0\"]').textContent")
             check(f"{short}: Tab goes on from its passage, the line starting at 110.6 s for a time of 110", "numéro 55," in stop, stop)
             # A search that hides the passage gives way to it.
+            show_tab(browser, "transcript")
             search = browser.find_element(By.ID, "search")
             browser.execute_script("arguments[0].scrollIntoView({block: 'nearest'})", search)
             search.send_keys("numéro 3,")
@@ -9990,15 +10031,18 @@ def minutes_checked(now: dt.datetime) -> None:
                 check(f"{short}: its audio {why}: a time brings its passage into view, and says that alone",
                       got == [[at, passage.format(at)] for at in ("01:40", "01:50", "01:10")], got)
                 browser.execute_script(away)
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[0].click()
                 shown = wait_for(browser, lambda b: b.execute_script(in_view, 50), 3)
                 check(f"{short}: its audio {why}: the passage shown and marked, nothing plays, the page's own sentence kept",
                       shown and "numéro 50," in browser.execute_script(marked) and browser.execute_script(audio) is None
                       and browser.find_element(By.ID, "no-player").is_displayed(), browser.execute_script(marked))
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[2].click()
                 wait_for(browser, lambda b: b.execute_script(in_view, 35), 3)
                 check(f"{short}: one passage marked at a time", browser.execute_script(
                     "return document.querySelectorAll('#meeting .lines li.now').length") == 1 and "numéro 35," in browser.execute_script(marked), browser.execute_script(marked))
+                show_tab(browser, "minutes")  # each time from the summary: under 1400 px a time opens the transcript's tab (D121 4b)
                 browser.execute_script(links)[1].click()
                 check(f"{short}: its audio {why}: a time of 110 marks the line starting at 110.6 s, not the one before",
                       wait_for(browser, lambda b: "numéro 55," in b.execute_script(marked), 3), browser.execute_script(marked))
@@ -10016,20 +10060,44 @@ def minutes_checked(now: dt.datetime) -> None:
             times = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes .body time')].map(t => t.textContent)")
             check(f"{short}: a transcript with no line: no link, and past the hour the time reads as the transcript writes it",
                   browser.execute_script(labels) == [] and times == ["01:05:00"], times)
-            # Before the first line, that line in view: it is the passage, and the page does not move.
-            open_(browser, early)
-            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
-            # In view low in the pane, far from its centre: the link is out of view, so clicked by the page.
-            browser.execute_script(
-                "document.querySelector('#meeting .lines li').scrollIntoView({block: 'end'});"
-                "const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting'))); pane.scrollTop += 40")
-            at = browser.execute_script(scrolled)
-            check(f"{short}: the first line in view before a click", browser.execute_script(in_view, 5) and at > 0, at)
-            browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
-            first = wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3)
-            time.sleep(0.5)
-            check(f"{short}: a time before the first line opens that line; in view already, the page stays where it is",
-                  first and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
+            # Side by side (under 1400 px a time opens the transcript's tab: DE, D121 4b), the size before it given back.
+            before_size = browser.get_window_size()
+            browser.set_window_size(1920, 800)
+            try:
+                open_(browser, early)
+                wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines li"), 10)
+                # A time before the first line: that line is its passage.
+                browser.execute_script("arguments[0].click()", browser.execute_script(links)[0])
+                check(f"{short}: a time before the first line opens that line", wait_for(browser, lambda b: "numéro 5," in b.execute_script(marked), 3),
+                      browser.execute_script(marked))
+                # In view already, the page stays: the line of the time clicked, in the middle of the transcript, brought into
+                # view off the centre of a pane that has scrolled to it (a scroll to the centre or the start would move it);
+                # then its time clicked, nothing moves.
+                browser.execute_script(away)
+                centred = browser.execute_script(
+                    "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
+                    " if (!l) return 'no line'; l.scrollIntoView({block: 'end'});"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (pane) pane.scrollTop += 40; return !!pane")
+                check(f"{short}: precondition: the pane has scrolled (scrollTop > 0) to the line of 01:10", centred is True,
+                      "the example's transcript is too short for this case" if centred is False else centred)
+                check(f"{short}: precondition: that line in view before the click", browser.execute_script(in_view, 35))
+                off = browser.execute_script(
+                    "const l = [...document.querySelectorAll('#meeting .lines li')].find(l => l.textContent.includes('numéro 35,'));"
+                    " const pane = [...document.querySelectorAll('*')].find(e => e.scrollTop > 0 && e.contains(document.getElementById('meeting')));"
+                    " if (!l || !pane) return null; const r = l.getBoundingClientRect(), p = pane.getBoundingClientRect();"
+                    " const top = Math.max(p.top, 0), bottom = Math.min(p.bottom, innerHeight);"
+                    " return Math.round(Math.abs((r.top + r.bottom) / 2 - (top + bottom) / 2))")
+                check(f"{short}: precondition: that line in view and more than 60 px from the pane's centre", off is not None and off > 60, off)
+                if centred is True:
+                    at = browser.execute_script(scrolled)
+                    browser.execute_script("arguments[0].click()", browser.execute_script(links)[1])
+                    reached = wait_for(browser, lambda b: "numéro 35," in b.execute_script(marked), 3)
+                    time.sleep(0.5)
+                    check(f"{short}: its time clicked, its line in view already: the line marked, the page stays where it is",
+                          reached and browser.execute_script(scrolled) == at, (browser.execute_script(marked), at, browser.execute_script(scrolled)))
+            finally:
+                browser.set_window_size(before_size["width"], before_size["height"])
             # Older minutes: exactly as today.
             open_(browser, older)
             wait_for(browser, lambda b: b.find_elements(By.ID, "play") or b.find_elements(By.ID, "no-player"), 10)
@@ -10109,11 +10177,16 @@ def minutes_checked(now: dt.datetime) -> None:
             plays = wait_for(browser, lambda b: (a := b.execute_script(audio)) and not a[1] and 100.0 <= a[0] < 102.0, 8)
             browser.execute_script(stand_in)
             press(browser, "copy-minutes")
+            # Probe (#1389 AU, red 2 in 6): where the page stands just after the press — the tab chosen, the
+            # button pressed still the one drawn, the stand-in still in place —, to name a race, never to wait it out.
+            probe = browser.execute_script(
+                "const b = document.getElementById('copy-minutes'); return {tab: document.querySelector('#meeting [role=tab][aria-selected=true]')?.dataset.key ?? null,"
+                " shown: !!b && b.getClientRects().length > 0, copied: window.__copied?.length ?? 'gone', stood: navigator.clipboard?.writeText?.toString().includes('__copied') ?? false}")
             copied = wait_for(browser, lambda b: b.execute_script("return window.__copied.length") == 1, 3)
             time.sleep(2)
             check("a meeting said confidential: its time plays, its minutes copy, and nothing is sent: no service asked, neither step started, its files as they were",
                   plays and copied and counted == {"hear": 0, "write": 0} and not hearing.exists() and not writing.exists()
-                  and all((secret / name).read_bytes() == kept for name, kept in before.items()), (plays, copied, counted, hearing.exists(), writing.exists()))
+                  and all((secret / name).read_bytes() == kept for name, kept in before.items()), (plays, copied, probe, counted, hearing.exists(), writing.exists()))
     finally:
         server.shutdown()
         here.shutdown()
@@ -10185,6 +10258,7 @@ def word_after_a_gap(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, ".lines li") and b.find_elements(By.ID, "play"), 10)
         browser.find_element(By.ID, "play").click()
         wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && !a.paused"), 10)
+        show_tab(browser, "transcript")
         browser.find_elements(By.CSS_SELECTOR, ".lines li")[1].click()
         at = lambda b: b.execute_script("return document.querySelector('audio.track').currentTime")
         jumped = wait_for(browser, lambda b: 8.0 <= at(b) < 8.6 and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "8", 5)
@@ -11358,14 +11432,18 @@ def actions_rows(now: dt.datetime) -> None:
         time.sleep(0.3)
         # Who made each version, said once (#1231): « sur cet ordinateur » never both in the list and after it, and
         # each list as wide as the name it shows — never as wide as its longest option.
-        makers = browser.execute_script(
-            "const shown = (n) => n.nodeName === 'SELECT' ? (n.options[n.selectedIndex]?.textContent ?? '') : n.nodeType === 3 ? n.textContent"
-            " : [...n.childNodes].map(shown).join('');"
-            "const c = document.createElement('canvas').getContext('2d');"
-            "return [...document.querySelectorAll('#meeting .maker')].filter(p => p.querySelector('select.page-model')).map(p => {"
-            " const s = p.querySelector('select.page-model'), st = getComputedStyle(s);"
-            " c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;"
-            " return [shown(p), Math.round(s.getBoundingClientRect().width - c.measureText(s.options[s.selectedIndex]?.textContent ?? '').width)]; })")
+        # Each list in its own tab under 1400 px (D121 4b): read with its tab chosen.
+        makers = []
+        for tab in ("transcript", "minutes"):  # the summary last, as the shot below shows it
+            show_tab(browser, tab)
+            makers += browser.execute_script(
+              "const shown = (n) => n.nodeName === 'SELECT' ? (n.options[n.selectedIndex]?.textContent ?? '') : n.nodeType === 3 ? n.textContent"
+              " : [...n.childNodes].map(shown).join('');"
+              "const c = document.createElement('canvas').getContext('2d');"
+              "return [...document.querySelectorAll('#meeting .maker')].filter(p => p.querySelector('select.page-model') && p.getClientRects().length > 0).map(p => {"
+              " const s = p.querySelector('select.page-model'), st = getComputedStyle(s);"
+              " c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;"
+              " return [shown(p), Math.round(s.getBoundingClientRect().width - c.measureText(s.options[s.selectedIndex]?.textContent ?? '').width)]; })")
         check("each version's maker said once — « sur cet ordinateur » not repeated after its list — and its list as wide as the name shown (#1231)",
               len(makers) == 2 and all(said.count("sur cet ordinateur") <= 1 and 0 <= room <= 16 for said, room in makers), makers)
         shot(browser, "d46-actions-rows")
@@ -12329,6 +12407,8 @@ def models_on_the_page(now: dt.datetime) -> None:
     window.env.update(XDG_DATA_HOME=str(data))
     try:
         with window as browser:
+            # Side by side (under 1400 px the two lines are in two tabs, D121 4b): both lists read at once.
+            browser.set_window_size(1920, 900)
             # Ollama slow: the line is drawn at once, its model named, the list's other models after.
             late.set()
             browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
@@ -12414,15 +12494,18 @@ def models_on_the_page(now: dt.datetime) -> None:
             pick(browser, "transcription", "Whisper page settings")
             gone = wait_for(browser, lambda b: b.execute_script(lists)["transcription"]["go"] is None and b.execute_script(lists)["transcription"]["was"] is None, 3)
             check("the transcript's own model chosen back: its button and the sentence above it gone", gone, browser.execute_script(lists))
-            # At the window's narrowest: each list inside its card, the page never wider than the window.
+            # At the window's narrowest: each list inside its card, its tab chosen, the page never wider than the window.
             browser.set_window_size(420, 800)
             time.sleep(1.5)
-            fits = browser.execute_script(
-                "return ['minutes', 'transcription'].map((step) => { const s = document.getElementById(`page-${step}-model`);"
-                " if (!s) return null; const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect();"
-                " return r.left >= c.left && r.right <= c.right; }).concat(document.documentElement.scrollWidth <= innerWidth)")
+            fits = []
+            for step, tab in (("minutes", "minutes"), ("transcription", "transcript")):
+                show_tab(browser, tab)
+                fits.append(browser.execute_script(
+                    "const s = document.getElementById(`page-${arguments[0]}-model`); if (!s || s.getClientRects().length === 0) return null;"
+                    " const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right", step))
+            fits.append(browser.execute_script("return document.documentElement.scrollWidth <= innerWidth"))
             check("at 420 px: each list inside its card, nothing wider than the window", fits == [True, True, True], fits)
-            browser.set_window_size(1100, 800)
+            browser.set_window_size(1920, 900)
             time.sleep(1.5)
             pick(browser, "minutes", "Mistral 7b")
             if not wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] == "Refaire le compte rendu avec Mistral 7b", 3):
@@ -12802,12 +12885,11 @@ def two_panes(now: dt.datetime) -> None:
         check("freeing space opens in the pane, the sidebar kept", freeing and browser.find_element(By.ID, "sidebar").is_displayed())
         browser.execute_script(f"location.hash = '#/meeting/{names[-1]}'")
         wait_for(browser, lambda b: shown(b) == names[-1] and b.find_elements(By.CSS_SELECTOR, ".transcript .lines li"), 10)
-        minutes, transcript, drawn = box(browser, ".minutes"), box(browser, ".transcript"), box(browser, "#meeting .drawn")
-        check("under 1000 px of pane: the minutes, then the transcript below", minutes and transcript and transcript[1] >= minutes[3], (minutes, transcript))
+        # Under 1400 px, the minutes and the transcript are two tabs: DE's (D121 4b).
         browser.set_window_size(1920, 1080)
         wide = wait_for(browser, lambda b: (box(b, ".transcript") or [0, -1])[1] == (box(b, ".minutes") or [0, -2])[1], 5)
         minutes, transcript, drawn, pane = box(browser, ".minutes"), box(browser, ".transcript"), box(browser, "#meeting .drawn"), box(browser, "#pane")
-        check("1000 px and more of pane: the minutes and the transcript side by side, together as wide as the audio",
+        check("1400 px and more: the minutes and the transcript side by side, together as wide as the audio",
               wide and abs(minutes[0] - drawn[0]) <= 1 and abs(transcript[2] - drawn[2]) <= 1, (minutes, transcript, drawn))
         width = browser.execute_script("return window.innerWidth")
         check("the pane as wide as the window leaves it, no width of its own", abs(pane[2] - width) <= 1 and abs(pane[0] - 280) <= 1, (pane, width))
@@ -12968,6 +13050,130 @@ def two_panes(now: dt.datetime) -> None:
             "return document.documentElement.scrollWidth > window.innerWidth"))
 
 
+def meeting_tabs(now: dt.datetime) -> None:
+    """DE. Under 1400 px, the summary and the transcript two tabs; side by side from 1400 px (D121 4b, criterion 5)."""
+    print("DE. under 1400 px the summary and the transcript are two tabs, « Compte rendu » first; side by side from 1400 px (D121 4b)")
+    meetings = WORK / "tabbed"
+    name = "2026-10-23_10-00"
+    folder = meetings / name
+    session(folder, now - dt.timedelta(days=1), 30, {"local.wav": 1000})
+    (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
+        {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
+        *({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 2.0 * i, "end": 2.0 * i + 1.5,
+           "text": "Une phrase de la transcription."} for i in range(1, 4)),
+        {"type": "complete", "duration": 1800.0, "made": "2026-10-23T10:42:00+02:00", "made_in": 125, "cost": 0.012, "currency": "USD"},
+    ]))
+    minutes = lambda made: ("---\ncontract: minutes/v4\nmade: " + made + "\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\nmade_in: 3.2\n---\n\n"
+                            "## 1.\n\nUn compte rendu court.\n\n## 2.\n\n- Relire la transcription — Marc — aujourd’hui [00:04]\n\n## 3.\n\n- Rien.\n")
+    (folder / "minutes.md").write_text(minutes("2026-10-23T11:00:00+02:00"))
+    # The same meeting with a sound the window plays: its lines take the focus (D26's keys).
+    playable = meetings / "2026-10-22_10-00"
+    session(playable, now - dt.timedelta(days=2), 1, {})
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 10))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (playable / "session.json").write_text(json.dumps(record))
+    for kept in ("transcript.jsonl", "minutes.md"):
+        (playable / kept).write_text((folder / kept).read_text())
+    # A meeting with a transcript and no summary yet: it opens on its transcript.
+    unsummarised = meetings / "2026-10-21_10-00"
+    session(unsummarised, now - dt.timedelta(days=3), 30, {"local.wav": 1000})
+    (unsummarised / "transcript.jsonl").write_text((folder / "transcript.jsonl").read_text())
+    TABS = ("const l = document.querySelector('#meeting [role=tablist]'); if (!l) return null;"
+            " const tabs = [...l.querySelectorAll('[role=tab]')];"
+            " return {shown: l.getClientRects().length > 0, named: l.getAttribute('aria-label'), said: tabs.map((t) => t.textContent.trim()),"
+            " chosen: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.dataset.key),"
+            " stops: tabs.filter((t) => t.tabIndex === 0).map((t) => t.dataset.key),"
+            " panels: tabs.map((t) => { const p = document.getElementById(t.getAttribute('aria-controls'));"
+            " return p && p.getAttribute('role') === 'tabpanel' && p.getAttribute('aria-labelledby') === t.id"
+            " ? (p.querySelector(':scope > .minutes') ? 'minutes' : p.querySelector(':scope > .transcript') ? 'transcript' : 'other') : null; }),"
+            " focused: document.activeElement?.dataset?.key ?? null}")
+    shown = lambda b, selector: b.execute_script("const e = document.querySelector(arguments[0]); return !!e && e.getClientRects().length > 0", selector)
+    box = lambda b, selector: b.execute_script("const r = document.querySelector(arguments[0])?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom] : null", selector)
+    makers = lambda b: lines_seen(b, "#meeting .maker")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: b.execute_script(TABS), 10)
+        tabs = browser.execute_script(TABS)
+        check("1100 px: « Compte rendu » then « Transcription », a tablist named, each tab its panel, the summary's card in the first",
+              bool(tabs) and tabs["shown"] and bool(tabs["named"]) and tabs["said"] == ["Compte rendu", "Transcription"]
+              and tabs["panels"] == ["minutes", "transcript"], tabs)
+        check("the summary chosen, the only stop of Tab, its card shown, the transcript's not (WAI-ARIA APG, Tabs)",
+              bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
+              and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
+        check("each card keeps its line of provenance, in either tab (D93, D97)", len(makers(browser)) == 2, makers(browser))
+        # A time of the summary (D75) opens the transcript's tab, its line marked, the focus in the tab: on the line when
+        # lines take it (a player there), else on its panel — never lost with the link it left hidden.
+        browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
+        opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
+        landed = browser.execute_script(
+            "const a = document.activeElement; return [a?.id ?? null, document.querySelector('#meeting .lines li.now')?.dataset.start ?? null]")
+        check("1100 px: a time of the summary chooses « Transcription », marks the line it names, the focus on its panel (D75, APG)",
+              opened and landed[0] == "meeting-tabs-panel-transcript" and landed[1] is not None and float(landed[1]) == 4.0,
+              (browser.execute_script(TABS), landed))
+        press(browser, "meeting-tabs-tab-minutes")
+        press(browser, "meeting-tabs-tab-transcript")
+        tabs = browser.execute_script(TABS)
+        check("« Transcription » clicked: chosen, its card shown, the summary's not",
+              tabs["chosen"] == ["transcript"] and shown(browser, "#meeting .transcript") and not shown(browser, "#meeting .minutes"), tabs)
+        browser.find_element(By.ID, "meeting-tabs-tab-transcript").send_keys(Keys.ARROW_RIGHT)
+        tabs = browser.execute_script(TABS)
+        check("→ on the last tab: the first chosen and focused (APG, automatic activation)", tabs["chosen"] == ["minutes"] and tabs["focused"] == "minutes", tabs)
+        browser.find_element(By.ID, "meeting-tabs-tab-minutes").send_keys(Keys.ARROW_LEFT)
+        tabs = browser.execute_script(TABS)
+        check("← on the first: the last", tabs["chosen"] == ["transcript"] and tabs["focused"] == "transcript", tabs)
+        # The page drawn again — as when a summary is written —: the tab the user chose stays chosen.
+        browser.execute_script("window.__old = document.getElementById('meeting-tabs-tab-transcript'); refresh()")
+        redrawn = wait_for(browser, lambda b: b.execute_script(
+            "const t = document.getElementById('meeting-tabs-tab-transcript'); return !!t && t !== window.__old"), 10)
+        tabs = browser.execute_script(TABS)
+        check("the page drawn again: « Transcription » still chosen, its card shown", redrawn and tabs and tabs["chosen"] == ["transcript"]
+              and shown(browser, "#meeting .transcript"), (redrawn, tabs))
+        browser.set_window_size(1920, 1080)
+        wide = wait_for(browser, lambda b: shown(b, "#meeting .minutes") and shown(b, "#meeting .transcript"), 5)
+        minutes_box, transcript_box = box(browser, "#meeting .minutes"), box(browser, "#meeting .transcript")
+        tabs = browser.execute_script(TABS)
+        check("1920 px: side by side, the summary on the left, at one height; no tab shown", wide and minutes_box and transcript_box
+              and abs(minutes_box[1] - transcript_box[1]) <= 1 and minutes_box[2] <= transcript_box[0]
+              and (tabs is None or not tabs["shown"]), (minutes_box, transcript_box, tabs))
+        panels = browser.execute_script("return document.querySelectorAll('#meeting [role=tabpanel]').length")
+        check("side by side, no tab panel left for a screen reader to announce", panels == 0, panels)
+        browser.set_window_size(420, 800)
+        # Under 840 px the list comes first: the meeting opened from it.
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        tabs = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("shown"), 10) and browser.execute_script(TABS)
+        sideways = browser.execute_script("return document.documentElement.scrollWidth > window.innerWidth")
+        check("420 px: the tabs again, the one chosen kept, nothing overflowing sideways",
+              bool(tabs) and tabs["chosen"] == ["transcript"] and shown(browser, "#meeting .transcript") and not sideways, (tabs, sideways))
+        time.sleep(0.3)
+        shot_themed(browser, "d121-tabs-420-light", "light")
+        shot_themed(browser, "d121-tabs-420-dark", "dark")
+        # A meeting that plays, at 1100 px: a time of the summary takes the focus to the line itself, its player there.
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
+        ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and (b.execute_script(TABS) or {}).get("chosen") == ["minutes"]
+                         and b.execute_script("return document.querySelector('#meeting .lines li')?.getAttribute('role')") == "button", 10)
+        browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
+        opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
+        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? Number(a.dataset.start) : (a?.id || a?.tagName)")
+        check("1100 px, a meeting that plays: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
+              ready and opened and landed == 4, (ready, browser.execute_script(TABS), landed))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+        # No summary yet, at 1100 px: « Transcription » chosen, its panel shown.
+        browser.execute_script(f"location.hash = '#/meeting/{unsummarised.name}'")
+        drawn = wait_for(browser, lambda b: b.execute_script("const m = document.getElementById('meeting'); return !m.hidden && m.dataset.name")
+                         == unsummarised.name and b.execute_script(TABS), 10)
+        tabs = browser.execute_script(TABS)
+        panel = browser.execute_script("const p = document.getElementById('meeting-tabs-panel-transcript'); return !!p && !p.hidden && p.getClientRects().length > 0")
+        check("1100 px, a meeting without a summary: it opens on « Transcription », aria-selected, its panel shown",
+              drawn and bool(tabs) and tabs["chosen"] == ["transcript"] and panel and shown(browser, "#meeting .transcript"), (tabs, panel))
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -13078,7 +13284,9 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
               and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
         check("before any correction, the minutes say nothing of one", not browser.find_elements(By.ID, "corrected-since"))
-        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field.
+        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field. Its tab first,
+        # under 1400 px (D121 4b).
+        show_tab(browser, "transcript")
         first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li")
         browser.execute_script("arguments[0].focus()", first)
         keys(browser, Keys.TAB)
@@ -13139,6 +13347,8 @@ def transcript_corrected(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "corrected-since"), 10)
+        # The transcript's tab, chosen to correct, is kept: the summary's chosen to read it (D121 4b).
+        show_tab(browser, "minutes")
         check("the minutes written before it say the transcript was corrected since, and offer « Refaire le compte rendu avec les corrections »",
               offered and "corrigée depuis la rédaction de ce compte rendu" in browser.find_element(By.ID, "corrected-since").text
               and browser.find_element(By.ID, "redo-corrections").text == "Refaire le compte rendu avec les corrections")
@@ -15558,11 +15768,12 @@ def trial_over(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit") and b.find_elements(By.ID, "play")
                  and b.find_elements(By.ID, "copy-minutes"), 10)
         check("a meeting is still read: its transcript and its minutes",
-              "Bonjour à tous." in browser.find_element(By.CSS_SELECTOR, "#meeting .lines").text
-              and "Le budget est validé." in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes").text)
+              "Bonjour à tous." in browser.find_element(By.CSS_SELECTOR, "#meeting .lines").get_attribute("textContent")
+              and "Le budget est validé." in browser.find_element(By.CSS_SELECTOR, "#meeting .minutes").get_attribute("textContent"))
         browser.find_element(By.ID, "play").click()
         check("and played", wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('audio.track'); return !!a && !a.paused"), 10))
         browser.find_element(By.ID, "play").click()
+        show_tab(browser, "transcript")
         browser.find_element(By.CSS_SELECTOR, "#meeting .lines .edit").click()
         wait_for(browser, lambda b: b.execute_script("return document.activeElement.id") == "correcting", 2)
         keys(browser, Keys.END, " Et à toutes.", Keys.ENTER)
@@ -16203,6 +16414,7 @@ def main() -> int:
                 ],
                 said,
             )
+            show_tab(browser, "transcript")
             search = browser.find_element(By.ID, "search")
             search.send_keys("ETRE")
             visible = browser.execute_script(
@@ -16301,6 +16513,7 @@ def main() -> int:
             check("minutes that cannot be read are said so", notes == ["Cette version de Kitokey ne sait pas lire ce fichier."], notes)
             chips = browser.find_element(By.CSS_SELECTOR, "#meeting .meeting-head").text
             check("minutes that cannot be read claim nothing in the header: their card says them (D89)", "Compte rendu" not in chips, chips)
+            show_tab(browser, "transcript")  # unreadable minutes open on their own tab (D121 4b)
             being = [p.text for p in browser.find_elements(By.CSS_SELECTOR, ".transcript .note")]
             check("a transcript without its end says it is being written", being == ["Transcription en cours : la suite arrive."], being)  # U+00A0 read as a space
 
@@ -16912,10 +17125,13 @@ def main() -> int:
             (asked / "minutes.md").unlink()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            # Offered once what was being made for it is read as ended.
-            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes") and b.find_element(By.ID, "make-minutes").is_displayed())
+            # Offered once what was being made for it is read as ended. Without a summary, the page opens on the transcript
+            # (D121 4b): its maker read there, then the summary's tab chosen, where the offer is.
+            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes") and b.find_elements(By.CSS_SELECTOR, "#meeting .made .maker"))
             heard = lines_seen(browser, "#meeting .made .maker")[0]
             check("the meeting's page says where its transcript was made, on its card (D89)", heard.endswith("sur cet ordinateur"), heard)
+            show_tab(browser, "minutes")
+            wait_for(browser, lambda b: b.find_element(By.ID, "make-minutes").is_displayed(), 5)
             (WORK / "slow-minutes").touch()
             browser.find_element(By.ID, "make-minutes").click()
             state = lambda b: b.find_element(By.ID, "minutes-state").text if b.find_elements(By.ID, "minutes-state") else ""
@@ -16928,7 +17144,7 @@ def main() -> int:
             # Asked meanwhile for another meeting: it waits its turn, said on its page and in the list.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"))
-            browser.find_element(By.ID, "make-minutes").click()
+            press(browser, "make-minutes")  # its tab chosen first: a meeting without minutes opens on its transcript (D121 4b)
             waits = wait_for(browser, lambda b: "En attente · 1 avant" in state(b), 3)
             check("one asked while another is written waits its turn, said on its page", waits, state(browser))
             browser.execute_script("location.hash = '#/'")
@@ -16955,7 +17171,10 @@ def main() -> int:
             turn = wait_for(browser, lambda b: (other / "minutes.md").exists(), 10)
             (WORK / "slow-minutes").unlink()
             check("then the one waiting is made in its turn, never dropped", turn)
-            drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes") and not b.find_element(By.ID, "minutes-state").is_displayed(), 5)
+            show_tab(browser, "minutes")
+            # Shown on the minutes' own tab: a state in a tab not chosen is hidden for nothing (D121 4b).
+            drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes") and b.execute_script(TAB_OF, "copy-minutes") is None
+                             and not b.find_element(By.ID, "minutes-state").is_displayed(), 5)
             check("written, the page shows them by itself, the state gone", drawn,
                   (state(browser), bool(browser.find_elements(By.ID, "copy-minutes")), browser.execute_async_script("window.__TAURI__.core.invoke('makings').then(arguments[arguments.length - 1])")))
             # The line never waits on an agreement: set aside, said on its page, the next one made.
@@ -17255,11 +17474,17 @@ def main() -> int:
                 (asked / "transcript.jsonl").read_text() == heard and not sorted(asked.glob("transcript-before-*")),
                 (asked / "transcript.jsonl").read_text(),
             )
-            heard_state = lambda b: b.find_element(By.ID, "transcript-state").text if b.find_elements(By.ID, "transcript-state") else ""
+            # Read on the transcript's tab, chosen again if the page drew itself anew (D121 4b).
+            heard_state = lambda b: (show_tab(b, "transcript"), b.find_element(By.ID, "transcript-state").text)[1] if b.find_elements(By.ID, "transcript-state") else ""
             unmade = wait_for(browser, lambda b: "La transcription n’a pas pu être faite" in heard_state(b) and b.find_elements(By.ID, "transcript-again"), 5)
             shot(browser, "9-transcript-failed")
+            # Each tab's makers read with that tab shown (D121 4b): the minutes' and the transcript's.
+            makers = []
+            for key in ("minutes", "transcript"):
+                show_tab(browser, key)
+                makers.append(browser.find_element(By.ID, "meeting").text)
             check("what is not known of who wrote the minutes is left unsaid (#312)",
-                  "— · —" not in browser.find_element(By.ID, "meeting").text and "via —" not in browser.find_element(By.ID, "meeting").text,
+                  all("— · —" not in text and "via —" not in text for text in makers),
                   browser.execute_script(LINES, "#meeting .maker"))
             check("a transcript not made says so on its card in plain words, with a way to try again", unmade and "engine stopped" not in heard_state(browser), heard_state(browser))
             # Tried again as it was asked: made again with the meeting's own model, kept by the Refaire…, not resumed.
@@ -17294,7 +17519,8 @@ def main() -> int:
             check("a Refaire… while one is made waits its turn, never refused", queued, lined(browser))
             (WORK / "slow-hearing").unlink()
             said_ = lambda: (asked / "transcript.jsonl").read_text() if (asked / "transcript.jsonl").exists() else ""
-            turned = wait_for(browser, lambda b: "Refait avec ggml-large" in said_() and "Refait avec ggml-large" in b.find_element(By.ID, "meeting").text and not b.find_element(By.ID, "transcript-state").is_displayed(), 15)
+            turned = wait_for(browser, lambda b: "Refait avec ggml-large" in said_() and (show_tab(b, "transcript"), "Refait avec ggml-large" in b.find_element(By.ID, "meeting").text)[1]
+                              and b.execute_script(TAB_OF, "transcript-state") is None and not b.find_element(By.ID, "transcript-state").is_displayed(), 15)
             check("then made in its turn, and the card shows it by itself", turned, (said_(), heard_state(browser)))
         tags.shutdown()
 
@@ -17611,6 +17837,7 @@ def main() -> int:
             check("a meeting under a minute says its seconds (#312)", lasting == "6 s", lasting)
             browser.find_element(By.ID, "search").send_keys(" ")
             check("a space typed in a field is the field's", not browser.execute_script("return document.querySelector('audio.track').paused"))
+            show_tab(browser, "transcript")
             browser.find_elements(By.CSS_SELECTOR, ".lines li")[2].click()
             jumped = wait_for(browser, lambda b: abs(at(b) - 4.2) < 0.6
                               and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "4.2", 5)
@@ -17784,6 +18011,7 @@ def main() -> int:
     press_on_the_page_left(now)
     context_gaps(now)
     two_panes(now)
+    meeting_tabs(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
