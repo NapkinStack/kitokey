@@ -1049,6 +1049,13 @@ pub struct Window {
     /// The button that opens the send panel (D110). Shows: a meeting's page, the summary's actions. When: a
     /// summary, a destination set up, the meeting not confidential. At most: one word. Placeholders: none.
     pub send_open: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » has nothing to send (D67, #1333). Shows: a meeting's page, under
+    /// the bar. When: a channel set up, no summary yet. At most: one sentence. Placeholders: none.
+    pub send_nothing: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » is pressed before the channels are read, or when they could not be
+    /// (D67, #1333). Shows: a meeting's page, under the bar. When: `sending_of` not answered. At most: one sentence.
+    /// Placeholders: none.
+    pub send_unread: &'static str,
     /// Each destination's button in the send panel (PDR-0007 §2). Shows: a meeting's page, the send panel. When:
     /// the panel is open. At most: four words. Placeholders: {} the destination's name.
     pub send_to: &'static str,
@@ -2438,6 +2445,8 @@ pub fn window(language: Language) -> Window {
             destination_added: "Destination {} added.",
             destination_not_added: "Destination not added: {}",
             send_open: "Send…",
+            send_nothing: "Nothing to send: the summary is not written yet.",
+            send_unread: "The channels to send to are not read yet.",
             send_to: "Send to “{}”",
             send_notice: "The title, the summary and its actions go to “{}”. Never the audio, never the transcript. A summary sent cannot be taken back.",
             send_confidential_ask: "This meeting is confidential: its summary will leave this computer for “{}”.",
@@ -3056,6 +3065,8 @@ pub fn window(language: Language) -> Window {
             destination_added: "Destination {} ajoutée.",
             destination_not_added: "Destination non ajoutée\u{a0}: {}",
             send_open: "Envoyer…",
+            send_nothing: "Rien à envoyer\u{a0}: le compte rendu n’est pas encore rédigé.",
+            send_unread: "Les canaux d’envoi ne sont pas encore lus.",
             send_to: "Envoyer à « {} »",
             send_notice: "Le titre, le compte rendu et ses actions partent vers « {} ». Jamais le son, jamais la transcription. Un compte rendu envoyé ne peut pas être repris.",
             send_confidential_ask: "Cette réunion est confidentielle\u{a0}: son compte rendu va quitter cet ordinateur pour «\u{a0}{}\u{a0}».",

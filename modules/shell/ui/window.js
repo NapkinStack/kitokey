@@ -3661,7 +3661,12 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // « Envoyer… » sends where a channel is set up; with none, the summary's card says so (`sending_of`) and the item
   // becomes « Ajouter un canal », Settings' form in a sheet of the page (D121, criterion 2).
   shareAddsChannel = false;
-  const shareSend = () => (document.getElementById("send-open") ? press("send-open")() : shareAddsChannel && channelSheet(words));
+  // Never silent (D67): with no summary yet, or before the channels are read (or when they could not be), said in place.
+  const shareSend = () => {
+    if (document.getElementById("send-open")) return press("send-open")();
+    if (shareAddsChannel) return channelSheet(words);
+    shared.textContent = minutes.state === "present" ? words.send_unread : words.send_nothing;
+  };
   const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes")],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
     { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
