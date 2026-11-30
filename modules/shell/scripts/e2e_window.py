@@ -6103,16 +6103,19 @@ def speakers_by_line(now: dt.datetime) -> None:
             return wait_for(browser, lambda b: b.execute_script(
                 "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0 and b.execute_script(idle), 15)
 
+        # Each line's speaker by its id, never a reference held across a redraw: absent, None.
         def who(index):
-            found = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")
-            return found[index] if index < len(found) else None
+            found = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.id)")
+            return found[index] if index < len(found) and found[index] else None
+
+        def focused_on(index):
+            return who(index) is not None and browser.execute_script("return document.activeElement?.id") == who(index)
 
         def name(index, typed, everywhere=False, key=Keys.ENTER):
             """Line `index`'s speaker by keyboard alone: focused, Enter, the scope chosen, the name typed, `key`."""
-            button = who(index)
-            if button is None:
+            if who(index) is None:
                 return False
-            browser.execute_script("arguments[0].focus()", button)
+            browser.execute_script("document.getElementById(arguments[0]).focus()", who(index))
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             if not wait_for(browser, panel_open, 5):
                 return False
@@ -6122,6 +6125,10 @@ def speakers_by_line(now: dt.datetime) -> None:
             field.send_keys(Keys.CONTROL, "a")
             field.send_keys(typed)
             ActionChains(browser).send_keys(key).perform()
+            # A name the meeting already holds is offered under the field: the first Enter takes the suggestion, as a
+            # combobox's does (APG), the next one saves.
+            if not wait_for(browser, lambda b: not panel_open(b), 1.5) and panel_open(browser):
+                ActionChains(browser).send_keys(key).perform()
             return wait_for(browser, lambda b: not panel_open(b), 5)
 
         page()
@@ -6129,14 +6136,13 @@ def speakers_by_line(now: dt.datetime) -> None:
         check("each line's speaker is a button, its side as the page says it",
               browser.execute_script(whos) == ["Vous", "Les autres", "Les autres", "Les autres"] and set(tags) == {"BUTTON"},
               [browser.execute_script(whos), tags])
-        button = who(2)
-        if button is not None:
-            browser.execute_script("arguments[0].focus()", button)
+        if who(2) is not None:
+            browser.execute_script("document.getElementById(arguments[0]).focus()", who(2))
             ActionChains(browser).send_keys(Keys.ENTER).perform()
         opened = wait_for(browser, panel_open, 5)
         got = browser.execute_script(
             "const f = document.getElementById('voice-name'); return f ? [document.activeElement.id, f.labels[0]?.textContent.trim(),"
-            " document.getElementById('voice-line')?.checked, arguments[0]?.getAttribute('aria-expanded')] : null", button)
+            " document.getElementById('voice-line')?.checked, document.getElementById(arguments[0] ?? '')?.getAttribute('aria-expanded')] : null", who(2))
         check("Enter on a line's speaker opens « Qui parle sur cette ligne ? », its field focused and labelled, « Cette ligne seulement » chosen",
               opened and got == ["voice-name", "Qui parle sur cette ligne\u202f?", True, "true"], got)
         violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
@@ -6146,7 +6152,7 @@ def speakers_by_line(now: dt.datetime) -> None:
         closed = wait_for(browser, lambda b: not panel_open(b), 5)
         check("Escape closes it as it was: nothing written, the focus back on the line's speaker",
               closed and all("given" not in line for line in held()) and voices() is None
-              and browser.execute_script("return document.activeElement === arguments[0]", button),
+              and focused_on(2),
               [closed, voices(), browser.execute_script("return document.activeElement?.className")])
 
         # Criterion 1: one line named, that line alone.
@@ -6157,8 +6163,7 @@ def speakers_by_line(now: dt.datetime) -> None:
               and [line.get("voice") for line in lines[1:5]] == [None, None, "#1", None]
               and bool(lines[3].get("given")) and voices() == {"remote/#1": "Maya"},
               [browser.execute_script(whos), [line.get("voice") for line in lines[1:5]], voices()])
-        check("saved: the focus back on that line's speaker",
-              browser.execute_script("return document.activeElement === arguments[0]", who(2)), browser.execute_script("return document.activeElement?.textContent"))
+        check("saved: the focus back on that line's speaker", focused_on(2), browser.execute_script("return document.activeElement?.id"))
         done = name(3, "Maya")
         check("the same name on another line is the same voice",
               done and [line.get("voice") for line in held()[1:5]] == [None, None, "#1", "#1"]
