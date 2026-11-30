@@ -1665,7 +1665,7 @@ function cued(page, name) {
   if (!line) return toName();
   tabHolding(line);
   roam(lines, line);
-  (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+  (line.querySelector("button.at") ?? line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
   line.scrollIntoView({ block: "center" });
   if (player?.name === name) player.seek(start);
 }
