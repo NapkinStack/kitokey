@@ -31,6 +31,7 @@ pub mod peaks;
 pub mod player;
 pub mod providers;
 pub mod recording;
+pub mod search;
 pub mod registry;
 pub mod sending;
 pub mod sessions;
