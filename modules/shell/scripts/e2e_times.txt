@@ -63,7 +63,8 @@ settings_narrow_without_model 2.6
 appearance_chosen 6.1
 focus_kept 49.3
 settings_tabbed 7.2
-focus_swept 1056.7
+focus_swept_fr 528.4
+focus_swept_en 528.4
 meeting_actions_bar 5.0
 meeting_exported 15.5
 redo_from_the_bar 15.7
