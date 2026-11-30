@@ -15680,9 +15680,11 @@ def settings_engine_cards(now: dt.datetime) -> None:
                                            " const d = t && document.getElementById(t.getAttribute('aria-describedby') || ''); return d ? d.textContent.trim() : null; })")
         check("each job's « Avancé » described by its job's title, the two told apart", all(described) and described[0] != described[1], described)
         # The engines unread (models_offered refused): no cards, the setup as it was, unfolded — nothing hidden behind
-        # a fold whose cards never came (D122).
-        browser.execute_script("const real = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (command, ...rest) =>"
-                               " command === 'models_offered' ? Promise.reject('refused') : real(command, ...rest); refresh();")
+        # a fold whose cards never came (D122). `refresh` turns that refusal into `null` (`.catch(() => null)`) and draws
+        # Settings with it; `window.__TAURI__.core.invoke` cannot be replaced, so Settings are drawn so here.
+        browser.execute_async_script("const done = arguments[arguments.length - 1]; const invoke = window.__TAURI__.core.invoke;"
+                                     " Promise.all([invoke('settings_shown'), invoke('minutes_shown')])"
+                                     ".then(([shown, minutes]) => { showSettings(shown, minutes, words, null); done(true); }, (why) => done(String(why)))")
         bare = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('engine-cards-transcribe') && !document.getElementById('engine-cards-write')"), 5)
         shown = browser.execute_script("return ['model', 'minutes'].map((id) => !!document.getElementById(id)?.getClientRects().length)")
         check("models_offered refused: no engine cards, the setup shown unfolded as before D122", bare and shown == [True, True], [bare, shown])
