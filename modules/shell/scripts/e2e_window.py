@@ -16140,8 +16140,10 @@ def store_shots(now: dt.datetime) -> None:
                 if not lines or any(not marked or any(fold(m) != fold(shown[shot]["sought"][1]) for m in marked) for marked in lines)}
     check("a search marks the word it found in each row it keeps (#1078)", len(marks) == 2 and not unmarked, unmarked)
     listed = {shot: page["rows"] for shot, page in shown.items() if shot.endswith("3-list.png")}
-    check("the list shot: a word typed in the list's search, only its meetings shown, at least two (D103)",
-          len(listed) == 2 and all(2 <= seen_ < total for seen_, total in listed.values()), listed)
+    # Each result holds the word (the marks above); every meeting may: the store's summaries all name the client, and
+    # D127a searches them (#1400, the shot of a852760b: 9 results over the 6 meetings).
+    check("the list shot: a word typed in the list's search, its results shown, at least two (D103, D127a)",
+          len(listed) == 2 and all(seen_ >= 2 for seen_, _ in listed.values()), listed)
     fetched = {shot: page["fetch"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot shows the transcription's model on this computer, none to download (D103)",
           len(fetched) == 2 and not any(fetched.values()), fetched)
