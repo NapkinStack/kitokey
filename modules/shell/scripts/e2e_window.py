@@ -11197,18 +11197,23 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             # answer but the last held 800 ms, as a long search would come back after the newer one: only the last
             # words' results are shown, each word marked, and they stay.
             back(browser)
-            browser.execute_script("const core = window.__TAURI__.core, invoke = core.invoke; window.__invoke = invoke;"
-                                   " core.invoke = (command, args) => command === 'searched' && !args.typed.includes('janvier')"
-                                   " ? new Promise((done) => setTimeout(() => done(invoke(command, args)), 800)) : invoke(command, args)")
-            held = browser.execute_script("return window.__TAURI__.core.invoke !== window.__invoke")
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t;"
+                " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'searched' && !rest.typed.includes('janvier')"
+                "   ? new Promise((done) => setTimeout(() => done(core.invoke(asked, rest, options)), 800)) : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            held = browser.execute_script("return window.__TAURI__ !== window.__tauri")
             browser.find_element(By.ID, "find").click()
             ActionChains(browser).send_keys("b").pause(0.1).send_keys("u").pause(0.1).send_keys("dget janvier").perform()
             wanted = [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["budget", "janvier"], None]]]]
             last = wait_for(browser, lambda b: b.execute_script(results) == wanted, 10)
             time.sleep(1.5)
             check(f"{short}, typed fast, the older answers coming last: only the last words' results, each word marked, and they stay",
-                  held and last and browser.execute_script(results) == wanted, [held, browser.execute_script(results)])
-            browser.execute_script("window.__TAURI__.core.invoke = window.__invoke")
+                  held and last and browser.execute_script(results) == wanted,
+                  [held, browser.execute_script("return document.getElementById('find').value"), browser.execute_script(results)])
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
             typed(browser, "zzzyx")
             none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
