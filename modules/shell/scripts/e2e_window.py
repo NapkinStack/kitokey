@@ -9866,8 +9866,8 @@ def meeting_named(now: dt.datetime) -> None:
         wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
         said = browser.execute_script(rows_said)
         check("the title in its row, whole in its tooltip, the date beneath it", said[0][0] == long and said[0][1] == long and bool(said[0][2]) and "·" in said[0][2], said)
-        check("minutes made before, or none: the date as today, nothing beneath",
-              all("·" in row[0] and row[2] is None for row in said[2:]), said)
+        check("minutes with no title: their first highlight titles the meeting, the date beneath (D127 c3); none: the date, nothing beneath",
+              said[2][0] == "Le budget" and "·" in (said[2][2] or "") and "·" in said[3][0] and said[3][2] is None, said)
         check("markup in a title is shown as text, never as markup",
               said[1][0] == "<img src=x onerror=\"window.named_ran=1\">"
               and not browser.execute_script("return document.querySelector('#groups img') || window.named_ran"), said[1])
@@ -9913,8 +9913,8 @@ def meeting_named(now: dt.datetime) -> None:
         check("markup in a title is text on the page too",
               as_text and not browser.execute_script("return document.querySelector('#meeting .named img') || window.named_ran"), browser.execute_script(head))
         browser.execute_script(f"location.hash = '#/meeting/{old.name}'")
-        dated = wait_for(browser, lambda b: at_head(b, 0, 0) == "H1" and "·" in at_head(b, 0, 2), 10)
-        check("minutes made before: the date is the heading, as today", dated, browser.execute_script(head))
+        dated = wait_for(browser, lambda b: at_head(b, 1, 0) == "H1" and at_head(b, 1, 2) == "Le budget" and "·" in at_head(b, 0, 2), 10)
+        check("minutes with no title: their first highlight the heading, the date above (D127 c3)", dated, browser.execute_script(head))
         # Made again: the new title, read from the file as the list reads again.
         written(named, "minutes/v2", "Un nouveau nom")
         browser.execute_script(f"location.hash = '#/meeting/{named.name}'")
@@ -11159,7 +11159,9 @@ def found_by_what_was_said(now: dt.datetime) -> None:
         session(folder, now - dt.timedelta(days=1 + at), 2, {})
     (titled / "title.txt").write_text("Budget 2027")
     front = "---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
-    (summarised / "minutes.md").write_text(front + "## 1.\n\nLe budget est revu en janvier.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    # Titled by its summary, in other words than its passage: found under « Comptes rendus », never « Titres » (D127 c3
+    # titles a summary without one by its first highlight, which would hold the word).
+    (summarised / "minutes.md").write_text(front.replace("context: null\n", 'context: null\ntitle: "Point du mois"\n') + "## 1.\n\nLe budget est revu en janvier.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
     (other / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
     # Summarised too, without the word: its page opens on « Compte rendu », and a transcript's result must turn it to
     # « Transcription » (#1400, sam's m08).
@@ -11225,7 +11227,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 "const row = (a) => document.querySelector(`#groups a.session[href=\"${a.getAttribute('href')}\"]`);"
                 " return [...document.querySelectorAll('#found a.found')].map(a => { const at = a.querySelector('.at'),"
                 " p = a.querySelector('.passage'); return [a.querySelector('.of')?.textContent ?? null,"
-                " (row(a)?.querySelector('.on') ?? row(a)?.querySelector('.day'))?.textContent ?? null,"
+                " (a.closest('.found-group').querySelector('h2').id === 'found-titles' ? row(a)?.querySelector('.on') : row(a)?.querySelector('.day'))?.textContent ?? null,"
                 " at ? [Boolean(at.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING),"
                 " Math.round(Math.abs(at.getBoundingClientRect().top - p.getBoundingClientRect().top))] : null]; })")
             check(f"{short}, beneath a title's result its meeting's date, not its title again; a transcript's time before its passage, on its line",
@@ -11317,6 +11319,67 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             restored = wait_for(browser, lambda b: b.execute_script(results) is None
                                 and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
             check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+
+
+def titled_from_highlight(now: dt.datetime) -> None:
+    """DL. D127, criterion 3: a meeting with no title of its own takes one from its summary — the title the summary
+    gives, else its first highlight's first sentence, cut on a word —, marked as Kitokey's in its row and on its page,
+    the date as its subtitle; the user's own name wins and carries no mark. In French."""
+    print("DL. a meeting titled from its summary's first highlight, marked as Kitokey's, the date beneath; the user's name wins (D127 c3)")
+    meetings = WORK / "titled"
+    front = "---\ncontract: minutes/v4\nmade: 2026-10-18T15:05:00+02:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n{title}---\n\n"
+    rest = "\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n"
+    said = "Le calendrier du lancement est repoussé de deux semaines pour laisser le temps de recruter deux personnes"
+    guessed, cut, titled, named, bare = [meetings / f"2026-10-1{i}_10-00" for i in (8, 7, 6, 5, 4)]
+    for i, folder in enumerate((guessed, cut, titled, named, bare)):
+        session(folder, now - dt.timedelta(days=1 + i), 10, {"local.wav": 1000})
+    (guessed / "minutes.md").write_text(front.format(title="") + "## Points saillants\n\nLe devis part vendredi chez le client. La suite plus tard." + rest)
+    (cut / "minutes.md").write_text(front.format(title="") + f"## Points saillants\n\n- {said} [00:12]\n- Un autre point." + rest)
+    (titled / "minutes.md").write_text(front.format(title='title: "Comité budget"\n') + "## Points saillants\n\nLe budget est revu." + rest)
+    (named / "minutes.md").write_text(front.format(title="") + "## Points saillants\n\nUn point sans nom." + rest)
+    (named / "title.txt").write_text("Mon point\n")
+    mark = "Titre proposé par Kitokey"
+    rows_said = ("return [...document.querySelectorAll('#groups .session')].map(r => { const g = r.querySelector('.on .guessed');"
+                 " return [r.querySelector('.day').textContent, r.querySelector('.on')?.textContent ?? null,"
+                 " g ? [g.getAttribute('role'), g.getAttribute('aria-label'), g.title, !!g.querySelector('svg')] : null] })")
+    head = ("const n = document.querySelector('#meeting .named'); const g = n?.querySelector('.on .guessed');"
+            " return n ? [n.querySelector('h1')?.textContent ?? null, n.querySelector('.on')?.textContent ?? null,"
+            " g ? [g.textContent, !!g.querySelector('svg')] : null] : null")
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 5, 10)
+        rows = browser.execute_script(rows_said)
+        check("no title of its own: its summary's first highlight, its first sentence without its period, as its title",
+              rows[0][0] == "Le devis part vendredi chez le client", rows)
+        title = rows[1][0]
+        check("a highlight longer than a title: cut on a word, an ellipsis, at most 80 characters, its time left out",
+              title.endswith("…") and len(title) <= 80 and said.startswith(title[:-1]) and said[len(title) - 1] == " " and "[" not in title, title)
+        check("the summary's own title, when it gives one, before its highlight", rows[2][0] == "Comité budget", rows[2])
+        check("each such title marked as Kitokey's in its row: a named image beside the date beneath, its tooltip the same",
+              all(row[2] == ["img", mark, mark, True] and "·" in (row[1] or "") for row in rows[:3]), rows[:3])
+        check("the user's own name wins over the summary, and carries no mark", rows[3][0] == "Mon point" and rows[3][2] is None, rows[3])
+        check("no summary: the date names it, as before, and no mark", "·" in rows[4][0] and rows[4][1] is None and rows[4][2] is None, rows[4])
+        violations = axe_violations(browser)
+        check("fr, light: the list with titles marked, no violation of axe's WCAG 2.2 A and AA rules", violations == [], violations)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"dl-titled-fr-{theme}", theme)
+        browser.execute_script(f"location.hash = '#/meeting/{guessed.name}'")
+        page = wait_for(browser, lambda b: (b.execute_script(head) or [None])[0] == "Le devis part vendredi chez le client", 10)
+        got = browser.execute_script(head)
+        check("on its page: the title its heading, the date above it with « Titre proposé par Kitokey » said beside it",
+              page and "·" in (got[1] or "") and got[2] == [mark, True], got)
+        violations = axe_violations(browser)
+        check("fr, light: its page, no violation of axe's WCAG 2.2 A and AA rules", violations == [], violations)
+        shot(browser, "dl-titled-page-fr")
+        # The user names it: their name wins, and Kitokey's mark goes, on the page and in its row.
+        press(browser, "rename")
+        wait_for(browser, lambda b: b.execute_script("const f = document.getElementById('naming'); if (f && document.activeElement === f) { f.select(); return true; } return false"), 5)
+        ActionChains(browser).send_keys("Point devis" + Keys.ENTER).perform()
+        renamed = wait_for(browser, lambda b: (b.execute_script(head) or [None])[0] == "Point devis", 5)
+        got = browser.execute_script(head)
+        check("named by the user: their name the heading, the mark gone from the page", renamed and got[2] is None, got)
+        row = wait_for(browser, lambda b: b.execute_script(rows_said)[0][0] == "Point devis", 5)
+        check("and from its row", row and browser.execute_script(rows_said)[0][2] is None, browser.execute_script(rows_said)[0])
 
 
 def palette_used(now: dt.datetime) -> None:
@@ -18645,6 +18708,7 @@ def main() -> int:
     palette_used(now)
     words_folded(now)
     found_by_what_was_said(now)
+    titled_from_highlight(now)
     confidential_locked(now)
     bar_stop_neutral(now)
     announced(now)
