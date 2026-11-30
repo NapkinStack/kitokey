@@ -8510,6 +8510,10 @@ def channel_added_from_page(now: dt.datetime) -> None:
             ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
             last = browser.execute_script("const s = (() => { " + stops + " })(); return document.activeElement === s[s.length - 1]")
             check(f"{short}: Tab goes round the sheet: past its last control, its first; before its first, its last", first is True and last is True, [first, last])
+            # Measured once the sheet's pop has ended (D120's animation): mid-way, its text is faded and axe reads a contrast
+            # the sheet never has at rest (the full run of #1333 at 03ea16f6, 5 shards side by side). An endless one is not waited for.
+            browser.execute_async_script("const done = arguments[arguments.length - 1]; Promise.all(document.getAnimations()"
+                                         ".filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)).then(() => done(true), () => done(false))")
             found = axe_violations(browser)
             check(f"{short}, {theme}: the sheet open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
             shot_themed(browser, f"db-sheet-{short}-{theme}", theme)
@@ -11407,8 +11411,9 @@ def palette_used(now: dt.datetime) -> None:
         browser.execute_script("document.activeElement?.blur()")
         opened(browser)
         got = typed(browser, "partager")
-        check("on a meeting, « partager »: « Partager » and its items listed (« Envoyer… »)",
-              any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
+        # No channel set up here: « Partager »'s send is « Ajouter un canal » (D121, #1333), as its menu holds it.
+        check("on a meeting with no channel, « partager »: « Partager » and its items listed (« Ajouter un canal », no « Envoyer… »)",
+              any("Ajouter un canal" in o for o in options(got, "Actions")) and not any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "refaire")
         check("« refaire »: « Refaire »'s items listed", len(options(got, "Actions")) >= 1, got.get("groups"))
         got = typed(browser, "copier le compte")
