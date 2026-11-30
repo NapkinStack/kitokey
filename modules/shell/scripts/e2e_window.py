@@ -7259,6 +7259,12 @@ def keys_first_surfaces(now: dt.datetime) -> None:
     to a person (s106cdT). 2.5.7 is held elsewhere: the shell has no drag, and a click on the drawing seeks (main())."""
     print("CE. the list, a meeting's page, Settings and the bar: by the keyboard alone the focus seen, never hidden, every control reached; targets of 24 px (D106)")
     dark = "return matchMedia('(prefers-color-scheme: dark)').matches"
+    # A Whisper model besides « Auto »'s, as BY leaves one before CE in the whole run: Settings' cards to transcribe
+    # are then a group of two, which the arrows must move through — never a radio alone (D122).
+    models = WORK / "data" / "kitokey" / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    if not (models / "ggml-small.bin").exists():
+        (models / "ggml-small.bin").write_bytes(b"\0" * 16)
     # Each language in each theme: the words move what overflows or hides a stop, the theme the ring's colour.
     for (language, short), theme in itertools.product((("fr_FR.UTF-8", "fr"), ("en_US.UTF-8", "en")), ("light", "dark")):
         meetings = WORK / f"keys-{short}-{theme}"
