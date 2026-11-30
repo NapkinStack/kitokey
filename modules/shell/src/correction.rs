@@ -28,7 +28,7 @@ pub fn tidy(text: &str) -> Option<String> {
 }
 
 /// The speaker a track's segments are written under (`transcript/v1`).
-fn speaker(track: &str) -> &'static str {
+pub(crate) fn speaker(track: &str) -> &'static str {
     if track == "local" { "me" } else { "others" }
 }
 
@@ -73,7 +73,7 @@ pub fn correct(file: &Path, track: &str, start: f64, text: &str, when: &str) -> 
 }
 
 /// Writes `content` beside `file`, then renames it over: read at any moment, the file is whole.
-fn replace(file: &Path, content: &str) -> io::Result<()> {
+pub(crate) fn replace(file: &Path, content: &str) -> io::Result<()> {
     let beside = file.with_extension("jsonl.part");
     let written = fs::write(&beside, content).and_then(|()| fs::rename(&beside, file));
     if written.is_err() {

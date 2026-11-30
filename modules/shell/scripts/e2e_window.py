@@ -6139,7 +6139,7 @@ def speakers_by_line(now: dt.datetime) -> None:
             "const f = document.getElementById('voice-name'); return f ? [document.activeElement.id, f.labels[0]?.textContent.trim(),"
             " document.getElementById('voice-line')?.checked, arguments[0]?.getAttribute('aria-expanded')] : null", button)
         check("Enter on a line's speaker opens « Qui parle sur cette ligne ? », its field focused and labelled, « Cette ligne seulement » chosen",
-              opened and got == ["voice-name", "Qui parle sur cette ligne ?", True, "true"], got)
+              opened and got == ["voice-name", "Qui parle sur cette ligne\u202f?", True, "true"], got)
         violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
         check("axe: the open field, WCAG 2.2 A and AA, no violation", violations == [], violations)
         ActionChains(browser).send_keys("Personne").perform()

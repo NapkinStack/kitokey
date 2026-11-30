@@ -50,7 +50,7 @@ use kitokey_shell::{
     spoken,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
-    trial,
+    trial, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
 };
 
@@ -436,6 +436,8 @@ fn main() {
             summary_sent,
             transcript_redo,
             transcript_corrected,
+            line_named,
+            voice_named,
             transcript_asked,
             example_tried,
             transcript_again,
@@ -1800,6 +1802,11 @@ struct Opened {
     /// The names the user gave its two sides (#1205); none where the meeting cannot hold them — before
     /// session-audio/v3 —: the page then offers no naming.
     speakers: Option<SpeakersShown>,
+    /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
+    voices: std::collections::BTreeMap<String, String>,
+    /// The lines given a voice in the transcript a redo replaced that the one shown holds no line for (D131):
+    /// the page says how many, the earlier version keeping them.
+    voices_lost: usize,
     /// The last transcript a redo replaced, the same way (D113).
     previous_transcript: Option<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -1935,6 +1942,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
             _ => None,
         },
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
+        voices: voices::names(&folder),
+        voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
         previous_transcript: match meeting::previous(&folder) {
             Read::Present(kept) => Some(Previous {
                 made: kept.made,
@@ -1965,6 +1974,48 @@ fn speakers_named(shell: State<'_, Shell>, name: String, me: Option<String>, oth
     })?;
     tracing::info!(me = kept.me.is_some(), others = kept.others.is_some(), "shell.speakers_named");
     Ok(SpeakersShown::from(kept))
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
+/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
+fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    let folder = session_folder(shell, name)?;
+    let running = shell.transcription.lock().unwrap();
+    let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
+    let waits = shell.waiting.lock().unwrap().iter().any(|(queued, ..)| *queued == folder);
+    if (running.is_some() && hearing) || waits {
+        return Err(shell.told(Failure::Busy, format!("the transcript of {name} is being made")));
+    }
+    if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
+        return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
+    }
+    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let given = if everywhere {
+        voices::voice_named(&folder, track, start, who, &when)
+    } else {
+        voices::line_named(&folder, track, start, who, &when).map(|_| ())
+    };
+    given.map_err(|refused| match refused {
+        voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
+        voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
+        voices::Refused::Name => shell.told(Failure::Unexpected, "a name the contract session-audio/v3 refuses"),
+        voices::Refused::NotOffered => shell.told(Failure::Unexpected, "names are kept by a session-audio/v3 meeting alone"),
+        voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    })?;
+    drop(running);
+    tracing::info!(track, everywhere, "shell.voice_given");
+    Ok(())
+}
+
+#[tauri::command]
+fn line_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, false)
+}
+
+#[tauri::command]
+fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, true)
 }
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
@@ -5289,6 +5340,16 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
                 keep_previous(&folder, previous, meeting::PREVIOUS)
             }) {
                 kept_beside = name.map(|name| (name, not_put_back));
+            }
+            // The voices a person gave the one replaced, carried to the new one by their stretch of the clock (D131,
+            // D113), before its summary reads it; the making's lock held, as a correction holds it. Those it holds
+            // no line for stay in the previous version, and its page says how many.
+            if written {
+                let _writing = shell.transcription.lock().unwrap();
+                match voices::carried(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)) {
+                    Ok(lost) => tracing::info!(lost = lost.len(), "shell.voices_carried"),
+                    Err(refused) => tracing::warn!(?refused, "shell.voices_not_carried"),
+                }
             }
         }
         if *shell.leaving.lock().unwrap() {
