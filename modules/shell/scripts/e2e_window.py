@@ -450,6 +450,15 @@ def chosen(browser, element_id: str, value: str) -> None:
         check(f"#{element_id}: « {value} » chosen", False, f"#{element_id} offered no « {value} » to choose for 10 s")
 
 
+def advanced_to(browser, path: str, unfolded: bool) -> bool:
+    """A step's « Avancé » brought to the state asked, pressed only when it is not already there: D123 folds it at
+    first, #948 keeps it as the user left it; a sequence says the state it starts from, never toggles blind."""
+    toggle = f"{path}-advanced"
+    if (browser.find_element(By.ID, toggle).get_attribute("aria-expanded") == "true") != unfolded:
+        press(browser, toggle)
+    return wait_for(browser, lambda b: b.find_element(By.ID, toggle).get_attribute("aria-expanded") == ("true" if unfolded else "false"), 3)
+
+
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510)."""
@@ -1810,7 +1819,8 @@ def service_named(now: dt.datetime) -> None:
         check("drawn anew after: nor then", browser.execute_script(said) == "", browser.execute_script(said))
         listed.clear()
         choose(browser, "transcription-service", "0")
-        press(browser, "transcription-advanced")
+        # « Avancé » folded by the user: pressed only if it is unfolded (D123 folds it at first).
+        advanced_to(browser, "transcription", False)
         wait_for(browser, lambda b: not b.find_element(By.ID, "transcription-provider").is_displayed(), 3)
         browser.find_element(By.ID, "transcription-key").send_keys("sk-stand-in-not-a-key")
         press(browser, "transcription-key-test")
@@ -1830,6 +1840,15 @@ def service_named(now: dt.datetime) -> None:
                                         " return [t.getAttribute('aria-expanded'), !!s && s.getClientRects().length > 0]")
         check("drawn anew before « Enregistrer »: « Avancé » left folded as the user folded it, the service's « Enregistrer » offered (#948)",
               folded == ["false", True], folded)
+        # And the other way (#948): unfolded by the user, drawn anew, it stays unfolded, its address field shown; then
+        # folded again, as the sequence after it starts.
+        advanced_to(browser, "transcription", True)
+        browser.execute_script("window.__old = document.getElementById('transcription-advanced'); refresh()")
+        wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && !!document.getElementById('transcription-advanced')"), 5)
+        unfolded = browser.execute_script("const t = document.getElementById('transcription-advanced'), p = document.getElementById('transcription-provider');"
+                                          " return [t.getAttribute('aria-expanded'), !!p && p.getClientRects().length > 0]")
+        check("drawn anew: « Avancé » left unfolded as the user unfolded it, the address field shown (#948, D123)", unfolded == ["true", True], unfolded)
+        advanced_to(browser, "transcription", False)
         # The key typed, not yet saved, still there to be saved with it (#948).
         typed = browser.execute_script("return document.getElementById('transcription-key').value")
         check("drawn anew before « Enregistrer »: the key typed still in its field", typed == "sk-stand-in-not-a-key", len(typed))
@@ -3540,7 +3559,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   [o.text for o in pick.options] == ["Langue du système", "Français", "English"]
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
-            grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
+            grouped = browser.execute_script(SETTINGS_GROUPS, "État")
             fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
             check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
@@ -3586,7 +3605,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   saved and spoken and label == "Kitokey language"
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
-            grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
+            grouped = browser.execute_script(SETTINGS_GROUPS, "Status")
             en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
             check("in English too: its five tabs, in order (D95, D123)",
                   grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
@@ -4507,6 +4526,219 @@ def settings_tabbed(now: dt.datetime) -> None:
             time.sleep(0.4)
             found = axe_violations(browser)
             check(f"« {key} »: no violation of axe's WCAG 2.2 A and AA rules (D123)", found == [], found)
+
+
+# What a person reads of Settings at rest (D123, criterion 2): the visible text of the page above the tabs and of the
+# tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold.
+SETTINGS_AT_REST = """const out = [], seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]');
+const root = document.getElementById('settings');
+const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+  const p = n.parentElement, text = n.textContent.trim();
+  if (!text || !p || p.closest('select, script, style') || !seen(p)) continue;
+  out.push(text);
+}
+for (const s of root.querySelectorAll('select')) if (seen(s) && s.selectedOptions[0]) out.push(s.selectedOptions[0].textContent.trim());
+for (const f of root.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')) if (seen(f) && f.value) out.push(f.value);
+// A folder's button as one line, its parts together: a path said « Dossier personnel / … / Kitokey » (#1232).
+for (const f of root.querySelectorAll('.path')) if (seen(f)) out.push(f.innerText.replace(/\\s+/g, ' ').trim());
+return out"""
+# Each card's names that say another's first words again (« Modèle » over « Modèle de transcription »); each button
+# whose words hold an emoji; each banner past the pane.
+SETTINGS_SAID_TWICE = """const seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]'), out = {twice: [], emoji: [], banners: []};
+const words = (e) => e.textContent.replace(/\\s+/g, ' ').trim().toLowerCase();
+for (const card of document.querySelectorAll('#settings section.card')) {
+  if (!seen(card)) continue;
+  const names = [...card.querySelectorAll('h2, h3, h4, legend, label, .name, dt')].filter(seen).map(words).filter(Boolean);
+  for (const a of names) for (const b of names) if (a !== b && b.startsWith(a + ' ')) out.twice.push(`${a} › ${b}`);
+}
+for (const b of document.querySelectorAll('#settings button')) if (seen(b) && /\\p{Extended_Pictographic}/u.test(b.textContent)) out.emoji.push(b.textContent.trim());
+const pane = document.getElementById('pane').getBoundingClientRect();
+for (const b of document.querySelectorAll('#pane .banner')) {
+  if (!seen(b)) continue;
+  const r = b.getBoundingClientRect();
+  if (r.left < pane.left - 0.5 || r.right > pane.right + 0.5) out.banners.push(`${b.id || b.className}: ${Math.round(r.left)}–${Math.round(r.right)} in ${Math.round(pane.left)}–${Math.round(pane.right)}`);
+}
+return out"""
+
+
+def technical(text: str, ids: set[str]) -> list[str]:
+    """What of a sentence read at rest is technical (D123, criterion 2; the audit's density rule 3, 2026-11-26): an
+    address or a port, a path, an engine's id, a count of bytes under a megabyte."""
+    found = []
+    for name, pattern in (("address", r"https?://|\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]+(?:\.[\w-]+)+(?::\d+)?/|\b[\w-]+\.[\w.-]+:\d{2,5}\b"),
+                          ("path", r"(?:^|[\s«(])(?:~?/[\w.-]+){2,}|\b[A-Za-z]:\\|\S / \S"),
+                          ("bytes", r"\b\d[\d\s  ,.]*\s?(?:octets?|bytes?|Ko|kB|KB|KiB|o|B)\b")):
+        if re.search(pattern, text):
+            found.append(f"{name}: {text}")
+    found += [f"engine id: {text}" for one in sorted(ids) if one in text]
+    return found
+
+
+# The two keys' fields in view for a shot, then every scroll put back as it was: the checks after it read the page at rest.
+KEYS_IN_VIEW = ("const k = document.getElementById('transcription-key'); if (!k) return false; window.__scrolled = [];"
+                " for (let e = k.parentElement; e; e = e.parentElement) window.__scrolled.push([e, e.scrollTop]);"
+                " k.scrollIntoView({block: 'center'}); return true")
+BOTH_KEYS_IN_VIEW = KEYS_IN_VIEW.replace("k.scrollIntoView({block: 'center'})", "k.scrollIntoView({block: 'start'})")
+SCROLL_BACK = "for (const [e, top] of window.__scrolled ?? []) e.scrollTop = top"
+# The transcription key's help: shown, and what its field is described by.
+KEY_HELP = ("const f = document.getElementById('transcription-key'), h = document.getElementById('transcription-key-help');"
+            " return [!!h && !h.hidden && h.getClientRects().length > 0,"
+            " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]")
+# « Avancé »'s address typed as a person does: « named » types the named service's own, shown as its placeholder.
+# The help's box within the key field's in x, and below it: [within, help box, field box].
+HELP_UNDER_KEY = ("const h = document.getElementById('transcription-key-help'), f = document.getElementById('transcription-key');"
+                  " if (!h || !f || h.hidden) return null; const a = h.getBoundingClientRect(), b = f.getBoundingClientRect();"
+                  " return [a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.bottom - 0.5,"
+                  " [Math.round(a.left), Math.round(a.right)], [Math.round(b.left), Math.round(b.right)]]")
+ADDRESS_TYPED = ("const f = document.getElementById('transcription-provider'); f.value = arguments[0] === 'named' ? f.placeholder : arguments[0];"
+                 " f.dispatchEvent(new Event('input', {bubbles: true}))")
+
+
+def settings_at_rest(now: dt.datetime) -> None:
+    """DD. D123, criterion 2: each of Settings' five tabs at rest holds no address, port, path, engine id or byte count —
+    those live under « Avancé », folded in each tab, and the developer mode's under it —; at 420 px a banner stays
+    inside the pane, no name says another's first words again, no button holds an emoji; D95's measure (nothing past
+    its card or the window) holds at 1920, 840, 600 and 420 px, in each tab. Read with the computer's engines, a
+    folder of exports and the developer mode on; then with a service for each step, its address of its own."""
+    print("DD. Settings at rest, each tab: nothing technical said, « Avancé » folded in each; 1920 to 420 px (D123)")
+    registry = json.loads((Path(__file__).parent.parent / "registry" / "models.json").read_text())
+    ids = {Path(model["address"]).stem for model in registry["whisper"]} | {"whisper-1", "gpt-4.1-mini", "ggml-", ".bin"}
+    exports = WORK / "at-rest-exports"
+    exports.mkdir(exist_ok=True)
+    # A model of the list, where Kitokey keeps them, as large as a megabyte or more: what a person has. In a data
+    # folder of its own: the run's other scenarios count the models there.
+    data = WORK / "data-at-rest"
+    model = data / "kitokey" / "models" / "ggml-small-q8_0.bin"
+    model.parent.mkdir(parents=True, exist_ok=True)
+    with model.open("wb") as file:
+        file.truncate(2_000_000)
+    ways = {
+        "here": f'reminder = false\ndeveloper = true\nexport = "{exports}"\nmodel = "{model}"\n',
+        "online": (f'reminder = false\nmodel = "{model}"\nengine = "service"\ntranscription_provider = "https://hears.example/v1"\n'
+                   'transcription_model = "whisper-1"\ntranscription_agreed = "hears.example"\n'
+                   'minutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\nminutes_agreed = "writes.example"\n'),
+    }
+    for way, more in ways.items():
+        meetings = WORK / f"at-rest-{way}"
+        meetings.mkdir(exist_ok=True)
+        window = Window(meetings, "fr_FR.UTF-8", more)
+        window.env.update(XDG_DATA_HOME=str(data))
+        with window as browser:
+            for key in ("recording", "listening", "sharing", "storage", "general"):
+                browser.set_window_size(1100, 800)
+                browser.execute_script(f"location.hash = '#/settings/{key}'")
+                drawn = wait_for(browser, lambda b, key=key: b.execute_script(
+                    "const t = document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`);"
+                    " return !!t && t.getAttribute('aria-selected') === 'true'", key), 10)
+                for width in (1920, 840, 600, 420):
+                    browser.set_window_size(width, 900)
+                    wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+                    said = [one for text in browser.execute_script(SETTINGS_AT_REST) for one in technical(text, ids)]
+                    check(f"{way}, « {key} » at {width} px, at rest: no address, port, path, engine id or byte count said (D123)",
+                          drawn and said == [], said[:8])
+                    over = browser.execute_script(SETTINGS_OVERFLOW)
+                    check(f"{way}, « {key} » at {width} px: nothing past its card or the window, each box measured (D95, D123)",
+                          drawn and over == [], over)
+                    if width in (840, 420):
+                        shot(browser, f"d123-{way}-{key}-{width}")  # before and after, for the audit against v5
+                        if key == "listening" and way == "online" and browser.execute_script(KEYS_IN_VIEW):
+                            shot(browser, f"d123-online-listening-keys-{width}")
+                            browser.execute_script(SCROLL_BACK)
+                        if key == "listening" and way == "online" and width == 840 and browser.execute_script(BOTH_KEYS_IN_VIEW):
+                            shot(browser, "d123-online-listening-both-keys-840")  # the two « Clé d’API », each in its step
+                            browser.execute_script(SCROLL_BACK)
+                    if width == 420:
+                        laid = browser.execute_script(SETTINGS_SAID_TWICE)
+                        check(f"{way}, « {key} » at 420 px: each banner inside the pane, no name said twice, no button with an emoji (D123)",
+                              drawn and laid == {"twice": [], "emoji": [], "banners": []}, laid)
+                # « Avancé » in each tab with something technical to hold, the developer mode's under « Général »'s: a
+                # disclosure (ARIA APG), closed, never empty — « Enregistrement » holds nothing technical, « Partage »
+                # only a folder of exports or a destination's address.
+                folds = browser.execute_script(
+                    "const p = document.querySelector('#settings [role=tabpanel]:not([hidden])');"
+                    " return p ? [...p.querySelectorAll('button.disclose-advanced')].filter((b) => b.textContent.trim() === 'Avancé')"
+                    ".map((t) => { const c = document.getElementById(t.getAttribute('aria-controls'));"
+                    " return [t.getAttribute('aria-expanded'), !!c && c.hidden, !!c && c.children.length > 0]; }) : null")
+                owed = key in ("listening", "storage", "general") or (key == "sharing" and way == "here")
+                check(f"{way}, « {key} »: {'an « Avancé » of its own, folded, not empty' if owed else 'no « Avancé », nothing technical to fold'} (D123)",
+                      folds is not None and (len(folds) >= 1 if owed else folds == []) and all(f == ["false", True, True] for f in folds), folds)
+            if way == "online":
+                # The two keys share a name, « Clé d’API »: each told apart by its step, a group named by its title
+                # (WAI-ARIA group, aria-labelledby), and the transcription's « optional » read with its field.
+                browser.execute_script("location.hash = '#/settings/listening'")
+                wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-key"), 10)
+                groups = browser.execute_script(
+                    "return ['transcription-key', 'minutes-key'].map((id) => { const f = document.getElementById(id), g = f?.closest('[role=group]');"
+                    " const t = g && document.getElementById(g.getAttribute('aria-labelledby'));"
+                    " return [f?.labels?.[0]?.textContent.trim() ?? null, t ? t.textContent.trim() : null,"
+                    " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]; })")
+                check("online, « listening »: both keys named « Clé d’API », each in a group named by its step, the two names apart (D123)",
+                      [g[0] for g in groups] == ["Clé d’API", "Clé d’API"] and all(g[1] for g in groups) and groups[0][1] != groups[1][1], groups)
+                # « Facultative si votre serveur n’en demande pas. » is true of an address of one's own alone: a named
+                # service (OpenRouter) asks for its key, « Avancé » folded or not.
+                at_rest = browser.execute_script(KEY_HELP)
+                check("online, « listening », a named service, « Avancé » folded: no « optional » under its key, none read with it (D123)",
+                      at_rest == [False, []], at_rest)
+                unfolded = advanced_to(browser, "transcription", True)
+                own = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [True, ["Facultative si votre serveur n’en demande pas."]], 3)
+                check("online, « listening », « Avancé » unfolded on an address of one's own: « Facultative si votre serveur n’en demande pas. »"
+                      " under the key, read with it (aria-describedby) (D123)", unfolded and own, browser.execute_script(KEY_HELP))
+                # Under its own field, never across the row under « Service »: a caption says the field it stands under
+                # (WCAG 1.3.1, 3.3.2; v5's captions sit in their .field).
+                for width in (840, 420):
+                    browser.set_window_size(width, 900)
+                    wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+                    under = browser.execute_script(HELP_UNDER_KEY)
+                    check(f"online, « listening » at {width} px, an address of one's own: the key's help within its field's width, under it (D123)",
+                          under is not None and under[0], under)
+                    if width == 840:
+                        # Side by side, the help under the key moves neither field: the list and the key start on one line.
+                        tops = browser.execute_script("return ['transcription-service', 'transcription-key'].map((id) =>"
+                                                      " Math.round(document.getElementById(id)?.getBoundingClientRect().top ?? -1))")
+                        check("online, « listening » at 840 px, an address of one's own: « Service » and « Clé d’API » side by side, their fields"
+                              " on one line, the help under the key alone (D123)", -1 not in tops and max(tops) - min(tops) <= 1, tops)
+                    if browser.execute_script(KEYS_IN_VIEW):
+                        shot(browser, f"d123-online-listening-own-help-{width}")
+                        browser.execute_script(SCROLL_BACK)
+                browser.set_window_size(1100, 800)
+                browser.execute_script(ADDRESS_TYPED, "named")
+                named = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [False, []], 3)
+                check("online, « listening », « Avancé » unfolded on the named service's own address: no « optional » under its key (D123)",
+                      unfolded and named, browser.execute_script(KEY_HELP))
+                browser.execute_script(ADDRESS_TYPED, "https://hears.example/v1")
+                advanced_to(browser, "transcription", False)
+            if way == "here":
+                developer = browser.execute_script("const d = document.getElementById('developer'); return d ? d.getClientRects().length > 0 : null")
+                check("here, at rest: the developer mode's switch folded under « Avancé » (D123)", developer is False, developer)
+    # In English too, where the help is its own sentence: « Écoute » with a service for each step at 420 px, the help
+    # under the transcription's key measured inside its card (D95), no name said twice.
+    meetings = WORK / "at-rest-online-en"
+    meetings.mkdir(exist_ok=True)
+    window = Window(meetings, "en_US.UTF-8", ways["online"])
+    window.env.update(XDG_DATA_HOME=str(data))
+    with window as browser:
+        browser.set_window_size(420, 900)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-advanced"), 10)
+        advanced_to(browser, "transcription", True)  # the help is said for an address of one's own (D123)
+        drawn = wait_for(browser, lambda b: b.execute_script(KEY_HELP)[0], 10)
+        for width in (840, 420):  # before and after, for the audit against v5, the same widths as in French
+            browser.set_window_size(width, 900)
+            wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+            shot(browser, f"d123-online-en-listening-{width}")
+            if browser.execute_script(KEYS_IN_VIEW):
+                shot(browser, f"d123-online-en-listening-keys-{width}")
+                browser.execute_script(SCROLL_BACK)
+        wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
+        over = browser.execute_script(SETTINGS_OVERFLOW)
+        help_box = browser.execute_script("const h = document.getElementById('transcription-key-help'), c = h?.closest('section.card');"
+                                          " if (!h || !c) return null; const r = h.getBoundingClientRect(), k = c.getBoundingClientRect();"
+                                          " return [h.textContent.trim(), r.width > 0 && r.left >= k.left - 0.5 && r.right <= k.right + 0.5]")
+        check("online, English, « listening » at 420 px: nothing past its card or the window, the key's help inside its card (D95, D123)",
+              bool(drawn) and over == [] and help_box == ["Optional if your server doesn’t ask for one.", True], (over, help_box))
+        laid = browser.execute_script(SETTINGS_SAID_TWICE)
+        check("online, English, « listening » at 420 px: no name said twice (D123)", laid["twice"] == [], laid)
 
 
 def toasts_said(now: dt.datetime) -> None:
@@ -6605,8 +6837,12 @@ def destinations_kept(now: dt.datetime) -> None:
             add("slack", "#équipe", good)
             kept = wait_for(browser, lambda b: len(b.execute_script(rows)) == 1, 10)
             row = browser.execute_script(rows)[0] if kept else ""
-            check("checked, the destination is listed: its name, its kind, its address as its host and the end of its path",
-                  kept and "#équipe" in row and "Slack" in row and "hooks.example" in row and secret not in row and secret[-4:] in row, row)
+            # At rest its name and its kind; its address, as its host and the end of its path, under « Partage »'s
+            # « Avancé », folded (D123, criterion 2).
+            whole = browser.execute_script("const p = document.getElementById('sharing-advanced-panel'); return p ? [p.hidden, p.textContent] : null")
+            check("checked, the destination is listed: its name and its kind at rest; its address as its host and the end of its path under « Avancé » (D123)",
+                  kept and "#équipe" in row and "Slack" in row and "hooks.example" not in row and secret[-4:] not in row
+                  and whole is not None and whole[0] and "hooks.example" in whole[1] and secret not in whole[1] and secret[-4:] in whole[1], [row, whole])
             check("the address field is emptied once kept", browser.find_element(By.ID, "destination-address").get_attribute("value") == "")
             # For an eye (lina's): the card with one destination, at the two widths, in both looks.
             for width in (1100, 420):
@@ -15061,18 +15297,18 @@ def pages_seen(now: dt.datetime) -> None:
                     browser.execute_script("document.getElementById('list').scrollTop = 0; scrollTo(0, 0)")
                     time.sleep(0.4)
                     if page == "settings":
-                        # A folder as the desktop's own choosers show one (#1232): its icon, one line in the body's font, its
-                        # own name whole — the path before it cut with « … » when it does not fit —, the whole path its tooltip.
+                        # A folder as GNOME's and macOS's folder buttons show one (D123, replacing #1232's cut path): its icon,
+                        # one line in the body's font, its own name whole, the whole path its tooltip.
                         folder = browser.execute_script(
                             "const b = document.getElementById('sessions-shown'), last = b.querySelector('.last'), box = b.getBoundingClientRect();"
                             "const lh = parseFloat(getComputedStyle(b).lineHeight) || 20;"
                             "return {icon: !!b.querySelector('svg'), mono: getComputedStyle(b).fontFamily.includes('monospace'),"
-                            " lines: Math.round((b.querySelector('.lead')?.getBoundingClientRect().height ?? box.height) / lh),"
+                            " lines: last ? Math.round(last.getBoundingClientRect().height / lh) : 0,"
                             " last: last ? [last.textContent, last.getBoundingClientRect().right <= box.right + 0.5, last.scrollWidth <= last.clientWidth] : null,"
                             " tip: b.title, value: document.getElementById('sessions').value, heard: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null,"
                             " hidden: !!document.getElementById(b.getAttribute('aria-describedby') ?? '')?.hidden,"
                             " none: getComputedStyle(document.getElementById('export-shown')).fontFamily.includes('monospace')}")
-                        check(f"{theme}, {width} px: the meetings' folder an icon and one line in the body's font, its name whole, its path the tooltip (#1232)",
+                        check(f"{theme}, {width} px: the meetings' folder an icon and one line in the body's font, its name whole, its path the tooltip (#1232, D123)",
                               folder["icon"] and not folder["mono"] and folder["lines"] == 1 and folder["last"]
                               and folder["last"][0] == folder["value"].rstrip("/").rsplit("/", 1)[-1] and folder["last"][1] and folder["last"][2]
                               and folder["tip"] == folder["value"] and not folder["none"], folder)
@@ -18051,6 +18287,7 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
+    settings_at_rest(now)
     focus_swept(now)
     meeting_actions_bar(now)
     meeting_exported(now)

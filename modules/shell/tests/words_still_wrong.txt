@@ -151,8 +151,6 @@ model window.model_named_missing[0] "Introuvable sur cet ordinateur. Remettez le
 model window.model_named_missing[0] "Not found on this computer. Put the file back or choose another model."
 model window.model_offer[0] "Download the model ({}, {})"
 model window.model_offer[0] "Télécharger le modèle ({}, {})"
-model window.model_state[0] "Modèle de transcription"
-model window.model_state[0] "Transcription model"
 model window.models_gone_transcription[0] "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé."
 model window.models_gone_transcription[0] "The transcription model chosen for this meeting is no longer installed — the one in Settings will be used."
 model window.models_intro[0] "For each step, choose what does the work: a model on this computer, an online service, or your own server."

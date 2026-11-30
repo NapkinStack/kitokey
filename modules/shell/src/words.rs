@@ -893,6 +893,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, a field's label. When: a service
     /// hears. At most: one line. Placeholders: none.
     pub service_key: &'static str,
+    /// Shows: Settings, « Modèles », the transcription's step, under the key's field, read with it. When: a
+    /// service hears. At most: one line. Placeholders: none.
+    pub service_key_help: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, a checkbox before anything is sent
     /// (D43). When: a service hears whose host is not this computer. At most: no limit.
     /// Placeholders: {} the host.
@@ -2336,7 +2339,7 @@ pub fn window(language: Language) -> Window {
             models_title: "Models",
             models_intro: "For each step, choose what does the work: a model on this computer, an online service, or your own server.",
             models_note: "“On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
-            model_state: "Transcription model",
+            model_state: "Status",
             model_ready: "Ready",
             model_here: "Installed · {} · works offline",
             model_missing: "Not downloaded yet.",
@@ -2358,9 +2361,10 @@ pub fn window(language: Language) -> Window {
             speech_fetching: "macOS is downloading Apple’s model…",
             speech_failed: "Couldn’t download Apple’s model. Try again later; Whisper is still available.",
             service_option: "A service I name",
-            service_address: "Service address",
+            service_address: "Server address",
             service_model: "Model",
-            service_key: "API key (if required)",
+            service_key: "API key",
+            service_key_help: "Optional if your server doesn’t ask for one.",
             service_agree: "I agree to send my meetings’ audio to {}",
             service_save: "Save",
             service_test: "Test",
@@ -2947,7 +2951,7 @@ pub fn window(language: Language) -> Window {
             models_title: "Modèles",
             models_intro: "Pour chaque étape, choisissez qui fait le travail\u{a0}: un modèle sur cet ordinateur, un service en ligne ou votre propre serveur.",
             models_note: "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau du système, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-            model_state: "Modèle de transcription",
+            model_state: "État",
             model_ready: "Prêt",
             model_here: "Installé · {} · fonctionne hors connexion",
             model_missing: "Pas encore téléchargé.",
@@ -2969,9 +2973,10 @@ pub fn window(language: Language) -> Window {
             speech_fetching: "macOS télécharge le modèle d’Apple…",
             speech_failed: "Impossible de télécharger le modèle d’Apple. Réessayez plus tard\u{202f}; Whisper reste disponible.",
             service_option: "Un service que je choisis",
-            service_address: "Adresse du service",
+            service_address: "Adresse du serveur",
             service_model: "Modèle",
-            service_key: "Clé d’API (si demandée)",
+            service_key: "Clé d’API",
+            service_key_help: "Facultative si votre serveur n’en demande pas.",
             service_agree: "J’accepte que le son de mes réunions soit envoyé à {}",
             service_save: "Enregistrer",
             service_test: "Tester",
