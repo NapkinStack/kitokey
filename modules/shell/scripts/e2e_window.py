@@ -13281,8 +13281,9 @@ def meeting_details(now: dt.datetime) -> None:
                 shot_themed(browser, f"d121-details-{width}-light", "light")
                 shot_themed(browser, f"d121-details-{width}-dark", "dark")
             else:
-                check(f"{width} px: folded to its icon, still named « Confidentielle »", (browser.execute_script(PILL) or {}).get("name") == "Confidentielle",
-                      browser.execute_script(PILL))
+                tip = browser.execute_script("return document.getElementById('confidential-switch').title")
+                check(f"{width} px: folded to its icon, still named « Confidentielle », its tooltip saying the name first",
+                      (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip.startswith("Confidentielle"), [browser.execute_script(PILL), tip])
         # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
               " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"

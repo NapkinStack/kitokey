@@ -773,7 +773,8 @@ function confidentialCard(session, confidential, words) {
   const card = element("button", "privpill");
   card.type = "button";
   card.id = "confidential-switch";
-  card.title = words.confidential_says;
+  // Its name first in its tooltip, its word hidden under 1400 px as a control folded to its icon (GNOME HIG, Material).
+  card.title = `${words.confidential_chip}. ${words.confidential_says}`;
   // What it means, read with it by a screen reader as the tooltip shows it to the pointer; outside the button, which
   // would make it part of its name.
   const described = element("span", "unseen", words.confidential_says);
