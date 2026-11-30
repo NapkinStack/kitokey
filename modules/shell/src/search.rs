@@ -33,15 +33,16 @@ pub struct Found {
     pub transcripts: Vec<Hit>,
 }
 
-/// Text as it is sought: decomposed, its marks taken away, in lower case.
+/// Text as it is sought: decomposed, its marks taken away, in lower case — the whole text lowered, as JavaScript's
+/// `toLowerCase` does, so a final sigma is the window's (`tests/folding.json`).
 pub fn folded(text: &str) -> String {
     let categories = CodePointMapData::<GeneralCategory>::new();
-    DecomposingNormalizerBorrowed::new_nfd()
+    let unmarked: String = DecomposingNormalizerBorrowed::new_nfd()
         .normalize(text)
         .chars()
         .filter(|c| !GeneralCategoryGroup::Mark.contains(categories.get(*c)))
-        .flat_map(char::to_lowercase)
-        .collect()
+        .collect();
+    unmarked.to_lowercase()
 }
 
 /// What `typed` finds in `listed`; `None` once `current` says a newer search replaced this one, asked before each
