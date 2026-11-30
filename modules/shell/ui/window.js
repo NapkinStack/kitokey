@@ -1578,12 +1578,18 @@ async function found(value, typed, titled) {
       const name = nameOf(hit);
       const link = element("a", "card session found");
       link.href = `#/meeting/${encodeURIComponent(name)}`;
-      // The meeting it is in, named as its row names it: its title, or its day.
-      const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"] .day`);
+      // The meeting it is in, named as its row names it: its title, or its day; beneath a title found, its day, the
+      // passage already being its title.
+      const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"]`);
+      const of = (key === "titles" && row?.querySelector(".on")) || row?.querySelector(".day");
       const passage = element("span", "passage", hit.passage);
       marking(passage, typed);
-      link.append(passage, element("span", "of", row?.textContent ?? name));
-      if (hit.start !== null) link.append(element("span", "at", clock(hit.start)));
+      // From a transcript, its time before the passage, as the transcript sets a line's: never under a date, where
+      // it would read as an hour.
+      const said = element("span", "said");
+      if (hit.start !== null) said.append(element("span", "at", clock(hit.start)));
+      said.append(passage);
+      link.append(said, element("span", "of", of?.textContent ?? name));
       link.addEventListener("click", () => (cue = { name, tab, start: hit.start }));
       const item = element("li");
       item.append(link);
