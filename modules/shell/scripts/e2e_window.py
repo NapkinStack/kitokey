@@ -4497,6 +4497,13 @@ KEYS_IN_VIEW = ("const k = document.getElementById('transcription-key'); if (!k)
                 " for (let e = k.parentElement; e; e = e.parentElement) window.__scrolled.push([e, e.scrollTop]);"
                 " k.scrollIntoView({block: 'center'}); return true")
 SCROLL_BACK = "for (const [e, top] of window.__scrolled ?? []) e.scrollTop = top"
+# The transcription key's help: shown, and what its field is described by.
+KEY_HELP = ("const f = document.getElementById('transcription-key'), h = document.getElementById('transcription-key-help');"
+            " return [!!h && !h.hidden && h.getClientRects().length > 0,"
+            " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]")
+# « Avancé »'s address typed as a person does: « named » types the named service's own, shown as its placeholder.
+ADDRESS_TYPED = ("const f = document.getElementById('transcription-provider'); f.value = arguments[0] === 'named' ? f.placeholder : arguments[0];"
+                 " f.dispatchEvent(new Event('input', {bubbles: true}))")
 
 
 def settings_at_rest(now: dt.datetime) -> None:
@@ -4574,10 +4581,23 @@ def settings_at_rest(now: dt.datetime) -> None:
                     " const t = g && document.getElementById(g.getAttribute('aria-labelledby'));"
                     " return [f?.labels?.[0]?.textContent.trim() ?? null, t ? t.textContent.trim() : null,"
                     " (f?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((d) => document.getElementById(d)?.textContent.trim())]; })")
-                check("online, « listening »: both keys named « Clé d’API », each in a group named by its step, the two names apart;"
-                      " the transcription's key described « Facultative si votre serveur n’en demande pas. » (D123)",
-                      [g[0] for g in groups] == ["Clé d’API", "Clé d’API"] and all(g[1] for g in groups) and groups[0][1] != groups[1][1]
-                      and groups[0][2] == ["Facultative si votre serveur n’en demande pas."], groups)
+                check("online, « listening »: both keys named « Clé d’API », each in a group named by its step, the two names apart (D123)",
+                      [g[0] for g in groups] == ["Clé d’API", "Clé d’API"] and all(g[1] for g in groups) and groups[0][1] != groups[1][1], groups)
+                # « Facultative si votre serveur n’en demande pas. » is true of an address of one's own alone: a named
+                # service (OpenRouter) asks for its key, « Avancé » folded or not.
+                at_rest = browser.execute_script(KEY_HELP)
+                check("online, « listening », a named service, « Avancé » folded: no « optional » under its key, none read with it (D123)",
+                      at_rest == [False, []], at_rest)
+                unfolded = advanced_to(browser, "transcription", True)
+                own = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [True, ["Facultative si votre serveur n’en demande pas."]], 3)
+                check("online, « listening », « Avancé » unfolded on an address of one's own: « Facultative si votre serveur n’en demande pas. »"
+                      " under the key, read with it (aria-describedby) (D123)", unfolded and own, browser.execute_script(KEY_HELP))
+                browser.execute_script(ADDRESS_TYPED, "named")
+                named = wait_for(browser, lambda b: b.execute_script(KEY_HELP) == [False, []], 3)
+                check("online, « listening », « Avancé » unfolded on the named service's own address: no « optional » under its key (D123)",
+                      unfolded and named, browser.execute_script(KEY_HELP))
+                browser.execute_script(ADDRESS_TYPED, "https://hears.example/v1")
+                advanced_to(browser, "transcription", False)
             if way == "here":
                 developer = browser.execute_script("const d = document.getElementById('developer'); return d ? d.getClientRects().length > 0 : null")
                 check("here, at rest: the developer mode's switch folded under « Avancé » (D123)", developer is False, developer)
@@ -4590,7 +4610,9 @@ def settings_at_rest(now: dt.datetime) -> None:
     with window as browser:
         browser.set_window_size(420, 900)
         browser.execute_script("location.hash = '#/settings/listening'")
-        drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-key-help"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-advanced"), 10)
+        advanced_to(browser, "transcription", True)  # the help is said for an address of one's own (D123)
+        drawn = wait_for(browser, lambda b: b.execute_script(KEY_HELP)[0], 10)
         for width in (840, 420):  # before and after, for the audit against v5, the same widths as in French
             browser.set_window_size(width, 900)
             wait_for(browser, lambda b: b.execute_script(SETTINGS_OVERFLOW) == [], 3)
