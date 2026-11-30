@@ -8421,6 +8421,9 @@ def channel_added_from_page(now: dt.datetime) -> None:
     print("DB. « Partager » with no channel: « Ajouter un canal », Settings' form in a sheet of the page (D121)")
     meetings = WORK / "channel-from-page"
     folder = meetings / "2026-11-25_10-00"
+    # A meeting with no summary yet: « Envoyer… » has nothing to send, and says so (D67, nora's remark on #1333).
+    bare = meetings / "2026-11-26_09-00"
+    session(bare, now - dt.timedelta(hours=6), 20, {"local.wav": 1000})
     session(folder, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
     (folder / "minutes.md").write_text(
         "---\ncontract: minutes/v3\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
@@ -8435,8 +8438,10 @@ def channel_added_from_page(now: dt.datetime) -> None:
              " focused: document.activeElement && d.contains(document.activeElement) ? document.activeElement.getAttribute('type') : null,"
              " settings: !!document.querySelector('#settings:not([hidden])') && document.getElementById('settings').getClientRects().length > 0}")
     for language, theme, words in (
-        ("fr_FR.UTF-8", "light", {"add": "Ajouter un canal", "send": "Envoyer…", "button": "Ajouter", "added": "Destination Équipe produit ajoutée."}),
-        ("en_US.UTF-8", "dark", {"add": "Add a channel", "send": "Send…", "button": "Add", "added": "Destination Équipe produit added."}),
+        ("fr_FR.UTF-8", "light", {"add": "Ajouter un canal", "send": "Envoyer…", "button": "Ajouter", "added": "Destination Équipe produit ajoutée.",
+                                  "nothing": "Rien à envoyer\u00a0: le compte rendu n’est pas encore rédigé."}),
+        ("en_US.UTF-8", "dark", {"add": "Add a channel", "send": "Send…", "button": "Add", "added": "Destination Équipe produit added.",
+                                 "nothing": "Nothing to send: the summary is not written yet."}),
     ):
         short = language[:2]
         window = Window(meetings, language, "reminder = false\n")
@@ -8520,6 +8525,17 @@ def channel_added_from_page(now: dt.datetime) -> None:
             check(f"{short}: then « Partager » sends to it, « {words['add']} » no longer offered",
                   bool(items) and words["add"] not in [said for _, said in items] and any(said.startswith(words["send"][:-1]) for _, said in items), items)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            # A channel set up, no summary yet: « Envoyer… » pressed is never silent (D67), said beside « Partager ».
+            browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == bare.name
+                     and b.find_elements(By.ID, "share-open"), 10)
+            time.sleep(0.6)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, "share-send")
+            nothing = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["nothing"], 3)
+            check(f"{short}: a channel, no summary yet: « {words['send']} » says « {words['nothing']} », never silent (D67)",
+                  nothing, browser.execute_script("return document.getElementById('share-said')?.textContent"))
 
 
 def meeting_actions_bar(now: dt.datetime) -> None:
