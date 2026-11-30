@@ -40,7 +40,7 @@ use kitokey_shell::{
     named, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
-    registry, sending,
+    registry, search, sending,
     sessions::{self, Listed},
     settings::{self, After, Appearance, Engine, KeepAudio, Log, Settings},
     sound_check,
@@ -70,6 +70,8 @@ struct Shell {
     saving: Mutex<()>,
     /// Why the system's keyring could not be opened, when it could not.
     keyring: Mutex<Option<String>>,
+    /// The search asked last (D127): a search sees it moved, and stops, once a newer one is asked.
+    searches: std::sync::atomic::AtomicU64,
     /// The system's language, read at start: the interface's unless the user chose one (D64), and
     /// the one SpeechAnalyzer hears in when a meeting names none — never the interface's.
     system: Language,
@@ -378,6 +380,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             listed,
+            searched,
             destination_added,
             destination_forgotten,
             microphones_listed,
@@ -554,6 +557,7 @@ fn main() {
                 settings_read: Mutex::new(read.is_ok()),
                 saving: Mutex::new(()),
                 keyring: Mutex::new(None),
+                searches: std::sync::atomic::AtomicU64::new(0),
                 system,
                 recording: Mutex::new(None),
                 recorded: Mutex::new(None),
@@ -1054,6 +1058,24 @@ type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it
 /// has not read yet.
+/// The meetings that hold the words typed (D127), read off the window's thread; `None` when a newer search replaced
+/// this one before it ended: the last words typed win.
+#[tauri::command]
+async fn searched(app: AppHandle, typed: String) -> Option<search::Found> {
+    use std::sync::atomic::Ordering::SeqCst;
+    let asked = app.state::<Shell>().searches.fetch_add(1, SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let current = || shell.searches.load(SeqCst) == asked;
+        let recorded = shell.recorded.lock().unwrap().clone();
+        let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
+        search::found(&listed, &typed, &current)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 #[tauri::command]
 async fn listed(app: AppHandle) -> Result<Listing, Told> {
     let asked = app.clone();

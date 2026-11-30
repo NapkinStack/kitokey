@@ -44,15 +44,31 @@ fn found(root: &Path, typed: &str) -> Found {
 }
 
 fn names(hits: &[search::Hit]) -> Vec<String> {
-    hits.iter().map(|hit| hit.folder.file_name().unwrap().to_string_lossy().into_owned()).collect()
+    hits.iter()
+        .map(|hit| hit.folder.file_name().unwrap().to_string_lossy().into_owned())
+        .collect()
 }
 
 #[test]
 fn each_kind_is_found_apart_with_its_passage_and_the_transcript_s_time() {
     let root = tempfile::tempdir().unwrap();
     meeting(root.path(), "a", "2026-11-03T10:00:00+01:00", Some("Budget 2027"), None, &[]);
-    meeting(root.path(), "b", "2026-11-02T10:00:00+01:00", None, Some("## Décisions\n\n- Le budget est revu en janvier."), &[]);
-    meeting(root.path(), "c", "2026-11-01T10:00:00+01:00", None, None, &[(3.0, "Bonjour."), (754.2, "Le Budget, on en parle jeudi.")]);
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        Some("## Décisions\n\n- Le budget est revu en janvier."),
+        &[],
+    );
+    meeting(
+        root.path(),
+        "c",
+        "2026-11-01T10:00:00+01:00",
+        None,
+        None,
+        &[(3.0, "Bonjour."), (754.2, "Le Budget, on en parle jeudi.")],
+    );
     let found = found(root.path(), "budget");
     assert_eq!(names(&found.titles), ["a"]);
     assert_eq!(found.titles[0].passage, "Budget 2027");
@@ -67,8 +83,22 @@ fn each_kind_is_found_apart_with_its_passage_and_the_transcript_s_time() {
 #[test]
 fn every_word_typed_is_sought_in_one_passage_accents_and_case_aside() {
     let root = tempfile::tempdir().unwrap();
-    meeting(root.path(), "both", "2026-11-02T10:00:00+01:00", None, None, &[(10.0, "Le BUDGET sera révisé.")]);
-    meeting(root.path(), "apart", "2026-11-01T10:00:00+01:00", None, None, &[(10.0, "Le budget."), (20.0, "Il sera revise.")]);
+    meeting(
+        root.path(),
+        "both",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(10.0, "Le BUDGET sera révisé.")],
+    );
+    meeting(
+        root.path(),
+        "apart",
+        "2026-11-01T10:00:00+01:00",
+        None,
+        None,
+        &[(10.0, "Le budget."), (20.0, "Il sera revise.")],
+    );
     let found = found(root.path(), "  budgét   REVISE ");
     assert_eq!(names(&found.transcripts), ["both"]);
     assert_eq!(found.transcripts[0].passage, "Le BUDGET sera révisé.");
@@ -79,20 +109,44 @@ fn a_long_passage_is_cut_on_spaces_around_the_word() {
     let root = tempfile::tempdir().unwrap();
     let before = "mot ".repeat(300);
     let after = " suite".repeat(300);
-    meeting(root.path(), "long", "2026-11-01T10:00:00+01:00", None, Some(&format!("{before}budget{after}")), &[]);
+    meeting(
+        root.path(),
+        "long",
+        "2026-11-01T10:00:00+01:00",
+        None,
+        Some(&format!("{before}budget{after}")),
+        &[],
+    );
     let passage = &found(root.path(), "budget").minutes[0].passage;
-    assert!(passage.chars().count() <= search::PASSAGE_MOST, "{} characters: {passage}", passage.chars().count());
+    assert!(
+        passage.chars().count() <= search::PASSAGE_MOST,
+        "{} characters: {passage}",
+        passage.chars().count()
+    );
     assert!(passage.contains("budget"), "{passage}");
     assert!(passage.starts_with("…") && passage.ends_with("…"), "{passage}");
     // Never a word cut in two: each piece between the ellipses is a whole word.
     let inner = passage.trim_start_matches('…').trim_end_matches('…');
-    assert!(inner.split(' ').filter(|w| !w.is_empty()).all(|w| ["mot", "budget", "suite"].contains(&w)), "{passage}");
+    assert!(
+        inner
+            .split(' ')
+            .filter(|w| !w.is_empty())
+            .all(|w| ["mot", "budget", "suite"].contains(&w)),
+        "{passage}"
+    );
 }
 
 #[test]
 fn one_result_per_meeting_and_group_the_first_the_meetings_newest_first() {
     let root = tempfile::tempdir().unwrap();
-    meeting(root.path(), "older", "2026-11-01T10:00:00+01:00", None, None, &[(5.0, "budget un"), (9.0, "budget deux")]);
+    meeting(
+        root.path(),
+        "older",
+        "2026-11-01T10:00:00+01:00",
+        None,
+        None,
+        &[(5.0, "budget un"), (9.0, "budget deux")],
+    );
     meeting(root.path(), "newer", "2026-11-05T10:00:00+01:00", None, None, &[(7.0, "le budget")]);
     let found = found(root.path(), "budget");
     assert_eq!(names(&found.transcripts), ["newer", "older"]);
@@ -102,8 +156,18 @@ fn one_result_per_meeting_and_group_the_first_the_meetings_newest_first() {
 #[test]
 fn a_summary_s_front_matter_and_markup_are_not_its_text() {
     let root = tempfile::tempdir().unwrap();
-    meeting(root.path(), "m", "2026-11-01T10:00:00+01:00", None, Some("## Points\n\n1. **Le contrat** est signé."), &[]);
-    assert!(found(root.path(), "minutes").minutes.is_empty(), "the front matter's contract is no text of the summary");
+    meeting(
+        root.path(),
+        "m",
+        "2026-11-01T10:00:00+01:00",
+        None,
+        Some("## Points\n\n1. **Le contrat** est signé."),
+        &[],
+    );
+    assert!(
+        found(root.path(), "minutes").minutes.is_empty(),
+        "the front matter's contract is no text of the summary"
+    );
     assert_eq!(found(root.path(), "contrat").minutes[0].passage, "Le contrat est signé.");
 }
 
@@ -124,7 +188,14 @@ fn nothing_typed_finds_nothing_and_an_unreadable_file_is_passed_over() {
 fn a_search_a_newer_one_replaced_stops_and_says_so() {
     let root = tempfile::tempdir().unwrap();
     for at in 0..5 {
-        meeting(root.path(), &format!("m{at}"), &format!("2026-11-0{}T10:00:00+01:00", at + 1), None, None, &[(1.0, "budget")]);
+        meeting(
+            root.path(),
+            &format!("m{at}"),
+            &format!("2026-11-0{}T10:00:00+01:00", at + 1),
+            None,
+            None,
+            &[(1.0, "budget")],
+        );
     }
     let listed = sessions::list(root.path(), None);
     let asked = std::cell::Cell::new(0);
@@ -133,5 +204,9 @@ fn a_search_a_newer_one_replaced_stops_and_says_so() {
         asked.get() < 3
     };
     assert!(search::found(&listed, "budget", &current).is_none(), "replaced, it gives nothing");
-    assert!(asked.get() < listed.len() + 1, "it stops at once, not after reading every meeting: asked {} times", asked.get());
+    assert!(
+        asked.get() < listed.len() + 1,
+        "it stops at once, not after reading every meeting: asked {} times",
+        asked.get()
+    );
 }
