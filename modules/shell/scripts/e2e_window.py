@@ -4358,7 +4358,11 @@ def models_advanced(now: dt.datetime) -> None:
             if got:
                 press(browser, "redo-dialog-cancel")
                 redo_closed(browser)
-            # A model gone: said on the page, Settings' standing in.
+            # A model gone: said on the page, Settings' standing in. « Détails » folded first by the person, as a meeting
+            # opens: the page opens it by itself to say it (D121 4b, nora's y25).
+            if browser.execute_script("return document.getElementById('meeting-details')?.open === true"):
+                browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+                wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === false"), 3)
             (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}}))
             tiny.unlink()
             browser.execute_script("location.hash = '#/'")
@@ -4367,6 +4371,8 @@ def models_advanced(now: dt.datetime) -> None:
             gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
             check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
                   said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
+            check("« Détails » folded, opened by the page to say it (D121 4b)",
+                  browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
             got = redo_open(browser, "transcription") or {}
             check("and in Refaire's dialog: « Par défaut » checked, the model gone said, never silently another",
                   got.get("checked") == "Whisper adv settings" and "n’est plus installé" in (got.get("said") or ""), got)
@@ -13321,6 +13327,12 @@ def meeting_details(now: dt.datetime) -> None:
                 tip = browser.execute_script("return document.getElementById('confidential-switch').title")
                 check(f"{width} px: folded to its icon, still named « Confidentielle », its tooltip saying the name first",
                       (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip.startswith("Confidentielle"), [browser.execute_script(PILL), tip])
+                # Its word rendered, clipped — never display:none, which takes it out of its accessible name (AccName) —; its
+                # switch not drawn; 32 px wide (nora's y27, y29, y30).
+                folded = browser.execute_script("const b = document.getElementById('confidential-switch'), n = getComputedStyle(b.querySelector('.name')),"
+                                                " w = getComputedStyle(b.querySelector('.sw')); return [n.display, n.visibility, w.display, Math.round(b.getBoundingClientRect().width)]")
+                check(f"{width} px: folded, its word clipped yet rendered, its switch not drawn, 32 px wide",
+                      folded[0] != "none" and folded[1] == "visible" and folded[2] == "none" and abs(folded[3] - 32) <= 1, folded)
         # As mock-up v5's pill, whole from 1400 px: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         browser.set_window_size(1400, 800)
         wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
