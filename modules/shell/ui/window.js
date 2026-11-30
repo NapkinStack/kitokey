@@ -843,6 +843,24 @@ function heading(session, words) {
   return `${date} · ${time}`;
 }
 
+// A titled meeting's date, beneath its name in its row and above it on its page; its title Kitokey's guess from the
+// summary (D127), said so beside it: on the page in words, in the row — narrow — by the sparkles a summary written
+// shows (D126), named and in its tooltip, as Notion and Apple mark what a model wrote. The user's own name, nothing.
+function guessedOn(session, words, said) {
+  const on = element("span", "on", heading(session, words));
+  if (!session.guessed) return on;
+  const mark = element("span", "guessed");
+  mark.title = words.title_guessed;
+  mark.append(icon("sparkles"));
+  if (said) mark.append(words.title_guessed);
+  else {
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", words.title_guessed);
+  }
+  on.append(" ", mark);
+  return on;
+}
+
 // What a meeting holds. A list's row and a meeting's header say only what is not at rest —
 // recording, cut, its audio freed, a step being made —: the row's marks and the page's cards say
 // the rest, where each step ran with them (D89).
@@ -1358,7 +1376,7 @@ function row(session, words) {
   // Named by its minutes (D48): the name whole in its tooltip, the date beneath it.
   title.textContent = session.title ?? heading(session, words);
   if (session.title) title.title = session.title;
-  if (session.title) when.append(element("span", "on", heading(session, words)));
+  if (session.title) when.append(guessedOn(session, words, false));
   else when.append(title);
   if (session.seconds !== null) {
     const lasted = document.createElement("span");
@@ -3733,7 +3751,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const title = element("section", "meeting-title");
   const named = element("div", "named");
   // Named by its minutes (D48): the date above the name.
-  if (session.title) named.append(element("span", "on", heading(session, words)));
+  if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
