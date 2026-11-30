@@ -7277,10 +7277,12 @@ function palette() {
     shown.push([option, act]);
     return option;
   };
-  const told = () => {
+  // `reading`: the shell not answered yet for the words typed, nothing is said — « Rien ne correspond » only once it has
+  // answered, never a status taken back a moment later (WCAG 4.1.3).
+  const told = (reading = false) => {
     field.setAttribute("aria-expanded", String(shown.length > 0));
     list.hidden = !shown.length;
-    said.textContent = shown.length ? "" : fill(words.palette[3], field.value.trim());
+    said.textContent = shown.length || reading ? "" : fill(words.palette[3], field.value.trim());
     mark();
   };
   const draw = () => {
@@ -7295,7 +7297,7 @@ function palette() {
       for (const [, parts, act] of kept) box.append(optionOf(parts, act));
       list.append(box);
     }
-    told();
+    told(typed.length > 0);
     // D127's search (D128 criterion 2): the meetings whose summary or transcript holds the words, after those named so,
     // each once, its passage beneath, as Spotlight and Raycast show a hit; Entrée opens it there (`cue`). They come when
     // the shell answers, the active option kept: they only ever join the list's end.
@@ -7322,7 +7324,7 @@ function palette() {
         box.append(option);
       }
       told();
-    }, () => {});
+    }, () => now === asked && dialog.open && told());
   };
   field.addEventListener("input", draw);
   field.addEventListener("keydown", (event) => {
