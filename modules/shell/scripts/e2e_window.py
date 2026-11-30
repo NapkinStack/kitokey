@@ -6069,7 +6069,14 @@ def speakers_by_line(now: dt.datetime) -> None:
     print("DJ. each line of a transcript named by the user: one line, or a voice everywhere (D131)")
     meetings = WORK / "speakers-by-line"
     meeting = meetings / "2026-11-30_14-00"
-    session(meeting, now - dt.timedelta(hours=2), 30, {"local.wav": 1000}, form="v3")
+    session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
+    # A sound that plays, as AB's: each line a button in the order of Tab, one at a time (D26, D62).
+    with wave.open(str(meeting / "local.wav"), "wb") as made:
+        made.setparams((2, 3, 48000, 0, "NONE", "not compressed"))
+        made.writeframes(bytes(6 * 48000 * 10))
+    (meeting / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((meeting / "session.json").read_text())
+    (meeting / "session.json").write_text(json.dumps(record | {"tracks": {"local": {"device": "Mic"}}}))
     current = meeting / "transcript.jsonl"
     current.write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
@@ -6078,16 +6085,8 @@ def speakers_by_line(now: dt.datetime) -> None:
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
         '{"type":"complete","duration":7.0}\n')
-    idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
-            " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
     whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
-    def text() -> str:
-        # Set aside while it is made again: absent for a moment, read as empty, never raised.
-        try:
-            return current.read_text()
-        except OSError:
-            return ""
-    held = lambda: [json.loads(line) for line in text().splitlines() if line.strip()]
+    held = lambda: [json.loads(line) for line in current.read_text().splitlines() if line.strip()]
     voices = lambda: (json.loads((meeting / "speakers.json").read_text()) if (meeting / "speakers.json").is_file() else {}).get("voices")
     panel_open = lambda b: bool(b.find_elements(By.ID, "voice-name"))
     window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
@@ -6097,7 +6096,7 @@ def speakers_by_line(now: dt.datetime) -> None:
             wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
             return wait_for(browser, lambda b: b.execute_script(
-                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0 and b.execute_script(idle), 15)
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0, 15)
 
         # Each line's speaker by its id, never a reference held across a redraw: absent, None.
         def who(index):
@@ -6153,7 +6152,7 @@ def speakers_by_line(now: dt.datetime) -> None:
               shown and browser.execute_script(said_now) == "Saisissez un nom, ou appuyez sur Échap pour annuler."
               and browser.execute_script(typed) == "   " and all("given" not in line for line in held()) and voices() is None,
               [browser.execute_script(said_now), browser.execute_script(typed), voices()])
-        ActionChains(browser).send_keys(Keys.CONTROL, "a").perform()
+        browser.execute_script("document.getElementById('voice-name')?.select()")
         ActionChains(browser).send_keys("Personne").perform()
         # Back to the window while typing (window.js's focus draws the page anew): the field and what is typed stay.
         browser.execute_script("window.dispatchEvent(new Event('focus'))")
