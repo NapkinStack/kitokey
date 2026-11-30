@@ -6078,10 +6078,6 @@ def speakers_by_line(now: dt.datetime) -> None:
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
         '{"type":"complete","duration":7.0}\n')
-    data = WORK / "data-speakers-by-line"
-    model = data / "kitokey" / "models" / "ggml-tiny-a.bin"
-    model.parent.mkdir(parents=True)
-    model.write_bytes(b"\0" * 16)
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
     whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
@@ -6094,8 +6090,7 @@ def speakers_by_line(now: dt.datetime) -> None:
     held = lambda: [json.loads(line) for line in text().splitlines() if line.strip()]
     voices = lambda: (json.loads((meeting / "speakers.json").read_text()) if (meeting / "speakers.json").is_file() else {}).get("voices")
     panel_open = lambda b: bool(b.find_elements(By.ID, "voice-name"))
-    window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{model}"\n')
-    window.env.update(XDG_DATA_HOME=str(data))
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
     with window as browser:
         def page():
             browser.execute_script("location.hash = '#/'")

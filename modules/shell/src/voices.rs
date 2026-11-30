@@ -3,7 +3,7 @@
 //! `#` — and its `given` to when, the file replaced whole; the label's name is kept in `speakers.json`'s `voices`
 //! (`session-audio/v3`). No voice's sound is ever measured.
 
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -169,9 +169,4 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
             lines.write(&folder.join(TRANSCRIPT))
         }
     }
-}
-
-/// The voices' names the meeting holds, keyed `<track>/<voice>`.
-pub fn names(folder: &Path) -> BTreeMap<String, String> {
-    speakers::voices(folder)
 }
