@@ -646,12 +646,12 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .meeting-head .meeting-private > .privpill { order: 1; }
 .meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
 .meeting-head > .note { order: 2; }
-/* Under 1400 px, the threshold of the meeting's tabs: an icon button of 32 px, its lock alone — open or shut, violet
+/* Under 1400 px, the threshold of the meeting's tabs: an icon button of 32 px, its corners v5's icon buttons' (--r-sm), its lock alone — open or shut, violet
    when on —, its word kept as its name and first in its tooltip (a toolbar's control folded to its icon, GNOME HIG,
    Material). Whole, the name would keep 186 px at 1100 (1072 − 370 − 192 − 32 at 1400); with its switch, 288, where
    the name and its length go to two lines (the header 66 px, D89's 56 lost). */
 @media (max-width: 1399px) {
-  .privpill { justify-content: center; width: var(--sp-8); padding: 0; }
+  .privpill { justify-content: center; width: var(--sp-8); padding: 0; border-radius: var(--r-sm); }
   .privpill .sw { display: none; }
   .privpill .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
