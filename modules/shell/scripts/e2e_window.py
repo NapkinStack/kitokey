@@ -11324,7 +11324,8 @@ def palette_used(now: dt.datetime) -> None:
     options grouped « Actions » and « Réunions ». A word typed keeps the actions that match — « Démarrer un
     enregistrement », the meeting's « Partager » and « Refaire » items, a section of Settings — and the meetings whose
     title holds it, accents and case aside; the arrows move the active option, Entrée acts, Échap closes and gives the
-    focus back. Nothing matching is said. Not taken from a field; axe clean. D127's search of the texts comes later."""
+    focus back. Nothing matching is said. Not taken from a field; axe clean. D127's search joins it (criterion 2): a word
+    said in a meeting lists that meeting under « Réunions », its passage beneath, and Entrée opens it at that line."""
     print("CZ. the command palette: Ctrl+K, an APG combobox, actions and meetings that match, the arrows, Entrée, Échap (D128b)")
     meetings = WORK / "palette"
     titled = {"2026-11-25_10-00": "Revue produit de la semaine", "2026-11-24_10-00": "Comité budget"}
@@ -11333,7 +11334,9 @@ def palette_used(now: dt.datetime) -> None:
         session(folder, now - dt.timedelta(days=2 + at), 10, {"local.wav": 1000})
         (folder / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n'
+            + ('{"type":"segment","speaker":"me","track":"local","start":4.5,"end":5.5,"text":"On renvoie le devis vendredi."}\n' if at == 0 else "")
+            + '{"type":"complete","duration":6.0}\n')
         (folder / "minutes.md").write_text(
             f"---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: {json.dumps(title)}\n---\n\n"
             "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
@@ -11423,6 +11426,28 @@ def palette_used(now: dt.datetime) -> None:
         check("↓ the next option active, ↑ back to the first; the focus kept in the field, one option selected",
               first and down.get("activeId") not in (None, first) and down.get("selected") == [down.get("activeId")] and down.get("focused")
               and up.get("activeId") == first, [first, down.get("activeId"), up.get("activeId"), down.get("focused")])
+        # D127's search (criterion 2): « devis », said in « Revue produit de la semaine » alone, in no title, lists that
+        # meeting under « Réunions », its passage beneath, the word marked, once the shell has answered.
+        typed(browser, "devis")
+        found = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
+        got = browser.execute_script(seen) or {}
+        marks = browser.execute_script("return [...document.querySelectorAll('#palette [role=option] mark')].map((m) => m.textContent)")
+        check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked",
+              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"],
+              [got.get("groups"), marks])
+        violations = axe_violations(browser)
+        check("the palette, a meeting found by what was said: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        chord(browser, Keys.ENTER)
+        at_line = ("const l = document.querySelector('#meeting .lines li[data-start=\"4.5\"]');"
+                   " return [location.hash, !!l && (l === document.activeElement || l.contains(document.activeElement)"
+                   " || l.closest('[role=tabpanel]') === document.activeElement), document.getElementById('meeting-tabs-tab-transcript')?.getAttribute('aria-selected') ?? null]")
+        reached = wait_for(browser, lambda b: b.execute_script(at_line) == [rows[0], True, "true"], 10)
+        check("Entrée on it: the palette closed, the meeting opened on « Transcription », the focus at that line",
+              reached and browser.execute_script(seen) is None, [browser.execute_script(at_line), browser.execute_script(seen)])
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').hidden"), 5)
+        browser.execute_script("const r = document.querySelector('#groups .session'); r.focus()")
+        opened(browser)
         got = typed(browser, "comité")
         chord(browser, Keys.ENTER)
         went = wait_for(browser, lambda b: b.execute_script("return location.hash") == rows[1], 5)
