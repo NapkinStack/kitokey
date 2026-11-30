@@ -1577,6 +1577,14 @@ async function found(value, typed, titled) {
   }
   // Replaced, here or by the shell: the newer search draws.
   if (asked !== searchAsked || result === null) return;
+  // A meeting is found by its name as its row says it too: an untitled one is named by its day, and the shell knows
+  // titles alone (`screens-and-delight.md` §2 C; #1400, the list's own search before D127a).
+  const titles = new Set(result.titles.map(nameOf));
+  for (const one of groups.querySelectorAll("a.session")) {
+    const day = one.querySelector(".day").textContent;
+    const name = decodeURIComponent(one.getAttribute("href").slice("#/meeting/".length));
+    if (!titles.has(name) && folded(day).includes(typed)) result.titles.push({ folder: name, passage: day, start: null });
+  }
   const parts = [];
   [["titles", null], ["minutes", "minutes"], ["transcripts", "transcript"]].forEach(([key, tab], at) => {
     if (result[key].length === 0) return;
@@ -1592,7 +1600,7 @@ async function found(value, typed, titled) {
       // The meeting it is in, named as its row names it: its title, or its day; beneath a title found, its day, the
       // passage already being its title.
       const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"]`);
-      const of = (key === "titles" && row?.querySelector(".on")) || row?.querySelector(".day");
+      const of = key !== "titles" ? row?.querySelector(".day") : row?.querySelector(".on") ?? row?.querySelector(".length");
       const passage = element("span", "passage", hit.passage);
       marking(passage, typed.split(/\s+/));
       // From a transcript, its time before the passage, as the transcript sets a line's: never under a date, where
