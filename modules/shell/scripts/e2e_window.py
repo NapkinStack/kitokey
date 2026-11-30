@@ -4978,7 +4978,13 @@ def microphone_chosen(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(state)["shown"], 8)
     def pick(browser) -> None:
         options(browser)
+        # What the page held when the name was pressed: the bar not yet as tall as it shows, the name was scrolled
+        # under the press and moved before its release, a press with no click (#1398).
+        browser.execute_script("window.pressedOn = null; document.addEventListener('mousedown', () => {"
+                               " const e = document.scrollingElement; window.pressedOn = [e.scrollHeight, innerHeight]; }, { capture: true, once: true });")
         press(browser, "small-microphone")
+        pressed = browser.execute_script("return window.pressedOn")
+        check("the name pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
     def to_the_name(browser) -> None:
         """By Tab alone, from where the window opened: the recording's gesture."""
         for _ in range(6):
