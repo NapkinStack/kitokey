@@ -15675,6 +15675,17 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("the model's list reached: « Avancé » unfolded, kept unfolded when Settings are drawn again", unfolded and kept, browser.execute_script(read, "transcribe"))
         found = axe_violations(browser)
         check("fr, light: « Écoute et rédaction » with its engine cards, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # Two « Avancé » in the tab, each described by its job's title (ines on #1395, WCAG 2.4.6).
+        described = browser.execute_script("return ['transcribe', 'write'].map((job) => { const t = document.getElementById(`engine-advanced-${job}`);"
+                                           " const d = t && document.getElementById(t.getAttribute('aria-describedby') || ''); return d ? d.textContent.trim() : null; })")
+        check("each job's « Avancé » described by its job's title, the two told apart", all(described) and described[0] != described[1], described)
+        # The engines unread (models_offered refused): no cards, the setup as it was, unfolded — nothing hidden behind
+        # a fold whose cards never came (D122).
+        browser.execute_script("const real = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (command, ...rest) =>"
+                               " command === 'models_offered' ? Promise.reject('refused') : real(command, ...rest); refresh();")
+        bare = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('engine-cards-transcribe') && !document.getElementById('engine-cards-write')"), 5)
+        shown = browser.execute_script("return ['model', 'minutes'].map((id) => !!document.getElementById(id)?.getClientRects().length)")
+        check("models_offered refused: no engine cards, the setup shown unfolded as before D122", bare and shown == [True, True], [bare, shown])
     tags.shutdown()
 
 

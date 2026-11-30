@@ -4149,6 +4149,11 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     toggle.type = "button";
     toggle.id = `engine-advanced-${job}`;
     toggle.setAttribute("aria-controls", `engine-advanced-${job}-panel`);
+    // Two « Avancé » in one tab: each described by its job's title, so a screen reader tells them apart (WCAG 2.4.6).
+    if (title) {
+      title.id ||= `engine-${job}-title`;
+      toggle.setAttribute("aria-describedby", title.id);
+    }
     toggle.append(icon("chevron-right"), element("span", "", words.advanced_title));
     const panel = element("div", "engine-advanced");
     panel.id = `engine-advanced-${job}-panel`;
