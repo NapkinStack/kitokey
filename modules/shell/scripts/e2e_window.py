@@ -11426,15 +11426,44 @@ def palette_used(now: dt.datetime) -> None:
         check("↓ the next option active, ↑ back to the first; the focus kept in the field, one option selected",
               first and down.get("activeId") not in (None, first) and down.get("selected") == [down.get("activeId")] and down.get("focused")
               and up.get("activeId") == first, [first, down.get("activeId"), up.get("activeId"), down.get("focused")])
+        # A meeting found by its name and by its text is listed once, by its name; one found by its text alone after it.
+        typed(browser, "budget")
+        both = wait_for(browser, lambda b: len(options(b.execute_script(seen) or {}, "Réunions")) >= 2, 5)
+        time.sleep(0.3)
+        got = browser.execute_script(seen) or {}
+        check("« budget », the name of one meeting and in both summaries: « Comité budget » once, by its name, then « Revue… » by its summary",
+              both and options(got, "Réunions") == ["Comité budget", "Revue produit de la semaine Le budget est validé."], got.get("groups"))
+        # While the shell reads, nothing is said yet: « Rien ne correspond » only once it has answered (WCAG 4.1.3).
+        # Each `searched` answered late, « d »'s the latest: only the last words' answer is drawn, never an older one.
+        browser.execute_script(
+            "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__late = 0;"
+            " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+            "   asked === 'searched'"
+            "   ? new Promise((done) => setTimeout(() => (window.__late++, done(core.invoke(asked, rest, options))), rest.typed === 'd' ? 1200 : 600))"
+            "   : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+        got = typed(browser, "devis")
+        check("« devis » typed, the shell not answered yet: nothing said, no « Rien ne correspond »",
+              got.get("said") == "" and options(got, "Réunions") == [], [got.get("said"), got.get("groups")])
+        late = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
+        time.sleep(1.5)
+        got = browser.execute_script(seen) or {}
+        check("« d »'s answer coming after « devis »'s: « devis »'s alone is drawn, and stays",
+              late and browser.execute_script("return window.__late") >= 2
+              and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
+              [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
+        browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
         # D127's search (criterion 2): « devis », said in « Revue produit de la semaine » alone, in no title, lists that
         # meeting under « Réunions », its passage beneath, the word marked, once the shell has answered.
         typed(browser, "devis")
         found = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
         got = browser.execute_script(seen) or {}
         marks = browser.execute_script("return [...document.querySelectorAll('#palette [role=option] mark')].map((m) => m.textContent)")
-        check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked",
-              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"],
-              [got.get("groups"), marks])
+        check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked, the list expanded, nothing said",
+              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"]
+              and got.get("said") == "" and got.get("expanded") == "true",
+              [got.get("groups"), marks, got.get("said"), got.get("expanded")])
         violations = axe_violations(browser)
         check("the palette, a meeting found by what was said: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
         for theme in ("light", "dark"):
