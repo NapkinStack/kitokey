@@ -13264,8 +13264,11 @@ def meeting_details(now: dt.datetime) -> None:
                  " p = document.getElementById('confidential-switch'); const r = (e) => e.getBoundingClientRect();"
                  " const mid = (e) => (r(e).top + r(e).bottom) / 2;"
                  " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
-                 " under: r(p).top >= r(a).bottom, nameWithBar: Math.abs(r(t).top - r(a).top) < 20, right: Math.round(innerWidth - r(p).right)}")
-        for width, wide in ((1920, True), (1400, True), (1100, False)):
+                 " under: r(p).top >= r(a).bottom, nameWithBar: Math.abs(r(t).top - r(a).top) < 20, right: Math.round(innerWidth - r(p).right),"
+                 " edge: (() => { const h = document.querySelector('#meeting .meeting-head'), s = getComputedStyle(h);"
+                 " return Math.round(Math.abs(r(h).right - parseFloat(s.paddingRight) - r(p).right) * 10) / 10; })()}")
+        # 1300 px: all three would hold one line there (a row of about 972 px), so only the threshold puts it under (nora's y21).
+        for width, wide in ((1920, True), (1400, True), (1300, False), (1100, False)):
             browser.set_window_size(width, 800)
             placed = wait_for(browser, lambda b, wide=wide: (b.execute_script(PLACE)["barLine"] if wide else b.execute_script(PLACE)["under"]), 3)
             place = browser.execute_script(PLACE)
@@ -13276,8 +13279,9 @@ def meeting_details(now: dt.datetime) -> None:
                 shot_themed(browser, f"d121-details-{width}-light", "light")
                 shot_themed(browser, f"d121-details-{width}-dark", "dark")
             else:
-                check(f"{width} px: the pill on its own line under the bar, the name and the bar on one line (D89)",
-                      placed and place["nameWithBar"], place)
+                # Its own line, at the right: not the bar's end wrapped, which falls at the left (nora's y21).
+                check(f"{width} px: the pill on its own line under the bar, at its right edge; the name and the bar on one line (D89)",
+                      placed and place["nameWithBar"] and place["edge"] <= 2, place)
         # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
               " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
@@ -13378,7 +13382,7 @@ def meeting_details(now: dt.datetime) -> None:
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
-        check("420 px: the pill on its own line under the bar", place["under"], place)
+        check("420 px: the pill on its own line under the bar, at its right edge", place["under"] and place["edge"] <= 2, place)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
