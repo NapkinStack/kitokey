@@ -973,6 +973,7 @@ function paintState(said, shown, of) {
     stopped.id = "making-stopped";
     said.replaceChildren(stopped);
     if (cancelledFrom?.id === said.id && cancelledFrom.name === said.dataset.name && offered && !offered.hidden) {
+      tabHolding(offered);
       offered.focus();
       cancelledFrom = null;
     }
@@ -2764,12 +2765,18 @@ function lineTimes(body, session, transcript, words) {
       // A segment holds its second from its start cut to whole, as the contract counts it.
       const all = lines ? [...lines.children] : [];
       const line = all.findLast((one) => Math.floor(Number(one.dataset.start)) <= second) ?? all[0];
+      // Under 1400 px the transcript is a tab (D121 4b): chosen, as an in-page link to content in another tab opens it, and the
+      // focus taken to the line, the link it left now hidden (WAI-ARIA APG: focus follows an in-page link).
+      const tabbed = Boolean(lines?.closest("[role=tabpanel]")?.hidden);
+      if (tabbed) document.getElementById("meeting-tabs-tab-transcript")?.click();
       if (line?.hidden) {
         const search = document.getElementById("search");
         search.value = "";
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
+      // The line when lines take the focus (a player there), else the transcript's panel.
+      if (tabbed) (line?.tabIndex === 0 ? line : lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
@@ -3384,6 +3391,52 @@ let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Refaire ».
 let meetingBar = null;
 
+// D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
+// Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
+// gone and their panels plain boxes, nothing left for a screen reader to call a tab. The tab the user chose stays
+// the meeting's while it is shown, through each redraw and each resize; a meeting without a summary yet opens on
+// its transcript; one whose summary cannot be read opens on it, where that is said (D67).
+const WIDE = matchMedia("(min-width: 1400px)");
+// The meeting's tab holding an element chosen when that tab is hidden, before the element is focused: a focus given
+// inside a hidden panel is lost on the page's body (D121 4b, D101).
+function tabHolding(shown) {
+  const panel = shown?.closest("#meeting [role=tabpanel]");
+  if (panel?.hidden) document.getElementById(panel.getAttribute("aria-labelledby"))?.click();
+}
+let meetingTab = null;
+let meetingLaidOut = null;
+WIDE.addEventListener("change", () => meetingLaidOut?.());
+function meetingTabs(columns, name, words, summary, transcript, summarised) {
+  const first = meetingTab?.name === name ? meetingTab.key : summarised ? "minutes" : "transcript";
+  let chosenByUser = false;
+  const made = tabsOf("meeting-tabs", words.meeting_tabs, [["minutes", words.minutes_title, summary], ["transcript", words.transcript_title, transcript]],
+    first, (key) => { if (chosenByUser) meetingTab = { name, key }; });
+  chosenByUser = true;
+  const laidOut = () => {
+    const wide = WIDE.matches;
+    made.list.hidden = wide;
+    for (const panel of made.panels) {
+      if (wide) {
+        panel.removeAttribute("role");
+        panel.removeAttribute("aria-labelledby");
+        panel.removeAttribute("tabindex");
+        panel.hidden = false;
+      } else {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", panel.id.replace("-panel-", "-tab-"));
+        panel.tabIndex = 0;
+      }
+    }
+    if (!wide) {
+      const key = made.list.querySelector("[aria-selected=true]")?.dataset.key ?? first;
+      made.panels.forEach((panel) => { panel.hidden = !panel.id.endsWith(`-panel-${key}`); });
+    }
+  };
+  meetingLaidOut = laidOut;
+  laidOut();
+  columns.append(made.list, ...made.panels);
+}
+
 // Asked first in the platform's own dialog (D120's `ask`, PDR-0008): what the meeting holds, that the system's trash
 // restores it, « Annuler » focused, the confirm destructive; Escape answers no, the focus back on « Plus ». Yes: sent
 // as « Faire de la place » sends it, the whole folder to the system's trash; refused (being recorded or made), said.
@@ -3420,6 +3473,7 @@ function cancelledFocused() {
   if (!said || said.dataset.name !== cancelledFrom.name || !said.classList.contains("stopped")) return;
   const offered = document.getElementById(said.id === "minutes-state" ? "make-minutes" : "make-transcript");
   if (!offered || offered.hidden) return;
+  tabHolding(offered);
   offered.focus();
   cancelledFrom = null;
 }
@@ -3601,7 +3655,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  columns.append(minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version), transcriptCard(transcript, words, session, onPage, previous_transcript, speakers));
+  meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
@@ -7023,7 +7078,10 @@ document.addEventListener("keydown", (event) => {
           Comma: () => (location.hash = "#/settings"),
           KeyF: () => {
             const search = meeting ? document.getElementById("search") : null;
-            if (search && !search.hidden) return search.focus();
+            if (search && !search.hidden) {
+              tabHolding(search);
+              return search.focus();
+            }
             if (document.body.classList.contains("folded")) fold(false);
             document.getElementById("find").focus();
           },

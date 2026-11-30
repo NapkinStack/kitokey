@@ -685,6 +685,9 @@ pub struct Window {
     /// Shows: a meeting's page, as a name for a screen reader. When: name of the transcript card.
     /// At most: about 20 characters. Placeholders: none.
     pub transcript_title: &'static str,
+    /// Shows: a meeting's page, as a name for a screen reader. When: name of the two tabs, the summary
+    /// and the transcript, under 1400 px (D121). At most: about 30 characters. Placeholders: none.
+    pub meeting_tabs: &'static str,
     /// Shows: a meeting's page, as a field's placeholder. When: search field over the transcript.
     /// At most: about 30 characters. Placeholders: none.
     pub search: &'static str,
@@ -2295,6 +2298,7 @@ pub fn window(language: Language) -> Window {
             labelled: "{}:",
             minutes_title: "Summary",
             transcript_title: "Transcript",
+            meeting_tabs: "The meeting’s summary and transcript",
             search: "Search the transcript",
             written_by: "Written by {}",
             written_via: ", via {}",
@@ -2902,6 +2906,7 @@ pub fn window(language: Language) -> Window {
             labelled: "{}\u{a0}:",
             minutes_title: "Compte rendu",
             transcript_title: "Transcription",
+            meeting_tabs: "Compte rendu et transcription de la réunion",
             search: "Rechercher dans le texte",
             written_by: "Rédigé par {}",
             written_via: ", via {}",
