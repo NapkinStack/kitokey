@@ -399,11 +399,21 @@ TAB_OF = ("const e = document.getElementById(arguments[0]); const p = e?.closest
           " return p ? document.getElementById(p.getAttribute('aria-labelledby'))?.dataset.key ?? null : null")
 
 
+def open_details(browser) -> None:
+    """« Détails de la réunion » opened when folded (D121 4b); nothing done when open or absent: idempotent."""
+    if browser.execute_script("const d = document.getElementById('meeting-details'); return !!d && !d.open"):
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === true"), 3)
+
+
 def tab_for(browser, element_id: str) -> None:
-    """The meeting's tab holding a control chosen first, as a person would before reaching it (D121 4b)."""
+    """The meeting's tab holding a control chosen first, and « Détails » opened when it is there, as a person would
+    before reaching it (D121 4b)."""
     key = browser.execute_script(TAB_OF, element_id)
     if key:
         show_tab(browser, key)
+    if browser.execute_script("return !!document.getElementById(arguments[0])?.closest('#meeting-details:not([open])')", element_id):
+        open_details(browser)
 
 
 def choose(browser, element_id: str, value: str) -> None:
@@ -532,7 +542,11 @@ REVEAL = ("let found = [];"
           " const shown = document.getElementById('settings')?.getClientRects().length;"
           " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
           " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
-          " if (fold) document.getElementById('general-advanced')?.click();")
+          " if (fold) document.getElementById('general-advanced')?.click();"
+          # A job's setup, folded under its engine cards (D122): its « Avancé » unfolded, as a person would — for a
+          # list of its controls too, read as they are shown.
+          " for (const engine of new Set(shown ? found.map((e) => e.closest('.engine-advanced[hidden]')).filter(Boolean) : []))"
+          " document.querySelector(`[aria-controls=\"${engine.id}\"]`)?.click();")
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -573,7 +587,8 @@ def advanced_unfolded(browser):
 
 
 def context_opened(browser):
-    """A meeting's context, opened from its settings row when it is closed (D89)."""
+    """A meeting's context, opened from its settings row when it is closed (D89), « Détails » opened first (D121 4b)."""
+    open_details(browser)
     toggle = browser.find_element(By.ID, "context-toggle")
     if toggle.get_attribute("aria-expanded") != "true":
         toggle.click()
@@ -1924,6 +1939,17 @@ def service_named(now: dt.datetime) -> None:
                   raw and told.startswith(TEST_CAUSES[-1][1]) and "kitokey-transcription:" not in told and "earlier line" not in told, told)
         finally:
             code.unlink(missing_ok=True)
+        # « Auto » chosen back in Settings (D122b): each job's choice leaves the file, nothing else does.
+        browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                     " window.__TAURI__.core.invoke('minutes_saved', {provider: arguments[0], model: 'writer', key: null}).then(done, done)", stand)
+        autos = [browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                              " window.__TAURI__.core.invoke('settings_saved', {change: {auto: arguments[0]}}).then(() => done('saved'), (why) => done(String(why)))", job)
+                 for job in ("transcribe", "write")]
+        text = window.file.read_text()
+        keys = {line.split("=")[0].strip() for line in text.splitlines() if "=" in line}
+        check("« Auto » for both jobs: no service, no model, no engine left in the file; the rest left as it was",
+              autos == ["saved", "saved"] and not keys & {"engine", "model", "transcription_provider", "transcription_model", "minutes_provider", "minutes_model"}
+              and {"sessions", "developer"} <= keys, [autos, text])
     server.shutdown()
 
 
@@ -3333,6 +3359,7 @@ def meeting_language(now: dt.datetime) -> None:
         check("chosen, it is the settings' default", saved, window.file.read_text())
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+        open_details(browser)  # the language is in « Détails » (D121 4b)
         own = Select(browser.find_element(By.ID, "meeting-language"))
         check("a meeting's page offers its own language, the settings' by default — the language they name said",
               own.first_selected_option.text == "English, selon les Réglages" and not (heard / "language").exists(), own.first_selected_option.text)
@@ -3388,6 +3415,7 @@ def meeting_language(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+        open_details(browser)  # the language is in « Détails » (D121 4b)
         # By script, in one step: the page may be drawn again between finding the list and reading it.
         said = browser.execute_script("const p = document.getElementById('meeting-language'); return p.options[p.selectedIndex].text")
         check("the settings detecting it, the page says « Détection automatique », the words Settings use (#1074)", said == "Détection automatique", said)
@@ -3447,6 +3475,7 @@ def meeting_language(now: dt.datetime) -> None:
     with window as browser:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+        open_details(browser)  # the language is in « Détails » (D121 4b)
         offered = [o.text for o in Select(browser.find_element(By.ID, "meeting-language")).options]
         check("SpeechAnalyzer hearing: the page says the system's language, never « Détection automatique », and offers French and English alone (#1074)",
               offered == ["Français, selon les Réglages", "Français", "English"], offered)
@@ -3461,6 +3490,7 @@ def meeting_language(now: dt.datetime) -> None:
     with window as browser:
         browser.execute_script(f"location.hash = '#/meeting/{heard.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+        open_details(browser)  # the language is in « Détails » (D121 4b)
         own = Select(browser.find_element(By.ID, "meeting-language")).first_selected_option.text
         check("a meeting's own language SpeechAnalyzer does not hear: kept, said with the one it hears", own == "Deutsch — SpeechAnalyzer transcrit en Français", own)
     (heard / "language").unlink()
@@ -4328,7 +4358,11 @@ def models_advanced(now: dt.datetime) -> None:
             if got:
                 press(browser, "redo-dialog-cancel")
                 redo_closed(browser)
-            # A model gone: said on the page, Settings' standing in.
+            # A model gone: said on the page, Settings' standing in. « Détails » folded first by the person, as a meeting
+            # opens: the page opens it by itself to say it (D121 4b, nora's y25).
+            if browser.execute_script("return document.getElementById('meeting-details')?.open === true"):
+                browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+                wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === false"), 3)
             (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}}))
             tiny.unlink()
             browser.execute_script("location.hash = '#/'")
@@ -4337,6 +4371,8 @@ def models_advanced(now: dt.datetime) -> None:
             gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
             check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
                   said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
+            check("« Détails » folded, opened by the page to say it (D121 4b)",
+                  browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
             got = redo_open(browser, "transcription") or {}
             check("and in Refaire's dialog: « Par défaut » checked, the model gone said, never silently another",
                   got.get("checked") == "Whisper adv settings" and "n’est plus installé" in (got.get("said") or ""), got)
@@ -7300,7 +7336,10 @@ KEY_STOP = (
 # the others at -1, reached by the arrows from it — or radios of one name. What sits inside a member (a
 # line's pencil) goes with it (D62).
 KEY_CONTROLS = (
-    "const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]') && !e.disabled;"
+    # What a folded <details> holds is not rendered (HTML), its summary the stop (WAI-ARIA APG's Disclosure); WebKit's
+    # ::details-content still gives it boxes.
+    "const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]') && !e.disabled"
+    " && !e.closest('details:not([open]) > :not(summary)');"
     "const member = (e) => { const m = e.closest('[role]'); if (!m || !m.parentElement) return null;"
     " const kin = [...m.parentElement.children].filter((o) => o.getAttribute('role') === m.getAttribute('role'));"
     " return kin.length > 1 && kin.some((o) => o.tabIndex < 0) && kin.some((o) => o.tabIndex === 0) ? m : null; };"
@@ -7358,6 +7397,12 @@ def keys_first_surfaces(now: dt.datetime) -> None:
     to a person (s106cdT). 2.5.7 is held elsewhere: the shell has no drag, and a click on the drawing seeks (main())."""
     print("CE. the list, a meeting's page, Settings and the bar: by the keyboard alone the focus seen, never hidden, every control reached; targets of 24 px (D106)")
     dark = "return matchMedia('(prefers-color-scheme: dark)').matches"
+    # A Whisper model besides « Auto »'s, as BY leaves one before CE in the whole run: Settings' cards to transcribe
+    # are then a group of two, which the arrows must move through — never a radio alone (D122).
+    models = WORK / "data" / "kitokey" / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    if not (models / "ggml-small.bin").exists():
+        (models / "ggml-small.bin").write_bytes(b"\0" * 16)
     # Each language in each theme: the words move what overflows or hides a stop, the theme the ring's colour.
     for (language, short), theme in itertools.product((("fr_FR.UTF-8", "fr"), ("en_US.UTF-8", "en")), ("light", "dark")):
         meetings = WORK / f"keys-{short}-{theme}"
@@ -7429,9 +7474,15 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                     controls = browser.execute_script(KEY_CONTROLS, KEY_ACTING)
                     # A group counts once Tab reached one of it and an arrow, from its member reached, goes to another.
                     led = {group: mark for mark, _, _, group, leads in controls if group and leads and mark in reached}
-                    unmoved = []
+                    unmoved, alone = [], []
                     for group in led:
                         kind, _, name = group.partition(" ")
+                        # A radio alone in its group — Settings' « Auto » with no other engine to write (D122) — has no
+                        # other to move to: Tab reached it, which is 2.1.1's; BY skips it the same way.
+                        members = browser.execute_script("return document.querySelectorAll(`input[type=radio][name='${CSS.escape(arguments[0])}']`).length", name) if kind == "radio" else 0
+                        if kind == "radio" and members < 2:
+                            alone.append((group, members))
+                            continue
                         lead = browser.execute_script(KEY_LEAD, kind, name.removeprefix("in "))
                         if lead is None:
                             unmoved.append((group, "its Tab stop gone from the page"))
@@ -7456,7 +7507,9 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                     hidden = [("Tab", name, part) for _, name, _, part in forth if part is not True] + [("Shift+Tab", name, part) for _, name, _, part in back if part is not True]
                     said = f"{short}, {theme}: {what}"
                     # Which roving groups were credited, said in a green run too: the verifier reads them there.
-                    print(f"    {said}: {len(forth)} Tab stops; groups reached by Tab and an arrow: {sorted(moving)}")
+                    print(f"    {said}: {len(forth)} Tab stops; groups reached by Tab and an arrow: {sorted(set(moving) - {g for g, _ in alone})};"
+                          f" radios alone, reached by Tab: {sorted(alone)}")
+                    check(f"{said}, a radio group left without an arrow holds one radio alone (D122)", all(n == 1 for _, n in alone), alone)
                     check(f"{said}, each Tab stop shows its focus (WCAG 2.4.7, D106)", shown and forth and unseen == [], (len(forth), unseen))
                     check(f"{said}, no stop entirely hidden, by Tab or Shift+Tab (WCAG 2.4.11, D106)", shown and forth and hidden == [], hidden)
                     check(f"{said}, every control reached by the keyboard, a roving group by its arrows (WCAG 2.1.1, D106)",
@@ -8438,9 +8491,9 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             opened = wait_for(browser, lambda b: b.execute_script(menu), 3)
             items = browser.execute_script(menu) or {}
             more = next((b for b in browser.execute_script(bar) or [] if b["id"] == "more-open"), {})
-            check(f"{short}: « {said['more']} » a menu button, opened by Enter, its entries « {said['folder']} »… then « {said['trash']} » last, destructive (WAI-ARIA APG, D121)",
+            check(f"{short}: « {said['more']} » a menu button, opened by Enter, « {said['trash']} » last, destructive, « {said['folder']} » in « Détails » now (WAI-ARIA APG, D121)",
                   opened and more.get("popup") == "menu" and more.get("expanded") == "true" and items.get("role") == "menu"
-                  and [said["folder"], said["trash"]] == [i[1] for i in items.get("items", []) if i[1] in (said["folder"], said["trash"])]
+                  and said["folder"] not in [i[1] for i in items.get("items", [])]
                   and items["items"][-1][1:] == [said["trash"], True] and browser.execute_script(focused) == items["items"][0][0], [more, items, browser.execute_script(focused)])
             found = axe_violations(browser)
             check(f"{short}, {theme}: the menu open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
@@ -8814,6 +8867,7 @@ def focus_kept(now: dt.datetime) -> None:
             # A meeting's page.
             browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+            open_details(browser)  # the language is in « Détails » (D121 4b)
             browser.execute_script(trace)
             missing = browser.execute_script(nameless, "meeting")
             check("a meeting's page: every control a user reaches has an id of its own (D101)", missing == [], missing)
@@ -8825,12 +8879,12 @@ def focus_kept(now: dt.datetime) -> None:
             # Two clicks in one script: the first's change handler marks it waiting before it awaits, so the
             # second meets the guard whatever the IPC's speed.
             twice = browser.execute_script("""const b = document.getElementById('confidential-switch');
-              b.click(); const between = [b.checked, b.getAttribute('aria-disabled')];
-              b.click(); return [between, [b.checked, b.getAttribute('aria-disabled')]];""")
+              b.click(); const between = [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')];
+              b.click(); return [between, [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]];""")
             settled = wait_for(browser, lambda b: not (folder / "confidential").exists() and b.execute_script(
                 "const b = document.getElementById('confidential-switch'); return !!b && b.getAttribute('aria-disabled') !== 'true'"), 10)
             time.sleep(1)
-            after = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.checked, b.getAttribute('aria-disabled')]")
+            after = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]")
             check("probe: « confidentielle » clicked twice in one go: the second held, the first's state saved and kept",
                   twice == [[False, "true"], [False, "true"]] and settled and after == [False, None] and not (folder / "confidential").exists(),
                   {"twice": twice, "settled": settled, "after": after, "file": (folder / "confidential").exists()})
@@ -8840,7 +8894,7 @@ def focus_kept(now: dt.datetime) -> None:
             keys(browser, Keys.SPACE)
             keys(browser, Keys.ENTER)
             time.sleep(1)
-            held = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.checked, document.activeElement && document.activeElement.id]")
+            held = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', document.activeElement && document.activeElement.id]")
             check("probe: waiting, a click, Space and Enter change nothing, the focus kept",
                   held == [False, "confidential-switch"] and not (folder / "confidential").exists(), {"held": held, "file": (folder / "confidential").exists()})
             browser.execute_script("document.getElementById('confidential-switch').removeAttribute('aria-disabled')")
@@ -9002,8 +9056,16 @@ def focus_kept(now: dt.datetime) -> None:
         browser.execute_script(trace)
         # A control the change removes: « Télécharger le modèle » pressed by Enter goes while the model comes —
         # the focus near what took its place, in its card, never the page's start.
-        if wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 5):
-            browser.execute_script("const t = document.getElementById('model-fetch'); t.scrollIntoView({block: 'center'}); t.focus();")
+        # Pressed only once shown and focused, found again until it is: found while Settings were not yet shown, it
+        # stayed under its folded « Avancé », and focus() on it did nothing (#1395's attest at 78758415). Not so: why.
+        ready = ("const t = document.getElementById('model-fetch'); if (!t) return 'absent';"
+                 " if (!t.getClientRects().length) return document.getElementById('settings').hidden ? 'Settings hidden'"
+                 " : t.closest('.engine-advanced[hidden]') ? 'folded under « Avancé »' : 'not shown';"
+                 " t.scrollIntoView({block: 'center'}); t.focus(); return document.activeElement === t ? 'focused' : 'not focused'")
+        if not wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch") and b.execute_script(ready) == "focused", 5):
+            check("Settings, « Télécharger le modèle » shown and focused, to be pressed (D101)", False,
+                  {"why": browser.execute_script(ready), "where": browser.execute_script(where), "trace": traced(browser)})
+        else:
             time.sleep(0.4)
             browser.execute_script("window.__disabledFocused = []")
             before = browser.execute_script(where)
@@ -9016,8 +9078,6 @@ def focus_kept(now: dt.datetime) -> None:
             check("Settings, « Télécharger le modèle » gone once pressed: the focus in Settings, not the page's start; the page where it was; never disabled while focused (D101, #886)",
                   gone and inside and abs(after[1] - before[1]) <= 1 and lost == [],
                   {"before": before, "after": after, "disabled while focused": lost, "trace": traced(browser)})
-        else:
-            check("Settings offer « Télécharger le modèle », to be pressed (D101)", False, browser.execute_script(where))
     slow.shutdown()
     # The place a drawing gives back is its own page's, at its own address: a list scrolled down — narrow, the list
     # scrolls the page, and leaving it empties nothing — then a meeting asked: the meeting opens at its start, never
@@ -9146,7 +9206,9 @@ def focus_swept(now: dt.datetime) -> None:
                 click(browser, other, elsewhere)
                 return other
             browser.execute_script("document.getElementById(arguments[0]).focus()", checked)
-            ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+            # The last radio checked: ↑ to the one before it, as a list's last option (↓ there moved nothing, d122b1 at f0d3f42).
+            last = checked == group[-1][0]
+            ActionChains(browser).send_keys(Keys.ARROW_UP if last else Keys.ARROW_DOWN).perform()
             return "radio"
         if kind == "list":
             if control["options"] < 2:
@@ -9577,6 +9639,15 @@ def context_before_start(now: dt.datetime) -> None:
              "return {value: a.value, placeholder: a.placeholder, name: a.getAttribute('aria-label'), closed: a.readOnly || a.disabled, shown: seen(a),"
              " in_row: !!a.closest('.bar-row'), kept: k ? k.textContent : null, kept_shown: seen(k), clear: seen(x), clear_name: x ? x.getAttribute('aria-label') : null,"
              " described: (a.getAttribute('aria-describedby') || '').split(' '), height: innerHeight}")
+    # The placeholder whole in its field (D125): its text measured in the field's own font against the room
+    # inside its padding, and the field's own scroll, at the bar's one width, 440; 12 px to spare, as macOS's
+    # and Windows' faces are wider or narrower than this one (the coordinator, 2026-11-29).
+    placeholder_fits = ("const a = document.getElementById('small-next-context'); const s = getComputedStyle(a);"
+                        "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
+                        "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
+                        "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
+                        " scroll: [a.scrollWidth, a.clientWidth], width: innerWidth,"
+                        " others: (arguments[0] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
@@ -9623,12 +9694,18 @@ def context_before_start(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
         got = browser.execute_script(field)
         check("fr light: at rest, the context's field is in the row, empty, named, open; no ✕, no sentence, the bar 48 high",
-              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet, participants…"
+              got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet de l’appel, participants"
               and got["name"] == "De quoi parle la réunion ? Qui y participe ?" and not got["closed"]
               and not got["clear"] and not got["kept_shown"] and got["height"] == 48, got)
         if not got["shown"]:
             return
         fit(browser, "fr light: at rest, the field empty")
+        got = browser.execute_script(placeholder_fits)
+        # Measured: what the sentence leaves, for whoever changes it next (D125, the coordinator, 2026-11-29).
+        print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
+              + "".join(f" « {text} » would leave {left} px;" for text, left in got["others"]))
+        check("fr light: at rest, 440 wide, the placeholder « Sujet de l’appel, participants » whole in its field, 12 px to spare for other fonts (D125)",
+              got["width"] == 440 and got["needs"] + 12 <= got["room"] and got["scroll"][0] <= got["scroll"][1], got)
         order = tab_round(browser, 5)
         check("fr light: Tab goes round the row — options, whole window, hide, the context, then ● — as board 5 orders it from the context",
               order == ["small-more", "small-full", "small-hide", "small-next-context", "small-record"], order)
@@ -9744,11 +9821,16 @@ def context_before_start(now: dt.datetime) -> None:
     typed = "Q4 budget with Inès Durand and the purchasing team."
     with window as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
+        got = browser.execute_script(placeholder_fits)
+        print(f"    measured: en dark, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px")
+        check("en dark: at rest, 440 wide, the placeholder « Call topic, attendees » whole in its field, 12 px to spare for other fonts (D125)",
+              got["text"] == "Call topic, attendees" and got["width"] == 440 and got["needs"] + 12 <= got["room"]
+              and got["scroll"][0] <= got["scroll"][1], got)
         browser.find_element(By.ID, "small-next-context").click()
         keys(browser, typed)
         got = browser.execute_script(field)
         check("en dark: at rest, the row's field, its ✕, and the sentence kept for the next recording until cleared",
-              got["placeholder"] == "Topic, participants…" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
+              got["placeholder"] == "Call topic, attendees" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
               and got["kept"] == "Kept for the next recording." and got["kept_shown"] and got["clear"] and not got["closed"], got)
         fit(browser, "en dark: at rest, a context kept")
         time.sleep(0.3)
@@ -10124,7 +10206,7 @@ def minutes_checked(now: dt.datetime) -> None:
             browser.execute_script(links)[0].click()
             plays = wait_for(browser, lambda b: (a := b.execute_script(audio)) and not a[1] and 100.0 <= a[0] < 102.0, 8)
             check(f"{short}: a meeting said confidential: its time plays here too, its lock still said",
-                  plays and browser.execute_script("return document.getElementById('confidential-switch').checked") is True, browser.execute_script(audio))
+                  plays and browser.execute_script("return document.getElementById('confidential-switch').getAttribute('aria-pressed')") == "true", browser.execute_script(audio))
             browser.execute_script("document.querySelector('audio.track').pause()")
 
     # Said confidential, services named in the settings: a time played and the minutes copied send nothing.
@@ -10716,6 +10798,20 @@ def renaming(now: dt.datetime) -> None:
               [again, live_again, browser.execute_script(alive), browser.execute_script(resting)])
 
 
+def words_folded(now: dt.datetime) -> None:
+    """DH. D127: the window folds words — accents and case aside — as tests/folding.json says, the table the shell's
+    tests/folding.rs reads too: the sidebar's search and the shell's agree."""
+    print("DH. words folded in the window as tests/folding.json says, as the shell folds them (D127)")
+    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
+    meetings = WORK / "folded"
+    meetings.mkdir(parents=True, exist_ok=True)
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        wait_for(browser, lambda b: b.find_element(By.ID, "find").is_displayed(), 10)
+        folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
+        check("the window folds words as tests/folding.json says, as the shell does",
+              len(folding) == len(table) > 0 and all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
+
+
 def confidential_locked(now: dt.datetime) -> None:
     """CP. #1204, D125: while it records, the bar's row holds one lock, a toggle button — pressed, the meeting is
     confidential, its file written; named for a screen reader and in its tooltip, at 3:1 at least pressed; never at
@@ -11046,20 +11142,6 @@ def keys_taught(now: dt.datetime) -> None:
         ctrl = wait_for(browser, lambda b: b.execute_script(hash_) == "#/settings", 3)
         check("turned off: kept in the settings; J and « ? » act no more; Ctrl+, still opens Settings (WCAG 2.2 SC 2.1.4)",
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
-
-
-def words_folded(now: dt.datetime) -> None:
-    """DH. D127: the window folds words — accents and case aside — as tests/folding.json says, the table the shell's
-    tests/folding.rs reads too: the sidebar's search and the shell's agree."""
-    print("DH. words folded in the window as tests/folding.json says, as the shell folds them (D127)")
-    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
-    meetings = WORK / "folded"
-    meetings.mkdir(parents=True, exist_ok=True)
-    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
-        wait_for(browser, lambda b: b.find_element(By.ID, "find").is_displayed(), 10)
-        folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
-        check("the window folds words as tests/folding.json says, as the shell does",
-              len(folding) == len(table) > 0 and all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
 
 
 def found_by_what_was_said(now: dt.datetime) -> None:
@@ -11510,7 +11592,7 @@ def dates_mentioned(now: dt.datetime) -> None:
             (folder / "confidential").write_bytes(b"")
             browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
             wait_for(browser, lambda b: b.execute_script(offered), 10)
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById('confidential-switch')?.checked === true"), 5)
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('confidential-switch')?.getAttribute('aria-pressed') === 'true'"), 5)
             press(browser, "dates-open")
             wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("items"), 5)
             check(f"{language}: a confidential meeting is offered the link, and the .ics",
@@ -13353,6 +13435,214 @@ def meeting_tabs(now: dt.datetime) -> None:
               drawn and bool(tabs) and tabs["chosen"] == ["transcript"] and panel and shown(browser, "#meeting .transcript"), (tabs, panel))
 
 
+def meeting_details(now: dt.datetime) -> None:
+    """DF. « Détails de la réunion » folded, the context, the language and the folder in it; « Confidentielle » a toggle
+    pill of the header (D121 4b, criterion 5; mock-up v5)."""
+    print("DF. the context, the language and the folder in « Détails de la réunion », folded per meeting; « Confidentielle » a toggle pill of the header (D121 4b)")
+    meetings = WORK / "detailed"
+    names = ["2026-10-23_10-00", "2026-10-24_10-00"]
+    for days, name in enumerate(names):
+        session(meetings / name, now - dt.timedelta(days=2 - days), 30, {"local.wav": 1000})
+        (meetings / name / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
+            {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
+            {"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 2.0, "end": 3.5, "text": "Une phrase."},
+            {"type": "complete", "duration": 1800.0},
+        ]))
+    folder = meetings / names[0]
+    DETAILS = ("const d = document.getElementById('meeting-details'); if (!d) return null; const s = d.querySelector(':scope > summary');"
+               " const inside = (id) => !!document.getElementById(id)?.closest('#meeting-details');"
+               " return {tag: d.tagName, open: d.open, summary: s ? s.textContent.trim() : null, first: d.firstElementChild === s,"
+               " context: inside('context-toggle'), language: inside('meeting-language'), folder: inside('open-folder'),"
+               " folders: document.querySelectorAll('#open-folder').length, pill: inside('confidential-switch')}")
+    PILL = ("const b = document.getElementById('confidential-switch'); if (!b) return null;"
+            " const probe = document.createElement('span'); probe.style.color = 'var(--color-private)'; document.body.append(probe);"
+            " const violet = getComputedStyle(probe).color; probe.remove();"
+            " return {tag: b.tagName, type: b.type, pressed: b.getAttribute('aria-pressed'), name: b.getAttribute('aria-label') ?? b.textContent.trim(),"
+            " role: b.getAttribute('role'), head: !!b.closest('#meeting .meeting-head'), lock: !!b.querySelector('svg'),"
+            " violet: getComputedStyle(b).color === violet, switches: document.querySelectorAll('#meeting [role=switch], #meeting input[type=checkbox]').length}")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
+        wait_for(browser, lambda b: b.execute_script(DETAILS) and b.execute_script(PILL), 10)
+        details = browser.execute_script(DETAILS)
+        check("1100 px: « Détails de la réunion », a native disclosure, folded, its summary first",
+              bool(details) and details["tag"] == "DETAILS" and details["open"] is False and details["summary"] == "Détails de la réunion"
+              and details["first"], details)
+        # As mock-up v5's `details.adv`: no marker of the browser's, Lucide's chevron before its words, turned a quarter open.
+        MARK = ("const s = document.querySelector('#meeting-details > summary'), g = s && s.firstElementChild;"
+                " return s ? {display: getComputedStyle(s).display, list: getComputedStyle(s).listStyleType,"
+                " chevron: !!g && g.matches('svg.glyph'), turned: g ? getComputedStyle(g).transform : null} : null")
+        mark = browser.execute_script(MARK)
+        check("its summary as v5's: no browser marker, a chevron first, not turned while folded",
+              bool(mark) and mark["display"] == "flex" and mark["list"] == "none" and mark["chevron"] and mark["turned"] == "none", mark)
+        check("the context, the spoken language and the folder in it, the folder nowhere else",
+              bool(details) and details["context"] and details["language"] and details["folder"] and details["folders"] == 1, details)
+        pill = browser.execute_script(PILL)
+        check("« Confidentielle » a toggle button of the header, not pressed, named by its word, its lock, outside « Détails »",
+              bool(pill) and pill["tag"] == "BUTTON" and pill["type"] == "button" and pill["pressed"] == "false" and pill["name"] == "Confidentielle"
+              and pill["role"] is None and pill["head"] and pill["lock"] and details and not details["pill"], pill)
+        check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
+        # Where the pill stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
+        # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px; from 1400 px, the tabs'
+        # threshold, its word shown; under it, an icon button, its lock alone, « Confidentielle » still its name (PILL's).
+        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
+                 " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
+                 " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
+                 " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
+                 " nameWithBar: Math.abs(r(t).top - r(a).top) < 20, head: r(h).height, word: r(w).width > 1 && getComputedStyle(w).clipPath === 'none'}")
+        # 1300 px: the whole pill would hold the line there (a row of about 972 px), so only the threshold folds it (nora's y21).
+        for width, wide in ((1920, True), (1400, True), (1300, False), (1100, False)):
+            browser.set_window_size(width, 800)
+            placed = wait_for(browser, lambda b, wide=wide: (lambda q: q["barLine"] and q["word"] == wide)(b.execute_script(PLACE)), 3)
+            place = browser.execute_script(PLACE)
+            check(f"{width} px: the pill at the bar's end, on its line, as v5, {'its word shown' if wide else 'its lock alone'};"
+                  " the header 56 px, the name keeping 200 px at least (D89)",
+                  placed and place["title"] >= 200 and place["nameWithBar"] and place["head"] == 56, place)
+            if wide:
+                time.sleep(0.3)
+                shot_themed(browser, f"d121-details-{width}-light", "light")
+                shot_themed(browser, f"d121-details-{width}-dark", "dark")
+            else:
+                tip = browser.execute_script("return document.getElementById('confidential-switch').title")
+                check(f"{width} px: folded to its icon, still named « Confidentielle », its tooltip saying the name first",
+                      (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip.startswith("Confidentielle"), [browser.execute_script(PILL), tip])
+                # Its word rendered, clipped — never display:none, which takes it out of its accessible name (AccName) —; its
+                # switch not drawn; 32 px wide (nora's y27, y29, y30).
+                folded = browser.execute_script("const b = document.getElementById('confidential-switch'), n = getComputedStyle(b.querySelector('.name')),"
+                                                " w = getComputedStyle(b.querySelector('.sw')); return [n.display, n.visibility, w.display, Math.round(b.getBoundingClientRect().width)]")
+                check(f"{width} px: folded, its word clipped yet rendered, its switch not drawn, 32 px wide",
+                      folded[0] != "none" and folded[1] == "visible" and folded[2] == "none" and abs(folded[3] - 32) <= 1, folded)
+        # As mock-up v5's pill, whole from 1400 px: its word at 600, its little switch after it, drawn only, its knob at rest while off.
+        browser.set_window_size(1400, 800)
+        wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
+        SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
+              " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
+              " knob: w ? getComputedStyle(w, '::after').transform : null} : null")
+        sw = browser.execute_script(SW)
+        check("as v5's: its word at 600, its little switch last, hidden from a screen reader, its knob at rest while off",
+              bool(sw) and sw["weight"] == "600" and sw["sw"] and sw["knob"] == "none", sw)
+        # A click: said confidential, the file written, violet; drawn again, still so.
+        browser.find_element(By.ID, "confidential-switch").click()
+        on = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
+        pill = browser.execute_script(PILL)
+        check("a click: aria-pressed true, the meeting said confidential on disk, the pill violet (PDR-0008)", on and pill["violet"], pill)
+        knob = wait_for(browser, lambda b: (b.execute_script(SW) or {}).get("knob") not in (None, "none"), 2)
+        check("on: its little switch's knob slid", knob, browser.execute_script(SW))
+        # Back to 1100 px, the window's default: the rest, and its shots, on the pill folded to its lock.
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: b.execute_script(PLACE)["word"] is False, 3)
+        browser.execute_script("window.__old = document.getElementById('confidential-switch'); refresh()")
+        wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('confidential-switch'); return !!t && t !== window.__old"), 10)
+        pill = browser.execute_script(PILL)
+        check("drawn again: still pressed and violet, as saved", bool(pill) and pill["pressed"] == "true" and pill["violet"], pill)
+        # Its focus seen (WCAG 2.4.7), reached as a keyboard does: a real Tab from the control before it — WebKitGTK
+        # matches `:focus-visible` differently for WebDriver's keys (#1313). Shot for the v5 audit.
+        browser.execute_script("const all = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]"
+                               ".filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length);"
+                               " all[all.indexOf(document.getElementById('confidential-switch')) - 1].focus()")
+        tabbed = real_keys("ff09") and wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "confidential-switch", 3)
+        ring = browser.execute_script("const e = document.activeElement, s = getComputedStyle(e); return [e.id, e.matches(':focus-visible'), s.outlineStyle, s.outlineWidth]")
+        check("reached by Tab: the pill's focus ring drawn (WCAG 2.4.7)", tabbed and ring[1] and ring[2] != "none" and ring[3] != "0px", ring)
+        shot_themed(browser, "d121-pill-focus-1100-light", "light")
+        shot_themed(browser, "d121-pill-focus-1100-dark", "dark")
+        # By the keyboard: Space, then Enter, each a toggle, as a button's keys are.
+        browser.execute_script("document.getElementById('confidential-switch').focus()")
+        browser.switch_to.active_element.send_keys(Keys.SPACE)
+        off = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "false" and not (folder / "confidential").exists(), 5)
+        check("Space: not confidential any more, the file gone, the pill no longer violet", off and not browser.execute_script(PILL)["violet"], browser.execute_script(PILL))
+        browser.execute_script("document.activeElement.blur()")
+        shot_themed(browser, "d121-pill-off-1100-light", "light")
+        shot_themed(browser, "d121-pill-off-1100-dark", "dark")
+        # Refused on the page for real (its folder read-only), the pill pressed at once is put back: said under the
+        # header, aria-pressed false, not violet, nothing on disk — never promising what is not so (nora's y2).
+        folder.chmod(0o555)
+        try:
+            browser.find_element(By.ID, "confidential-switch").click()
+            said_ = "const s = document.getElementById('confidential-said'); return s && !s.hidden ? s.textContent : ''"
+            refused = wait_for(browser, lambda b: "Impossible de marquer la réunion comme confidentielle" in b.execute_script(said_), 5)
+            pill = browser.execute_script(PILL) or {}
+            check("« Confidentielle » refused on the page: said under the header, aria-pressed back to false, not violet, nothing on disk",
+                  refused and pill.get("pressed") == "false" and not pill.get("violet") and not (folder / "confidential").exists(),
+                  (browser.execute_script(said_), pill))
+        finally:
+            folder.chmod(0o755)
+        browser.execute_script("document.getElementById('confidential-switch').focus()")
+        browser.switch_to.active_element.send_keys(Keys.ENTER)
+        again = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
+        check("Enter: confidential again", again, browser.execute_script(PILL))
+        # « Détails » opened: kept through a redraw of the same meeting; another meeting arrives folded, and so does this
+        # one opened again.
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        opened = wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
+        shown = browser.find_element(By.ID, "meeting-language").is_displayed()
+        check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
+        turned = (browser.execute_script(MARK) or {}).get("turned")
+        check("open: its chevron turned a quarter", turned == "matrix(0, 1, -1, 0, 0, 0)", turned)
+        # « Ouvrir le dossier » drawn as its neighbours (the v5 re-audit, 2026-11-30): its folder icon, its word, its own
+        # width — no wider than its icon, its word, its gap, its padding and its border —, on their row.
+        FOLDER = ("const b = document.getElementById('open-folder'), t = document.getElementById('context-toggle'), s = getComputedStyle(b);"
+                  " const kids = [...b.children], px = (v) => parseFloat(v) || 0;"
+                  " const natural = kids.reduce((w, k) => w + k.getBoundingClientRect().width, 0) + px(s.columnGap) * Math.max(0, kids.length - 1)"
+                  " + px(s.paddingLeft) + px(s.paddingRight) + px(s.borderLeftWidth) + px(s.borderRightWidth);"
+                  " return {width: Math.round(b.getBoundingClientRect().width), natural: Math.round(natural), icon: !!b.querySelector(':scope > svg'),"
+                  " word: b.textContent.trim(), row: Math.abs(b.getBoundingClientRect().top - t.getBoundingClientRect().top) < 4}")
+        folder_ = browser.execute_script(FOLDER)
+        check("« Ouvrir le dossier » as its neighbours: its folder icon, its word, its own width, not stretched, on their row",
+              folder_["icon"] and folder_["word"] == "Ouvrir le dossier" and folder_["width"] <= folder_["natural"] + 1 and folder_["row"], folder_)
+        shot_themed(browser, "d121-details-open-1100-light", "light")
+        shot_themed(browser, "d121-details-open-1100-dark", "dark")
+        # « Ouvrir le dossier » refused (the shell's refusal stood in for): its reason said under the header, never silent (D67).
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'open_folder' ? Promise.reject('REFUS dossier') : real.invoke(asked, ...rest) };"
+                               " window.restoreFolder = () => { window.__TAURI__.core = real; };")
+        browser.find_element(By.ID, "open-folder").click()
+        refused = wait_for(browser, lambda b: "REFUS dossier" in b.find_element(By.ID, "trash-said").text, 5)
+        browser.execute_script("window.restoreFolder()")
+        check("« Ouvrir le dossier » refused: its reason said, shown (D67)", refused, browser.find_element(By.ID, "trash-said").text)
+        browser.execute_script("window.__old = document.getElementById('meeting-details'); refresh()")
+        wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('meeting-details'); return !!t && t !== window.__old"), 10)
+        check("drawn again: still open", (browser.execute_script(DETAILS) or {}).get("open") is True, browser.execute_script(DETAILS))
+        browser.execute_script(f"location.hash = '#/meeting/{names[1]}'")
+        other = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[1]
+                         and b.execute_script(DETAILS), 10)
+        check("another meeting opened: folded", other and browser.execute_script(DETAILS)["open"] is False, browser.execute_script(DETAILS))
+        browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
+        back = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == names[0]
+                        and b.execute_script(DETAILS), 10)
+        check("the first opened again: folded too", back and browser.execute_script(DETAILS)["open"] is False, browser.execute_script(DETAILS))
+        browser.set_window_size(420, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "pane").is_displayed() and b.execute_script(PILL), 10)
+        sideways = browser.execute_script("return document.documentElement.scrollWidth > window.innerWidth")
+        check("420 px: the pill and « Détails » there, nothing overflowing sideways",
+              browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
+        place = browser.execute_script(PLACE)
+        check("420 px: the pill folded to its lock", place["word"] is False, place)
+        time.sleep(0.3)
+        shot_themed(browser, "d121-details-420-light", "light")
+        shot_themed(browser, "d121-details-420-dark", "dark")
+        # Open at 420 px, for the v5 audit: its row may wrap, « Ouvrir le dossier » still at its own width.
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
+        narrow = browser.execute_script(FOLDER)
+        check("420 px, « Détails » open: « Ouvrir le dossier » at its own width, not stretched", narrow["width"] <= narrow["natural"] + 1, narrow)
+        time.sleep(0.3)
+        shot_themed(browser, "d121-details-open-420-light", "light")
+        browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+        wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is False, 3)
+        browser.set_window_size(1100, 800)
+        time.sleep(0.3)
+        shot_themed(browser, "d121-details-1100-light", "light")
+        shot_themed(browser, "d121-details-1100-dark", "dark")
+    with Window(meetings, "en_US.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
+        wait_for(browser, lambda b: b.execute_script(DETAILS) and b.execute_script(PILL), 10)
+        details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
+        check("in English: « Meeting details », the pill « Confidential »",
+              bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -14230,7 +14520,9 @@ def context_written(now: dt.datetime) -> None:
     (bare / "context.txt").write_text("Point budget.")
     with Window(alone, "fr_FR.UTF-8", settings.replace('after = "minutes"', 'after = "transcript"')) as browser:
         browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
-        offered = wait_for(browser, lambda b: b.find_elements(By.ID, "context-changed") and b.find_element(By.ID, "context-changed").is_displayed(), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "context-changed"), 10)
+        open_details(browser)
+        offered = wait_for(browser, lambda b: b.find_element(By.ID, "context-changed").is_displayed(), 10)
         label = browser.find_element(By.ID, "context-redo").text if offered else None
         check("no summary, Settings' after = transcript: the context's button names what will be made, « Refaire la transcription » (D113)",
               offered and label == "Refaire la transcription" and not (bare / "minutes.md").exists(), label)
@@ -14470,7 +14762,7 @@ def confidential_kept(now: dt.datetime) -> None:
         check("a summary's section with nothing under it says « Rien de noté », never its title alone (#1234)",
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
         check("its page says it, the switch on, nothing said to have left",
-              shown and read(browser, lambda b: switch(b, "confidential-switch").is_selected())
+              shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
         press(browser, "confidential-switch")
         off = wait_for(browser, lambda b: not (meeting / "confidential").exists(), 3)
@@ -14587,7 +14879,7 @@ def confidential_kept(now: dt.datetime) -> None:
         seen(browser, "d60-4-list-dark")
         browser.execute_script("location.hash = '#/meeting/2026-10-18_12-00'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
-        check("in English, the list and the page say it", chips == ["Confidential"] and read(browser, lambda b: switch(b, "confidential-switch").is_selected())
+        check("in English, the list and the page say it", chips == ["Confidential"] and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and counted == {"hear": 1, "write": 1}, (chips, counted))
         seen(browser, "d60-5-page-dark")
 
@@ -14810,9 +15102,15 @@ def nothing_silent(now: dt.datetime) -> None:
                 " return asked === 'makings' && window.making ? { ...answer, minutes: { name, model: 'm', provider: 'p' } } : answer; } };"
                 "window.restore = () => { window.__TAURI__.core = real; };", "2026-10-20_10-00")
             wait_for(browser, lambda b: b.execute_script("return document.getElementById('context').dataset.making === 'true'"), 8)
+            focused = browser.execute_script("document.getElementById('play')?.focus(); return document.activeElement.id || document.activeElement.tagName")
             browser.execute_script("window.making = false")
             said = wait_for(browser, lambda b: text(b, "context-said") == not_read + "REFUS" and shown(b, "context-said"), 8)
             check(f"a context not read back after a making: said ({language})", said, text(browser, "context-said"))
+            # Said in « Détails » folded (D121 4b): opened to show it, a status, the focus left where it was (D67).
+            where = browser.execute_script("const s = document.getElementById('context-said'), d = s.closest('details');"
+                                           " return [d ? d.open : null, s.getAttribute('role'), document.activeElement.id || document.activeElement.tagName]")
+            check(f"said in « Détails », opened to show it, a status, the focus where it was ({language})",
+                  where == [True, "status", focused], (where, focused))
             check("its text stays as it was", browser.execute_script("return document.getElementById('context-text').value") == "Budget 2026")
             # Read back after the next making: the sentence goes.
             def a_making(refusing: bool) -> None:
@@ -15593,7 +15891,7 @@ def store_shots(now: dt.datetime) -> None:
         " models: top(h.find(e => ['Modèles', 'Models'].includes(e.textContent)))}; })(),"
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
-        " confidential: document.getElementById('confidential-switch')?.checked ?? null,"
+        " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
         " crossing: [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
         " && e.getBoundingClientRect().top < innerHeight && e.getBoundingClientRect().bottom > innerHeight).map(e => e.textContent.trim() || e.tagName),"
         " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
@@ -16329,6 +16627,127 @@ def engine_cards_drawn(now: dt.datetime) -> None:
     tags.shutdown()
 
 
+def settings_engine_cards(now: dt.datetime) -> None:
+    """EC. D122 in Settings: « Écoute et rédaction » draws each job's engine cards first, engineCards()'s
+    own structure (CS reads it in its three scopes), « Auto » first and chosen when Settings name no
+    engine; a card chosen is saved at once, « Auto » chosen back leaves no engine in settings.toml for
+    that job; the setup as it was — the way, the model's list, the service, the downloads — folded under
+    each job's « Avancé », nothing of it shown at rest (D123)."""
+    print("EC. Settings' engine cards: each job's cards first, « Auto » chosen and written back as no engine, the setup folded under « Avancé » (D122)")
+
+    class Tags(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"models": [{"name": "mistral:7b"}, {"name": "qwen3:8b"}]}).encode()
+            try:
+                self.send_response(200)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                pass
+
+        def log_message(self, *_):
+            pass
+
+    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
+    threading.Thread(target=tags.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{tags.server_address[1]}"
+    meetings = WORK / "settings-engine-cards"
+    meetings.mkdir()
+    data = WORK / "data-settings-engine-cards"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    (models / "ggml-small.bin").write_bytes(b"\0" * 16)
+    # The cards of a job as the page holds them, read as CS reads engineCards()'s structure.
+    read = """
+        const box = document.getElementById(`engine-cards-${arguments[0]}`);
+        if (!box) return null;
+        const toggle = document.getElementById(`engine-advanced-${arguments[0]}`);
+        return { job: box.dataset.job, legend: box.querySelector(':scope > legend')?.textContent ?? null,
+          shown: box.getClientRects().length > 0, in_tab: box.closest('#settings [role=tabpanel]')?.id ?? null,
+          advanced: toggle ? [toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-controls')] : null,
+          cards: [...box.children].filter((c) => c.classList.contains('engine-card')).map((c) => {
+            const radio = c.querySelector(':scope > label > input[type=radio]');
+            return { engine: c.dataset.engine, state: c.dataset.state, at: c.dataset.where,
+              name: c.querySelector(':scope > label .name')?.textContent ?? null,
+              said: c.querySelector(':scope > label .state')?.textContent ?? null,
+              details: c.querySelector(':scope > details > summary') !== null,
+              radio: radio ? [radio.value, radio.checked, radio.disabled] : null };
+          }) };"""
+    # What a person sees at rest of the setup: none of its controls.
+    setup_seen = ("return ['model', 'transcription-here', 'transcription-online', 'transcription-service', 'offered-toggle', 'minutes-here', 'minutes-online']"
+                  ".filter((id) => document.getElementById(id)?.getClientRects().length > 0)")
+    # A card chosen as its radio's click: the first whose value holds `part` (« Auto »'s is empty).
+    picked = ("const box = document.getElementById(`engine-cards-${arguments[0]}`);"
+              "const radio = [...box.querySelectorAll('input[type=radio]')].find((r) => arguments[1] === '' ? r.value === '' : r.value.includes(arguments[1]));"
+              "if (!radio) return false; radio.click(); return true")
+    pick = lambda browser, job, part: browser.execute_script(picked, job, part)
+    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', ollama=base)
+    window.env.update(XDG_DATA_HOME=str(data))
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        drawn = wait_for(browser, lambda b: (b.execute_script(read, "transcribe") or {}).get("shown") and (b.execute_script(read, "write") or {}).get("shown"), 10)
+        hear, write = browser.execute_script(read, "transcribe"), browser.execute_script(read, "write")
+        check("« Écoute et rédaction »: each job's engine cards, engineCards()'s structure — a fieldset, its legend, a native radio per card, its state, « Détails » —, « Auto » first and chosen",
+              drawn and hear["in_tab"] == write["in_tab"] == "settings-panel-listening"
+              and [hear["job"], write["job"]] == ["transcribe", "write"] and hear["legend"] and write["legend"]
+              and all(c["radio"] and c["name"] and c["said"] and c["details"] and c["at"] in ("here", "online") and not c["radio"][2] for c in hear["cards"] + write["cards"])
+              and hear["cards"][0]["engine"] == write["cards"][0]["engine"] == "auto" and hear["cards"][0]["radio"][:2] == ["", True] and write["cards"][0]["radio"][:2] == ["", True],
+              [hear, write])
+        check("then the Whisper model here, and each model Ollama holds",
+              [c["engine"] for c in hear["cards"][1:]] == ["whisper"] and [c["engine"] for c in write["cards"][1:]] == ["ollama", "ollama"], [hear, write])
+        seen = browser.execute_script(setup_seen)
+        check("at rest, the setup is folded under each job's « Avancé »: no model's list, no way, no service, no download shown (D123)",
+              seen == [] and hear["advanced"] == ["false", "engine-advanced-transcribe-panel"] and write["advanced"] == ["false", "engine-advanced-write-panel"], [seen, hear["advanced"], write["advanced"]])
+        written = lambda: window.file.read_text() if window.file.exists() else ""
+        keys_of = lambda: sorted(line.split(" = ")[0] for line in written().splitlines() if " = " in line)
+        # A Whisper model chosen by its card: saved, the card chosen once the page is drawn again.
+        chose = pick(browser, "transcribe", "ggml-small.bin")
+        saved = wait_for(browser, lambda b: "ggml-small.bin" in written(), 5)
+        again = wait_for(browser, lambda b: [c["radio"][1] for c in (b.execute_script(read, "transcribe") or {"cards": []})["cards"]][1:2] == [True], 5)
+        check("a Whisper model's card chosen: saved as Settings' model, its card chosen once drawn again", chose and saved and again, [written(), browser.execute_script(read, "transcribe")])
+        chose = pick(browser, "transcribe", "")
+        auto = wait_for(browser, lambda b: "model" not in keys_of() and "engine" not in keys_of(), 5)
+        back = wait_for(browser, lambda b: ((b.execute_script(read, "transcribe") or {"cards": [{"radio": [None, False]}]})["cards"][0]["radio"][1]), 5)
+        check("« Auto » chosen back to transcribe: no `model`, no `engine` in settings.toml, « Auto » chosen", chose and auto and back, [keys_of(), written()])
+        chose = pick(browser, "write", "mistral:7b")
+        saved = wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in written() and f'minutes_provider = "{base}' in written(), 5)
+        check("an Ollama model's card chosen to write: saved as Settings' writer, by Ollama's address", chose and saved, written())
+        chose = pick(browser, "write", "")
+        auto = wait_for(browser, lambda b: "minutes_model" not in keys_of() and "minutes_provider" not in keys_of(), 5)
+        back = wait_for(browser, lambda b: ((b.execute_script(read, "write") or {"cards": [{"radio": [None, False]}]})["cards"][0]["radio"][1]), 5)
+        check("« Auto » chosen back to write: no `minutes_provider`, no `minutes_model` in settings.toml, « Auto » chosen", chose and auto and back, [keys_of(), written()])
+        # The setup reached as a person reaches it: its « Avancé » unfolded, kept unfolded once drawn again.
+        browser.find_element(By.ID, "model")
+        unfolded = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model')?.getClientRects().length > 0"), 3)
+        # Read once Settings are drawn again, never off the page as it was: the toggle marked, a new one awaited (v3 on #1395).
+        browser.execute_script("document.getElementById('engine-advanced-transcribe').dataset.before = 'yes'; refresh()")
+        redrawn = wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('engine-advanced-transcribe'); return !!t && !t.dataset.before"), 5)
+        kept = redrawn and (browser.execute_script(read, "transcribe") or {}).get("advanced") == ["true", "engine-advanced-transcribe-panel"] \
+            and browser.execute_script("return document.getElementById('model')?.getClientRects().length > 0")
+        check("the model's list reached: « Avancé » unfolded, kept unfolded when Settings are drawn again", unfolded and kept,
+              [redrawn, browser.execute_script(read, "transcribe")])
+        found = axe_violations(browser)
+        check("fr, light: « Écoute et rédaction » with its engine cards, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # Two « Avancé » in the tab, each described by its job's title (ines on #1395, WCAG 2.4.6).
+        described = browser.execute_script("return ['transcribe', 'write'].map((job) => { const t = document.getElementById(`engine-advanced-${job}`);"
+                                           " const d = t && document.getElementById(t.getAttribute('aria-describedby') || ''); return d ? d.textContent.trim() : null; })")
+        check("each job's « Avancé » described by its job's title, the two told apart", all(described) and described[0] != described[1], described)
+        # The engines unread (models_offered refused): no cards, the setup as it was, unfolded — nothing hidden behind
+        # a fold whose cards never came (D122). `refresh` turns that refusal into `null` (`.catch(() => null)`) and draws
+        # Settings with it; `window.__TAURI__.core.invoke` cannot be replaced, so Settings are drawn so here.
+        browser.execute_async_script("const done = arguments[arguments.length - 1]; const invoke = window.__TAURI__.core.invoke;"
+                                     " Promise.all([invoke('settings_shown'), invoke('minutes_shown')])"
+                                     ".then(([shown, minutes]) => { showSettings(shown, minutes, words, null); done(true); }, (why) => done(String(why)))")
+        bare = wait_for(browser, lambda b: b.execute_script("return !document.getElementById('engine-cards-transcribe') && !document.getElementById('engine-cards-write')"), 5)
+        # Each job's setup in its step, no fold around it: a control of each shown, as before D122.
+        shown = browser.execute_script("return [document.querySelectorAll('.engine-advanced, [id^=engine-advanced-]').length,"
+                                       " ...['model', 'minutes-title'].map((id) => { const step = id === 'model' ? document.getElementById(id)?.closest('.step')"
+                                       " : document.getElementById(id)?.parentElement; return !!step && [...step.querySelectorAll('select, input')].some((c) => c.getClientRects().length); })]")
+        check("models_offered refused: no engine cards, the setup shown unfolded as before D122", bare and shown == [0, True, True], [bare, shown])
+    tags.shutdown()
+
+
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
     """CV. D125: the compact bar offers no engine and no language — at rest and while it records, its
     options hold the context and the microphone under one disclosure, never « Avancé »'s models (D91,
@@ -16608,7 +17027,8 @@ def main() -> int:
             search.send_keys("voix")
             none = [p.text for p in browser.find_elements(By.CSS_SELECTOR, ".transcript .none") if p.is_displayed()]
             check("a search looks at what was said, not at who or when", none == ["Aucun résultat."], none)
-            check("the folder can be opened from the meeting, in « Plus » (D121)", browser.execute_script("return document.getElementById('open-folder')?.textContent") == "Ouvrir le dossier")
+            check("the folder can be opened from the meeting, in « Détails » (D121 4b)", browser.execute_script(
+                "const f = document.getElementById('open-folder'); return f && f.closest('#meeting-details') ? f.textContent : null") == "Ouvrir le dossier")
             # D89: the meeting's header — its title at 18 px, its actions on its right; each card's actions icons, each with its tooltip and its name.
             head = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
@@ -16635,21 +17055,21 @@ def main() -> int:
             check("each secondary action of a card: an icon button, its tooltip and its name (D89, D128a)", actions == [
                 ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu (Ctrl+Maj+C)", True],
                 ["copy-transcript", "", "Copier la transcription", "Copier la transcription", True]], actions)
-            # D89, board 4: the meeting's settings in one row of 32 px controls; the context opened from it.
+            # D89, board 4: the meeting's settings in one row of 32 px controls, in « Détails » (D121 4b); the context opened from it.
+            open_details(browser)
             row = browser.execute_script(
                 "const r = document.querySelector('#meeting .settings-row'); if (!r) return null;"
                 " return [...r.children].map(e => [e.id || e.querySelector('select, input')?.id, Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])")
             tops = {top for _, top, _ in row or []}
-            check("the meeting's settings: context, spoken language, Confidentielle, on one row of 32 px (D89)",
-                  row is not None and [id_ for id_, _, _ in row] == ["context-toggle", "meeting-language", "confidential-switch"]
+            check("the meeting's settings: context, spoken language, the folder, on one row of 32 px (D89), in « Détails » (D121 4b, v5)",
+                  row is not None and [id_ for id_, _, _ in row] == ["context-toggle", "meeting-language", "open-folder"]
                   and len(tops) == 1 and {height for _, _, height in row} == {32}, row)
-            # « Confidentielle »: a sliding switch, the checkbox drawn otherwise, what it means read with it (D89, board 4).
+            # « Confidentielle »: a toggle pill of the header (D121 4b, mock-up v5), what it means read with it (D89).
             drawn = browser.execute_script(
-                "const b = document.getElementById('confidential-switch'), s = getComputedStyle(b), d = document.getElementById(b.getAttribute('aria-describedby'));"
-                " return [b.type, b.getAttribute('role'), s.webkitAppearance || s.appearance, Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height),"
-                " b.labels[0].textContent, d?.textContent, !!d && !b.labels[0].contains(d)]")
-            check("« Confidentielle »: a switch drawn sliding, 32 × 20, named by its word, « Rien ne quitte cet ordinateur » its description (D89)",
-                  drawn == ["checkbox", "switch", "none", 32, 20, "Confidentielle", "Rien ne quitte cet ordinateur", True], drawn)
+                "const b = document.getElementById('confidential-switch'), d = document.getElementById(b.getAttribute('aria-describedby'));"
+                " return [b.tagName, b.getAttribute('aria-pressed'), b.textContent.trim(), d?.textContent, !!d && !b.contains(d)]")
+            check("« Confidentielle »: a toggle pill, named by its word, « Rien ne quitte cet ordinateur » its description (D89, D121 4b)",
+                  drawn == ["BUTTON", "false", "Confidentielle", "Rien ne quitte cet ordinateur", True], drawn)
             listed = browser.execute_script(
                 "const p = document.getElementById('meeting-language'), s = getComputedStyle(p);"
                 " return [s.webkitAppearance || s.appearance, !!p.nextElementSibling?.matches('svg.glyph.chevron')]")
@@ -16674,7 +17094,7 @@ def main() -> int:
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             back = wait_for(browser, lambda b: not b.find_element(By.ID, "more-menu").is_displayed(), 2)
             check("« Plus »: a menu of the rarer actions, named « Plus d’actions », opened by Enter on its first, Escape closes it, the focus back on its button (D89, D121)",
-                  labelled == ["Plus d’actions", None, "menu", "false"] and menu and items == ["Renommer cette réunion", "Ouvrir le dossier", "Mettre à la corbeille"]
+                  labelled == ["Plus d’actions", None, "menu", "false"] and menu and items == ["Renommer cette réunion", "Mettre à la corbeille"]
                   and first == ["menuitem", "Renommer cette réunion", "menu"] and back and browser.execute_script("return document.activeElement.id") == "more-open"
                   and more.get_attribute("aria-expanded") == "false" and expanded == "true", (labelled, items, first, expanded))
             more.click()
@@ -18191,6 +18611,7 @@ def main() -> int:
     context_gaps(now)
     two_panes(now)
     meeting_tabs(now)
+    meeting_details(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
@@ -18243,6 +18664,7 @@ def main() -> int:
     bar_opened(now)
     bar_offers_no_engine_nor_language(now)
     engine_cards_drawn(now)
+    settings_engine_cards(now)
     bar_after_stop(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)

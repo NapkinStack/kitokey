@@ -762,26 +762,31 @@ function languageRow(save, language, languages, words, settled, apple, system, i
 // what had left said under the row. Its lock open while it is off, as board 4 draws it. Drawn again in place
 // after a confirmed send, which it then names (D119).
 let confidentialShown = null;
+// « Confidentielle », a toggle pill of the meeting's header (D121 4b, mock-up v5): one button, aria-pressed, its lock and
+// its word its name, violet when on (PDR-0008); the only control that says it on the page.
+const confidentialPressed = () => {
+  const pill = document.getElementById("confidential-switch");
+  return pill ? pill.getAttribute("aria-pressed") === "true" : null;
+};
 function confidentialCard(session, confidential, words) {
   const name = nameOf(session);
-  const card = element("label", "setting confidential");
-  card.title = words.confidential_says;
-  const box = element("input");
-  box.type = "checkbox";
-  box.id = "confidential-switch";
-  box.setAttribute("role", "switch");
-  box.checked = confidential.on;
-  // What it means, read with it by a screen reader as the tooltip shows it to the pointer; outside
-  // the label, which would make it part of the switch's name.
+  const card = element("button", "privpill");
+  card.type = "button";
+  card.id = "confidential-switch";
+  // Its name first in its tooltip, its word hidden under 1400 px as a control folded to its icon (GNOME HIG, Material).
+  card.title = `${words.confidential_chip}. ${words.confidential_says}`;
+  // What it means, read with it by a screen reader as the tooltip shows it to the pointer; outside the button, which
+  // would make it part of its name.
   const described = element("span", "unseen", words.confidential_says);
   described.id = "confidential-described";
-  box.setAttribute("aria-describedby", described.id);
+  card.setAttribute("aria-describedby", described.id);
   const left = element("p", "left");
   left.id = "confidential-left";
   const said = element("p", "says");
   said.id = "confidential-said";
   said.setAttribute("role", "status");
   const paint = (shown) => {
+    card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
     card.querySelector("svg")?.remove();
     const drawn = shown.on ? lock() : icon("lock-open");
@@ -791,10 +796,13 @@ function confidentialCard(session, confidential, words) {
     left.hidden = left.textContent === "";
     said.hidden = said.textContent === "";
   };
-  box.addEventListener("change", async () => {
-    waiting(box, true);
+  card.addEventListener("click", async () => {
+    const on = card.getAttribute("aria-pressed") !== "true";
+    // Pressed at once, as a switch moves under the finger; put back if the save is refused.
+    card.setAttribute("aria-pressed", String(on));
+    waiting(card, true);
     try {
-      const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on: box.checked });
+      const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on });
       said.textContent = "";
       paint(shown);
       // Its lists read again, in place: no service offered once said confidential (D91, D93).
@@ -802,14 +810,17 @@ function confidentialCard(session, confidential, words) {
       // Said confidential: an open send panel closed; its sends are asked again from now on (D119).
       if (shown.on) document.getElementById("send-panel")?.remove();
     } catch {
-      box.checked = !box.checked;
+      card.setAttribute("aria-pressed", String(!on));
       said.textContent = words.confidential_not_saved;
       said.hidden = false;
     }
-    waiting(box, false);
+    waiting(card, false);
     readMakings();
   });
-  card.append(element("span", "name", words.confidential_chip), box);
+  // Its little switch after its word (mock-up v5), drawn only: the button's aria-pressed says the state.
+  const sw = element("span", "sw");
+  sw.setAttribute("aria-hidden", "true");
+  card.append(element("span", "name", words.confidential_chip), sw);
   paint(confidential);
   confidentialShown = { name, paint };
   return [card, left, said, described];
@@ -1817,6 +1828,8 @@ function paintContext() {
   else if (card.dataset.unread) said.textContent = card.dataset.unread;
   else if (said.textContent !== words.context_not_saved) said.textContent = "";
   said.hidden = said.textContent === "";
+  // Not read back: said where the eye is (D67), « Détails » opened to show it.
+  if (card.dataset.unread) { const details = card.closest("details"); if (details) details.open = true; }
   document.getElementById("context-changed").hidden = closed !== null || card.dataset.changed !== "true" || card.dataset.redo !== "true";
 }
 
@@ -2490,7 +2503,7 @@ function sendPart(card, top, actions, session, words) {
         to.dataset.destination = destination.name;
         to.addEventListener("click", () => {
           // Said confidential since the page was drawn: its switch is the one read now.
-          secret = document.getElementById("confidential-switch")?.checked ?? secret;
+          secret = confidentialPressed() ?? secret;
           if (!destination.first && !secret) return send(destination.name);
           const firstSaid = [];
           // A confidential meeting: asked once more, every time, never remembered (D119).
@@ -2812,7 +2825,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
     google.focus();
   };
   google.addEventListener("click", () => {
-    if (document.getElementById("confidential-switch")?.checked !== true) return toGoogle(false);
+    if (confidentialPressed() !== true) return toGoogle(false);
     const ask = element("p", "note send-confidential", words.dates_confidential_ask);
     ask.id = "dates-confidential";
     const yes = element("button", "primary", words.bar_last_open);
@@ -3499,6 +3512,8 @@ document.addEventListener("keydown", (event) => {
 let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Refaire ».
 let meetingBar = null;
+// The meeting whose « Détails » are open, while it is shown (D121 4b).
+let detailsOpen = null;
 
 // D121 4b: under 1400 px of window, the summary and the transcript are two tabs — D123's component, WAI-ARIA APG's
 // Tabs —, « Compte rendu » first, the summary being what a meeting is opened for; from 1400 px side by side, the tabs
@@ -3663,11 +3678,10 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const refused = element("p", "note warn");
   refused.id = "trash-said";
   refused.setAttribute("role", "status");
-  // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the folder; the trash
+  // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
   // last, asked in a dialog first, « Annuler » focused, its confirm destructive (PDR-0008).
   const rarer = [
     ["rename-item", words.rename_meeting, () => document.getElementById("rename")?.click()],
-    ["open-folder", words.open_folder, () => window.__TAURI__.core.invoke("open_folder", { name }).catch((why) => { refused.textContent = why; })],
   ];
   // In developer mode: this meeting's logs, to send to whoever looks into it — nothing of the
   // meeting is in them (D29).
@@ -3784,7 +3798,32 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   gone.id = "models-gone";
   gone.textContent = models_gone.map((step) => (step === "transcription" ? words.models_gone_transcription : words.models_gone_minutes)).join(" ");
   gone.hidden = models_gone.length === 0;
-  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, secret], [left, secretSaid, spokenSaid, secretDescribed, gone]);
+  // The meeting's folder, in « Détails » (D121 4b): refused, said where the trash's refusal is. On the row of the context
+  // and the language, as they are drawn: its icon, its word, its own width (mock-up v5's folder, v5-accepted.html:733).
+  const folderOpen = element("button", "setting");
+  folderOpen.append(icon("folder"), element("b", "value", words.open_folder));
+  folderOpen.type = "button";
+  folderOpen.id = "open-folder";
+  folderOpen.addEventListener("click", () => window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) })
+    .catch((why) => { document.getElementById("trash-said").textContent = why; }));
+  const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
+  // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
+  // each time a meeting is opened; open, kept so through each redraw of the same meeting.
+  const details = element("details", "meeting-details");
+  details.id = "meeting-details";
+  // A model the meeting chose and gone: « Détails » opened to say it, as a context unread (D67, D91).
+  details.open = (same && detailsOpen === nameOf(session)) || models_gone.length > 0;
+  const summary = element("summary", "", words.meeting_details);
+  summary.id = "meeting-details-summary";
+  // Lucide's chevron before its words, turned a quarter when open (mock-up v5, `details.adv`).
+  summary.prepend(icon("chevron-right"));
+  details.append(summary, settings);
+  details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
+  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
+  // name (window.css): what had left and what was not saved said under the bar.
+  const privacy = element("div", "meeting-private");
+  privacy.append(left, secretSaid, secret, secretDescribed);
+  shared.before(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings.
   const making = element("section", "card making");
@@ -3798,7 +3837,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   step.setAttribute("aria-live", "polite");
   const cancel = element("span", "cancel");
   making.append(step, element("span", "by"), element("span", "left"), cancel, element("div", "segments"));
-  page.replaceChildren(head, making, settings, drawn, columns);
+  page.replaceChildren(head, making, details, drawn, columns);
   paintBar();
   // The line being said, marked while it plays; the page stays where the user left it (D26, the
   // decider, 2026-10-24: following the line was intrusive).
@@ -3945,6 +3984,8 @@ function choice(name, value, [label, says], checked, disabled) {
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
+// Each job's « Avancé » under its engine cards (D122): its setup folded at first, kept over the page's drawings.
+const engineAdvanced = { transcribe: false, write: false };
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
@@ -4348,7 +4389,7 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
-function showSettings(shown, minutes, words) {
+function showSettings(shown, minutes, words, engines = null, services = { minutes: [], transcription: [] }) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
@@ -4362,6 +4403,76 @@ function showSettings(shown, minutes, words) {
     notSaved = failed;
     await refresh();
     savedSaid(failed === null);
+  };
+  // A card chosen (D122): « Auto » names nothing for its job; a Whisper model, SpeechAnalyzer or a service as their
+  // own controls save them — a service with its key kept, a transcription's host only once agreed to (D43).
+  const engineChosen = async (job, value) => {
+    if (value === "") return save({ auto: job });
+    const chosen = JSON.parse(value);
+    if (job === "transcribe" && chosen.engine === "whisper") {
+      const model = shown.models.find((one) => one.path.split(/[\\/]/).pop() === chosen.model);
+      return model ? save({ model: model.path }) : refresh();
+    }
+    if (job === "transcribe" && chosen.engine === "speechanalyzer") return save({ engine: "speechanalyzer" });
+    let failed = null;
+    try {
+      const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
+      const notKept = job === "write"
+        ? await window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
+        : await window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host });
+      if (notKept !== null) failed = fill(words.key_not_kept, notKept);
+    } catch (why) {
+      failed = fill(words.not_saved, why);
+    }
+    notSaved = failed;
+    await refresh();
+    savedSaid(failed === null);
+  };
+  // A job's engine cards first, its setup as it was — the way, the models, the service, the downloads — folded under
+  // « Avancé » (D122, D123: nothing technical at rest), a disclosure (ARIA APG) as « Général »'s. `kept` stays outside.
+  const engineFolded = (job, step, title, kept = []) => {
+    if (!engines) return;
+    const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
+    cards.box.id = `engine-cards-${job}`;
+    // To transcribe, the default Whisper model is « Auto »'s own, its card naming it: Settings hold no « Auto » apart
+    // from that model, so a card of its own would be a choice the page could never show checked.
+    if (job === "transcribe") {
+      for (const card of cards.box.querySelectorAll(".engine-card[data-engine=whisper]")) {
+        if (JSON.parse(card.querySelector("input").value).model === engines.auto_hearing.model) card.remove();
+      }
+    }
+    // Every control an id of its own (D101): each card's radio and its « Détails », by their place. The group one name
+    // over the page's drawings, Settings' only group for that job: the focus and the arrows find it again once saved.
+    cards.box.querySelectorAll(".engine-card").forEach((card, at) => {
+      const radio = card.querySelector("input[type=radio]");
+      radio.id = `engine-${job}-${at}`;
+      radio.name = `settings-engine-${job}`;
+      radio.disabled = locked;
+      card.querySelector("summary").id = `engine-${job}-${at}-details`;
+    });
+    cards.onChange(({ value }) => engineChosen(job, value));
+    const toggle = element("button", "disclose-advanced");
+    toggle.type = "button";
+    toggle.id = `engine-advanced-${job}`;
+    toggle.setAttribute("aria-controls", `engine-advanced-${job}-panel`);
+    // Two « Avancé » in one tab: each described by its job's title, so a screen reader tells them apart (WCAG 2.4.6).
+    if (title) {
+      title.id ||= `engine-${job}-title`;
+      toggle.setAttribute("aria-describedby", title.id);
+    }
+    toggle.append(icon("chevron-right"), element("span", "", words.advanced_title));
+    const panel = element("div", "engine-advanced");
+    panel.id = `engine-advanced-${job}-panel`;
+    panel.append(...[...step.childNodes].filter((node) => node !== title && !kept.includes(node)));
+    const unfold = (now) => {
+      engineAdvanced[job] = now;
+      toggle.setAttribute("aria-expanded", String(now));
+      toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
+      panel.hidden = !now;
+    };
+    toggle.addEventListener("click", () => unfold(!engineAdvanced[job]));
+    unfold(engineAdvanced[job]);
+    step.replaceChildren(title, cards.box, toggle, panel, ...kept);
   };
   const parts = [];
   if (locked) {
@@ -4920,7 +5031,10 @@ function showSettings(shown, minutes, words) {
   unfoldOffered(offeredOpen);
   step.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
-  models.append(step, minutesRow(minutes, words, locked), element("p", "says", words.models_note));
+  engineFolded("transcribe", step, title, [spokenRow]);
+  const minutesStep = minutesRow(minutes, words, locked);
+  engineFolded("write", minutesStep, minutesStep.querySelector("#minutes-title"));
+  models.append(step, minutesStep, element("p", "says", words.models_note));
 
 
   const more = element("section", "card group");
@@ -5324,6 +5438,8 @@ function showSettings(shown, minutes, words) {
   if (focusMinutes) {
     focusMinutes = false;
     tabs.choose("listening");
+    // The minutes' setup is folded under its engine cards (D122): unfolded first, as a person would.
+    if (!engineAdvanced.write) document.getElementById("engine-advanced-write")?.click();
     document.getElementById("minutes-online")?.click();
     const minutesPick = document.getElementById("minutes-service");
     minutesPick?.scrollIntoView({ block: "center" });
@@ -6942,13 +7058,16 @@ async function draw(mine, again) {
   else delete page.dataset.at;
   paintMakings();
   if (settings) {
-    const [shown, minutes] = await Promise.all([
+    // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
+    const [shown, minutes, offered, services] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
+      window.__TAURI__.core.invoke("models_offered", { name: null }).catch(() => null),
+      window.__TAURI__.core.invoke("services_offered", { name: null }).catch(() => ({ minutes: [], transcription: [] })),
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
-    showSettings(shown, minutes, words);
+    showSettings(shown, minutes, words, offered, services);
   }
 }
 
