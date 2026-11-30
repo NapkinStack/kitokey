@@ -7299,7 +7299,7 @@ function palette() {
     }
     told(typed.length > 0);
     // D127's search (D128 criterion 2): the meetings whose summary or transcript holds the words, after those named so,
-    // each once, its passage beneath, as Spotlight and Raycast show a hit; Entrée opens it there (`cue`). They come when
+    // each once, its passage beneath, as the sidebar shows a result (#1400); Entrée opens it there (`cue`). They come when
     // the shell answers, the active option kept: they only ever join the list's end.
     const now = ++asked;
     if (!typed.length) return;
