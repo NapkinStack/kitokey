@@ -8480,8 +8480,12 @@ def channel_added_from_page(now: dt.datetime) -> None:
             check(f"{short}: « Envoyer… » pressed before the channels are read says « {words['unread']} »; once read, the sheet (D67)",
                   held and early and early_got[1] == 0 and early_got[2] is False and read and bool(then), [held, early_got, read, bool(then)])
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
-            wait_for(browser, lambda b: not b.execute_script(sheet), 3)
+            shut = wait_for(browser, lambda b: not b.execute_script(sheet), 3)
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+            # Asserted, never assumed: a sheet left open blocks every click after it (nora's m11 on #1333).
+            check(f"{short}: Escape closes the channel's sheet", shut, browser.execute_script(sheet))
+            if not shut:
+                continue
             time.sleep(0.3)
             press(browser, "share-open")
             items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
