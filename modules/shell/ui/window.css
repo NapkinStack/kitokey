@@ -117,10 +117,13 @@ mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px
 .relief.quiet .remote { stroke: var(--ok); }
 .drawn .legend .here { color: var(--accent); }
 .drawn .legend .remote { color: var(--ok); }
-/* The minutes, then the transcript; side by side once the pane is 1000 px wide, together as wide as
-   the audio above them, their text kept to a reading width (D61). */
-.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
-@container pane (min-width: 1000px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The minutes and the transcript: two tabs under 1400 px of window (D121 4b), side by side from 1400 px,
+   together as wide as the audio above them, their text kept to a reading width (D61). */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.columns > .tabs { justify-self: start; }
+.columns > .tabs[hidden] { display: none; }
+.columns > .tab-panel { padding-top: 0; min-width: 0; }
+@media (min-width: 1400px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; } }
 .minutes .body, .transcript .lines { max-width: 75ch; }
 .minutes, .transcript { flex: 1 1 380px; min-width: 0; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; }
 .minutes { position: relative; }
@@ -547,6 +550,26 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 /* Its marks to come in the edge role, not v5's sunken: 3.7:1 on the card in both themes (WCAG 2.2 SC 1.4.11; lina, #1307). */
 .first-steps i { width: 24px; height: 6px; border-radius: var(--r-pill); background: var(--color-edge); }
 .first-steps i.on { background: var(--color-accent); }
+/* Each screen's picture (D126 3c, v5's illus(step)), in the tokens alone. Its motion is over within 5 s, v5's loops
+   ended — the meters 3 times, the dot twice (WCAG 2.2 SC 2.2.2) —, each ending where it rests; none if reduced. */
+.illus { display: block; width: min(360px, 100%); height: auto; margin: 0 auto var(--sp-2); overflow: visible; }
+.illus .lbl { font: 600 var(--fs-caption) var(--font-text); }
+.illus .doc { fill: var(--color-surface); stroke: var(--illus-edge); stroke-width: 1.5; filter: var(--illus-shadow); }
+.illus .ln { stroke: var(--color-text-faint); stroke-width: 4; stroke-linecap: round; opacity: .55; }
+.illus .w { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: illus-draw var(--d-picture) var(--ease-out) var(--d-fast) forwards; }
+.illus .w.o { animation-delay: var(--d-slow); }
+.illus .bar { transform-box: fill-box; transform-origin: center; animation: illus-level var(--d-picture) ease-in-out 3 alternate both; }
+.illus .ring { fill: none; stroke: var(--color-accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 268px 64px; animation: illus-fill calc(var(--d-picture) * 2) var(--ease-out) var(--d-base) forwards; }
+.illus .dot { transform-box: fill-box; transform-origin: center; animation: illus-breathe calc(var(--d-picture) * 4 / 3) ease-in-out 2 alternate forwards; }
+@keyframes illus-draw { to { stroke-dashoffset: 0; } }
+@keyframes illus-level { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes illus-fill { to { stroke-dashoffset: 62; } }
+@keyframes illus-breathe { from { transform: scale(1); } to { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .illus .w, .illus .bar, .illus .ring, .illus .dot { animation: none; }
+  .illus .w { stroke-dashoffset: 0; }
+  .illus .ring { stroke-dashoffset: 62; }
+}
 .welcome-mode { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); display: flex; flex-direction: column; gap: 2px; }
 .welcome-mode.connected { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .welcome-mode h1 { font-size: 19px; }
@@ -777,3 +800,23 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .keys-table th { padding: 0 0 var(--sp-2); text-align: left; font-size: var(--fs-caption); font-weight: 600; color: var(--color-text-soft); border-bottom: 1px solid var(--color-divider); }
 .keys-table td:first-child { width: 40%; }
 .keys-table kbd { padding: 2px var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-xs); background: var(--color-sunken); font: inherit; font-variant-numeric: tabular-nums; }
+/* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
+   the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
+.palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+.palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
+.palette-field:focus { outline: none; }
+.palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }
+.palette-title { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: var(--fs-caption); font-weight: 600; color: var(--color-text-soft); }
+.palette-option { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }
+.palette-option:hover { background: var(--color-tint); }
+.palette-option .glyph { width: var(--sp-4); height: var(--sp-4); vertical-align: middle; color: var(--color-text-soft); }
+.palette-option[aria-selected="true"] { background: var(--color-tint); outline: var(--ring-width) solid var(--color-accent); outline-offset: calc(var(--ring-width) * -1); }
+.palette-none { padding: var(--sp-4); }
+.palette-none:empty { display: none; }
+
+/* « Versions » (D121 4a): each version a row — its title and its line, its buttons at its end —, as GNOME's boxed list. */
+.versions-dialog h3 { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-small); color: var(--color-text-soft); }
+.versions-dialog .version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-divider); }
+.versions-dialog .version .title { margin: 0; font-weight: 600; }
+.versions-dialog .version .provenance { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+.versions-dialog .version .actions { display: flex; gap: var(--sp-2); }
