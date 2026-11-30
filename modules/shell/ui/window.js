@@ -1583,7 +1583,7 @@ async function found(value, typed, titled) {
       const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"]`);
       const of = (key === "titles" && row?.querySelector(".on")) || row?.querySelector(".day");
       const passage = element("span", "passage", hit.passage);
-      marking(passage, typed);
+      marking(passage, typed.split(/\s+/));
       // From a transcript, its time before the passage, as the transcript sets a line's: never under a date, where
       // it would read as an hour.
       const said = element("span", "found-line");
@@ -2954,11 +2954,12 @@ const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 // The word sought marked where it is found, accents and case aside as the search reads (#1078): `<mark>`, the
 // HTML element for a run of text highlighted for its relevance to what the user is doing. Marks before are
-// taken away first; nothing sought, none.
+// taken away first; nothing sought, none. Several words sought apart (D127a's results), each is marked where it is.
 function marking(root, wanted) {
   for (const old of root.querySelectorAll("mark")) old.replaceWith(old.textContent);
   root.normalize();
-  if (!wanted) return;
+  const words = [wanted].flat().filter(Boolean);
+  if (words.length === 0) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => (node.parentElement.closest("svg, select, button") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
@@ -2978,9 +2979,13 @@ function marking(root, wanted) {
     }
     at.push(node.data.length);
     const found = [];
-    for (let from = flat.indexOf(wanted); from !== -1; from = flat.indexOf(wanted, from + wanted.length)) found.push([at[from], at[from + wanted.length]]);
+    for (const word of words)
+      for (let from = flat.indexOf(word); from !== -1; from = flat.indexOf(word, from + word.length)) found.push([at[from], at[from + word.length]]);
+    // In the text's order, a word inside another's mark left to it.
+    let reached = -1;
+    const apart = found.sort((a, b) => a[0] - b[0]).filter(([start, end]) => start >= reached && (reached = end, true));
     let rest = node;
-    for (const [start, end] of found.reverse()) {
+    for (const [start, end] of apart.reverse()) {
       const tail = rest.splitText(start);
       tail.splitText(end - start);
       const mark = document.createElement("mark");

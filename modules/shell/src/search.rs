@@ -45,6 +45,23 @@ pub fn folded(text: &str) -> String {
     unmarked.to_lowercase()
 }
 
+/// The searches asked, counted (D127): each new one takes the next turn, and a search is current until a newer one is
+/// asked — the last words typed win.
+#[derive(Default)]
+pub struct Searches(std::sync::atomic::AtomicU64);
+
+impl Searches {
+    /// A new search's turn.
+    pub fn begin(&self) -> u64 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    /// Whether the search of `turn` is still the last one asked.
+    pub fn current(&self, turn: u64) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == turn
+    }
+}
+
 /// What `typed` finds in `listed`; `None` once `current` says a newer search replaced this one, asked before each
 /// meeting is read.
 pub fn found(listed: &[Listed], typed: &str, current: &dyn Fn() -> bool) -> Option<Found> {
