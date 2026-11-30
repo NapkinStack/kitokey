@@ -6060,12 +6060,13 @@ def speakers_named(now: dt.datetime) -> None:
 
 
 def speakers_by_line(now: dt.datetime) -> None:
-    """D131, #1230's S2: each line of a complete transcript says who spoke, named by the user. Its speaker, a button
+    """DJ. D131, #1230's S2: each line of a complete transcript says who spoke, named by the user. Its speaker, a button
     on the line, opens « Qui parle sur cette ligne ? »: a name given to this line alone gives it a voice of the
     person's own (`transcript/v1`'s `voice` and `given`, #1244), its name in `speakers.json`'s `voices`; « Toutes les
-    lignes de cette voix » names every line of it; Escape closes it as it was. By keyboard alone; axe on the open
-    field. No name is logged."""
-    print("D131. each line of a transcript named by the user: one line, or a voice everywhere")
+    lignes de cette voix » names every line of it; Escape closes it as it was; a blank name is said under the field,
+    what was typed kept; the field stays when the window comes back. Each line's speaker follows its line in the
+    order of Tab (D62). By keyboard alone; axe on the open field. No name is logged."""
+    print("DJ. each line of a transcript named by the user: one line, or a voice everywhere (D131)")
     meetings = WORK / "speakers-by-line"
     meeting = meetings / "2026-11-30_14-00"
     session(meeting, now - dt.timedelta(hours=2), 30, {"local.wav": 1000}, form="v3")
@@ -6147,7 +6148,25 @@ def speakers_by_line(now: dt.datetime) -> None:
               opened and got == ["voice-name", "Qui parle sur cette ligne\u202f?", True, "true"], got)
         violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
         check("axe: the open field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        typed = "return document.getElementById('voice-name')?.value ?? null"
+        said_now = "const s = document.getElementById('voice-said'); return s && !s.hidden ? s.textContent : ''"
+        # Nothing but spaces: said under the field, what was typed kept, nothing written.
+        ActionChains(browser).send_keys("   ").perform()
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        shown = wait_for(browser, lambda b: b.execute_script(said_now), 5)
+        check("a blank name: « Saisissez un nom, ou appuyez sur Échap pour annuler. » under the field, what was typed kept, nothing written",
+              shown and browser.execute_script(said_now) == "Saisissez un nom, ou appuyez sur Échap pour annuler."
+              and browser.execute_script(typed) == "   " and all("given" not in line for line in held()) and voices() is None,
+              [browser.execute_script(said_now), browser.execute_script(typed), voices()])
+        ActionChains(browser).send_keys(Keys.CONTROL, "a").perform()
         ActionChains(browser).send_keys("Personne").perform()
+        # Back to the window while typing (window.js's focus draws the page anew): the field and what is typed stay.
+        browser.execute_script("window.dispatchEvent(new Event('focus'))")
+        time.sleep(1.5)
+        check("back to the window while naming: the field stays, what was typed kept",
+              browser.execute_script(typed) == "Personne", browser.execute_script(typed))
+        if browser.find_elements(By.ID, "voice-name"):
+            browser.execute_script("document.getElementById('voice-name').focus()")
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         closed = wait_for(browser, lambda b: not panel_open(b), 5)
         check("Escape closes it as it was: nothing written, the focus back on the line's speaker",
@@ -6164,6 +6183,21 @@ def speakers_by_line(now: dt.datetime) -> None:
               and bool(lines[3].get("given")) and voices() == {"remote/#1": "Maya"},
               [browser.execute_script(whos), [line.get("voice") for line in lines[1:5]], voices()])
         check("saved: the focus back on that line's speaker", focused_on(2), browser.execute_script("return document.activeElement?.id"))
+        named = browser.execute_script("return document.getElementById(arguments[0] ?? '')?.getAttribute('aria-label') ?? null", who(2))
+        check("its accessible name holds the name shown, then what pressing it does (WCAG 2.5.3)",
+              named == "Maya\u00a0: changer qui parle à 00:03", named)
+        # D62's order of Tab: one line in it, its speaker with it; the arrows move both.
+        tabs = ("return [...document.querySelectorAll('#meeting .transcript .lines li')].map(l => [l.getAttribute('role'), l.tabIndex,"
+                " l.querySelector('button.who')?.tabIndex])")
+        rows = browser.execute_script(tabs)
+        browser.execute_script("document.querySelector('#meeting .transcript .lines li[tabindex=\"0\"]')?.focus()")
+        ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+        moved = browser.execute_script(tabs)
+        check("each line's speaker follows its line in the order of Tab, one line at a time, the arrows moving both (D62)",
+              bool(rows) and all(role == "button" for role, *_ in rows) and all(line == who_ for _, line, who_ in rows)
+              and [line for _, line, _ in rows].count(0) == 1 and all(line == who_ for _, line, who_ in moved) and moved != rows,
+              [rows, moved])
+
         done = name(3, "Maya")
         check("the same name on another line is the same voice",
               done and [line.get("voice") for line in held()[1:5]] == [None, None, "#1", "#1"]
@@ -6179,8 +6213,9 @@ def speakers_by_line(now: dt.datetime) -> None:
               browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"], browser.execute_script(whos))
     logs = WORK / "state" / "kitokey" / "logs"
     logged = [line for log in sorted(logs.glob("*.jsonl")) for line in log.read_text().splitlines()]
-    check("no name is logged", not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
-          [line for line in logged if any(n in line for n in ("Maya", "Sarah"))][:3])
+    given = [line for line in logged if "shell.voice_given" in line]
+    check("each naming is logged, never a name", len(given) >= 3 and not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
+          [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
 
 
 def example_tried(now: dt.datetime) -> None:

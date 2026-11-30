@@ -764,6 +764,12 @@ pub struct Window {
     /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
     /// voice. At most: about 35 characters. Placeholders: none.
     pub who_everywhere: &'static str,
+    /// Shows: a meeting's page, as an error under the field, what was typed kept. When: a line's speaker named with
+    /// nothing but spaces. At most: one line. Placeholders: none.
+    pub who_empty: &'static str,
+    /// Shows: a meeting's page, as an error under the field, what was typed kept. When: the name could not be kept.
+    /// At most: one line. Placeholders: {} why, as the shell says it.
+    pub who_failed: &'static str,
     /// Who spoke over the meeting, for whoever does not see the drawing.
     /// Shows: a meeting's page, as a name for a screen reader. When: screen reader: the
     /// speaking-time drawing. At most: no limit. Placeholders: none.
@@ -2334,6 +2340,8 @@ pub fn window(language: Language) -> Window {
             who_field: "Who speaks on this line?",
             who_line_only: "This line only",
             who_everywhere: "Every line of this voice",
+            who_empty: "Type a name, or press Escape to cancel.",
+            who_failed: "Name not saved: {}",
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
@@ -2946,6 +2954,8 @@ pub fn window(language: Language) -> Window {
             who_field: "Qui parle sur cette ligne\u{202f}?",
             who_line_only: "Cette ligne seulement",
             who_everywhere: "Toutes les lignes de cette voix",
+            who_empty: "Saisissez un nom, ou appuyez sur Échap pour annuler.",
+            who_failed: "Nom non enregistré\u{a0}: {}",
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",

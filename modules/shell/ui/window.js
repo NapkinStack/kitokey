@@ -3008,6 +3008,12 @@ function whoPanel(card, read, segment, who, words, session, names) {
   });
   panel.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // Nothing but spaces: said under the field, what was typed kept, nothing asked of the shell.
+    if (input.value.trim() === "") {
+      said.textContent = words.who_empty;
+      said.hidden = false;
+      return input.focus();
+    }
     save.disabled = true;
     try {
       const asked = { name: nameOf(session), track: segment.track, start: segment.start, who: input.value };
@@ -3024,8 +3030,8 @@ function whoPanel(card, read, segment, who, words, session, names) {
         if (shown) sayWho(shown, one, words, names);
       });
       close();
-    } catch {
-      said.textContent = words.speakers_not_saved;
+    } catch (why) {
+      said.textContent = fill(words.who_failed, why);
       said.hidden = false;
     } finally {
       save.disabled = false;
