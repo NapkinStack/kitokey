@@ -252,6 +252,12 @@ impl Formats {
     }
 }
 
+/// The format a making of the meeting in `folder` is written in: the one chosen for it in Refaire, taken
+/// (it serves that making alone), else `default`, Settings' (D130).
+pub fn for_making(chosen: &mut std::collections::HashMap<std::path::PathBuf, String>, folder: &std::path::Path, default: &str) -> String {
+    chosen.remove(folder).unwrap_or_else(|| default.to_string())
+}
+
 /// What `kitokey-summary` is given after its model for the format of that structure: nothing for
 /// `general` — `minutes/v4`, its sections the same —, `--structure` and its name for another built-in
 /// one, `--format` and its file for a person's own, written in `folder` as [`file`] says. One

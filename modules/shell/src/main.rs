@@ -4597,8 +4597,7 @@ fn write_minutes_from(
         } else {
             // In the format chosen for it, else Settings' default (D130): its file, when it is a
             // person's own, written beside the settings.
-            let chosen = shell.format_chosen.lock().unwrap().remove(&folder);
-            let structure = chosen.unwrap_or_else(|| formats.default.clone());
+            let structure = formats::for_making(&mut shell.format_chosen.lock().unwrap(), &folder, &formats.default);
             let beside = settings::file().and_then(|file| file.parent().map(|folder| folder.join("formats")));
             beside
                 .ok_or_else(|| std::io::Error::other("this system names no folder for settings"))

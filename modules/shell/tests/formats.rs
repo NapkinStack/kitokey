@@ -383,3 +383,22 @@ fn the_page_lists_the_built_in_formats_as_formats_rs_does() {
     let listed: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
     assert_eq!(listed, formats::BUILT_IN);
 }
+
+/// lina's mutant on #1340: a format chosen in Refaire serves that making alone. The next making of the
+/// meeting, started elsewhere (the confidential switch, a model fetched for the meetings that waited),
+/// is in Settings' default, never the format chosen once.
+#[test]
+fn a_format_chosen_in_refaire_serves_one_making_alone() {
+    let mut chosen = std::collections::HashMap::new();
+    let folder = std::path::Path::new("meetings/2026-11-27_09-00");
+    let other = std::path::Path::new("meetings/2026-11-27_11-00");
+    chosen.insert(folder.to_path_buf(), "stand_up".to_string());
+    chosen.insert(other.to_path_buf(), "interview".to_string());
+    assert_eq!(formats::for_making(&mut chosen, folder, "point_client"), "stand_up");
+    assert_eq!(formats::for_making(&mut chosen, folder, "point_client"), "point_client");
+    assert_eq!(
+        chosen.get(other).map(String::as_str),
+        Some("interview"),
+        "another meeting's choice kept"
+    );
+}
