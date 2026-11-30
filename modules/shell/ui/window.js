@@ -3125,9 +3125,9 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       roam(lines, line);
       from();
     });
-    // By the keyboard, its time is the button (#1409: a line around buttons is no button, as Otter and
-    // Granola put play on the timestamp): one line's time in the order of Tab, the arrows to the others;
-    // Enter or Space plays from it, its click reaching the line's.
+    // By the keyboard, its time is the button (#1409: a button's children are presentational in WAI-ARIA,
+    // so a line holding its pencil is no button): one line's time in the order of Tab, the arrows to the
+    // others; Enter or Space plays from it, its click reaching the line's.
     const time = element(player?.name === nameOf(session) ? "button" : "span", "at", clock(segment.start));
     if (time.tagName === "BUTTON") {
       time.type = "button";
