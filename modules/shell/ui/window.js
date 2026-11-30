@@ -845,7 +845,7 @@ function heading(session, words) {
 
 // A titled meeting's date, beneath its name in its row and above it on its page; its title Kitokey's guess from the
 // summary (D127), said so beside it: on the page in words, in the row — narrow — by the sparkles a summary written
-// shows (D126), named and in its tooltip, as Notion and Apple mark what a model wrote. The user's own name, nothing.
+// shows (D126), named and in its tooltip: a title the model wrote is a guess (#1240). The user's own name, nothing.
 function guessedOn(session, words, said) {
   const on = element("span", "on", heading(session, words));
   if (!session.guessed) return on;
