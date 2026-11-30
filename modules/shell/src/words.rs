@@ -624,10 +624,26 @@ pub struct Window {
     /// cards, its progress, its toasts (D120), its tabs (D123). When: the gallery shown. At most: one line each.
     /// Placeholders: none.
     pub gallery_parts: [&'static str; 9],
-    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, storage and privacy,
-    /// general (D123, ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 28
-    /// characters each. Placeholders: none.
+    /// Shows: Settings' tabs, in their order — recording, listening and writing, sharing, privacy, general (D123,
+    /// ux-ia §2) —, and the gallery's tabs. When: Settings or the gallery shown. At most: about 20 characters each,
+    /// the five on one row at 1100 px in French. Placeholders: none.
     pub settings_tabs: [&'static str; 5],
+    /// Shows: the heading of the privacy tab's section, its full name (D123). When: Settings' privacy tab shown.
+    /// At most: about 30 characters. Placeholders: none.
+    pub storage_title: &'static str,
+    /// Shows: « Général »'s last part, its heading (D123). When: Settings' « Général » shown. At most: one word.
+    /// Placeholders: none.
+    pub about_title: &'static str,
+    /// Shows: the licence, under « À propos » (D123, PDR-0001). When: Settings' « Général » shown. At most: one
+    /// line. Placeholders: none.
+    pub about_licence: &'static str,
+    /// Shows: « À propos »'s three links, as buttons — the source code, the components' licences, the privacy
+    /// policy (D123). When: Settings' « Général » shown. At most: about 30 characters each. Placeholders: none.
+    pub about_links: [&'static str; 3],
+    /// Shows: how the updates come, under « À propos »: through the Microsoft Store (Windows), through the
+    /// system's package manager (Linux) (D123, PDR-0001, PDR-0004). When: Settings' « Général » shown, on that
+    /// system; none on macOS. At most: one line each. Placeholders: none.
+    pub about_updates: [&'static str; 2],
     /// The menu of a meeting's rarer actions (D89), and a setting's name before its value.
     /// Shows: a meeting's page, as a name for a screen reader. When: icon button (tooltip) of the
     /// menu of rarer actions. At most: no limit. Placeholders: none.
@@ -673,6 +689,12 @@ pub struct Window {
     /// Shows: a meeting's page, as a name for a screen reader. When: name of the transcript card.
     /// At most: about 20 characters. Placeholders: none.
     pub transcript_title: &'static str,
+    /// Shows: a meeting's page, as a name for a screen reader. When: name of the two tabs, the summary
+    /// and the transcript, under 1400 px (D121). At most: about 30 characters. Placeholders: none.
+    pub meeting_tabs: &'static str,
+    /// Shows: a meeting's page, as a disclosure's summary. When: above the context, the spoken language and the
+    /// folder, folded (D121). At most: about 30 characters. Placeholders: none.
+    pub meeting_details: &'static str,
     /// Shows: a meeting's page, as a field's placeholder. When: search field over the transcript.
     /// At most: about 30 characters. Placeholders: none.
     pub search: &'static str,
@@ -941,10 +963,10 @@ pub struct Window {
     /// The sheet of the window's shortcuts (D128), its title. Shows: a dialog opened by « ? ». When:
     /// asked. At most: about 30 characters. Placeholders: none.
     pub keys_title: &'static str,
-    /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Échap,
-    /// J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
+    /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Ctrl+K,
+    /// Échap, J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
     /// line. Placeholders: none.
-    pub keys_does: [&'static str; 9],
+    pub keys_does: [&'static str; 10],
     /// The keys named in the user's language: Shift, then Escape (D128). Shows: the sheet and the
     /// tooltips, in a shortcut. When: always. At most: 6 characters. Placeholders: none.
     pub keys_named: [&'static str; 2],
@@ -954,6 +976,10 @@ pub struct Window {
     /// The sheet's two column headers: the keys, then what they do (D128, WCAG 2.2 SC 1.3.1). Shows: the
     /// sheet, atop its table. When: asked. At most: about 10 characters each. Placeholders: none.
     pub keys_heads: [&'static str; 2],
+    /// The command palette (D128b): its name, said by its dialog and its field; its two groups, the
+    /// actions then the meetings; what is said when nothing matches. Shows: the palette, opened by
+    /// Ctrl+K. When: asked. At most: about 40 characters. Placeholders: the last, {} the word typed.
+    pub palette: [&'static str; 4],
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -1297,7 +1323,7 @@ pub struct Window {
     /// The context typed before the start, in the row at rest (D91, board 5): its placeholder, its ✕,
     /// and under the row while one is kept, that it waits for the next recording.
     /// Shows: the recording bar, as a field's placeholder. When: context field before a recording.
-    /// At most: about 28 characters. Placeholders: none.
+    /// At most: what the field holds at the bar's 440 px, which BB measures (D125). Placeholders: none.
     pub bar_context: &'static str,
     /// Shows: the recording bar, as a name for a screen reader. When: icon button (tooltip): clear
     /// context. At most: no limit. Placeholders: none.
@@ -1370,6 +1396,10 @@ pub struct Window {
     /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
     /// none.
     pub engine_online_says: &'static str,
+    /// What an online transcription service does, on the first run's card (#1355; V8: what leaves,
+    /// for where). Shows: an engine card, as its facts. When: the first run, to transcribe. At most:
+    /// about 60 characters. Placeholders: none.
+    pub engine_online_hears_says: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
@@ -1495,9 +1525,14 @@ pub struct Window {
     /// Shows: the « Dates mentionnées » panel, the label of the day the dates are read against. When: it is
     /// open. At most: about 20 characters. Placeholders: none.
     pub dates_day: &'static str,
-    /// Shows: the « Dates mentionnées » panel, a button. When: a meeting not confidential. At most: about 28
-    /// characters. Placeholders: none.
+    /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's asked again first
+    /// (PDR-0007 §4). At most: about 28 characters. Placeholders: none.
     pub dates_google: &'static str,
+    /// Shows: the « Dates mentionnées » panel, the question asked when a confidential meeting's dates are to go to
+    /// Google Calendar, before « Ouvrir » or « Annuler » (PDR-0007 §4, #1319): all that leaves (each date, its
+    /// passage, the person it concerns, the meeting's title), and where. When: a confidential meeting, each time.
+    /// At most: about 180 characters. Placeholders: none.
+    pub dates_confidential_ask: &'static str,
     /// Shows: the « Dates mentionnées » panel, a button. When: always, a confidential meeting's too. At most: about
     /// 40 characters. Placeholders: none.
     pub dates_ics: &'static str,
@@ -1585,20 +1620,48 @@ pub struct Window {
     /// Shows: a meeting's page, its Redo… panel, as a help line. When: what happens to the current
     /// transcript. At most: no limit. Placeholders: none.
     pub redo_transcript_note: &'static str,
-    /// Shows: a meeting's page, under its summary or its transcript, as a button (D113). When: a redo replaced a version,
-    /// kept beside. At most: no limit. Placeholders: {} when that version was made and its model, as the
-    /// page's line says them.
-    pub previous_back: &'static str,
     /// Shows: a meeting's page, under its summary's line (#1070). When: the summary shown was made on the
     /// other version of the transcript — gone back to without its own summary. At most: one line.
     /// Placeholders: none.
     pub minutes_other_version: &'static str,
-    /// Shows: a meeting's page, under « Revenir à la version précédente », as a help line (D113). When:
-    /// the button shows. At most: no limit. Placeholders: none.
-    pub previous_help: &'static str,
     /// Shows: a meeting's page, under « Revenir à la version précédente », as an error (D113). When: the
     /// two versions could not swap. At most: no limit. Placeholders: {} what is wrong, as the failure says it.
     pub previous_failed: &'static str,
+    /// Shows: a meeting's page, « Refaire ▾ », as a menu item, and its dialog's title (D121 4a). When: a version
+    /// of the summary or the transcript is kept (D113). At most: one word. Placeholders: none.
+    pub versions: &'static str,
+    /// Shows: « Versions »'s dialog, as the title of the version shown (D121 4a). When: always. At most: one word.
+    /// Placeholders: none.
+    pub version_current: &'static str,
+    /// Shows: « Versions »'s dialog, as the title of the version kept (D121 4a). When: one is kept. At most: one
+    /// word. Placeholders: none.
+    pub version_previous: &'static str,
+    /// Shows: « Versions »'s dialog, the kept version's button (D121 4a). When: one is kept. At most: three words.
+    /// Placeholders: none.
+    pub version_made_current: &'static str,
+    /// Shows: « Versions »'s dialog, the kept version's button, then asked (D121 4a). When: one is kept. At most:
+    /// two words. Placeholders: none.
+    pub version_forget: &'static str,
+    /// Shows: the dialog asking before a kept version goes, its title (D121 4a, PDR-0008). When: « Supprimer… »
+    /// pressed. At most: one line. Placeholders: none.
+    pub version_forget_title: &'static str,
+    /// Shows: the dialog asking before a kept version goes, what it does (D121 4a). When: « Supprimer… » pressed.
+    /// At most: two lines. Placeholders: none.
+    pub version_forget_says: &'static str,
+    /// Shows: the dialog asking before a kept version goes, its destructive button (D121 4a). When: « Supprimer… »
+    /// pressed. At most: one word. Placeholders: none.
+    pub version_forget_confirm: &'static str,
+    /// Shows: the window's toast (D121 4a). When: the kept version was made current. At most: one line.
+    /// Placeholders: none.
+    pub version_back_said: &'static str,
+    /// Shows: the window's toast, its button (D121 4a). When: a version was made current: it swaps them back.
+    /// At most: one word. Placeholders: none.
+    pub undo: &'static str,
+    /// Shows: « Versions »'s dialog, as an error (D121 4a). When: the kept version could not go to the trash.
+    /// At most: no limit. Placeholders: {} what is wrong, as the failure says it.
+    pub version_forget_failed: &'static str,
+    /// Shows: « Versions »'s dialog, its last button (D121 4a). When: always. At most: one word. Placeholders: none.
+    pub versions_close: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as an error above its button (#771). When: the redo
     /// could not start. At most: no limit. Placeholders: {} what is wrong and what to do, as the failure
     /// says it.
@@ -2221,7 +2284,15 @@ pub fn window(language: Language) -> Window {
                 "Toasts",
                 "Tabs",
             ],
-            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Storage and privacy", "General"],
+            settings_tabs: ["Recording", "Listening and writing", "Sharing", "Privacy", "General"],
+            storage_title: "Storage and privacy",
+            about_title: "About",
+            about_licence: "Free software under GPL v3",
+            about_links: ["Source code", "Components’ licences", "Privacy policy"],
+            about_updates: [
+                "Updates through the Microsoft Store.",
+                "Updates through your system’s package manager (Copr, PPA).",
+            ],
             more_actions: "More actions",
             meeting_share: "Share",
             channel_add: "Add a channel",
@@ -2235,6 +2306,8 @@ pub fn window(language: Language) -> Window {
             labelled: "{}:",
             minutes_title: "Summary",
             transcript_title: "Transcript",
+            meeting_tabs: "The meeting’s summary and transcript",
+            meeting_details: "Meeting details",
             search: "Search the transcript",
             written_by: "Written by {}",
             written_via: ", via {}",
@@ -2328,6 +2401,7 @@ pub fn window(language: Language) -> Window {
                 "Open Settings",
                 "Copy the summary",
                 "Fold or unfold the sidebar",
+                "Search for an action or a meeting",
                 "Go back",
                 "Next meeting",
                 "Previous meeting",
@@ -2336,6 +2410,7 @@ pub fn window(language: Language) -> Window {
             keys_named: ["Shift", "Esc"],
             keys_close: "Close",
             keys_heads: ["Key", "Action"],
+            palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -2462,7 +2537,7 @@ pub fn window(language: Language) -> Window {
             small_microphone_gone: "The microphone you chose is unplugged — Auto takes over.",
             bar_microphone_recorded: "Recording from {}. Changes apply to the next recording.",
             bar_microphone_next: "Changes apply to the next recording.",
-            bar_context: "Topic, participants…",
+            bar_context: "Call topic, attendees",
             bar_context_clear: "Clear context",
             bar_context_kept: "Kept for the next recording.",
             bar_last_hearing: "{}: transcribing",
@@ -2485,6 +2560,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "Online",
             engine_online_kind: "Online service",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
+            engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_ready: "Ready",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
@@ -2524,6 +2600,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Tick the ones to put in your calendar. Nothing leaves this computer until you choose where.",
             dates_day: "Meeting day",
             dates_google: "Open in Google Calendar",
+            dates_confidential_ask: "This meeting is confidential: its dates, each with the words it was said in, the person it concerns and the meeting’s title, will leave this computer for Google Calendar.",
             dates_ics: "Save as a calendar file (.ics)",
             dates_saved: "Saved in {}.",
             check_failed: "Kitokey can’t listen to your microphone or the meeting audio right now. Close this panel and open it again.",
@@ -2553,10 +2630,20 @@ pub fn window(language: Language) -> Window {
             on_computer: "on this computer",
             redo_transcript_title: "Write the transcript again",
             redo_transcript_note: "The current transcript stays until the new one is finished, then goes to the trash. If something goes wrong, it’s kept.",
-            previous_back: "Go back to the previous version ({})",
             minutes_other_version: "Summary made from the other version",
-            previous_help: "The version you leave becomes the previous one: the same button brings it back.",
             previous_failed: "Couldn’t go back to the previous version: {}",
+            versions: "Versions",
+            version_current: "Current",
+            version_previous: "Previous",
+            version_made_current: "Make current",
+            version_forget: "Delete…",
+            version_forget_title: "Delete the previous version?",
+            version_forget_says: "It goes to the trash, where you can restore it. The current version stays.",
+            version_forget_confirm: "Delete",
+            version_back_said: "Previous version restored.",
+            undo: "Undo",
+            version_forget_failed: "Couldn’t delete the previous version: {}",
+            versions_close: "Close",
             redo_not_done: "Not redone: {}",
             redo_keeps_minutes: "The current summary is kept; write it again afterwards if needed.",
             make_minutes: "Write summary",
@@ -2807,12 +2894,14 @@ pub fn window(language: Language) -> Window {
                 "Messages brefs",
                 "Onglets",
             ],
-            settings_tabs: [
-                "Enregistrement",
-                "Écoute et rédaction",
-                "Partage",
-                "Stockage et confidentialité",
-                "Général",
+            settings_tabs: ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"],
+            storage_title: "Stockage et confidentialité",
+            about_title: "À propos",
+            about_licence: "Logiciel libre sous GPL v3",
+            about_links: ["Code source", "Licences des composants", "Politique de confidentialité"],
+            about_updates: [
+                "Mises à jour par le Microsoft Store.",
+                "Mises à jour par le gestionnaire de paquets de votre système (Copr, PPA).",
             ],
             more_actions: "Plus d’actions",
             meeting_share: "Partager",
@@ -2827,6 +2916,8 @@ pub fn window(language: Language) -> Window {
             labelled: "{}\u{a0}:",
             minutes_title: "Compte rendu",
             transcript_title: "Transcription",
+            meeting_tabs: "Compte rendu et transcription de la réunion",
+            meeting_details: "Détails de la réunion",
             search: "Rechercher dans le texte",
             written_by: "Rédigé par {}",
             written_via: ", via {}",
@@ -2923,6 +3014,7 @@ pub fn window(language: Language) -> Window {
                 "Ouvrir les Réglages",
                 "Copier le compte rendu",
                 "Replier ou déplier la barre latérale",
+                "Rechercher une action ou une réunion",
                 "Revenir en arrière",
                 "Réunion suivante",
                 "Réunion précédente",
@@ -2931,6 +3023,12 @@ pub fn window(language: Language) -> Window {
             keys_named: ["Maj", "Échap"],
             keys_close: "Fermer",
             keys_heads: ["Touche", "Action"],
+            palette: [
+                "Rechercher une action ou une réunion",
+                "Actions",
+                "Réunions",
+                "Rien ne correspond à «\u{a0}{}\u{a0}»",
+            ],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
@@ -3060,7 +3158,7 @@ pub fn window(language: Language) -> Window {
             small_microphone_gone: "Le micro choisi est débranché\u{a0}: Auto prend le relais.",
             bar_microphone_recorded: "Micro utilisé\u{a0}: {}. Un changement s’appliquera au prochain enregistrement.",
             bar_microphone_next: "Un changement s’appliquera au prochain enregistrement.",
-            bar_context: "Sujet, participants…",
+            bar_context: "Sujet de l’appel, participants",
             bar_context_clear: "Effacer le contexte",
             bar_context_kept: "Conservé pour le prochain enregistrement.",
             bar_last_hearing: "{}\u{a0}: transcription en cours",
@@ -3083,6 +3181,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
+            engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_ready: "Prêt",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
@@ -3122,6 +3221,7 @@ pub fn window(language: Language) -> Window {
             dates_says: "Cochez celles à mettre dans votre agenda. Rien ne quitte cet ordinateur avant que vous choisissiez où.",
             dates_day: "Jour de la réunion",
             dates_google: "Ouvrir dans Google Agenda",
+            dates_confidential_ask: "Cette réunion est confidentielle\u{a0}: ses échéances, avec la phrase où chacune a été dite, la personne concernée et le titre de la réunion, vont quitter cet ordinateur pour Google Agenda.",
             dates_ics: "Enregistrer un fichier d’agenda (.ics)",
             dates_saved: "Enregistré dans {}.",
             check_failed: "Kitokey ne parvient pas à écouter votre micro ni le son de la réunion. Fermez ce panneau et rouvrez-le.",
@@ -3161,10 +3261,20 @@ pub fn window(language: Language) -> Window {
             on_computer: "sur cet ordinateur",
             redo_transcript_title: "Refaire la transcription",
             redo_transcript_note: "La transcription actuelle reste en place jusqu’à ce que la nouvelle soit terminée, puis va à la corbeille. En cas d’échec, elle est conservée.",
-            previous_back: "Revenir à la version précédente ({})",
             minutes_other_version: "Compte rendu fait sur l’autre version",
-            previous_help: "La version quittée devient la précédente\u{a0}: le même bouton la ramène.",
             previous_failed: "Impossible de revenir à la version précédente\u{a0}: {}",
+            versions: "Versions",
+            version_current: "Actuelle",
+            version_previous: "Précédente",
+            version_made_current: "Rendre actuelle",
+            version_forget: "Supprimer…",
+            version_forget_title: "Supprimer la version précédente\u{202f}?",
+            version_forget_says: "Elle va à la corbeille, d’où vous pouvez la restaurer. La version actuelle reste.",
+            version_forget_confirm: "Supprimer",
+            version_back_said: "Version précédente rétablie.",
+            undo: "Annuler",
+            version_forget_failed: "Impossible de supprimer la version précédente\u{a0}: {}",
+            versions_close: "Fermer",
             redo_not_done: "Pas refait\u{a0}: {}",
             redo_keeps_minutes: "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin.",
             make_minutes: "Rédiger le compte rendu",

@@ -280,7 +280,7 @@ test("the Store's and the Mac's marks stand on their text's baseline, the Window
             tint: getComputedStyle(mark).backgroundColor === getComputedStyle(mark.parentElement).color };
         };
         const mac = [...document.querySelectorAll(".hero .cta-note .mark")].find((m) => m.getBoundingClientRect().height > 0);
-        return [against(document.querySelector(".hero .store-soon .mark")), mac ? against(mac) : null];
+        return [against(document.querySelector(".hero .hero-notify .mark")), mac ? against(mac) : null];
       });
       if (!store.shown || Math.abs(store.bottom) > 1 || Math.abs(store.height) > 1 || !store.tint) found.push([lang, scheme, "store", store]);
       if (!mac || Math.abs(mac.bottom) > 1) found.push([lang, scheme, "mac", mac]);
@@ -303,30 +303,8 @@ test("the language switch stays in the header at 420 px, a 44 px target, its glo
   });
 });
 
-// lina's note on #1338 (fr-desk-light, 2026-11-28): the lock touched « Reste sur votre ordinateur ». The gap between
-// the icon's right edge and the title's first letter, measured, in both languages and themes.
-test("« Reste sur votre ordinateur »'s lock stands apart from its words: 6 px at least", async () => {
-  const found = [];
-  await look(async (browser, origin) => {
-    for (const lang of ["fr", "en"]) {
-      for (const scheme of ["light", "dark"]) {
-        const page = await open(browser, origin, lang, scheme);
-        const gap = await page.evaluate(() => {
-          const h3 = document.querySelector(".mid .box.here .box-h h3");
-          const svg = h3.querySelector("svg");
-          const words = [...h3.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-          const range = document.createRange();
-          range.setStart(words, 0);
-          range.setEnd(words, 1);
-          return range.getBoundingClientRect().left - svg.getBoundingClientRect().right;
-        });
-        if (!(gap >= 6)) found.push([lang, scheme, gap]);
-        await page.close();
-      }
-    }
-  });
-  assert.deepEqual(found, []);
-});
+// The lock's gap from « Reste sur votre ordinateur » (lina's note on #1338) went with the lock into the box's tile
+// (B7 point 4): tests/b7-trust.test.mjs measures the two titles on one line instead.
 
 // lina's note on #1338 (2026-11-28): Fedora's cell in the Linux price strip sat about 4 px low. Each cell's name and
 // mark measured against the others': the names on one line (their text's top within 1 px), each mark centred on its

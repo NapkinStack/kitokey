@@ -18,6 +18,57 @@ function firstSteps(words, at) {
   return steps;
 }
 
+// Each screen's picture, mock-up v5's illus(step): the app's own parts — the two voices into a page, the two meters and
+// the download, the recording bar into a summary — in its tokens alone, so both themes follow. Decorative: hidden
+// from a screen reader. Its motion is over within 5 s (WCAG 2.2 SC 2.2.2; v5's meters and dot looped forever), and
+// none under reduced motion (window.css). Screen (3)'s is drawn by the window's empty pane.
+function firstPicture(step, words) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "illus");
+  svg.setAttribute("viewBox", "0 0 320 128");
+  svg.setAttribute("aria-hidden", "true");
+  svg.dataset.step = step;
+  const doc = `<rect class="doc" x="236" y="24" width="72" height="84" rx="12"/>
+    <line class="ln" x1="252" y1="46" x2="292" y2="46"/><line class="ln" x1="252" y1="60" x2="284" y2="60"/><line class="ln" x1="252" y1="74" x2="292" y2="74"/>
+    <line x1="252" y1="90" x2="266" y2="90" stroke="var(--color-voice-you)" stroke-width="4" stroke-linecap="round"/><line x1="274" y1="90" x2="288" y2="90" stroke="var(--color-voice-others)" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="304" cy="26" r="12" fill="var(--color-accent)"/>`;
+  const glyphs = [];
+  if (step === 1) {
+    svg.innerHTML = `<text class="lbl you" x="12" y="24" fill="var(--color-voice-you)"></text><text class="lbl others" x="12" y="120" fill="var(--color-voice-others)"></text>
+      <path class="w" stroke="var(--color-voice-you)" d="M12 44 C40 28 68 28 96 44 S152 60 180 50 S220 44 236 54"/>
+      <path class="w o" stroke="var(--color-voice-others)" d="M12 86 C40 102 68 102 96 86 S152 70 180 80 S220 84 236 76"/>${doc}`;
+    svg.querySelector(".you").textContent = words.here;
+    svg.querySelector(".others").textContent = words.remote;
+    glyphs.push(["sparkles", 296, 18, 16, "--color-on-accent", 2]);
+  }
+  if (step === 2) {
+    const bars = (y, v, hs) => hs.map((h, i) => `<rect class="bar" style="animation-delay:${((i * 0.13) % 0.9).toFixed(2)}s" x="${66 + i * 12}" y="${y - h / 2}" width="5" height="${h}" rx="2.5" fill="var(${v})"/>`).join("");
+    svg.innerHTML = `<circle cx="34" cy="42" r="18" class="tint" fill="var(--color-voice-you)" fill-opacity=".16"/>${bars(42, "--color-voice-you", [10, 18, 26, 14, 22, 30, 16, 24, 12, 20, 28, 14])}
+      <circle cx="34" cy="88" r="18" class="tint" fill="var(--color-voice-others)" fill-opacity=".16"/>${bars(88, "--color-voice-others", [16, 24, 12, 28, 18, 10, 22, 30, 14, 20, 12, 24])}
+      <circle cx="268" cy="64" r="28" fill="none" stroke="var(--color-sunken)" stroke-width="5"/><circle class="ring" cx="268" cy="64" r="28"/>
+      <path d="M268 53v20M260 66l8 8 8-8" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    glyphs.push(["mic", 24, 32, 20, "--color-voice-you", 1.75], ["volume-2", 24, 78, 20, "--color-voice-others", 1.75]);
+  }
+  if (step === 3) {
+    svg.innerHTML = `<rect class="doc" x="12" y="44" width="184" height="40" rx="20"/>
+      <circle class="dot" cx="34" cy="64" r="6" fill="var(--color-record)"/>
+      <path d="M52 58q8-7 16 0t16 0 16 0 16 0 16 0" fill="none" stroke="var(--color-voice-you)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M52 71q8 7 16 0t16 0 16 0 16 0 16 0" fill="none" stroke="var(--color-voice-others)" stroke-width="3" stroke-linecap="round"/>
+      <rect x="160" y="52" width="24" height="24" rx="7" fill="var(--color-sunken)" stroke="var(--color-divider)"/><rect x="167" y="59" width="10" height="10" rx="2" fill="var(--color-text)"/>
+      <line x1="206" y1="64" x2="226" y2="64" stroke="var(--color-edge)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 8"/>${doc}`;
+    glyphs.push(["check", 296, 18, 16, "--color-on-accent", 2]);
+  }
+  // The window's own glyphs (`icon`), placed and coloured as v5 places its sprite's.
+  for (const [name, x, y, side, colour, width] of glyphs) {
+    const glyph = icon(name);
+    for (const [key, value] of Object.entries({ x, y, width: side, height: side })) glyph.setAttribute(key, value);
+    glyph.style.cssText = `width: ${side}px; height: ${side}px; stroke: var(${colour}); stroke-width: ${width}`;
+    svg.append(glyph);
+  }
+  return svg;
+}
+
 function firstButton(id, className, text, act) {
   const one = element("button", className, text);
   one.type = "button";
@@ -37,7 +88,7 @@ async function showFirstRun(words) {
   const heading = element("h1", "", words.first_title);
   heading.id = "welcome-heading";
   heading.tabIndex = -1;
-  made.append(top, heading, element("p", "says", words.first_lead));
+  made.append(top, firstPicture(1, words), heading, element("p", "says", words.first_lead));
   const cards = offered ? engineCards({ job: "write", offered, words, scope: "first" }) : null;
   if (cards) made.append(cards.box);
   const said = element("p", "says welcome-said");
@@ -57,7 +108,7 @@ async function showFirstRun(words) {
       if (chosen === "online") {
         firstRunEnded = true;
         focusMinutes = true;
-        location.hash = "#/settings";
+        location.hash = "#/settings/listening";
         return;
       }
       // This computer, named: Ollama's model « Auto » resolves to, saved as Settings save it.
@@ -92,7 +143,7 @@ function showFirstSound(words, offered, back) {
   const heading = element("h1", "", words.first_sound_title);
   heading.id = "first-sound-heading";
   heading.tabIndex = -1;
-  made.append(top, heading, element("p", "says", words.first_sound_lead));
+  made.append(top, firstPicture(2, words), heading, element("p", "says", words.first_sound_lead));
   // The two sides as the recording bar names them; each meter Settings' own (`levelTrack`).
   const meters = element("div", "first-meters");
   const side = (glyph, name, kind) => {

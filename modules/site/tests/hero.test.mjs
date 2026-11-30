@@ -25,9 +25,10 @@ for (const lang of ["fr", "en"]) {
   test(`/${lang}/: the price is PDR-0009's, 69 € once after a free trial, 69 $ in English (#1311); no Store badge before its listing; Linux free`, async () => {
     const html = await hero(lang);
     const [line, store, linux, mac] = landing.buy[lang];
-    assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69 € une fois." : "Free trial, then $69 once.");
+    assert.equal(line, lang === "fr" ? "Essai gratuit, puis 69\u202f€ une fois." : "Free trial, then $69 once.");
     assert.ok(html.includes(`<p class="buy-line">${line}</p>`));
-    assert.match(html, new RegExp(`<a class="store-soon" href="#[a-z]+"><span><span class="mark" aria-hidden="true"></span>${store}</span></a>`));
+    // B7 (the audit, bonus 1): the release's form in the hero, its button the Store's words and mark.
+    assert.match(html, new RegExp(`<form class="notify hero-notify" method="post" action="/notify">[\\s\\S]*<button type="submit"><span class="mark" aria-hidden="true"></span>${store}</button>`));
     assert.doesNotMatch(html, /ms-store|get\.microsoft\.com/, "a Store badge before the listing exists");
     assert.match(html, new RegExp(`<a class="quiet" href="#[a-z]+"><img class="tux" src="/img/brands/tux\\.svg"[^>]*>${linux}</a>`));
     assert.ok(html.includes(mac));

@@ -87,7 +87,7 @@ repository, and every run then says an unpublished framework judges it.
 
 ```bash
 uv tool install "napkinstack==X.Y.Z" --refresh-package napkinstack --with-executables-from pre-commit  # the version you want; the index read afresh
-git switch main                          # an update starts from the default branch
+git switch main                          # an update starts from the default branch, and makes its own
 nstack update                            # branch nstack/update-vX.Y.Z, merged and committed
 git push -u origin nstack/update-vX.Y.Z  # then the PR, validated by CI
 ```
@@ -259,7 +259,11 @@ that `git switch -c <branch> origin/main` and a plain `git push` never write `.g
 the sandbox protects. The sandbox also protects `.claude/skills/` — an agent never rewrites its own
 instructions —, so git could not write the committed skills there: the clone leaves that folder out
 of its working tree (a sparse checkout: still in every commit), and the agent gets the default
-branch's skills from a folder of its own (`--add-dir`), refreshed at each run. A sandbox outside
+branch's skills from a folder of its own, refreshed at each run, laid as a plugin of the session
+(`--plugin-dir`): a folder added with `--add-dir` would ask Claude Code's trust question at every
+start, which an unattended agent cannot answer. In the agent's session the skills are therefore
+named `project:<skill>`, from their folder (`/project:tests`); Claude Code still picks one by its
+description. A sandbox outside
 that clone puts mount points over the paths it protects, `.claude/skills/` among them: the tree is
 then not the commit, and `nstack attest` refuses it and names them — a record is made outside the
 sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider.
@@ -385,6 +389,7 @@ nstack doctor        # the workstation and the forge's settings, read-only
 nstack settings      # the calls that would bring the forge's settings to the checklist; --apply: yours makes them
 nstack new-module <name> <owner> <criticality> [--user-facing]   # --user-facing: a user sees it, which decides a test sheet
 nstack new-contract <name>   # a contract, and the first time the module that holds them all
+nstack format [module]  # the formatter's check, commands.format, when declared — the pre-commit hook runs it
 nstack check [module]   # the module's commands.check; default: every module
 nstack test [module]    # commands.test, likewise
 nstack bootstrap [module]   # commands.bootstrap, when declared
