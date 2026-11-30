@@ -33,6 +33,7 @@ pub mod player;
 pub mod providers;
 pub mod recording;
 pub mod registry;
+pub mod search;
 pub mod sending;
 pub mod sessions;
 pub mod settings;

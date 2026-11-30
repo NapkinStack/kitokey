@@ -11144,6 +11144,181 @@ def keys_taught(now: dt.datetime) -> None:
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
 
 
+def found_by_what_was_said(now: dt.datetime) -> None:
+    """DG. D127 a: a word typed in the sidebar's search finds the meetings by what was said and written, not their
+    titles alone — the results grouped « Titres », « Comptes rendus », « Transcriptions », in that order, each a
+    heading its results sit under, each result its passage, the word marked, the transcript's with its time; ↓ from
+    the field reaches them; Entrée on the transcript's opens the meeting on its « Transcription » tab (under 1400 px),
+    the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu », focused there; on a
+    title's, the focus on the meeting's name, never the body (#1400); typed fast,
+    only the last words' results are shown; axe clean in both themes."""
+    print("DG. the search by what was said: titles, summaries, transcripts grouped, the passage marked, Entrée opening the meeting at its line (D127a)")
+    meetings = WORK / "found"
+    titled, summarised, heard, other = (meetings / f"2026-11-2{n}_10-00" for n in (6, 5, 4, 3))
+    for at, folder in enumerate((titled, summarised, heard, other)):
+        session(folder, now - dt.timedelta(days=1 + at), 2, {})
+    (titled / "title.txt").write_text("Budget 2027")
+    front = "---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+    (summarised / "minutes.md").write_text(front + "## 1.\n\nLe budget est revu en janvier.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    (other / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    # Summarised too, without the word: its page opens on « Compte rendu », and a transcript's result must turn it to
+    # « Transcription » (#1400, sam's m08).
+    (heard / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+    lines = [(n * 5.0, f"Ligne numéro {n}, inventée pour cet essai.") for n in range(24)]
+    lines[15] = (75.4, "Le Budget, on en parle jeudi.")
+    (heard / "transcript.jsonl").write_text(head + "".join(
+        json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": start, "end": start + 4.0,
+                    "text": said}, ensure_ascii=False) + "\n" for start, said in lines) + '{"type":"complete","duration":120.0}\n')
+    with wave.open(str(heard / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 120))
+    (heard / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((heard / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (heard / "session.json").write_text(json.dumps(record))
+
+    # The results as the eye and a screen reader meet them: each group's heading, then its results' meeting, passage,
+    # the marked words and the time; the headings by the list's own labelling.
+    results = ("const box = document.getElementById('found'); if (!box || box.hidden) return null;"
+               " return [...box.querySelectorAll('.found-group')].map(g => [g.querySelector('h2')?.textContent ?? null,"
+               " g.getAttribute('aria-labelledby') === g.querySelector('h2')?.id,"
+               " [...g.querySelectorAll('a.found')].map(a => [decodeURIComponent(a.getAttribute('href').split('/').pop()),"
+               " a.querySelector('.passage')?.textContent ?? null, [...a.querySelectorAll('.passage mark')].map(m => m.textContent),"
+               " a.querySelector('.at')?.textContent ?? null])])")
+    typed = lambda b, words: b.execute_script("const f = document.getElementById('find'); f.focus(); f.value = arguments[0]; f.dispatchEvent(new Event('input'))", words)
+    audio = "const a = document.querySelector('audio.track'); return a ? [a.currentTime, a.paused] : null"
+    line_at = ("const l = document.querySelector('#meeting .lines li[data-start=\"75.4\"]'); if (!l) return null;"
+               " const r = l.getBoundingClientRect(); return [!l.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight,"
+               " l === document.activeElement || l.contains(document.activeElement)]")
+    selected = "return document.getElementById(arguments[0])?.getAttribute('aria-selected') ?? null"
+    # Where the focus is, as `[the element's id or tag, inside the given selector]`: never the body (#1400, S5).
+    focus_in = ("const a = document.activeElement; const c = document.querySelector(arguments[0]);"
+                " return [a?.id || a?.tagName || null, !!c && (a === c || c.contains(a))]")
+    back = lambda b: (b.execute_script("location.hash = '#/'"),
+                      wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
+
+    for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
+                                   ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
+        short = language[:2]
+        with Window(meetings, language, "reminder = false\n") as browser:
+            browser.set_window_size(1100, 800)
+            wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
+
+            typed(browser, "budget")
+            drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            got = browser.execute_script(results)
+            check(f"{short}, « budget » finds the meetings grouped by where it was found, in order, each group headed and named by its heading",
+                  drawn and [g[0] for g in got] == heads and all(g[1] for g in got), got)
+            check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
+                  drawn and [[r[0] for r in g[2]] for g in got] == [[titled.name], [summarised.name], [heard.name]]
+                  and got[0][2][0][1] == "Budget 2027" and got[1][2][0][1] == "Le budget est revu en janvier."
+                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
+                  and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
+                  and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
+            # Beneath a result, what the passage does not already say: a title's result its meeting's date, as its row
+            # has it, not its title twice; a transcript's time before its passage, on its first line, as the
+            # transcript sets a line's time — never under a date, where it would read as an hour.
+            placed = browser.execute_script(
+                "const row = (a) => document.querySelector(`#groups a.session[href=\"${a.getAttribute('href')}\"]`);"
+                " return [...document.querySelectorAll('#found a.found')].map(a => { const at = a.querySelector('.at'),"
+                " p = a.querySelector('.passage'); return [a.querySelector('.of')?.textContent ?? null,"
+                " (row(a)?.querySelector('.on') ?? row(a)?.querySelector('.day'))?.textContent ?? null,"
+                " at ? [Boolean(at.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING),"
+                " Math.round(Math.abs(at.getBoundingClientRect().top - p.getBoundingClientRect().top))] : null]; })")
+            check(f"{short}, beneath a title's result its meeting's date, not its title again; a transcript's time before its passage, on its line",
+                  drawn and len(placed) == 3 and placed[0][0] == placed[0][1] and placed[0][0] != "Budget 2027"
+                  and placed[1][0] == placed[1][1] and placed[2][2] is not None and placed[2][2][0] and placed[2][2][1] <= 4,
+                  placed)
+            if theme == "dark":
+                browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: dark'", tokens("dark"))
+                time.sleep(0.3)
+            violations = axe_violations(browser)
+            check(f"{short}, {theme}: the results, no violation of axe's WCAG 2.2 A and AA rules", violations == [], violations)
+            shot_themed(browser, f"dg-found-{short}-{theme}", theme)
+            browser.execute_script("document.documentElement.style.cssText = ''")
+
+            # By the keyboard alone: ↓ from the field to the first result, on to the transcript's, Entrée.
+            browser.find_element(By.ID, "find").click()
+            ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+            first = wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches('#found a.found')"), 3)
+            check(f"{short}, ↓ from the search reaches the first result", first, browser.execute_script("return document.activeElement.outerHTML.slice(0, 120)"))
+            ActionChains(browser).send_keys(Keys.ARROW_DOWN, Keys.ARROW_DOWN).perform()
+            on = browser.execute_script("return document.activeElement.getAttribute('href')")
+            check(f"{short}, ↓ moves through the results to the transcript's", on == f"#/meeting/{heard.name}", on)
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            opened = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == heard.name
+                              and (l := b.execute_script(line_at)) is not None and l == [True, True], 10)
+            check(f"{short}, Entrée on the transcript's result opens the meeting on « Transcription », its line in view and focused",
+                  opened and browser.execute_script(selected, "meeting-tabs-tab-transcript") == "true",
+                  [browser.execute_script("return location.hash"), browser.execute_script(line_at), browser.execute_script(selected, "meeting-tabs-tab-transcript")])
+            cued = wait_for(browser, lambda b: (a := b.execute_script(audio)) is not None and abs(a[0] - 75.4) <= 0.5, 10)
+            check(f"{short}, the player cued at the line, paused", cued and browser.execute_script(audio)[1] is True, browser.execute_script(audio))
+
+            # « Transcription » chosen on that meeting first: its page would open on it, not on its default tab.
+            browser.execute_script(f"location.hash = '#/meeting/{summarised.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-tabs-tab-transcript')") is not None
+                     and b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name, 10)
+            browser.find_element(By.ID, "meeting-tabs-tab-transcript").click()
+            wait_for(browser, lambda b: b.execute_script(selected, "meeting-tabs-tab-transcript") == "true", 3)
+            back(browser)
+            typed(browser, "budget")
+            wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{summarised.name}\"]').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            summary = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name
+                               and b.execute_script(selected, "meeting-tabs-tab-minutes") == "true"
+                               and b.execute_script(focus_in, "#meeting-tabs-panel-minutes")[1], 10)
+            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu », « Transcription » chosen there before, the focus on it",
+                  summary, [browser.execute_script("return location.hash"), browser.execute_script(selected, "meeting-tabs-tab-minutes"),
+                            browser.execute_script(focus_in, "#meeting-tabs-panel-minutes")])
+
+            back(browser)
+            typed(browser, "budget")
+            wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{titled.name}\"]').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            check(f"{short}, Entrée on the title's result opens that meeting, the focus on its name",
+                  wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == titled.name
+                           and b.execute_script(focus_in, "#meeting .meeting-title h1")[1], 10),
+                  [browser.execute_script("return location.hash"), browser.execute_script(focus_in, "#meeting .meeting-title h1")])
+
+            # Typed fast: « b », « bu », « budget », then « budget janvier », two words apart in one passage — every
+            # answer but the last held 800 ms, as a long search would come back after the newer one: only the last
+            # words' results are shown, each word marked, and they stay.
+            back(browser)
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__late = 0;"
+                " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'searched' && !rest.typed.includes('janvier')"
+                "   ? new Promise((done) => setTimeout(() => (window.__late++, done(core.invoke(asked, rest, options))), 800))"
+                "   : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            held = browser.execute_script("return window.__TAURI__ !== window.__tauri")
+            typed(browser, "")
+            browser.find_element(By.ID, "find").click()
+            ActionChains(browser).send_keys("b").pause(0.1).send_keys("u").pause(0.1).send_keys("dget janvier").perform()
+            wanted = [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["budget", "janvier"], None]]]]
+            last = wait_for(browser, lambda b: b.execute_script(results) == wanted, 10)
+            time.sleep(1.5)
+            check(f"{short}, typed fast, the older answers coming last: only the last words' results, each word marked, and they stay",
+                  held and browser.execute_script("return window.__late") > 0 and last and browser.execute_script(results) == wanted,
+                  [held, browser.execute_script("return window.__late"), browser.execute_script("return document.getElementById('find').value"),
+                   browser.execute_script(results)])
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+
+            typed(browser, "zzzyx")
+            none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
+            check(f"{short}, nothing found is said", none, [browser.find_element(By.ID, "none-found").text, browser.execute_script(results)])
+            typed(browser, "")
+            restored = wait_for(browser, lambda b: b.execute_script(results) is None
+                                and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
+            check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+
+
 def palette_used(now: dt.datetime) -> None:
     """CZ. D128b, the command palette: Ctrl+K opens it, a modal dialog holding WAI-ARIA APG's combobox, its list of
     options grouped « Actions » and « Réunions ». A word typed keeps the actions that match — « Démarrer un
@@ -13067,10 +13242,12 @@ def two_panes(now: dt.datetime) -> None:
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         oldest = browser.find_elements(By.CSS_SELECTOR, "#groups .session .day")[-1].get_attribute("textContent")
+        its = browser.find_elements(By.CSS_SELECTOR, "#groups .session")[-1].get_attribute("href")
         find.send_keys(oldest)
-        one = wait_for(browser, lambda b: [r.get_attribute("href") for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]
-                       == [b.find_elements(By.CSS_SELECTOR, "#groups .session")[-1].get_attribute("href")], 5)
-        check("a word one holds, that one alone", one and not browser.find_element(By.ID, "none-found").is_displayed())
+        # Found by the name its row says, its day, among the titles (D127a): that one alone.
+        results = lambda b: [r.get_attribute("href") for r in b.find_elements(By.CSS_SELECTOR, "#found a.found") if r.is_displayed()]
+        one = wait_for(browser, lambda b: results(b) == [its], 5)
+        check("a word one holds, that one alone", one and not browser.find_element(By.ID, "none-found").is_displayed(), [its, results(browser)])
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         browser.execute_script("document.activeElement.blur()")
@@ -15581,7 +15758,8 @@ STORE_MEETINGS = {
             "found": {236: ("me", None, "Je vous envoie une proposition chiffrée d’ici vendredi."),
                       237: ("others", "2", "Pensez au paiement en plusieurs fois, nos clients le demandent."),
                       238: ("me", None, "C’est noté, on le chiffre à part.")},
-            "sought": "lumen",
+            # Said in two meetings of the six, the kickoff and the quote call: what the list keeps, not every row (D103).
+            "sought": "boutique",
         },
     },
     "en": {
@@ -15666,7 +15844,7 @@ STORE_MEETINGS = {
             "found": {236: ("me", None, "I’ll send you a costed proposal by Friday."),
                       237: ("others", "2", "Think about instalment payments, our customers ask for them."),
                       238: ("me", None, "Noted, we’ll price that separately.")},
-            "sought": "lumen",
+            "sought": "shop",
         },
     },
 }
@@ -15798,12 +15976,12 @@ def store_shots(now: dt.datetime) -> None:
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
         " marked: [shown('#meeting .transcript .lines li').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent)),"
-        " shown('#groups li').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent))],"
+        " shown('#found a.found').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent))],"
         " writers: shown('#meeting .maker').filter(p => p.querySelector('select')).map(p => { const s = p.querySelector('select');"
         " let after = s.options[s.selectedIndex]?.textContent ?? '';"
         " for (let n = p.querySelector('select').nextSibling; n; n = n.nextSibling) after += n.textContent; return after; }),"
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
-        " rows: [shown('#groups li').length, document.querySelectorAll('#groups li').length],"
+        " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
@@ -15910,6 +16088,8 @@ def store_shots(now: dt.datetime) -> None:
                 # 3: a word sought in the list, only its meetings left (« retrouver n'importe quelle réunion »).
                 if shot_name == "3-list":
                     browser.find_element(By.ID, "find").send_keys(kept[index]["sought"])
+                    # Its meetings as the search shows them (D127a): found by the shell, drawn before the shot.
+                    wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#found a.found').length") >= 2, 10)
                 # Its tracks read by the shell, its waveform drawn before the shot (#1201).
                 if shot_name == "1-meeting":
                     wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
@@ -16046,6 +16226,7 @@ def store_shots(now: dt.datetime) -> None:
                 if not lines or any(not marked or any(fold(m) != fold(shown[shot]["sought"][1]) for m in marked) for marked in lines)}
     check("a search marks the word it found in each row it keeps (#1078)", len(marks) == 2 and not unmarked, unmarked)
     listed = {shot: page["rows"] for shot, page in shown.items() if shot.endswith("3-list.png")}
+    # The meetings its results are in, each once (D127a shows one result per meeting and group): some, not all.
     check("the list shot: a word typed in the list's search, only its meetings shown, at least two (D103)",
           len(listed) == 2 and all(2 <= seen_ < total for seen_, total in listed.values()), listed)
     fetched = {shot: page["fetch"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
@@ -18551,6 +18732,7 @@ def main() -> int:
     keys_taught(now)
     palette_used(now)
     words_folded(now)
+    found_by_what_was_said(now)
     confidential_locked(now)
     bar_stop_neutral(now)
     announced(now)
