@@ -13242,10 +13242,12 @@ def two_panes(now: dt.datetime) -> None:
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         oldest = browser.find_elements(By.CSS_SELECTOR, "#groups .session .day")[-1].get_attribute("textContent")
+        its = browser.find_elements(By.CSS_SELECTOR, "#groups .session")[-1].get_attribute("href")
         find.send_keys(oldest)
-        one = wait_for(browser, lambda b: [r.get_attribute("href") for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]
-                       == [b.find_elements(By.CSS_SELECTOR, "#groups .session")[-1].get_attribute("href")], 5)
-        check("a word one holds, that one alone", one and not browser.find_element(By.ID, "none-found").is_displayed())
+        # Found by the name its row says, its day, among the titles (D127a): that one alone.
+        results = lambda b: [r.get_attribute("href") for r in b.find_elements(By.CSS_SELECTOR, "#found a.found") if r.is_displayed()]
+        one = wait_for(browser, lambda b: results(b) == [its], 5)
+        check("a word one holds, that one alone", one and not browser.find_element(By.ID, "none-found").is_displayed(), [its, results(browser)])
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         browser.execute_script("document.activeElement.blur()")
@@ -15888,12 +15890,12 @@ def store_shots(now: dt.datetime) -> None:
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
         " marked: [shown('#meeting .transcript .lines li').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent)),"
-        " shown('#groups li').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent))],"
+        " shown('#found a.found').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent))],"
         " writers: shown('#meeting .maker').filter(p => p.querySelector('select')).map(p => { const s = p.querySelector('select');"
         " let after = s.options[s.selectedIndex]?.textContent ?? '';"
         " for (let n = p.querySelector('select').nextSibling; n; n = n.nextSibling) after += n.textContent; return after; }),"
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
-        " rows: [shown('#groups li').length, document.querySelectorAll('#groups li').length],"
+        " rows: [shown('#found a.found').length, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
@@ -16000,6 +16002,8 @@ def store_shots(now: dt.datetime) -> None:
                 # 3: a word sought in the list, only its meetings left (« retrouver n'importe quelle réunion »).
                 if shot_name == "3-list":
                     browser.find_element(By.ID, "find").send_keys(kept[index]["sought"])
+                    # Its meetings as the search shows them (D127a): found by the shell, drawn before the shot.
+                    wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#found a.found').length") >= 2, 10)
                 # Its tracks read by the shell, its waveform drawn before the shot (#1201).
                 if shot_name == "1-meeting":
                     wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
