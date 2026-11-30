@@ -818,7 +818,7 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     fs::write(
         &path,
         format!(
-            "reminder = false\nengine = \"speechanalyzer\"\nmodel = \"{}\"\nminutes_provider = \"http://localhost:11434/v1\"\nminutes_model = \"mistral\"\n",
+            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:11434/v1\"\nminutes_model = \"mistral\"\n",
             other.display()
         ),
     )
