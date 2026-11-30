@@ -144,7 +144,8 @@ none; put the lines under *On acceptance of cycle …* in the framing pull reque
 cycle — in a pull request the decider approves, and that approval is their gesture; accepted after `start`, the cycle's `start` and `end`
 move in the same pull request. **The next cycle, accepted while one runs**, stays `proposed` — one
 accepted cycle at a time (C5) — and gains `accepted_on: <the day of the word>`: `nstack plan` stops asking
-for it while that cycle runs, and the running cycle's closure starts it (§5). The modules accepted there are created with the engine's
+for it while that cycle runs, and the running cycle's closure starts it (§5). An approval alone accepts
+nothing: where a pull request leaves a cycle `proposed` with neither, pr-check says so (C11). The modules accepted there are created with the engine's
 module scaffolding, declared user-facing when a user sees them.
 
 **Where the project's own rules waive approval** — an agent merging alone on an attested,
@@ -167,7 +168,8 @@ from then on the plan check refuses an accepted charter over a form left as it c
   criteria like the others, and its section says on whose word and on what it entered.
   A deliverable a closed cycle deferred comes back the same way, under its id. `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part
-  letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a `Deliverable: D<n>` line — the id alone; one merged before the cycle started is carried over, and only a person's
+  letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a part marked after it (`D<n> 3c —`, `D<n>-1:`,
+  `D<n> (a) —`, one letter, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; one merged before the cycle started is carried over, and only a person's
   answer can then be cited for its criteria. `out-of-cycle` is not its path, and its hold ended
   with the closed cycle (`nstack unclaim` says so).
 - **An urgent fix** outside the cycle — an incident, a production defect — goes in a pull

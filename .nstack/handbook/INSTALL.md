@@ -87,7 +87,7 @@ repository, and every run then says an unpublished framework judges it.
 
 ```bash
 uv tool install "napkinstack==X.Y.Z" --refresh-package napkinstack --with-executables-from pre-commit  # the version you want; the index read afresh
-git switch main                          # an update starts from the default branch
+git switch main                          # an update starts from the default branch, and makes its own
 nstack update                            # branch nstack/update-vX.Y.Z, merged and committed
 git push -u origin nstack/update-vX.Y.Z  # then the PR, validated by CI
 ```
@@ -389,6 +389,7 @@ nstack doctor        # the workstation and the forge's settings, read-only
 nstack settings      # the calls that would bring the forge's settings to the checklist; --apply: yours makes them
 nstack new-module <name> <owner> <criticality> [--user-facing]   # --user-facing: a user sees it, which decides a test sheet
 nstack new-contract <name>   # a contract, and the first time the module that holds them all
+nstack format [module]  # the formatter's check, commands.format, when declared — the pre-commit hook runs it
 nstack check [module]   # the module's commands.check; default: every module
 nstack test [module]    # commands.test, likewise
 nstack bootstrap [module]   # commands.bootstrap, when declared
