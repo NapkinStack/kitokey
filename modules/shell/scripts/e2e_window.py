@@ -4977,13 +4977,13 @@ def microphone_chosen(now: dt.datetime) -> None:
             press(browser, "small-more")
         wait_for(browser, lambda b: b.execute_script(state)["shown"], 8)
     # The bar as tall as it shows, and so over two frames: bar_fit's resize has landed (#1398).
-    settled = ("const done = arguments[0]; const size = () => { const e = document.scrollingElement; return [e.scrollHeight, innerHeight]; };"
-               " const a = size(); requestAnimationFrame(() => requestAnimationFrame(() => { const b = size();"
-               " done(a[0] === b[0] && a[1] === b[1] && b[0] <= b[1]); }));")
+    bar_settled = ("const done = arguments[0]; const size = () => { const e = document.scrollingElement; return [e.scrollHeight, innerHeight]; };"
+                   " const a = size(); requestAnimationFrame(() => requestAnimationFrame(() => { const b = size();"
+                   " done(a[0] === b[0] && a[1] === b[1] && b[0] <= b[1]); }));")
     def pick(browser) -> None:
         options(browser)
         # Pressed as a person can press it: once the bar has grown to show it, never while it is still 48 high.
-        wait_for(browser, lambda b: b.execute_async_script(settled), 5)
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
         # What the page held when the name was pressed: the bar not yet as tall as it shows, the name was scrolled
         # under the press and moved before its release, a press with no click (#1398).
         browser.execute_script("window.pressedOn = null; document.addEventListener('mousedown', () => {"
