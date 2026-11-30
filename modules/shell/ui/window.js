@@ -3706,8 +3706,9 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(icon("chevron-right"));
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the right, on a line of its own under the name and its bar (mock-up v5 draws it at the bar's end; beside
-  // the name, the bar keeps its line at 1100 px, D89): what had left and what was not saved said before it.
+  // The pill at the bar's end from 1400 px, as mock-up v5 draws it; under 1400 px on a line of its own under the name and
+  // its bar, at the right (beside the name, the bar keeps its line at 1100 px, D89; window.css): what had left and what
+  // was not saved said before it.
   const privacy = element("div", "meeting-private");
   privacy.append(left, secretSaid, secret, secretDescribed);
   shared.before(privacy);

@@ -642,6 +642,15 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 /* Its own line of the header, at the right, under the name and its bar; what it says before it (D121 4b). */
 .meeting-head .meeting-private { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2) var(--sp-3); }
 .meeting-private > p { margin: 0; }
+/* From 1400 px, the threshold of the meeting's tabs (D121 4b): the pill at the bar's end, as mock-up v5's `.actions`
+   (after its `.sp`), the name keeping its 200 px (1072 − 370 − 192 − 32 at 1400). Under it, its own line: at 1100 px
+   the name would keep 186 px, and the bar would leave its line (D89). What it says still under it, at the right. */
+@media (min-width: 1400px) {
+  .meeting-head .meeting-private { display: contents; }
+  .meeting-head .meeting-private > .privpill { order: 1; }
+  .meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
+  .meeting-head > .note { order: 2; }
+}
 /* « Détails de la réunion » (D121 4b): a native disclosure, its summary a quiet line, folded at each meeting opened; as
    mock-up v5's `details.adv`, no marker of the browser's, Lucide's chevron turned a quarter when open. */
 .meeting-details > summary { cursor: pointer; font-weight: 600; color: var(--soft); list-style: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0; }

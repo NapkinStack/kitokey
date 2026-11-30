@@ -13257,6 +13257,26 @@ def meeting_details(now: dt.datetime) -> None:
               bool(pill) and pill["tag"] == "BUTTON" and pill["type"] == "button" and pill["pressed"] == "false" and pill["name"] == "Confidentielle"
               and pill["role"] is None and pill["head"] and pill["lock"] and details and not details["pill"], pill)
         check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
+        # Where the pill stands (the v5 audit, the coordinator's word of 2026-11-30): from 1400 px, the tabs' threshold, at
+        # the bar's end on its line as v5's `.actions`, the name keeping its 200 px; under it, on its own line under the
+        # bar, the name and the bar on one line at 1100 px (D89; the probe: 186 px left to the name there).
+        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
+                 " p = document.getElementById('confidential-switch'); const r = (e) => e.getBoundingClientRect();"
+                 " const mid = (e) => (r(e).top + r(e).bottom) / 2;"
+                 " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
+                 " under: r(p).top >= r(a).bottom, nameWithBar: Math.abs(r(t).top - r(a).top) < 20, right: Math.round(innerWidth - r(p).right)}")
+        for width, wide in ((1920, True), (1400, True), (1100, False)):
+            browser.set_window_size(width, 800)
+            placed = wait_for(browser, lambda b, wide=wide: (b.execute_script(PLACE)["barLine"] if wide else b.execute_script(PLACE)["under"]), 3)
+            place = browser.execute_script(PLACE)
+            if wide:
+                check(f"{width} px: the pill at the bar's end, on its line, as v5; the name keeping 200 px at least",
+                      placed and place["title"] >= 200 and place["nameWithBar"], place)
+                time.sleep(0.3)
+                shot_themed(browser, f"d121-details-{width}-light", "light")
+            else:
+                check(f"{width} px: the pill on its own line under the bar, the name and the bar on one line (D89)",
+                      placed and place["nameWithBar"], place)
         # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
               " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
@@ -13275,11 +13295,23 @@ def meeting_details(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('confidential-switch'); return !!t && t !== window.__old"), 10)
         pill = browser.execute_script(PILL)
         check("drawn again: still pressed and violet, as saved", bool(pill) and pill["pressed"] == "true" and pill["violet"], pill)
+        # Its focus seen (WCAG 2.4.7), reached as a keyboard does: a real Tab from the control before it — WebKitGTK
+        # matches `:focus-visible` differently for WebDriver's keys (#1313). Shot for the v5 audit.
+        browser.execute_script("const all = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]"
+                               ".filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length);"
+                               " all[all.indexOf(document.getElementById('confidential-switch')) - 1].focus()")
+        tabbed = real_keys("ff09") and wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "confidential-switch", 3)
+        ring = browser.execute_script("const e = document.activeElement, s = getComputedStyle(e); return [e.id, e.matches(':focus-visible'), s.outlineStyle, s.outlineWidth]")
+        check("reached by Tab: the pill's focus ring drawn (WCAG 2.4.7)", tabbed and ring[1] and ring[2] != "none" and ring[3] != "0px", ring)
+        shot_themed(browser, "d121-pill-focus-1100-light", "light")
         # By the keyboard: Space, then Enter, each a toggle, as a button's keys are.
         browser.execute_script("document.getElementById('confidential-switch').focus()")
         browser.switch_to.active_element.send_keys(Keys.SPACE)
         off = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "false" and not (folder / "confidential").exists(), 5)
         check("Space: not confidential any more, the file gone, the pill no longer violet", off and not browser.execute_script(PILL)["violet"], browser.execute_script(PILL))
+        browser.execute_script("document.activeElement.blur()")
+        shot_themed(browser, "d121-pill-off-1100-light", "light")
+        shot_themed(browser, "d121-pill-off-1100-dark", "dark")
         # Refused on the page for real (its folder read-only), the pill pressed at once is put back: said under the
         # header, aria-pressed false, not violet, nothing on disk — never promising what is not so (nora's y2).
         folder.chmod(0o555)
@@ -13305,6 +13337,8 @@ def meeting_details(now: dt.datetime) -> None:
         check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
         turned = (browser.execute_script(MARK) or {}).get("turned")
         check("open: its chevron turned a quarter", turned == "matrix(0, 1, -1, 0, 0, 0)", turned)
+        shot_themed(browser, "d121-details-open-1100-light", "light")
+        shot_themed(browser, "d121-details-open-1100-dark", "dark")
         # « Ouvrir le dossier » refused (the shell's refusal stood in for): its reason said under the header, never silent (D67).
         browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
                                " asked === 'open_folder' ? Promise.reject('REFUS dossier') : real.invoke(asked, ...rest) };"
@@ -13330,6 +13364,8 @@ def meeting_details(now: dt.datetime) -> None:
         sideways = browser.execute_script("return document.documentElement.scrollWidth > window.innerWidth")
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
+        place = browser.execute_script(PLACE)
+        check("420 px: the pill on its own line under the bar", place["under"], place)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
