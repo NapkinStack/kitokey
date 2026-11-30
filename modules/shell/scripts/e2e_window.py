@@ -9031,8 +9031,16 @@ def focus_kept(now: dt.datetime) -> None:
         browser.execute_script(trace)
         # A control the change removes: « Télécharger le modèle » pressed by Enter goes while the model comes —
         # the focus near what took its place, in its card, never the page's start.
-        if wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 5):
-            browser.execute_script("const t = document.getElementById('model-fetch'); t.scrollIntoView({block: 'center'}); t.focus();")
+        # Pressed only once shown and focused, found again until it is: found while Settings were not yet shown, it
+        # stayed under its folded « Avancé », and focus() on it did nothing (#1395's attest at 78758415). Not so: why.
+        ready = ("const t = document.getElementById('model-fetch'); if (!t) return 'absent';"
+                 " if (!t.getClientRects().length) return document.getElementById('settings').hidden ? 'Settings hidden'"
+                 " : t.closest('.engine-advanced[hidden]') ? 'folded under « Avancé »' : 'not shown';"
+                 " t.scrollIntoView({block: 'center'}); t.focus(); return document.activeElement === t ? 'focused' : 'not focused'")
+        if not wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch") and b.execute_script(ready) == "focused", 5):
+            check("Settings, « Télécharger le modèle » shown and focused, to be pressed (D101)", False,
+                  {"why": browser.execute_script(ready), "where": browser.execute_script(where), "trace": traced(browser)})
+        else:
             time.sleep(0.4)
             browser.execute_script("window.__disabledFocused = []")
             before = browser.execute_script(where)
@@ -9045,8 +9053,6 @@ def focus_kept(now: dt.datetime) -> None:
             check("Settings, « Télécharger le modèle » gone once pressed: the focus in Settings, not the page's start; the page where it was; never disabled while focused (D101, #886)",
                   gone and inside and abs(after[1] - before[1]) <= 1 and lost == [],
                   {"before": before, "after": after, "disabled while focused": lost, "trace": traced(browser)})
-        else:
-            check("Settings offer « Télécharger le modèle », to be pressed (D101)", False, browser.execute_script(where))
     slow.shutdown()
     # The place a drawing gives back is its own page's, at its own address: a list scrolled down — narrow, the list
     # scrolls the page, and leaving it empties nothing — then a meeting asked: the meeting opens at its start, never
