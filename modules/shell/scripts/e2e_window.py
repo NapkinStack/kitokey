@@ -11048,6 +11048,142 @@ def keys_taught(now: dt.datetime) -> None:
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
 
 
+def found_by_what_was_said(now: dt.datetime) -> None:
+    """DG. D127 a: a word typed in the sidebar's search finds the meetings by what was said and written, not their
+    titles alone — the results grouped « Titres », « Comptes rendus », « Transcriptions », in that order, each a
+    heading its results sit under, each result its passage, the word marked, the transcript's with its time; ↓ from
+    the field reaches them; Entrée on the transcript's opens the meeting on its « Transcription » tab (under 1400 px),
+    the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu »; typed fast,
+    only the last words' results are shown; the words folded as tests/folding.json says, as the shell folds them; axe
+    clean in both themes."""
+    print("DG. the search by what was said: titles, summaries, transcripts grouped, the passage marked, Entrée opening the meeting at its line (D127a)")
+    meetings = WORK / "found"
+    titled, summarised, heard, other = (meetings / f"2026-11-2{n}_10-00" for n in (6, 5, 4, 3))
+    for at, folder in enumerate((titled, summarised, heard, other)):
+        session(folder, now - dt.timedelta(days=1 + at), 2, {})
+    (titled / "title.txt").write_text("Budget 2027")
+    front = "---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+    (summarised / "minutes.md").write_text(front + "## 1.\n\nLe budget est revu en janvier.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    (other / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+    lines = [(n * 5.0, f"Ligne numéro {n}, inventée pour cet essai.") for n in range(24)]
+    lines[15] = (75.4, "Le Budget, on en parle jeudi.")
+    (heard / "transcript.jsonl").write_text(head + "".join(
+        json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": start, "end": start + 4.0,
+                    "text": said}, ensure_ascii=False) + "\n" for start, said in lines) + '{"type":"complete","duration":120.0}\n')
+    with wave.open(str(heard / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 120))
+    (heard / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((heard / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (heard / "session.json").write_text(json.dumps(record))
+
+    # The results as the eye and a screen reader meet them: each group's heading, then its results' meeting, passage,
+    # the marked words and the time; the headings by the list's own labelling.
+    results = ("const box = document.getElementById('found'); if (!box || box.hidden) return null;"
+               " return [...box.querySelectorAll('.found-group')].map(g => [g.querySelector('h2')?.textContent ?? null,"
+               " g.getAttribute('aria-labelledby') === g.querySelector('h2')?.id,"
+               " [...g.querySelectorAll('a.found')].map(a => [decodeURIComponent(a.getAttribute('href').split('/').pop()),"
+               " a.querySelector('.passage')?.textContent ?? null, [...a.querySelectorAll('.passage mark')].map(m => m.textContent),"
+               " a.querySelector('.at')?.textContent ?? null])])")
+    typed = lambda b, words: b.execute_script("const f = document.getElementById('find'); f.focus(); f.value = arguments[0]; f.dispatchEvent(new Event('input'))", words)
+    audio = "const a = document.querySelector('audio.track'); return a ? [a.currentTime, a.paused] : null"
+    line_at = ("const l = document.querySelector('#meeting .lines li[data-start=\"75.4\"]'); if (!l) return null;"
+               " const r = l.getBoundingClientRect(); return [!l.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight,"
+               " l === document.activeElement || l.contains(document.activeElement)]")
+    selected = "return document.getElementById(arguments[0])?.getAttribute('aria-selected') ?? null"
+    back = lambda b: (b.execute_script("location.hash = '#/'"),
+                      wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
+    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
+
+    for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
+                                   ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
+        short = language[:2]
+        with Window(meetings, language, "reminder = false\n") as browser:
+            browser.set_window_size(1100, 800)
+            wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
+            folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
+            check(f"{short}, the window folds words as tests/folding.json says, as the shell does",
+                  all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
+
+            typed(browser, "budget")
+            drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            got = browser.execute_script(results)
+            check(f"{short}, « budget » finds the meetings grouped by where it was found, in order, each group headed and named by its heading",
+                  drawn and [g[0] for g in got] == heads and all(g[1] for g in got), got)
+            check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
+                  drawn and [[r[0] for r in g[2]] for g in got] == [[titled.name], [summarised.name], [heard.name]]
+                  and got[0][2][0][1] == "Budget 2027" and got[1][2][0][1] == "Le budget est revu en janvier."
+                  and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
+                  and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
+                  and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
+            if theme == "dark":
+                browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: dark'", tokens("dark"))
+                time.sleep(0.3)
+            violations = axe_violations(browser)
+            check(f"{short}, {theme}: the results, no violation of axe's WCAG 2.2 A and AA rules", violations == [], violations)
+            shot_themed(browser, f"dg-found-{short}-{theme}", theme)
+            browser.execute_script("document.documentElement.style.cssText = ''")
+
+            # By the keyboard alone: ↓ from the field to the first result, on to the transcript's, Entrée.
+            browser.find_element(By.ID, "find").click()
+            ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+            first = wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches('#found a.found')"), 3)
+            check(f"{short}, ↓ from the search reaches the first result", first, browser.execute_script("return document.activeElement.outerHTML.slice(0, 120)"))
+            ActionChains(browser).send_keys(Keys.ARROW_DOWN, Keys.ARROW_DOWN).perform()
+            on = browser.execute_script("return document.activeElement.getAttribute('href')")
+            check(f"{short}, ↓ moves through the results to the transcript's", on == f"#/meeting/{heard.name}", on)
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            opened = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == heard.name
+                              and (l := b.execute_script(line_at)) is not None and l == [True, True], 10)
+            check(f"{short}, Entrée on the transcript's result opens the meeting on « Transcription », its line in view and focused",
+                  opened and browser.execute_script(selected, "meeting-tabs-tab-transcript") == "true",
+                  [browser.execute_script("return location.hash"), browser.execute_script(line_at), browser.execute_script(selected, "meeting-tabs-tab-transcript")])
+            cued = wait_for(browser, lambda b: (a := b.execute_script(audio)) is not None and abs(a[0] - 75.4) <= 0.5, 10)
+            check(f"{short}, the player cued at the line, paused", cued and browser.execute_script(audio)[1] is True, browser.execute_script(audio))
+
+            back(browser)
+            typed(browser, "budget")
+            wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{summarised.name}\"]').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            summary = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name
+                               and b.execute_script(selected, "meeting-tabs-tab-minutes") == "true", 10)
+            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu »", summary,
+                  [browser.execute_script("return location.hash"), browser.execute_script(selected, "meeting-tabs-tab-minutes")])
+
+            back(browser)
+            typed(browser, "budget")
+            wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{titled.name}\"]').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            check(f"{short}, Entrée on the title's result opens that meeting",
+                  wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == titled.name, 10),
+                  browser.execute_script("return location.hash"))
+
+            # Typed fast: « budget », then at once « janvier » — only the summary that holds it, and it stays so.
+            back(browser)
+            field = browser.find_element(By.ID, "find")
+            field.click()
+            ActionChains(browser).send_keys("budget").key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys("janvier").perform()
+            last = wait_for(browser, lambda b: b.execute_script(results) == [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["janvier"], None]]]], 10)
+            time.sleep(1.5)
+            check(f"{short}, typed fast, only the last words' results are shown, and they stay",
+                  last and browser.execute_script(results) == [[heads[1], True, [[summarised.name, "Le budget est revu en janvier.", ["janvier"], None]]]],
+                  browser.execute_script(results))
+
+            typed(browser, "zzzyx")
+            none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
+            check(f"{short}, nothing found is said", none, [browser.find_element(By.ID, "none-found").text, browser.execute_script(results)])
+            typed(browser, "")
+            restored = wait_for(browser, lambda b: b.execute_script(results) is None
+                                and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
+            check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+
+
 def palette_used(now: dt.datetime) -> None:
     """CZ. D128b, the command palette: Ctrl+K opens it, a modal dialog holding WAI-ARIA APG's combobox, its list of
     options grouped « Actions » and « Réunions ». A word typed keeps the actions that match — « Démarrer un
@@ -18027,6 +18163,7 @@ def main() -> int:
     dates_mentioned(now)
     keys_taught(now)
     palette_used(now)
+    found_by_what_was_said(now)
     confidential_locked(now)
     bar_stop_neutral(now)
     announced(now)
