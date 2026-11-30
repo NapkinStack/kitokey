@@ -261,6 +261,9 @@ select:hover, select:focus { border-color: var(--edge); }
 .fields > .field.whole { flex-basis: 100%; }
 /* A field and its caption held together (the transcription key's help): the field inside keeps its own height. */
 .field > .field { flex: none; }
+/* Where a field holds its caption under it (the transcription key), the row starts its fields on one line: aligned to
+   the end, the caption would drop the field beside it. Their names are one line each, so their inputs line up too. */
+#transcription-away { align-items: start; }
 .tag { margin-left: 6px; font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; flex: none; }
 .path { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--soft); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: text; }
 /* Its own name whole; a name longer than the line breaks rather than hides (D95). */
