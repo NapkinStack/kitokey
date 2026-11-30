@@ -4994,6 +4994,7 @@ def microphone_chosen(now: dt.datetime) -> None:
         check("the name pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
     def row(browser, index: int) -> None:
         """A row of the open list clicked, as the name is pressed: the list opening grows the bar too (#1398)."""
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
         browser.execute_script(pressed_on)
         browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
         pressed = browser.execute_script("return window.pressedOn")
