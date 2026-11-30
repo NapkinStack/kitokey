@@ -41,14 +41,26 @@ fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
     let mut sorted: Vec<f64> = measured.values().copied().collect();
     sorted.sort_by(f64::total_cmp);
     let half = sorted.len() / 2;
-    let median = if sorted.len() % 2 == 0 { (sorted[half - 1] + sorted[half]) / 2.0 } else { sorted[half] };
+    let median = if sorted.len().is_multiple_of(2) {
+        (sorted[half - 1] + sorted[half]) / 2.0
+    } else {
+        sorted[half]
+    };
     let shards = String::from_utf8_lossy(&output.stdout);
     let planned: Vec<(f64, &str)> = shards
         .lines()
-        .map(|shard| (shard.split(',').map(|name| measured.get(name).copied().unwrap_or(median)).sum(), shard))
+        .map(|shard| {
+            (
+                shard.split(',').map(|name| measured.get(name).copied().unwrap_or(median)).sum(),
+                shard,
+            )
+        })
         .collect();
     assert_eq!(planned.len(), 3, "{shards}");
     for (seconds, shard) in &planned {
-        assert!(*seconds <= PLANNED_AT_MOST, "a shard planned for {seconds:.0} s, beyond {PLANNED_AT_MOST} s: {shard}");
+        assert!(
+            *seconds <= PLANNED_AT_MOST,
+            "a shard planned for {seconds:.0} s, beyond {PLANNED_AT_MOST} s: {shard}"
+        );
     }
 }
