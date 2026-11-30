@@ -4609,6 +4609,12 @@ def settings_at_rest(now: dt.datetime) -> None:
                     under = browser.execute_script(HELP_UNDER_KEY)
                     check(f"online, « listening » at {width} px, an address of one's own: the key's help within its field's width, under it (D123)",
                           under is not None and under[0], under)
+                    if width == 840:
+                        # Side by side, the help under the key moves neither field: the list and the key start on one line.
+                        tops = browser.execute_script("return ['transcription-service', 'transcription-key'].map((id) =>"
+                                                      " Math.round(document.getElementById(id)?.getBoundingClientRect().top ?? -1))")
+                        check("online, « listening » at 840 px, an address of one's own: « Service » and « Clé d’API » side by side, their fields"
+                              " on one line, the help under the key alone (D123)", -1 not in tops and max(tops) - min(tops) <= 1, tops)
                     if browser.execute_script(KEYS_IN_VIEW):
                         shot(browser, f"d123-online-listening-own-help-{width}")
                         browser.execute_script(SCROLL_BACK)
