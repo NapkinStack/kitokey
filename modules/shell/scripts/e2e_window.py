@@ -11120,6 +11120,20 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                   and got[2][2][0][1] == "Le Budget, on en parle jeudi." and got[2][2][0][3] == "01:15"
                   and [r[2] for g in got for r in g[2]] == [["Budget"], ["budget"], ["Budget"]]
                   and got[0][2][0][3] is None and got[1][2][0][3] is None, got)
+            # Beneath a result, what the passage does not already say: a title's result its meeting's date, as its row
+            # has it, not its title twice; a transcript's time before its passage, on its first line, as the
+            # transcript sets a line's time — never under a date, where it would read as an hour.
+            placed = browser.execute_script(
+                "const row = (a) => document.querySelector(`#groups a.session[href=\"${a.getAttribute('href')}\"]`);"
+                " return [...document.querySelectorAll('#found a.found')].map(a => { const at = a.querySelector('.at'),"
+                " p = a.querySelector('.passage'); return [a.querySelector('.of')?.textContent ?? null,"
+                " (row(a)?.querySelector('.on') ?? row(a)?.querySelector('.day'))?.textContent ?? null,"
+                " at ? [Boolean(at.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING),"
+                " Math.round(Math.abs(at.getBoundingClientRect().top - p.getBoundingClientRect().top))] : null]; })")
+            check(f"{short}, beneath a title's result its meeting's date, not its title again; a transcript's time before its passage, on its line",
+                  drawn and len(placed) == 3 and placed[0][0] == placed[0][1] and placed[0][0] != "Budget 2027"
+                  and placed[1][0] == placed[1][1] and placed[2][2] is not None and placed[2][2][0] and placed[2][2][1] <= 4,
+                  placed)
             if theme == "dark":
                 browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: dark'", tokens("dark"))
                 time.sleep(0.3)
