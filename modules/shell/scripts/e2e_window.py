@@ -10167,11 +10167,16 @@ def minutes_checked(now: dt.datetime) -> None:
             plays = wait_for(browser, lambda b: (a := b.execute_script(audio)) and not a[1] and 100.0 <= a[0] < 102.0, 8)
             browser.execute_script(stand_in)
             press(browser, "copy-minutes")
+            # Probe (#1389 AU, red 2 in 6): where the page stands just after the press — the tab chosen, the
+            # button pressed still the one drawn, the stand-in still in place —, to name a race, never to wait it out.
+            probe = browser.execute_script(
+                "const b = document.getElementById('copy-minutes'); return {tab: document.querySelector('#meeting [role=tab][aria-selected=true]')?.dataset.key ?? null,"
+                " shown: !!b && b.getClientRects().length > 0, copied: window.__copied?.length ?? 'gone', stood: navigator.clipboard?.writeText?.toString().includes('__copied') ?? false}")
             copied = wait_for(browser, lambda b: b.execute_script("return window.__copied.length") == 1, 3)
             time.sleep(2)
             check("a meeting said confidential: its time plays, its minutes copy, and nothing is sent: no service asked, neither step started, its files as they were",
                   plays and copied and counted == {"hear": 0, "write": 0} and not hearing.exists() and not writing.exists()
-                  and all((secret / name).read_bytes() == kept for name, kept in before.items()), (plays, copied, counted, hearing.exists(), writing.exists()))
+                  and all((secret / name).read_bytes() == kept for name, kept in before.items()), (plays, copied, probe, counted, hearing.exists(), writing.exists()))
     finally:
         server.shutdown()
         here.shutdown()
@@ -16324,6 +16329,7 @@ def main() -> int:
             check("minutes that cannot be read are said so", notes == ["Cette version de Kitokey ne sait pas lire ce fichier."], notes)
             chips = browser.find_element(By.CSS_SELECTOR, "#meeting .meeting-head").text
             check("minutes that cannot be read claim nothing in the header: their card says them (D89)", "Compte rendu" not in chips, chips)
+            show_tab(browser, "transcript")  # unreadable minutes open on their own tab (D121 4b)
             being = [p.text for p in browser.find_elements(By.CSS_SELECTOR, ".transcript .note")]
             check("a transcript without its end says it is being written", being == ["Transcription en cours : la suite arrive."], being)  # U+00A0 read as a space
 
@@ -16954,7 +16960,7 @@ def main() -> int:
             # Asked meanwhile for another meeting: it waits its turn, said on its page and in the list.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"))
-            browser.find_element(By.ID, "make-minutes").click()
+            press(browser, "make-minutes")  # its tab chosen first: a meeting without minutes opens on its transcript (D121 4b)
             waits = wait_for(browser, lambda b: "En attente · 1 avant" in state(b), 3)
             check("one asked while another is written waits its turn, said on its page", waits, state(browser))
             browser.execute_script("location.hash = '#/'")
@@ -16981,7 +16987,10 @@ def main() -> int:
             turn = wait_for(browser, lambda b: (other / "minutes.md").exists(), 10)
             (WORK / "slow-minutes").unlink()
             check("then the one waiting is made in its turn, never dropped", turn)
-            drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes") and not b.find_element(By.ID, "minutes-state").is_displayed(), 5)
+            show_tab(browser, "minutes")
+            # Shown on the minutes' own tab: a state in a tab not chosen is hidden for nothing (D121 4b).
+            drawn = wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes") and b.execute_script(TAB_OF, "copy-minutes") is None
+                             and not b.find_element(By.ID, "minutes-state").is_displayed(), 5)
             check("written, the page shows them by itself, the state gone", drawn,
                   (state(browser), bool(browser.find_elements(By.ID, "copy-minutes")), browser.execute_async_script("window.__TAURI__.core.invoke('makings').then(arguments[arguments.length - 1])")))
             # The line never waits on an agreement: set aside, said on its page, the next one made.
@@ -17281,11 +17290,17 @@ def main() -> int:
                 (asked / "transcript.jsonl").read_text() == heard and not sorted(asked.glob("transcript-before-*")),
                 (asked / "transcript.jsonl").read_text(),
             )
-            heard_state = lambda b: b.find_element(By.ID, "transcript-state").text if b.find_elements(By.ID, "transcript-state") else ""
+            # Read on the transcript's tab, chosen again if the page drew itself anew (D121 4b).
+            heard_state = lambda b: (show_tab(b, "transcript"), b.find_element(By.ID, "transcript-state").text)[1] if b.find_elements(By.ID, "transcript-state") else ""
             unmade = wait_for(browser, lambda b: "La transcription n’a pas pu être faite" in heard_state(b) and b.find_elements(By.ID, "transcript-again"), 5)
             shot(browser, "9-transcript-failed")
+            # Each tab's makers read with that tab shown (D121 4b): the minutes' and the transcript's.
+            makers = []
+            for key in ("minutes", "transcript"):
+                show_tab(browser, key)
+                makers.append(browser.find_element(By.ID, "meeting").text)
             check("what is not known of who wrote the minutes is left unsaid (#312)",
-                  "— · —" not in browser.find_element(By.ID, "meeting").text and "via —" not in browser.find_element(By.ID, "meeting").text,
+                  all("— · —" not in text and "via —" not in text for text in makers),
                   browser.execute_script(LINES, "#meeting .maker"))
             check("a transcript not made says so on its card in plain words, with a way to try again", unmade and "engine stopped" not in heard_state(browser), heard_state(browser))
             # Tried again as it was asked: made again with the meeting's own model, kept by the Refaire…, not resumed.
@@ -17320,7 +17335,8 @@ def main() -> int:
             check("a Refaire… while one is made waits its turn, never refused", queued, lined(browser))
             (WORK / "slow-hearing").unlink()
             said_ = lambda: (asked / "transcript.jsonl").read_text() if (asked / "transcript.jsonl").exists() else ""
-            turned = wait_for(browser, lambda b: "Refait avec ggml-large" in said_() and "Refait avec ggml-large" in b.find_element(By.ID, "meeting").text and not b.find_element(By.ID, "transcript-state").is_displayed(), 15)
+            turned = wait_for(browser, lambda b: "Refait avec ggml-large" in said_() and (show_tab(b, "transcript"), "Refait avec ggml-large" in b.find_element(By.ID, "meeting").text)[1]
+                              and b.execute_script(TAB_OF, "transcript-state") is None and not b.find_element(By.ID, "transcript-state").is_displayed(), 15)
             check("then made in its turn, and the card shows it by itself", turned, (said_(), heard_state(browser)))
         tags.shutdown()
 
