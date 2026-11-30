@@ -13333,6 +13333,9 @@ def meeting_details(now: dt.datetime) -> None:
                                                 " w = getComputedStyle(b.querySelector('.sw')); return [n.display, n.visibility, w.display, Math.round(b.getBoundingClientRect().width)]")
                 check(f"{width} px: folded, its word clipped yet rendered, its switch not drawn, 32 px wide",
                       folded[0] != "none" and folded[1] == "visible" and folded[2] == "none" and abs(folded[3] - 32) <= 1, folded)
+                # Folded, drawn as v5's icon buttons (`.btn.btn-icon`, --r-sm), as its neighbour « Plus d'actions »: never a circle.
+                corners = browser.execute_script("return ['confidential-switch', 'more-open'].map((id) => getComputedStyle(document.getElementById(id)).borderTopLeftRadius)")
+                check(f"{width} px: folded, its corners those of « Plus d'actions » (v5's icon buttons, --r-sm)", corners[0] == corners[1], corners)
         # As mock-up v5's pill, whole from 1400 px: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         browser.set_window_size(1400, 800)
         wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
