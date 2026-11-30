@@ -4,7 +4,7 @@
 //! (`session-audio/v3`). A transcript made again keeps the voices given, carried by each segment's stretch of the
 //! clock (D113); a given line no new one falls within is said, never dropped. No voice's sound is ever measured.
 
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -272,9 +272,4 @@ pub fn lost(previous: &Path, current: &Path) -> usize {
         return 0;
     };
     unmatched(&given_in(&previous), &current).len()
-}
-
-/// The voices' names the meeting holds, keyed `<track>/<voice>`.
-pub fn names(folder: &Path) -> BTreeMap<String, String> {
-    speakers::voices(folder)
 }

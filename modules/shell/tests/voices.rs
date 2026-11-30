@@ -114,10 +114,6 @@ fn a_name_given_to_a_voice_names_every_line_of_it_the_transcript_unchanged() {
     assert_eq!(voices::voice_named(folder.path(), "remote", 5.5, "Maya Durand", LATER), Ok(()));
     assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), before);
     assert_eq!(speakers(folder.path()), json!({"voices": {"remote/#1": "Maya Durand"}}));
-    assert_eq!(
-        voices::names(folder.path()).get("remote/#1").map(String::as_str),
-        Some("Maya Durand")
-    );
 }
 
 #[test]

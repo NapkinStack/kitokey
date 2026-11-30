@@ -1942,7 +1942,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
             _ => None,
         },
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
-        voices: voices::names(&folder),
+        voices: speakers::voices(&folder),
         voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
         previous_transcript: match meeting::previous(&folder) {
             Read::Present(kept) => Some(Previous {
@@ -1999,8 +1999,7 @@ fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, ev
     given.map_err(|refused| match refused {
         voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
         voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
-        voices::Refused::Name => shell.told(Failure::Unexpected, "a name the contract session-audio/v3 refuses"),
-        voices::Refused::NotOffered => shell.told(Failure::Unexpected, "names are kept by a session-audio/v3 meeting alone"),
+        voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
         voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
     })?;
     drop(running);
