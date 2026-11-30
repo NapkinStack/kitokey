@@ -3967,6 +3967,8 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     try {
       await window.__TAURI__.core.invoke("title_saved", { name: nameOf(session), title: field.value });
       button.textContent = field.value.trim() || heading(session, words);
+      // Named by the user: Kitokey's guess no longer names it, its mark goes with it (D127).
+      if (field.value.trim()) heading_.parentElement?.querySelector(".on .guessed")?.remove();
       leave();
       await refresh();
     } catch (why) {
