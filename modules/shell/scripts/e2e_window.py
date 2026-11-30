@@ -17724,9 +17724,9 @@ def main() -> int:
             (WORK / "summary-args").unlink()
             window.file.write_text(window.file.read_text().replace('minutes_agreed = "openrouter.ai"\n', ""))
             to_agree("agree-local-open")
-            press(browser, "agree-local-open")
+            browser.find_element(By.ID, "agree-local-open").click()
             Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
-            press(browser, "agree-local-write")
+            browser.find_element(By.ID, "agree-local-write").click()
             here = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
             text = window.file.read_text()
             check(
@@ -17751,7 +17751,7 @@ def main() -> int:
             show_tab(browser, "minutes")
             wait_for(browser, lambda b: b.find_element(By.ID, "make-minutes").is_displayed(), 5)
             (WORK / "slow-minutes").touch()
-            press(browser, "make-minutes")
+            browser.find_element(By.ID, "make-minutes").click()
             state = lambda b: b.find_element(By.ID, "minutes-state").text if b.find_elements(By.ID, "minutes-state") else ""
             # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
             bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
@@ -17881,7 +17881,7 @@ def main() -> int:
             )
             before = (asked / "minutes.md").read_text()
             redo_pick(browser, "minutes", 1)
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             def aside(folder):
                 return sorted(folder.glob("minutes-before-*.md")) if folder.exists() else []
 
@@ -17917,7 +17917,7 @@ def main() -> int:
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             redo_pick(browser, "minutes", 1)
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             # Made from its page, Kitokey's window in front: its end told there, never by a notification (D92).
             failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in state(b) and b.find_elements(By.ID, "minutes-again"), 10)
             time.sleep(1)
@@ -17985,7 +17985,7 @@ def main() -> int:
             redo_pick(browser, "minutes", 0)
             time.sleep(1)
             since = len(heard.read_text())
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "agree-send"))
             press(browser, "agree-send")
             # Only what is said after this gesture: a notice may show its title more than once.
@@ -18017,7 +18017,7 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             # The new minutes written — they name their model —, then a moment for what follows them.
             written = wait_for(browser, lambda b: "model: qwen3:14b" in (asked / "minutes.md").read_text(), 10)
             time.sleep(2)
@@ -18031,7 +18031,7 @@ def main() -> int:
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             redo_pick(browser, "minutes", 1)
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             written = wait_for(browser, lambda b: "model: mistral:7b" in (asked / "minutes.md").read_text(), 10)
             time.sleep(2)
             kept = sorted(path.read_text() for path in aside(asked))
@@ -18066,7 +18066,7 @@ def main() -> int:
             check("Refaire's dialog offers Settings' choice first, « Auto », « Par défaut », then the Whisper models of this computer (D121, D122)",
                   offered == ["Auto", "Whisper large v3 turbo", "Whisper small"], offered)
             redo_choose(browser, "Whisper small")
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             kept = asked / "transcript-previous.jsonl"
             redone = wait_for(browser, lambda b: kept.is_file() and kept.read_text() == heard, 10)
             check(
@@ -18084,7 +18084,7 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             time.sleep(3)
             (WORK / "fail-hearing").unlink()
             check(
@@ -18123,7 +18123,7 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             paths = [browser.execute_script("return window.__TAURI__.core.invoke('settings_shown').then(s => s.model)")]
             redo_choose(browser, "Whisper small")
-            press(browser, "redo-dialog-do")
+            browser.find_element(By.ID, "redo-dialog-do").click()
             # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
             bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
                    " ? `${document.getElementById('making-step').textContent} · ${m.querySelector('.by').textContent}` : ''")
