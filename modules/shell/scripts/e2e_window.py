@@ -11149,7 +11149,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
     titles alone — the results grouped « Titres », « Comptes rendus », « Transcriptions », in that order, each a
     heading its results sit under, each result its passage, the word marked, the transcript's with its time; ↓ from
     the field reaches them; Entrée on the transcript's opens the meeting on its « Transcription » tab (under 1400 px),
-    the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu »; typed fast,
+    the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu », focused there; on a
+    title's, the focus on the meeting's name, never the body (#1400); typed fast,
     only the last words' results are shown; axe clean in both themes."""
     print("DG. the search by what was said: titles, summaries, transcripts grouped, the passage marked, Entrée opening the meeting at its line (D127a)")
     meetings = WORK / "found"
@@ -11160,6 +11161,9 @@ def found_by_what_was_said(now: dt.datetime) -> None:
     front = "---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
     (summarised / "minutes.md").write_text(front + "## 1.\n\nLe budget est revu en janvier.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
     (other / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    # Summarised too, without the word: its page opens on « Compte rendu », and a transcript's result must turn it to
+    # « Transcription » (#1400, sam's m08).
+    (heard / "minutes.md").write_text(front + "## 1.\n\nLa salle est trouvée.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
     head = '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
     lines = [(n * 5.0, f"Ligne numéro {n}, inventée pour cet essai.") for n in range(24)]
     lines[15] = (75.4, "Le Budget, on en parle jeudi.")
@@ -11190,6 +11194,9 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                " const r = l.getBoundingClientRect(); return [!l.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight,"
                " l === document.activeElement || l.contains(document.activeElement)]")
     selected = "return document.getElementById(arguments[0])?.getAttribute('aria-selected') ?? null"
+    # Where the focus is, as `[the element's id or tag, inside the given selector]`: never the body (#1400, S5).
+    focus_in = ("const a = document.activeElement; const c = document.querySelector(arguments[0]);"
+                " return [a?.id || a?.tagName || null, !!c && (a === c || c.contains(a))]")
     back = lambda b: (b.execute_script("location.hash = '#/'"),
                       wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
 
@@ -11262,18 +11269,21 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{summarised.name}\"]').focus()")
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             summary = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == summarised.name
-                               and b.execute_script(selected, "meeting-tabs-tab-minutes") == "true", 10)
-            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu », « Transcription » chosen there before", summary,
-                  [browser.execute_script("return location.hash"), browser.execute_script(selected, "meeting-tabs-tab-minutes")])
+                               and b.execute_script(selected, "meeting-tabs-tab-minutes") == "true"
+                               and b.execute_script(focus_in, "#meeting-tabs-panel-minutes")[1], 10)
+            check(f"{short}, Entrée on the summary's result opens the meeting on « Compte rendu », « Transcription » chosen there before, the focus on it",
+                  summary, [browser.execute_script("return location.hash"), browser.execute_script(selected, "meeting-tabs-tab-minutes"),
+                            browser.execute_script(focus_in, "#meeting-tabs-panel-minutes")])
 
             back(browser)
             typed(browser, "budget")
             wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
             browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{titled.name}\"]').focus()")
             ActionChains(browser).send_keys(Keys.ENTER).perform()
-            check(f"{short}, Entrée on the title's result opens that meeting",
-                  wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == titled.name, 10),
-                  browser.execute_script("return location.hash"))
+            check(f"{short}, Entrée on the title's result opens that meeting, the focus on its name",
+                  wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == titled.name
+                           and b.execute_script(focus_in, "#meeting .meeting-title h1")[1], 10),
+                  [browser.execute_script("return location.hash"), browser.execute_script(focus_in, "#meeting .meeting-title h1")])
 
             # Typed fast: « b », « bu », « budget », then « budget janvier », two words apart in one passage — every
             # answer but the last held 800 ms, as a long search would come back after the newer one: only the last
