@@ -1,7 +1,8 @@
 //! D131: each line of a transcript says who spoke, named by the user (#1230's S2, `transcript/v1`'s « a voice given »,
 //! #1244, #1251). A name given to one line gives that line alone a voice of the person's own — a label starting with
 //! `#`, its `given` the instant —, the name kept in `speakers.json`'s `voices` (`session-audio/v3`); a name given to a
-//! voice names every line of that voice.
+//! voice names every line of that voice; a transcript made again keeps the voices given, carried over by the
+//! segment's stretch of the clock (D113), and a given line no new one falls within is returned, never dropped.
 
 use std::{fs, path::Path};
 
@@ -189,4 +190,83 @@ fn a_name_is_refused_before_complete_on_no_line_blank_too_long_or_before_v3_noth
         assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), before);
         assert!(!folder.path().join("speakers.json").exists());
     }
+}
+
+/// The transcript made again: other times, as a new making writes them.
+fn made_again(complete: bool) -> String {
+    let mut lines = vec![
+        HEADER.to_string(),
+        segment("me", "local", 0.1, 0.9, "On commence."),
+        segment("others", "remote", 1.6, 2.6, "Les tests passent."),
+        segment("others", "remote", 2.7, 3.3, "Oui."),
+        segment("others", "remote", 3.6, 4.8, "Je confirme pour la 2.4."),
+    ];
+    if complete {
+        lines.push(r#"{"type":"complete","duration":7.0}"#.to_string());
+    }
+    lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+#[test]
+fn a_transcript_made_again_keeps_the_voices_given_by_their_stretch_of_the_clock() {
+    let folder = meeting("session-audio/v3", true);
+    voices::line_named(folder.path(), "remote", 1.5, "Maya", WHEN).unwrap();
+    voices::line_named(folder.path(), "remote", 5.5, "Karim", LATER).unwrap();
+    voices::line_named(folder.path(), "local", 0.0, "Sarah", WHEN).unwrap();
+    let previous = folder.path().join("transcript-previous.jsonl");
+    fs::rename(folder.path().join("transcript.jsonl"), &previous).unwrap();
+    fs::write(folder.path().join("transcript.jsonl"), made_again(true)).unwrap();
+    let lost = voices::carried(&previous, &folder.path().join("transcript.jsonl"));
+    // Karim's line, 5.5–7.0: no new segment's middle falls within it — said, never dropped.
+    assert_eq!(lost, Ok(vec![("remote".to_string(), 5.5)]));
+    let after = lines(folder.path());
+    let given: Vec<(Value, Value)> = after
+        .iter()
+        .skip(1)
+        .take(4)
+        .map(|line| (line["voice"].clone(), line["given"].clone()))
+        .collect();
+    assert_eq!(
+        given,
+        vec![
+            (json!("#1"), json!(WHEN)), // local 0.1–0.9, middle 0.5 within Sarah's 0.0–1.0
+            (json!("#1"), json!(WHEN)), // remote 1.6–2.6, middle 2.1 within Maya's 1.5–3.0
+            (json!("#1"), json!(WHEN)), // remote 2.7–3.3, middle 3.0 within Maya's, both ends included
+            (Value::Null, Value::Null), // remote 3.6–4.8, never given
+        ]
+    );
+    assert_eq!(
+        speakers(folder.path()),
+        json!({"voices": {"remote/#1": "Maya", "remote/#2": "Karim", "local/#1": "Sarah"}}),
+        "the names stay with their labels"
+    );
+}
+
+#[test]
+fn within_two_given_stretches_the_one_given_last_wins_and_nothing_is_carried_before_complete() {
+    let folder = meeting("session-audio/v3", true);
+    let previous = folder.path().join("transcript-previous.jsonl");
+    let given: String = [
+        HEADER.to_string(),
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": "#2", "given": LATER, "start": 1.0, "end": 3.0, "text": "a"}).to_string(),
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": "#1", "given": WHEN, "start": 2.0, "end": 4.0, "text": "b"}).to_string(),
+        r#"{"type":"complete","duration":7.0}"#.to_string(),
+    ]
+    .iter()
+    .map(|line| format!("{line}\n"))
+    .collect();
+    fs::write(&previous, given).unwrap();
+    let made = folder.path().join("transcript.jsonl");
+    fs::write(&made, made_again(false)).unwrap();
+    assert_eq!(voices::carried(&previous, &made), Err(Refused::NotComplete));
+    assert_eq!(
+        fs::read_to_string(&made).unwrap(),
+        made_again(false),
+        "nothing carried while it is made"
+    );
+    fs::write(&made, made_again(true)).unwrap();
+    assert_eq!(voices::carried(&previous, &made), Ok(vec![]));
+    // 2.7–3.3, middle 3.0, within both: `#2`, given last (15:05 after 15:00).
+    assert_eq!(lines(folder.path())[3]["voice"], json!("#2"));
+    assert_eq!(lines(folder.path())[3]["given"], json!(LATER));
 }

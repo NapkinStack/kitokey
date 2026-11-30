@@ -764,6 +764,12 @@ pub struct Window {
     /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
     /// voice. At most: about 35 characters. Placeholders: none.
     pub who_everywhere: &'static str,
+    /// Shows: a meeting's page, as a status on the transcript. When: a redo left one line a person named without
+    /// a line in the new transcript. At most: two lines. Placeholders: none.
+    pub voices_lost_one: &'static str,
+    /// Shows: a meeting's page, as a status on the transcript. When: a redo left several lines a person named
+    /// without a line in the new transcript; plural. At most: two lines. Placeholders: {} how many.
+    pub voices_lost: &'static str,
     /// Who spoke over the meeting, for whoever does not see the drawing.
     /// Shows: a meeting's page, as a name for a screen reader. When: screen reader: the
     /// speaking-time drawing. At most: no limit. Placeholders: none.
@@ -2334,6 +2340,8 @@ pub fn window(language: Language) -> Window {
             who_field: "Who speaks on this line?",
             who_line_only: "This line only",
             who_everywhere: "Every line of this voice",
+            voices_lost_one: "1 named line was not found in this version. The previous version keeps it.",
+            voices_lost: "{} named lines were not found in this version. The previous version keeps them.",
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
@@ -2946,6 +2954,8 @@ pub fn window(language: Language) -> Window {
             who_field: "Qui parle sur cette ligne\u{202f}?",
             who_line_only: "Cette ligne seulement",
             who_everywhere: "Toutes les lignes de cette voix",
+            voices_lost_one: "1 ligne nommée n’a pas été retrouvée dans cette version. La version précédente la garde.",
+            voices_lost: "{} lignes nommées n’ont pas été retrouvées dans cette version. La version précédente les garde.",
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",
