@@ -7067,6 +7067,8 @@ async function draw(mine, again) {
     showMeeting(opened, words);
     drawnMeeting = fresh;
   }
+  // Kept as it was drawn, a result's cue is still owed: its focus, its tab, its line (#1400).
+  else if (kept) cued(page, name);
   if (opened) page.dataset.at = address;
   else delete page.dataset.at;
   paintMakings();
