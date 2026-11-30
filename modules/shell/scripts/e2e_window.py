@@ -4015,6 +4015,14 @@ def cancelled_at_once(now: dt.datetime) -> None:
             offered = running and wait_for(browser, lambda b: b.execute_script("const c = document.getElementById('making-cancel'); return !!c && c.getClientRects().length > 0"), 10)
             check("a first transcript: « Annuler » on its page while it is made", offered)
             if offered:
+                # Under 1400 px, the summary's tab chosen by the person before « Annuler » from the page's bar: the
+                # « make it » drawn after it sits on the tab not shown, which the focus chooses to reach (D121 4b, lina's n12).
+                size = browser.get_window_size()
+                browser.set_window_size(1100, 800)
+                show_tab(browser, "minutes")
+                tabbed = browser.execute_script(
+                    "return document.getElementById('meeting-tabs-tab-minutes')?.getAttribute('aria-selected') === 'true'"
+                    " && !document.getElementById('making-cancel').closest('#meeting [role=tabpanel]')")
                 press(browser, "making-cancel")
                 ended = wait_for(browser, lambda b: b.execute_script(idle), 2)
                 check("a first transcript cancelled: ended within two seconds, nothing of it left in the meeting's folder",
@@ -4022,8 +4030,9 @@ def cancelled_at_once(now: dt.datetime) -> None:
                 # The focus given to what the page offers in its place, never left on the button gone (D92, #938).
                 focus = "return document.activeElement ? document.activeElement.id || document.activeElement.tagName : ''"
                 given = wait_for(browser, lambda b: b.execute_script(focus) == "make-transcript", 2)
-                check("a first transcript cancelled: the focus on « make it » that its card offers, never on the page's body",
-                      given, browser.execute_script(focus))
+                chosen_tab = "return document.querySelector('#meeting [role=tab][aria-selected=true]')?.dataset.key ?? null"
+                check("a first transcript cancelled, the summary's tab chosen under 1400 px: the focus on « make it » that its card offers, its tab chosen, never on the page's body",
+                      tabbed and given and browser.execute_script(chosen_tab) == "transcript", [tabbed, browser.execute_script(focus), browser.execute_script(chosen_tab)])
                 # Given once: moved by the user afterwards, a later drawing — the window coming forward —
                 # leaves it where they put it (#938, ines' mutant G).
                 browser.execute_script("document.getElementById('rename').focus()")
@@ -4031,6 +4040,7 @@ def cancelled_at_once(now: dt.datetime) -> None:
                                                  " return new Promise((done) => setTimeout(() => done(document.querySelector('#meeting .columns') !== before), 1500))")
                 check("a first transcript cancelled, the focus then moved by the user: the page drawn again leaves it there",
                       given and redrawn and browser.execute_script(focus) == "rename", [given, redrawn, browser.execute_script(focus)])
+                browser.set_window_size(size["width"], size["height"])
         finally:
             (WORK / "hold-hearing").unlink(missing_ok=True)
         browser.execute_script("return window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})", fresh.name, str(b))
