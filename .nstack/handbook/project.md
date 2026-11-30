@@ -59,7 +59,7 @@ missing.
 | Check | When | Rules |
 |---|---|---|
 | The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words is refused. A decision record due at a closure and not yet read is warned of, never refused (C10) |
-| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9) |
+| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
 
 ## A cycle's progress
 
@@ -202,7 +202,7 @@ When a deliverable's work went on other branches, the empty branch its claim sta
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
 remote, unless a push since gave it work. `nstack plan` names those left — the default branch
 records the deliverable's delivery (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
-holding `(D<n>)`, a part letter allowed after the id), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
+holding `(D<n>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
 `nstack plan --prune` removes them all, the decider's one command for what no delivery meets.
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
