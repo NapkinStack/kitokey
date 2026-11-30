@@ -8439,9 +8439,9 @@ def channel_added_from_page(now: dt.datetime) -> None:
              " settings: !!document.querySelector('#settings:not([hidden])') && document.getElementById('settings').getClientRects().length > 0}")
     for language, theme, words in (
         ("fr_FR.UTF-8", "light", {"add": "Ajouter un canal", "send": "Envoyer…", "button": "Ajouter", "added": "Destination Équipe produit ajoutée.",
-                                  "nothing": "Rien à envoyer\u00a0: le compte rendu n’est pas encore rédigé."}),
+                                  "nothing": "Rien à envoyer\u00a0: le compte rendu n’est pas encore rédigé.", "unread": "Les canaux d’envoi ne sont pas encore lus."}),
         ("en_US.UTF-8", "dark", {"add": "Add a channel", "send": "Send…", "button": "Add", "added": "Destination Équipe produit added.",
-                                 "nothing": "Nothing to send: the summary is not written yet."}),
+                                 "nothing": "Nothing to send: the summary is not written yet.", "unread": "The channels to send to are not read yet."}),
     ):
         short = language[:2]
         window = Window(meetings, language, "reminder = false\n")
@@ -8451,6 +8451,38 @@ def channel_added_from_page(now: dt.datetime) -> None:
             browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
             time.sleep(0.6)
+            # Pressed before the channels are read: said, never silent (D67); once read, the sheet. `sending_of` held 800 ms
+            # by a double of invoke (ines's, #1400), `__late` proving the wait happened.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__late = 0;"
+                " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'sending_of'"
+                "   ? new Promise((done) => setTimeout(() => (window.__late++, done(core.invoke(asked, rest, options))), 800))"
+                "   : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            held = browser.execute_script("return window.__TAURI__ !== window.__tauri")
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                     and b.find_elements(By.ID, "share-open"), 5)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 2)
+            press(browser, "share-send")
+            early = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["unread"], 2)
+            early_got = browser.execute_script("return [document.getElementById('share-said')?.textContent, window.__late, !!document.querySelector('dialog[open]')]")
+            read = wait_for(browser, lambda b: b.execute_script("return window.__late") > 0, 3)
+            time.sleep(0.3)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 2)
+            press(browser, "share-send")
+            then = wait_for(browser, lambda b: b.execute_script(sheet), 3)
+            check(f"{short}: « Envoyer… » pressed before the channels are read says « {words['unread']} »; once read, the sheet (D67)",
+                  held and early and early_got[1] == 0 and early_got[2] is False and read and bool(then), [held, early_got, read, bool(then)])
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script(sheet), 3)
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+            time.sleep(0.3)
             press(browser, "share-open")
             items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
             check(f"{short}: no channel, « Partager » offers « {words['add']} », never a send to nowhere (D121)",
