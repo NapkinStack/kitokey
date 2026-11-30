@@ -39,8 +39,10 @@
 :root {
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
   --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
+  --ring-width: 2px;
   --fs-caption: 12px; --fs-small: 13px; --fs-body: 15px; --fs-title-sm: 17px; --fs-title: 20px; --fs-title-lg: 24px;
   --d-instant: 90ms; --d-fast: 140ms; --d-base: 200ms; --d-slow: 320ms;
+  --d-picture: 1.2s; /* the first run's pictures' motion, each a multiple of it (D126 3c, v5's illus) */
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --font-text: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif;
   --font-display: "Bricolage Grotesque", var(--font-text);
@@ -85,6 +87,8 @@
   --color-scrim: rgb(15 17 21 / .36);
   /* The first run's two halos behind its card (D126, mock-up v5): dimmer in the dark. */
   --halo-opacity: .25;
+  /* The first run's pictures (D126 3c, v5's illus): a page's edge and shadow, the edge role and no shadow in the dark. */
+  --illus-edge: var(--color-divider); --illus-shadow: drop-shadow(0 6px 14px rgb(30 50 100 / .14));
 }
 
 /* The window's older names, each the primitive it was on main (tests/look.rs pins them). */
@@ -111,7 +115,7 @@
     --e2: 0 1px 2px rgb(0 0 0 / .15), 0 10px 24px -12px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .06);
     --e3: 0 1px 2px rgb(0 0 0 / .2), 0 24px 56px -20px rgb(0 0 0 / .75), inset 0 0 0 1px rgb(255 255 255 / .06);
     --color-scrim: rgb(0 0 0 / .55);
-    --halo-opacity: .12;
+    --halo-opacity: .12; --illus-edge: var(--color-edge); --illus-shadow: none;
     --ground: var(--gray-950); --surface: var(--gray-900); --raised: var(--gray-850); --line: var(--gray-800);
     --ink: var(--gray-75); --soft: var(--gray-300); --accent: var(--blue-300); --ok: var(--green-300);
     --red: var(--red-300); --edge: var(--gray-500); --hover: var(--gray-825); --pressed: var(--gray-750);
@@ -134,7 +138,7 @@
   --e2: 0 1px 2px rgb(0 0 0 / .15), 0 10px 24px -12px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .06);
   --e3: 0 1px 2px rgb(0 0 0 / .2), 0 24px 56px -20px rgb(0 0 0 / .75), inset 0 0 0 1px rgb(255 255 255 / .06);
   --color-scrim: rgb(0 0 0 / .55);
-  --halo-opacity: .12;
+  --halo-opacity: .12; --illus-edge: var(--color-edge); --illus-shadow: none;
   --ground: var(--gray-950); --surface: var(--gray-900); --raised: var(--gray-850); --line: var(--gray-800);
   --ink: var(--gray-75); --soft: var(--gray-300); --accent: var(--blue-300); --ok: var(--green-300);
   --red: var(--red-300); --edge: var(--gray-500); --hover: var(--gray-825); --pressed: var(--gray-750);
