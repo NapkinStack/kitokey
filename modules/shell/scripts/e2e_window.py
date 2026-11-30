@@ -6059,6 +6059,140 @@ def speakers_named(now: dt.datetime) -> None:
     check("the naming is logged, never a name", lines and not any(name in line for line in lines for name in ("Sarah", "équipe", "Camille")), lines)
 
 
+def speakers_by_line(now: dt.datetime) -> None:
+    """D131, #1230's S2: each line of a complete transcript says who spoke, named by the user. Its speaker, a button
+    on the line, opens « Qui parle sur cette ligne ? »: a name given to this line alone gives it a voice of the
+    person's own (`transcript/v1`'s `voice` and `given`, #1244), its name in `speakers.json`'s `voices`; « Toutes les
+    lignes de cette voix » names every line of it; Escape closes it as it was. A transcript made again keeps the
+    voices given, carried by their stretch of the clock, and says the named lines it could not find again (D113).
+    By keyboard alone; axe on the open field. No name is logged."""
+    print("D131. each line of a transcript named by the user: one line, or a voice everywhere, kept across a redo")
+    meetings = WORK / "speakers-by-line"
+    meeting = meetings / "2026-11-30_14-00"
+    session(meeting, now - dt.timedelta(hours=2), 30, {"local.wav": 1000}, form="v3")
+    current = meeting / "transcript.jsonl"
+    current.write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":1.0,"text":"On commence."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":1.5,"end":3.0,"text":"Les tests passent."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
+        '{"type":"complete","duration":7.0}\n')
+    data = WORK / "data-speakers-by-line"
+    model = data / "kitokey" / "models" / "ggml-tiny-a.bin"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"\0" * 16)
+    idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
+            " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    def text() -> str:
+        # Set aside while it is made again: absent for a moment, read as empty, never raised.
+        try:
+            return current.read_text()
+        except OSError:
+            return ""
+    held = lambda: [json.loads(line) for line in text().splitlines() if line.strip()]
+    voices = lambda: (json.loads((meeting / "speakers.json").read_text()) if (meeting / "speakers.json").is_file() else {}).get("voices")
+    panel_open = lambda b: bool(b.find_elements(By.ID, "voice-name"))
+    window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{model}"\n')
+    window.env.update(XDG_DATA_HOME=str(data))
+    with window as browser:
+        def page():
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            return wait_for(browser, lambda b: b.execute_script(
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0 and b.execute_script(idle), 15)
+
+        def who(index):
+            found = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")
+            return found[index] if index < len(found) else None
+
+        def name(index, typed, everywhere=False, key=Keys.ENTER):
+            """Line `index`'s speaker by keyboard alone: focused, Enter, the scope chosen, the name typed, `key`."""
+            button = who(index)
+            if button is None:
+                return False
+            browser.execute_script("arguments[0].focus()", button)
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            if not wait_for(browser, panel_open, 5):
+                return False
+            if everywhere and browser.find_elements(By.ID, "voice-all"):
+                browser.execute_script("document.getElementById('voice-all').click(); document.getElementById('voice-name').focus()")
+            field = browser.find_element(By.ID, "voice-name")
+            field.send_keys(Keys.CONTROL, "a")
+            field.send_keys(typed)
+            ActionChains(browser).send_keys(key).perform()
+            return wait_for(browser, lambda b: not panel_open(b), 5)
+
+        page()
+        tags = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.tagName)")
+        check("each line's speaker is a button, its side as the page says it",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres", "Les autres"] and set(tags) == {"BUTTON"},
+              [browser.execute_script(whos), tags])
+        button = who(2)
+        if button is not None:
+            browser.execute_script("arguments[0].focus()", button)
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+        opened = wait_for(browser, panel_open, 5)
+        got = browser.execute_script(
+            "const f = document.getElementById('voice-name'); return f ? [document.activeElement.id, f.labels[0]?.textContent.trim(),"
+            " document.getElementById('voice-line')?.checked, arguments[0]?.getAttribute('aria-expanded')] : null", button)
+        check("Enter on a line's speaker opens « Qui parle sur cette ligne ? », its field focused and labelled, « Cette ligne seulement » chosen",
+              opened and got == ["voice-name", "Qui parle sur cette ligne ?", True, "true"], got)
+        violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
+        check("axe: the open field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        ActionChains(browser).send_keys("Personne").perform()
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        closed = wait_for(browser, lambda b: not panel_open(b), 5)
+        check("Escape closes it as it was: nothing written, the focus back on the line's speaker",
+              closed and all("given" not in line for line in held()) and voices() is None
+              and browser.execute_script("return document.activeElement === arguments[0]", button),
+              [closed, voices(), browser.execute_script("return document.activeElement?.className")])
+
+        # Criterion 1: one line named, that line alone.
+        done = name(2, "Maya")
+        lines = held()
+        check("a name given to one line: that line alone takes it, its voice the person's own (#1), given the instant",
+              done and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Les autres"]
+              and [line.get("voice") for line in lines[1:5]] == [None, None, "#1", None]
+              and bool(lines[3].get("given")) and voices() == {"remote/#1": "Maya"},
+              [browser.execute_script(whos), [line.get("voice") for line in lines[1:5]], voices()])
+        check("saved: the focus back on that line's speaker",
+              browser.execute_script("return document.activeElement === arguments[0]", who(2)), browser.execute_script("return document.activeElement?.textContent"))
+        done = name(3, "Maya")
+        check("the same name on another line is the same voice",
+              done and [line.get("voice") for line in held()[1:5]] == [None, None, "#1", "#1"]
+              and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Maya"], browser.execute_script(whos))
+
+        # Criterion 2: a voice named, every line of it.
+        done = name(3, "Maya Durand", everywhere=True)
+        check("« Toutes les lignes de cette voix »: every line of it takes the name, the others as they were",
+              done and browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"]
+              and voices() == {"remote/#1": "Maya Durand"}, [browser.execute_script(whos), voices()])
+        page()
+        check("read again with the meeting: the names stay",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"], browser.execute_script(whos))
+
+        # Criterion 3: a redo keeps them. The stand-in writes one line, local, 0.0–1.0: « Vous »'s line given to
+        # Sarah falls within it; the call's two named lines have none and are said.
+        name(0, "Sarah")
+        browser.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})",
+                               meeting.name, str(model))
+        made = wait_for(browser, lambda b: "Refait avec" in text() and b.execute_script(idle), 20)
+        carried = wait_for(None, lambda b: (held()[1:2] or [{}])[0].get("voice") == "#1", 10)
+        page()
+        said = "return [...document.querySelectorAll('#meeting [role=status]')].map(s => s.textContent).join(' ')"
+        check("made again: the line given to Sarah keeps its voice and its name (D113)",
+              made and carried and browser.execute_script(whos) == ["Sarah"], [made, held()[1:2], browser.execute_script(whos)])
+        check("the named lines the new transcript does not hold are said, never dropped silently",
+              wait_for(browser, lambda b: "2 lignes nommées" in b.execute_script(said), 5), browser.execute_script(said))
+    logs = WORK / "state" / "kitokey" / "logs"
+    logged = [line for log in sorted(logs.glob("*.jsonl")) for line in log.read_text().splitlines()]
+    check("no name is logged", not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
+          [line for line in logged if any(n in line for n in ("Maya", "Sarah"))][:3])
+
+
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
     with Kitokey, is placed as a meeting of its own — its two tracks, its title saying it is an example — and runs
@@ -18223,6 +18357,7 @@ def main() -> int:
     confidential_sent(now)
     example_tried(now)
     speakers_named(now)
+    speakers_by_line(now)
     waveform_drawn(now)
     settings_version(now)
     settings_narrow_without_model(now)
