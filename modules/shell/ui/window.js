@@ -3710,7 +3710,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(icon("chevron-right"));
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px its lock and its switch alone, its word kept as its
+  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
   // name (window.css): what had left and what was not saved said under the bar.
   const privacy = element("div", "meeting-private");
   privacy.append(left, secretSaid, secret, secretDescribed);

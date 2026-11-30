@@ -13262,7 +13262,7 @@ def meeting_details(now: dt.datetime) -> None:
         check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
         # Where the pill stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
         # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px; from 1400 px, the tabs'
-        # threshold, its word shown; under it, its lock and its switch alone, « Confidentielle » still its name (PILL's).
+        # threshold, its word shown; under it, an icon button, its lock alone, « Confidentielle » still its name (PILL's).
         PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
                  " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
                  " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
@@ -13273,7 +13273,7 @@ def meeting_details(now: dt.datetime) -> None:
             browser.set_window_size(width, 800)
             placed = wait_for(browser, lambda b, wide=wide: (lambda q: q["barLine"] and q["word"] == wide)(b.execute_script(PLACE)), 3)
             place = browser.execute_script(PLACE)
-            check(f"{width} px: the pill at the bar's end, on its line, as v5, {'its word shown' if wide else 'its lock and its switch alone'};"
+            check(f"{width} px: the pill at the bar's end, on its line, as v5, {'its word shown' if wide else 'its lock alone'};"
                   " the header 56 px, the name keeping 200 px at least (D89)",
                   placed and place["title"] >= 200 and place["nameWithBar"] and place["head"] == 56, place)
             if wide:
@@ -13284,7 +13284,9 @@ def meeting_details(now: dt.datetime) -> None:
                 tip = browser.execute_script("return document.getElementById('confidential-switch').title")
                 check(f"{width} px: folded to its icon, still named « Confidentielle », its tooltip saying the name first",
                       (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip.startswith("Confidentielle"), [browser.execute_script(PILL), tip])
-        # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
+        # As mock-up v5's pill, whole from 1400 px: its word at 600, its little switch after it, drawn only, its knob at rest while off.
+        browser.set_window_size(1400, 800)
+        wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
         SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
               " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
               " knob: w ? getComputedStyle(w, '::after').transform : null} : null")
@@ -13298,6 +13300,9 @@ def meeting_details(now: dt.datetime) -> None:
         check("a click: aria-pressed true, the meeting said confidential on disk, the pill violet (PDR-0008)", on and pill["violet"], pill)
         knob = wait_for(browser, lambda b: (b.execute_script(SW) or {}).get("knob") not in (None, "none"), 2)
         check("on: its little switch's knob slid", knob, browser.execute_script(SW))
+        # Back to 1100 px, the window's default: the rest, and its shots, on the pill folded to its lock.
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: b.execute_script(PLACE)["word"] is False, 3)
         browser.execute_script("window.__old = document.getElementById('confidential-switch'); refresh()")
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('confidential-switch'); return !!t && t !== window.__old"), 10)
         pill = browser.execute_script(PILL)
@@ -13384,7 +13389,7 @@ def meeting_details(now: dt.datetime) -> None:
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
-        check("420 px: the pill folded to its lock and its switch", place["word"] is False, place)
+        check("420 px: the pill folded to its lock", place["word"] is False, place)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
