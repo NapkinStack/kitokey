@@ -15673,7 +15673,8 @@ STORE_MEETINGS = {
             "found": {236: ("me", None, "Je vous envoie une proposition chiffrée d’ici vendredi."),
                       237: ("others", "2", "Pensez au paiement en plusieurs fois, nos clients le demandent."),
                       238: ("me", None, "C’est noté, on le chiffre à part.")},
-            "sought": "lumen",
+            # Said in two meetings of the six, the kickoff and the quote call: what the list keeps, not every row (D103).
+            "sought": "boutique",
         },
     },
     "en": {
@@ -15758,7 +15759,7 @@ STORE_MEETINGS = {
             "found": {236: ("me", None, "I’ll send you a costed proposal by Friday."),
                       237: ("others", "2", "Think about instalment payments, our customers ask for them."),
                       238: ("me", None, "Noted, we’ll price that separately.")},
-            "sought": "lumen",
+            "sought": "shop",
         },
     },
 }
@@ -15895,7 +15896,7 @@ def store_shots(now: dt.datetime) -> None:
         " let after = s.options[s.selectedIndex]?.textContent ?? '';"
         " for (let n = p.querySelector('select').nextSibling; n; n = n.nextSibling) after += n.textContent; return after; }),"
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
-        " rows: [shown('#found a.found').length, document.querySelectorAll('#groups li').length],"
+        " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
@@ -16140,10 +16141,9 @@ def store_shots(now: dt.datetime) -> None:
                 if not lines or any(not marked or any(fold(m) != fold(shown[shot]["sought"][1]) for m in marked) for marked in lines)}
     check("a search marks the word it found in each row it keeps (#1078)", len(marks) == 2 and not unmarked, unmarked)
     listed = {shot: page["rows"] for shot, page in shown.items() if shot.endswith("3-list.png")}
-    # Each result holds the word (the marks above); every meeting may: the store's summaries all name the client, and
-    # D127a searches them (#1400, the shot of a852760b: 9 results over the 6 meetings).
-    check("the list shot: a word typed in the list's search, its results shown, at least two (D103, D127a)",
-          len(listed) == 2 and all(seen_ >= 2 for seen_, _ in listed.values()), listed)
+    # The meetings its results are in, each once (D127a shows one result per meeting and group): some, not all.
+    check("the list shot: a word typed in the list's search, only its meetings shown, at least two (D103)",
+          len(listed) == 2 and all(2 <= seen_ < total for seen_, total in listed.values()), listed)
     fetched = {shot: page["fetch"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot shows the transcription's model on this computer, none to download (D103)",
           len(fetched) == 2 and not any(fetched.values()), fetched)
