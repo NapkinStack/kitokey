@@ -7315,7 +7315,10 @@ KEY_STOP = (
 # the others at -1, reached by the arrows from it — or radios of one name. What sits inside a member (a
 # line's pencil) goes with it (D62).
 KEY_CONTROLS = (
-    "const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]') && !e.disabled;"
+    # What a folded <details> holds is not rendered (HTML), its summary the stop (WAI-ARIA APG's Disclosure); WebKit's
+    # ::details-content still gives it boxes.
+    "const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]') && !e.disabled"
+    " && !e.closest('details:not([open]) > :not(summary)');"
     "const member = (e) => { const m = e.closest('[role]'); if (!m || !m.parentElement) return null;"
     " const kin = [...m.parentElement.children].filter((o) => o.getAttribute('role') === m.getAttribute('role'));"
     " return kin.length > 1 && kin.some((o) => o.tabIndex < 0) && kin.some((o) => o.tabIndex === 0) ? m : null; };"
@@ -13257,31 +13260,29 @@ def meeting_details(now: dt.datetime) -> None:
               bool(pill) and pill["tag"] == "BUTTON" and pill["type"] == "button" and pill["pressed"] == "false" and pill["name"] == "Confidentielle"
               and pill["role"] is None and pill["head"] and pill["lock"] and details and not details["pill"], pill)
         check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
-        # Where the pill stands (the v5 audit, the coordinator's word of 2026-11-30): from 1400 px, the tabs' threshold, at
-        # the bar's end on its line as v5's `.actions`, the name keeping its 200 px; under it, on its own line under the
-        # bar, the name and the bar on one line at 1100 px (D89; the probe: 186 px left to the name there).
+        # Where the pill stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
+        # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px; from 1400 px, the tabs'
+        # threshold, its word shown; under it, its lock and its switch alone, « Confidentielle » still its name (PILL's).
         PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
-                 " p = document.getElementById('confidential-switch'); const r = (e) => e.getBoundingClientRect();"
-                 " const mid = (e) => (r(e).top + r(e).bottom) / 2;"
+                 " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
+                 " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
                  " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
-                 " under: r(p).top >= r(a).bottom, nameWithBar: Math.abs(r(t).top - r(a).top) < 20, right: Math.round(innerWidth - r(p).right),"
-                 " edge: (() => { const h = document.querySelector('#meeting .meeting-head'), s = getComputedStyle(h);"
-                 " return Math.round(Math.abs(r(h).right - parseFloat(s.paddingRight) - r(p).right) * 10) / 10; })()}")
-        # 1300 px: all three would hold one line there (a row of about 972 px), so only the threshold puts it under (nora's y21).
+                 " nameWithBar: Math.abs(r(t).top - r(a).top) < 20, head: r(h).height, word: r(w).width > 1 && getComputedStyle(w).clipPath === 'none'}")
+        # 1300 px: the whole pill would hold the line there (a row of about 972 px), so only the threshold folds it (nora's y21).
         for width, wide in ((1920, True), (1400, True), (1300, False), (1100, False)):
             browser.set_window_size(width, 800)
-            placed = wait_for(browser, lambda b, wide=wide: (b.execute_script(PLACE)["barLine"] if wide else b.execute_script(PLACE)["under"]), 3)
+            placed = wait_for(browser, lambda b, wide=wide: (lambda q: q["barLine"] and q["word"] == wide)(b.execute_script(PLACE)), 3)
             place = browser.execute_script(PLACE)
+            check(f"{width} px: the pill at the bar's end, on its line, as v5, {'its word shown' if wide else 'its lock and its switch alone'};"
+                  " the header 56 px, the name keeping 200 px at least (D89)",
+                  placed and place["title"] >= 200 and place["nameWithBar"] and place["head"] == 56, place)
             if wide:
-                check(f"{width} px: the pill at the bar's end, on its line, as v5; the name keeping 200 px at least",
-                      placed and place["title"] >= 200 and place["nameWithBar"], place)
                 time.sleep(0.3)
                 shot_themed(browser, f"d121-details-{width}-light", "light")
                 shot_themed(browser, f"d121-details-{width}-dark", "dark")
             else:
-                # Its own line, at the right: not the bar's end wrapped, which falls at the left (nora's y21).
-                check(f"{width} px: the pill on its own line under the bar, at its right edge; the name and the bar on one line (D89)",
-                      placed and place["nameWithBar"] and place["edge"] <= 2, place)
+                check(f"{width} px: folded to its icon, still named « Confidentielle »", (browser.execute_script(PILL) or {}).get("name") == "Confidentielle",
+                      browser.execute_script(PILL))
         # As mock-up v5's pill: its word at 600, its little switch after it, drawn only, its knob at rest while off.
         SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
               " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
@@ -13382,7 +13383,7 @@ def meeting_details(now: dt.datetime) -> None:
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
-        check("420 px: the pill on its own line under the bar, at its right edge", place["under"] and place["edge"] <= 2, place)
+        check("420 px: the pill folded to its lock and its switch", place["word"] is False, place)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
@@ -16705,8 +16706,8 @@ def main() -> int:
                 "const r = document.querySelector('#meeting .settings-row'); if (!r) return null;"
                 " return [...r.children].map(e => [e.id || e.querySelector('select, input')?.id, Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])")
             tops = {top for _, top, _ in row or []}
-            check("the meeting's settings: context, spoken language, on one row of 32 px (D89), in « Détails » (D121 4b)",
-                  row is not None and [id_ for id_, _, _ in row] == ["context-toggle", "meeting-language"]
+            check("the meeting's settings: context, spoken language, the folder, on one row of 32 px (D89), in « Détails » (D121 4b, v5)",
+                  row is not None and [id_ for id_, _, _ in row] == ["context-toggle", "meeting-language", "open-folder"]
                   and len(tops) == 1 and {height for _, _, height in row} == {32}, row)
             # « Confidentielle »: a toggle pill of the header (D121 4b, mock-up v5), what it means read with it (D89).
             drawn = browser.execute_script(

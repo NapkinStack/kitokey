@@ -639,17 +639,18 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
 .privpill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* Its own line of the header, at the right, under the name and its bar; what it says before it (D121 4b). */
-.meeting-head .meeting-private { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2) var(--sp-3); }
+/* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it says
+   under it, at the right (D121 4b). */
 .meeting-private > p { margin: 0; }
-/* From 1400 px, the threshold of the meeting's tabs (D121 4b): the pill at the bar's end, as mock-up v5's `.actions`
-   (after its `.sp`), the name keeping its 200 px (1072 − 370 − 192 − 32 at 1400). Under it, its own line: at 1100 px
-   the name would keep 186 px, and the bar would leave its line (D89). What it says still under it, at the right. */
-@media (min-width: 1400px) {
-  .meeting-head .meeting-private { display: contents; }
-  .meeting-head .meeting-private > .privpill { order: 1; }
-  .meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
-  .meeting-head > .note { order: 2; }
+.meeting-head .meeting-private { display: contents; }
+.meeting-head .meeting-private > .privpill { order: 1; }
+.meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
+.meeting-head > .note { order: 2; }
+/* Under 1400 px, the threshold of the meeting's tabs: its lock and its switch alone, its word kept as its name (as a
+   toolbar's control folded to its icon, GNOME HIG, Fluent's overflow): whole, the name would keep 186 px at 1100, under
+   its 200 (1072 − 370 − 192 − 32 at 1400). */
+@media (max-width: 1399px) {
+  .privpill .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* « Détails de la réunion » (D121 4b): a native disclosure, its summary a quiet line, folded at each meeting opened; as
    mock-up v5's `details.adv`, no marker of the browser's, Lucide's chevron turned a quarter when open. */
