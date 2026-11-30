@@ -10912,7 +10912,7 @@ def keys_taught(now: dt.datetime) -> None:
         shown = wait_for(browser, lambda b: b.execute_script(sheet) is not None, 3)
         got = browser.execute_script(sheet) or {}
         # Ctrl+K, the palette, joins the sheet with the palette itself (D128b): a shortcut listed acts.
-        wanted = ("Ctrl+R", "Ctrl+F", "Ctrl+,", "Ctrl+Maj+C", "Ctrl+B", "Échap", "J", "K", "?")
+        wanted = ("Ctrl+R", "Ctrl+K", "Ctrl+F", "Ctrl+,", "Ctrl+Maj+C", "Ctrl+B", "Échap", "J", "K", "?")
         check("« ? »: the sheet, a modal dialog named « Raccourcis clavier », each shortcut a row with its keys",
               shown and got.get("modal") and got.get("title") == "Raccourcis clavier" and all(any(w in r for r in got["rows"]) for w in wanted) and got["kbd"] >= len(wanted), got)
         violations = axe_violations(browser)
@@ -10972,6 +10972,180 @@ def keys_taught(now: dt.datetime) -> None:
         ctrl = wait_for(browser, lambda b: b.execute_script(hash_) == "#/settings", 3)
         check("turned off: kept in the settings; J and « ? » act no more; Ctrl+, still opens Settings (WCAG 2.2 SC 2.1.4)",
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
+
+
+def palette_used(now: dt.datetime) -> None:
+    """CZ. D128b, the command palette: Ctrl+K opens it, a modal dialog holding WAI-ARIA APG's combobox, its list of
+    options grouped « Actions » and « Réunions ». A word typed keeps the actions that match — « Démarrer un
+    enregistrement », the meeting's « Partager » and « Refaire » items, a section of Settings — and the meetings whose
+    title holds it, accents and case aside; the arrows move the active option, Entrée acts, Échap closes and gives the
+    focus back. Nothing matching is said. Not taken from a field; axe clean. D127's search of the texts comes later."""
+    print("CZ. the command palette: Ctrl+K, an APG combobox, actions and meetings that match, the arrows, Entrée, Échap (D128b)")
+    meetings = WORK / "palette"
+    titled = {"2026-11-25_10-00": "Revue produit de la semaine", "2026-11-24_10-00": "Comité budget"}
+    for at, (name, title) in enumerate(titled.items()):
+        folder = meetings / name
+        session(folder, now - dt.timedelta(days=2 + at), 10, {"local.wav": 1000})
+        (folder / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+        (folder / "minutes.md").write_text(
+            f"---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: {json.dumps(title)}\n---\n\n"
+            "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    stand_in = ("window.__copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {"
+                " writeText: (text) => (window.__copied.push(text), Promise.resolve()),"
+                " write: async (items) => { for (const item of items) window.__copied.push(await (await item.getType('text/plain')).text()); }}})")
+    # The palette as a screen reader and the eye meet it: its dialog, its combobox, the options in their groups.
+    seen = ("const d = document.getElementById('palette'); if (!d || !d.open) return null;"
+            " const c = d.querySelector('[role=combobox]'), l = c && document.getElementById(c.getAttribute('aria-controls'));"
+            " const a = c && c.getAttribute('aria-activedescendant');"
+            " return {modal: d.matches(':modal'), named: d.getAttribute('aria-label'), focused: document.activeElement === c, tag: c?.tagName,"
+            " label: c?.getAttribute('aria-label'), expanded: c?.getAttribute('aria-expanded'), auto: c?.getAttribute('aria-autocomplete'),"
+            " list: l?.getAttribute('role'), groups: l ? [...l.querySelectorAll('[role=group]')].map((g) => [document.getElementById(g.getAttribute('aria-labelledby'))?.textContent,"
+            "   [...g.querySelectorAll('[role=option]')].map((o) => o.textContent.replace(/\\s+/g, ' ').trim())]) : [],"
+            " active: a && document.getElementById(a)?.textContent.trim(), selected: l ? [...l.querySelectorAll('[role=option][aria-selected=true]')].map((o) => o.id) : [],"
+            " activeId: a, said: d.querySelector('[role=status]')?.textContent ?? null}")
+
+    def chord(browser, *keys: str) -> None:
+        actions = ActionChains(browser)
+        for key in keys[:-1]:
+            actions.key_down(key)
+        actions.send_keys(keys[-1])
+        for key in reversed(keys[:-1]):
+            actions.key_up(key)
+        actions.perform()
+        time.sleep(0.3)
+
+    def typed(browser, text: str) -> dict:
+        """The field emptied, then the word typed as a person types it."""
+        browser.execute_script("const c = document.querySelector('#palette [role=combobox]'); c.value = ''; c.dispatchEvent(new Event('input', {bubbles: true}))")
+        ActionChains(browser).send_keys(text).perform()
+        time.sleep(0.3)
+        return browser.execute_script(seen) or {}
+
+    def opened(browser) -> dict:
+        chord(browser, Keys.CONTROL, "k")
+        wait_for(browser, lambda b: b.execute_script(seen) is not None, 3)
+        return browser.execute_script(seen) or {}
+
+    def options(got: dict, group: str) -> list:
+        return next((found for name, found in got.get("groups", []) if name == group), [])
+
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 2, 10)
+        rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
+        # Said where a search is looked for: the sidebar's field says Ctrl+K in its tooltip (criterion 1), never as its own key.
+        hint = browser.execute_script("const f = document.getElementById('find'); return [f.title, f.getAttribute('aria-keyshortcuts')]")
+        check("the sidebar's « Rechercher » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
+              hint == ["Rechercher une action ou une réunion (Ctrl+K)", None], hint)
+        # From a field, Ctrl+K is not taken (criterion 1): the sidebar's search keeps the keys.
+        browser.find_element(By.ID, "find").click()
+        chord(browser, Keys.CONTROL, "k")
+        check("in a field, Ctrl+K opens nothing", browser.execute_script(seen) is None, browser.execute_script(seen))
+        # Opened from a real element, the meeting's row, so that Échap has a place to give the focus back to.
+        browser.execute_script("const r = document.querySelector('#groups .session'); r.dataset.paletteFrom = 'yes'; r.focus()")
+        got = opened(browser)
+        check("Ctrl+K: the palette, a modal dialog named, its combobox focused (APG: aria-expanded, aria-autocomplete list, aria-controls a listbox)",
+              got.get("modal") and got.get("named") == "Rechercher une action ou une réunion" and got.get("focused") and got.get("tag") == "INPUT"
+              and got.get("label") == got.get("named") and got.get("expanded") == "true" and got.get("auto") == "list" and got.get("list") == "listbox", got)
+        check("nothing typed: the actions and the meetings, each in its group",
+              "Démarrer un enregistrement" in options(got, "Actions") and options(got, "Réunions") == list(titled.values()), got.get("groups"))
+        # A word: the meetings whose title holds it, accents and case aside; the first option active, and the only one selected.
+        got = typed(browser, "REVUE")
+        check("« REVUE »: the meeting « Revue produit de la semaine » alone, active and selected",
+              options(got, "Réunions") == ["Revue produit de la semaine"] and got.get("active") == "Revue produit de la semaine"
+              and got.get("selected") == [got.get("activeId")], got)
+        got = typed(browser, "reglages")
+        sections = options(got, "Actions")
+        check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
+              and not options(got, "Réunions"), got.get("groups"))
+        # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
+        named = browser.execute_script(
+            "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
+        check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général")),
+              named)
+        # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
+        got = typed(browser, "e")
+        first = got.get("activeId")
+        chord(browser, Keys.ARROW_DOWN)
+        down = browser.execute_script(seen) or {}
+        chord(browser, Keys.ARROW_UP)
+        up = browser.execute_script(seen) or {}
+        check("↓ the next option active, ↑ back to the first; the focus kept in the field, one option selected",
+              first and down.get("activeId") not in (None, first) and down.get("selected") == [down.get("activeId")] and down.get("focused")
+              and up.get("activeId") == first, [first, down.get("activeId"), up.get("activeId"), down.get("focused")])
+        got = typed(browser, "comité")
+        chord(browser, Keys.ENTER)
+        went = wait_for(browser, lambda b: b.execute_script("return location.hash") == rows[1], 5)
+        check("Entrée on « Comité budget »: the palette closed, that meeting opened",
+              went and browser.execute_script(seen) is None, [browser.execute_script("return location.hash"), browser.execute_script(seen)])
+        # On a meeting: its own actions, as its menus hold them; Entrée does what the item does.
+        wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes"), 10)
+        browser.execute_script(stand_in)
+        browser.execute_script("document.activeElement?.blur()")
+        opened(browser)
+        got = typed(browser, "partager")
+        check("on a meeting, « partager »: « Partager » and its items listed (« Envoyer… »)",
+              any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
+        got = typed(browser, "refaire")
+        check("« refaire »: « Refaire »'s items listed", len(options(got, "Actions")) >= 1, got.get("groups"))
+        got = typed(browser, "copier le compte")
+        chord(browser, Keys.ENTER)
+        copied = wait_for(browser, lambda b: b.execute_script("return window.__copied.length") == 1, 3)
+        check("Entrée on « Copier le compte rendu »: the summary copied, as its item copies it",
+              copied and "Le budget est validé." in browser.execute_script("return window.__copied[0]"), browser.execute_script("return window.__copied"))
+        # Nothing matches: said, the list closed (aria-expanded false), never an empty box with nothing said.
+        browser.execute_script("document.activeElement?.blur()")
+        opened(browser)
+        got = typed(browser, "zzzz")
+        check("« zzzz »: « Rien ne correspond à « zzzz » » said, no option, aria-expanded false",
+              got.get("said") == "Rien ne correspond à «\u00a0zzzz\u00a0»" and not any(found for _, found in got.get("groups", [])) and got.get("expanded") == "false", got)
+        # Entrée with nothing to act on does nothing; Échap closes.
+        chord(browser, Keys.ENTER)
+        check("Entrée with no option: the palette stays, nothing done", browser.execute_script(seen) is not None and browser.execute_script("return location.hash") == rows[1])
+        got = typed(browser, "revue")
+        violations = axe_violations(browser)
+        check("the palette, an option active: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"cz-palette-fr-{theme}", theme)
+        chord(browser, Keys.ESCAPE)
+        check("Échap closes the palette", wait_for(browser, lambda b: b.execute_script(seen) is None, 3), browser.execute_script(seen))
+        # Échap gives the focus back where Ctrl+K was pressed (APG modal dialog).
+        browser.execute_script("location.hash = '#/'")
+        browser.set_window_size(800, 800)
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').hidden"), 5)
+        browser.execute_script("const r = document.querySelector('#groups .session'); r.dataset.paletteFrom = 'yes'; r.focus()")
+        opened(browser)
+        chord(browser, Keys.ESCAPE)
+        wait_for(browser, lambda b: b.execute_script(seen) is None, 3)
+        back = browser.execute_script("return document.activeElement?.dataset.paletteFrom ?? null")
+        check("opened from a meeting's row: Échap gives the focus back to that row", back == "yes", back)
+        # A tab of Settings: its address (#1354), the focus on that tab, selected (APG's Tabs).
+        opened(browser)
+        typed(browser, "réglages général")
+        chord(browser, Keys.ENTER)
+        # Read frame by frame in the page: the moment the tab has the focus, the focus is put elsewhere by hand, well inside
+        # the second the palette watches Settings' redraw for, and must be left there (never taken from elsewhere).
+        reached = browser.execute_async_script(
+            "const done = arguments[arguments.length - 1], began = performance.now();"
+            " const look = () => { const t = document.activeElement;"
+            "  if (location.hash === '#/settings/general' && t?.getAttribute('role') === 'tab' && t.getAttribute('aria-selected') === 'true'"
+            "      && t.textContent === 'Général') {"
+            "   const other = document.querySelector('#settings [role=tab][data-key=sharing]'); other.dataset.focusMoved = 'yes'; other.focus();"
+            "   return done({hash: location.hash, tab: t.textContent}); }"
+            "  if (performance.now() - began > 5000) return done({hash: location.hash, focus: t?.outerHTML.slice(0, 80) ?? null});"
+            "  requestAnimationFrame(look); }; requestAnimationFrame(look);")
+        check("Entrée on « Réglages, Général »: #/settings/general, the focus on its tab « Général », selected",
+              reached == {"hash": "#/settings/general", "tab": "Général"}, reached)
+        time.sleep(1.5)
+        left = browser.execute_script("const t = document.activeElement; return [t?.dataset.focusMoved ?? null, t?.textContent ?? null]")
+        check("the focus put on another tab within the second after: left there, not taken back to « Général »",
+              left[0] == "yes", left)
+        browser.set_window_size(1100, 800)
 
 
 def dates_mentioned(now: dt.datetime) -> None:
@@ -17624,6 +17798,7 @@ def main() -> int:
     actions_rows(now)
     dates_mentioned(now)
     keys_taught(now)
+    palette_used(now)
     confidential_locked(now)
     bar_stop_neutral(now)
     announced(now)

@@ -953,10 +953,10 @@ pub struct Window {
     /// The sheet of the window's shortcuts (D128), its title. Shows: a dialog opened by « ? ». When:
     /// asked. At most: about 30 characters. Placeholders: none.
     pub keys_title: &'static str,
-    /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Échap,
-    /// J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
+    /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Ctrl+K,
+    /// Échap, J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
     /// line. Placeholders: none.
-    pub keys_does: [&'static str; 9],
+    pub keys_does: [&'static str; 10],
     /// The keys named in the user's language: Shift, then Escape (D128). Shows: the sheet and the
     /// tooltips, in a shortcut. When: always. At most: 6 characters. Placeholders: none.
     pub keys_named: [&'static str; 2],
@@ -966,6 +966,10 @@ pub struct Window {
     /// The sheet's two column headers: the keys, then what they do (D128, WCAG 2.2 SC 1.3.1). Shows: the
     /// sheet, atop its table. When: asked. At most: about 10 characters each. Placeholders: none.
     pub keys_heads: [&'static str; 2],
+    /// The command palette (D128b): its name, said by its dialog and its field; its two groups, the
+    /// actions then the meetings; what is said when nothing matches. Shows: the palette, opened by
+    /// Ctrl+K. When: asked. At most: about 40 characters. Placeholders: the last, {} the word typed.
+    pub palette: [&'static str; 4],
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -2384,6 +2388,7 @@ pub fn window(language: Language) -> Window {
                 "Open Settings",
                 "Copy the summary",
                 "Fold or unfold the sidebar",
+                "Search for an action or a meeting",
                 "Go back",
                 "Next meeting",
                 "Previous meeting",
@@ -2392,6 +2397,7 @@ pub fn window(language: Language) -> Window {
             keys_named: ["Shift", "Esc"],
             keys_close: "Close",
             keys_heads: ["Key", "Action"],
+            palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -2992,6 +2998,7 @@ pub fn window(language: Language) -> Window {
                 "Ouvrir les Réglages",
                 "Copier le compte rendu",
                 "Replier ou déplier la barre latérale",
+                "Rechercher une action ou une réunion",
                 "Revenir en arrière",
                 "Réunion suivante",
                 "Réunion précédente",
@@ -3000,6 +3007,12 @@ pub fn window(language: Language) -> Window {
             keys_named: ["Maj", "Échap"],
             keys_close: "Fermer",
             keys_heads: ["Touche", "Action"],
+            palette: [
+                "Rechercher une action ou une réunion",
+                "Actions",
+                "Réunions",
+                "Rien ne correspond à «\u{a0}{}\u{a0}»",
+            ],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",

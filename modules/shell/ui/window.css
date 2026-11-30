@@ -795,6 +795,20 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .keys-table th { padding: 0 0 var(--sp-2); text-align: left; font-size: var(--fs-caption); font-weight: 600; color: var(--color-text-soft); border-bottom: 1px solid var(--color-divider); }
 .keys-table td:first-child { width: 40%; }
 .keys-table kbd { padding: 2px var(--sp-2); border: 1px solid var(--color-edge); border-radius: var(--r-xs); background: var(--color-sunken); font: inherit; font-variant-numeric: tabular-nums; }
+/* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
+   the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
+.palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+.palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
+.palette-field:focus { outline: none; }
+.palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }
+.palette-title { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: var(--fs-caption); font-weight: 600; color: var(--color-text-soft); }
+.palette-option { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }
+.palette-option:hover { background: var(--color-tint); }
+.palette-option .glyph { width: var(--sp-4); height: var(--sp-4); vertical-align: middle; color: var(--color-text-soft); }
+.palette-option[aria-selected="true"] { background: var(--color-tint); outline: var(--ring-width) solid var(--color-accent); outline-offset: calc(var(--ring-width) * -1); }
+.palette-none { padding: var(--sp-4); }
+.palette-none:empty { display: none; }
+
 /* « Versions » (D121 4a): each version a row — its title and its line, its buttons at its end —, as GNOME's boxed list. */
 .versions-dialog h3 { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-small); color: var(--color-text-soft); }
 .versions-dialog .version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-divider); }
