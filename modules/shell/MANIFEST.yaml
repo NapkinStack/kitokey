@@ -185,11 +185,11 @@ dependencies:
       renderer whose events let raw HTML and links be turned to text.
   - name: icu_normalizer
     purpose: >
-      The search's words folded as the window folds them (D127): Unicode's NFD, with icu_properties' general
+      Words folded as the window folds them, for the search (D127): Unicode's NFD, with icu_properties' general
       category Mark to take the marks away; both already in the lock through url and idna, their compiled data alone
     exit_strategy: One function, folding::folded in src/folding.rs; any NFD that removes marks replaces it.
   - name: icu_properties
-    purpose: The general category Mark, for icu_normalizer's folding of the search's words (D127)
+    purpose: The general category Mark, for icu_normalizer's folding of words (D127)
     exit_strategy: One call in folding::folded, src/folding.rs; any table of Unicode's general categories replaces it.
   - name: sys-locale
     purpose: Reads the language the user's system is set to, on the three systems
