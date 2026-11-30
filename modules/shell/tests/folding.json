@@ -1,0 +1,50 @@
+{
+  "about": "Words as the search folds them (D127): Unicode's NFD, the marks (general category M) taken away, then lower case. Read by tests/search.rs against search::folded and by the window's e2e (found_by_what_was_said) against folded in ui/window.js: both must give each case's folded.",
+  "cases": [
+    {
+      "why": "accents",
+      "text": "Élève réunion où çà",
+      "folded": "eleve reunion ou ca"
+    },
+    {
+      "why": "capitals with accents",
+      "text": "ÉTÉ À NOËL Ÿ",
+      "folded": "ete a noel y"
+    },
+    {
+      "why": "ligatures: NFD keeps them",
+      "text": "Œuvre cæcum",
+      "folded": "œuvre cæcum"
+    },
+    {
+      "why": "sharp s, and its capital",
+      "text": "Straße STRAẞE",
+      "folded": "straße straße"
+    },
+    {
+      "why": "no-break and narrow no-break spaces are kept",
+      "text": "«\u00a0Budget\u202f»",
+      "folded": "«\u00a0budget\u202f»"
+    },
+    {
+      "why": "a decomposed accent typed as two code points",
+      "text": "Re\u0301vise\u0301",
+      "folded": "revise"
+    },
+    {
+      "why": "Greek: the final sigma in lower case, its tonos away",
+      "text": "ΟΔΌΣ",
+      "folded": "οδο\u03c2"
+    },
+    {
+      "why": "the dotted capital I",
+      "text": "İstanbul",
+      "folded": "istanbul"
+    },
+    {
+      "why": "letters with a stroke have no decomposition",
+      "text": "Łódź Øre",
+      "folded": "łodz øre"
+    }
+  ]
+}
