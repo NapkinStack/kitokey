@@ -11437,6 +11437,8 @@ def palette_used(now: dt.datetime) -> None:
               [got.get("groups"), marks])
         violations = axe_violations(browser)
         check("the palette, a meeting found by what was said: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"cz-palette-said-fr-{theme}", theme)
         chord(browser, Keys.ENTER)
         at_line = ("const l = document.querySelector('#meeting .lines li[data-start=\"4.5\"]');"
                    " return [location.hash, !!l && (l === document.activeElement || l.contains(document.activeElement)"
