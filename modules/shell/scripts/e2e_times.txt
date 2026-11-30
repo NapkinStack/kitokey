@@ -55,7 +55,9 @@ axe_first_surfaces 14.9
 bar_after_stop 40.4
 ends_on_sigterm 7.0
 focus_kept 40.2
-focus_swept 691.3
+# focus_swept measured again at 711445bd (e2e-history 20261130T214828): ~1060 s since 2026-11-30, not 691 s; counted at 691 s,
+# its shard took 14 scenarios more, 1188 s of the window's 1200 s, and the attest was cut in versions_kept (#1340).
+focus_swept 1062.5
 key_kept_to_its_host 5.5
 keys_first_surfaces 74.0
 meeting_trashed 17.0
