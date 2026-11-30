@@ -1,16 +1,15 @@
 //! A word found in the meetings (D127 a): in their titles, their summaries and their transcripts, each group apart,
 //! the meetings in the list's order (newest first), one result per meeting and group — its first passage, the
 //! transcript's with its time. Every word typed is sought in one passage, accents and case aside, as the window's
-//! own search reads (`folded`, ui/window.js). The files are read as they are, no index: D127 b measures the scan.
+//! own search reads (`folding::folded`). The files are read as they are, no index: D127 b measures the scan.
 
 use std::{fs, path::PathBuf};
 
-use icu_normalizer::DecomposingNormalizerBorrowed;
-use icu_properties::{CodePointMapData, props::GeneralCategory, props::GeneralCategoryGroup};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use serde::Serialize;
 
 use crate::{
+    folding::folded,
     meeting::{self, Read},
     sessions::Listed,
 };
@@ -31,18 +30,6 @@ pub struct Found {
     pub titles: Vec<Hit>,
     pub minutes: Vec<Hit>,
     pub transcripts: Vec<Hit>,
-}
-
-/// Text as it is sought: decomposed, its marks taken away, in lower case — the whole text lowered, as JavaScript's
-/// `toLowerCase` does, so a final sigma is the window's (`tests/folding.json`).
-pub fn folded(text: &str) -> String {
-    let categories = CodePointMapData::<GeneralCategory>::new();
-    let unmarked: String = DecomposingNormalizerBorrowed::new_nfd()
-        .normalize(text)
-        .chars()
-        .filter(|c| !GeneralCategoryGroup::Mark.contains(categories.get(*c)))
-        .collect();
-    unmarked.to_lowercase()
 }
 
 /// The searches asked, counted (D127): each new one takes the next turn, and a search is current until a newer one is

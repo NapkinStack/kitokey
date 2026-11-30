@@ -11048,14 +11048,27 @@ def keys_taught(now: dt.datetime) -> None:
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
 
 
+def words_folded(now: dt.datetime) -> None:
+    """DH. D127: the window folds words — accents and case aside — as tests/folding.json says, the table the shell's
+    tests/folding.rs reads too: the sidebar's search and the shell's agree."""
+    print("DH. words folded in the window as tests/folding.json says, as the shell folds them (D127)")
+    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
+    meetings = WORK / "folded"
+    meetings.mkdir(parents=True, exist_ok=True)
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        wait_for(browser, lambda b: b.find_element(By.ID, "find").is_displayed(), 10)
+        folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
+        check("the window folds words as tests/folding.json says, as the shell does",
+              len(folding) == len(table) > 0 and all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
+
+
 def found_by_what_was_said(now: dt.datetime) -> None:
     """DG. D127 a: a word typed in the sidebar's search finds the meetings by what was said and written, not their
     titles alone — the results grouped « Titres », « Comptes rendus », « Transcriptions », in that order, each a
     heading its results sit under, each result its passage, the word marked, the transcript's with its time; ↓ from
     the field reaches them; Entrée on the transcript's opens the meeting on its « Transcription » tab (under 1400 px),
     the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu »; typed fast,
-    only the last words' results are shown; the words folded as tests/folding.json says, as the shell folds them; axe
-    clean in both themes."""
+    only the last words' results are shown; axe clean in both themes."""
     print("DG. the search by what was said: titles, summaries, transcripts grouped, the passage marked, Entrée opening the meeting at its line (D127a)")
     meetings = WORK / "found"
     titled, summarised, heard, other = (meetings / f"2026-11-2{n}_10-00" for n in (6, 5, 4, 3))
@@ -11097,7 +11110,6 @@ def found_by_what_was_said(now: dt.datetime) -> None:
     selected = "return document.getElementById(arguments[0])?.getAttribute('aria-selected') ?? null"
     back = lambda b: (b.execute_script("location.hash = '#/'"),
                       wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
-    table = json.loads((Path(__file__).resolve().parent.parent / "tests" / "folding.json").read_text())["cases"]
 
     for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
                                    ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
@@ -11105,9 +11117,6 @@ def found_by_what_was_said(now: dt.datetime) -> None:
         with Window(meetings, language, "reminder = false\n") as browser:
             browser.set_window_size(1100, 800)
             wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
-            folding = browser.execute_script("return arguments[0].map(c => [c.why, folded(c.text), c.folded])", table)
-            check(f"{short}, the window folds words as tests/folding.json says, as the shell does",
-                  all(got == wanted for _, got, wanted in folding), [c for c in folding if c[1] != c[2]])
 
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
@@ -18189,6 +18198,7 @@ def main() -> int:
     dates_mentioned(now)
     keys_taught(now)
     palette_used(now)
+    words_folded(now)
     found_by_what_was_said(now)
     confidential_locked(now)
     bar_stop_neutral(now)

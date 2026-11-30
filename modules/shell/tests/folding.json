@@ -1,5 +1,5 @@
 {
-  "about": "Words as the search folds them (D127): Unicode's NFD, the marks (general category M) taken away, then lower case. Read by tests/search.rs against search::folded and by the window's e2e (found_by_what_was_said) against folded in ui/window.js: both must give each case's folded.",
+  "about": "Words as the search folds them (D127): Unicode's NFD, the marks (general category M) taken away, then lower case. Read by tests/folding.rs against folding::folded and by the window's e2e (DH, words_folded) against folded in ui/window.js: both must give each case's folded.",
   "cases": [
     {
       "why": "accents",
