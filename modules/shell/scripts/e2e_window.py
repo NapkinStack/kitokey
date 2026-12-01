@@ -13838,10 +13838,10 @@ def meeting_details(now: dt.datetime) -> None:
 
 
 def player_when_it_plays(now: dt.datetime) -> None:
-    """DL. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
+    """DM. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
     says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
     criterion 5)."""
-    print("DL. the player only when its audio plays, a muted line otherwise; at 420 px the player and the tabs in the first screen (D121 4b-2)")
+    print("DM. the player only when its audio plays, a muted line otherwise; at 420 px the player and the tabs in the first screen (D121 4b-2)")
     meetings = WORK / "playing"
     lines = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
         {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
