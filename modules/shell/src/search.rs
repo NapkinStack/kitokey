@@ -2,7 +2,7 @@
 //! the meetings in the list's order (newest first), one result per meeting and group — its first passage, the
 //! transcript's with its time. Every word typed is sought in one passage, accents and case aside, as the window's
 //! own search reads (`folding::folded`). What a search read is kept, folded, between searches (`Corpus`) and read
-//! again only once its file changed: a scan of every file took 244 ms on 500 meetings of an hour in release, over D105's
+//! again only once its file changed: a scan of every file took 414 ms on 500 meetings of an hour in release, over D105's
 //! 100 ms; kept, see D127's section for the measure.
 
 use std::{
