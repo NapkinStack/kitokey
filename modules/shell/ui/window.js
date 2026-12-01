@@ -6874,6 +6874,8 @@ function notShown(said) {
 }
 // What the meeting's page was drawn from, to know whether it changed since.
 let drawnMeeting = null;
+// And the agreement's: drawn again only when that changed, never under the person choosing (#1420, D101).
+let drawnAgreement = null;
 
 // Every window's look (D98): the system's, or the one chosen whatever the system says.
 function takeAppearance(appearance) {
@@ -7024,6 +7026,8 @@ async function draw(mine, again) {
   // dropped as soon as another page is asked, before anything is awaited — a drawing the next one
   // overtakes stops at its first answer, and would leave it to be said again.
   if (!/^#\/settings(\/[a-z]+)?$/.test(location.hash)) notSaved = null;
+  // The agreement left, by the same rule: come back to, it is a new arrival, drawn anew (#1420).
+  if (!/^#\/agree\//.test(location.hash)) drawnAgreement = null;
   // A refused language is said until its meeting's own page is left (#841): dropped by the same rule, before anything
   // is awaited, or a drawing overtaken there would leave it said on the page come back to (#1306).
   const pageAsked = location.hash.match(/^#\/meeting\/(.+)$/);
@@ -7159,9 +7163,19 @@ async function draw(mine, again) {
   // Shown or emptied: never a question left hidden under another page.
   if (agreement) {
     const asked = decodeURIComponent(agreeing[1]);
-    showAgreement(asked, agreement, words, listing.sessions.find((session) => nameOf(session) === asked));
+    const session = listing.sessions.find((session) => nameOf(session) === asked);
+    // The same question read again, unchanged: the page left as the person has it — its local choice opened, the
+    // model picked, « remember » ticked, the focus where it is —, never drawn anew with the focus on « Envoyer ».
+    const fresh = JSON.stringify([asked, agreement, session?.title ?? null, document.documentElement.lang]);
+    if (fresh !== drawnAgreement || document.getElementById("agree").childElementCount === 0) {
+      showAgreement(asked, agreement, words, session);
+      drawnAgreement = fresh;
+    }
   }
-  else document.getElementById("agree").replaceChildren();
+  else {
+    document.getElementById("agree").replaceChildren();
+    drawnAgreement = null;
+  }
   document.getElementById("meeting").hidden = opened === null;
   // Not shown, not kept: a page hidden under another is never found in its place.
   if (opened === null) {
