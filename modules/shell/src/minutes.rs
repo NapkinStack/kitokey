@@ -183,11 +183,13 @@ pub fn highlight(folder: &Path) -> Option<String> {
     {
         said.truncate(open);
     }
-    // Its first sentence: up to the first stop followed by a space, a question or an exclamation keeping its mark.
-    if let Some(stop) = said
-        .char_indices()
-        .find_map(|(at, c)| (matches!(c, '.' | '?' | '!') && said[at + c.len_utf8()..].starts_with(' ')).then_some(at + c.len_utf8()))
-    {
+    // Its first sentence: up to the first stop followed by a space, a question or an exclamation keeping its mark. A
+    // period ending a word of one or two letters is an abbreviation's — « M. », « Mr. », « p. ex. » —, no sentence's end.
+    let abbreviated = |before: &str| before.rsplit(' ').next().is_some_and(|word| word.chars().count() <= 2);
+    if let Some(stop) = said.char_indices().find_map(|(at, c)| {
+        (matches!(c, '.' | '?' | '!') && said[at + c.len_utf8()..].starts_with(' ') && !(c == '.' && abbreviated(&said[..at])))
+            .then_some(at + c.len_utf8())
+    }) {
         said.truncate(stop);
     }
     let said = said.strip_suffix('.').unwrap_or(&said).trim_end();

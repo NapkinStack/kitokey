@@ -850,10 +850,11 @@ function guessedOn(session, words, said) {
   const on = element("span", "on", heading(session, words));
   if (!session.guessed) return on;
   const mark = element("span", "guessed");
-  mark.title = words.title_guessed;
   mark.append(icon("sparkles"));
+  // On the page its words say it; in the row, its name and its tooltip — never the words twice to a screen reader.
   if (said) mark.append(words.title_guessed);
   else {
+    mark.title = words.title_guessed;
     mark.setAttribute("role", "img");
     mark.setAttribute("aria-label", words.title_guessed);
   }
