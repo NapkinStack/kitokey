@@ -46,6 +46,17 @@ fn no_title_given_the_first_highlight_its_first_sentence_without_its_period_said
     let (_held, all) = folder("sentence");
     minutes(&all, None, "Le devis part vendredi chez le client. La suite plus tard.");
     assert_eq!(listed(&all), (Some("Le devis part vendredi chez le client".into()), true));
+    // An abbreviation's period ends no sentence: « M. », « Mr. », « p. ex. » (#1418, nora).
+    minutes(&all, None, "M. Dupont présente le budget. Puis le reste.");
+    assert_eq!(listed(&all), (Some("M. Dupont présente le budget".into()), true), "« M. »");
+    minutes(&all, None, "Mr. Smith signs. Then the rest.");
+    assert_eq!(listed(&all), (Some("Mr. Smith signs".into()), true), "« Mr. »");
+    minutes(&all, None, "Un point, p. ex. le devis, est revu. Ensuite.");
+    assert_eq!(
+        listed(&all),
+        (Some("Un point, p. ex. le devis, est revu".into()), true),
+        "« p. ex. »"
+    );
     minutes(&all, None, "Qui paie le devis ? Personne encore.");
     assert_eq!(
         listed(&all),
