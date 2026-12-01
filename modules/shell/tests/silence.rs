@@ -45,6 +45,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127",
     ),
     (
+        "search_warmed",
+        1,
+        "returns no `Result`: it cannot fail (D127 b); unanswered, the first search reads the files itself, only slower",
+    ),
+    (
         "dates_file_chosen",
         1,
         "returns an `Option`, `None` when the user closes the dialog: nothing chosen, nothing to say (D115)",

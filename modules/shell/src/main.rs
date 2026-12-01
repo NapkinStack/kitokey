@@ -72,6 +72,8 @@ struct Shell {
     keyring: Mutex<Option<String>>,
     /// The search asked last (D127): a search sees it moved, and stops, once a newer one is asked.
     searches: search::Searches,
+    /// What the searches read, kept folded between them, each file read again once it changed (D127 b).
+    corpus: search::Corpus,
     /// The system's language, read at start: the interface's unless the user chose one (D64), and
     /// the one SpeechAnalyzer hears in when a meeting names none — never the interface's.
     system: Language,
@@ -389,6 +391,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             listed,
             searched,
+            search_warmed,
             destination_added,
             destination_forgotten,
             microphones_listed,
@@ -567,6 +570,7 @@ fn main() {
                 saving: Mutex::new(()),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
+                corpus: search::Corpus::default(),
                 system,
                 recording: Mutex::new(None),
                 recorded: Mutex::new(None),
@@ -1084,7 +1088,7 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
         let current = || shell.searches.current(asked);
         let recorded = shell.recorded.lock().unwrap().clone();
         let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
-        search::found(&listed, &typed, &current).map(|found| Searched {
+        shell.corpus.found(&listed, &typed, &current).map(|found| Searched {
             titles: found.titles,
             minutes: found.minutes,
             transcripts: found.transcripts,
@@ -1093,6 +1097,18 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
     .await
     .ok()
     .flatten()
+}
+
+/// Every meeting's summary and transcript read and kept for the search, off the window's thread, before a word is
+/// typed (D127 b): asked when the search's field takes the focus or the palette opens; kept files only looked at.
+#[tauri::command]
+async fn search_warmed(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let recorded = shell.recorded.lock().unwrap().clone();
+        shell.corpus.warm(&sessions::list(&shell.settings().sessions, recorded.as_deref()));
+    })
+    .await;
 }
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it

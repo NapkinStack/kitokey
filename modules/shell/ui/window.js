@@ -7141,6 +7141,9 @@ async function draw(mine, again) {
 
 document.getElementById("small-link").addEventListener("click", () => window.__TAURI__.core.invoke("small_window"));
 document.getElementById("find").addEventListener("input", sought);
+// The meetings' texts read and kept before a word is typed (D127 b): the first word finds them read. Nothing waits on it.
+const warmSearch = () => window.__TAURI__.core.invoke("search_warmed").catch(() => {});
+document.getElementById("find").addEventListener("focus", warmSearch);
 // The sidebar folded, or brought back (D61): kept in the settings; the focus follows a button gone.
 async function fold(folded) {
   document.body.classList.toggle("folded", folded);
@@ -7258,6 +7261,7 @@ function reachTab(key) {
 }
 function palette() {
   if (document.getElementById("palette")) return;
+  warmSearch();
   const back = document.activeElement;
   const dialog = element("dialog", "dialog palette");
   dialog.id = "palette";
