@@ -57,6 +57,16 @@ fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
         })
         .collect();
     assert_eq!(planned.len(), 3, "{shards}");
+    // A name main() no longer calls leaves the one it calls at the median (lina, #1417): every name
+    // timed is one the shards hold, and the sweep whole is gone for its two halves.
+    let called: Vec<&str> = shards.lines().flat_map(|shard| shard.split(',')).collect();
+    let mut stale: Vec<&str> = measured.keys().copied().filter(|name| !called.contains(name)).collect();
+    stale.sort_unstable();
+    assert!(stale.is_empty(), "e2e_times.txt times scenarios main() does not call: {stale:?}");
+    assert!(
+        !measured.contains_key("focus_swept"),
+        "focus_swept is played as focus_swept_fr and focus_swept_en"
+    );
     for (seconds, shard) in &planned {
         assert!(
             *seconds <= PLANNED_AT_MOST,
