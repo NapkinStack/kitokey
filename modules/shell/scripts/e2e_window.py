@@ -6522,10 +6522,16 @@ def waveform_drawn(now: dt.datetime) -> None:
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{folder.name}")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
 
-        page(unread)
+        # No track that reads: no player's card (D121 criterion 5, replacing #1201's turns drawn from the transcript), one
+        # line says it cannot be played.
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{unread.name}")
+        unread_read = ("const n = document.getElementById('no-player'); return document.getElementById('meeting').dataset.name === arguments[0] && n"
+                       " ? [!!document.querySelector('#meeting .drawn'), document.querySelectorAll('#meeting .wave').length, n.innerText] : null")
+        turns = wait_for(browser, lambda b: b.execute_script(unread_read, unread.name), 10) and browser.execute_script(unread_read, unread.name)
         time.sleep(3)
-        turns = browser.execute_script("return [document.querySelectorAll('#meeting .drawing .relief rect').length, document.querySelectorAll('#meeting .drawing .wave').length]")
-        check("no track that reads: who spoke stays drawn from the transcript, no waveform (#1201)", turns[0] == 2 and turns[1] == 0, turns)
+        check("no track that reads: no player's card, no waveform, and said not playable (D121 criterion 5)",
+              turns and not turns[0] and turns[1] == 0 and "ne peut pas être lu" in turns[2], turns)
         check("and nothing kept for it", not (unread / "derived").exists(), sorted(p.name for p in unread.iterdir()))
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
@@ -13247,6 +13253,16 @@ def two_panes(now: dt.datetime) -> None:
         {"type": "complete", "duration": 1800.0, "made": "2026-10-23T10:42:00+02:00", "made_in": 1912.4, "cost": 0.012, "currency": "USD"},
     ]
     (newest / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
+    # Its sound plays: the player's card is the width its columns are measured against (D121 criterion 5 draws none otherwise).
+    with wave.open(str(newest / "local.wav"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(48000)
+        made.writeframes(bytes(2 * 48000))
+    (newest / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((newest / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (newest / "session.json").write_text(json.dumps(record))
     # The meeting before it: a transcript made before `made` was written — its model alone (D93).
     (meetings / names[-2] / "transcript.jsonl").write_text(
         "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [*lines[:-1], {"type": "complete", "duration": 1800.0}]))
