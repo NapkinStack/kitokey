@@ -11225,6 +11225,12 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
             got = browser.execute_script(results)
+            # D127 c2: the list hidden whole, in one write, its rows untouched — none hidden one by one, none marked —:
+            # on 500 meetings, hiding rows one at a time took WebKitGTK 1.9 s at the first word typed.
+            rows = ("const g = document.getElementById('groups');"
+                    " return [g.hidden, g.querySelectorAll('li[hidden], .group[hidden]').length, g.querySelectorAll('mark').length]")
+            check(f"{short}, a search hides the list whole, no row hidden or marked one by one", browser.execute_script(rows) == [True, 0, 0],
+                  browser.execute_script(rows))
             check(f"{short}, « budget » finds the meetings grouped by where it was found, in order, each group headed and named by its heading",
                   drawn and [g[0] for g in got] == heads and all(g[1] for g in got), got)
             check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
@@ -11396,6 +11402,23 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                    browser.execute_script("return [...document.querySelectorAll('#found a.found')].indexOf(document.activeElement)")]
             check(f"{short}, the button pressed: the 10 others drawn, the focus on the first of them, the button gone",
                   sixty and got[1] is None and got[2] == 50, got)
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+
+            # The shell failing: the rows filtered by what their row says, the search as it was before D127; emptied,
+            # every row back, unmarked.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t;"
+                " const failing = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'searched' ? Promise.reject('failed') : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: failing }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            shown_rows = "return [...document.querySelectorAll('#groups .session')].filter(r => r.getClientRects().length > 0).map(r => decodeURIComponent(r.getAttribute('href').split('/').pop()))"
+            typed(browser, "budget")
+            by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
+            check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            typed(browser, "")
+            back_all = wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4 and b.execute_script(rows) == [False, 0, 0], 10)
+            check(f"{short}, emptied after it: every row back, unmarked", back_all, [browser.execute_script(shown_rows), browser.execute_script(rows)])
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
             typed(browser, "zzzyx")
