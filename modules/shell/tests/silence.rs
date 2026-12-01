@@ -46,8 +46,8 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "search_warmed",
-        1,
-        "returns no `Result`: it cannot fail (D127 b); unanswered, the first search reads the files itself, only slower",
+        2,
+        "returns no `Result`: it cannot fail (D127 b; asked at the first list drawn and on the search's focus, D127 c2); unanswered, the first search reads the files itself, only slower",
     ),
     (
         "dates_file_chosen",

@@ -1073,13 +1073,21 @@ type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<
 /// What the search found (D127): where the words typed are, by group — each hit a meeting's own words, never the shell's.
 #[derive(serde::Serialize)]
 struct Searched {
+    /// The words this answer is for: the window ignores an answer for words replaced since (D127 c2).
+    typed: String,
     titles: Vec<search::Hit>,
     minutes: Vec<search::Hit>,
     transcripts: Vec<search::Hit>,
+    /// Every meeting read: until then the window shows what came and asks again.
+    complete: bool,
 }
 
-/// The meetings that hold the words typed (D127), read off the window's thread; `None` when a newer search replaced
-/// this one before it ended: the last words typed win.
+/// How long a search reads before it answers with what it found (D127 c2): the first results drawn within D105's
+/// 100 ms, the window asking again for the rest.
+const SEARCH_ANSWERS_WITHIN: Duration = Duration::from_millis(50);
+
+/// The meetings that hold the words typed (D127), read off the window's thread for `SEARCH_ANSWERS_WITHIN` at most,
+/// newest first; `None` when a newer search replaced this one before it ended: the last words typed win.
 #[tauri::command]
 async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
     let asked = app.state::<Shell>().searches.begin();
@@ -1088,10 +1096,13 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
         let current = || shell.searches.current(asked);
         let recorded = shell.recorded.lock().unwrap().clone();
         let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
-        shell.corpus.found(&listed, &typed, &current).map(|found| Searched {
+        let until = Instant::now() + SEARCH_ANSWERS_WITHIN;
+        shell.corpus.found_until(&listed, &typed, &current, until).map(|found| Searched {
+            typed,
             titles: found.titles,
             minutes: found.minutes,
             transcripts: found.transcripts,
+            complete: found.complete,
         })
     })
     .await
@@ -1100,7 +1111,8 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
 }
 
 /// Every meeting's summary and transcript read and kept for the search, off the window's thread, before a word is
-/// typed (D127 b): asked when the search's field takes the focus or the palette opens; kept files only looked at.
+/// typed (D127 b): asked once the window's list is drawn, and when the search's field takes the focus or the palette
+/// opens; kept files only looked at.
 #[tauri::command]
 async fn search_warmed(app: AppHandle) {
     let _ = tauri::async_runtime::spawn_blocking(move || {

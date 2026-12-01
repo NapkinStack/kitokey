@@ -10,7 +10,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
-    time::SystemTime,
+    time::{Duration, Instant, SystemTime},
 };
 
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
@@ -38,6 +38,8 @@ pub struct Found {
     pub titles: Vec<Hit>,
     pub minutes: Vec<Hit>,
     pub transcripts: Vec<Hit>,
+    /// Every meeting listed read: false when the search's deadline came first (D127 c2).
+    pub complete: bool,
 }
 
 /// The searches asked, counted (D127): each new one takes the next turn, and a search is current until a newer one is
@@ -82,22 +84,30 @@ impl Corpus {
     /// What `typed` finds in `listed`; `None` once `current` says a newer search replaced this one, asked before each
     /// meeting is read.
     pub fn found(&self, listed: &[Listed], typed: &str, current: &dyn Fn() -> bool) -> Option<Found> {
+        self.found_until(listed, typed, current, Instant::now() + Duration::from_secs(3600))
+    }
+
+    /// What `typed` finds in `listed` by `until` (D127 c2): every title, and the meetings read in the list's order,
+    /// newest first, one at least, each kept once read; the others left for the next search, which finds what this one
+    /// found first and unchanged, then more — `complete` once every meeting is read. `None` once `current` says a newer search replaced
+    /// this one, asked before each meeting.
+    pub fn found_until(&self, listed: &[Listed], typed: &str, current: &dyn Fn() -> bool, until: Instant) -> Option<Found> {
         let words: Vec<String> = folded(typed).split_whitespace().map(str::to_string).collect();
-        let mut found = Found::default();
+        let mut found = Found {
+            complete: true,
+            ..Found::default()
+        };
         if words.is_empty() {
             return Some(found);
         }
         let holds = |folded: &str| words.iter().all(|word| folded.contains(word.as_str()));
-        let mut kept = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let passage = |piece: &Piece| (piece.said.clone(), piece.start);
+        let mut read = false;
         for session in listed {
             if !current() {
                 return None;
             }
-            let hit = |piece: &Piece| Hit {
-                folder: session.folder.clone(),
-                passage: passage_of(&piece.said, &words[0]),
-                start: piece.start,
-            };
+            let (minutes, transcript) = (session.folder.join("minutes.md"), session.folder.join("transcript.jsonl"));
             if let Some(title) = session.title.as_deref().filter(|title| holds(&folded(title))) {
                 found.titles.push(Hit {
                     folder: session.folder.clone(),
@@ -105,50 +115,81 @@ impl Corpus {
                     start: None,
                 });
             }
-            if let Some(piece) = pieces(&mut kept, &session.folder.join("minutes.md"), summary)
-                .iter()
-                .find(|piece| holds(&piece.folded))
-            {
+            // Past the deadline, a meeting not yet kept is left for the next search, its title alone sought (no file
+            // read): every title found at the first answer. One meeting is read at least.
+            if !found.complete || !(self.fresh(&minutes) && self.fresh(&transcript)) {
+                if !found.complete || (read && Instant::now() >= until) {
+                    found.complete = false;
+                    continue;
+                }
+                read = true;
+            }
+            let hit = |(said, start): (String, Option<f64>)| Hit {
+                folder: session.folder.clone(),
+                passage: passage_of(&said, &words[0]),
+                start,
+            };
+            if let Some(piece) = self.first(&minutes, summary, &holds, passage) {
                 found.minutes.push(hit(piece));
             }
-            if let Some(piece) = pieces(&mut kept, &session.folder.join("transcript.jsonl"), transcript)
-                .iter()
-                .find(|piece| holds(&piece.folded))
-            {
+            if let Some(piece) = self.first(&transcript, self::transcript, &holds, passage) {
                 found.transcripts.push(hit(piece));
             }
         }
-        kept.retain(|file, _| listed.iter().any(|session| file.parent() == Some(session.folder.as_path())));
+        if found.complete {
+            self.kept()
+                .retain(|file, _| listed.iter().any(|session| file.parent() == Some(session.folder.as_path())));
+        }
         Some(found)
     }
 
-    /// Every summary and transcript of `listed` read and kept, before a word is typed: what the first search then finds
-    /// kept (the search's field focused, the palette opened).
+    /// Every summary and transcript of `listed` read and kept, newest first, before a word is typed (the window drawn,
+    /// the search's field focused, the palette opened): each file read with no lock held, so a search meanwhile finds
+    /// what is kept already and reads on.
     pub fn warm(&self, listed: &[Listed]) {
-        let mut kept = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for session in listed {
-            pieces(&mut kept, &session.folder.join("minutes.md"), summary);
-            pieces(&mut kept, &session.folder.join("transcript.jsonl"), transcript);
+            self.first(&session.folder.join("minutes.md"), summary, &|_| false, |_| ());
+            self.first(&session.folder.join("transcript.jsonl"), transcript, &|_| false, |_| ());
         }
     }
 
-    /// How many files are kept: the summaries and transcripts of the meetings listed at the last search.
+    /// How many files are kept: the summaries and transcripts of the meetings listed at the last complete search.
     pub fn held(&self) -> usize {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len()
+        self.kept().len()
+    }
+
+    fn kept(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, (Stamp, Vec<Piece>)>> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether `file` is kept as it is now, or is not there.
+    fn fresh(&self, file: &Path) -> bool {
+        stamp(file).is_none_or(|now| self.kept().get(file).is_some_and(|(was, _)| *was == now))
+    }
+
+    /// `file`'s first passage that `holds`, as `taken`, read by `read` unless kept as the file is now; the lock held
+    /// only to look and to keep, never while the file is read. None for a file not there.
+    fn first<T>(&self, file: &Path, read: fn(&Path) -> Vec<Piece>, holds: &dyn Fn(&str) -> bool, taken: impl Fn(&Piece) -> T) -> Option<T> {
+        let Some(now) = stamp(file) else {
+            self.kept().remove(file);
+            return None;
+        };
+        {
+            let kept = self.kept();
+            if let Some((_, pieces)) = kept.get(file).filter(|(was, _)| *was == now) {
+                return pieces.iter().find(|piece| holds(&piece.folded)).map(&taken);
+            }
+        }
+        let pieces = read(file);
+        let one = pieces.iter().find(|piece| holds(&piece.folded)).map(&taken);
+        self.kept().insert(file.to_path_buf(), (now, pieces));
+        one
     }
 }
 
-/// `file`'s passages, as kept while the file is unchanged, else read again by `read`; none for a file that is not there.
-fn pieces<'a>(kept: &'a mut HashMap<PathBuf, (Stamp, Vec<Piece>)>, file: &Path, read: fn(&Path) -> Vec<Piece>) -> &'a [Piece] {
-    let Ok(about) = fs::metadata(file) else {
-        kept.remove(file);
-        return &[];
-    };
-    let stamp = (about.modified().ok(), about.len());
-    if kept.get(file).is_none_or(|(was, _)| *was != stamp) {
-        kept.insert(file.to_path_buf(), (stamp, read(file)));
-    }
-    &kept[file].1
+/// `file`'s stamp; none when it is not there.
+fn stamp(file: &Path) -> Option<Stamp> {
+    fs::metadata(file).ok().map(|about| (about.modified().ok(), about.len()))
 }
 
 fn piece(said: String, start: Option<f64>) -> Piece {
