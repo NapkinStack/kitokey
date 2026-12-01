@@ -45,3 +45,37 @@ fn the_search_on_a_set_of_meetings_timed() {
         );
     }
 }
+
+#[test]
+fn the_meetings_made_are_read_whole_by_the_shell_and_hold_their_placed_words() {
+    // The set measures what the shell reads: every transcript must be one it reads whole — each segment as
+    // `transcript/v1` has it, `me` on `local`, `others` on `remote` —, or the search skips lines and is timed on less
+    // than an hour (2026-12-01: `them`, and tracks drawn apart from speakers, left 3 lines in 4 unread).
+    let set = tempfile::tempdir().unwrap();
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/meetings_made.py");
+    let Ok(made) = std::process::Command::new("python3")
+        .args(["-I", script])
+        .arg(set.path())
+        .args(["--count", "8", "--minutes", "5"])
+        .output()
+    else {
+        assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
+        eprintln!("python3 is not there: the meetings made are not checked");
+        return;
+    };
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let listed = sessions::list(set.path(), None);
+    assert_eq!(listed.len(), 8);
+    for session in &listed {
+        let written = std::fs::read_to_string(session.folder.join("transcript.jsonl")).unwrap();
+        let segments = written.lines().filter(|line| line.contains(r#""type": "segment""#)).count();
+        let kitokey_shell::meeting::Read::Present(read) = kitokey_shell::meeting::transcript(&session.folder) else {
+            panic!("{} not read", session.folder.display());
+        };
+        assert!(segments > 40, "five minutes of lines: {segments}");
+        assert_eq!(read.segments.len(), segments, "every line read, {}", session.folder.display());
+    }
+    let devis = search::found(&listed, "devis", &|| true).unwrap();
+    assert_eq!(devis.transcripts.len(), 1, "« devis » in the 8th meeting's transcript: {devis:?}");
+    assert_eq!(search::found(&listed, "budget", &|| true).unwrap().minutes.len(), 8);
+}
