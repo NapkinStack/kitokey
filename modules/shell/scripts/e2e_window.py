@@ -13837,6 +13837,74 @@ def meeting_details(now: dt.datetime) -> None:
               bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
 
 
+def player_when_it_plays(now: dt.datetime) -> None:
+    """DL. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
+    says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
+    criterion 5)."""
+    print("DL. the player only when its audio plays, a muted line otherwise; at 420 px the player and the tabs in the first screen (D121 4b-2)")
+    meetings = WORK / "playing"
+    lines = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
+        {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
+        *({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 2.0 * i, "end": 2.0 * i + 1.5,
+           "text": "Une phrase de la transcription."} for i in range(1, 4)),
+        {"type": "complete", "duration": 10.0},
+    ])
+    # A sound the window plays: one track, written as recorded, its clock.
+    playable = meetings / "2026-10-22_10-00"
+    session(playable, now - dt.timedelta(days=1), 1, {})
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 10))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (playable / "session.json").write_text(json.dumps(record))
+    # Its audio freed; and audio there that no track of this version plays.
+    freed = meetings / "2026-10-21_10-00"
+    session(freed, now - dt.timedelta(days=2), 1, {})
+    unplayable = meetings / "2026-10-20_10-00"
+    session(unplayable, now - dt.timedelta(days=3), 1, {"local.wav": 4000})
+    for folder in (playable, freed, unplayable):
+        (folder / "transcript.jsonl").write_text(lines)
+    PLAYER = ("const m = document.getElementById('meeting'), c = m.querySelector('.drawn'), n = document.getElementById('no-player'),"
+              " cols = m.querySelector('.columns');"
+              " return {name: m.dataset.name, card: !!c && c.getClientRects().length > 0, play: !!document.getElementById('play'),"
+              " note: n ? n.innerText.trim() : null, muted: !!n && n.classList.contains('note') && !n.closest('.card'),"
+              " above: !!n && !!cols && !!(n.compareDocumentPosition(cols) & Node.DOCUMENT_POSITION_FOLLOWING)}")
+    def shown(browser, name):
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: (lambda p: p["name"] == name and (p["play"] or p["note"]))(b.execute_script(PLAYER)), 10)
+        return browser.execute_script(PLAYER)
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        got = shown(browser, playable.name)
+        check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        got = shown(browser, freed.name)
+        check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
+              not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
+        violations = axe_violations(browser)
+        check("the page with no player: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        got = shown(browser, unplayable.name)
+        check("its audio there, not playable: no player's card, no « Écouter »; one muted line says so, above the tabs",
+              not got["card"] and not got["play"] and "ne peut pas être lu" in (got["note"] or "") and got["muted"] and got["above"], got)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-no-player-1100-{theme}", theme)
+        # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
+        browser.set_window_size(420, 800)
+        shown(browser, playable.name)
+        FIRST = ("const r = (e) => e ? e.getBoundingClientRect() : null, p = r(document.getElementById('play')),"
+                 " t = r(document.querySelector('#meeting [role=tablist]')), d = document.getElementById('meeting-details');"
+                 " return {play: p && Math.round(p.bottom), tabs: t && Math.round(t.bottom), folded: !!d && !d.open, height: innerHeight, width: innerWidth}")
+        first = browser.execute_script(FIRST)
+        check("420 px: « Détails » folded, « Écouter » and the tabs within the first screen",
+              first["width"] <= 420 and first["folded"] and first["play"] is not None and first["tabs"] is not None
+              and first["play"] <= first["height"] and first["tabs"] <= first["height"], first)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-player-420-{theme}", theme)
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -18939,6 +19007,7 @@ def main() -> int:
     two_panes(now)
     meeting_tabs(now)
     meeting_details(now)
+    player_when_it_plays(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
