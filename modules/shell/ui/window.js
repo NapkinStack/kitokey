@@ -96,6 +96,7 @@ function lock() {
 const ICONS = {
   calendar: ["M8 2v4", "M16 2v4", ["rect", { width: 18, height: 18, x: 3, y: 4, rx: 2 }], "M3 10h18"],
   check: ["M20 6 9 17l-5-5"],
+  plus: ["M5 12h14", "M12 5v14"],
   "chevron-left": ["m15 18-6-6 6-6"],
   "chevron-down": ["m6 9 6 6 6-6"],
   "chevron-up": ["m18 15-6-6-6 6"],
@@ -161,6 +162,120 @@ function icon(name) {
   return svg;
 }
 
+// A destination's form (D110, D121): its kind a tile each, its name, its address, « Ajouter »; Settings' own and the
+// meeting page's sheet's, each its own ids from `prefix`. `added(name)` runs once it is kept, and says it.
+function destinationForm(words, locked, prefix, added) {
+  const kinds = { webhook: 0, discord: 1, slack: 2 };
+  const adding = element("div", "fields adding");
+  adding.id = `${prefix}-adding`;
+  // Its kind a tile each (#1238), as a desktop offers a few kinds: its mark or the page's icon, its name; a radio group
+  // the arrows move in, its first chosen at first, as the list's first was.
+  // On a whole line, as the address: the three tiles side by side.
+  const kindField = element("div", "field kinds whole");
+  const kindName = element("span", "name", words.destination_fields[0]);
+  kindName.id = `${prefix}-kind-name`;
+  const tiles = element("div", "tiles");
+  tiles.setAttribute("role", "radiogroup");
+  tiles.setAttribute("aria-labelledby", kindName.id);
+  for (const [value, index] of Object.entries(kinds)) {
+    const tile = element("label", "tile");
+    const input = element("input");
+    input.type = "radio";
+    input.name = `${prefix}-kind`;
+    input.value = value;
+    input.id = `${prefix}-kind-${value}`;
+    input.checked = index === 0;
+    input.disabled = locked;
+    tile.append(input, kindMark(value), element("span", "", words.destination_kinds[index]));
+    tiles.append(tile);
+  }
+  kindField.append(kindName, tiles);
+  const kind = { get value() { return tiles.querySelector("input:checked")?.value ?? "webhook"; }, focus: () => tiles.querySelector("input:checked")?.focus() };
+  const [namedField, named] = guidedField(`${prefix}-name`, words.destination_fields[1], "text", "", locked);
+  named.maxLength = 40;
+  named.autocomplete = "off";
+  const [addressField, address] = guidedField(`${prefix}-address`, words.destination_fields[2], "url", "", locked);
+  addressField.classList.add("whole");
+  address.autocomplete = "off";
+  address.spellcheck = false;
+  address.setAttribute("aria-describedby", `${prefix}-address-said`);
+  const addressSaid = element("p", "says", words.destination_address_said);
+  addressSaid.id = `${prefix}-address-said`;
+  const add = element("button", "open", words.destination_add);
+  add.type = "button";
+  add.id = `${prefix}-add`;
+  add.disabled = locked;
+  const result = element("p", "says");
+  result.id = `${prefix}-said`;
+  result.setAttribute("role", "status");
+  add.addEventListener("click", () => {
+    add.disabled = true;
+    window.__TAURI__.core
+      .invoke("destination_added", { kind: kind.value, name: named.value, address: address.value })
+      .then(
+        () => {
+          // Kept: the address leaves the page at once; whoever opened the form says it.
+          const name = named.value.trim();
+          address.value = "";
+          return added(name);
+        },
+        (why) => {
+          result.textContent = fill(words.destination_not_added, why);
+          add.disabled = locked;
+        },
+      );
+  });
+  adding.append(
+    kindField,
+    namedField,
+    addressField,
+    addressSaid,
+    add,
+    result,
+  );
+  return { adding, kind, result, add };
+}
+
+// « Ajouter un canal » (D121, criterion 2): Settings' channel form in a sheet of the meeting's page, the platform's modal
+// `<dialog>` (D120) — titled, the rest inert, Escape or « Annuler » closing it, nothing kept —, the focus on its first
+// field and back where it was. A channel added closes it; the page, drawn again, sends to it, and says it once.
+function channelSheet(words) {
+  const back = document.activeElement;
+  const dialog = element("dialog", "dialog sheet");
+  const heading = element("h2", "", words.channel_add);
+  heading.id = "channel-sheet-title";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+    if (back instanceof HTMLElement && back.isConnected) back.focus();
+  };
+  const { adding, kind, add } = destinationForm(words, false, "channel", (name) => {
+    close();
+    return refresh().then(() => {
+      const said = document.getElementById("share-said");
+      if (said) said.textContent = fill(words.destination_added, name);
+      document.getElementById("share-open")?.focus();
+    });
+  });
+  const cancel = element("button", "button secondary", words.send_cancel);
+  cancel.type = "button";
+  cancel.addEventListener("click", close);
+  // Its answers together, as the platform's dialogs and `ask()` put them: the safe one first, « Ajouter » the primary.
+  add.className = "button primary";
+  const actions = element("div", "actions");
+  actions.append(cancel, add);
+  dialog.append(heading, element("p", "says", words.destinations_said), adding, actions);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+  document.body.append(dialog);
+  roundTheDialog(dialog);
+  dialog.showModal();
+  kind.focus();
+}
+
 // « Refaire le compte rendu » and « Refaire la transcription » (D121, criterion 3; no ellipsis, the voice guide D124): a dialog of the page (D120) with D122's
 // engine card for the meeting, its own choice checked — « Par défaut » being Settings' —, the panels' notes, « Annuler »
 // then a button naming the making, never an engine. Another engine chosen is kept for the meeting first, as Refaire…
@@ -187,7 +302,9 @@ async function redoDialog(session, words, step, corrected = false) {
   const cards = engineCards({ job: writing ? "write" : "transcribe", offered, words, scope: "meeting", services });
   const note = element("p", "says", writing ? words.redo_note : words.redo_transcript_note);
   note.id = "redo-dialog-note";
-  const notes = [note];
+  // The summary's formats, the default chosen, for this making alone (D130).
+  const [formatRow, formatChosen] = writing ? formatPick(words) : [null, () => null];
+  const notes = writing ? [formatRow, note] : [note];
   // Made again, the transcript alone: the summary there is kept, said so (the decider, 2026-11-18, D113).
   if (!writing && session.minutes) {
     const kept = element("p", "says", words.redo_keeps_minutes);
@@ -239,7 +356,7 @@ async function redoDialog(session, words, step, corrected = false) {
         pageOffered = null;
       }
       await (writing
-        ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null })
+        ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null, format: formatChosen() })
         : window.__TAURI__.core.invoke("transcript_redo_own", { name }));
       close();
       readMakings();
@@ -829,6 +946,8 @@ function confidentialCard(session, confidential, words) {
 // A session's folder name: what the window calls it, and the only date it says when its start
 // cannot be read.
 const nameOf = (session) => session.folder.split(/[\\/]/).pop();
+// Whether the meeting shown has no channel to send to (D121): « Partager »'s send then adds one.
+let shareAddsChannel = false;
 // A sentence the shell told, begun with its capital where the page says it alone (« le fichier… » → « Le fichier… »).
 const sentenceOf = (told) => told.charAt(0).toUpperCase() + told.slice(1);
 
@@ -2094,6 +2213,36 @@ function offer(card, label, id, command, session, words) {
   return button;
 }
 
+// The six formats built in, in `formats::BUILT_IN`'s order: named by the page's words (D130).
+const BUILT_IN = ["general", "one_to_one", "stand_up", "client_call", "interview", "project_review"];
+
+// A format as a person reads it: a built-in one by the page's words, their own by its name.
+function formatSaid(words, format) {
+  const built = BUILT_IN.indexOf(format.structure);
+  return built >= 0 ? words.format_names[built] : format.name ?? format.structure;
+}
+
+// *Refaire…*'s formats (D130): those offered, the default marked and chosen; the choice for that
+// making alone. None read: no list, the making in the default.
+function formatPick(words) {
+  const row = element("label", "models-row");
+  row.htmlFor = "redo-format";
+  row.hidden = true;
+  const pick = element("select");
+  pick.id = "redo-format";
+  row.append(element("span", "name", words.redo_format), pick);
+  window.__TAURI__.core.invoke("formats_offered").then((formats) => {
+    for (const format of formats.filter((format) => format.shown)) {
+      const option = element("option", "", format.default ? fill(words.format_default, formatSaid(words, format)) : formatSaid(words, format));
+      option.value = format.structure;
+      option.selected = format.default;
+      pick.append(option);
+    }
+    row.hidden = pick.options.length === 0;
+  }, () => {});
+  return [row, () => pick.value || null];
+}
+
 // D93, criterion 5: what a meeting's page offers to make it by — models_offered's answer, read once a
 // page's opening by the first line that offers a choice, never at each drawing; shared by its two
 // lines, which keep the meeting's own choice whole between them. Dropped once another meeting is
@@ -2468,6 +2617,13 @@ function sendPart(card, top, actions, session, words) {
     if (!shown) return;
     listSends(shown);
     sayFailed(shown);
+    // No channel set up (D121): « Partager »'s send becomes « Ajouter un canal ».
+    shareAddsChannel = shown.destinations.length === 0;
+    if (shareAddsChannel) {
+      const item = document.getElementById("share-send");
+      // Its « + » before its words, as v5 draws it (l. 728).
+      if (item) item.replaceChildren(icon("plus"), element("span", "", words.channel_add));
+    }
     if (!shown.offered) return;
     let offered = shown.destinations;
     let secret = shown.confidential;
@@ -2662,6 +2818,19 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     const [pick, said] = modelOnPage(onPage, words, "minutes", version, go, words.redo_minutes_do, words.redo_title, box);
     card.append(lineWith(maker, pick), said, box);
   } else card.append(element("p", "maker", maker));
+  // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
+  if (read.structure) {
+    const named = element("p", "says", "");
+    named.id = "minutes-format";
+    named.hidden = true;
+    card.append(named);
+    window.__TAURI__.core.invoke("formats_offered").then((formats) => {
+      const format = formats.find((format) => format.structure === read.structure);
+      if (!format) return named.remove();
+      named.textContent = fill(words.minutes_format, formatSaid(words, format));
+      named.hidden = false;
+    }, () => named.remove());
+  }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).
   const written = element("p", "note", words.minutes_ai);
   written.id = "minutes-ai";
@@ -3664,7 +3833,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
       shared.textContent = sentenceOf(String(why));
     }
   };
-  const share = moreActions([["share-send", words.send_open, press("send-open")], ["share-copy", words.copy_minutes, press("copy-minutes")],
+  // « Envoyer… » sends where a channel is set up; with none, the summary's card says so (`sending_of`) and the item
+  // becomes « Ajouter un canal », Settings' form in a sheet of the page (D121, criterion 2).
+  shareAddsChannel = false;
+  // Never silent (D67): with no summary yet, or before the channels are read (or when they could not be), said in place.
+  const shareSend = () => {
+    if (document.getElementById("send-open")) return press("send-open")();
+    if (shareAddsChannel) return channelSheet(words);
+    shared.textContent = minutes.state === "present" ? words.send_unread : words.send_nothing;
+  };
+  const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes")],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
     { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
   // A confidential meeting is shared explicitly, and the menu says how (PDR-0007, amended 2026-11-24): its line heard
@@ -4561,74 +4739,11 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     });
     // The add form apart from the list, its fields the Settings' own (guidedField, guidedList); the
     // address on a whole line, long enough to read back what was pasted.
-    const adding = element("div", "fields adding");
-    adding.id = "destination-adding";
-    // Its kind a tile each (#1238), as a desktop offers a few kinds: its mark or the page's icon, its name; a radio group
-    // the arrows move in, its first chosen at first, as the list's first was.
-    // On a whole line, as the address: the three tiles side by side.
-    const kindField = element("div", "field kinds whole");
-    const kindName = element("span", "name", words.destination_fields[0]);
-    kindName.id = "destination-kind-name";
-    const tiles = element("div", "tiles");
-    tiles.setAttribute("role", "radiogroup");
-    tiles.setAttribute("aria-labelledby", "destination-kind-name");
-    for (const [value, index] of Object.entries(kinds)) {
-      const tile = element("label", "tile");
-      const input = element("input");
-      input.type = "radio";
-      input.name = "destination-kind";
-      input.value = value;
-      input.id = `destination-kind-${value}`;
-      input.checked = index === 0;
-      input.disabled = locked;
-      tile.append(input, kindMark(value), element("span", "", words.destination_kinds[index]));
-      tiles.append(tile);
-    }
-    kindField.append(kindName, tiles);
-    const kind = { get value() { return tiles.querySelector("input:checked")?.value ?? "webhook"; }, focus: () => tiles.querySelector("input:checked")?.focus() };
-    const [namedField, named] = guidedField("destination-name", words.destination_fields[1], "text", "", locked);
-    named.maxLength = 40;
-    named.autocomplete = "off";
-    const [addressField, address] = guidedField("destination-address", words.destination_fields[2], "url", "", locked);
-    addressField.classList.add("whole");
-    address.autocomplete = "off";
-    address.spellcheck = false;
-    address.setAttribute("aria-describedby", "destination-address-said");
-    const addressSaid = element("p", "says", words.destination_address_said);
-    addressSaid.id = "destination-address-said";
-    const add = element("button", "open", words.destination_add);
-    add.type = "button";
-    add.id = "destination-add";
-    add.disabled = locked;
-    const result = element("p", "says");
-    result.id = "destination-said";
-    result.setAttribute("role", "status");
-    add.addEventListener("click", () => {
-      add.disabled = true;
-      window.__TAURI__.core
-        .invoke("destination_added", { kind: kind.value, name: named.value, address: address.value })
-        .then(
-          () => {
-            // Kept: the address leaves the page at once; the list, drawn again, names it.
-            address.value = "";
-            return refresh().then(() => {
-              const said = document.getElementById("destination-said");
-              if (said) said.textContent = fill(words.destination_added, named.value.trim());
-            });
-          },
-          (why) => {
-            result.textContent = fill(words.destination_not_added, why);
-            add.disabled = locked;
-          },
-        );
-    });
-    adding.append(
-      kindField,
-      namedField,
-      addressField,
-      addressSaid,
-      add,
-      result,
+    const { adding, kind } = destinationForm(words, locked, "destination", (name) =>
+      refresh().then(() => {
+        const said = document.getElementById("destination-said");
+        if (said) said.textContent = fill(words.destination_added, name);
+      }),
     );
     // Folded at first: a disclosure (ARIA APG), as « Avancé »; unfolded by a click, the focus goes to
     // its first field. Escape does not fold it: a half-filled form is not lost by a key.

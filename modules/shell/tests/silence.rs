@@ -35,6 +35,11 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
     (
+        "formats_offered",
+        2,
+        "returns no `Result`: it cannot fail — Refaire's list and the summary's format named (D130)",
+    ),
+    (
         "searched",
         1,
         "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127",
