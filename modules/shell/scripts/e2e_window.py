@@ -11342,7 +11342,9 @@ def found_by_what_was_said(now: dt.datetime) -> None:
     the field reaches them; Entrée on the transcript's opens the meeting on its « Transcription » tab (under 1400 px),
     the line in view and focused, the player cued there and paused; on the summary's, on « Compte rendu », focused there; on a
     title's, the focus on the meeting's name, never the body (#1400); typed fast,
-    only the last words' results are shown; axe clean in both themes."""
+    only the last words' results are shown; axe clean in both themes. D127 c2: answered in parts, « Recherche… » said
+    until complete, each part appended with the focus kept; an answer for other words dropped; 50 results a group,
+    a button the others."""
     print("DG. the search by what was said: titles, summaries, transcripts grouped, the passage marked, Entrée opening the meeting at its line (D127a)")
     meetings = WORK / "found"
     titled, summarised, heard, other = (meetings / f"2026-11-2{n}_10-00" for n in (6, 5, 4, 3))
@@ -11391,6 +11393,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
     back = lambda b: (b.execute_script("location.hash = '#/'"),
                       wait_for(b, lambda c: c.find_element(By.ID, "find").is_displayed(), 10))
 
+    seeking_word = {"fr": "Recherche…", "en": "Searching…"}
+    more_word = {"fr": "Afficher 10 de plus", "en": "Show 10 more"}
     for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
                                    ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
         short = language[:2]
@@ -11401,6 +11405,12 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
             got = browser.execute_script(results)
+            # D127 c2: the list hidden whole, in one write, its rows untouched — none hidden one by one, none marked —:
+            # on 500 meetings, hiding rows one at a time took WebKitGTK 1.9 s at the first word typed.
+            rows = ("const g = document.getElementById('groups');"
+                    " return [g.hidden, g.querySelectorAll('li[hidden], .group[hidden]').length, g.querySelectorAll('mark').length]")
+            check(f"{short}, a search hides the list whole, no row hidden or marked one by one", browser.execute_script(rows) == [True, 0, 0],
+                  browser.execute_script(rows))
             check(f"{short}, « budget » finds the meetings grouped by where it was found, in order, each group headed and named by its heading",
                   drawn and [g[0] for g in got] == heads and all(g[1] for g in got), got)
             check(f"{short}, each group its meeting, its passage, the word marked; the transcript's with its time",
@@ -11499,6 +11509,99 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                   held and browser.execute_script("return window.__late") > 0 and last and browser.execute_script(results) == wanted,
                   [held, browser.execute_script("return window.__late"), browser.execute_script("return document.getElementById('find').value"),
                    browser.execute_script(results)])
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+
+            # D127 c2: the shell answers with what it read so far, then the rest — a double of `searched` gives the
+            # answers in turn, the second held until let go. While incomplete « Recherche… » is said; each answer's
+            # new results are appended, the ones drawn kept as they are (marked, the focus on one stays); the last
+            # answer complete, the status gone. An answer for other words than those typed is dropped (#1414's G3).
+            back(browser)
+            hit = lambda folder, passage, start=None: {"folder": str(folder), "passage": passage, "start": start}
+            answers = [
+                # Every title at the first answer, as the shell gives them.
+                {"typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                 "transcripts": [], "complete": False},
+                {"hold": True, "typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                 "transcripts": [hit(heard, "Le Budget, on en parle jeudi.", 75.4)], "complete": False},
+                {"typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                 "transcripts": [hit(heard, "Le Budget, on en parle jeudi.", 75.4)], "complete": True},
+                # « salle » typed, answered for « sa »: dropped.
+                {"typed": "sa", "titles": [], "minutes": [hit(other, "La salle est trouvée.")], "transcripts": [], "complete": True},
+                # « revu »: 60 summaries' results, complete.
+                {"typed": "revu", "titles": [], "minutes": [hit(summarised, f"Le budget est revu, {n}.") for n in range(60)],
+                 "transcripts": [], "complete": True},
+            ]
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__answers = arguments[0]; window.__go = false;"
+                " window.__asked = 0;"
+                " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => {"
+                "   if (asked !== 'searched') return core.invoke(asked, rest, options);"
+                "   window.__asked++; const one = window.__answers.shift(); if (!one) return Promise.resolve(null);"
+                "   const wait = (done) => (!one.hold || window.__go) ? done(one) : setTimeout(() => wait(done), 10);"
+                "   return new Promise(wait); } });"
+                " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });",
+                answers)
+            seeking = "const s = document.getElementById('seeking'); return [!s.hidden && s.getClientRects().length > 0, s.textContent, s.getAttribute('role')]"
+            typed(browser, "budget")
+            first = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 2, 10)
+            said = browser.execute_script(seeking)
+            check(f"{short}, the search not complete: what came is drawn, « {seeking_word[short]} » said in a status",
+                  first and [[g[0], g[2][0][0]] for g in browser.execute_script(results)] == [[heads[0], titled.name], [heads[1], summarised.name]]
+                  and said == [True, seeking_word[short], "status"]
+                  and not browser.find_element(By.ID, "none-found").is_displayed(),
+                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
+            shot_themed(browser, f"dg-seeking-{short}-{theme}", theme)
+            # The focus on the result drawn, marked; then the held answer let go.
+            browser.find_element(By.ID, "find").click()
+            ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+            wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches('#found a.found')"), 3)
+            browser.execute_script("document.activeElement.dataset.kept = 'yes'")
+            browser.execute_script("window.__go = true")
+            appended = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3
+                                and not b.execute_script(seeking)[0], 10)
+            got = [browser.execute_script(results), browser.execute_script(focus_in, "#found"),
+                   browser.execute_script("return document.activeElement.dataset.kept ?? null"), browser.execute_script(seeking),
+                   browser.execute_script("return window.__asked")]
+            check(f"{short}, the rest appended in its group's place, the result drawn before kept with the focus on it; complete, the status gone",
+                  appended and [g[0] for g in got[0]] == heads and got[0][2][2][0][0] == heard.name and got[1][1] and got[2] == "yes"
+                  and got[4] == 3, got)
+            typed(browser, "salle")
+            time.sleep(0.5)
+            got = [browser.execute_script(results), browser.execute_script("return window.__asked")]
+            check(f"{short}, an answer for other words than those typed is dropped: nothing of it drawn",
+                  got[1] == 4 and other.name not in json.dumps(got[0]), got)
+            typed(browser, "revu")
+            fifty = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 1 and len(r[0][2]) == 50, 10)
+            more = "const m = document.querySelector('#found .found-more'); return m && !m.hidden ? m.textContent : null"
+            got = [len(browser.execute_script(results)[0][2]) if fifty else None, browser.execute_script(more)]
+            check(f"{short}, 60 results: the first 50 drawn, a button the others", fifty and got[1] == more_word[short], got)
+            browser.execute_script("document.querySelector('#found .found-more').scrollIntoView({ block: 'end' })")
+            shot_themed(browser, f"dg-fifty-more-{short}-{theme}", theme)
+            browser.execute_script("document.querySelector('#found .found-more').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            sixty = wait_for(browser, lambda b: len(b.execute_script(results)[0][2]) == 60, 10)
+            got = [len(browser.execute_script(results)[0][2]), browser.execute_script(more),
+                   browser.execute_script("return [...document.querySelectorAll('#found a.found')].indexOf(document.activeElement)")]
+            check(f"{short}, the button pressed: the 10 others drawn, the focus on the first of them, the button gone",
+                  sixty and got[1] is None and got[2] == 50, got)
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+
+            # The shell failing: the rows filtered by what their row says, the search as it was before D127; emptied,
+            # every row back, unmarked.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t;"
+                " const failing = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'searched' ? Promise.reject('failed') : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: failing }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            shown_rows = "return [...document.querySelectorAll('#groups .session')].filter(r => r.getClientRects().length > 0).map(r => decodeURIComponent(r.getAttribute('href').split('/').pop()))"
+            typed(browser, "budget")
+            by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
+            check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            typed(browser, "")
+            back_all = wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4 and b.execute_script(rows) == [False, 0, 0], 10)
+            check(f"{short}, emptied after it: every row back, unmarked", back_all, [browser.execute_script(shown_rows), browser.execute_script(rows)])
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
             typed(browser, "zzzyx")
