@@ -307,6 +307,28 @@ says (b)'s sentence for the private path; nothing of (a) is built in this cycle 
 their date, so it finds dates. The title from the summary is #1240's, moved here: it is what makes the list
 readable.
 
+**Criterion 2, measured on 2026-12-01.** Budget: D105's 100 ms for a response (cycle 11, as amended on
+2026-11-20). Machine: AMD Ryzen AI 7 PRO 350, 16 threads, 24 GB, Linux 7.3.4, WebKitGTK 2.54.2. Set: 500 meetings of an
+hour each, made for the measure by `modules/shell/scripts/meetings_made.py`, no real meeting: « devis » in three
+transcripts, « budget » in every summary, « zzqx » nowhere. Figures in ms, medians.
+
+| Method | Measured where | First search | A search after it |
+|---|---|---|---|
+| Every file read at each search | `tests/search_speed.rs`, release build, the machine's lock held | 244 | 244 |
+| Kept: each summary and transcript read once, folded, read again only once its file changes (`search::Corpus`) | same | 410 (every file read) | 25 (« devis » 25.6, « budget » 24.8, « zzqx » 25.3) |
+| Kept, in the app, before the fix below (7db71e8f) | the release build in a session of its own, by D105's method (#1034): in the page, from the words typed to the result drawn and one frame; 5 runs | 1276 | 43–93 |
+| **Kept, answered in parts, the list hidden whole (9cb1ae7e)** | same | status 11, first passage 52, complete 52 | « budget » 52 (complete 60), « zzqx » complete 57, « devis » 41 (54) |
+
+- **Chosen: the kept passages, answered in parts.** A search reads for 50 ms at most, newest meetings first, every
+  title in its first answer; the window draws each answer as it comes, says « Recherche… » until the search is
+  complete, and asks again. The texts are read ahead from the first list drawn. Holding them costs 35 MB more for
+  500 hours.
+- **The cold case was not the search.** The window's search hid the list's 500 rows one by one: 1.9 s in WebKitGTK,
+  and 2.1 s to show them again (measured in the page, 2026-12-01). The list is now hidden in one write; the
+  rows are filtered one by one only when the shell does not answer.
+- The probe that measured the app (`speed_search.py`, on #1034's harness) is in D127's pull request, as its
+  method; it is not merged.
+
 ### D128
 
 `screens-and-delight.md` §4, *Shortcuts* and *Command palette*. The global shortcut, which the desktop grants, stays as it is.

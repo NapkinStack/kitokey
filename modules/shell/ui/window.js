@@ -1575,7 +1575,7 @@ function titleFiltered(typed) {
 // D127 c2: the shell answers within its deadline with what it read, newest meetings first, and says whether it is
 // complete; until then « Recherche… » is said and the window asks again, each answer's new results appended after
 // those drawn — never drawn anew, so the focus and the place stay —; an answer for words replaced since is dropped.
-// A group draws its first 50, a button the others, as Spotlight's « Show more ».
+// A group draws its first 50, a button the others.
 let searchAsked = 0;
 const FOUND_FIRST = 50;
 // The meeting a result opened, until its page is drawn: its tab, and from a transcript its line.
