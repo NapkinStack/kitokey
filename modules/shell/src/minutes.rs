@@ -40,6 +40,9 @@ pub struct Minutes {
     /// Which section holds the actions, counted from one: v1 to v4's second, v5's whose id its
     /// `actions` names (D111), none when it names none. The page reads its actions there alone.
     pub actions: Option<usize>,
+    /// The format they were written in, as `minutes/v5`'s front matter names it (D130); v1 to v4
+    /// name none.
+    pub structure: Option<String>,
 }
 
 /// The minutes of a session's folder, their three sections named as the page names them.
@@ -240,6 +243,12 @@ fn times(body: &str, first: usize) -> Vec<(Range<usize>, u32)> {
     found
 }
 
+/// A summary's text, its front matter aside: what the search reads (D127); none when it is not a summary of these
+/// contracts.
+pub(crate) fn body(text: &str) -> Option<&str> {
+    front_matter(text).map(|(_, body)| body)
+}
+
 /// The front matter's keys, of minutes of a version read here, and the body after it.
 fn front_matter(text: &str) -> Option<(std::collections::HashMap<&str, &str>, &str)> {
     let rest = text.strip_prefix("---\n")?;
@@ -401,5 +410,6 @@ fn parse_minutes(text: &str, sections: [&str; 3], by_id: &[(&str, &str)]) -> Opt
         body: html,
         markdown,
         actions,
+        structure: if fifth { field("structure") } else { None },
     })
 }

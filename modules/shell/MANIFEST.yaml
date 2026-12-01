@@ -176,11 +176,21 @@ dependencies:
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, fingerprint, in src/model.rs; any SHA-256.
   - name: pulldown-cmark
-    purpose: Renders a session's minutes from CommonMark, the reader kitokey-summary judged them with
+    purpose: >
+      Renders a session's minutes from CommonMark, the reader kitokey-summary judged them with, and reads their
+      text, markup aside, for the search (D127)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: >
-      One function, parse_minutes, in src/minutes.rs; any CommonMark renderer whose events let
-      raw HTML and links be turned to text.
+      Two functions, parse_minutes in src/minutes.rs and blocks in src/search.rs; any CommonMark
+      renderer whose events let raw HTML and links be turned to text.
+  - name: icu_normalizer
+    purpose: >
+      Words folded as the window folds them, for the search (D127): Unicode's NFD, with icu_properties' general
+      category Mark to take the marks away; both already in the lock through url and idna, their compiled data alone
+    exit_strategy: One function, folding::folded in src/folding.rs; any NFD that removes marks replaces it.
+  - name: icu_properties
+    purpose: The general category Mark, for icu_normalizer's folding of words (D127)
+    exit_strategy: One call in folding::folded, src/folding.rs; any table of Unicode's general categories replaces it.
   - name: sys-locale
     purpose: Reads the language the user's system is set to, on the three systems
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md

@@ -980,6 +980,10 @@ pub struct Window {
     /// actions then the meetings; what is said when nothing matches. Shows: the palette, opened by
     /// Ctrl+K. When: asked. At most: about 40 characters. Placeholders: the last, {} the word typed.
     pub palette: [&'static str; 4],
+    /// The sidebar's search by what was said (D127): the headings of its three groups of results, where the words
+    /// typed were found — the meetings' titles, their summaries, their transcripts. Shows: the sidebar, while a word
+    /// is typed in its search. When: asked. At most: about 20 characters each. Placeholders: none.
+    pub found: [&'static str; 3],
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -1607,6 +1611,15 @@ pub struct Window {
     /// Shows: Redo…'s list of formats, and the summary's line naming its format. When: a built-in
     /// format is offered or named. At most: about 20 characters. Placeholders: none.
     pub format_names: [&'static str; 6],
+    /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
+    /// minutes. At most: about 12 characters. Placeholders: none.
+    pub redo_format: &'static str,
+    /// Shows: Redo…'s list of formats, as a choice. When: the format Settings name the default.
+    /// At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_default: &'static str,
+    /// Shows: a meeting's page, the summary's line of provenance, after who wrote it. When: the
+    /// minutes name their format. At most: about 30 characters. Placeholders: {} the format's name.
+    pub minutes_format: &'static str,
     /// Shows: the summary's redo panel, its one button that starts, naming the making and its model
     /// (D96): « Refaire le compte rendu avec Qwen3 14b ». When: a summary model is known, the meeting's,
     /// the one chosen in « Avancé » or Settings'; else `redo_title`. At most: wraps inside the panel.
@@ -2418,6 +2431,7 @@ pub fn window(language: Language) -> Window {
             keys_close: "Close",
             keys_heads: ["Key", "Action"],
             palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
+            found: ["Titles", "Summaries", "Transcripts"],
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -2633,6 +2647,9 @@ pub fn window(language: Language) -> Window {
             free_done: "Done — moved to the trash.",
             redo_title: "Write the summary again",
             format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            redo_format: "Format",
+            format_default: "{} (default)",
+            minutes_format: "{} format",
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
             redo_minutes_do: "Write the summary again with {}",
             redo_transcript_do: "Write the transcript again with {}",
@@ -3038,6 +3055,7 @@ pub fn window(language: Language) -> Window {
                 "Réunions",
                 "Rien ne correspond à «\u{a0}{}\u{a0}»",
             ],
+            found: ["Titres", "Comptes rendus", "Transcriptions"],
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
@@ -3266,6 +3284,9 @@ pub fn window(language: Language) -> Window {
                 "Entretien",
                 "Revue de projet",
             ],
+            redo_format: "Format",
+            format_default: "{} (par défaut)",
+            minutes_format: "Format «\u{a0}{}\u{a0}»",
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
             redo_minutes_do: "Refaire le compte rendu avec {}",
             redo_transcript_do: "Refaire la transcription avec {}",

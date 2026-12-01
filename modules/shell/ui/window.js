@@ -302,7 +302,9 @@ async function redoDialog(session, words, step, corrected = false) {
   const cards = engineCards({ job: writing ? "write" : "transcribe", offered, words, scope: "meeting", services });
   const note = element("p", "says", writing ? words.redo_note : words.redo_transcript_note);
   note.id = "redo-dialog-note";
-  const notes = [note];
+  // The summary's formats, the default chosen, for this making alone (D130).
+  const [formatRow, formatChosen] = writing ? formatPick(words) : [null, () => null];
+  const notes = writing ? [formatRow, note] : [note];
   // Made again, the transcript alone: the summary there is kept, said so (the decider, 2026-11-18, D113).
   if (!writing && session.minutes) {
     const kept = element("p", "says", words.redo_keeps_minutes);
@@ -354,7 +356,7 @@ async function redoDialog(session, words, step, corrected = false) {
         pageOffered = null;
       }
       await (writing
-        ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null })
+        ? window.__TAURI__.core.invoke("minutes_redo", { name, provider: null, model: null, format: formatChosen() })
         : window.__TAURI__.core.invoke("transcript_redo_own", { name }));
       close();
       readMakings();
@@ -1659,7 +1661,132 @@ function sought() {
     section.hidden = !some;
     any ||= some;
   }
-  document.getElementById("none-found").hidden = any || typed === "";
+  // « Nothing found » once the shell answered (`found`), never while it reads: no flash of it before the results.
+  document.getElementById("none-found").hidden = true;
+  found(document.getElementById("find").value, typed, any);
+}
+
+// D127a: the words typed sought in the meetings' summaries and transcripts too, by the shell (`searched`): the results
+// grouped by where they were found, in a fixed order as Spotlight and GNOME's search keep theirs — « Titres »,
+// « Comptes rendus », « Transcriptions » —, each its passage, the words marked and, from a transcript, its time, as
+// Otter shows a passage; one per meeting and group. Until they come, the rows filtered by their title stay; the last
+// words typed win; the shell unread, the rows filtered by their title are what is shown, as before.
+let searchAsked = 0;
+// The meeting a result opened, until its page is drawn: its tab, and from a transcript its line.
+let cue = null;
+async function found(value, typed, titled) {
+  const asked = ++searchAsked;
+  const box = document.getElementById("found");
+  const groups = document.getElementById("groups");
+  const shown = (on) => {
+    box.hidden = !on;
+    groups.hidden = on;
+    if (!on) box.replaceChildren();
+  };
+  if (typed === "") return shown(false);
+  let result = null;
+  try {
+    result = await window.__TAURI__.core.invoke("searched", { typed: value });
+  } catch {
+    if (asked === searchAsked) {
+      shown(false);
+      document.getElementById("none-found").hidden = titled;
+    }
+    return;
+  }
+  // Replaced, here or by the shell: the newer search draws.
+  if (asked !== searchAsked || result === null) return;
+  // A meeting is found by its name as its row says it too: an untitled one is named by its day, and the shell knows
+  // titles alone (`screens-and-delight.md` §2 C; #1400, the list's own search before D127a).
+  const titles = new Set(result.titles.map(nameOf));
+  for (const one of groups.querySelectorAll("a.session")) {
+    const day = one.querySelector(".day").textContent;
+    const name = decodeURIComponent(one.getAttribute("href").slice("#/meeting/".length));
+    if (!titles.has(name) && folded(day).includes(typed)) result.titles.push({ folder: name, passage: day, start: null });
+  }
+  const parts = [];
+  [["titles", null], ["minutes", "minutes"], ["transcripts", "transcript"]].forEach(([key, tab], at) => {
+    if (result[key].length === 0) return;
+    const section = element("section", "group found-group");
+    const heading = element("h2", "found-head", words.found[at]);
+    heading.id = `found-${key}`;
+    section.setAttribute("aria-labelledby", heading.id);
+    const list = element("ol");
+    for (const hit of result[key]) {
+      const name = nameOf(hit);
+      const link = element("a", "card session found");
+      link.href = `#/meeting/${encodeURIComponent(name)}`;
+      // The meeting it is in, named as its row names it: its title, or its day; beneath a title found, its day, the
+      // passage already being its title.
+      const row = groups.querySelector(`a.session[href="${link.getAttribute("href")}"]`);
+      const of = key !== "titles" ? row?.querySelector(".day") : row?.querySelector(".on") ?? row?.querySelector(".length");
+      const passage = element("span", "passage", hit.passage);
+      marking(passage, typed.split(/\s+/));
+      // From a transcript, its time before the passage, as the transcript sets a line's: never under a date, where
+      // it would read as an hour.
+      const said = element("span", "found-line");
+      if (hit.start !== null) said.append(element("span", "at", clock(hit.start)));
+      said.append(passage);
+      link.append(said, element("span", "of", of?.textContent ?? name));
+      link.addEventListener("click", () => (cue = { name, tab, start: hit.start }));
+      const item = element("li");
+      item.append(link);
+      list.append(item);
+    }
+    section.append(heading, list);
+    parts.push(section);
+  });
+  box.replaceChildren(...parts);
+  shown(parts.length > 0);
+  document.getElementById("none-found").hidden = parts.length > 0;
+}
+// ↓ from the search to the first result; ↓ and ↑ through them, ↑ from the first back to the search: the results a
+// list the arrows walk, each a link Tab reaches too.
+document.getElementById("find").addEventListener("keydown", (event) => {
+  const first = document.querySelector("#found:not([hidden]) a.found");
+  if (event.key === "ArrowDown" && first) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+document.getElementById("found").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const links = [...document.querySelectorAll("#found a.found")];
+  const at = links.indexOf(document.activeElement);
+  if (at === -1) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  (next < 0 ? document.getElementById("find") : links[Math.min(next, links.length - 1)]).focus();
+});
+// The page a result opened, once drawn: on the tab holding what was found; from a transcript, its line in view and
+// focused, the player cued there, not playing (D127a).
+function cued(page, name) {
+  if (cue?.name !== name) return;
+  const { tab, start } = cue;
+  cue = null;
+  // The result pressed is gone with the search: the focus goes to what it opened, never the body (#1400). From a
+  // summary, its tab where the page is tabbed; else the meeting's name, as a page opened says it (APG).
+  const name_ = page.querySelector(".meeting-title h1");
+  const toName = () => {
+    if (!name_) return;
+    name_.tabIndex = -1;
+    name_.focus({ preventScroll: true });
+  };
+  const summary = document.getElementById("meeting-tabs-panel-minutes");
+  if (tab === "minutes") tabHolding(summary);
+  if (tab !== "transcript") {
+    if (tab === "minutes" && summary?.getAttribute("role") === "tabpanel") summary.focus({ preventScroll: true });
+    else toName();
+    return;
+  }
+  const lines = page.querySelector(".lines");
+  const line = lines && [...lines.children].find((one) => Number(one.dataset.start) === start);
+  if (!line) return toName();
+  tabHolding(line);
+  roam(lines, line);
+  (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+  line.scrollIntoView({ block: "center" });
+  if (player?.name === name) player.seek(start);
 }
 
 // How long the small window says the reminder, in seconds (D50).
@@ -2084,6 +2211,36 @@ function offer(card, label, id, command, session, words) {
   });
   card.append(button);
   return button;
+}
+
+// The six formats built in, in `formats::BUILT_IN`'s order: named by the page's words (D130).
+const BUILT_IN = ["general", "one_to_one", "stand_up", "client_call", "interview", "project_review"];
+
+// A format as a person reads it: a built-in one by the page's words, their own by its name.
+function formatSaid(words, format) {
+  const built = BUILT_IN.indexOf(format.structure);
+  return built >= 0 ? words.format_names[built] : format.name ?? format.structure;
+}
+
+// *Refaire…*'s formats (D130): those offered, the default marked and chosen; the choice for that
+// making alone. None read: no list, the making in the default.
+function formatPick(words) {
+  const row = element("label", "models-row");
+  row.htmlFor = "redo-format";
+  row.hidden = true;
+  const pick = element("select");
+  pick.id = "redo-format";
+  row.append(element("span", "name", words.redo_format), pick);
+  window.__TAURI__.core.invoke("formats_offered").then((formats) => {
+    for (const format of formats.filter((format) => format.shown)) {
+      const option = element("option", "", format.default ? fill(words.format_default, formatSaid(words, format)) : formatSaid(words, format));
+      option.value = format.structure;
+      option.selected = format.default;
+      pick.append(option);
+    }
+    row.hidden = pick.options.length === 0;
+  }, () => {});
+  return [row, () => pick.value || null];
 }
 
 // D93, criterion 5: what a meeting's page offers to make it by — models_offered's answer, read once a
@@ -2661,6 +2818,19 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     const [pick, said] = modelOnPage(onPage, words, "minutes", version, go, words.redo_minutes_do, words.redo_title, box);
     card.append(lineWith(maker, pick), said, box);
   } else card.append(element("p", "maker", maker));
+  // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
+  if (read.structure) {
+    const named = element("p", "says", "");
+    named.id = "minutes-format";
+    named.hidden = true;
+    card.append(named);
+    window.__TAURI__.core.invoke("formats_offered").then((formats) => {
+      const format = formats.find((format) => format.structure === read.structure);
+      if (!format) return named.remove();
+      named.textContent = fill(words.minutes_format, formatSaid(words, format));
+      named.hidden = false;
+    }, () => named.remove());
+  }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).
   const written = element("p", "note", words.minutes_ai);
   written.id = "minutes-ai";
@@ -2987,11 +3157,12 @@ const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 // The word sought marked where it is found, accents and case aside as the search reads (#1078): `<mark>`, the
 // HTML element for a run of text highlighted for its relevance to what the user is doing. Marks before are
-// taken away first; nothing sought, none.
+// taken away first; nothing sought, none. Several words sought apart (D127a's results), each is marked where it is.
 function marking(root, wanted) {
   for (const old of root.querySelectorAll("mark")) old.replaceWith(old.textContent);
   root.normalize();
-  if (!wanted) return;
+  const words = [wanted].flat().filter(Boolean);
+  if (words.length === 0) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => (node.parentElement.closest("svg, select, button") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
@@ -3011,9 +3182,13 @@ function marking(root, wanted) {
     }
     at.push(node.data.length);
     const found = [];
-    for (let from = flat.indexOf(wanted); from !== -1; from = flat.indexOf(wanted, from + wanted.length)) found.push([at[from], at[from + wanted.length]]);
+    for (const word of words)
+      for (let from = flat.indexOf(word); from !== -1; from = flat.indexOf(word, from + word.length)) found.push([at[from], at[from + word.length]]);
+    // In the text's order, a word inside another's mark left to it.
+    let reached = -1;
+    const apart = found.sort((a, b) => a[0] - b[0]).filter(([start, end]) => start >= reached && (reached = end, true));
     let rest = node;
-    for (const [start, end] of found.reverse()) {
+    for (const [start, end] of apart.reverse()) {
       const tail = rest.splitText(start);
       tail.splitText(end - start);
       const mark = document.createElement("mark");
@@ -3891,6 +4066,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     nameField(button.parentElement, button, session, words, typing.value, namingRefused, typing.focused);
     if (typing.focused) document.getElementById("naming").setSelectionRange(typing.caret, typing.end);
   }
+  cued(page, nameOf(session));
 }
 
 // A name refused while its field stays open, until the page is left.
@@ -7014,6 +7190,8 @@ async function draw(mine, again) {
     showMeeting(opened, words);
     drawnMeeting = fresh;
   }
+  // Kept as it was drawn, a result's cue is still owed: its focus, its tab, its line (#1400).
+  else if (kept) cued(page, name);
   if (opened) page.dataset.at = address;
   else delete page.dataset.at;
   paintMakings();
