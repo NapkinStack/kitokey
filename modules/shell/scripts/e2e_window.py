@@ -17723,7 +17723,7 @@ def main() -> int:
             to_agree("agree-local-open")
             press(browser, "agree-local-open")
             Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
-            press(browser, "agree-local-write")
+            browser.find_element(By.ID, "agree-local-write").click()
             here = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
             text = window.file.read_text()
             check(
