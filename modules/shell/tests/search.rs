@@ -300,3 +300,74 @@ fn warmed_before_a_word_is_typed_every_file_is_kept_and_the_results_are_the_same
     assert_eq!(corpus.held(), 3, "a's summary and transcript, b's transcript");
     assert_eq!(corpus.found(&listed, "devis", &|| true), Some(found(root.path(), "devis")));
 }
+
+#[test]
+fn a_search_past_its_deadline_reads_one_meeting_more_each_time_newest_first_until_complete() {
+    // D127 c2: a search answers within its deadline with every title and what it has read, newest meetings first, and
+    // says it is not complete; asked again, what it found before comes first and unchanged — the window appends, never redraws —,
+    // one meeting more each time at least, until it is complete and finds what a search reading every file finds.
+    let root = tempfile::tempdir().unwrap();
+    for (name, day, title) in [("a", "03", None), ("b", "02", None), ("c", "01", Some("Budget 2027"))] {
+        meeting(
+            root.path(),
+            name,
+            &format!("2026-11-{day}T10:00:00+01:00"),
+            title,
+            Some("## Points\n\nLe budget est revu."),
+            &[(2.0, "Le devis du budget.")],
+        );
+    }
+    let corpus = search::Corpus::default();
+    let listed = sessions::list(root.path(), None);
+    let past = std::time::Instant::now();
+    let mut seen: Vec<Found> = Vec::new();
+    loop {
+        let now = corpus.found_until(&listed, "budget", &|| true, past).expect("not replaced");
+        if let Some(before) = seen.last() {
+            assert!(now.minutes.starts_with(&before.minutes), "{now:?} after {before:?}");
+            assert!(now.transcripts.starts_with(&before.transcripts), "{now:?} after {before:?}");
+            assert!(now.minutes.len() > before.minutes.len() || now.complete, "no progress: {now:?}");
+        }
+        let complete = now.complete;
+        seen.push(now);
+        if complete || seen.len() > 5 {
+            break;
+        }
+    }
+    assert_eq!(
+        names(&seen[0].minutes),
+        ["a"],
+        "the newest meeting first, one meeting read: {:?}",
+        seen[0]
+    );
+    assert!(!seen[0].complete);
+    assert_eq!(
+        names(&seen[0].titles),
+        ["c"],
+        "every title at the first answer, no file read for it: {:?}",
+        seen[0]
+    );
+    assert!(
+        seen.iter().all(|one| one.titles == seen[0].titles),
+        "the titles never grow: {seen:?}"
+    );
+    let last = seen.last().unwrap();
+    assert!(last.complete, "complete within one call a meeting: {seen:?}");
+    assert_eq!(names(&last.minutes), ["a", "b", "c"]);
+    assert_eq!(*last, found(root.path(), "budget"));
+    // Everything kept: complete at once, the deadline past.
+    assert!(corpus.found_until(&listed, "devis", &|| true, past).unwrap().complete);
+}
+
+#[test]
+fn a_search_with_time_left_reads_everything_and_is_complete() {
+    let root = tempfile::tempdir().unwrap();
+    meeting(root.path(), "a", "2026-11-03T10:00:00+01:00", None, None, &[(2.0, "Le devis.")]);
+    meeting(root.path(), "b", "2026-11-02T10:00:00+01:00", None, None, &[(2.0, "Le devis.")]);
+    let later = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let found = search::Corpus::default()
+        .found_until(&sessions::list(root.path(), None), "devis", &|| true, later)
+        .unwrap();
+    assert!(found.complete);
+    assert_eq!(names(&found.transcripts), ["a", "b"]);
+}
