@@ -1537,10 +1537,22 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
 }
 let searchWarmed = false;
 
-// The sidebar's search (D61): the meetings whose row holds what is typed, the others hidden.
+// The sidebar's search (D61, D127): the words typed go to the shell, whose answers replace the list (`found`). The
+// list's rows are never touched one by one while it answers: hiding 500 rows one at a time took WebKitGTK 1.9 s and
+// showing them again 2.1 s (D127 c2, measured on the release build) — the list is hidden whole, in one write.
 function sought() {
   // Accents and case aside, as the transcript's own search reads.
-  const typed = folded(document.getElementById("find").value.trim());
+  const value = document.getElementById("find").value;
+  // A filter by title left by a shell that did not answer: undone, the rows as they were.
+  if (rowsFiltered) titleFiltered("");
+  found(value, folded(value.trim()));
+}
+
+// The rows filtered by what their row says, the others hidden, the words marked: only when the shell did not answer
+// (the search as it was before D127). Whether a row is left.
+let rowsFiltered = false;
+function titleFiltered(typed) {
+  rowsFiltered = typed !== "";
   let any = false;
   for (const section of document.querySelectorAll("#groups .group")) {
     let some = false;
@@ -1552,9 +1564,7 @@ function sought() {
     section.hidden = !some;
     any ||= some;
   }
-  // « Nothing found » once the shell answered (`found`), never while it reads: no flash of it before the results.
-  document.getElementById("none-found").hidden = true;
-  found(document.getElementById("find").value, typed, any);
+  return any;
 }
 
 // D127a: the words typed sought in the meetings' summaries and transcripts too, by the shell (`searched`): the results
@@ -1570,19 +1580,24 @@ let searchAsked = 0;
 const FOUND_FIRST = 50;
 // The meeting a result opened, until its page is drawn: its tab, and from a transcript its line.
 let cue = null;
-async function found(value, typed, titled) {
+async function found(value, typed) {
   const asked = ++searchAsked;
   const box = document.getElementById("found");
   const groups = document.getElementById("groups");
   const seeking = document.getElementById("seeking");
   const none = document.getElementById("none-found");
-  const shown = (on) => {
-    box.hidden = !on;
-    groups.hidden = on;
-    if (!on) box.replaceChildren();
-  };
-  seeking.hidden = true;
-  if (typed === "") return shown(false);
+  none.hidden = true;
+  if (typed === "") {
+    seeking.hidden = box.hidden = true;
+    groups.hidden = false;
+    box.replaceChildren();
+    return;
+  }
+  // The list hidden whole, the results' box in its place; « Recherche… » said at once when nothing is shown yet,
+  // before the shell is asked. Results already shown stay until the new ones come.
+  groups.hidden = true;
+  box.hidden = false;
+  if (!box.firstChild) seeking.hidden = false;
   // By group, what came and what is drawn of it; none drawn yet: the box is emptied at the first answer.
   let drawn = null;
   for (;;) {
@@ -1591,9 +1606,11 @@ async function found(value, typed, titled) {
       result = await window.__TAURI__.core.invoke("searched", { typed: value });
     } catch {
       if (asked === searchAsked) {
-        shown(false);
-        seeking.hidden = true;
-        none.hidden = titled;
+        // The shell unread: the rows filtered by their title, as before D127.
+        seeking.hidden = box.hidden = true;
+        box.replaceChildren();
+        groups.hidden = false;
+        none.hidden = titleFiltered(typed);
       }
       return;
     }
@@ -1613,11 +1630,9 @@ async function found(value, typed, titled) {
       }
     }
     foundMore(box, groups, drawn, result, typed);
-    const any = drawn.size > 0;
-    shown(any);
     seeking.hidden = result.complete;
     // « Nothing found » once every meeting is read, never while it reads.
-    none.hidden = !result.complete || any;
+    none.hidden = !result.complete || drawn.size > 0;
     if (result.complete) return;
   }
 }
