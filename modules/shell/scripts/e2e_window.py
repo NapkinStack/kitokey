@@ -11371,6 +11371,7 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                   and said == [True, seeking_word[short], "status"]
                   and not browser.find_element(By.ID, "none-found").is_displayed(),
                   [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
+            shot_themed(browser, f"dg-seeking-{short}-{theme}", theme)
             # The focus on the result drawn, marked; then the held answer let go.
             browser.find_element(By.ID, "find").click()
             ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
@@ -11395,6 +11396,8 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             more = "const m = document.querySelector('#found .found-more'); return m && !m.hidden ? m.textContent : null"
             got = [len(browser.execute_script(results)[0][2]) if fifty else None, browser.execute_script(more)]
             check(f"{short}, 60 results: the first 50 drawn, a button the others", fifty and got[1] == more_word[short], got)
+            browser.execute_script("document.querySelector('#found .found-more').scrollIntoView({ block: 'end' })")
+            shot_themed(browser, f"dg-fifty-more-{short}-{theme}", theme)
             browser.execute_script("document.querySelector('#found .found-more').focus()")
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             sixty = wait_for(browser, lambda b: len(b.execute_script(results)[0][2]) == 60, 10)
