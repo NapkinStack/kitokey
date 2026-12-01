@@ -44,7 +44,9 @@ def meeting(folder: Path, at: int, started: dt.datetime, minutes: int, chance: r
     start, end_of_meeting = 0.0, minutes * 60.0
     while start < end_of_meeting - 5:
         length = round(chance.uniform(2.0, 6.0), 1)
-        lines.append({"type": "segment", "speaker": chance.choice(["me", "them"]), "track": chance.choice(["local", "remote"]),
+        # As `transcript/v1` has it: `me` heard on `local`, `others` on `remote` — any other line the shell skips.
+        speaker = chance.choice(["me", "others"])
+        lines.append({"type": "segment", "speaker": speaker, "track": "local" if speaker == "me" else "remote",
                       "voice": None, "start": round(start, 1), "end": round(start + length, 1), "text": sentence(chance)})
         start += length + round(chance.uniform(0.2, 1.5), 1)
     if at in PLACED:
