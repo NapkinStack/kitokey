@@ -11332,10 +11332,12 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             back(browser)
             hit = lambda folder, passage, start=None: {"folder": str(folder), "passage": passage, "start": start}
             answers = [
-                {"typed": "budget", "titles": [], "minutes": [hit(summarised, "Le budget est revu en janvier.")], "transcripts": [], "complete": False},
-                {"hold": True, "typed": "budget", "titles": [], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                # Every title at the first answer, as the shell gives them.
+                {"typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                 "transcripts": [], "complete": False},
+                {"hold": True, "typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
                  "transcripts": [hit(heard, "Le Budget, on en parle jeudi.", 75.4)], "complete": False},
-                {"typed": "budget", "titles": [], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
+                {"typed": "budget", "titles": [hit(titled, "Budget 2027")], "minutes": [hit(summarised, "Le budget est revu en janvier.")],
                  "transcripts": [hit(heard, "Le Budget, on en parle jeudi.", 75.4)], "complete": True},
                 # « salle » typed, answered for « sa »: dropped.
                 {"typed": "sa", "titles": [], "minutes": [hit(other, "La salle est trouvée.")], "transcripts": [], "complete": True},
@@ -11356,10 +11358,11 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 answers)
             seeking = "const s = document.getElementById('seeking'); return [!s.hidden && s.getClientRects().length > 0, s.textContent, s.getAttribute('role')]"
             typed(browser, "budget")
-            first = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 1, 10)
+            first = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 2, 10)
             said = browser.execute_script(seeking)
             check(f"{short}, the search not complete: what came is drawn, « {seeking_word[short]} » said in a status",
-                  first and browser.execute_script(results)[0][2][0][0] == summarised.name and said == [True, seeking_word[short], "status"]
+                  first and [[g[0], g[2][0][0]] for g in browser.execute_script(results)] == [[heads[0], titled.name], [heads[1], summarised.name]]
+                  and said == [True, seeking_word[short], "status"]
                   and not browser.find_element(By.ID, "none-found").is_displayed(),
                   [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
             # The focus on the result drawn, marked; then the held answer let go.
@@ -11368,13 +11371,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches('#found a.found')"), 3)
             browser.execute_script("document.activeElement.dataset.kept = 'yes'")
             browser.execute_script("window.__go = true")
-            appended = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 2
+            appended = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3
                                 and not b.execute_script(seeking)[0], 10)
             got = [browser.execute_script(results), browser.execute_script(focus_in, "#found"),
                    browser.execute_script("return document.activeElement.dataset.kept ?? null"), browser.execute_script(seeking),
                    browser.execute_script("return window.__asked")]
             check(f"{short}, the rest appended in its group's place, the result drawn before kept with the focus on it; complete, the status gone",
-                  appended and [g[0] for g in got[0]] == heads[1:] and got[0][1][2][0][0] == heard.name and got[1][1] and got[2] == "yes"
+                  appended and [g[0] for g in got[0]] == heads and got[0][2][2][0][0] == heard.name and got[1][1] and got[2] == "yes"
                   and got[4] == 3, got)
             typed(browser, "salle")
             time.sleep(0.5)
