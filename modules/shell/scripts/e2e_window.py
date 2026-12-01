@@ -14151,6 +14151,67 @@ def corrections_gated(now: dt.datetime) -> None:
         server.shutdown()
 
 
+def agreement_kept_drawn_again(now: dt.datetime) -> None:
+    """DM. #1420, D101: the agreement page drawn again under the person — the shell writing one of its files — keeps
+    what they were doing: the local choice they opened, the model they picked, « remember » ticked, the focus on the
+    list; never folded again with the focus moved to « Envoyer », the button that sends the meeting away."""
+    print("DM. the agreement drawn again keeps the local choice open, its model, « remember » and the focus (#1420, D101)")
+    agreeing = WORK / "agreement-kept"
+    asked = agreeing / "2026-10-18_11-00"
+    asked.mkdir(parents=True)
+    (asked / "session.json").write_text('{"contract":"session-audio/v2","started":"2026-10-18T11:00:00+02:00","stopped":"2026-10-18T11:20:00+02:00","tracks":{}}')
+    (asked / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"others","track":"remote","start":0.0,"end":2.0,"text":"Le budget est validé."}\n'
+        '{"type":"complete","duration":1200.0}\n'
+    )
+
+    # Ollama on this computer, two models held: the agreement offers to write the minutes here instead.
+    class Ollama(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_GET(self):
+            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
+    threading.Thread(target=ollama.serve_forever, daemon=True).start()
+    online = 'minutes_provider = "https://openrouter.ai/api/v1"\nminutes_model = "a-model"\n'
+    try:
+        with Window(agreeing, "fr_FR.UTF-8", online, ollama=f"http://127.0.0.1:{ollama.server_port}") as browser:
+            browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
+            if not wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 10):
+                check("the agreement offers to write the minutes on this computer, Ollama holding models (#1420)", False,
+                      browser.find_element(By.ID, "agree").text)
+                return
+            press(browser, "agree-local-open")
+            wait_for(browser, lambda b: b.find_element(By.ID, "agree-local").is_displayed(), 5)
+            Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("mistral:7b")
+            browser.execute_script("const t = document.getElementById('agree-remember'); t.checked = true;"
+                                   " document.getElementById('agree-local').focus()")
+            state = ("const l = document.getElementById('agree-local'), t = document.getElementById('agree-remember');"
+                     " return {open: !!l && l.getClientRects().length > 0, model: l?.value ?? null,"
+                     " remember: !!t?.checked, focus: document.activeElement?.id || document.activeElement?.tagName}")
+            before = browser.execute_script(state)
+            # Drawn again as when the shell writes a file meanwhile: refresh(), waited for to its end.
+            drawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                                 " refresh().then(() => done(true), () => done(false))")
+            time.sleep(0.5)
+            after = browser.execute_script(state)
+            check("fr: the agreement drawn again keeps the local choice open, « mistral:7b » chosen, « remember » ticked,"
+                  " the focus on the list — never on « Envoyer » (#1420, D101)",
+                  drawn and before == {"open": True, "model": "mistral:7b", "remember": True, "focus": "agree-local"} and after == before,
+                  {"drawn": drawn, "before": before, "after": after})
+    finally:
+        ollama.shutdown()
+
+
 def press_on_the_page_left(now: dt.datetime) -> None:
     """BL. Another page asked for: the page left is gone at once, nothing of it to press; a drawing
     that fails is said, with a way out and a way to try again; what is agreed to names its meeting."""
@@ -18944,6 +19005,7 @@ def main() -> int:
     meeting_language(now)
     transcript_corrected(now)
     corrections_gated(now)
+    agreement_kept_drawn_again(now)
     press_on_the_page_left(now)
     context_gaps(now)
     two_panes(now)
