@@ -221,3 +221,82 @@ fn a_newer_search_asked_makes_the_older_one_no_longer_current() {
     assert!(!searches.current(older), "a newer search asked, the older one stops");
     assert!(searches.current(newer), "the newer one goes on");
 }
+
+#[test]
+fn what_is_kept_between_searches_follows_the_files_rewritten_and_the_meetings_gone() {
+    // The shell's own memory of what was read (`Shell::corpus`, D127 b): a file rewritten is read again, a meeting
+    // gone is forgotten; the same results as a search that reads every file.
+    let root = tempfile::tempdir().unwrap();
+    meeting(
+        root.path(),
+        "a",
+        "2026-11-03T10:00:00+01:00",
+        None,
+        Some("## Points\n\nLe budget est revu."),
+        &[(1.0, "Bonjour.")],
+    );
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du devis.")],
+    );
+    let corpus = search::Corpus::default();
+    let kept = |typed: &str| {
+        corpus
+            .found(&sessions::list(root.path(), None), typed, &|| true)
+            .expect("not replaced")
+    };
+    assert_eq!(kept("devis"), found(root.path(), "devis"));
+    assert_eq!(names(&kept("devis").transcripts), ["b"]);
+    assert!(kept("planning").transcripts.is_empty());
+    // Rewritten — a transcript made again —: its new words found, its old ones no longer.
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du planning, encore.")],
+    );
+    assert_eq!(names(&kept("planning").transcripts), ["b"], "the new words of a file rewritten");
+    assert!(kept("devis").transcripts.is_empty(), "its old words gone");
+    assert_eq!(kept("planning"), found(root.path(), "planning"));
+    // A summary removed, then a meeting gone: nothing of them found.
+    fs::remove_file(root.path().join("a").join("minutes.md")).unwrap();
+    assert!(kept("budget").minutes.is_empty(), "a summary removed");
+    fs::remove_dir_all(root.path().join("b")).unwrap();
+    assert!(kept("planning").transcripts.is_empty(), "a meeting gone");
+    assert_eq!(corpus.held(), 1, "only the meetings listed are kept: {}", corpus.held());
+}
+
+#[test]
+fn warmed_before_a_word_is_typed_every_file_is_kept_and_the_results_are_the_same() {
+    // The search's field focused or the palette opened (D127 b): the files read then, off the window, so the first word
+    // typed finds them kept.
+    let root = tempfile::tempdir().unwrap();
+    meeting(
+        root.path(),
+        "a",
+        "2026-11-03T10:00:00+01:00",
+        None,
+        Some("## Points\n\nLe budget est revu."),
+        &[(1.0, "Bonjour.")],
+    );
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du devis.")],
+    );
+    meeting(root.path(), "c", "2026-11-01T10:00:00+01:00", None, None, &[]);
+    let corpus = search::Corpus::default();
+    let listed = sessions::list(root.path(), None);
+    corpus.warm(&listed);
+    assert_eq!(corpus.held(), 3, "a's summary and transcript, b's transcript");
+    assert_eq!(corpus.found(&listed, "devis", &|| true), Some(found(root.path(), "devis")));
+}
