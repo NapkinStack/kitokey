@@ -280,13 +280,24 @@ function channelSheet(words) {
 // engine card for the meeting, its own choice checked — « Par défaut » being Settings' —, the panels' notes, « Annuler »
 // then a button naming the making, never an engine. Another engine chosen is kept for the meeting first, as Refaire…
 // keeps it (D93, D96); then the making starts, said where it is made (D25). Escape keeps everything as it was.
+// The page's one banner of refusals (D121 4b-2b, criterion 5): the trash, the folder, an export, a send, « Confidentielle »,
+// the models « Refaire » reads — a page's error in a banner, a field's beside its field, as GNOME's and Apple's HIG
+// place them. An alert, one sentence at a time, the last replacing the one before; the focus left where it is; emptied
+// when the next of these actions begins, never by a timer (WCAG 2.2.1). Successes are the toast's, never said here.
+function pageRefused(sentence) {
+  const banner = document.getElementById("page-said");
+  if (!banner) return;
+  banner.querySelector("p").textContent = sentence;
+  banner.hidden = sentence === "";
+}
+
 async function redoDialog(session, words, step, corrected = false) {
   const back = document.activeElement;
   const name = nameOf(session);
-  // Not read: said under the bar, where the meeting says what it refused, and no dialog opens.
+  // Not read: said in the page's banner, and no dialog opens.
+  pageRefused("");
   const offered = await window.__TAURI__.core.invoke("models_offered", { name }).catch((why) => {
-    const said = document.getElementById("trash-said");
-    if (said) said.textContent = fill(words.models_not_read, why);
+    pageRefused(fill(words.models_not_read, why));
     return null;
   });
   if (!offered) return;
@@ -899,9 +910,6 @@ function confidentialCard(session, confidential, words) {
   card.setAttribute("aria-describedby", described.id);
   const left = element("p", "left");
   left.id = "confidential-left";
-  const said = element("p", "says");
-  said.id = "confidential-said";
-  said.setAttribute("role", "status");
   const paint = (shown) => {
     card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
@@ -911,16 +919,15 @@ function confidentialCard(session, confidential, words) {
     card.prepend(drawn);
     left.textContent = leftSaid(words, shown.left);
     left.hidden = left.textContent === "";
-    said.hidden = said.textContent === "";
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";
     // Pressed at once, as a switch moves under the finger; put back if the save is refused.
     card.setAttribute("aria-pressed", String(on));
     waiting(card, true);
+    pageRefused("");
     try {
       const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on });
-      said.textContent = "";
       paint(shown);
       // Its lists read again, in place: no service offered once said confidential (D91, D93).
       if (pageOffered?.name === name) pageOffered.again();
@@ -928,8 +935,7 @@ function confidentialCard(session, confidential, words) {
       if (shown.on) document.getElementById("send-panel")?.remove();
     } catch {
       card.setAttribute("aria-pressed", String(!on));
-      said.textContent = words.confidential_not_saved;
-      said.hidden = false;
+      pageRefused(words.confidential_not_saved);
     }
     waiting(card, false);
     readMakings();
@@ -940,7 +946,7 @@ function confidentialCard(session, confidential, words) {
   card.append(element("span", "name", words.confidential_chip), sw);
   paint(confidential);
   confidentialShown = { name, paint };
-  return [card, left, said, described];
+  return [card, left, described];
 }
 
 // A session's folder name: what the window calls it, and the only date it says when its start
@@ -3754,7 +3760,7 @@ function meetingTabs(columns, name, words, summary, transcript, summarised) {
 // Asked first in the platform's own dialog (D120's `ask`, PDR-0008): what the meeting holds, that the system's trash
 // restores it, « Annuler » focused, the confirm destructive; Escape answers no, the focus back on « Plus ». Yes: sent
 // as « Faire de la place » sends it, the whole folder to the system's trash; refused (being recorded or made), said.
-async function trashAsked(session, transcript, minutes, words, refused) {
+async function trashAsked(session, transcript, minutes, words) {
   const name = nameOf(session);
   const held = [session.audio > 0, transcript.state === "present", minutes.state === "present"]
     .map((there, at) => (there ? words.trash_parts[at] : null))
@@ -3763,11 +3769,11 @@ async function trashAsked(session, transcript, minutes, words, refused) {
   const yes = await ask({ title: words.trash_ask, says: [holds, words.trash_restore].filter(Boolean).join(" "),
     cancel: words.trash_cancel, confirm: words.trash_confirm, destructive: true });
   if (!yes) return;
-  refused.textContent = "";
+  pageRefused("");
   try {
     await window.__TAURI__.core.invoke("freed", { names: [name], whole: true });
   } catch (why) {
-    refused.textContent = fill(words.trash_refused, why);
+    pageRefused(fill(words.trash_refused, why));
     return;
   }
   // The list next, the focus on the meeting after it — or before it, the last one —, or on the list.
@@ -3824,13 +3830,14 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // dialog, written by `kitokey-export` (exporting/v1). Nothing when the dialog is closed.
   const exportTo = (format) => async () => {
     shared.textContent = "";
+    pageRefused("");
     const to = await window.__TAURI__.core.invoke("export_file_chosen", { name, format }).catch(() => null);
     if (!to) return;
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
       shared.textContent = fill(words.export_done, to.split(/[\\/]/).pop());
     } catch (why) {
-      shared.textContent = sentenceOf(String(why));
+      pageRefused(sentenceOf(String(why)));
     }
   };
   // « Envoyer… » sends where a channel is set up; with none, the summary's card says so (`sending_of`) and the item
@@ -3840,7 +3847,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const shareSend = () => {
     if (document.getElementById("send-open")) return press("send-open")();
     if (shareAddsChannel) return channelSheet(words);
-    shared.textContent = minutes.state === "present" ? words.send_unread : words.send_nothing;
+    pageRefused(minutes.state === "present" ? words.send_unread : words.send_nothing);
   };
   const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes")],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
@@ -3873,10 +3880,6 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const redo = redoing.length
     ? moreActions(redoing, words, { id: "redo-open", menuId: "redo-menu", glyph: "rotate-ccw", label: words.meeting_redo, name: words.meeting_redo, chevron: true })
     : null;
-  // A meeting refused the trash (being recorded or made): said in place, nothing moved.
-  const refused = element("p", "note warn");
-  refused.id = "trash-said";
-  refused.setAttribute("role", "status");
   // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
   // last, asked in a dialog first, « Annuler » focused, its confirm destructive (PDR-0008).
   const rarer = [
@@ -3900,9 +3903,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     }]);
     top.append(copied);
   }
-  rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words, refused), true]);
+  rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words), true]);
   actions.append(...[share, redo].filter(Boolean), moreActions(rarer, words));
-  top.append(refused);
   // The way back is the pane's, under 840 px alone (D61).
   top.append(actions);
   // The meeting's header (D89, board 4): a bar of 56 px, its name, how long and how heavy beside
@@ -3987,7 +3989,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const same = page.dataset.name === nameOf(session);
   const typing = same && naming ? { value: naming.value, caret: naming.selectionStart, end: naming.selectionEnd, focused: document.activeElement === naming } : null;
   page.dataset.name = nameOf(session);
-  const [secret, left, secretSaid, secretDescribed] = confidentialCard(session, confidential, words);
+  const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
     (chosen) => window.__TAURI__.core.invoke("language_set", { name: nameOf(session), language: chosen }),
     language, languages, words, meeting_language, apple, system_language, "meeting-language", "language-said", nameOf(session),
@@ -3997,14 +3999,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   gone.id = "models-gone";
   gone.textContent = models_gone.map((step) => (step === "transcription" ? words.models_gone_transcription : words.models_gone_minutes)).join(" ");
   gone.hidden = models_gone.length === 0;
-  // The meeting's folder, in « Détails » (D121 4b): refused, said where the trash's refusal is. On the row of the context
+  // The meeting's folder, in « Détails » (D121 4b): refused, said in the page's banner (`pageRefused`). On the row of the context
   // and the language, as they are drawn: its icon, its word, its own width (mock-up v5's folder, v5-accepted.html:733).
   const folderOpen = element("button", "setting");
   folderOpen.append(icon("folder"), element("b", "value", words.open_folder));
   folderOpen.type = "button";
   folderOpen.id = "open-folder";
-  folderOpen.addEventListener("click", () => window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) })
-    .catch((why) => { document.getElementById("trash-said").textContent = why; }));
+  folderOpen.addEventListener("click", () => {
+    pageRefused("");
+    window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) }).catch((why) => pageRefused(why));
+  });
   const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
   // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
   // each time a meeting is opened; open, kept so through each redraw of the same meeting.
@@ -4021,7 +4025,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
   // name (window.css): what had left and what was not saved said under the bar.
   const privacy = element("div", "meeting-private");
-  privacy.append(left, secretSaid, secret, secretDescribed);
+  privacy.append(left, secret, secretDescribed);
   shared.before(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings.
@@ -4036,7 +4040,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   step.setAttribute("aria-live", "polite");
   const cancel = element("span", "cancel");
   making.append(step, element("span", "by"), element("span", "left"), cancel, element("div", "segments"));
-  page.replaceChildren(head, making, details, drawn, columns);
+  // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
+  // that what it says stays and is not announced again; another meeting starts with none.
+  const banner = (same && document.getElementById("page-said")) || element("div", "banner warning");
+  if (!banner.id) {
+    banner.id = "page-said";
+    banner.setAttribute("role", "alert");
+    banner.append(icon("triangle-alert"), element("p", ""));
+    banner.hidden = true;
+  }
+  page.replaceChildren(head, making, details, drawn, banner, columns);
   paintBar();
   // The line being said, marked while it plays; the page stays where the user left it (D26, the
   // decider, 2026-10-24: following the line was intrusive).
