@@ -97,6 +97,15 @@ stream, the transcript is untouched and the minutes that were there are still th
 that is not minutes is asked for once more first, the same request: with `qwen3:8b` on this
 laptop, one answer in eleven had another form (#366).
 
+An engine asked with no key — Ollama, llama.cpp's server — is asked the minutes in their
+sections' shape, a JSON schema of the meeting's title and of each section of its structure
+(`general`'s without one), their title and content: Ollama's `format` on its own route,
+`response_format` on OpenAI's form (D141, #1221: `qwen3:8b` answered a long meeting without its
+`##` sections: 5 answers refused of 6, 2026-11-25). Its JSON is written as the same Markdown, and judged as any answer;
+an engine that ignores the schema and answers in sections is still read; a thought left before
+the answer (`<think>…</think>`) is set aside. A provider with a key is asked as before.
+`scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox.
+
 What it does is logged — each step and each failure with its detail, never a word of the
 meeting, its context or a key (ADR-0007): one JSON line per step in
 `$XDG_STATE_HOME/kitokey/logs/summary.<date>.jsonl` (UTC), fourteen days kept and the folder
