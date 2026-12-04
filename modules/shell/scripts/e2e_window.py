@@ -14152,10 +14152,10 @@ def corrections_gated(now: dt.datetime) -> None:
 
 
 def agreement_kept_drawn_again(now: dt.datetime) -> None:
-    """DM. #1420, D101: the agreement page drawn again under the person — the shell writing one of its files — keeps
+    """DO. #1420, D101: the agreement page drawn again under the person — the shell writing one of its files — keeps
     what they were doing: the local choice they opened, the model they picked, « remember » ticked, the focus on the
     list; never folded again with the focus moved to « Envoyer », the button that sends the meeting away."""
-    print("DM. the agreement drawn again keeps the local choice open, its model, « remember » and the focus (#1420, D101)")
+    print("DO. the agreement drawn again keeps the local choice open, its model, « remember » and the focus (#1420, D101)")
     agreeing = WORK / "agreement-kept"
     asked = agreeing / "2026-10-18_11-00"
     asked.mkdir(parents=True)
