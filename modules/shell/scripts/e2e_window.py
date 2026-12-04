@@ -11571,6 +11571,13 @@ def titled_from_highlight(now: dt.datetime) -> None:
         check("named by the user: their name the heading, the mark gone from the page", renamed and got[2] is None, got)
         row = wait_for(browser, lambda b: b.execute_script(rows_said)[0][0] == "Point devis", 5)
         check("and from its row", row and browser.execute_script(rows_said)[0][2] is None, browser.execute_script(rows_said)[0])
+    # In English: the mark's own word, its name to a screen reader (WCAG 2.2 SC 1.1.1, 4.1.2), never an image without one.
+    with Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 5, 10)
+        rows = browser.execute_script(rows_said)
+        said = "Title suggested by Kitokey"
+        check("en: the titles Kitokey took marked « Title suggested by Kitokey », a named image and its tooltip",
+              all(row[2] == ["img", said, said, True] for row in rows[1:3]), rows[1:3])
 
 
 def palette_used(now: dt.datetime) -> None:

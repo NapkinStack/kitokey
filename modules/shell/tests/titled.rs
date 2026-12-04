@@ -139,3 +139,13 @@ fn a_summary_that_does_not_read_or_holds_no_words_gives_no_title() {
     fs::write(dir.join("minutes.md"), "Le budget.\n").unwrap();
     assert_eq!(listed(&all), (None, false), "no front matter");
 }
+
+/// Kitokey's mark said in each language, never empty — an image without a name (WCAG 2.2 SC 1.1.1, 4.1.2) — and each
+/// language its own word.
+#[test]
+fn the_mark_is_said_in_each_language() {
+    use kitokey_shell::words::{Language, window};
+    let (english, french) = (window(Language::English).title_guessed, window(Language::French).title_guessed);
+    assert!(!english.trim().is_empty() && !french.trim().is_empty(), "{english:?} {french:?}");
+    assert_ne!(english, french);
+}
