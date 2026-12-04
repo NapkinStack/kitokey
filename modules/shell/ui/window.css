@@ -109,6 +109,11 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .named { display: contents; }
 .meeting-head .named .on { flex: 1 1 100%; }
 .meeting-head .named h1 { min-width: 0; }
+/* A title, the user's or Kitokey's (D127), on one line beside its length and weight, cut with an ellipsis when long,
+   whole in its tooltip and to a screen reader: the bar stays one line over the date's (D89). */
+.meeting-head .meeting-title { display: grid; grid-template-columns: minmax(0, max-content) auto auto; justify-content: start; }
+.meeting-head .named .on, .meeting-head .meeting-title:has(.naming) h1 { grid-column: 1 / -1; }
+.meeting-head .meeting-title h1 .rename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
 .relief { width: 100%; height: 88px; }
 .relief rect { rx: 2px; }

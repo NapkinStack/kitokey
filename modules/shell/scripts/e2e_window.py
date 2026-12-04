@@ -13442,8 +13442,9 @@ def two_panes(now: dt.datetime) -> None:
         check("the pane shows the last meeting, marked in the list", shown(browser) == names[-1]
               and current(browser) == [f"#/meeting/{names[-1]}"], (shown(browser), current(browser)))
         said = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map(r => ["
-                                      "r.querySelector('.day')?.textContent, r.querySelector('.length')?.textContent,"
+                                      "(r.querySelector('.on') ?? r.querySelector('.day'))?.textContent, r.querySelector('.length')?.textContent,"
                                       " [...r.querySelectorAll('.holds .chip')].filter(c => !c.hidden).length, [...r.querySelectorAll('.mark')].map(m => m.getAttribute('aria-label'))])")
+        # A title the summary gave (D127, criterion 3): its date beneath it, read there.
         check("each meeting in the list says its title and date, its length and, by its marks, what it holds; no chip at rest (D89)",
               len(said) == len(names) and all(day and day not in names and " · " in day and any(c.isdigit() for c in day.split(" · ")[0])
                                                and length == "30 min" and chips == 0 for day, length, chips, _ in said)
@@ -17500,11 +17501,17 @@ def main() -> int:
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
                 " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"
-                " return [b.getBoundingClientRect().height, s.borderBottomColor === line && s.borderBottomWidth === '1px', [...l.children].map(c => c.textContent),"
+                " const on = b.querySelector('.named .on'), title = b.querySelector('.meeting-title');"
+                " const most = 56 + (on ? on.getBoundingClientRect().height + parseFloat(getComputedStyle(title).rowGap) : 0);"
+                " const height = b.getBoundingClientRect().height;"
+                " return [on ? height <= most : height === 56, s.borderBottomColor === line && s.borderBottomWidth === '1px', [...l.children].map(c => c.textContent),"
                 " l.getBoundingClientRect().left > h.getBoundingClientRect().right && Math.abs(l.getBoundingClientRect().bottom - h.getBoundingClientRect().bottom) < 6,"
-                " [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent)]")
-            check("the header: a bar of 56 px over its divider, its length and weight beside the title, no chip at rest (D89, board 4)",
-                  bar == [56, True, ["16 min", "audio 8 ko"], True, []], bar)
+                " [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent),"
+                " h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) + 1, height, most]")
+            # D89's 56 px when the date is the title; a title — the user's or Kitokey's (D127, criterion 3) — has the date
+            # on its own line above, the bar 56 px and that line at most, the title still one line (cut, whole in its tooltip).
+            check("the header: a bar of 56 px over its divider — and the date's line above a title —, its title on one line, its length and weight beside it, no chip at rest (D89, D127, board 4)",
+                  bar[:6] == [True, True, ["16 min", "audio 8 ko"], True, [], True], bar)
             # D121, criterion 3 (part 3b): Refaire is the bar's « Refaire ▾ » alone — no card keeps its « Refaire… ».
             on_cards = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes [id^=redo-], #meeting .transcript [id^=redo-]')].map(e => e.id)")
             check("no card keeps a « Refaire… » of its own: the bar's « Refaire ▾ » is the one way to make again (D121, criterion 3)",

@@ -4105,10 +4105,12 @@ function paneSays(sentence) {
 // its minutes' title or its date comes back; Escape leaves it as it was.
 function meetingName(session, words) {
   const heading_ = element("h1");
-  const button = element("button", "rename", session.title ?? heading(session, words));
+  const name = session.title ?? heading(session, words);
+  const button = element("button", "rename", name);
   button.type = "button";
   button.id = "rename";
-  button.title = words.rename_meeting;
+  // Whole in its tooltip: a long title is cut on its line (D89, D127).
+  button.title = `${name} · ${words.rename_meeting}`;
   button.addEventListener("click", () => nameField(heading_, button, session, words, session.title ?? ""));
   heading_.append(button);
   return heading_;
