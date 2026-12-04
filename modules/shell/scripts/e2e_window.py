@@ -17501,17 +17501,22 @@ def main() -> int:
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
                 " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"
-                " const on = b.querySelector('.named .on'), title = b.querySelector('.meeting-title');"
-                " const most = 56 + (on ? on.getBoundingClientRect().height + parseFloat(getComputedStyle(title).rowGap) : 0);"
+                " const on = b.querySelector('.named .on'), gap = parseFloat(getComputedStyle(b.querySelector('.meeting-title')).rowGap);"
+                " const r = document.createRange(); r.selectNodeContents(h); const tops = [...new Set([...r.getClientRects()].map(x => Math.round(x.top)))];"
+                " const hr = h.getBoundingClientRect(), lr = l.getBoundingClientRect(), lines = tops.length, each = hr.height / lines;"
+                " const rs = [...r.getClientRects()], last = rs[rs.length - 1];"
+                " const beside = lr.left > last.right && Math.abs(lr.bottom - hr.bottom) < 6;"
+                " const under = !beside && lr.top >= hr.bottom - 1 && lr.top - hr.bottom <= gap + 1 && Math.abs(lr.left - hr.left) < 2;"
+                " const most = 56 + (on ? on.getBoundingClientRect().height + gap : 0) + (lines - 1) * each + (under ? lr.height + gap : 0);"
                 " const height = b.getBoundingClientRect().height;"
-                " return [on ? height <= most : height === 56, s.borderBottomColor === line && s.borderBottomWidth === '1px', [...l.children].map(c => c.textContent),"
-                " l.getBoundingClientRect().left > h.getBoundingClientRect().right && Math.abs(l.getBoundingClientRect().bottom - h.getBoundingClientRect().bottom) < 6,"
-                " [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent),"
-                " h.getBoundingClientRect().height <= parseFloat(getComputedStyle(h).lineHeight) + 1, height, most]")
-            # D89's 56 px when the date is the title; a title — the user's or Kitokey's (D127, criterion 3) — has the date
-            # on its own line above, the bar 56 px and that line at most, the title still one line (cut, whole in its tooltip).
-            check("the header: a bar of 56 px over its divider — and the date's line above a title —, its title on one line, its length and weight beside it, no chip at rest (D89, D127, board 4)",
-                  bar[:6] == [True, True, ["16 min", "audio 8 ko"], True, [], True], bar)
+                " return [on ? height <= most + 0.5 : height === 56, s.borderBottomColor === line && s.borderBottomWidth === '1px', [...l.children].map(c => c.textContent),"
+                " beside || under, [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent), height, most, lines, beside]")
+            # D89's 56 px when the date is the title. A title — the user's or Kitokey's (D127, criterion 3) — has the date's
+            # line above it and may wrap: the bar then grows by that line, the title's further lines (measured) and, when
+            # they no longer fit beside its last line, the line of its length and weight — just under the title, at its
+            # left, nothing between (the coordinator's rule for #1418: 60fb99ff's layout, no CSS change).
+            check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length and weight's —, those beside the title's last line or just under it, no chip at rest (D89, D127, board 4)",
+                  bar[:5] == [True, True, ["16 min", "audio 8 ko"], True, []], bar)
             # D121, criterion 3 (part 3b): Refaire is the bar's « Refaire ▾ » alone — no card keeps its « Refaire… ».
             on_cards = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes [id^=redo-], #meeting .transcript [id^=redo-]')].map(e => e.id)")
             check("no card keeps a « Refaire… » of its own: the bar's « Refaire ▾ » is the one way to make again (D121, criterion 3)",
