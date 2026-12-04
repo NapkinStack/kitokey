@@ -9,7 +9,7 @@ mod common;
 
 use std::{fs, path::Path, process::Output};
 
-use common::{MINUTES, answering, answering_natively, ollama, program, provider, providing};
+use common::{MINUTES, answering, answering_natively, answering_natively_having_read, ollama, program, provider, providing};
 use serde_json::{Value, json};
 
 const TRANSCRIPT: &str = concat!(
@@ -213,8 +213,10 @@ fn the_schema_is_sent_title_first_then_the_sections_in_their_structures_order() 
     let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
     let _ = run(folder.path(), &address, None, Some("stand_up"));
     let _version = received.recv().unwrap();
-    // As it was written, its blanks aside: the order the engine reads.
-    let sent: String = received.recv().unwrap().1.split_whitespace().collect();
+    // As it was written, its blanks aside: the order the engine reads. Said to be JSON.
+    let (head, sent) = received.recv().unwrap();
+    assert!(head.to_lowercase().contains("\r\ncontent-type: application/json\r\n"), "{head}");
+    let sent: String = sent.split_whitespace().collect();
     let format = &sent[sent.find("\"format\":").expect("a format")..];
     let at = |key: &str| format.find(&format!("\"{key}\":{{")).unwrap_or_else(|| panic!("{key}: {format}"));
     assert!(
@@ -304,4 +306,22 @@ fn an_engine_asked_with_no_key_whose_answer_is_cut_is_asked_once_more_then_the_f
     ]);
     assert!(!run(folder.path(), &address, Some("a-key-for-the-test"), None).status.success());
     assert!(received.recv().is_ok() && received.try_recv().is_err());
+}
+
+/// Ollama cuts a request longer than its window in silence and says only how much it read (#1083):
+/// the cut is judged against the window it was sent, the one sized to the bounded answer.
+#[test]
+fn ollama_that_read_only_what_its_smaller_window_keeps_is_refused() {
+    let folder = session();
+    let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
+    written(folder.path(), &run(folder.path(), &address, None, None));
+    let _version = received.recv().unwrap();
+    let window = body(received.recv().unwrap())["options"]["num_ctx"].as_u64().unwrap() as usize;
+    let folder = session();
+    let kept = window - (window - 4) / 2;
+    let (address, _received) = ollama(vec![("200 OK", answering_natively_having_read(MINUTES, "stop", kept))]);
+    let output = run(folder.path(), &address, None, None);
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success() && err.contains("left part of the meeting out"), "{err}");
+    assert!(!folder.path().join("minutes.md").exists());
 }
