@@ -11205,8 +11205,8 @@ def keys_taught(now: dt.datetime) -> None:
         copy = browser.execute_script("const c = document.getElementById('copy-minutes'); return [c.title, c.getAttribute('aria-keyshortcuts')]")
         check("« Copier le compte rendu » says Ctrl+Maj+C in its tooltip and to a screen reader",
               "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C", copy)
-        # And in its menu entry, « Partager › Copier le compte rendu », as GNOME's and the Mac's menus show an accelerator:
-        # the keys at the entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone (D128).
+        # And in its menu entry, « Partager › Copier le compte rendu », as D128's first criterion asks: the keys at the
+        # entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone.
         press(browser, "share-open")
         wait_for(browser, lambda b: b.find_element(By.ID, "share-menu").is_displayed(), 5)
         entry = browser.execute_script(

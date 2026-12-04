@@ -699,8 +699,8 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
     item.id = id;
     item.tabIndex = -1;
     item.setAttribute("role", "menuitem");
-    // An entry with a shortcut shows it at its end, as GNOME's and the Mac's menus show an accelerator (D128); a screen
-    // reader hears it by aria-keyshortcuts, the entry's name staying its words.
+    // An entry with a shortcut shows it at its end, as D128's first criterion asks of a menu entry; a screen reader hears
+    // it by aria-keyshortcuts (WAI-ARIA 1.2 §6.7 asks the shortcut shown to all too), the entry's name staying its words.
     if (keys) {
       const [shown, aria] = keys;
       const kbd = element("kbd", "menu-keys", shown);
