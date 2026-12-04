@@ -2968,7 +2968,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
       box.addEventListener("change", () => (google.disabled = ics.disabled = ticked().length === 0));
       const words_ = element("label", "dates-what");
       const when = element("span", "dates-when", full.format(new Date(`${date}T00:00:00Z`)));
-      words_.append(box, when, element("span", "", action.who ? `${action.what} — ${action.who}` : action.what));
+      words_.append(box, when, element("span", "", action.who ? `${action.what} (${action.who})` : action.what));
       const passage = passageAt(transcript, action.second);
       item.append(words_);
       if (passage) item.append(element("blockquote", "dates-passage", passage));
@@ -4804,7 +4804,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     pick.title = missing.textContent;
   }
   for (const model of shown.models) {
-    const option = element("option", "", `${spoken(model.name)} — ${fill(words.installed, size(model.bytes, words))}`);
+    const option = element("option", "", `${spoken(model.name)} (${fill(words.installed, size(model.bytes, words))})`);
     option.value = model.path;
     option.selected = model.path === shown.model;
     pick.append(option);
@@ -4836,7 +4836,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   window.__TAURI__.core.invoke("speech_shown").then((status) => {
     if (!status?.offered) return;
     appleHere = status.installed;
-    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} — ${words.speech_missing}`);
+    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} (${words.speech_missing})`);
     option.value = "speechanalyzer";
     option.selected = shown.engine === "speechanalyzer";
     pick.append(option);
