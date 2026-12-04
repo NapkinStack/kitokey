@@ -38,7 +38,7 @@ def meeting(folder: Path, at: int, started: dt.datetime, minutes: int, chance: r
     stopped = started + dt.timedelta(minutes=minutes)
     (folder / "session.json").write_text(json.dumps({
         "contract": "session-audio/v2", "started": started.isoformat(timespec="seconds"),
-        "stopped": stopped.isoformat(timespec="seconds"), "tracks": {}}))
+        "stopped": stopped.isoformat(timespec="seconds"), "tracks": {}}), encoding="utf-8", newline="\n")
     lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0",
               "language": "fr", "context": None}]
     start, end_of_meeting = 0.0, minutes * 60.0
@@ -53,14 +53,16 @@ def meeting(folder: Path, at: int, started: dt.datetime, minutes: int, chance: r
         # Late in the meeting: a scan that stops at the first hit reads nearly all of it.
         lines[-3]["text"] = f"On renvoie le {PLACED[at]} vendredi, signé."
     lines.append({"type": "complete", "duration": end_of_meeting})
-    (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
+    (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines),
+                                             encoding="utf-8", newline="\n")
     made = stopped + dt.timedelta(minutes=3)
     (folder / "minutes.md").write_text(
         f"---\ncontract: minutes/v4\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\n"
         f"context: null\ntitle: {json.dumps(f'Point {at + 1}')}\n---\n\n"
         f"## Points saillants\n\nLe budget est revu. {sentence(chance)}\n\n"
         f"## Actions\n\n" + "".join(f"- {sentence(chance)}\n" for _ in range(4)) +
-        "\n## Points clés\n\n" + "".join(f"- {sentence(chance)}\n" for _ in range(4)))
+        "\n## Points clés\n\n" + "".join(f"- {sentence(chance)}\n" for _ in range(4)),
+        encoding="utf-8", newline="\n")
 
 
 def main() -> None:
