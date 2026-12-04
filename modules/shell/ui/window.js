@@ -3931,7 +3931,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const named = element("div", "named");
   // Named by its minutes (D48): the date above the name.
   if (session.title) named.append(guessedOn(session, words, true));
-  named.append(meetingName(session, words));
+  const name_ = meetingName(session, words);
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
   if (session.audio > 0) lasts.append(element("span", "weighs", fill(words.audio_weighs, size(session.audio, words))));
@@ -3939,7 +3939,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // While it records, said confidential (#1204, D60): the lock and its word first, beside « Enregistrement », as the
   // bar shows it; at rest, the page's own switch says it.
   if (session.confidential && session.state === "recording") held.prepend(lockedChip(words));
-  title.append(named, lasts, held);
+  // The name, its length and weight and what it holds on one line, the name cut first (D89, D127).
+  const line = element("div", "title-line");
+  line.append(name_, lasts, held);
+  named.append(line);
+  title.append(named);
   // What an export became, on its own line under the bar (the audit of #1320 against v5): never beside it, where a long
   // file name would push the bar out of sight.
   head.append(title, top, shared);
@@ -4109,8 +4113,10 @@ function meetingName(session, words) {
   const button = element("button", "rename", name);
   button.type = "button";
   button.id = "rename";
-  // Whole in its tooltip: a long title is cut on its line (D89, D127).
+  // Whole in its tooltip: a long title is cut on its line (D89, D127). Its description the gesture alone, never the
+  // name said twice to a screen reader (aria-description comes before title, accname 1.2 §4.3.2).
   button.title = `${name} · ${words.rename_meeting}`;
+  button.setAttribute("aria-description", words.rename_meeting);
   button.addEventListener("click", () => nameField(heading_, button, session, words, session.title ?? ""));
   heading_.append(button);
   return heading_;
