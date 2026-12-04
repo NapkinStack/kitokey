@@ -74,17 +74,36 @@ deliverables:
     state: ready          # its criteria testable, accepted with the cycle on 2026-11-29
     acceptance:
       - "Given the window of cycle 12, when `store_shots` runs, then its four screenshots per language — D103's views — are made again at the size Microsoft asks, with meetings made for the e2e and no « — » in what they show (#1374), and `docs/store/listing.md` names them in their order; held by the test of D103 that checks their count and size"
+  - id: D141
+    title: "The minutes are asked in their sections' shape, so that an answer without them is never written — whichever engine (#1221)"
+    module: summary
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, step 1
+    acceptance:
+      - "Given a long meeting and a local engine — Ollama or llama.cpp's server —, when `kitokey-summary` asks for the minutes, then it sends the format they must take as a JSON schema (`response_format`, which both serve), their sections named by the meeting's format; an answer that is not the minutes is refused, said, and nothing written; held by the module's tests against a local double of each engine's endpoint, and by #1221's case replayed: no `answer.not_minutes` on the 3 meetings that showed it"
+  - id: D142
+    title: "llama.cpp's server is built with each package as `kitokey-llm`, its model listed: nothing to install beside Kitokey"
+    module: install
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, steps 2, 3 and 5
+    acceptance:
+      - "Given a release, when CI builds the rpm, the deb, the MSIX and the macOS app, then each carries `kitokey-llm`, llama.cpp's `llama-server` at a pinned version, with its licence in the notices; the rpm grows by 25 MB or less, its size written with the commit; held by CI's jobs of each package"
+      - "Given ADR-0010's list, when it is read, then it names `Qwen3-8B-Q4_K_M.gguf` with its address, size and sha256, checked after download; and given that model on the laptop of ADR-0020 with no Ollama installed, when a meeting of 30 minutes is summarised by `kitokey-llm`, then its time and the engine's graphics memory are written in `modules/install` beside Ollama's, read against ADR-0020's 9 minutes and 11 GB; held by the bench's file and its run"
+  - id: D143
+    title: "« Télécharger le modèle » gives a private summary with no Ollama: the shell starts, checks and stops `kitokey-llm`"
+    module: shell
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, step 4
+    acceptance:
+      - "Given a computer with no Ollama, when the person presses « Télécharger le modèle », then the model of ADR-0010's list is fetched, its size and the time left said, its sum checked; the summary is written on this computer through `kitokey-llm`, started by the shell on 127.0.0.1 when needed, checked ready, stopped when Kitokey ends — no process left; given Ollama installed, then it is still detected and offered; held by the shell's tests and the e2e with the engine stood in, and once on the release package by an agent, its log kept"
   - id: D104
     title: "The shell's e2e can be trusted: a red names a defect, not the machine"
     module: shell
-    state: ready          # deferred at cycle 11's closure; re-entered under its id, criteria unchanged
+    state: deferred       # swapped out on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105
     acceptance:
       - "Given tauri-driver's ports, when two e2e run on the machine, then none takes the other's port (#943); given an exception in `main()`'s inline checks, then it is one FAIL named by its check and the checks after it still run (#957); held by tests of the harness, red on today's main"
       - "Given the e2e of every attest of the cycle, kept one file per attest, when the attests run after this deliverable's last fix are read — at least 30, or all of them up to the cycle's end, their count stated —, then the failure rate of each check on commits where it passed on another run, nothing changed, is under 2 %; the count and the method that counts it are written in the sheet; a flaky check found on the way is named, filed and quarantined with a date (`tests.md`), never skipped"
   - id: D105
     title: "Kitokey's speed is measured on the release package, and held by budgets"
     module: shell
-    state: ready          # deferred at cycle 11's closure; re-entered under its id, criteria unchanged
+    state: deferred       # swapped out on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105
     acceptance:
       - "Given the release package on Linux, when the baseline runs alone — in a window the coordinator plans with the queues empty, so that it neither measures their load nor takes D104's attests' machine —, then it records the cold start to the window drawn, the memory at rest — the shell's and its web view's proportional set size —, and the time to open a meeting's page with a transcript of an hour, each the median of ten runs, written with the commit and the machine in a file of the repository"
       - "Given the baseline, when the budgets are set, then each is the baseline plus a margin said with its reason, set against RAIL's 100 ms response and Apple's 400 ms launch to first frame, each source cited; the measure runs on the release pull request, alone, and fails it when a budget is exceeded; held by that run red on a change slowed on purpose"
@@ -126,8 +145,8 @@ dependency.
 ## Deliverables
 
 **Five days** (the decider, 2026-11-29): the scope is cut to fit, never the appetite (framing playbook). **D102, D137,
-D139 and D140 are P1**: the cycle's criteria. **D104 and D105 are P2**: in the cycle, built only if the time remains once
-the P1 items are merged. *(framer, to confirm.)*
+D139 and D140 are P1**: the cycle's criteria. **D141, D142 and D143 are P1** (2026-12-04, below). D104 and D105 were P2: swapped out for them, deferred.
+*(framer, to confirm.)*
 
 **The Apple account** was created by the decider on 2026-11-29 and is waiting for Apple's validation: a dated
 dependency, as Partner Center's is for D102. Once validated, it is enough for the Mac App Store's upload; no gesture on the
@@ -157,9 +176,17 @@ upload needs the Apple account validated and the Paid Apps agreement signed: unt
 D103 (accepted, cycle 11) made the screenshots; cycle 12 changed the screens they show *(assumption, lina's: every
 screen)*. The listing's text is merged (456e6fdf); the privacy policy is published on kitokey.com.
 
+### D141, D142, D143 — ADR-0020's local engine
+
+Entered on 2026-12-04, on the decider's word given to the coordinator: build ADR-0020 now, in place of D104 and D105
+(P2), so that its success criterion, dated **2026-12-31**, is met. One deliverable per module, in the ADR's order:
+`summary` first (#1221: the minutes' shape asked of either engine), then `install` (the binary, the model listed, the
+bench), then `shell` (the gesture with no Ollama). The appetite is unchanged: five days, the scope cut first in D104 and
+D105.
+
 ### D104, D105
 
-Deferred at cycle 11's closure, re-entered under their ids. D105's baseline runs in a window the coordinator plans, the
+Swapped out on 2026-12-04 for D141–D143, deferred. Deferred at cycle 11's closure, re-entered under their ids. D105's baseline runs in a window the coordinator plans, the
 machine alone.
 
 ## What needs a person
@@ -178,6 +205,7 @@ machine alone.
 
 ## Later
 
+- D104 (an e2e that can be trusted) and D105 (speed held by budgets), swapped out on 2026-12-04.
 - Linux, Ubuntu 24.04 and Debian 13: an apt source with updates (a Launchpad PPA, or an apt repository signed by us). Free:
   it does not pay. See the open question.
 
