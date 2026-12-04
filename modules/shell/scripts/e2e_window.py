@@ -76,6 +76,8 @@ if [ "$1" != --test ]; then
   printf '%s' "$context" > "$here/summary-context"
   echo '{"event": "sending", "host": "h", "model": "m", "characters": 1}'
   named=""; [ -n "$STANDIN" ] && named="provider: $provider\\n"
+  # A format given (D130): minutes/v5 in it, as the real one writes them — its file's structure and sections.
+  [ "$6" = --format ] && { python3 -c "$FIFTH" "$1" "$7" "$5"; echo '{"event": "written", "file": "x"}'; exit 0; }
   printf -- "---\\ncontract: minutes/v1\\n${named}model: %s\\ncontext: %s\\n---\\n\\n## A\\n\\n## B\\n\\n## C\\n" "$5" "$context" > "$1/minutes.md"
   echo '{"event": "written", "file": "x"}'
   exit 0
@@ -191,6 +193,15 @@ HEARING.chmod(0o755)
 os.environ["CONTEXT"] = (
     "import json, pathlib, sys; f = pathlib.Path(sys.argv[1], 'context.txt'); "
     "t = f.read_text().strip() if f.exists() else ''; print(json.dumps(t or None, ensure_ascii=False))"
+)
+# minutes/v5 in the format a file of `--format` holds (D130): its structure, its sections, a title each.
+os.environ["FIFTH"] = (
+    "import json, pathlib, sys; f = json.loads(pathlib.Path(sys.argv[2]).read_text()); "
+    "front = ['contract: minutes/v5', 'made: 2026-11-27T10:00:00+01:00', 'provider: \"local\"', 'model: ' + json.dumps(sys.argv[3]),"
+    " 'context: null', 'structure: ' + f['structure'], 'sections: ' + json.dumps(f['sections'], ensure_ascii=False)]"
+    " + (['actions: ' + f['actions']] if 'actions' in f else []); "
+    "body = ''.join(f'## {s[\"id\"]}\\n\\n- x\\n\\n' for s in f['sections']); "
+    "pathlib.Path(sys.argv[1], 'minutes.md').write_text('---\\n' + '\\n'.join(front) + '\\n---\\n\\n' + body)"
 )
 # The host of a provider's address, and a request sent to a stand-in service, for the two above.
 os.environ["HOST"] = "import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname)"
@@ -6644,6 +6655,11 @@ def destinations_kept(now: dt.datetime) -> None:
             check("checked, the destination is listed: its name, its kind, its address as its host and the end of its path",
                   kept and "#équipe" in row and "Slack" in row and "hooks.example" in row and secret not in row and secret[-4:] in row, row)
             check("the address field is emptied once kept", browser.find_element(By.ID, "destination-address").get_attribute("value") == "")
+            # Said once the page is drawn again, by its name, never its address (#1333's rewrite of the announcement, nora's m10).
+            added = wait_for(browser, lambda b: b.execute_script("return document.getElementById('destination-said')?.textContent") == "Destination #équipe ajoutée.", 5)
+            check("kept: « Destination #équipe ajoutée. » said under the form, never the address",
+                  added and secret not in browser.execute_script("return document.getElementById('destination-said')?.textContent ?? ''"),
+                  browser.execute_script("return document.getElementById('destination-said')?.textContent"))
             # For an eye (lina's): the card with one destination, at the two widths, in both looks.
             for width in (1100, 420):
                 browser.set_window_size(width, 800)
@@ -8408,6 +8424,171 @@ def page_estimate(now: dt.datetime) -> None:
             (WORK / "fail-minutes").unlink(missing_ok=True)
 
 
+def channel_added_from_page(now: dt.datetime) -> None:
+    """DB. D121, criterion 2: with no channel set up, « Partager » offers « Ajouter un canal », which opens the channel's
+    form — Settings' own, its kind, its name, its address — in a sheet of the page, a modal dialog (D120), never
+    Settings; Escape closes it, nothing kept; a channel added there is said, kept in the settings, and « Partager »
+    then sends to it. French light, English dark; axe with the sheet open."""
+    print("DB. « Partager » with no channel: « Ajouter un canal », Settings' form in a sheet of the page (D121)")
+    meetings = WORK / "channel-from-page"
+    folder = meetings / "2026-11-25_10-00"
+    # A meeting with no summary yet: « Envoyer… » has nothing to send, and says so (D67, nora's remark on #1333).
+    bare = meetings / "2026-11-26_09-00"
+    session(bare, now - dt.timedelta(hours=6), 20, {"local.wav": 1000})
+    session(folder, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v3\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    good = "https://hooks.example/services/T00/B00/made-up-secret-ca"
+    menu = ("const m = document.getElementById('share-menu'); if (!m || m.hidden || !m.getClientRects().length) return null;"
+            " return [...m.querySelectorAll('[role=menuitem]')].map((i) => [i.id, i.textContent.trim()])")
+    sheet = ("const d = document.querySelector('dialog[open]'); if (!d) return null;"
+             " return {modal: d.matches(':modal'), title: d.querySelector('h2')?.textContent ?? '', labelled: d.getAttribute('aria-labelledby'),"
+             " kinds: [...d.querySelectorAll('[role=radiogroup] input[type=radio]')].map((i) => i.value),"
+             " name: !!d.querySelector('input[type=text]'), address: !!d.querySelector('input[type=url]'),"
+             " focused: document.activeElement && d.contains(document.activeElement) ? document.activeElement.getAttribute('type') : null,"
+             " settings: !!document.querySelector('#settings:not([hidden])') && document.getElementById('settings').getClientRects().length > 0}")
+    for language, theme, words in (
+        ("fr_FR.UTF-8", "light", {"add": "Ajouter un canal", "send": "Envoyer…", "button": "Ajouter", "added": "Destination Équipe produit ajoutée.",
+                                  "nothing": "Rien à envoyer\u00a0: le compte rendu n’est pas encore rédigé.", "unread": "Les canaux d’envoi ne sont pas encore lus."}),
+        ("en_US.UTF-8", "dark", {"add": "Add a channel", "send": "Send…", "button": "Add", "added": "Destination Équipe produit added.",
+                                 "nothing": "Nothing to send: the summary is not written yet.", "unread": "The channels to send to are not read yet."}),
+    ):
+        short = language[:2]
+        window = Window(meetings, language, "reminder = false\n")
+        window.env.update(GTK_THEME="Adwaita:dark" if theme == "dark" else "Adwaita")
+        with window as browser:
+            browser.set_window_size(1100, 800)
+            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+            time.sleep(0.6)
+            # Pressed before the channels are read: said, never silent (D67); once read, the sheet. `sending_of` held 800 ms
+            # by a double of invoke (ines's, #1400), `__late` proving the wait happened.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__late = 0;"
+                " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'sending_of'"
+                "   ? new Promise((done) => setTimeout(() => (window.__late++, done(core.invoke(asked, rest, options))), 800))"
+                "   : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+            held = browser.execute_script("return window.__TAURI__ !== window.__tauri")
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                     and b.find_elements(By.ID, "share-open"), 5)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 2)
+            press(browser, "share-send")
+            early = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["unread"], 2)
+            early_got = browser.execute_script("return [document.getElementById('share-said')?.textContent, window.__late, !!document.querySelector('dialog[open]')]")
+            read = wait_for(browser, lambda b: b.execute_script("return window.__late") > 0, 3)
+            time.sleep(0.3)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 2)
+            press(browser, "share-send")
+            then = wait_for(browser, lambda b: b.execute_script(sheet), 3)
+            check(f"{short}: « Envoyer… » pressed before the channels are read says « {words['unread']} »; once read, the sheet (D67)",
+                  held and early and early_got[1] == 0 and early_got[2] is False and read and bool(then), [held, early_got, read, bool(then)])
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            shut = wait_for(browser, lambda b: not b.execute_script(sheet), 3)
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+            # Asserted, never assumed: a sheet left open blocks every click after it (nora's m11 on #1333).
+            check(f"{short}: Escape closes the channel's sheet", shut, browser.execute_script(sheet))
+            if not shut:
+                continue
+            time.sleep(0.3)
+            press(browser, "share-open")
+            items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
+            check(f"{short}: no channel, « Partager » offers « {words['add']} », never a send to nowhere (D121)",
+                  bool(items) and [said for _, said in items].count(words["add"]) == 1 and words["send"] not in [said for _, said in items], items)
+            plus = browser.execute_script("const i = [...document.querySelectorAll('#share-menu [role=menuitem]')].find((e) => e.textContent.trim() === arguments[0]);"
+                                          " return i ? !!i.querySelector('svg') : null", words["add"])
+            check(f"{short}: « {words['add']} » begins with its « + », as v5 draws it (l. 728)", plus is True, plus)
+            target = next((i for i, said in (items or []) if said == words["add"]), "share-send")
+            press(browser, target)
+            opened = wait_for(browser, lambda b: b.execute_script(sheet), 3)
+            got = browser.execute_script(sheet) or {}
+            check(f"{short}: a sheet of the page, modal, titled « {words['add']} », Settings' form in it — its kind, its name, its address —, the focus in it, Settings not opened",
+                  bool(opened) and got.get("modal") is True and got.get("title") == words["add"] and got.get("labelled")
+                  and got.get("kinds") == ["webhook", "discord", "slack"] and got.get("name") and got.get("address")
+                  and got.get("focused") is not None and got.get("settings") is False, got)
+            # The audit of #1333 against v5: room under the sheet's lead, and Tab going round it (roundTheDialog, WAI-ARIA APG).
+            gap = browser.execute_script("const d = document.querySelector('dialog[open]'), p = d.querySelector(':scope > p.says'), f = d.querySelector('.adding');"
+                                         " return p && f ? f.getBoundingClientRect().top - p.getBoundingClientRect().bottom : null")
+            check(f"{short}: the sheet's lead has room under it, 8 px at least before the form", gap is not None and gap >= 8, gap)
+            stops = ("const d = document.querySelector('dialog[open]'); const s = [...d.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex=\"-1\"])')]"
+                     ".filter((e) => !e.disabled && e.getClientRects().length && !(e.type === 'radio' && !e.checked)); return s")
+            browser.execute_script("const s = (() => { " + stops + " })(); s[s.length - 1].focus()")
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            first = browser.execute_script("const s = (() => { " + stops + " })(); return document.activeElement === s[0]")
+            ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+            last = browser.execute_script("const s = (() => { " + stops + " })(); return document.activeElement === s[s.length - 1]")
+            check(f"{short}: Tab goes round the sheet: past its last control, its first; before its first, its last", first is True and last is True, [first, last])
+            # Measured once the sheet's pop has ended (D120's animation): mid-way, its text is faded and axe reads a contrast
+            # the sheet never has at rest (the full run of #1333 at 03ea16f6, 5 shards side by side). An endless one is not waited for.
+            browser.execute_async_script("const done = arguments[arguments.length - 1]; Promise.all(document.getAnimations()"
+                                         ".filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)).then(() => done(true), () => done(false))")
+            found = axe_violations(browser)
+            check(f"{short}, {theme}: the sheet open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"db-sheet-{short}-{theme}", theme)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            closed = wait_for(browser, lambda b: b.execute_script(sheet) is None, 3)
+            check(f"{short}: Escape closes the sheet, nothing kept, the focus back on « Partager »",
+                  closed and "destinations" not in window.file.read_text() and browser.execute_script("return document.activeElement?.id") == "share-open",
+                  [closed, browser.execute_script("return document.activeElement?.id")])
+            # At 420 px (the audit of #1333): the sheet within the window, its three kinds wrapping, nothing cut.
+            browser.set_window_size(420, 800)
+            wait_for(browser, lambda b: b.execute_script("return innerWidth") <= 440, 3)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, target)
+            wait_for(browser, lambda b: b.execute_script(sheet), 3)
+            fits = browser.execute_script("const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect();"
+                                          " return [r.left >= 0, r.right <= innerWidth + 0.5, d.scrollWidth <= d.clientWidth + 1,"
+                                          " [...d.querySelectorAll('.tile')].every((t) => t.getBoundingClientRect().right <= r.right + 0.5)]")
+            check(f"{short}: at 420 px, the sheet within the window, its kinds and fields uncut, nothing scrolls sideways", fits == [True, True, True, True], fits)
+            # Shot once the sheet's pop has ended (D120's animation): mid-way, the page shows through it.
+            browser.execute_async_script("const done = arguments[arguments.length - 1]; Promise.all(document.getAnimations().map((a) => a.finished)).then(() => done(true), () => done(false))")
+            shot_themed(browser, f"db-sheet-420-{short}-{theme}", theme)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: b.execute_script(sheet) is None, 3)
+            browser.set_window_size(1100, 800)
+            time.sleep(0.4)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, target)
+            wait_for(browser, lambda b: b.execute_script(sheet), 3)
+            browser.execute_script(
+                "const d = document.querySelector('dialog[open]'); const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); };"
+                " set(d.querySelector('input[type=text]'), 'Équipe produit'); set(d.querySelector('input[type=url]'), arguments[0]);", good)
+            browser.execute_script("const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === arguments[0]).click()", words["button"])
+            kept = wait_for(browser, lambda b: b.execute_script(sheet) is None and "Équipe produit" in window.file.read_text(), 10)
+            # Said once `refresh()` has answered, after the file is written: waited for, never read at once (nora on #1333).
+            statuses = "return [...document.querySelectorAll('[role=status]')].map((e) => e.textContent.trim()).filter(Boolean)"
+            wait_for(browser, lambda b: words["added"] in b.execute_script(statuses), 5)
+            said = browser.execute_script(statuses)
+            check(f"{short}: a channel added in the sheet: kept in the settings, the sheet closed, said once (#1252)",
+                  kept and said.count(words["added"]) == 1 and good not in " ".join(said), said)
+            time.sleep(0.6)
+            press(browser, "share-open")
+            items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
+            check(f"{short}: then « Partager » sends to it, « {words['add']} » no longer offered",
+                  bool(items) and words["add"] not in [said for _, said in items] and any(said.startswith(words["send"][:-1]) for _, said in items), items)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            # A channel set up, no summary yet: « Envoyer… » pressed is never silent (D67), said beside « Partager ».
+            browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == bare.name
+                     and b.find_elements(By.ID, "share-open"), 10)
+            time.sleep(0.6)
+            press(browser, "share-open")
+            wait_for(browser, lambda b: b.execute_script(menu), 3)
+            press(browser, "share-send")
+            nothing = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["nothing"], 3)
+            check(f"{short}: a channel, no summary yet: « {words['send']} » says « {words['nothing']} », never silent (D67)",
+                  nothing, browser.execute_script("return document.getElementById('share-said')?.textContent"))
+
+
 def meeting_actions_bar(now: dt.datetime) -> None:
     """MA. D121, criteria 1 and 6: a meeting's page holds one bar of actions — « Partager », « Agenda (n) » once a date
     is found, « Refaire » and « Plus » —, each its words and its icon, its accessible name beginning with its words
@@ -9107,14 +9288,24 @@ def focus_kept(now: dt.datetime) -> None:
               {"the list's scroll, height, window": down, "opened": opened, "the page's scroll and height": top})
 
 
-def focus_swept(now: dt.datetime) -> None:
+def focus_swept_fr(now: dt.datetime) -> None:
+    """BY, in French: half of the sweep, a scenario of its own so the shards place each apart (#1413)."""
+    focus_swept(now, "fr_FR.UTF-8")
+
+
+def focus_swept_en(now: dt.datetime) -> None:
+    """BY, in English: the other half (#1413)."""
+    focus_swept(now, "en_US.UTF-8")
+
+
+def focus_swept(now: dt.datetime, *languages: str) -> None:
     """BY. #944, D101 swept: in Settings, every enabled control a user can change — a list, a box, a radio
     group, a field —, changed by the keyboard and then by a click, in French and then in English, keeps the
     focus on it (a radio: on the one now checked) and the page where it was, once saved and every drawing
     after it over. The controls are read from the page as drawn, after each change — never a list written
     here —, the disclosures opened first. A field is changed by the keyboard alone: a click changes none."""
     print("BY. Settings swept: each control changed by the keyboard and by a click, in both languages, keeps the focus and the page where it was (#944, D101)")
-    meetings = WORK / "focus-swept"
+    meetings = WORK / f"focus-swept-{languages[0][:2]}"
     session(meetings / "2026-10-29_10-00", now - dt.timedelta(days=1), 30, {"local.wav": 4000})
     # This computer's Whisper models, as BS writes them: two, so that the list offers a choice.
     models = WORK / "data" / "kitokey" / "models"
@@ -9235,7 +9426,7 @@ def focus_swept(now: dt.datetime) -> None:
         return cid
 
     try:
-        for language in ("fr_FR.UTF-8", "en_US.UTF-8"):
+        for language in languages:
             short = language[:2]
             window = Window(meetings, language, f'after = "nothing"\nreminder = false\nmodel = "{models / "ggml-small.bin"}"\n'
                             f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\ndeveloper = true\n', ollama=base)
@@ -11387,7 +11578,8 @@ def palette_used(now: dt.datetime) -> None:
     options grouped « Actions » and « Réunions ». A word typed keeps the actions that match — « Démarrer un
     enregistrement », the meeting's « Partager » and « Refaire » items, a section of Settings — and the meetings whose
     title holds it, accents and case aside; the arrows move the active option, Entrée acts, Échap closes and gives the
-    focus back. Nothing matching is said. Not taken from a field; axe clean. D127's search of the texts comes later."""
+    focus back. Nothing matching is said. Not taken from a field; axe clean. D127's search joins it (criterion 2): a word
+    said in a meeting lists that meeting under « Réunions », its passage beneath, and Entrée opens it at that line."""
     print("CZ. the command palette: Ctrl+K, an APG combobox, actions and meetings that match, the arrows, Entrée, Échap (D128b)")
     meetings = WORK / "palette"
     titled = {"2026-11-25_10-00": "Revue produit de la semaine", "2026-11-24_10-00": "Comité budget"}
@@ -11396,7 +11588,9 @@ def palette_used(now: dt.datetime) -> None:
         session(folder, now - dt.timedelta(days=2 + at), 10, {"local.wav": 1000})
         (folder / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n'
+            + ('{"type":"segment","speaker":"me","track":"local","start":4.5,"end":5.5,"text":"On renvoie le devis vendredi."}\n' if at == 0 else "")
+            + '{"type":"complete","duration":6.0}\n')
         (folder / "minutes.md").write_text(
             f"---\ncontract: minutes/v2\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: {json.dumps(title)}\n---\n\n"
             "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
@@ -11486,6 +11680,59 @@ def palette_used(now: dt.datetime) -> None:
         check("↓ the next option active, ↑ back to the first; the focus kept in the field, one option selected",
               first and down.get("activeId") not in (None, first) and down.get("selected") == [down.get("activeId")] and down.get("focused")
               and up.get("activeId") == first, [first, down.get("activeId"), up.get("activeId"), down.get("focused")])
+        # A meeting found by its name and by its text is listed once, by its name; one found by its text alone after it.
+        typed(browser, "budget")
+        both = wait_for(browser, lambda b: len(options(b.execute_script(seen) or {}, "Réunions")) >= 2, 5)
+        time.sleep(0.3)
+        got = browser.execute_script(seen) or {}
+        check("« budget », the name of one meeting and in both summaries: « Comité budget » once, by its name, then « Revue… » by its summary",
+              both and options(got, "Réunions") == ["Comité budget", "Revue produit de la semaine Le budget est validé."], got.get("groups"))
+        # While the shell reads, nothing is said yet: « Rien ne correspond » only once it has answered (WCAG 4.1.3).
+        # Each `searched` answered late, « d »'s the latest: only the last words' answer is drawn, never an older one.
+        browser.execute_script(
+            "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__late = 0;"
+            " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+            "   asked === 'searched'"
+            "   ? new Promise((done) => setTimeout(() => (window.__late++, done(core.invoke(asked, rest, options))), rest.typed === 'd' ? 1200 : 600))"
+            "   : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+        got = typed(browser, "devis")
+        check("« devis » typed, the shell not answered yet: nothing said, no « Rien ne correspond »",
+              got.get("said") == "" and options(got, "Réunions") == [], [got.get("said"), got.get("groups")])
+        late = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
+        time.sleep(1.5)
+        got = browser.execute_script(seen) or {}
+        check("« d »'s answer coming after « devis »'s: « devis »'s alone is drawn, and stays",
+              late and browser.execute_script("return window.__late") >= 2
+              and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
+              [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
+        browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+        # D127's search (criterion 2): « devis », said in « Revue produit de la semaine » alone, in no title, lists that
+        # meeting under « Réunions », its passage beneath, the word marked, once the shell has answered.
+        typed(browser, "devis")
+        found = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
+        got = browser.execute_script(seen) or {}
+        marks = browser.execute_script("return [...document.querySelectorAll('#palette [role=option] mark')].map((m) => m.textContent)")
+        check("« devis », said in a meeting: that meeting under « Réunions », its passage and time beneath, the word marked, the list expanded, nothing said",
+              found and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and marks == ["devis"]
+              and got.get("said") == "" and got.get("expanded") == "true",
+              [got.get("groups"), marks, got.get("said"), got.get("expanded")])
+        violations = axe_violations(browser)
+        check("the palette, a meeting found by what was said: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"cz-palette-said-fr-{theme}", theme)
+        chord(browser, Keys.ENTER)
+        at_line = ("const l = document.querySelector('#meeting .lines li[data-start=\"4.5\"]');"
+                   " return [location.hash, !!l && (l === document.activeElement || l.contains(document.activeElement)"
+                   " || l.closest('[role=tabpanel]') === document.activeElement), document.getElementById('meeting-tabs-tab-transcript')?.getAttribute('aria-selected') ?? null]")
+        reached = wait_for(browser, lambda b: b.execute_script(at_line) == [rows[0], True, "true"], 10)
+        check("Entrée on it: the palette closed, the meeting opened on « Transcription », the focus at that line",
+              reached and browser.execute_script(seen) is None, [browser.execute_script(at_line), browser.execute_script(seen)])
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').hidden"), 5)
+        browser.execute_script("const r = document.querySelector('#groups .session'); r.focus()")
+        opened(browser)
         got = typed(browser, "comité")
         chord(browser, Keys.ENTER)
         went = wait_for(browser, lambda b: b.execute_script("return location.hash") == rows[1], 5)
@@ -11497,8 +11744,9 @@ def palette_used(now: dt.datetime) -> None:
         browser.execute_script("document.activeElement?.blur()")
         opened(browser)
         got = typed(browser, "partager")
-        check("on a meeting, « partager »: « Partager » and its items listed (« Envoyer… »)",
-              any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
+        # No channel set up here: « Partager »'s send is « Ajouter un canal » (D121, #1333), as its menu holds it.
+        check("on a meeting with no channel, « partager »: « Partager » and its items listed (« Ajouter un canal », no « Envoyer… »)",
+              any("Ajouter un canal" in o for o in options(got, "Actions")) and not any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "refaire")
         check("« refaire »: « Refaire »'s items listed", len(options(got, "Actions")) >= 1, got.get("groups"))
         got = typed(browser, "copier le compte")
@@ -16706,6 +16954,135 @@ def engine_cards_drawn(now: dt.datetime) -> None:
     tags.shutdown()
 
 
+def formats_redone(now: dt.datetime) -> None:
+    """DI. D130: Refaire's dialog offers the formats — the six built in by their names, a person's own after them,
+    the default marked and chosen —; the summary is written in the one chosen, through summarising/v1's
+    `--structure` or `--format`, and its line names it. The summary is the stand-in's."""
+    print("DI. Refaire's dialog offers the formats, the default marked; the summary written in the one chosen names it (D130)")
+    meetings = WORK / "formats-redone"
+    meeting = meetings / "2026-11-27_09-00"
+    session(meeting, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+    (meeting / "minutes.md").write_text(
+        "---\ncontract: minutes/v1\nmade: 2026-11-27T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+        "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    kept = ('reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformat_default = "point_client"\n'
+            'formats_hidden = ["interview"]\n\n[[formats]]\nstructure = "point_client"\nname = "Point client"\nactions = 1\n'
+            'sections = [{ title = "Contexte", about = "Où en est le client" }, { title = "Suites", about = "Qui fait quoi, pour quand" }]\n')
+    # Ollama on this computer, its recommended model held: the making the confidential switch starts (D60).
+    class Ollama(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_GET(self):
+            body = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
+    threading.Thread(target=ollama.serve_forever, daemon=True).start()
+    window = Window(meetings, "fr_FR.UTF-8", kept, ollama=f"http://127.0.0.1:{ollama.server_port}")
+    args = WORK / "summary-args"
+    offered = ("const p = document.getElementById('redo-format');"
+               " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
+    redone = lambda browser, value: (
+        redo_open(browser, "minutes"),
+        wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5),
+        Select(browser.find_element(By.ID, "redo-format")).select_by_value(value) if value else None,
+        args.unlink(missing_ok=True),
+        press(browser, "redo-dialog-do"),
+        wait_for(None, lambda b: args.exists(), 15),
+        wait_for(browser, lambda b: b.execute_script(idle), 15))
+    idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
+            " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
+    with window as browser:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        redo_open(browser, "minutes")
+        listed = wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5) and browser.execute_script(offered)
+        check("Refaire's dialog offers the built-in formats by their names, interview hidden, the person's own after; its default marked and chosen",
+              listed == [["general", "Général", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
+                         ["client_call", "Appel client", False], ["project_review", "Revue de projet", False],
+                         ["point_client", "Point client (par défaut)", True]], listed)
+        shot(browser, "cz-redo-formats")
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        redone(browser, None)
+        given = args.read_text().split()
+        file = window.file.parent / "formats" / "point_client.json"
+        written = json.loads(file.read_text()) if file.exists() else None
+        check("the default, a person's own: kitokey-summary given --format and its file, summarising/v1's format",
+              given[-2:] == ["--format", str(file)] and written == {"structure": "point_client", "sections": [
+                  {"id": "contexte", "about": "Où en est le client"}, {"id": "suites", "about": "Qui fait quoi, pour quand"}], "actions": "suites"},
+              (given, written))
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        named = wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-format')?.textContent")
+                         == "Format «\u00a0Point client\u00a0»", 10)
+        check("the summary written in it names its format on its line",
+              named, browser.execute_script("return document.getElementById('minutes-format')?.textContent"))
+        shot(browser, "cz-minutes-format")
+        redone(browser, "stand_up")
+        given = args.read_text().split()
+        check("another built-in chosen: --structure and its name, for that making", given[-2:] == ["--structure", "stand_up"], given)
+        redone(browser, "general")
+        given = args.read_text().split()
+        check("Général chosen: no structure, as before (minutes/v4)", "--structure" not in given and "--format" not in given, given)
+        # lina's points 1 and 2 on #1340: no list when the formats cannot be read — the making then in the default —,
+        # and no line for minutes written in a format the person deleted since, never its id.
+        # Tauri freezes `core` (its bundle.global.js): the whole object replaced, the page reading it at each call.
+        took = browser.execute_script(
+            "const t = window.__TAURI__, real = t.core.invoke;"
+            " window.__TAURI__ = { ...t, core: { ...t.core, invoke: (command, args) =>"
+            "   command === 'formats_offered' ? Promise.reject('read') : real(command, args) } };"
+            " return window.__TAURI__.core.invoke !== real")
+        check("the formats made unreadable for this check", took is True, took)
+        redo_open(browser, "minutes")
+        time.sleep(1)
+        row = browser.execute_script("const p = document.getElementById('redo-format'); return p && p.closest('label').getClientRects().length > 0")
+        check("the formats unread: Refaire's dialog shows no empty « Format » list", row is False, row)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        gone = meetings / "2026-11-27_11-00"
+        session(gone, now - dt.timedelta(hours=20), 10, {"local.wav": 1000})
+        (gone / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
+        (gone / "minutes.md").write_text(
+            "---\ncontract: minutes/v5\nmade: 2026-11-27T12:00:00+01:00\nprovider: \"local\"\nmodel: \"m\"\ncontext: null\n"
+            'structure: point_ancien\nsections: [{"id": "contexte", "about": "Le contexte"}]\n---\n\n## Contexte\n\nLe point.\n')
+        browser.execute_script("location.reload()")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        browser.execute_script(f"location.hash = '#/meeting/{gone.name}'")
+        wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .minutes .body h2').length === 1"), 10)
+        time.sleep(1)
+        line = browser.execute_script("return document.getElementById('minutes-format')?.textContent ?? null")
+        check("minutes in a format deleted since: no line naming it, never its id", line is None, line)
+        # lina's F4 on #1340: a format chosen in Refaire serves that making alone. The next one, started outside Refaire
+        # — the switch said confidential, its minutes a service's —, is in Settings' default, through write_minutes_from.
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        redone(browser, "stand_up")
+        chosen = args.read_text().split()
+        text = (meeting / "minutes.md").read_text()
+        # Its minutes said written by a service (the stand-in names none): the switch makes them again here.
+        text = re.sub(r"(?m)^provider: .*\n", "", text, count=1)
+        (meeting / "minutes.md").write_text(text.replace("---\n", '---\nprovider: "writes.example"\n', 1))
+        args.unlink(missing_ok=True)
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        press(browser, "confidential-switch")
+        made = wait_for(None, lambda b: args.exists(), 15) and args.read_text().split()
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        check("Refaire in Point d’équipe, then made again here as the switch says confidential: Settings' default, its file, never Point d’équipe",
+              chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
+
+
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D122 in Settings: « Écoute et rédaction » draws each job's engine cards first, engineCards()'s
     own structure (CS reads it in its three scopes), « Auto » first and chosen when Settings name no
@@ -18733,8 +19110,10 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
-    focus_swept(now)
+    focus_swept_fr(now)
+    focus_swept_en(now)
     meeting_actions_bar(now)
+    channel_added_from_page(now)
     meeting_exported(now)
     redo_from_the_bar(now)
     meeting_trashed(now)
@@ -18743,6 +19122,7 @@ def main() -> int:
     bar_window(now)
     bar_opened(now)
     bar_offers_no_engine_nor_language(now)
+    formats_redone(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
     bar_after_stop(now)
