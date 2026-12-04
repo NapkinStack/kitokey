@@ -14172,9 +14172,10 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
     # Ollama on this computer, two models held: the agreement offers to write the minutes here instead.
     class Ollama(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
+        held = ["qwen3:14b", "mistral:7b"]
 
         def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
+            body = json.dumps({"models": [{"name": name} for name in Ollama.held]}).encode()
             self.send_response(200)
             self.send_header("content-length", str(len(body)))
             self.end_headers()
@@ -14231,6 +14232,15 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
             check("fr: from one agreement straight to another that reads the same, the second meeting's card is drawn (#1420)",
                   moved and "11:00" in first and "14:00" in second and "11:00" not in second,
                   {"first": first, "second": second})
+            # The question itself changed where it is shown — a model pulled into Ollama meanwhile —: drawn again,
+            # the card says what is now true, never what was read before.
+            Ollama.held = [*Ollama.held, "llama3.2:3b"]
+            redrawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                                   " refresh().then(() => done(true), () => done(false))")
+            offered = wait_for(browser, lambda b: b.execute_script(
+                "return [...(document.getElementById('agree-local')?.options ?? [])].some((o) => o.value === 'llama3.2:3b')"), 5)
+            check("fr: the agreement read again and changed in place is drawn again: the model pulled meanwhile offered (#1420)",
+                  redrawn and offered, {"redrawn": redrawn, "offered": offered})
     finally:
         ollama.shutdown()
 
