@@ -26,10 +26,14 @@ fn session() -> tempfile::TempDir {
 }
 
 fn run(folder: &Path, address: &str, key: Option<&str>, structure: Option<&str>) -> Output {
+    run_model(folder, address, key, structure, "a-model")
+}
+
+fn run_model(folder: &Path, address: &str, key: Option<&str>, structure: Option<&str>, model: &str) -> Output {
     let mut command = program();
     command
         .arg(folder)
-        .args(["--provider", address, "--model", "a-model"])
+        .args(["--provider", address, "--model", model])
         .env_remove("KITOKEY_PROVIDER_KEY");
     if let Some(structure) = structure {
         command.args(["--structure", structure]);
@@ -198,4 +202,106 @@ fn a_json_answer_that_is_not_the_minutes_is_refused_asked_once_more_and_nothing_
         );
         assert!(!folder.path().join("minutes.md").exists(), "{case}: nothing written");
     }
+}
+
+/// The schema's keys as sent, in their order: the engine's grammar writes them in that order
+/// (llama.cpp's json-schema-to-grammar, `_build_object_rule`), so the meeting's title comes first and
+/// the sections in their structure's order — never sorted.
+#[test]
+fn the_schema_is_sent_title_first_then_the_sections_in_their_structures_order() {
+    let folder = session();
+    let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
+    let _ = run(folder.path(), &address, None, Some("stand_up"));
+    let _version = received.recv().unwrap();
+    // As it was written, its blanks aside: the order the engine reads.
+    let sent: String = received.recv().unwrap().1.split_whitespace().collect();
+    let format = &sent[sent.find("\"format\":").expect("a format")..];
+    let at = |key: &str| format.find(&format!("\"{key}\":{{")).unwrap_or_else(|| panic!("{key}: {format}"));
+    assert!(
+        at("title") < at("progress") && at("progress") < at("blockers") && at("blockers") < at("actions"),
+        "{format}"
+    );
+}
+
+/// What Qwen asks of Qwen3 in thinking mode (huggingface.co/Qwen/Qwen3-8B, Best Practices, read
+/// 2026-12-04), `presence_penalty` against endless repetitions (D141, S5 at 040f6abc: 16 384 tokens
+/// of one list repeated).
+fn qwen_s(sampling: &Value) {
+    assert_eq!(sampling["temperature"], json!(0.6), "{sampling}");
+    assert_eq!(sampling["top_p"], json!(0.95), "{sampling}");
+    assert_eq!(sampling["top_k"], json!(20), "{sampling}");
+    assert_eq!(sampling["min_p"], json!(0), "{sampling}");
+    assert_eq!(sampling["presence_penalty"], json!(1.5), "{sampling}");
+}
+
+fn none_of_qwen_s(sampling: &Value) {
+    for setting in ["temperature", "top_p", "top_k", "min_p", "presence_penalty"] {
+        assert!(sampling.get(setting).is_none(), "{setting}: {sampling}");
+    }
+}
+
+#[test]
+fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_with_qwens_settings() {
+    // Ollama's own route: in its options, the window sized to that answer.
+    for (model, qwen) in [("qwen3:8b", true), ("a-model", false)] {
+        let folder = session();
+        let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
+        written(folder.path(), &run_model(folder.path(), &address, None, None, model));
+        let _version = received.recv().unwrap();
+        let options = body(received.recv().unwrap())["options"].clone();
+        assert_eq!(options["num_predict"], 4096, "{model}: {options}");
+        // The window sized to that answer: below the 16 384 tokens a free answer is given room for.
+        assert!(options["num_ctx"].as_u64().unwrap() < 16_384, "{model}: {options}");
+        if qwen { qwen_s(&options) } else { none_of_qwen_s(&options) }
+    }
+    // OpenAI's form: at the body's root.
+    for (model, qwen) in [("Qwen3-8B-Q4_K_M.gguf", true), ("a-model", false)] {
+        let folder = session();
+        let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
+        written(folder.path(), &run_model(folder.path(), &address, None, None, model));
+        let sent = body(received.recv().unwrap());
+        assert_eq!(sent["max_tokens"], 4096, "{model}: {sent}");
+        if qwen { qwen_s(&sent) } else { none_of_qwen_s(&sent) }
+    }
+    // A provider with a key: asked as before, whatever its model.
+    let folder = session();
+    let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
+    written(
+        folder.path(),
+        &run_model(folder.path(), &address, Some("a-key-for-the-test"), None, "qwen3:8b"),
+    );
+    let sent = body(received.recv().unwrap());
+    assert!(sent.get("max_tokens").is_none(), "{sent}");
+    none_of_qwen_s(&sent);
+}
+
+#[test]
+fn an_engine_asked_with_no_key_whose_answer_is_cut_is_asked_once_more_then_the_failure_said() {
+    // Cut, then whole: written.
+    let folder = session();
+    let (address, received) = providing(vec![
+        ("200 OK", answering(&general(), "length")),
+        ("200 OK", answering(&general(), "stop")),
+    ]);
+    let minutes = written(folder.path(), &run(folder.path(), &address, None, None));
+    assert!(minutes.ends_with(MINUTES), "{minutes}");
+    assert!(received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err());
+    // Cut twice, or not minutes then cut: two requests, never a third, the cut said, nothing written.
+    for first in [answering(&general(), "length"), answering("[]", "stop")] {
+        let folder = session();
+        let (address, received) = providing(vec![("200 OK", first), ("200 OK", answering(&general(), "length"))]);
+        let output = run(folder.path(), &address, None, None);
+        let out = String::from_utf8_lossy(&output.stdout);
+        assert!(!output.status.success() && out.contains(r#""code":"answer.cut_short""#), "{out}");
+        assert!(received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err());
+        assert!(!folder.path().join("minutes.md").exists());
+    }
+    // A provider with a key: a cut is not asked again.
+    let folder = session();
+    let (address, received) = providing(vec![
+        ("200 OK", answering(MINUTES, "length")),
+        ("200 OK", answering(MINUTES, "stop")),
+    ]);
+    assert!(!run(folder.path(), &address, Some("a-key-for-the-test"), None).status.success());
+    assert!(received.recv().is_ok() && received.try_recv().is_err());
 }

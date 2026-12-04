@@ -612,26 +612,25 @@ fn not_minutes(body: &str, sections: usize) -> Option<String> {
 /// The JSON schema of the minutes asked for (D141, #1221): the meeting's title, then one object per
 /// section of the structure — v4's three without one, `general`'s —, its title and its content, each
 /// required, nothing else. Plain enough for llama.cpp's grammar, which skips what it cannot hold:
-/// no `$ref`, no `pattern`.
-pub fn shape(structure: Option<&Structure>) -> serde_json::Value {
+/// no `$ref`, no `pattern`. Written as text, in that order: the engine writes the keys in the order
+/// it reads them (llama.cpp's `common/json-schema-to-grammar.cpp`, `_build_object_rule`, read
+/// 2026-12-04), and serde_json's map sorts them — the minutes' title came last (S5 at 040f6abc).
+pub fn shape(structure: Option<&Structure>) -> String {
     let structure = structure.unwrap_or(&STRUCTURES[0]);
-    let text = serde_json::json!({ "type": "string", "minLength": 1 });
-    let mut properties = serde_json::Map::new();
-    properties.insert("title".into(), text.clone());
-    let mut required = vec!["title"];
-    for section in structure.sections {
-        properties.insert(
-            section.id.into(),
-            serde_json::json!({
-                "type": "object",
-                "properties": { "title": text, "content": text },
-                "required": ["title", "content"],
-                "additionalProperties": false,
-            }),
-        );
-        required.push(section.id);
-    }
-    serde_json::json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
+    let text = r#"{"type":"string","minLength":1}"#;
+    let section = format!(
+        r#"{{"type":"object","properties":{{"title":{text},"content":{text}}},"required":["title","content"],"additionalProperties":false}}"#
+    );
+    let ids: Vec<String> = structure
+        .sections
+        .iter()
+        .map(|section| serde_json::Value::from(section.id).to_string())
+        .collect();
+    let properties: String = ids.iter().map(|id| format!(",{id}:{section}")).collect();
+    let required: String = ids.iter().map(|id| format!(",{id}")).collect();
+    format!(
+        r#"{{"type":"object","properties":{{"title":{text}{properties}}},"required":["title"{required}],"additionalProperties":false}}"#
+    )
 }
 
 /// The answer as the minutes' Markdown: a thought left before it set aside; JSON in `shape`'s form

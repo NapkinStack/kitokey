@@ -188,11 +188,18 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     }
     info!(host = %provider.host(), model, key = key.is_some(), characters = asked.chars().count(), "summary.sending");
     // An answer that is not minutes is asked for once more — a model's form varies from one
-    // answer to the next (#366); any other failure is not.
+    // answer to the next (#366); so is, in that same once, an answer an engine asked with no key cut
+    // short, a loop being a draw (D141); any other failure is not.
     let mut again = true;
     let (written, cost) = loop {
         let sent = Instant::now();
-        let answered = provider.ask(&asked)?;
+        let answered = match provider.ask(&asked) {
+            Err(Refused(why, Some("answer.cut_short"))) if key.is_none() && std::mem::take(&mut again) => {
+                info!(detail = %why, "summary.asked_again");
+                continue;
+            }
+            answered => answered?,
+        };
         let answer = answered.text;
         info!(
             milliseconds = sent.elapsed().as_millis() as u64,
