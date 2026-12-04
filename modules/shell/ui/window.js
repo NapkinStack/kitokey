@@ -4136,6 +4136,7 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     nameRefused = null;
     said.remove();
     field.replaceWith(button);
+    heading_.style.flex = heading_.style.minHeight = "";
   };
   const keep = async () => {
     if (done) return;
@@ -4178,6 +4179,14 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
   field.addEventListener("blur", () => {
     if (document.activeElement !== field) keep();
   });
+  // The field takes the name's place and no more (#1418): on the name's line, as high as the name was, widened only
+  // into that line's free room — never a line of its own that pushes the length and weight, then the page, down while
+  // it is open and back up as it closes, under a pointer already on its way to the next target.
+  const box = heading_.getBoundingClientRect();
+  if (box.width > 0) {
+    heading_.style.flex = `1 1 ${box.width}px`;
+    heading_.style.minHeight = `${box.height}px`;
+  }
   button.replaceWith(field);
   heading_.after(said);
   if (!focused) return;
