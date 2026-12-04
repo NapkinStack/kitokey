@@ -609,6 +609,64 @@ fn not_minutes(body: &str, sections: usize) -> Option<String> {
     said.contains(&false).then(|| "a section is empty".into())
 }
 
+/// The JSON schema of the minutes asked for (D141, #1221): the meeting's title, then one object per
+/// section of the structure — v4's three without one, `general`'s —, its title and its content, each
+/// required, nothing else. Plain enough for llama.cpp's grammar, which skips what it cannot hold:
+/// no `$ref`, no `pattern`.
+pub fn shape(structure: Option<&Structure>) -> serde_json::Value {
+    let structure = structure.unwrap_or(&STRUCTURES[0]);
+    let text = serde_json::json!({ "type": "string", "minLength": 1 });
+    let mut properties = serde_json::Map::new();
+    properties.insert("title".into(), text.clone());
+    let mut required = vec!["title"];
+    for section in structure.sections {
+        properties.insert(
+            section.id.into(),
+            serde_json::json!({
+                "type": "object",
+                "properties": { "title": text, "content": text },
+                "required": ["title", "content"],
+                "additionalProperties": false,
+            }),
+        );
+        required.push(section.id);
+    }
+    serde_json::json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
+}
+
+/// The answer as the minutes' Markdown: a thought left before it set aside; JSON in `shape`'s form
+/// written as its title and its sections, in the structure's order, judged then as any answer; any
+/// other text as it came, an engine that ignored the schema. JSON of another form is not minutes.
+fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std::borrow::Cow<'a, str>, Refused> {
+    let trimmed = answer.trim_start().trim_start_matches('\u{feff}');
+    let answer = match trimmed.strip_prefix("<think>").and_then(|rest| rest.split_once("</think>")) {
+        Some((_, after)) => after.trim_start(),
+        None => answer,
+    };
+    if !answer.trim_start().starts_with(['{', '[']) {
+        return Ok(answer.into());
+    }
+    let not_minutes = |why: &str| refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
+    let Ok(serde_json::Value::Object(said)) = serde_json::from_str::<serde_json::Value>(answer.trim()) else {
+        return not_minutes("its JSON does not read as an object");
+    };
+    let Some(title) = said.get("title").and_then(serde_json::Value::as_str) else {
+        return not_minutes("its JSON holds no title");
+    };
+    let mut written = format!("# {title}\n\n");
+    for section in structure.unwrap_or(&STRUCTURES[0]).sections {
+        let part = &said.get(section.id);
+        let (Some(named), Some(content)) = (
+            part.and_then(|part| part["title"].as_str()),
+            part.and_then(|part| part["content"].as_str()),
+        ) else {
+            return not_minutes(&format!("its JSON holds no section {}", section.id));
+        };
+        written.push_str(&format!("## {named}\n\n{content}\n\n"));
+    }
+    Ok(written.into())
+}
+
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a
 /// section; said apart, the meeting's name when `minutes/v3` lets it be one. Any other title
 /// stays, and is judged.
@@ -824,6 +882,7 @@ pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
 pub fn minutes_in(answer: &str, made: &Made, structure: Option<&Structure>) -> Result<Minutes, Refused> {
     // One way to end a line, before anything reads it: readers do not agree on a lone
     // carriage return, and the file is written with the line ends it was judged with.
+    let answer = in_sections(answer, structure)?;
     let unified = answer.replace("\r\n", "\n").replace('\r', "\n");
     let (title, body) = without_title(unified.trim().trim_start_matches('\u{feff}').trim());
     // Judged as it will be written: a section that held only a time it may not keep is empty.

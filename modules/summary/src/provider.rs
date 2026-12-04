@@ -65,6 +65,8 @@ pub struct Provider {
     model: String,
     key: Option<String>,
     patience: Duration,
+    /// The JSON schema the answer must take (D141), sent only to an engine asked with no key.
+    shape: Option<serde_json::Value>,
 }
 
 /// Never the key: a value of this type is printed by whoever debugs.
@@ -175,7 +177,16 @@ impl Provider {
             model: model.into(),
             key: key.map(Into::into),
             patience,
+            shape: None,
         })
+    }
+
+    /// Asks the answer in this JSON schema's shape when the engine is asked with no key (D141, ADR-0020):
+    /// Ollama's `format` on its own route, `response_format` on OpenAI's form, which llama.cpp's server
+    /// reads. A provider of its own has a key, and is asked as before.
+    pub fn shaped(mut self, shape: serde_json::Value) -> Self {
+        self.shape = Some(shape);
+        self
     }
 
     pub fn model(&self) -> &str {
@@ -251,6 +262,16 @@ impl Provider {
         let mut body = serde_json::json!({ "model": self.model, "stream": false, "messages": [{ "role": "user", "content": request }] });
         if ollama.is_some() {
             body["options"] = serde_json::json!({ "num_ctx": window(request), "num_predict": ANSWER });
+        }
+        if let Some(shape) = self.shape.as_ref().filter(|_| self.key.is_none()) {
+            if ollama.is_some() {
+                body["format"] = shape.clone();
+            } else {
+                body["response_format"] = serde_json::json!({
+                    "type": "json_schema",
+                    "json_schema": { "name": "minutes", "strict": true, "schema": shape },
+                });
+            }
         }
         let mut response = match call.send_json(&body) {
             Ok(response) => response,

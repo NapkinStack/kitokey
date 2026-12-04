@@ -24,7 +24,7 @@ use std::{
 };
 
 use kitokey_summary::{
-    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, speakers,
+    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, shape, speakers,
     structure, write_minutes,
 };
 use serde_json::json;
@@ -180,7 +180,7 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     info!(segments = segments.len(), context = context.is_some(), "summary.read");
 
     let key = key()?;
-    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?;
+    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(shape(structure));
     // Said before anything leaves, and after the address was read: where it goes, and how much.
     let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": asked.chars().count() });
     if writeln!(std::io::stdout(), "{sending}").is_err() {
