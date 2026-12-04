@@ -1,8 +1,8 @@
 """Reproducer for answer.not_minutes on qwen3:8b (bench of 2026-11-25): what does the model answer?
 
 Copied on 2026-12-04 from marc's bench (kept/bench-scripts/repro_minutes.py, #1221) as D141's oracle: #1221's case
-replayed, no answer.not_minutes asked of it. Two changes: the program is KITOKEY_SUMMARY when set, and the run ends
-with how many answers were refused, failing when one was.
+replayed, no answer.not_minutes asked of it. Three changes: the program is KITOKEY_SUMMARY when set, the run ends
+with how many answers were refused, failing when one was, and its session.json is `session-audio/v3`, the one summary reads.
 
 Builds a made-up meeting's transcript.jsonl directly — the same invented sentences as make_meeting.py, no audio —,
 runs a recording proxy between kitokey-summary and an Ollama, and keeps the raw answers (content, thinking) beside
@@ -45,7 +45,8 @@ sentence = lambda: random.choice(SAY).format(who=random.choice(WHO), do=random.c
                                              when=random.choice(WHEN), n=random.randint(3, 48))
 
 os.makedirs(folder, exist_ok=True)
-json.dump({"contract": "session-audio/v1", "started": "2026-11-23T14:30:00+01:00", "stopped": "2026-11-23T15:00:00+01:00"},
+json.dump({"contract": "session-audio/v3", "started": "2026-11-23T14:30:00+01:00", "stopped": "2026-11-23T15:00:00+01:00",
+           "tracks": {}},
           open(os.path.join(folder, "session.json"), "w"))
 lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0",
           "language": "fr", "context": None}]
