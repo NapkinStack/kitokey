@@ -46,7 +46,7 @@ sentence = lambda: random.choice(SAY).format(who=random.choice(WHO), do=random.c
 
 os.makedirs(folder, exist_ok=True)
 json.dump({"contract": "session-audio/v3", "started": "2026-11-23T14:30:00+01:00", "stopped": "2026-11-23T15:00:00+01:00",
-           "tracks": {}},
+           "tracks": {"local": {"device": "none: an invented meeting, no audio"}}},
           open(os.path.join(folder, "session.json"), "w"))
 lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0",
           "language": "fr", "context": None}]
