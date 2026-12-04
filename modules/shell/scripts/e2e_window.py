@@ -10926,11 +10926,15 @@ def renaming(now: dt.datetime) -> None:
                "session.json": (recording / "session.json").read_text()})
         # #1076: once it stops, the page leaves the live time and meters for its rest, its poll ended: the meeting's range,
         # or, with no transcript yet, the line saying when who spoke will appear (#1134: no legend while nothing is drawn).
+        # This run's recorder writes no track (`"tracks":{}`), so its meeting has nothing to play: no player's card, its
+        # line in the card's place (D121 criterion 5). The card's rest stays held where a sound plays (model_offered, DM).
         resting = ("return document.querySelector('#meeting .legend .range')?.textContent"
-                   " ?? document.getElementById('who-spoke-later')?.textContent ?? ''")
-        at_rest = lambda b: "–" in b.execute_script(resting) or bool(b.find_elements(By.ID, "who-spoke-later"))
+                   " ?? document.getElementById('who-spoke-later')?.textContent"
+                   " ?? document.getElementById('no-player')?.textContent ?? ''")
+        at_rest = lambda b: ("–" in b.execute_script(resting) or bool(b.find_elements(By.ID, "who-spoke-later"))
+                             or bool(b.find_elements(By.ID, "no-player")))
         settled = wait_for(browser, lambda b: b.execute_script(alive) is None and at_rest(b), 10)
-        check("stopped: the page at rest again, its range or its line before a transcript, no live time nor meters (#1076, #1134)", settled,
+        check("stopped: the page at rest again, its range, its line before a transcript, or its line in the card's place when nothing plays; no live time nor meters (#1076, #1134, D121)", settled,
               [browser.execute_script(alive), browser.execute_script(resting)])
         rest = ("const d = document.getElementById('name-dot'), g = document.getElementById('name-gap');"
                 " return [getComputedStyle(d).fill === getComputedStyle(document.querySelector('.brand svg')).color, d.getAttribute('r') === d.dataset.rest, g.getAttribute('r') === g.dataset.rest]")
@@ -17387,20 +17391,17 @@ def main() -> int:
                 and items == ["Un serveur est gardé pour la démonstration du 20."],
                 (actions, items),
             )
-            drawn = browser.execute_script(
-                "const s = document.querySelector('#meeting .relief'); return [s.getAttribute('aria-label'),"
-                " ...['local', 'remote'].map(t => [...s.querySelectorAll('rect.' + t)].map(r => ['x', 'width', 'y', 'height'].map(a => +r.getAttribute(a))))]"
+            # Its sound there but not playable (a 100-byte local.wav): no player's card, one muted line in its place
+            # (D121 criterion 5). Who spoke stays held where the sound plays: its waveform, #1201's check, in place of
+            # #1077's turns, which were drawn here only because this card stood over a sound that cannot play.
+            gone = browser.execute_script(
+                "const n = document.getElementById('no-player');"
+                " return [!!document.querySelector('#meeting .drawn'), n ? n.textContent : null]"
             )
-            label, here, remote = drawn
-            # Each segment a bar on its side's lane (#1077): here above the middle, remote below; speech in the first
-            # sixtieth of the meeting on each side, none of here's in its last.
             check(
-                "who spoke is drawn over the meeting, each segment a bar: here on the upper lane, remote on the lower (#1077)",
-                label.startswith("Temps de parole") and here and remote
-                and all(y + height <= 44 for _, _, y, height in here) and all(y >= 44 for _, _, y, _ in remote)
-                and min(x for x, *_ in here) < 1100 / 60 and min(x for x, *_ in remote) < 1100 / 60
-                and max(x + width for x, width, *_ in here) < 1100 * 59 / 60,
-                drawn,
+                "its sound there, not playable: no player's card, one line says so in its place (D121 criterion 5)",
+                gone == [False, "Cet audio ne peut pas être lu dans Kitokey."],
+                gone,
             )
             maker = lines_seen(browser, "#meeting .minutes .maker")[0]
             check(
