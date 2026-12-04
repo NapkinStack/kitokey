@@ -14188,7 +14188,10 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
     threading.Thread(target=ollama.serve_forever, daemon=True).start()
     online = 'minutes_provider = "https://openrouter.ai/api/v1"\nminutes_model = "a-model"\n'
     try:
-        with Window(agreeing, "fr_FR.UTF-8", online, ollama=f"http://127.0.0.1:{ollama.server_port}") as browser:
+        window = Window(agreeing, "fr_FR.UTF-8", online, ollama=f"http://127.0.0.1:{ollama.server_port}")
+        # The headings' hours read in the files' own zone, whatever the machine's (+02:00 on 2026-10-18).
+        window.env["TZ"] = "Europe/Paris"
+        with window as browser:
             browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
             if not wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 10):
                 check("the agreement offers to write the minutes on this computer, Ollama holding models (#1420)", False,
