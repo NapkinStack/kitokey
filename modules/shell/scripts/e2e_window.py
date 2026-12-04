@@ -9294,14 +9294,24 @@ def focus_kept(now: dt.datetime) -> None:
               {"the list's scroll, height, window": down, "opened": opened, "the page's scroll and height": top})
 
 
-def focus_swept(now: dt.datetime) -> None:
+def focus_swept_fr(now: dt.datetime) -> None:
+    """BY, in French: half of the sweep, a scenario of its own so the shards place each apart (#1413)."""
+    focus_swept(now, "fr_FR.UTF-8")
+
+
+def focus_swept_en(now: dt.datetime) -> None:
+    """BY, in English: the other half (#1413)."""
+    focus_swept(now, "en_US.UTF-8")
+
+
+def focus_swept(now: dt.datetime, *languages: str) -> None:
     """BY. #944, D101 swept: in Settings, every enabled control a user can change — a list, a box, a radio
     group, a field —, changed by the keyboard and then by a click, in French and then in English, keeps the
     focus on it (a radio: on the one now checked) and the page where it was, once saved and every drawing
     after it over. The controls are read from the page as drawn, after each change — never a list written
     here —, the disclosures opened first. A field is changed by the keyboard alone: a click changes none."""
     print("BY. Settings swept: each control changed by the keyboard and by a click, in both languages, keeps the focus and the page where it was (#944, D101)")
-    meetings = WORK / "focus-swept"
+    meetings = WORK / f"focus-swept-{languages[0][:2]}"
     session(meetings / "2026-10-29_10-00", now - dt.timedelta(days=1), 30, {"local.wav": 4000})
     # This computer's Whisper models, as BS writes them: two, so that the list offers a choice.
     models = WORK / "data" / "kitokey" / "models"
@@ -9422,7 +9432,7 @@ def focus_swept(now: dt.datetime) -> None:
         return cid
 
     try:
-        for language in ("fr_FR.UTF-8", "en_US.UTF-8"):
+        for language in languages:
             short = language[:2]
             window = Window(meetings, language, f'after = "nothing"\nreminder = false\nmodel = "{models / "ggml-small.bin"}"\n'
                             f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\ndeveloper = true\n', ollama=base)
@@ -19062,7 +19072,8 @@ def main() -> int:
     appearance_chosen(now)
     focus_kept(now)
     settings_tabbed(now)
-    focus_swept(now)
+    focus_swept_fr(now)
+    focus_swept_en(now)
     meeting_actions_bar(now)
     channel_added_from_page(now)
     meeting_exported(now)
