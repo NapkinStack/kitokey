@@ -14157,14 +14157,17 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
     list; never folded again with the focus moved to « Envoyer », the button that sends the meeting away."""
     print("DO. the agreement drawn again keeps the local choice open, its model, « remember » and the focus (#1420, D101)")
     agreeing = WORK / "agreement-kept"
-    asked = agreeing / "2026-10-18_11-00"
-    asked.mkdir(parents=True)
-    (asked / "session.json").write_text('{"contract":"session-audio/v2","started":"2026-10-18T11:00:00+02:00","stopped":"2026-10-18T11:20:00+02:00","tracks":{}}')
-    (asked / "transcript.jsonl").write_text(
-        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-        '{"type":"segment","speaker":"others","track":"remote","start":0.0,"end":2.0,"text":"Le budget est validé."}\n'
-        '{"type":"complete","duration":1200.0}\n'
-    )
+    # Two meetings whose agreements read the same — same length, same words, same host —: only their names differ.
+    for hour in ("11", "14"):
+        asked = agreeing / f"2026-10-18_{hour}-00"
+        asked.mkdir(parents=True)
+        (asked / "session.json").write_text('{"contract":"session-audio/v2","started":"2026-10-18T' + hour + ':00:00+02:00",'
+                                            '"stopped":"2026-10-18T' + hour + ':20:00+02:00","tracks":{}}')
+        (asked / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            '{"type":"segment","speaker":"others","track":"remote","start":0.0,"end":2.0,"text":"Le budget est validé."}\n'
+            '{"type":"complete","duration":1200.0}\n'
+        )
 
     # Ollama on this computer, two models held: the agreement offers to write the minutes here instead.
     class Ollama(http.server.BaseHTTPRequestHandler):
@@ -14208,6 +14211,26 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
                   " the focus on the list — never on « Envoyer » (#1420, D101)",
                   drawn and before == {"open": True, "model": "mistral:7b", "remember": True, "focus": "agree-local"} and after == before,
                   {"drawn": drawn, "before": before, "after": after})
+            # Left and come back to: a new arrival, the card drawn anew — the choice folded, « remember » unticked.
+            browser.execute_script("location.hash = '#/'")
+            left = wait_for(browser, lambda b: b.execute_script("return document.getElementById('agree').childElementCount === 0"), 5)
+            browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
+            back = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 5))
+            time.sleep(0.5)
+            again = browser.execute_script(state)
+            check("fr: the agreement left and come back to is drawn anew, its local choice folded, « remember » unticked (#1420)",
+                  left and back and again["open"] is False and again["remember"] is False,
+                  {"left": left, "back": back, "again": again})
+            # Straight to another meeting's agreement that reads the same: its own card, never the first one's,
+            # whose « Envoyer » would send the first meeting away.
+            heading = "return document.querySelector('#agree h1')?.textContent ?? ''"
+            first = browser.execute_script(heading)
+            browser.execute_script("location.hash = '#/agree/2026-10-18_14-00'")
+            moved = wait_for(browser, lambda b: b.execute_script(heading) != first, 5)
+            second = browser.execute_script(heading)
+            check("fr: from one agreement straight to another that reads the same, the second meeting's card is drawn (#1420)",
+                  moved and "11:00" in first and "14:00" in second and "11:00" not in second,
+                  {"first": first, "second": second})
     finally:
         ollama.shutdown()
 
