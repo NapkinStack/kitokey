@@ -10596,6 +10596,18 @@ def renaming(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{with_minutes.name}'")
         wait_for(browser, lambda b: head(b) == "Du compte rendu", 10)
+        # The field opened and left takes the heading's place and nothing more (D127 c3, #1418): the header keeps its
+        # height and what is under it stays under the pointer — else a click that leaves the field lands beside its
+        # target, as transcript_corrected's pencil did (no layout shift, WCAG 2.2 SC 3.2.1's spirit, CLS).
+        placed = ("const h = document.querySelector('#meeting .meeting-head'), n = document.querySelector('#meeting .drawn');"
+                  " return [Math.round(h.getBoundingClientRect().height), Math.round(n.getBoundingClientRect().top), !!document.getElementById('naming')]")
+        rest = browser.execute_script(placed)
+        opened(browser)
+        typing = browser.execute_script(placed)
+        typed(browser, Keys.ESCAPE)
+        left = wait_for(browser, lambda b: not b.find_elements(By.ID, "naming"), 5) and browser.execute_script(placed)
+        check("a title Kitokey's or the minutes': the field opened and left, the header the same height and the page under it unmoved",
+              rest[2] is False and typing[2] is True and rest[:2] == typing[:2] == left[:2], [rest, typing, left])
         name(browser, "Point budget Q4", Keys.ENTER)
         check("Enter: the page shows it at once", wait_for(browser, lambda b: head(b) == "Point budget Q4", 5), head(browser))
         check("the list too", wait_for(browser, lambda b: row(b, with_minutes) == "Point budget Q4", 5), row(browser, with_minutes))
