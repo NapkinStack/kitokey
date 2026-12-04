@@ -186,6 +186,12 @@ fn a_json_answer_that_is_not_the_minutes_is_refused_asked_once_more_and_nothing_
             !output.status.success() && out.contains(r#""code":"answer.not_minutes""#),
             "{case}: {out}"
         );
+        // What is missing is said, not only that the answer is not minutes.
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            case != "a section missing" || err.contains("its JSON holds no section actions"),
+            "{err}"
+        );
         assert!(
             received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err(),
             "{case}: asked twice"
