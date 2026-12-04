@@ -41,8 +41,8 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "searched",
-        1,
-        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127",
+        2,
+        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127; in the palette (D128), the meetings named so stay alone",
     ),
     (
         "dates_file_chosen",
