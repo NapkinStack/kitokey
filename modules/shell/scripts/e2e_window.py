@@ -833,16 +833,17 @@ def session(folder: Path, started: dt.datetime, minutes: float | None, files: di
             made.truncate(size)
 
 
-def playable(folder: Path, tracks: tuple[str, ...] = ("local",)) -> None:
+def playable(folder: Path, tracks: tuple[str, ...] = ("local",), frames: int = 96000) -> None:
     """A meeting's sound the window plays (D121 criterion 5: no player's card otherwise): each track a WAV as capture
-    writes it, two seconds of silence, its clock, named in session.json. Silence: a track's loudness is #1201's alone."""
+    writes it, `frames` of silence (two seconds by default), its clock, named in session.json. Silence: a track's
+    loudness is #1201's alone."""
     record = json.loads((folder / "session.json").read_text())
     for track in tracks:
         with wave.open(str(folder / f"{track}.wav"), "wb") as made:
             made.setnchannels(2)
             made.setsampwidth(3)
             made.setframerate(48000)
-            made.writeframes(bytes(6 * 48000 * 2))
+            made.writeframes(bytes(6 * frames))
         record["tracks"][track] = {"device": "Mic"}
     (folder / "clock.jsonl").write_text("".join(json.dumps({"track": track, "sample": 0, "at": 0.0}) + "\n" for track in tracks))
     (folder / "session.json").write_text(json.dumps(record))
@@ -17349,8 +17350,9 @@ def main() -> int:
     with section("J. one meeting: its minutes beside its transcript, searched"):
         meetings = WORK / "meetings"
         session(meetings / "m", now - dt.timedelta(hours=3), 16, {})
-        # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks.
-        playable(meetings / "m", ("local", "remote"))
+        # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks, each 3998 bytes (659 frames and its
+        # header), as the 4000 bytes it had: the header still weighs it « audio 8 ko » (D89).
+        playable(meetings / "m", ("local", "remote"), 659)
         lines = [
             {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
             {"type": "segment", "speaker": "others", "track": "remote", "voice": None, "start": 8.0, "end": 11.5, "text": "Bonjour Claire, on peut commencer."},
