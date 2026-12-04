@@ -251,6 +251,14 @@ printf '%s\\n' "$*" > "$here/recorder-args"
 at=${KITOKEY_E2E_RECORDED_AT:-2026-10-18T12:00:00+02:00}; until=${KITOKEY_E2E_RECORDED_UNTIL:-2026-10-18T12:00:05+02:00}
 folder="$2/${KITOKEY_E2E_RECORDED:-2026-10-18_12-00}"; mkdir -p "$folder"
 printf '{"contract":"session-audio/v2","started":"%s","tracks":{}}' "$at" > "$folder/session.json"
+# Stopped with a track the window plays, where the scenario asks it (`playable-track`, a WAV it wrote; D121 criterion 5):
+# the page then draws its player's card at rest. Unasked, no track, as before.
+tracks='{}'; track=""
+if [ -e "$2/playable-track" ]; then tracks='{"local":{"device":"Mic"}}'; track="$2/playable-track"; fi
+written() {
+  if [ -n "$track" ]; then cp "$track" "$folder/local.wav"; echo '{"track":"local","sample":0,"at":0.0}' > "$folder/clock.jsonl"; fi
+  printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":%s}' "$at" "$until" "$tracks" > "$folder/session.json"
+}
 # As recording/v1 says, where the scenario asks it (`faithful-recorder`, CC): its reader gone, it goes on
 # (#773); its input closed stops nothing; a termination signal stops it as `stop` does — `session.json` says
 # `stopped`, and it ends well. Unasked, it dies with its reader, as every other scenario has it (s961b2).
@@ -260,7 +268,7 @@ if [ -e "$2/faithful-recorder" ]; then
   faithful=true
   trap '' PIPE
   echo $$ > "$here/recorder-pid"
-  stopped() { printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":{}}' "$at" "$until" > "$folder/session.json"; echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'; exit 0; }
+  stopped() { written; echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'; exit 0; }
   trap stopped TERM INT
 fi
 me='"Mic"'
@@ -295,7 +303,7 @@ while :; do
   # Another device that reads as the one chosen, which is not back.
   if [ -e "$2/mic-same" ]; then d=$(cat "$2/mic-same"); rm "$2/mic-same"; echo '{"event":"device","source":"me","device":"'"$d"'"}'; fi
 done
-printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":{}}' "$at" "$until" > "$folder/session.json"
+written
 echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'
 """
 )
@@ -823,6 +831,21 @@ def session(folder: Path, started: dt.datetime, minutes: float | None, files: di
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         with open(folder / name, "wb") as made:
             made.truncate(size)
+
+
+def playable(folder: Path, tracks: tuple[str, ...] = ("local",)) -> None:
+    """A meeting's sound the window plays (D121 criterion 5: no player's card otherwise): each track a WAV as capture
+    writes it, two seconds of silence, its clock, named in session.json. Silence: a track's loudness is #1201's alone."""
+    record = json.loads((folder / "session.json").read_text())
+    for track in tracks:
+        with wave.open(str(folder / f"{track}.wav"), "wb") as made:
+            made.setnchannels(2)
+            made.setsampwidth(3)
+            made.setframerate(48000)
+            made.writeframes(bytes(6 * 48000 * 2))
+        record["tracks"][track] = {"device": "Mic"}
+    (folder / "clock.jsonl").write_text("".join(json.dumps({"track": track, "sample": 0, "at": 0.0}) + "\n" for track in tracks))
+    (folder / "session.json").write_text(json.dumps(record))
 
 
 def instances() -> list[int]:
@@ -10576,6 +10599,13 @@ def renaming(now: dt.datetime) -> None:
     with_minutes, bare = meetings / "2026-10-28_14-00", meetings / "2026-10-27_14-00"
     session(with_minutes, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
     session(bare, now - dt.timedelta(days=40), 10, {"local.wav": 1000})
+    # What this scenario records stops with a track the window plays, as capture's does (`playable-track`): its page at
+    # rest is then the player's card, its range or its line before a transcript (#1076, #1134; D121 criterion 5).
+    with wave.open(str(meetings / "playable-track"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 2))
     def written(title: str) -> None:
         (with_minutes / "minutes.md").write_text(
             f"---\ncontract: minutes/v2\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: {json.dumps(title)}\n---\n\n"
@@ -10926,15 +10956,11 @@ def renaming(now: dt.datetime) -> None:
                "session.json": (recording / "session.json").read_text()})
         # #1076: once it stops, the page leaves the live time and meters for its rest, its poll ended: the meeting's range,
         # or, with no transcript yet, the line saying when who spoke will appear (#1134: no legend while nothing is drawn).
-        # This run's recorder writes no track (`"tracks":{}`), so its meeting has nothing to play: no player's card, its
-        # line in the card's place (D121 criterion 5). The card's rest stays held where a sound plays (model_offered, DM).
         resting = ("return document.querySelector('#meeting .legend .range')?.textContent"
-                   " ?? document.getElementById('who-spoke-later')?.textContent"
-                   " ?? document.getElementById('no-player')?.textContent ?? ''")
-        at_rest = lambda b: ("–" in b.execute_script(resting) or bool(b.find_elements(By.ID, "who-spoke-later"))
-                             or bool(b.find_elements(By.ID, "no-player")))
+                   " ?? document.getElementById('who-spoke-later')?.textContent ?? ''")
+        at_rest = lambda b: "–" in b.execute_script(resting) or bool(b.find_elements(By.ID, "who-spoke-later"))
         settled = wait_for(browser, lambda b: b.execute_script(alive) is None and at_rest(b), 10)
-        check("stopped: the page at rest again, its range, its line before a transcript, or its line in the card's place when nothing plays; no live time nor meters (#1076, #1134, D121)", settled,
+        check("stopped: the page at rest again, its range or its line before a transcript, no live time nor meters (#1076, #1134)", settled,
               [browser.execute_script(alive), browser.execute_script(resting)])
         rest = ("const d = document.getElementById('name-dot'), g = document.getElementById('name-gap');"
                 " return [getComputedStyle(d).fill === getComputedStyle(document.querySelector('.brand svg')).color, d.getAttribute('r') === d.dataset.rest, g.getAttribute('r') === g.dataset.rest]")
@@ -17322,7 +17348,9 @@ def main() -> int:
 
     with section("J. one meeting: its minutes beside its transcript, searched"):
         meetings = WORK / "meetings"
-        session(meetings / "m", now - dt.timedelta(hours=3), 16, {"local.wav": 4000, "remote.wav": 4000})
+        session(meetings / "m", now - dt.timedelta(hours=3), 16, {})
+        # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks.
+        playable(meetings / "m", ("local", "remote"))
         lines = [
             {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
             {"type": "segment", "speaker": "others", "track": "remote", "voice": None, "start": 8.0, "end": 11.5, "text": "Bonjour Claire, on peut commencer."},
@@ -17344,6 +17372,15 @@ def main() -> int:
             json.dumps(lines[0]) + "\n" + json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 1.0, "end": 2.0, "text": "Une autre réunion."}) + "\n"
         )
         with Window(meetings, "fr_FR.UTF-8") as browser:
+            # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
+            # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
+            # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core;"
+                " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'peaks_of' ? Promise.resolve(null) : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.TAB, Keys.TAB)
             focused = browser.execute_script("return document.activeElement.id")
             check("Tab reaches the sidebar's gesture after the button that folds it (D61)", focused == "record", focused)
@@ -17391,17 +17428,20 @@ def main() -> int:
                 and items == ["Un serveur est gardé pour la démonstration du 20."],
                 (actions, items),
             )
-            # Its sound there but not playable (a 100-byte local.wav): no player's card, one muted line in its place
-            # (D121 criterion 5). Who spoke stays held where the sound plays: its waveform, #1201's check, in place of
-            # #1077's turns, which were drawn here only because this card stood over a sound that cannot play.
-            gone = browser.execute_script(
-                "const n = document.getElementById('no-player');"
-                " return [!!document.querySelector('#meeting .drawn'), n ? n.textContent : null]"
+            drawn = browser.execute_script(
+                "const s = document.querySelector('#meeting .relief'); return [s.getAttribute('aria-label'),"
+                " ...['local', 'remote'].map(t => [...s.querySelectorAll('rect.' + t)].map(r => ['x', 'width', 'y', 'height'].map(a => +r.getAttribute(a))))]"
             )
+            label, here, remote = drawn
+            # Each segment a bar on its side's lane (#1077): here above the middle, remote below; speech in the first
+            # sixtieth of the meeting on each side, none of here's in its last.
             check(
-                "its sound there, not playable: no player's card, one line says so in its place (D121 criterion 5)",
-                gone == [False, "Cet audio ne peut pas être lu dans Kitokey."],
-                gone,
+                "who spoke is drawn over the meeting, each segment a bar: here on the upper lane, remote on the lower (#1077)",
+                label.startswith("Temps de parole") and here and remote
+                and all(y + height <= 44 for _, _, y, height in here) and all(y >= 44 for _, _, y, _ in remote)
+                and min(x for x, *_ in here) < 1100 / 60 and min(x for x, *_ in remote) < 1100 / 60
+                and max(x + width for x, width, *_ in here) < 1100 * 59 / 60,
+                drawn,
             )
             maker = lines_seen(browser, "#meeting .minutes .maker")[0]
             check(
