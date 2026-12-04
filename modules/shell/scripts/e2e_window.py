@@ -11213,6 +11213,7 @@ def keys_taught(now: dt.datetime) -> None:
             "const e = document.getElementById('share-copy'), k = e?.querySelector('kbd');"
             " return {keys: k?.textContent ?? null, shown: !!k && k.getClientRects().length > 0, hidden: k?.getAttribute('aria-hidden') ?? null,"
             " aria: e?.getAttribute('aria-keyshortcuts') ?? null, words: e?.firstChild?.textContent ?? null}")
+        shot(browser, "cx-share-keys")
         press(browser, "share-open")
         check("« Partager › Copier le compte rendu » shows Ctrl+Maj+C at its end and says it to a screen reader, its name its words (D128)",
               entry == {"keys": "Ctrl+Maj+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C", "words": "Copier le compte rendu"},
