@@ -422,18 +422,19 @@ the closure, its criterion 3 merged, and cycle 13 carries it under the same id.
 
 **Closed at the circuit breaker, 2026-12-04**, the day after its end, on the decider's word that day, given to the
 coordinator: ship what is delivered, carry D121, D127, D128 and D131 to cycle 13 to be finished first, defer the rest.
-Outcome **shipped**. Closed by the coordinator; the accepted states come from the records (`nstack deliver --write-states`).
+Outcome **shipped**. Closed by the coordinator; the accepted states come from the records (`nstack deliver --write-states`);
+six empty start branches removed by `nstack plan --prune`.
 
 **Delivered and accepted (6 of 16)** — from their records:
 
 | | Deliverable | Its pull requests |
 |---|---|---|
 | D108 | A meeting's summary and transcript become a file to edit, a PDF or subtitles | #1212, #1279, #1283, #1284 |
-| D122 | The engine chosen in Settings, « Auto » first | #1278, #1288, #1395 |
-| D125 | The bar's context field and its words | #1299, #1308, #1315, #1383 |
-| D126 | A private summary without installing Ollama by hand | #1276, #1287, #1297, #1307, #1325, #1372 |
-| D129 | Summary structures by kind of meeting | #1309, #1321 |
-| D132 | `send`'s part of a meeting sent | #1303, #1322 |
+| D122 | One engine card, the same in the first run, in Settings and in « Refaire », « Auto » by default | #1278, #1288, #1395 |
+| D125 | The compact bar simplified | #1299, #1308, #1315, #1383 |
+| D126 | A newcomer reaches their first summary in three screens, and an example meeting to try | #1276, #1287, #1297, #1307, #1325, #1372 |
+| D129 | The summary written in a format the user made: `summarising/v1` expanded | #1309, #1321 |
+| D132 | `send` sends the parts of a summary the user chose: `posting/v1` expanded | #1303, #1322 |
 
 **Carried to cycle 13 under their ids (4)**, on the decider's word of 2026-12-04, finished first there — and D102 and
 D134, which cycle 13's own criteria name:
