@@ -10599,13 +10599,6 @@ def renaming(now: dt.datetime) -> None:
     with_minutes, bare = meetings / "2026-10-28_14-00", meetings / "2026-10-27_14-00"
     session(with_minutes, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
     session(bare, now - dt.timedelta(days=40), 10, {"local.wav": 1000})
-    # What this scenario records stops with a track the window plays, as capture's does (`playable-track`): its page at
-    # rest is then the player's card, its range or its line before a transcript (#1076, #1134; D121 criterion 5).
-    with wave.open(str(meetings / "playable-track"), "wb") as made:
-        made.setnchannels(2)
-        made.setsampwidth(3)
-        made.setframerate(48000)
-        made.writeframes(bytes(6 * 48000 * 2))
     def written(title: str) -> None:
         (with_minutes / "minutes.md").write_text(
             f"---\ncontract: minutes/v2\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: {json.dumps(title)}\n---\n\n"
@@ -10839,6 +10832,13 @@ def renaming(now: dt.datetime) -> None:
         check("Escape: the sentence goes, the date as it was", not browser.find_elements(By.ID, "naming-said") and head(browser) == dated, head(browser))
         # The meeting being recorded can be named too.
         live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+        # What this scenario records from here stops with a track the window plays, as capture's does (`playable-track`): its page at
+        # rest is then the player's card, its range or its line before a transcript (#1076, #1134; D121 criterion 5).
+        with wave.open(str(meetings / "playable-track"), "wb") as made:
+            made.setnchannels(2)
+            made.setsampwidth(3)
+            made.setframerate(48000)
+            made.writeframes(bytes(6 * 48000 * 2))
         recording = meetings / "2026-10-18_12-00"
         # The window's presses on « Enregistrer », counted as they reach it, for the stop's check (#763).
         browser.execute_script("window.__recordClicks = 0; document.getElementById('record')"
