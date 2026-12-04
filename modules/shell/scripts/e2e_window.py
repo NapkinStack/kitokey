@@ -14230,7 +14230,8 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
             heading = "return document.querySelector('#agree h1')?.textContent ?? ''"
             first = browser.execute_script(heading)
             browser.execute_script("location.hash = '#/agree/2026-10-18_14-00'")
-            moved = wait_for(browser, lambda b: b.execute_script(heading) != first, 5)
+            # The second card's own heading awaited: #agree emptied at once on the way (leavePage) reads "" meanwhile.
+            moved = wait_for(browser, lambda b: "14:00" in b.execute_script(heading), 5)
             second = browser.execute_script(heading)
             check("fr: from one agreement straight to another that reads the same, the second meeting's card is drawn (#1420)",
                   moved and "11:00" in first and "14:00" in second and "11:00" not in second,
