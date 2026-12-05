@@ -2911,20 +2911,35 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine))
     started = None
-    with window as browser:
-        writing.unlink(missing_ok=True)
-        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
-        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file() and b.execute_script(idle), 20)
-        args = read(said).split()
-        port = args[args.index("--port") + 1] if "--port" in args else None
-        check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
-              args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
-              args)
-        check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
-              written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
-              and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
-        started = int(read(pid_file)) if read(pid_file).strip().isdigit() else None
-    # Kitokey ended (SIGTERM, as a session's end): the engine with it.
+    logs = WORK / "state" / "kitokey" / "logs"
+    logged = lambda event: sum(p.read_text().count(f'"{event}"') for p in logs.glob("shell.*.jsonl"))
+    ended = {}
+    try:
+        with window as browser:
+            writing.unlink(missing_ok=True)
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
+            written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file() and b.execute_script(idle), 20)
+            args = read(said).split()
+            port = args[args.index("--port") + 1] if "--port" in args else None
+            check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
+                  args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
+                  args)
+            check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
+                  written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
+                  and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
+            started = int(read(pid_file)) if read(pid_file).strip().isdigit() else None
+            # Kitokey ended by SIGTERM, as a session's end (#961), from within the window: the window left first, its
+            # session would end Kitokey its own way, never through SIGTERM, and nothing of Kitokey's own would run.
+            before = {event: logged(event) for event in ("shell.terminated", "shell.llm_stopped")}
+            for kitokey in instances():
+                os.kill(kitokey, signal.SIGTERM)
+            wait_for(None, lambda _: not instances(), 5)
+            ended = {event: logged(event) - count for event, count in before.items()}
+            print(f"    (Kitokey ended by SIGTERM; its log since: {ended})")
+    except WebDriverException:
+        # The window's own end, Kitokey already gone.
+        pass
+    # Kitokey ended: the engine with it.
     def gone(pid: int) -> bool:
         try:
             os.kill(pid, 0)
@@ -2938,14 +2953,14 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     if started is not None and not gone(started):
         os.kill(started, signal.SIGKILL)
     check("Kitokey ended: kitokey-llm's pid file removed, the engine stopped by Kitokey itself (D143)",
-          not (data / "kitokey" / "kitokey-llm.pid").exists(), sorted(p.name for p in (data / "kitokey").iterdir()))
+          not (data / "kitokey" / "kitokey-llm.pid").exists(), [sorted(p.name for p in (data / "kitokey").iterdir()), ended])
     # The engine refused (its program missing): the making fails with its reason in the log, kitokey-summary never started.
     refused = meetings / "2026-10-20_11-00"
     session(refused, now - dt.timedelta(minutes=30), 10, {"local.wav": 1000})
     (refused / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
-    logs = WORK / "state" / "kitokey" / "logs"
+    # Its reason logged where the engine refused (`shell.llm_refused`); the making then ends failed.
     failed_said = lambda: "".join(line for p in logs.glob("shell.*.jsonl") for line in p.read_text().splitlines()
-                                  if '"shell.minutes_failed"' in line and "kitokey-llm could not be started" in line)
+                                  if '"shell.llm_refused"' in line and "kitokey-llm could not be started" in line)
     window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(WORK / "no-such-kitokey-llm"))
     with window as browser:
