@@ -11511,12 +11511,26 @@ def found_by_what_was_said(now: dt.datetime) -> None:
 
     seeking_word = {"fr": "Recherche…", "en": "Searching…"}
     more_word = {"fr": "Afficher 10 de plus", "en": "Show 10 more"}
+    # #1422 S7, Orca heard the results only on Tab: a status said by a screen reader is one node present from the
+    # start, never hidden, its text changed (WCAG 2.2 SC 4.1.3's own example: « 5 results returned »). As the list's
+    # statuses: `[how many, that node the one, not hidden, its text, seen by the eye]`; the texts it took, in order.
+    status = ("const s = [...document.querySelectorAll('#list [role=status]')], n = document.getElementById('found-said');"
+              " return [s.length, !!n && s[0] === n, !!n && !n.hidden && n.getClientRects().length > 0, n?.textContent ?? null,"
+              " !!n && n.getBoundingClientRect().width > 1]")
+    heard_said = ("const n = document.getElementById('found-said'); window.__said = []; if (!n) return false;"
+                  " new MutationObserver(() => window.__said.push(n.textContent)).observe(n, { childList: true, characterData: true, subtree: true });"
+                  " return true")
+    count_word = {"fr": ("3 réunions trouvées", "1 réunion trouvée"), "en": ("3 meetings found", "1 meeting found")}
+    none_word = {"fr": "Aucune réunion trouvée.", "en": "No meetings found."}
     for language, heads, theme in (("fr_FR.UTF-8", ["Titres", "Comptes rendus", "Transcriptions"], "light"),
                                    ("en_US.UTF-8", ["Titles", "Summaries", "Transcripts"], "dark")):
         short = language[:2]
         with Window(meetings, language, "reminder = false\n") as browser:
             browser.set_window_size(1100, 800)
             wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == 4, 10)
+            got = browser.execute_script(status)
+            check(f"{short}, the search's one status in the list from the start, never hidden, saying nothing yet (#1422 S7)",
+                  got == [1, True, True, "", False], got)
 
             typed(browser, "budget")
             drawn = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
@@ -11658,15 +11672,16 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
                 " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });",
                 answers)
-            seeking = "const s = document.getElementById('seeking'); return [!s.hidden && s.getClientRects().length > 0, s.textContent, s.getAttribute('role')]"
+            seeking = "const s = document.getElementById('found-said'); return [!!s && s.getBoundingClientRect().width > 1, s?.textContent ?? null, s?.getAttribute('role') ?? null]"
+            typed(browser, "")
+            listening = browser.execute_script(heard_said)
             typed(browser, "budget")
             first = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 2, 10)
             said = browser.execute_script(seeking)
             check(f"{short}, the search not complete: what came is drawn, « {seeking_word[short]} » said in a status",
                   first and [[g[0], g[2][0][0]] for g in browser.execute_script(results)] == [[heads[0], titled.name], [heads[1], summarised.name]]
-                  and said == [True, seeking_word[short], "status"]
-                  and not browser.find_element(By.ID, "none-found").is_displayed(),
-                  [browser.execute_script(results), said, browser.find_element(By.ID, "none-found").is_displayed()])
+                  and said == [True, seeking_word[short], "status"],
+                  [browser.execute_script(results), said])
             shot_themed(browser, f"dg-seeking-{short}-{theme}", theme)
             # The focus on the result drawn, marked; then the held answer let go.
             browser.find_element(By.ID, "find").click()
@@ -11675,13 +11690,16 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             browser.execute_script("document.activeElement.dataset.kept = 'yes'")
             browser.execute_script("window.__go = true")
             appended = wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3
-                                and not b.execute_script(seeking)[0], 10)
+                                and b.execute_script(seeking)[1] == count_word[short][0], 10)
             got = [browser.execute_script(results), browser.execute_script(focus_in, "#found"),
                    browser.execute_script("return document.activeElement.dataset.kept ?? null"), browser.execute_script(seeking),
                    browser.execute_script("return window.__asked")]
-            check(f"{short}, the rest appended in its group's place, the result drawn before kept with the focus on it; complete, the status gone",
+            check(f"{short}, the rest appended in its group's place, the result drawn before kept with the focus on it; complete, « Recherche… » no longer said",
                   appended and [g[0] for g in got[0]] == heads and got[0][2][2][0][0] == heard.name and got[1][1] and got[2] == "yes"
                   and got[4] == 3, got)
+            got = [browser.execute_script(status), listening and browser.execute_script("return window.__said")]
+            check(f"{short}, complete: the same status says « {count_word[short][0]} » for the eye's results, said once, never « {seeking_word[short]} » again (#1422 S7)",
+                  got == [[1, True, True, count_word[short][0], False], [seeking_word[short], count_word[short][0]]], got)
             typed(browser, "salle")
             time.sleep(0.5)
             got = [browser.execute_script(results), browser.execute_script("return window.__asked")]
@@ -11692,6 +11710,9 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             more = "const m = document.querySelector('#found .found-more'); return m && !m.hidden ? m.textContent : null"
             got = [len(browser.execute_script(results)[0][2]) if fifty else None, browser.execute_script(more)]
             check(f"{short}, 60 results: the first 50 drawn, a button the others", fifty and got[1] == more_word[short], got)
+            said = wait_for(browser, lambda b: b.execute_script(status)[3] == count_word[short][1], 5)
+            check(f"{short}, 60 results of one meeting: « {count_word[short][1]} », by meetings, in the singular (#1422 S7)",
+                  said, browser.execute_script(status))
             browser.execute_script("document.querySelector('#found .found-more').scrollIntoView({ block: 'end' })")
             shot_themed(browser, f"dg-fifty-more-{short}-{theme}", theme)
             browser.execute_script("document.querySelector('#found .found-more').focus()")
@@ -11721,12 +11742,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
             typed(browser, "zzzyx")
-            none = wait_for(browser, lambda b: b.find_element(By.ID, "none-found").is_displayed() and not b.execute_script(results), 10)
-            check(f"{short}, nothing found is said", none, [browser.find_element(By.ID, "none-found").text, browser.execute_script(results)])
+            none = wait_for(browser, lambda b: b.execute_script(status) == [1, True, True, none_word[short], True] and not b.execute_script(results), 10)
+            check(f"{short}, nothing found is said, seen, by the same status (#1422 S7)", none, [browser.execute_script(status), browser.execute_script(results)])
             typed(browser, "")
             restored = wait_for(browser, lambda b: b.execute_script(results) is None
                                 and len([r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]) == 4, 10)
-            check(f"{short}, the search emptied, the list as it was", restored, browser.execute_script(results))
+            check(f"{short}, the search emptied, the list as it was, its status there, saying nothing",
+                  restored and browser.execute_script(status) == [1, True, True, "", False], [browser.execute_script(results), browser.execute_script(status)])
 
 
 def titled_from_highlight(now: dt.datetime) -> None:
@@ -13804,9 +13826,10 @@ def two_panes(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         find = browser.find_element(By.ID, "find")
         find.send_keys("zzz")
+        none_said = "const n = document.getElementById('found-said'); return n && n.getBoundingClientRect().width > 1 ? n.textContent : null"
         nothing = wait_for(browser, lambda b: not [r for r in b.find_elements(By.CSS_SELECTOR, "#groups .session") if r.is_displayed()]
-                           and b.find_element(By.ID, "none-found").is_displayed(), 5)
-        check("the search: a word no meeting holds, none shown, said", nothing, browser.find_element(By.ID, "none-found").text)
+                           and b.execute_script(none_said) in ("Aucune réunion trouvée.", "No meetings found."), 5)
+        check("the search: a word no meeting holds, none shown, said", nothing, browser.execute_script(none_said))
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         oldest = browser.find_elements(By.CSS_SELECTOR, "#groups .session .day")[-1].get_attribute("textContent")
@@ -13815,7 +13838,7 @@ def two_panes(now: dt.datetime) -> None:
         # Found by the name its row says, its day, among the titles (D127a): that one alone.
         results = lambda b: [r.get_attribute("href") for r in b.find_elements(By.CSS_SELECTOR, "#found a.found") if r.is_displayed()]
         one = wait_for(browser, lambda b: results(b) == [its], 5)
-        check("a word one holds, that one alone", one and not browser.find_element(By.ID, "none-found").is_displayed(), [its, results(browser)])
+        check("a word one holds, that one alone", one and browser.execute_script(none_said) is None, [its, results(browser)])
         find.send_keys(Keys.CONTROL, "a")
         find.send_keys(Keys.BACKSPACE)
         browser.execute_script("document.activeElement.blur()")
