@@ -97,6 +97,33 @@ stream, the transcript is untouched and the minutes that were there are still th
 that is not minutes is asked for once more first, the same request: with `qwen3:8b` on this
 laptop, one answer in eleven had another form (#366).
 
+An engine asked with no key — Ollama, llama.cpp's server — is asked the minutes in their
+sections' shape, a JSON schema of the meeting's title and of each section of its structure
+(`general`'s without one), their title and content: Ollama's `format` on its own route,
+`response_format` on OpenAI's form (D141, #1221: `qwen3:8b` answered a long meeting without its
+`##` sections: 5 answers refused of 6, 2026-11-25). Its JSON is written as the same Markdown, and judged as any answer;
+an engine that ignores the schema and answers in sections is still read; a thought left before
+the answer (`<think>…</think>`) is set aside. The schema's keys go in the minutes' order, the title
+first: the engine writes them in that order (llama.cpp's `common/json-schema-to-grammar.cpp`,
+`_build_object_rule`, read 2026-12-04). Such an engine may answer 4096 tokens, its thinking counted,
+and a cut answer is asked for once more, then said: on the iGPU, `qwen3:8b` looped in one section
+to 16 384 tokens, 45 min each, where llama.cpp's server wrote the minutes in 1 328 and 1 467
+(2026-11-26, 2026-12-04). A model named `qwen3` is asked as Qwen asks of it in thinking mode —
+temperature 0.6, top_p 0.95, top_k 20, min_p 0 — with a `presence_penalty` of 1.5 against endless
+repetitions ([Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B), *Best Practices*, read 2026-12-04:
+« between 0 and 2 »; the value is D141's assumption, and the page warns of a language mixed in).
+Any other model keeps its engine's settings. Such an engine is also asked in words for that JSON:
+the request's rules and meeting stay, its Markdown form is replaced by the schema given as text,
+each content in Markdown, one action a line, the transcript never copied — as Ollama advises
+([structured outputs](https://docs.ollama.com/capabilities/structured-outputs), read 2026-12-05:
+« pass the JSON schema as a string in the prompt »; [ollama#18567](https://github.com/ollama/ollama/issues/18567),
+2026-09-21). Without it, 2 answers of 12 copied the transcript into the actions until cut (S5 at
+36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). A provider
+with a key is asked as before.
+`scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox. It fails on an
+answer refused (`answer.not_minutes`) or a run without minutes, and counts an answer cut and asked
+again apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a replay's log.
+
 What it does is logged — each step and each failure with its detail, never a word of the
 meeting, its context or a key (ADR-0007): one JSON line per step in
 `$XDG_STATE_HOME/kitokey/logs/summary.<date>.jsonl` (UTC), fourteen days kept and the folder

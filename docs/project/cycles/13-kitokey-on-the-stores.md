@@ -1,10 +1,10 @@
 ---
 goal: "Kitokey is on sale where it pays: on the Microsoft Store, certified, with its trial and its listing of today's screens; on the Mac App Store, sandboxed, its trial and its purchase through StoreKit, on TestFlight — and its e2e and its speed can be trusted to ship"
-status: proposed          # accepted during cycle 12: stays proposed until cycle 12's closure starts it (C5)
+status: accepted          # accepted on 2026-11-29 during cycle 12; started by cycle 12's closure, 2026-12-04 (C5)
 accepted_on: 2026-11-29   # the decider's approval of this pull request (#1385), relayed by the coordinator; starts at cycle 12's closure
 appetite_days: 5          # the decider, 2026-11-29: less than a week
-start: 2026-12-03         # cycle 12's closure
-end: 2026-12-08           # start + appetite; ADR-0022's success criterion reads 2027-01-31
+start: 2026-12-04         # cycle 12's closure, at its circuit breaker
+end: 2026-12-09           # start + appetite; ADR-0022's success criterion reads 2027-01-31
 deliverables:
   - id: D102
     title: "The package for the Microsoft Store carries Kitokey's real identity, updates and licenses through the Store, and passes Microsoft's certification kit"
@@ -14,37 +14,96 @@ deliverables:
       - "Given the identity Partner Center shows once the name is reserved, when CI builds the MSIX, then its `Identity` and `PublisherDisplayName` are Partner Center's, read from `identity.json` with no placeholder left — the build fails on one —, and the package installs, upgrades and is removed in CI as D54 already proves with the test certificate; held by CI's Windows job"
       - "Given the MSIX build, when it is made, then cycle 07's self-updater is off in it — the Store updates the package —, and its trial is the app's own — PDR-0005's rule, held by D83's counter, the Store's trial set to « Unlimited » in Partner Center and the Store selling the licence (the decider, 2026-11-20: « essai (a) ») —; held by a test of the build, each switch read from the built package"
       - "Given that package, when it is built, then its size is recorded with the commit in a file of the repository, the baseline every later threshold reads; and when the Windows App Certification Kit runs on it in CI, every required test passes, its report kept with the run — half a day first proves the kit runs on CI's runner; a test it cannot run headless is named in the sheet with why, never skipped silently"
+  - id: D121
+    title: "A meeting's page is recomposed: its actions in words in one bar, « Partager » always there with the export to PDF and Markdown, « Refaire » a menu with its versions, the summary and the transcript as tabs, the rest folded in « Détails »"
+    module: shell
+    state: ready          # carried from cycle 12 under its id on the decider's word of 2026-12-04, its criteria unchanged
+    acceptance:
+      - "Given a meeting's page, when it is drawn, then one bar of actions holds « Partager ▾ », « Agenda (n) » once a date is found, « Refaire ▾ » and « ⋯ », each with its words and its icon — no action of the bar is an icon alone, its accessible name beginning with its visible words (WCAG 2.5.3) —; the focus order is the sidebar, the page's header and its actions, the tabs, the content; held by the e2e and axe-core, in both languages and themes"
+      - "Given a meeting with a summary, when « Partager » opens, then it offers its channels — with none, « Ajouter un canal », opening the channel's form in a sheet of the page, not Settings —, « Copier », « Exporter en PDF » and « Exporter en Markdown », which write the file through `exporting/v1` (D108, D109) where the user chooses; a confidential meeting's sends are asked again as PDR-0007 says; a send is said once (#1252); held by the e2e, the file's first bytes read"
+      - "Given the redo controls of today — « Refaire avec X », « Revenir à la version précédente (X) » and its explanation, on each card —, when « Refaire ▾ » opens, then it offers « Refaire… », opening a dialog with the engine card (D122), and « Versions », listing the kept ones; going back to a version says it in a toast with « Annuler »; « Refaire avec » never names the engine that already made the version shown; held by the e2e"
+      - "Given a summary or a transcript with a kept version (D113), when « Versions » opens, then each version shows with its line of provenance — when it was made, its engine and its model, how long it took, its cost when known (D93, D97) —, and can be seen, made current, or deleted after a confirmation, « Annuler » focused, its button destructive (PDR-0008); the current one cannot be deleted; held by the e2e, the files on disk read after each gesture"
+      - "Given a window narrower than 1400 px, when the page is drawn, then the summary and the transcript are two tabs — « Compte rendu », « Transcription », WAI-ARIA's tabs pattern —; at 1400 px and more, side by side; each card keeps its line of provenance — when, engine and model, how long, cost when known (D93, D97) —; the context, the spoken language and the folder live in « Détails de la réunion », folded; « Confidentielle » is a pill of the header, violet with the lock (PDR-0008); the player shows only when its audio plays; a failure is said in one banner above the tabs; at 420 px the player and the tabs are in the first screen; held by the e2e at 420, 1100 and 1920 px"
+      - "Given « Mettre à la corbeille » in « ⋯ », when it is chosen, then a dialog asks « Mettre cette réunion à la corbeille ? », says what goes and that it can be restored, « Annuler » focused, its confirm button destructive (PDR-0008); held by the e2e, Escape keeping the meeting"
+  - id: D127
+    title: "Finding a meeting by what was said: a search in the summaries and the transcripts, its passages shown, a result opening the meeting at its line"
+    module: shell
+    state: ready          # carried from cycle 12 under its id on the decider's word of 2026-12-04, its criteria unchanged
+    acceptance:
+      - "Given meetings whose summaries and transcripts hold a word, when it is typed in the search (the sidebar's, or Ctrl+K once D128 is merged), then the results are grouped — « Titres », « Comptes rendus », « Transcriptions » —, each with its passage, the word marked, and the transcript's with its time; Enter opens the meeting scrolled to that line, the player cued there; held by the e2e"
+      - "Given 500 meetings of an hour, made for the test, when a word is searched, then the first results show within the budget D105 sets for an interaction, measured on the release package; the method — a scan of the files or an index — chosen by that measure and written in D127's section"
+      - "Given a meeting without a title of its own, when its summary exists, then its row and its page take a title from the summary's first highlight, marked as Kitokey's, the date as its subtitle; the user's own title wins; held by the e2e"
+  - id: D128
+    title: "Kitokey by the keyboard: a set of shortcuts, a sheet that lists them, and a command palette"
+    module: shell
+    state: ready          # carried from cycle 12 under its id on the decider's word of 2026-12-04, its criteria unchanged
+    acceptance:
+      - "Given the window, when its shortcuts are pressed, then Ctrl+R records or stops, Ctrl+K opens the palette, Ctrl+F searches in the page, Ctrl+, opens Settings, Ctrl+Shift+C copies the summary, Esc goes back, J and K go to the next and previous meeting, « ? » opens the sheet that lists them; each shown in its menu entry and its tooltip; none taken while a field has the focus; held by the e2e, each shortcut pressed"
+      - "Given the palette (Ctrl+K), when a word is typed, then it lists the actions that match — Enregistrer, Partager vers…, Refaire, Exporter, a section of Settings — and the meetings D127 finds, moved through by the arrows, Enter acting; it follows WAI-ARIA's combobox pattern; held by the e2e and axe-core"
+  - id: D131
+    title: "Each line of a transcript says who spoke, named by the user: a name given to one line, or to a voice everywhere"
+    module: shell
+    state: ready          # carried from cycle 12 under its id on the decider's word of 2026-12-04, its criteria unchanged
+    acceptance:
+      - "Given a meeting's transcript, when the user names the speaker of one line, then that line takes the name, written as `transcript/v1` lets the shell write it (#1251); when they name a voice, every line of that voice takes it (`speakers.json`); a redo keeps both, as the contract's key says; held by the e2e and the shell's tests"
+  - id: D134
+    title: "The macOS app is built for the Mac App Store: sandboxed, its entitlements each with its reason, signed for distribution and uploaded by CI — the chain proven today without the account, the upload waiting on it"
+    module: install
+    state: ready          # carried from cycle 12 under its id: D140 builds on it; its criteria unchanged
+    acceptance:
+      - "Given CI's macOS job, when `macos-app.yml` builds the app, then it is sandboxed with the entitlements of a file of the repository — `com.apple.security.app-sandbox`, `com.apple.security.device.audio-input`, `com.apple.security.network.client`, and no other unless its reason is written —, each with its reason beside it, `codesign -d --entitlements :-` shows exactly those, and its `Info.plist` carries the microphone's and the system sound's usage sentences in Kitokey's words; held by CI's macOS job"
+      - "Given the sandboxed app, when it starts on CI's runner, then its process lives 10 s without a crash and its helper programs start inside the sandbox; the microphone and the system's sound actually recorded by Kitokey in the sandbox are a person's, on the TestFlight build (*What needs a person*); held by CI's macOS job"
+      - "Given an Apple distribution identity, its provisioning profile and App Store Connect API key secrets, when they are set, then the job signs the app with them, packages it with Xcode's tools as App Review 2.4.5 (ii) asks, and uploads it to App Store Connect, the build number with the commit in the run's summary; proven without the account by an identity the run makes, the signature checked with `codesign --verify --deep --strict`; when the secrets are not set, the upload is named in the run's summary as not run, and why; held by CI's macOS job"
   - id: D139
     title: "On macOS, the trial and the purchase are the Mac App Store's: a « 14-day Trial » at Tier 0 and the unlock through StoreKit, said before the trial starts; the meetings never locked (PDR-0010)"
     module: shell
-    state: proposed
+    state: ready          # its criteria testable, accepted with the cycle on 2026-11-29
     acceptance:
       - "Given Kitokey from the Mac App Store and no purchase, when it starts the first time, then it says, before the trial starts, its duration, what stops when it ends and the price of the unlock (App Review Guidelines 3.1.1); when the user starts the trial, the « 14-day Trial » item at Tier 0 is bought through StoreKit, and recording is allowed for 14 days from that purchase; held by the shell's tests against StoreKit's test configuration, the date stood in"
       - "Given the trial ended and no unlock, when a recording is asked for, then it is refused with the unlock offered, and every meeting already made opens, plays and exports as before (PDR-0001); given the unlock bought or restored, then recording is allowed, with no key and nothing sent by Kitokey; held by the window's e2e with StoreKit stood in, never in a release build"
   - id: D140
     title: "The macOS app is submitted to the Mac App Store from CI: its package, its listing and its review notes, on TestFlight first"
     module: install
-    state: proposed
+    state: ready          # its criteria testable, accepted with the cycle on 2026-11-29
     acceptance:
       - "Given a build D134 uploaded to App Store Connect, when App Store Connect has processed it, then CI's release job offers it on TestFlight to the internal testers, its build number with the commit in the run's summary; without App Store Connect's API key, the step is named as not run and why; held by CI's macOS job"
       - "Given the listing, when it is made, then its screenshots are D137's views at the sizes App Store Connect asks for the Mac, in French and English, and its review notes say why the transcription models are downloaded after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i); held by a test of the listing's files"
   - id: D137
     title: "The Store's screenshots show today's Kitokey: the four views of each language made again by the e2e after cycle 12's redesign"
     module: shell
-    state: proposed
+    state: ready          # its criteria testable, accepted with the cycle on 2026-11-29
     acceptance:
       - "Given the window of cycle 12, when `store_shots` runs, then its four screenshots per language — D103's views — are made again at the size Microsoft asks, with meetings made for the e2e and no « — » in what they show (#1374), and `docs/store/listing.md` names them in their order; held by the test of D103 that checks their count and size"
+  - id: D141
+    title: "The minutes are asked in their sections' shape, so that an answer without them is never written — whichever engine (#1221)"
+    module: summary
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, step 1
+    acceptance:
+      - "Given a long meeting and a local engine — Ollama or llama.cpp's server —, when `kitokey-summary` asks for the minutes, then it sends the format they must take as a JSON schema (`response_format`, which both serve), their sections named by the meeting's format; an answer that is not the minutes is refused, said, and nothing written; held by the module's tests against a local double of each engine's endpoint, and by #1221's case replayed: no `answer.not_minutes` on the 3 meetings that showed it"
+  - id: D142
+    title: "llama.cpp's server is built with each package as `kitokey-llm`, its model listed: nothing to install beside Kitokey"
+    module: install
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, steps 2, 3 and 5
+    acceptance:
+      - "Given a release, when CI builds the rpm, the deb, the MSIX and the macOS app, then each carries `kitokey-llm`, llama.cpp's `llama-server` at a pinned version, with its licence in the notices; the rpm grows by 25 MB or less, its size written with the commit; held by CI's jobs of each package"
+      - "Given ADR-0010's list, when it is read, then it names `Qwen3-8B-Q4_K_M.gguf` with its address, size and sha256, checked after download; and given that model on the laptop of ADR-0020 with no Ollama installed, when a meeting of 30 minutes is summarised by `kitokey-llm`, then its time and the engine's graphics memory are written in `modules/install` beside Ollama's, read against ADR-0020's 9 minutes and 11 GB; held by the bench's file and its run"
+  - id: D143
+    title: "« Télécharger le modèle » gives a private summary with no Ollama: the shell starts, checks and stops `kitokey-llm`"
+    module: shell
+    state: ready          # entered on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105; ADR-0020's plan, step 4
+    acceptance:
+      - "Given a computer with no Ollama, when the person presses « Télécharger le modèle », then the model of ADR-0010's list is fetched, its size and the time left said, its sum checked; the summary is written on this computer through `kitokey-llm`, started by the shell on 127.0.0.1 when needed, checked ready, stopped when Kitokey ends — no process left; given Ollama installed, then it is still detected and offered; held by the shell's tests and the e2e with the engine stood in, and once on the release package by an agent, its log kept"
   - id: D104
     title: "The shell's e2e can be trusted: a red names a defect, not the machine"
     module: shell
-    state: ready          # deferred at cycle 11's closure; re-entered under its id, criteria unchanged
+    state: deferred       # swapped out on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105
     acceptance:
       - "Given tauri-driver's ports, when two e2e run on the machine, then none takes the other's port (#943); given an exception in `main()`'s inline checks, then it is one FAIL named by its check and the checks after it still run (#957); held by tests of the harness, red on today's main"
       - "Given the e2e of every attest of the cycle, kept one file per attest, when the attests run after this deliverable's last fix are read — at least 30, or all of them up to the cycle's end, their count stated —, then the failure rate of each check on commits where it passed on another run, nothing changed, is under 2 %; the count and the method that counts it are written in the sheet; a flaky check found on the way is named, filed and quarantined with a date (`tests.md`), never skipped"
   - id: D105
     title: "Kitokey's speed is measured on the release package, and held by budgets"
     module: shell
-    state: ready          # deferred at cycle 11's closure; re-entered under its id, criteria unchanged
+    state: deferred       # swapped out on the decider's word of 2026-12-04, given to the coordinator: ADR-0020's local engine now, in place of D104 and D105
     acceptance:
       - "Given the release package on Linux, when the baseline runs alone — in a window the coordinator plans with the queues empty, so that it neither measures their load nor takes D104's attests' machine —, then it records the cold start to the window drawn, the memory at rest — the shell's and its web view's proportional set size —, and the time to open a meeting's page with a transcript of an hour, each the median of ten runs, written with the commit and the machine in a file of the repository"
       - "Given the baseline, when the budgets are set, then each is the baseline plus a margin said with its reason, set against RAIL's 100 ms response and Apple's 400 ms launch to first frame, each source cited; the measure runs on the release pull request, alone, and fails it when a budget is exceeded; held by that run red on a change slowed on purpose"
@@ -86,12 +145,16 @@ dependency.
 ## Deliverables
 
 **Five days** (the decider, 2026-11-29): the scope is cut to fit, never the appetite (framing playbook). **D102, D137,
-D139 and D140 are P1**: the cycle's criteria. **D104 and D105 are P2**: in the cycle, built only if the time remains once
-the P1 items are merged. *(framer, to confirm.)*
+D139 and D140 are P1**: the cycle's criteria. **D141, D142 and D143 are P1** (2026-12-04, below). D104 and D105 were P2: swapped out for them, deferred.
+*(framer, to confirm.)*
 
 **The Apple account** was created by the decider on 2026-11-29 and is waiting for Apple's validation: a dated
 dependency, as Partner Center's is for D102. Once validated, it is enough for the Mac App Store's upload; no gesture on the
 certificates is possible before then.
+
+**Carried from cycle 12 (2026-12-04)**: D121, D127, D128 and D131, on the decider's word given at cycle 12's circuit
+breaker — finished first, their open pull requests already verified or in verification; their sections are cycle 12's,
+read there. D134 is carried with them: D140's first criterion builds on it, and it waits on Apple's validation.
 
 ### D102
 
@@ -113,9 +176,17 @@ upload needs the Apple account validated and the Paid Apps agreement signed: unt
 D103 (accepted, cycle 11) made the screenshots; cycle 12 changed the screens they show *(assumption, lina's: every
 screen)*. The listing's text is merged (456e6fdf); the privacy policy is published on kitokey.com.
 
+### D141, D142, D143 — ADR-0020's local engine
+
+Entered on 2026-12-04, on the decider's word given to the coordinator: build ADR-0020 now, in place of D104 and D105
+(P2), so that its success criterion, dated **2026-12-31**, is met. One deliverable per module, in the ADR's order:
+`summary` first (#1221: the minutes' shape asked of either engine), then `install` (the binary, the model listed, the
+bench), then `shell` (the gesture with no Ollama). The appetite is unchanged: five days, the scope cut first in D104 and
+D105.
+
 ### D104, D105
 
-Deferred at cycle 11's closure, re-entered under their ids. D105's baseline runs in a window the coordinator plans, the
+Swapped out on 2026-12-04 for D141–D143, deferred. Deferred at cycle 11's closure, re-entered under their ids. D105's baseline runs in a window the coordinator plans, the
 machine alone.
 
 ## What needs a person
@@ -134,6 +205,7 @@ machine alone.
 
 ## Later
 
+- D104 (an e2e that can be trusted) and D105 (speed held by budgets), swapped out on 2026-12-04.
 - Linux, Ubuntu 24.04 and Debian 13: an apt source with updates (a Launchpad PPA, or an apt repository signed by us). Free:
   it does not pay. See the open question.
 

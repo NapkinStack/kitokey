@@ -968,6 +968,25 @@ function heading(session, words) {
   return `${date} · ${time}`;
 }
 
+// A titled meeting's date, beneath its name in its row and above it on its page; its title Kitokey's guess from the
+// summary (D127), said so beside it: on the page in words, in the row — narrow — by the sparkles a summary written
+// shows (D126), named and in its tooltip: a title the model wrote is a guess (#1240). The user's own name, nothing.
+function guessedOn(session, words, said) {
+  const on = element("span", "on", heading(session, words));
+  if (!session.guessed) return on;
+  const mark = element("span", "guessed");
+  mark.append(icon("sparkles"));
+  // On the page its words say it; in the row, its name and its tooltip — never the words twice to a screen reader.
+  if (said) mark.append(words.title_guessed);
+  else {
+    mark.title = words.title_guessed;
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", words.title_guessed);
+  }
+  on.append(" ", mark);
+  return on;
+}
+
 // What a meeting holds. A list's row and a meeting's header say only what is not at rest —
 // recording, cut, its audio freed, a step being made —: the row's marks and the page's cards say
 // the rest, where each step ran with them (D89).
@@ -1483,7 +1502,7 @@ function row(session, words) {
   // Named by its minutes (D48): the name whole in its tooltip, the date beneath it.
   title.textContent = session.title ?? heading(session, words);
   if (session.title) title.title = session.title;
-  if (session.title) when.append(element("span", "on", heading(session, words)));
+  if (session.title) when.append(guessedOn(session, words, false));
   else when.append(title);
   if (session.seconds !== null) {
     const lasted = document.createElement("span");
@@ -2116,23 +2135,6 @@ function relief(segments, total, words) {
     bar.setAttribute("height", 24);
     bar.setAttribute("class", segment.track);
     svg.append(bar);
-  }
-  return svg;
-}
-
-// A meeting with no sound to play (#1233): its two lanes, yours above and the others' below, dotted — the
-// convention of a track with nothing on it —, at the height the turns or the waveform take, so nothing moves.
-function quietLanes() {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 1100 88");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  svg.classList.add("relief", "quiet");
-  for (const [track, y] of [["local", 26], ["remote", 62]]) {
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    for (const [name, value] of [["x1", 0], ["x2", 1100], ["y1", y], ["y2", y], ["class", track], ["vector-effect", "non-scaling-stroke"]])
-      line.setAttribute(name, value);
-    svg.append(line);
   }
   return svg;
 }
@@ -3913,7 +3915,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const title = element("section", "meeting-title");
   const named = element("div", "named");
   // Named by its minutes (D48): the date above the name.
-  if (session.title) named.append(element("span", "on", heading(session, words)));
+  if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
@@ -3943,10 +3945,6 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const now = element("div", "live-now");
     now.append(time, pageLevels(nameOf(session), time, words));
     drawing.append(now);
-  } else if (transcript.state === "present" && session.audio === 0) {
-    // Its sound freed (#1233): its two lanes dotted, why said under them (`playerBar`). Turns drawn over a sound that
-    // is gone read as a fault: a block alone at a meeting's start. A sound there but unreadable keeps them (#1201).
-    drawing.append(quietLanes());
   } else if (transcript.state === "present") {
     drawing.append(relief(said, total, words));
     // Its sound's own shape once the shell has read it (#1201): who spoke, from the transcript, until then — and for
@@ -3975,7 +3973,10 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   if (!live && transcript.state === "present") drawn.append(legend);
   // No player while it records (#1130), as Voice Memos and Granola play a meeting once it stops: the drawing,
   // made its slider, would make the meters inside it presentational (WAI-ARIA 1.2), and a press on the time a seek.
-  if (!live) drawn.append(playerBar(session, listened, total, words, drawing));
+  // A sound that does not play has no card (D121 criterion 5, the audit of 2026-11-26: a card with nothing to play read
+  // as a fault): one muted line says why in its place, above the tabs, as Otter and Granola draw no player without audio.
+  const sound = live || listened ? drawn : playerBar(session, listened, total, words, drawing);
+  if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing));
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
@@ -4049,7 +4050,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     banner.append(icon("triangle-alert"), element("p", ""));
     banner.hidden = true;
   }
-  page.replaceChildren(head, making, details, drawn, banner, columns);
+  page.replaceChildren(head, making, details, sound, banner, columns);
   paintBar();
   // The line being said, marked while it plays; the page stays where the user left it (D26, the
   // decider, 2026-10-24: following the line was intrusive).
@@ -4103,6 +4104,9 @@ function meetingName(session, words) {
   button.type = "button";
   button.id = "rename";
   button.title = words.rename_meeting;
+  // Its description the gesture, never the name said twice to a screen reader (accname 1.2 §4.3.2: aria-description
+  // before title).
+  button.setAttribute("aria-description", words.rename_meeting);
   button.addEventListener("click", () => nameField(heading_, button, session, words, session.title ?? ""));
   heading_.append(button);
   return heading_;
@@ -4127,6 +4131,7 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     nameRefused = null;
     said.remove();
     field.replaceWith(button);
+    heading_.style.flex = heading_.style.minHeight = "";
   };
   const keep = async () => {
     if (done) return;
@@ -4140,6 +4145,8 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     try {
       await window.__TAURI__.core.invoke("title_saved", { name: nameOf(session), title: field.value });
       button.textContent = field.value.trim() || heading(session, words);
+      // Named by the user: Kitokey's guess no longer names it, its mark goes with it (D127).
+      if (field.value.trim()) heading_.parentElement?.querySelector(".on .guessed")?.remove();
       leave();
       await refresh();
     } catch (why) {
@@ -4167,6 +4174,14 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
   field.addEventListener("blur", () => {
     if (document.activeElement !== field) keep();
   });
+  // The field takes the name's place and no more (#1418): on the name's line, as high as the name was, widened only
+  // into that line's free room — never a line of its own that pushes the length and weight, then the page, down while
+  // it is open and back up as it closes, under a pointer already on its way to the next target.
+  const box = heading_.getBoundingClientRect();
+  if (box.width > 0) {
+    heading_.style.flex = `1 1 ${box.width}px`;
+    heading_.style.minHeight = `${box.height}px`;
+  }
   button.replaceWith(field);
   heading_.after(said);
   if (!focused) return;
@@ -6887,6 +6902,8 @@ function notShown(said) {
 }
 // What the meeting's page was drawn from, to know whether it changed since.
 let drawnMeeting = null;
+// And the agreement's: drawn again only when that changed, never under the person choosing (#1420, D101).
+let drawnAgreement = null;
 
 // Every window's look (D98): the system's, or the one chosen whatever the system says.
 function takeAppearance(appearance) {
@@ -7037,6 +7054,8 @@ async function draw(mine, again) {
   // dropped as soon as another page is asked, before anything is awaited — a drawing the next one
   // overtakes stops at its first answer, and would leave it to be said again.
   if (!/^#\/settings(\/[a-z]+)?$/.test(location.hash)) notSaved = null;
+  // The agreement left, by the same rule: come back to, it is a new arrival, drawn anew (#1420).
+  if (!/^#\/agree\//.test(location.hash)) drawnAgreement = null;
   // A refused language is said until its meeting's own page is left (#841): dropped by the same rule, before anything
   // is awaited, or a drawing overtaken there would leave it said on the page come back to (#1306).
   const pageAsked = location.hash.match(/^#\/meeting\/(.+)$/);
@@ -7172,9 +7191,19 @@ async function draw(mine, again) {
   // Shown or emptied: never a question left hidden under another page.
   if (agreement) {
     const asked = decodeURIComponent(agreeing[1]);
-    showAgreement(asked, agreement, words, listing.sessions.find((session) => nameOf(session) === asked));
+    const session = listing.sessions.find((session) => nameOf(session) === asked);
+    // The same question read again, unchanged: the page left as the person has it — its local choice opened, the
+    // model picked, « remember » ticked, the focus where it is —, never drawn anew with the focus on « Envoyer ».
+    const fresh = JSON.stringify([asked, agreement, session?.title ?? null, document.documentElement.lang]);
+    if (fresh !== drawnAgreement || document.getElementById("agree").childElementCount === 0) {
+      showAgreement(asked, agreement, words, session);
+      drawnAgreement = fresh;
+    }
   }
-  else document.getElementById("agree").replaceChildren();
+  else {
+    document.getElementById("agree").replaceChildren();
+    drawnAgreement = null;
+  }
   document.getElementById("meeting").hidden = opened === null;
   // Not shown, not kept: a page hidden under another is never found in its place.
   if (opened === null) {
@@ -7305,7 +7334,7 @@ function keysSheet() {
 // and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Refaire »,
 // « Plus »), each tab of Settings — then the meetings by their title, those that hold every word typed, accents
 // and case aside. ↓ ↑ move the active option, the focus kept in the field; Entrée acts; Échap closes, the focus back
-// where it was. D127's search of the texts joins it later.
+// where it was. D127's search joins it: the meetings that hold the words in what was said or written, each once.
 function paletteItems() {
   const items = [];
   const record = document.getElementById("record");
@@ -7317,7 +7346,7 @@ function paletteItems() {
   }
   SETTINGS_TABS.forEach((key, at) => items.push([0, [words.settings, words.settings_tabs[at]], () => reachTab(key)]));
   for (const row of document.querySelectorAll("#groups .session")) {
-    items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href"))]);
+    items.push([1, [row.querySelector(".day")?.textContent ?? row.textContent], () => (location.hash = row.getAttribute("href")), row.getAttribute("href")]);
   }
   return items;
 }
@@ -7362,6 +7391,7 @@ function palette() {
   let shown = [];
   let active = 0;
   let acted = false;
+  let asked = 0;
   const mark = () => {
     shown.forEach(([option], at) => option.setAttribute("aria-selected", String(at === active)));
     if (!shown.length) return field.removeAttribute("aria-activedescendant");
@@ -7375,46 +7405,83 @@ function palette() {
     dialog.close();
     chosen[1]();
   };
+  // APG's grouped listbox: each group named by its title, which is no option.
+  const group = (at, name) => {
+    const box = element("div", "palette-group");
+    box.setAttribute("role", "group");
+    const title = element("div", "palette-title", name);
+    title.id = `palette-group-${at}`;
+    title.setAttribute("role", "presentation");
+    box.setAttribute("aria-labelledby", title.id);
+    box.append(title);
+    return box;
+  };
+  const optionOf = (parts, act) => {
+    // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
+    const option = element("div", "palette-option");
+    parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
+    // The chevron is hidden from a screen reader: the path read with its parts apart, « Réglages, Général ».
+    if (parts.length > 1) option.setAttribute("aria-label", parts.join(", "));
+    const at = shown.length;
+    option.id = `palette-option-${at}`;
+    option.setAttribute("role", "option");
+    // A click keeps the focus in the field, then acts.
+    option.addEventListener("mousedown", (event) => event.preventDefault());
+    option.addEventListener("click", () => {
+      active = at;
+      go();
+    });
+    shown.push([option, act]);
+    return option;
+  };
+  // `reading`: the shell not answered yet for the words typed, nothing is said — « Rien ne correspond » only once it has
+  // answered, never a status taken back a moment later (WCAG 4.1.3).
+  const told = (reading = false) => {
+    field.setAttribute("aria-expanded", String(shown.length > 0));
+    list.hidden = !shown.length;
+    said.textContent = shown.length || reading ? "" : fill(words.palette[3], field.value.trim());
+    mark();
+  };
   const draw = () => {
     const typed = folded(field.value).split(/\s+/).filter(Boolean);
     list.replaceChildren();
     shown = [];
     active = 0;
-    for (const [group, name] of [[0, words.palette[1]], [1, words.palette[2]]]) {
-      const kept = items.filter(([of, parts]) => of === group && typed.every((word) => folded(parts.join(" ")).includes(word)));
+    for (const [at, name] of [[0, words.palette[1]], [1, words.palette[2]]]) {
+      const kept = items.filter(([of, parts]) => of === at && typed.every((word) => folded(parts.join(" ")).includes(word)));
       if (!kept.length) continue;
-      // APG's grouped listbox: each group named by its title, which is no option.
-      const box = element("div", "palette-group");
-      box.setAttribute("role", "group");
-      const title = element("div", "palette-title", name);
-      title.id = `palette-group-${group}`;
-      title.setAttribute("role", "presentation");
-      box.setAttribute("aria-labelledby", title.id);
-      box.append(title);
-      for (const [, parts, act] of kept) {
-        // A menu's item or a section of Settings after its place, a chevron between them, as a path is drawn.
-        const option = element("div", "palette-option");
-        parts.forEach((part, at) => option.append(...(at ? [" ", icon("chevron-right"), " "] : []), part));
-        // The chevron is hidden from a screen reader: the path read with its parts apart, « Réglages, Général ».
-        if (parts.length > 1) option.setAttribute("aria-label", parts.join(", "));
-        const at = shown.length;
-        option.id = `palette-option-${at}`;
-        option.setAttribute("role", "option");
-        // A click keeps the focus in the field, then acts.
-        option.addEventListener("mousedown", (event) => event.preventDefault());
-        option.addEventListener("click", () => {
-          active = at;
-          go();
-        });
-        box.append(option);
-        shown.push([option, act]);
-      }
+      const box = group(at, name);
+      for (const [, parts, act] of kept) box.append(optionOf(parts, act));
       list.append(box);
     }
-    field.setAttribute("aria-expanded", String(shown.length > 0));
-    list.hidden = !shown.length;
-    said.textContent = shown.length ? "" : fill(words.palette[3], field.value.trim());
-    mark();
+    told(typed.length > 0);
+    // D127's search (D128 criterion 2): the meetings whose summary or transcript holds the words, after those named so,
+    // each once, its passage beneath, as the sidebar shows a result (#1400); Entrée opens it there (`cue`). They come when
+    // the shell answers, the active option kept: they only ever join the list's end.
+    const now = ++asked;
+    if (!typed.length) return;
+    window.__TAURI__.core.invoke("searched", { typed: field.value }).then((result) => {
+      if (now !== asked || !dialog.open || !result) return;
+      const listed = new Set(items.filter(([of, parts]) => of === 1 && typed.every((word) => folded(parts.join(" ")).includes(word))).map(([, , , href]) => href));
+      for (const [tab, hit] of [...result.minutes.map((hit) => ["minutes", hit]), ...result.transcripts.map((hit) => ["transcript", hit])]) {
+        const href = `#/meeting/${encodeURIComponent(nameOf(hit))}`;
+        const row = document.querySelector(`#groups a.session[href="${CSS.escape(href)}"]`);
+        if (listed.has(href) || !row) continue;
+        listed.add(href);
+        const box = list.querySelector("#palette-group-1")?.parentElement ?? list.appendChild(group(1, words.palette[2]));
+        const option = optionOf([row.querySelector(".day").textContent], () => {
+          cue = { name: nameOf(hit), tab, start: hit.start };
+          location.hash = href;
+        });
+        const passage = element("span", "palette-said");
+        if (hit.start !== null) passage.append(element("span", "at", clock(hit.start)), " ");
+        passage.append(hit.passage);
+        marking(passage, field.value.trim().split(/\s+/));
+        option.append(" ", passage);
+        box.append(option);
+      }
+      told();
+    }, () => now === asked && dialog.open && told());
   };
   field.addEventListener("input", draw);
   field.addEventListener("keydown", (event) => {
