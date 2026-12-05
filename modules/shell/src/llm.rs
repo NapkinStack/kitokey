@@ -21,6 +21,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::{
+    confidential::Wait,
+    engines::{State, Writing},
+};
+
+/// Who writes, until the engine is asked its address: this computer's, so that no agreement is
+/// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
+pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
+
 /// The model it writes with, by its file's name in Kitokey's models folder (ADR-0010's list, D142).
 pub const MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
 
@@ -400,4 +409,31 @@ mod job {
             }
         }
     }
+}
+
+/// « Auto » to write, Ollama to install — silent, or elsewhere than this computer —: `kitokey-llm`
+/// instead when its model is `here`. Ollama answering is taken as before.
+pub fn instead(writing: Writing, here: bool) -> Writing {
+    if writing.state == State::Install && here {
+        Writing {
+            provider: MARKER.into(),
+            model: MODEL.into(),
+            state: State::Ready,
+        }
+    } else {
+        writing
+    }
+}
+
+/// A confidential meeting's writer (D60), Ollama silent: `kitokey-llm` instead when its model is `here`.
+pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
+    match chosen {
+        Err(Wait::Silent) if here => Ok((MARKER.into(), MODEL.into())),
+        chosen => chosen,
+    }
+}
+
+/// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.
+pub fn is_marker(provider: &str) -> bool {
+    provider == MARKER
 }
