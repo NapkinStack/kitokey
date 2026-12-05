@@ -2873,6 +2873,72 @@ def first_run_ready(now: dt.datetime) -> None:
               at_settings and ready, [browser.execute_script("return location.hash"), browser.execute_script(pane)])
 
 
+def kitokey_llm_written(now: dt.datetime) -> None:
+    """DQ. D143, ADR-0020: no Ollama, and the model of ADR-0010's list in Kitokey's models folder — the minutes written
+    on this computer by `kitokey-llm`, which the shell starts on 127.0.0.1, checks ready, gives `kitokey-summary` as
+    its provider, no agreement asked; and stops when Kitokey ends, no process left. The engine stood in."""
+    print("DQ. no Ollama, its model here: the minutes written by kitokey-llm, started, checked ready, stopped with Kitokey (D143)")
+    meetings = WORK / "kitokey-llm"
+    meeting = meetings / "2026-10-20_10-00"
+    session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    data = WORK / "data-kitokey-llm"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
+    # The engine stood in: it says its arguments and its pid, and answers /health as llama.cpp's server does.
+    engine, said, pid_file = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid"
+    engine.write_text(
+        "#!/usr/bin/env python3\n"
+        "import http.server, os, sys\n"
+        f"open({str(said)!r}, 'w').write(' '.join(sys.argv[1:]))\n"
+        f"open({str(pid_file)!r}, 'w').write(str(os.getpid()))\n"
+        "class Health(http.server.BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health' else 404)\n"
+        "        self.send_header('content-length', '0')\n"
+        "        self.end_headers()\n"
+        "    def log_message(self, *_):\n"
+        "        pass\n"
+        "http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health).serve_forever()\n")
+    engine.chmod(0o755)
+    writing = WORK / "summary-args"
+    read = lambda path: path.read_text() if path.exists() else ""
+    idle = "return window.__TAURI__.core.invoke('makings').then(m => m.minutes === null && m.minutes_waiting.length === 0)"
+    # Ollama silent: its address a port nothing answers on.
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine))
+    started = None
+    with window as browser:
+        writing.unlink(missing_ok=True)
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
+        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file() and b.execute_script(idle), 20)
+        args = read(said).split()
+        port = args[args.index("--port") + 1] if "--port" in args else None
+        check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
+              args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
+              args)
+        check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
+              written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
+              and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
+        started = int(read(pid_file)) if read(pid_file).strip().isdigit() else None
+    # Kitokey ended (SIGTERM, as a session's end): the engine with it.
+    def gone(pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        return Path(f"/proc/{pid}/stat").exists() and Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[-1].split()[0] == "Z"
+    until = time.monotonic() + 5
+    while started is not None and not gone(started) and time.monotonic() < until:
+        time.sleep(0.1)
+    check("Kitokey ended: kitokey-llm stopped with it, no process left (D143)", started is not None and gone(started), started)
+    if started is not None and not gone(started):
+        os.kill(started, signal.SIGKILL)
+
+
 def first_run(now: dt.datetime) -> None:
     """Y. « Refaire la configuration » (D58): one question, then the setting said plainly. The first start's own
     assistant until D126; the first run's own checks are scenario CV's since (their names kept)."""
@@ -19090,6 +19156,7 @@ def main() -> int:
     models_guided(now)
     transcription_guided(now)
     ollama_pulled(now)
+    kitokey_llm_written(now)
     first_run(now)
     first_run_ready(now)
     first_run_screens(now)
