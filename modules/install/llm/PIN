@@ -5,3 +5,7 @@
 # with zstd -19 as Fedora's rpm packs it — the rpm grows by about 11 MB (D142: 25 MB or less).
 tag=b12774
 source_sha256=615a08fa4154fbc8febdb470b33d8aa48111bc8651aba95f457e7e6cc32f7aaf
+# Windows: llama.cpp's own build of the tag for Vulkan, x64 — its sum GitHub's record of the asset, read
+# 2026-12-05, and the file's, fetched that day. Laid by windows/llm.py, with the C++ runtime it links.
+windows_zip=llama-b12774-bin-win-vulkan-x64.zip
+windows_sha256=d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22
