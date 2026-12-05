@@ -251,6 +251,14 @@ printf '%s\\n' "$*" > "$here/recorder-args"
 at=${KITOKEY_E2E_RECORDED_AT:-2026-10-18T12:00:00+02:00}; until=${KITOKEY_E2E_RECORDED_UNTIL:-2026-10-18T12:00:05+02:00}
 folder="$2/${KITOKEY_E2E_RECORDED:-2026-10-18_12-00}"; mkdir -p "$folder"
 printf '{"contract":"session-audio/v2","started":"%s","tracks":{}}' "$at" > "$folder/session.json"
+# Stopped with a track the window plays, where the scenario asks it (`playable-track`, a WAV it wrote; D121 criterion 5):
+# the page then draws its player's card at rest. Unasked, no track, as before.
+tracks='{}'; track=""
+if [ -e "$2/playable-track" ]; then tracks='{"local":{"device":"Mic"}}'; track="$2/playable-track"; fi
+written() {
+  if [ -n "$track" ]; then cp "$track" "$folder/local.wav"; echo '{"track":"local","sample":0,"at":0.0}' > "$folder/clock.jsonl"; fi
+  printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":%s}' "$at" "$until" "$tracks" > "$folder/session.json"
+}
 # As recording/v1 says, where the scenario asks it (`faithful-recorder`, CC): its reader gone, it goes on
 # (#773); its input closed stops nothing; a termination signal stops it as `stop` does — `session.json` says
 # `stopped`, and it ends well. Unasked, it dies with its reader, as every other scenario has it (s961b2).
@@ -260,7 +268,7 @@ if [ -e "$2/faithful-recorder" ]; then
   faithful=true
   trap '' PIPE
   echo $$ > "$here/recorder-pid"
-  stopped() { printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":{}}' "$at" "$until" > "$folder/session.json"; echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'; exit 0; }
+  stopped() { written; echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'; exit 0; }
   trap stopped TERM INT
 fi
 me='"Mic"'
@@ -295,7 +303,7 @@ while :; do
   # Another device that reads as the one chosen, which is not back.
   if [ -e "$2/mic-same" ]; then d=$(cat "$2/mic-same"); rm "$2/mic-same"; echo '{"event":"device","source":"me","device":"'"$d"'"}'; fi
 done
-printf '{"contract":"session-audio/v2","started":"%s","stopped":"%s","tracks":{}}' "$at" "$until" > "$folder/session.json"
+written
 echo '{"event":"stopped","folder":"'"$folder"'","seconds":5.0}'
 """
 )
@@ -823,6 +831,22 @@ def session(folder: Path, started: dt.datetime, minutes: float | None, files: di
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         with open(folder / name, "wb") as made:
             made.truncate(size)
+
+
+def playable(folder: Path, tracks: tuple[str, ...] = ("local",), frames: int = 96000) -> None:
+    """A meeting's sound the window plays (D121 criterion 5: no player's card otherwise): each track a WAV as capture
+    writes it, `frames` of silence (two seconds by default), its clock, named in session.json. Silence: a track's
+    loudness is #1201's alone."""
+    record = json.loads((folder / "session.json").read_text())
+    for track in tracks:
+        with wave.open(str(folder / f"{track}.wav"), "wb") as made:
+            made.setnchannels(2)
+            made.setsampwidth(3)
+            made.setframerate(48000)
+            made.writeframes(bytes(6 * frames))
+        record["tracks"][track] = {"device": "Mic"}
+    (folder / "clock.jsonl").write_text("".join(json.dumps({"track": track, "sample": 0, "at": 0.0}) + "\n" for track in tracks))
+    (folder / "session.json").write_text(json.dumps(record))
 
 
 def instances() -> list[int]:
@@ -6622,10 +6646,16 @@ def waveform_drawn(now: dt.datetime) -> None:
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{folder.name}")
             wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
 
-        page(unread)
+        # No track that reads: no player's card (D121 criterion 5, replacing #1201's turns drawn from the transcript), one
+        # line says it cannot be played.
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{unread.name}")
+        unread_read = ("const n = document.getElementById('no-player'); return document.getElementById('meeting').dataset.name === arguments[0] && n"
+                       " ? [!!document.querySelector('#meeting .drawn'), document.querySelectorAll('#meeting .wave').length, n.innerText] : null")
+        turns = wait_for(browser, lambda b: b.execute_script(unread_read, unread.name), 10) and browser.execute_script(unread_read, unread.name)
         time.sleep(3)
-        turns = browser.execute_script("return [document.querySelectorAll('#meeting .drawing .relief rect').length, document.querySelectorAll('#meeting .drawing .wave').length]")
-        check("no track that reads: who spoke stays drawn from the transcript, no waveform (#1201)", turns[0] == 2 and turns[1] == 0, turns)
+        check("no track that reads: no player's card, no waveform, and said not playable (D121 criterion 5)",
+              turns and not turns[0] and turns[1] == 0 and "ne peut pas être lu" in turns[2], turns)
         check("and nothing kept for it", not (unread / "derived").exists(), sorted(p.name for p in unread.iterdir()))
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
@@ -10701,7 +10731,8 @@ def renaming(now: dt.datetime) -> None:
         # The field opened and left takes the heading's place and nothing more (D127 c3, #1418): the header keeps its
         # height and what is under it stays under the pointer — else a click that leaves the field lands beside its
         # target, as transcript_corrected's pencil did (no layout shift, WCAG 2.2 SC 3.2.1's spirit, CLS).
-        placed = ("const h = document.querySelector('#meeting .meeting-head'), n = document.querySelector('#meeting .drawn');"
+        # Under it, the tabs, there whether or not its sound plays (D121 criterion 5: a track the window cannot play has no player).
+        placed = ("const h = document.querySelector('#meeting .meeting-head'), n = document.querySelector('#meeting [role=tablist]');"
                   " return [Math.round(h.getBoundingClientRect().height), Math.round(n.getBoundingClientRect().top), !!document.getElementById('naming')]")
         rest = browser.execute_script(placed)
         opened(browser)
@@ -10917,6 +10948,13 @@ def renaming(now: dt.datetime) -> None:
         check("Escape: the sentence goes, the date as it was", not browser.find_elements(By.ID, "naming-said") and head(browser) == dated, head(browser))
         # The meeting being recorded can be named too.
         live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+        # What this scenario records from here stops with a track the window plays, as capture's does (`playable-track`): its page at
+        # rest is then the player's card, its range or its line before a transcript (#1076, #1134; D121 criterion 5).
+        with wave.open(str(meetings / "playable-track"), "wb") as made:
+            made.setnchannels(2)
+            made.setsampwidth(3)
+            made.setframerate(48000)
+            made.writeframes(bytes(6 * 48000 * 2))
         recording = meetings / "2026-10-18_12-00"
         # The window's presses on « Enregistrer », counted as they reach it, for the stop's check (#763).
         browser.execute_script("window.__recordClicks = 0; document.getElementById('record')"
@@ -13632,6 +13670,16 @@ def two_panes(now: dt.datetime) -> None:
         {"type": "complete", "duration": 1800.0, "made": "2026-10-23T10:42:00+02:00", "made_in": 1912.4, "cost": 0.012, "currency": "USD"},
     ]
     (newest / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
+    # Its sound plays: the player's card is the width its columns are measured against (D121 criterion 5 draws none otherwise).
+    with wave.open(str(newest / "local.wav"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(48000)
+        made.writeframes(bytes(2 * 48000))
+    (newest / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((newest / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (newest / "session.json").write_text(json.dumps(record))
     # The meeting before it: a transcript made before `made` was written — its model alone (D93).
     (meetings / names[-2] / "transcript.jsonl").write_text(
         "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [*lines[:-1], {"type": "complete", "duration": 1800.0}]))
@@ -14221,6 +14269,74 @@ def meeting_details(now: dt.datetime) -> None:
         details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
         check("in English: « Meeting details », the pill « Confidential »",
               bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
+
+
+def player_when_it_plays(now: dt.datetime) -> None:
+    """DM. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
+    says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
+    criterion 5)."""
+    print("DM. the player only when its audio plays, a muted line otherwise; at 420 px the player and the tabs in the first screen (D121 4b-2)")
+    meetings = WORK / "playing"
+    lines = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in [
+        {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
+        *({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 2.0 * i, "end": 2.0 * i + 1.5,
+           "text": "Une phrase de la transcription."} for i in range(1, 4)),
+        {"type": "complete", "duration": 10.0},
+    ])
+    # A sound the window plays: one track, written as recorded, its clock.
+    playable = meetings / "2026-10-22_10-00"
+    session(playable, now - dt.timedelta(days=1), 1, {})
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(2)
+        made.setsampwidth(3)
+        made.setframerate(48000)
+        made.writeframes(bytes(6 * 48000 * 10))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (playable / "session.json").write_text(json.dumps(record))
+    # Its audio freed; and audio there that no track of this version plays.
+    freed = meetings / "2026-10-21_10-00"
+    session(freed, now - dt.timedelta(days=2), 1, {})
+    unplayable = meetings / "2026-10-20_10-00"
+    session(unplayable, now - dt.timedelta(days=3), 1, {"local.wav": 4000})
+    for folder in (playable, freed, unplayable):
+        (folder / "transcript.jsonl").write_text(lines)
+    PLAYER = ("const m = document.getElementById('meeting'), c = m.querySelector('.drawn'), n = document.getElementById('no-player'),"
+              " cols = m.querySelector('.columns');"
+              " return {name: m.dataset.name, card: !!c && c.getClientRects().length > 0, play: !!document.getElementById('play'),"
+              " note: n ? n.innerText.trim() : null, muted: !!n && n.classList.contains('note') && !n.closest('.card'),"
+              " above: !!n && !!cols && !!(n.compareDocumentPosition(cols) & Node.DOCUMENT_POSITION_FOLLOWING)}")
+    def shown(browser, name):
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: (lambda p: p["name"] == name and (p["play"] or p["note"]))(b.execute_script(PLAYER)), 10)
+        return browser.execute_script(PLAYER)
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        got = shown(browser, playable.name)
+        check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        got = shown(browser, freed.name)
+        check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
+              not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
+        violations = axe_violations(browser)
+        check("the page with no player: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        got = shown(browser, unplayable.name)
+        check("its audio there, not playable: no player's card, no « Écouter »; one muted line says so, above the tabs",
+              not got["card"] and not got["play"] and "ne peut pas être lu" in (got["note"] or "") and got["muted"] and got["above"], got)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-no-player-1100-{theme}", theme)
+        # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
+        browser.set_window_size(420, 800)
+        shown(browser, playable.name)
+        FIRST = ("const r = (e) => e ? e.getBoundingClientRect() : null, p = r(document.getElementById('play')),"
+                 " t = r(document.querySelector('#meeting [role=tablist]')), d = document.getElementById('meeting-details');"
+                 " return {play: p && Math.round(p.bottom), tabs: t && Math.round(t.bottom), folded: !!d && !d.open, height: innerHeight, width: innerWidth}")
+        first = browser.execute_script(FIRST)
+        check("420 px: « Détails » folded, « Écouter » and the tabs within the first screen",
+              first["width"] <= 420 and first["folded"] and first["play"] is not None and first["tabs"] is not None
+              and first["play"] <= first["height"] and first["tabs"] <= first["height"], first)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-player-420-{theme}", theme)
 
 
 def sidebar_folded(now: dt.datetime) -> None:
@@ -15421,15 +15537,12 @@ def confidential_kept(now: dt.datetime) -> None:
         chips = browser.execute_script("return [...document.querySelectorAll('.session .mark.locked')].map(c => [c.getAttribute('aria-label'), c.title, !!c.querySelector('svg')])")
         check("the list shows the meeting with a lock, its word its name and tooltip (D89)", chips == [["Confidentielle", "Confidentielle", True]], chips)
         seen(browser, "d60-4-list-light")
-        # Its audio freed (#1233): its player draws two dotted lanes, yours and the others', and says why under them — no
-        # turn drawn on a sound that is not there, which read as a fault (a block at the start of a long meeting).
-        lanes_read = ("const d = document.querySelector('#meeting .drawn .drawing'); if (!d) return null;"
-                      "return [d.querySelectorAll('rect, .col').length, [...d.querySelectorAll('line')].map(l => [l.getAttribute('class'), getComputedStyle(l).strokeDasharray]),"
-                      " document.getElementById('no-player')?.innerText || '']")
-        lanes = wait_for(browser, lambda b: b.execute_script(lanes_read), 10) and browser.execute_script(lanes_read)
-        check("no audio: its player two dotted lanes, yours and the others', no turn drawn, and why said under them (#1233)",
-              lanes and lanes[0] == 0 and [c for c, _ in lanes[1]] == ["local", "remote"] and all(dash not in ("", "none") for _, dash in lanes[1])
-              and "supprimé" in lanes[2], lanes)
+        # Its audio freed: no player's card (D121 criterion 5, replacing #1233's dotted lanes), one muted line says why.
+        freed_read = ("const n = document.getElementById('no-player');"
+                      " return n ? [!!document.querySelector('#meeting .drawn'), !!document.getElementById('play'), n.innerText] : null")
+        freed_ = wait_for(browser, lambda b: b.execute_script(freed_read), 10) and browser.execute_script(freed_read)
+        check("no audio: no player's card, no « Écouter », and why said in one line (D121 criterion 5)",
+              freed_ and not freed_[0] and not freed_[1] and "supprimé" in freed_[2], freed_)
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         # The last meeting, drawn beside the list already: its page may be drawn again under the driver.
         shown = wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
@@ -17711,7 +17824,10 @@ def main() -> int:
 
     with section("J. one meeting: its minutes beside its transcript, searched"):
         meetings = WORK / "meetings"
-        session(meetings / "m", now - dt.timedelta(hours=3), 16, {"local.wav": 4000, "remote.wav": 4000})
+        session(meetings / "m", now - dt.timedelta(hours=3), 16, {})
+        # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks, each 3998 bytes (659 frames and its
+        # header), as the 4000 bytes it had: the header still weighs it « audio 8 ko » (D89).
+        playable(meetings / "m", ("local", "remote"), 659)
         lines = [
             {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
             {"type": "segment", "speaker": "others", "track": "remote", "voice": None, "start": 8.0, "end": 11.5, "text": "Bonjour Claire, on peut commencer."},
@@ -17733,6 +17849,15 @@ def main() -> int:
             json.dumps(lines[0]) + "\n" + json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 1.0, "end": 2.0, "text": "Une autre réunion."}) + "\n"
         )
         with Window(meetings, "fr_FR.UTF-8") as browser:
+            # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
+            # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
+            # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
+            browser.execute_script(
+                "const t = window.__TAURI__, core = t.core;"
+                " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked === 'peaks_of' ? Promise.resolve(null) : core.invoke(asked, rest, options) });"
+                " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.TAB, Keys.TAB)
             focused = browser.execute_script("return document.activeElement.id")
             check("Tab reaches the sidebar's gesture after the button that folds it (D61)", focused == "record", focused)
@@ -19436,6 +19561,7 @@ def main() -> int:
     two_panes(now)
     meeting_tabs(now)
     meeting_details(now)
+    player_when_it_plays(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
