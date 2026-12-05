@@ -21,16 +21,21 @@ else
   target=${KITOKEY_TARGET:-$(. /etc/os-release && echo "$ID-$VERSION_ID")}
 fi
 # kitokey-llm (ADR-0020): no module's release leaves it. Built here from llama.cpp's source (llm/PIN),
-# in a container of the system the package is for, unless it is there already — the e2e's stand-in.
+# in a container of the system the package is for, unless it is there already — the e2e's stand-in,
+# or one built for this system: built-for names it, since one dist sees several systems' releases.
 llm=$artefacts/llm
 build_llm() { # <image> <what installs the build's tools there>
-  [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
+  if [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] &&
+    { [ ! -f "$llm/built-for" ] || [ "$(cat "$llm/built-for")" = "$target" ]; }; then
+    return
+  fi
   local tarball
   tarball=$(bash "$here/llm/fetch.sh" "$llm")
   podman run --rm --security-opt label=disable -v "$llm:/llm" -v "$here/llm:/recipe:ro" "$1" bash -euo pipefail -c "
 $2 >/dev/null
 bash /recipe/build.sh /llm/${tarball##*/} /llm
 "
+  echo "$target" > "$llm/built-for"
 }
 # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone.
 case $target in
