@@ -992,15 +992,6 @@ pub struct Window {
     /// Shows: the sidebar, at a group's end. When: a group has more than 50 results. At most: about 24 characters.
     /// Placeholders: {} how many more.
     pub found_more: &'static str,
-    /// The search complete, how many meetings its results are in (#1422 S7): said by a screen reader, by the status that
-    /// said « Recherche… », as WCAG 2.2 SC 4.1.3's own example says « 5 results returned ». Shows: the sidebar, to a
-    /// screen reader alone. When: a search complete, more than one meeting found. At most: about 24 characters.
-    /// Placeholders: {} the number of meetings.
-    pub found_count: &'static str,
-    /// The same, for one meeting.
-    /// Shows: the sidebar, to a screen reader alone. When: same, exactly one meeting. At most: about 24 characters.
-    /// Placeholders: {} the number of meetings, 1.
-    pub found_count_one: &'static str,
     /// Said of a meeting's title Kitokey took from its summary, never the user's (D127): beside its date, on its page in
     /// words and in its row as the sparkles' name and tooltip. Shows: the sidebar's rows, a meeting's header. When: its
     /// title is the summary's. At most: about 30 characters. Placeholders: none.
@@ -2455,8 +2446,6 @@ pub fn window(language: Language) -> Window {
             found: ["Titles", "Summaries", "Transcripts"],
             seeking: "Searching…",
             found_more: "Show {} more",
-            found_count: "{} meetings found",
-            found_count_one: "{} meeting found",
             title_guessed: "Title suggested by Kitokey",
             offer: [
                 "When an app uses the microphone",
@@ -3084,8 +3073,6 @@ pub fn window(language: Language) -> Window {
             found: ["Titres", "Comptes rendus", "Transcriptions"],
             seeking: "Recherche…",
             found_more: "Afficher {} de plus",
-            found_count: "{} réunions trouvées",
-            found_count_one: "{} réunion trouvée",
             title_guessed: "Titre proposé par Kitokey",
             offer: [
                 "Quand une application utilise le micro",

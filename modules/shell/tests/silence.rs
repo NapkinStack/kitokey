@@ -41,8 +41,8 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "searched",
-        1,
-        "returns no `Result`: it cannot fail (D127); in the palette (D128), were it not answered, the meetings named so stay alone — the window's search says it, by its status (#1422 S7)",
+        2,
+        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127; in the palette (D128), the meetings named so stay alone",
     ),
     (
         "search_warmed",

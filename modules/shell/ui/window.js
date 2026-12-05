@@ -1609,6 +1609,8 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // The search field's icon in it, as the board draws it (D89); the field and it hidden with no meeting.
   if (!find.previousElementSibling) find.before(icon("search"));
   find.hidden = find.parentElement.hidden = sessions.length === 0;
+  document.getElementById("none-found").textContent = words.none_found;
+  document.getElementById("seeking").textContent = words.seeking;
   const weight = document.getElementById("weight");
   weight.hidden = sessions.length === 0;
   // A folder that cannot be read is no empty list: said, and tried again (D67).
@@ -1714,28 +1716,15 @@ let searchAsked = 0;
 const FOUND_FIRST = 50;
 // The meeting a result opened, until its page is drawn: its tab, and from a transcript its line.
 let cue = null;
-// #1422 S7, Orca heard the results only on Tab: what the search says is one status, there from the start and never
-// hidden, its text changed — a status shown when it changes is not heard (WCAG 2.2 SC 4.1.3, whose own example says
-// « 5 results returned »). « Recherche… » and « Aucune réunion trouvée. » seen too; how many found, said alone, the
-// results being in sight. Never written again unchanged: a screen reader would say it again.
-function searchSaid(text, seen = true) {
-  const said = document.getElementById("found-said");
-  said.classList.toggle("unseen", !seen || text === "");
-  if (said.textContent !== text) said.textContent = text;
-}
-// How many meetings the results are in, said once the search is complete.
-function foundCount(drawn) {
-  const meetings = new Set([...drawn.values()].flatMap((group) => group.hits.map(nameOf)));
-  if (meetings.size === 0) return words.none_found;
-  return fill(meetings.size === 1 ? words.found_count_one : words.found_count, meetings.size);
-}
 async function found(value, typed) {
   const asked = ++searchAsked;
   const box = document.getElementById("found");
   const groups = document.getElementById("groups");
+  const seeking = document.getElementById("seeking");
+  const none = document.getElementById("none-found");
+  none.hidden = true;
   if (typed === "") {
-    searchSaid("");
-    box.hidden = true;
+    seeking.hidden = box.hidden = true;
     groups.hidden = false;
     box.replaceChildren();
     return;
@@ -1744,7 +1733,7 @@ async function found(value, typed) {
   // before the shell is asked. Results already shown stay until the new ones come.
   groups.hidden = true;
   box.hidden = false;
-  if (!box.firstChild) searchSaid(words.seeking);
+  if (!box.firstChild) seeking.hidden = false;
   // By group, what came and what is drawn of it; none drawn yet: the box is emptied at the first answer.
   let drawn = null;
   for (;;) {
@@ -1754,10 +1743,10 @@ async function found(value, typed) {
     } catch {
       if (asked === searchAsked) {
         // The shell unread: the rows filtered by their title, as before D127.
-        box.hidden = true;
+        seeking.hidden = box.hidden = true;
         box.replaceChildren();
         groups.hidden = false;
-        searchSaid(titleFiltered(typed) ? "" : words.none_found);
+        none.hidden = titleFiltered(typed);
       }
       return;
     }
@@ -1777,12 +1766,10 @@ async function found(value, typed) {
       }
     }
     foundMore(box, groups, drawn, result, typed);
+    seeking.hidden = result.complete;
     // « Nothing found » once every meeting is read, never while it reads.
-    if (result.complete) {
-      searchSaid(foundCount(drawn), drawn.size === 0);
-      return;
-    }
-    searchSaid(words.seeking);
+    none.hidden = !result.complete || drawn.size > 0;
+    if (result.complete) return;
   }
 }
 
