@@ -2937,6 +2937,25 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     check("Kitokey ended: kitokey-llm stopped with it, no process left (D143)", started is not None and gone(started), started)
     if started is not None and not gone(started):
         os.kill(started, signal.SIGKILL)
+    check("Kitokey ended: kitokey-llm's pid file removed, the engine stopped by Kitokey itself (D143)",
+          not (data / "kitokey" / "kitokey-llm.pid").exists(), sorted(p.name for p in (data / "kitokey").iterdir()))
+    # The engine refused (its program missing): the making fails with its reason in the log, kitokey-summary never started.
+    refused = meetings / "2026-10-20_11-00"
+    session(refused, now - dt.timedelta(minutes=30), 10, {"local.wav": 1000})
+    (refused / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
+    logs = WORK / "state" / "kitokey" / "logs"
+    failed_said = lambda: "".join(line for p in logs.glob("shell.*.jsonl") for line in p.read_text().splitlines()
+                                  if '"shell.minutes_failed"' in line and "kitokey-llm could not be started" in line)
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(WORK / "no-such-kitokey-llm"))
+    with window as browser:
+        writing.unlink(missing_ok=True)
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", refused.name)
+        failed = wait_for(browser, lambda b: b.execute_script(
+            "return window.__TAURI__.core.invoke('makings').then(m => arguments[0] in m.failed)", refused.name), 20)
+        check("kitokey-llm refused: the making failed, its reason in the log, kitokey-summary never started (D143)",
+              failed and failed_said() != "" and not writing.exists() and not (refused / "minutes.md").exists(),
+              [failed, failed_said()[-300:], read(writing)])
 
 
 def first_run(now: dt.datetime) -> None:
