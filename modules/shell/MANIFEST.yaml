@@ -408,6 +408,11 @@ evidence:
     - pattern: '"message":"shell\.minutes_failed"'
       level: error
       scenario: N
+    # The window's DQ: kitokey-llm's program missing, its refusal logged where it happens (D143); any
+    # other refusal of the engine is not provoked.
+    - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
+      level: warning
+      scenario: DQ
     # A command the page calls refused (D47): the window's AB corrects a transcript not complete.
     - pattern: '"message":"shell\.command_failed"'
       level: warning
