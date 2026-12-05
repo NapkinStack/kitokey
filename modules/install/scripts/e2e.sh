@@ -31,6 +31,11 @@ if [ -z "$package$copr" ]; then
     # The page each module's release leaves beside its program (D102), which every package lays.
     printf '<p>%s: stand-in notices</p>\n' "$(basename "$program")" > "$work/$(dirname "$program")/THIRD-PARTY-NOTICES.html"
   done
+  # kitokey-llm's stand-in (ADR-0020): saying llm/PIN's tag, as the program built from it does.
+  mkdir -p "$work/llm"
+  printf '#!/bin/sh\necho "version: 0 (build %s, commit %s)"\n' "$(sed -n 's/^tag=b//p' "$here/llm/PIN")" "$(sed -n 's/^tag=//p' "$here/llm/PIN")" > "$work/llm/kitokey-llm"
+  chmod +x "$work/llm/kitokey-llm"
+  echo 'kitokey-llm: stand-in notices' > "$work/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt"
   printf '[Desktop Entry]\nType=Application\nName=Kitokey\nComment[fr]=x\nExec=kitokey\nIcon=com.napkinstack.Kitokey\n' > "$work/shell/com.napkinstack.Kitokey.desktop"
   printf 'png' > "$work/shell/com.napkinstack.Kitokey.png"
   echo 0.0.0 > "$work/shell/VERSION"
@@ -88,7 +93,7 @@ given=(); [ -z "$package" ] || given=(-v "$package:$file:ro")
 podman run --rm --security-opt label=disable ${given[@]+"${given[@]}"} -v "$here/scripts/judge-installed.sh:/judge.sh:ro" \
   -v "$here/scripts/removal.sh:/removal.sh:ro" -v "$here/scripts/as-user.sh:/as-user.sh:ro" -v "$here/scripts/start-as-user.py:/start-as-user.py:ro" \
   -e minimised="${minimised:-}" -e add="$add" -e remove="$remove" -e listed="$listed" -e scripts="$scripts" -e expected="$expected" -e optional="$optional" -e old="$old" -e gone="$gone" \
-  -e real="$real" -e copr="$copr" -e version="$version" -e kept="$kept" -e kept_fr="$kept_fr" -e tools="$tools" -e driver="$driver" "$image" bash -euo pipefail -c '
+  -e llm_tag="$(sed -n 's/^tag=//p' "$here/llm/PIN")" -e real="$real" -e copr="$copr" -e version="$version" -e kept="$kept" -e kept_fr="$kept_fr" -e tools="$tools" -e driver="$driver" "$image" bash -euo pipefail -c '
 failed=0
 check() { if eval "$2"; then echo "  ok    $1"; else echo "  FAIL  $1"; failed=1; fi; }
 mkdir -p $HOME/.config/kitokey $HOME/Kitokey/2026-10-18_10-00
@@ -106,6 +111,12 @@ for program in kitokey kitokey-capture kitokey-transcription kitokey-summary kit
   check "$program answers as itself" "{ timeout 10 $program 2>&1 || true; } | grep -qE \"^$program: usage|initialize GTK\""
   [ -z "$copr" ] || check "$program says the tag'"'"'s version, $version" "test \"\$($program --version)\" = \"$program $version\""
 done
+# kitokey-llm (ADR-0020, D142): llama.cpp'"'"'s server at llm/PIN'"'"'s tag, every library found; packed, 25 MB or
+# less — what the package grows by. gzip -9, in every image, packs less tightly than the rpm'"'"'s zstd -19.
+check "kitokey-llm on the path, every library found" "command -v kitokey-llm >/dev/null && ! ldd \$(command -v kitokey-llm) 2>/dev/null | grep -q \"not found\""
+check "kitokey-llm says llama.cpp'"'"'s tag, $llm_tag" "kitokey-llm --version 2>&1 | grep -qF \"(build ${llm_tag#b}, commit $llm_tag)\""
+packed=$( { gzip -9 -c /usr/bin/kitokey-llm 2>/dev/null || true; } | wc -c)
+[ -z "$real" ] || check "kitokey-llm packed weighs 25 MB or less: $packed bytes with gzip -9" "[ $packed -gt 0 ] && [ $packed -le 25000000 ]"
 check "the tray'"'"'s library is installed with it — the shell opens it at run time" "ldconfig -p | grep -E \"lib(ayatana-)?appindicator3\.so\.1\" >/dev/null"
 check "pw-metadata is installed with it — capture runs it" "command -v pw-metadata >/dev/null"
 check "it installs the spec'"'"'s files and the directories above them, nothing else, and runs no script" "bash /judge.sh \"\$listed\" \"\$scripts\""

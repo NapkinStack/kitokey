@@ -2,7 +2,7 @@
 # What a user installs, for the system KITOKEY_TARGET names — as the programs were built for it
 # (D27): `fedora-*`, an rpm made with rpmbuild; `ubuntu-*`, a .deb made with dpkg; `macos-arm64`,
 # Kitokey.app zipped, made on a Mac (D38); unset, the package of the system it runs on. One
-# package of the six programs, made in a container of that system — a Mac's on the Mac — so that
+# package of the six programs and kitokey-llm, made in a container of that system — a Mac's on the Mac — so that
 # the libraries each program links are read there and required by their packages.
 # Reads what the assembled modules' releases left beside this one's folder ($NSTACK_DIST/..).
 set -euo pipefail
@@ -20,21 +20,37 @@ elif [ "${OS:-}" = Windows_NT ]; then
 else
   target=${KITOKEY_TARGET:-$(. /etc/os-release && echo "$ID-$VERSION_ID")}
 fi
+# kitokey-llm (ADR-0020): no module's release leaves it. Built here from llama.cpp's source (llm/PIN),
+# in a container of the system the package is for, unless it is there already — the e2e's stand-in.
+llm=$artefacts/llm
+build_llm() { # <image> <what installs the build's tools there>
+  [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
+  local tarball
+  tarball=$(bash "$here/llm/fetch.sh" "$llm")
+  podman run --rm --security-opt label=disable -v "$llm:/llm" -v "$here/llm:/recipe:ro" "$1" bash -euo pipefail -c "
+$2 >/dev/null
+bash /recipe/build.sh /llm/${tarball##*/} /llm
+"
+}
 # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone.
 case $target in
   fedora-[0-9]*)
+    build_llm "registry.fedoraproject.org/fedora:${target#fedora-}" \
+      'dnf install -y -q cmake gcc-c++ make vulkan-headers vulkan-loader-devel glslc spirv-headers-devel'
     podman run --rm --security-opt label=disable \
       -v "$artefacts:/artefacts:ro" -v "$here/kitokey.spec:/kitokey.spec:ro" -v "$dist:/out" \
       -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" \
       "registry.fedoraproject.org/fedora:${target#fedora-}" bash -euo pipefail -c "
 dnf install -y -q rpm-build >/dev/null
 rpmbuild -bb /kitokey.spec --define 'artefacts /artefacts' --define 'kitokey_version $version' \
-  --define 'licence /LICENSE' --define 'owed /notices' \
+  --define 'licence /LICENSE' --define 'owed /notices' --define 'llm /artefacts/llm' \
   --define '_rpmdir /out' --define '_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' --quiet
 "
     ls "$dist"/*.rpm
     ;;
   ubuntu-[0-9]*)
+    build_llm "docker.io/library/ubuntu:${target#ubuntu-}" \
+      'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cmake g++ make libvulkan-dev glslc spirv-headers'
     podman run --rm --security-opt label=disable -e version="$version" \
       -v "$artefacts:/artefacts:ro" -v "$here/deb:/deb:ro" -v "$dist:/out" \
       -v "$here/../../LICENSE:/LICENSE:ro" -v "$here/notices:/notices:ro" \

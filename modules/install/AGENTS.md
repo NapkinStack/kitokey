@@ -2,8 +2,12 @@
 
 ## What this module does not do
 
-- It builds no program: each module's `release` leaves its own in `dist/<module>/`; this one
-  assembles them (`assembles` in the manifest, `nstack release` runs them first).
+- It builds no program of a module: each module's `release` leaves its own in `dist/<module>/`; this one
+  assembles them (`assembles` in the manifest, `nstack release` runs them first). One exception, no
+  module's: `kitokey-llm`, llama.cpp's server (ADR-0020), built by `llm/build.sh` from the source
+  `llm/PIN` names — in the spec's `%build` from Source1, else by `scripts/release.sh` in the package's
+  container, unless `dist/llm/` holds it already (the e2e's stand-in). Bumped on purpose only: a new
+  tag and sum in `llm/PIN`, the minutes' bench read again.
 - It decides no library: `rpmbuild` reads what each program links and requires its package.
 
 ## Internal conventions nobody could guess

@@ -87,6 +87,41 @@ check("Kitokey takes Wholeheard's place, and Summit's still: the rpm obsoletes a
       and re.search(r"^Obsoletes:\s+summit < 0\.2\.0$", spec, re.M) is not None
       and re.search(r"^Breaks: summit \(<< 0\.2\.0\), wholeheard \(<< 0\.3\.0\)$", control, re.M) is not None
       and re.search(r"^Replaces: summit \(<< 0\.2\.0\), wholeheard \(<< 0\.3\.0\)$", control, re.M) is not None)
+# kitokey-llm (ADR-0020, D142): llama.cpp's llama-server at the tag llm/PIN names, built from its
+# source — its sum checked first — in each package, its notices beside the others'.
+llm = os.path.join(os.path.dirname(sys.argv[1]), "llm")
+def text(path):
+    try:
+        return open(path, encoding="utf-8").read()
+    except OSError as error:
+        print(f"        {path}: {error}")
+        return ""
+pin = dict(re.findall(r"^(\w+)=(\S+)$", text(os.path.join(llm, "PIN")), re.M))
+check("llm/PIN names llama.cpp's tag and the sum of its source",
+      re.fullmatch(r"b\d+", pin.get("tag", "")) is not None and re.fullmatch(r"[0-9a-f]{64}", pin.get("source_sha256", "")) is not None, pin)
+LLM_OWED = "THIRD-PARTY-NOTICES-kitokey-llm.txt"
+check("kitokey-llm in /usr/bin, its notices in the licences' folder (D102)",
+      {"/usr/bin/kitokey-llm", f"/usr/share/licenses/kitokey/{LLM_OWED}"} <= files, sorted(files))
+check("built from llama.cpp's source in the source package: Source1, the tag srpm.sh writes, through llm/build.sh",
+      re.search(r"^Source1:\s+llama\.cpp-%\{llm_tag\}\.tar\.gz$", spec, re.M) is not None
+      and re.search(r"^bash modules/install/llm/build\.sh %\{SOURCE1\} %\{llm\}$", spec, re.M) is not None
+      and re.search(r"^BuildRequires:.*\bspirv-headers-devel\b", spec, re.M) is not None, spec)
+srpm = text(os.path.join(os.path.dirname(sys.argv[1]), "copr", "srpm.sh"))
+check("srpm.sh fetches that source through llm/fetch.sh and writes its tag in the spec",
+      "llm/fetch.sh" in srpm and "%global llm_tag" in srpm and "modules/install/llm" in srpm, srpm)
+check("the .deb lays kitokey-llm and its notices",
+      re.search(r'^install -Dm755 /artefacts/llm/kitokey-llm "\$root/usr/bin/kitokey-llm"$', build, re.M) is not None
+      and re.search(rf'^install -Dm644 /artefacts/llm/{re.escape(LLM_OWED)} "\$root/usr/share/doc/kitokey/{re.escape(LLM_OWED)}"$', build, re.M) is not None, build)
+recipe = text(os.path.join(llm, "build.sh"))
+flags = ("-DGGML_VULKAN=ON", "-DBUILD_SHARED_LIBS=OFF", "-DGGML_NATIVE=OFF", "-DLLAMA_CURL=OFF", "-DLLAMA_OPENSSL=OFF", '-DLLAMA_BUILD_NUMBER="${tag#b}"')
+check("llm/build.sh builds llama-server alone, static, Vulkan, no HTTPS (127.0.0.1 only), saying its tag",
+      all(flag in recipe for flag in flags) and "--target llama-server" in recipe, recipe)
+with tempfile.TemporaryDirectory() as work:
+    forged = os.path.join(work, "llama.cpp.tar.gz")
+    open(forged, "wb").write(b"not llama.cpp")
+    ran = subprocess.run(["bash", os.path.join(llm, "build.sh"), forged, os.path.join(work, "out")], capture_output=True, text=True)
+    check("a source whose sum is not llm/PIN's is refused before anything is built, and said",
+          ran.returncode == 2 and "sum" in ran.stderr and not os.path.exists(os.path.join(work, "out")), (ran.returncode, ran.stderr[-300:]))
 # The Mac's app (D38): made on a Mac by mac/build.sh; its Info.plist and French strings written
 # here by the same mac/info.py, and read.
 mac = sys.argv[4]
