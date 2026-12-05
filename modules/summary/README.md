@@ -120,7 +120,9 @@ each content in Markdown, one action a line, the transcript never copied — as 
 2026-09-21). Without it, 2 answers of 12 copied the transcript into the actions until cut (S5 at
 36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). A provider
 with a key is asked as before.
-`scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox.
+`scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox. It fails on an
+answer refused (`answer.not_minutes`) or a run without minutes, and counts an answer cut and asked
+again apart (`answer.cut_retried`); `--recount <log>` gives that verdict again from a replay's log.
 
 What it does is logged — each step and each failure with its detail, never a word of the
 meeting, its context or a key (ADR-0007): one JSON line per step in

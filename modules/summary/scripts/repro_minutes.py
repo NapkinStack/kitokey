@@ -2,13 +2,14 @@
 
 Copied on 2026-12-04 from marc's bench (kept/bench-scripts/repro_minutes.py, #1221) as D141's oracle: #1221's case
 replayed, no answer.not_minutes asked of it. Three changes: the program is KITOKEY_SUMMARY when set, the run ends
-with how many answers were refused, failing when one was, and its session.json is `session-audio/v3`, the one summary reads.
+with how many answers were refused, failing when one was (an answer cut and asked again is not: D141), and its session.json is `session-audio/v3`, the one summary reads.
 
 Builds a made-up meeting's transcript.jsonl directly — the same invented sentences as make_meeting.py, no audio —,
 runs a recording proxy between kitokey-summary and an Ollama, and keeps the raw answers (content, thinking) beside
 the transcript. Run OUTSIDE the agents' sandbox (it reaches Ollama on localhost):
 
     [KITOKEY_SUMMARY=<kitokey-summary>] [RUNS=<n>] python3 -I repro_minutes.py <folder> <ollama, e.g. http://127.0.0.1:11434> [turns, default 148] [model, default qwen3:8b]
+    python3 -I repro_minutes.py --recount <a replay's printed log>     (its verdict again, counted as below)
 
 The bench's meeting was 148 turns (make_meeting.py, seed 1205): drawn in the same order here, they are the same
 sentences, timed as the bench's audio was (espeak-ng's length is estimated, the words are not).
@@ -17,7 +18,43 @@ Writes <folder>/answer-<n>.json for each request summary makes (it asks again on
 start of each answer's content and of its thinking. No real meeting: invented sentences only.
 """
 
-import http.server, json, os, random, subprocess, sys, threading, urllib.request
+import http.server, json, os, random, re, subprocess, sys, threading, urllib.request
+
+
+def count(runs):
+    """Each answer judged as summary judged it, from each run's exit code and its answers' done_reason: in a
+    run that wrote minutes, an answer before the last was refused (answer.not_minutes), unless it was cut
+    (length) and so asked again (answer.cut_retried); a run that failed refused them all."""
+    refused, cut_retried, without = 0, 0, 0
+    for code, reasons in runs:
+        if code == 0:
+            cut = sum(reason == "length" for reason in reasons[:-1])
+            cut_retried += cut
+            refused += len(reasons) - 1 - cut
+        else:
+            refused += len(reasons)
+            without += 1
+    return refused, cut_retried, without
+
+
+def said(runs):
+    """The replay's verdict, printed: it fails on a refused answer or a run without minutes."""
+    refused, cut_retried, without = count(runs)
+    attempts = sum(len(reasons) for _, reasons in runs)
+    print(f"answer.not_minutes: {refused} of {attempts} answers; runs without minutes: {without} of {len(runs)}")
+    print(f"answer.cut_retried: {cut_retried}")
+    return 1 if refused or without else 0
+
+
+# `--recount <log>`: the verdict again from a replay's printed log, its runs and its answers in order.
+if len(sys.argv) == 3 and sys.argv[1] == "--recount":
+    log = open(sys.argv[2], encoding="utf-8").read()
+    reasons = re.findall(r"^--- answer \d+: done_reason=(\S+)", log, re.M)
+    runs = []
+    for code, made in re.findall(r"^run \d+: rc=(-?\d+) answers=(\d+)", log, re.M):
+        runs.append((int(code), reasons[:int(made)]))
+        reasons = reasons[int(made):]
+    sys.exit(said(runs))
 
 folder, upstream = sys.argv[1], sys.argv[2].rstrip("/")
 turns = int(sys.argv[3]) if len(sys.argv) > 3 else 148
@@ -103,9 +140,8 @@ port = server.server_address[1]
 summary = os.environ.get("KITOKEY_SUMMARY") or os.path.join(here, "bin", "kitokey-summary")
 import shutil, time
 runs = int(os.environ.get("RUNS", "1"))
-# Each run on a copy of the meeting, its minutes.md not there; each answer judged as summary judged it:
-# a run that wrote minutes after N answers refused the first N-1; a run that failed refused them all.
-attempts, refused, took_all, without = 0, 0, [], 0
+# Each run on a copy of the meeting, its minutes.md not there; each answer judged by count() below.
+attempts, took_all, runs_seen = 0, [], []
 for run_n in range(1, runs + 1):
     work = os.path.join(folder, f"run-{run_n}") if runs > 1 else folder
     if runs > 1:
@@ -120,19 +156,17 @@ for run_n in range(1, runs + 1):
     took_all.append(took)
     made = len(answers) - first
     attempts += made
-    refused += made - 1 if result.returncode == 0 else made
-    without += result.returncode != 0
+    runs_seen.append((result.returncode, [answer.get("done_reason") for answer in answers[first:]]))
     print(f"run {run_n}: rc={result.returncode} answers={made} took {took:.1f} s {result.stderr.strip()[:160]}")
 server.shutdown()
 if runs > 1:
-    print(f"answers refused: {refused} of {attempts}; runs without minutes: "
-          f"{without} of {runs}; median time {sorted(took_all)[len(took_all) // 2]:.1f} s")
+    print(f"answers: {attempts}; median time {sorted(took_all)[len(took_all) // 2]:.1f} s")
 for n, answer in enumerate(answers, 1):
     message = answer.get("message", {})
     content, thinking = message.get("content", ""), message.get("thinking", "")
     print(f"--- answer {n}: done_reason={answer.get('done_reason')} eval_count={answer.get('eval_count')} "
           f"prompt_eval_count={answer.get('prompt_eval_count')} content={len(content)} chars thinking={len(thinking)} chars")
     print("content starts:", repr(content[:200]))
-# D141: an answer refused (answer.not_minutes, the one failure asked again) fails the replay.
-print(f"answer.not_minutes: {refused} of {attempts} answers; runs without minutes: {without} of {runs}")
-sys.exit(1 if refused or without else 0)
+# D141: an answer refused (answer.not_minutes) or a run without minutes fails the replay; an answer cut and
+# asked again (answer.cut_retried) does not.
+sys.exit(said(runs_seen))
