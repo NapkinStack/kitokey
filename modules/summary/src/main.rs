@@ -24,8 +24,8 @@ use std::{
 };
 
 use kitokey_summary::{
-    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, speakers,
-    structure, write_minutes,
+    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, request_shaped,
+    shape, speakers, structure, write_minutes,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -176,11 +176,17 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     };
     // The names the user gave its two sides (#1205): none, the request sent before.
     let names = speakers(folder);
-    let asked = request_named(&segments, context.as_deref(), structure, &names);
     info!(segments = segments.len(), context = context.is_some(), "summary.read");
 
     let key = key()?;
-    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?;
+    // An engine asked with no key is sent the schema, and asked in its words for that JSON (D141).
+    let schema = shape(structure);
+    let asked = if key.is_none() {
+        request_shaped(&segments, context.as_deref(), structure, &names, &schema)
+    } else {
+        request_named(&segments, context.as_deref(), structure, &names)
+    };
+    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(schema);
     // Said before anything leaves, and after the address was read: where it goes, and how much.
     let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": asked.chars().count() });
     if writeln!(std::io::stdout(), "{sending}").is_err() {
@@ -188,11 +194,18 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     }
     info!(host = %provider.host(), model, key = key.is_some(), characters = asked.chars().count(), "summary.sending");
     // An answer that is not minutes is asked for once more — a model's form varies from one
-    // answer to the next (#366); any other failure is not.
+    // answer to the next (#366); so is, in that same once, an answer an engine asked with no key cut
+    // short, a loop being a draw (D141); any other failure is not.
     let mut again = true;
     let (written, cost) = loop {
         let sent = Instant::now();
-        let answered = provider.ask(&asked)?;
+        let answered = match provider.ask(&asked) {
+            Err(Refused(why, Some("answer.cut_short"))) if key.is_none() && std::mem::take(&mut again) => {
+                info!(detail = %why, "summary.asked_again");
+                continue;
+            }
+            answered => answered?,
+        };
         let answer = answered.text;
         info!(
             milliseconds = sent.elapsed().as_millis() as u64,

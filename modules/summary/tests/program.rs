@@ -781,14 +781,15 @@ fn an_answer_that_is_not_minutes_is_asked_for_once_more_and_only_that_one() {
     );
     assert!(received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err());
     assert!(!folder.path().join("minutes.md").exists());
-    // Any other failure is not asked again: one request.
+    // Any other failure is not asked again: one request. A cut answer of an engine asked with no
+    // key is, once (D141, tests/shaped.rs): a provider with a key here.
     for (status, body) in [
         ("200 OK", answering(MINUTES, "length")),
         ("500 Internal Server Error", "oops".to_string()),
     ] {
         let folder = session(None);
         let (address, received) = provider(status, body);
-        assert!(!run(folder.path(), &address, None).status.success());
+        assert!(!run(folder.path(), &address, Some("a-key-for-the-test")).status.success());
         assert!(received.recv().is_ok() && received.try_recv().is_err(), "{status}: asked again");
     }
 }
