@@ -1,0 +1,7 @@
+# kitokey-llm: llama.cpp's llama-server, built with each package (ADR-0020, D142). Read by llm/fetch.sh,
+# llm/build.sh and copr/srpm.sh. Bumped on purpose only, the minutes' bench read again (ADR-0020).
+# b12774: the build ADR-0020 measured, 2026-11-26. Its source, GitHub's archive of the tag, fetched 2026-12-05.
+# Its program, static with Vulkan, built on Fedora 45 on 2026-12-05: 59,595,208 bytes stripped, 10,860,943
+# with zstd -19 as Fedora's rpm packs it — the rpm grows by about 11 MB (D142: 25 MB or less).
+tag=b12774
+source_sha256=615a08fa4154fbc8febdb470b33d8aa48111bc8651aba95f457e7e6cc32f7aaf
