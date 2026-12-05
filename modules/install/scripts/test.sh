@@ -20,11 +20,19 @@ failed = 0
 # What every package owes the authors of what it ships, by its name there (D102): windows/notices.py.
 OWED = ["LICENSE.txt", "MPL-SOURCES.txt"] + [f"THIRD-PARTY-NOTICES-{program}.html" for program in
         ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export", "kitokey-send")]
+# kitokey-llm's (ADR-0020, D142): llama.cpp's licence and those of what it builds in, in every package.
+OWED.append("THIRD-PARTY-NOTICES-kitokey-llm.txt")
+# Windows' kitokey-llm, as windows/llm.py lays it in the artefacts: the server and the libraries it loads.
+LLM_LAID = ("kitokey-llm.exe", "llama.dll", "vcruntime140.dll")
 def pages(artefacts):
     """A fixture's pages, as each module's release leaves its own."""
     for module in ("shell", "capture", "transcription", "summary", "export", "send"):
         os.makedirs(os.path.join(artefacts, module), exist_ok=True)
         open(os.path.join(artefacts, module, "THIRD-PARTY-NOTICES.html"), "w").write(f"<p>{module}'s crates</p>")
+    os.makedirs(os.path.join(artefacts, "llm"), exist_ok=True)
+    open(os.path.join(artefacts, "llm", "THIRD-PARTY-NOTICES-kitokey-llm.txt"), "w").write("llama.cpp's licences")
+    for name in LLM_LAID:
+        open(os.path.join(artefacts, "llm", name), "wb").write(name.encode())
 def check(what, held, got=""):
     global failed
     print(f"  {'ok  ' if held else 'FAIL'}  {what}" + ("" if held else f"\n        got: {got}"))
@@ -165,8 +173,20 @@ for program in ("shell/kitokey", "capture/kitokey-capture", "transcription/kitok
                 "export/kitokey-export",
                 "send/kitokey-send",
                 # Apple's SpeechAnalyzer, through transcription's Swift program (D42, ADR-0012).
-                "transcription/kitokey-speech"):
+                "transcription/kitokey-speech",
+                # llama.cpp's server, built on the Mac by scripts/release.sh (ADR-0020, D142).
+                "llm/kitokey-llm"):
     check(f"{program.split('/')[1]} in Contents/MacOS, beside the others", program in macbuild)
+# kitokey-llm on the Mac (D142): built from the same source on the Mac, with Metal, the Apple chip's
+# graphics; no OpenMP, whose library a Mac does not have; the shaders built into the program.
+release = open(os.path.join(os.path.dirname(mac), "scripts", "release.sh"), encoding="utf-8").read()
+on_mac = release.split("  macos-arm64)", 1)[-1].split(";;", 1)[0]
+check("on the Mac, release.sh builds kitokey-llm from llm/PIN's source before the app, unless it is there",
+      "build_llm_here" in on_mac and on_mac.index("build_llm_here") < on_mac.index("mac/build.sh"), on_mac)
+recipe = open(os.path.join(os.path.dirname(mac), "llm", "build.sh"), encoding="utf-8").read()
+check("llm/build.sh on a Mac: Metal, its shaders embedded, no Vulkan, no OpenMP",
+      all(flag in recipe for flag in ("-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON", "-DGGML_VULKAN=OFF", "-DGGML_OPENMP=OFF"))
+      and "Darwin" in recipe and "nproc" not in recipe, recipe)
 check("the Mac's app lays the same notices in its resources, before its seal (D102)",
       all(re.search(rf'^install -m644 \S+ "\$app/Contents/Resources/{re.escape(name)}"$', macbuild, re.M) for name in OWED)
       and all(macbuild.index(f'"$app/Contents/Resources/{name}"') < macbuild.index('codesign --force --sign - "$app"') for name in OWED))
@@ -205,7 +225,8 @@ with tempfile.TemporaryDirectory() as work:
     check("Windows' zip is named by its version and processor", made == ["Kitokey-1.2.3-windows-x64.zip"], made)
     inside = sorted(zipfile.ZipFile(os.path.join(out, made[0])).namelist()) if made else []
     check("the six programs side by side in one folder, where the shell looks for them, and what they owe beside them",
-          inside == sorted([f"Kitokey/{name.split('/')[1]}" for name in names] + [f"Kitokey/{owed}" for owed in OWED]), inside)
+          inside == sorted([f"Kitokey/{name.split('/')[1]}" for name in names] + [f"Kitokey/{owed}" for owed in OWED]
+                           + [f"Kitokey/{laid}" for laid in LLM_LAID]), inside)
     shell_page = zipfile.ZipFile(os.path.join(out, made[0])).read("Kitokey/THIRD-PARTY-NOTICES-kitokey.html") if made else b""
     check("each program's page is its module's, as its release left it", shell_page == b"<p>shell's crates</p>", shell_page)
 # Windows' package (D54): made on Windows by windows/msix.py; its manifest and what it holds, read here.
@@ -270,7 +291,8 @@ with tempfile.TemporaryDirectory() as work:
     msix.stage(artefacts, "1.2.3", stage)
     held = {os.path.relpath(os.path.join(folder, file), stage).replace(os.sep, "/") for folder, _, files in os.walk(stage) for file in files}
     check("the six programs, the manifest, its logos and what they owe are what it holds, and no more",
-          held == {name.split("/")[1] for name in names} | {"AppxManifest.xml"} | {logo.replace("\\", "/") for logo in sizes} | set(OWED), held)
+          held == {name.split("/")[1] for name in names} | {"AppxManifest.xml"} | {logo.replace("\\", "/") for logo in sizes} | set(OWED)
+          | set(LLM_LAID), held)
     licence = open(os.path.join(stage, "LICENSE.txt"), encoding="utf-8").read()
     check("Kitokey's own licence among them, the GPL-3.0", "GNU GENERAL PUBLIC LICENSE" in licence and "Version 3" in licence)
     mpl = open(os.path.join(stage, "MPL-SOURCES.txt"), encoding="utf-8").read()
@@ -286,6 +308,48 @@ with tempfile.TemporaryDirectory() as work:
         head = open(os.path.join(stage, logo.replace("\\", "/")), "rb").read(24) if logo else b""
         check(f"{logo} is a PNG of {side}x{side}", head[:8] == b"\x89PNG\r\n\x1a\n"
               and head[16:24] == side.to_bytes(4, "big") * 2, head)
+# kitokey-llm on Windows (D142): llama.cpp's own build of b12774 for Vulkan, its zip's sum in llm/PIN; the
+# server renamed, the libraries it loads beside it, and the C++ runtime it links laid with them (app-local).
+import hashlib
+import llm as windows_llm
+pin = dict(re.findall(r"^(\w+)=(\S+)$", open(os.path.join(os.path.dirname(mac), "llm", "PIN"), encoding="utf-8").read(), re.M))
+check("llm/PIN names llama.cpp's zip for Windows at its tag, Vulkan, x64, and its sum",
+      pin.get("windows_zip") == f"llama-{pin.get('tag')}-bin-win-vulkan-x64.zip" and re.fullmatch(r"[0-9a-f]{64}", pin.get("windows_sha256", "")) is not None, pin)
+with tempfile.TemporaryDirectory() as work:
+    built = os.path.join(work, "z.zip")
+    with zipfile.ZipFile(built, "w") as archive:
+        for name in ("llama-server.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll",
+                     "ggml-vulkan.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "libomp.dll", "LICENSE-LLVM-OpenMP",
+                     "ggml-rpc.dll", "llama-cli.exe", "llama-quantize.exe", "rpc-server.exe"):
+            archive.writestr(name, name)
+    runtime = os.path.join(work, "crt")
+    os.makedirs(runtime)
+    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll"):
+        open(os.path.join(runtime, name), "w").write(name)
+    out = os.path.join(work, "llm")
+    os.makedirs(out)
+    open(os.path.join(out, "THIRD-PARTY-NOTICES-kitokey-llm.txt"), "w").write("llama.cpp's licences\n")
+    try:
+        windows_llm.lay(built, out, runtime)
+        check("a zip whose sum is not llm/PIN's is refused, nothing laid", False)
+    except SystemExit as refused:
+        check("a zip whose sum is not llm/PIN's is refused, nothing laid", "sum" in str(refused) and sorted(os.listdir(out)) == ["THIRD-PARTY-NOTICES-kitokey-llm.txt"], refused)
+    windows_llm.lay(built, out, runtime, hashlib.sha256(open(built, "rb").read()).hexdigest())
+    check("its server as kitokey-llm.exe, the libraries it loads, the C++ runtime it links; no other program, no RPC",
+          sorted(os.listdir(out)) == sorted(["kitokey-llm.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll",
+                                             "ggml-base.dll", "ggml-vulkan.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "libomp.dll",
+                                             "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "THIRD-PARTY-NOTICES-kitokey-llm.txt"]), sorted(os.listdir(out)))
+    told = open(os.path.join(out, "THIRD-PARTY-NOTICES-kitokey-llm.txt"), encoding="utf-8").read()
+    check("its notices add OpenMP's licence (libomp.dll) and name Microsoft's runtime",
+          told.startswith("llama.cpp's licences") and "LICENSE-LLVM-OpenMP" in told and "Visual C++" in told, told)
+    # What else may sit in the folder — a download left there — is never packed: only what is named.
+    for stray in ("llama.cpp-b12774.tar.gz", "llama-b12774-bin-win-vulkan-x64.zip", "llama-cli.exe"):
+        open(os.path.join(out, stray), "w").write(stray)
+    check("what build.py and msix.py lay of it: the server, the libraries named, the runtime — no download, no other file",
+          sorted(name for _, name in windows_llm.laid(os.path.dirname(out))) == sorted(
+              ["kitokey-llm.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll",
+               "ggml-vulkan.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "libomp.dll", "msvcp140.dll", "vcruntime140.dll",
+               "vcruntime140_1.dll"]), sorted(name for _, name in windows_llm.laid(os.path.dirname(out))))
 certification = open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8").read()
 check("the notes for certification say why runFullTrust and the microphone, and what removal keeps",
       all(word in certification for word in ("runFullTrust", "microphone", "both sides", "Documents", "removes")))
