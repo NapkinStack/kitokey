@@ -371,6 +371,39 @@ pub fn request_in(segments: &[Segment], context: Option<&str>, structure: Option
     request_named(segments, context, structure, &Names::default())
 }
 
+/// [`request_named`] for an engine asked with no key, sent `shape`'s schema (D141): the rules and the meeting the
+/// same, the minutes' Markdown form replaced by their JSON — the schema given as text, each content in Markdown, an
+/// action a line, the transcript never copied. Ollama advises the schema in the prompt beside its `format`
+/// (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05; ollama#18567, 2026-09-21); without it, S5 at
+/// 36f8f4a2 copied the transcript into the actions until cut. The decider agreed to this change of D5's request
+/// for that engine alone (2026-12-05).
+pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names, shape: &str) -> String {
+    let mut asked = request_named(segments, context, structure, names);
+    let from = asked.find("Open your answer on one line").expect("the request asks its form");
+    let (end, sections) = match structure {
+        None => ("in this order:\n", STRUCTURES[0].sections),
+        Some(structure) => ("What each section holds:\n", structure.sections),
+    };
+    let to = from + asked[from..].find(end).expect("the request lists its sections") + end.len();
+    let form = format!(
+        "Answer with one JSON object, nothing before or after it, as this JSON schema says:\n{shape}\n\
+         Its \"title\" names the meeting: a few words in the meeting's language saying what it was about, at most \
+         80 characters, never a date, without a slash. Each section is an object: its \"title\", a few words in the \
+         meeting's language naming the section, never its content; its \"content\", in Markdown, without a title. \
+         In the actions, one action a line, a bullet each. Never copy the transcript into a section: write what \
+         the meeting said, once. What each section holds, under its key, in this order:\n"
+    );
+    asked.replace_range(from..to, &form);
+    // The sections listed « 1. … » after it, each named by its key.
+    let mut at = from + form.len() - 1;
+    for (n, section) in sections.iter().enumerate() {
+        let item = format!("\n{}. ", n + 1);
+        at += asked[at..].find(&item).expect("the request lists each section") + item.len();
+        asked.insert_str(at, &format!("\"{}\": ", section.id));
+    }
+    asked
+}
+
 /// [`request_in`], each line saying its side's name beside the transcript's word, « me (Sarah) », and one rule saying
 /// what that name is (#1205). Without a name, the request is [`request_in`]'s, byte for byte.
 pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names) -> String {

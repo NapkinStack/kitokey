@@ -24,8 +24,8 @@ use std::{
 };
 
 use kitokey_summary::{
-    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, shape, speakers,
-    structure, write_minutes,
+    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, request_shaped,
+    shape, speakers, structure, write_minutes,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -176,11 +176,17 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     };
     // The names the user gave its two sides (#1205): none, the request sent before.
     let names = speakers(folder);
-    let asked = request_named(&segments, context.as_deref(), structure, &names);
     info!(segments = segments.len(), context = context.is_some(), "summary.read");
 
     let key = key()?;
-    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(shape(structure));
+    // An engine asked with no key is sent the schema, and asked in its words for that JSON (D141).
+    let schema = shape(structure);
+    let asked = if key.is_none() {
+        request_shaped(&segments, context.as_deref(), structure, &names, &schema)
+    } else {
+        request_named(&segments, context.as_deref(), structure, &names)
+    };
+    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(schema);
     // Said before anything leaves, and after the address was read: where it goes, and how much.
     let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": asked.chars().count() });
     if writeln!(std::io::stdout(), "{sending}").is_err() {

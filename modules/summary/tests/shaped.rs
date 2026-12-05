@@ -10,6 +10,7 @@ mod common;
 use std::{fs, path::Path, process::Output};
 
 use common::{MINUTES, answering, answering_natively, answering_natively_having_read, ollama, program, provider, providing};
+use kitokey_summary::shape;
 use serde_json::{Value, json};
 
 const TRANSCRIPT: &str = concat!(
@@ -324,4 +325,58 @@ fn ollama_that_read_only_what_its_smaller_window_keeps_is_refused() {
     let err = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success() && err.contains("left part of the meeting out"), "{err}");
     assert!(!folder.path().join("minutes.md").exists());
+}
+
+/// What the engine asked with no key reads: the request's rules, its sections asked in JSON as the
+/// schema says, the schema given as text, each content in Markdown, an action a line, the transcript
+/// never copied — as Ollama advises (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05;
+/// ollama#18567) and the decider agreed (2026-12-05). A provider with a key reads the request as before.
+#[test]
+fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema_and_a_provider_with_a_key_is_not() {
+    for structure in [None, Some("stand_up")] {
+        let folder = session();
+        let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
+        let _ = run(folder.path(), &address, None, structure);
+        let sent = body(received.recv().unwrap());
+        let asked = sent["messages"][0]["content"].as_str().unwrap();
+        let schema = shape(structure.and_then(kitokey_summary::structure));
+        let ids = if structure.is_some() {
+            ["progress", "blockers", "actions"]
+        } else {
+            ["summary", "actions", "key_points"]
+        };
+        for said in [
+            "Answer with one JSON object, nothing before or after it, as this JSON schema says:\n",
+            "in Markdown",
+            "one action a line",
+            "Never copy the transcript",
+            // The rules stay: what to write, how to read the transcript, the meeting.
+            "Write only what the transcript says",
+            "The transcript was written by a speech recogniser",
+            "On confirme la date du 3 juin ?",
+        ] {
+            assert!(asked.contains(said), "{structure:?} {said}: {asked}");
+        }
+        // The schema as sent, keys in the same order.
+        let given: String = asked.split_whitespace().collect();
+        assert!(
+            given.contains(&schema.split_whitespace().collect::<String>()),
+            "{structure:?}: {asked}"
+        );
+        for (n, id) in ids.iter().enumerate() {
+            assert!(asked.contains(&format!("\n{}. \"{id}\": ", n + 1)), "{structure:?} {id}: {asked}");
+        }
+        // Nothing of the Markdown form is asked any more.
+        for unsaid in ["number sign", "## <section", "Open your answer"] {
+            assert!(!asked.contains(unsaid), "{structure:?} {unsaid}: {asked}");
+        }
+    }
+    let folder = session();
+    let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
+    let _ = run(folder.path(), &address, Some("a-key-for-the-test"), None);
+    let asked = body(received.recv().unwrap())["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(asked.contains("Open your answer on one line") && !asked.contains("JSON"), "{asked}");
 }
