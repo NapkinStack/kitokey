@@ -174,10 +174,13 @@ fn a_json_answer_that_is_not_the_minutes_is_refused_asked_once_more_and_nothing_
     missing.as_object_mut().unwrap().remove("actions");
     let mut empty: Value = serde_json::from_str(&general()).unwrap();
     empty["actions"]["content"] = json!(" ");
+    let mut untitled: Value = serde_json::from_str(&general()).unwrap();
+    untitled.as_object_mut().unwrap().remove("title");
     let mut headed: Value = serde_json::from_str(&general()).unwrap();
     headed["summary"]["content"] = json!("La date.\n\n## Autre\n\nUne section de trop.");
     for (case, answer) in [
         ("a section missing", missing.to_string()),
+        ("no title", untitled.to_string()),
         ("a section empty", empty.to_string()),
         ("a section holding a section", headed.to_string()),
         ("JSON cut", "{\"title\": \"Date".to_string()),
@@ -197,6 +200,7 @@ fn a_json_answer_that_is_not_the_minutes_is_refused_asked_once_more_and_nothing_
             case != "a section missing" || err.contains("its JSON holds no section actions"),
             "{err}"
         );
+        assert!(case != "no title" || err.contains("its JSON holds no title"), "{err}");
         assert!(
             received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err(),
             "{case}: asked twice"
@@ -299,6 +303,17 @@ fn an_engine_asked_with_no_key_whose_answer_is_cut_is_asked_once_more_then_the_f
         assert!(received.recv().is_ok() && received.recv().is_ok() && received.try_recv().is_err());
         assert!(!folder.path().join("minutes.md").exists());
     }
+    // Any other failure, with no key: asked once, never again (a provider down, said as it was).
+    let folder = session();
+    let (address, received) = providing(vec![
+        ("500 Internal Server Error", "oops".to_string()),
+        ("200 OK", answering(&general(), "stop")),
+    ]);
+    let output = run(folder.path(), &address, None, None);
+    let out = String::from_utf8_lossy(&output.stdout);
+    assert!(!output.status.success() && out.contains(r#""code":"provider.down""#), "{out}");
+    assert!(received.recv().is_ok() && received.try_recv().is_err(), "asked once");
+    assert!(!folder.path().join("minutes.md").exists());
     // A provider with a key: a cut is not asked again.
     let folder = session();
     let (address, received) = providing(vec![
