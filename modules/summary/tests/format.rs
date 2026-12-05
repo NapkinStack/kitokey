@@ -55,7 +55,9 @@ fn run(folder: &Path, address: &str, args: &[&str]) -> Output {
     program()
         .arg(folder)
         .args(args.iter().map(|arg| arg.replace("ADDRESS", address)))
-        .env_remove("KITOKEY_PROVIDER_KEY")
+        // A provider with a key: asked the Markdown request these tests read. An engine asked with no key
+        // is asked the same sections in JSON (tests/shaped.rs, D141).
+        .env("KITOKEY_PROVIDER_KEY", "a-key-for-the-test")
         .output()
         .unwrap()
 }
