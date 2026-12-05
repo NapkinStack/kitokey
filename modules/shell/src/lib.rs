@@ -19,6 +19,7 @@ pub mod formats;
 pub mod keys;
 pub mod levels;
 pub mod licence;
+pub mod llm;
 pub mod log;
 pub mod meeting;
 pub mod meeting_models;
