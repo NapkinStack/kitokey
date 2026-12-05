@@ -1,14 +1,16 @@
 ---
 goal: "Kitokey is simple and beautiful: one design system in its code, and the screens a newcomer meets — the first run to their first summary, a meeting's page, the engine, Settings, the bar — recomposed on it, in words read without learning Kitokey's own"
-status: accepted          # the decider's approval of this pull request accepts it (#1255)
+status: closed            # the decider's approval of this pull request accepts it (#1255)
 appetite_weeks: 1         # the decider, 2026-11-26, relayed by the coordinator: one week at most, done well and fast
 start: 2026-11-26         # cycle 11's early closure (#1257), on the decider's word of 2026-11-26
 end: 2026-12-03           # start + appetite: the first day the cycle is over — the circuit breaker
+outcome: shipped          # at the circuit breaker, the decider, 2026-12-04: what is delivered ships; D121, D127, D128, D131 carried to cycle 13
+ended_on: 2026-12-04
 deliverables:
   - id: D108
     title: "A meeting's summary and transcript become a file to edit, a PDF or subtitles, from one model of the summary"
     module: export
-    state: ready          # entered cycle 12 on the decider's word of 2026-11-26, carried over from cycle 11 (deferred at its closure)
+    state: accepted          # entered cycle 12 on the decider's word of 2026-11-26, carried over from cycle 11 (deferred at its closure)
     acceptance:
       - "Spike first: given typst as a library (`typst`, `typst-pdf`), when a release build of the program that writes the PDF is measured, then its added size is recorded against D102's package size and a threshold of 15 MB on Linux, and the scripts it renders with the font bundled — Latin with U+00A0 and U+202F, Cyrillic, CJK if the font covers it, emoji — and whether its PDF/UA-1 output exists in that version; under the threshold, typst writes the PDF; over it, the PDF goes to *Later* with the number, recorded in the module's log issue"
       - "Given a meeting's folder with its `minutes` and its transcript, when `export` writes it, then its model reads the summary's sections as an ordered list — `minutes/v4`'s three mapped to it, `minutes/v5`'s named ones as they come (D111) — and writes Markdown — CommonMark with a GFM table and a YAML front matter: title, date, duration, models —, HTML with `lang` set and real headings, DOCX with Word's heading styles, SRT and VTT from the transcript, and a tagged PDF when the spike allows it; what is included — summary, transcript, speakers, times — is the caller's choice; held by the module's tests, each format opened back by a reader (pulldown-cmark, docx-rs, a PDF text extractor, a subtitle parser), the PDF's on a transcript holding each script the spike recorded, and on a v5 summary once v5 is merged"
@@ -16,7 +18,7 @@ deliverables:
   - id: D120
     title: "Kitokey's design system lives in its code — one source of tokens, its components, a gallery — and a test refuses any value outside it; an export carries it to Claude Design, the code staying the source"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: tokens, components and gallery merged (#1285, #1298, #1300, #1312, #1329); the test refusing any value outside them (#1386) parked on the decider's word of 2026-11-30, features first
     acceptance:
       - "Given `ui/tokens.css`, when the shell is built, then it is the only file that holds a colour, a font size, a radius, a shadow, a duration or a spacing — primitives, roles, and one dark block shared by `prefers-color-scheme` and `[data-theme=dark]` —; held by a test of `tests/look.rs` that fails on any hex, `rgb()`, `hsl()` or `color-mix()` outside it, and on any of those properties not read from a `var(--…)`, the literals `0`, `1px`, `2px`, `100%` and `50%` aside; its count of violations kept in a file it can only lower — a ratchet —, and zero at the cycle's closure"
       - "Given the roles of PDR-0008, when the tokens are read, then « Vous » is blue and « Les autres » teal in the light theme and golden amber in the dark one, red is the live dot's and the destructive action's, violet with the lock « Confidentielle », green success only; each pair of text and ground reaches 4.5:1 and each control's edge 3:1 in both themes; held by `tests/look.rs`, its test `red_says_a_recording_and_nothing_else` rewritten to the two roles of red, never dropped"
@@ -26,7 +28,7 @@ deliverables:
   - id: D121
     title: "A meeting's page is recomposed: its actions in words in one bar, « Partager » always there with the export to PDF and Markdown, « Refaire » a menu with its versions, the summary and the transcript as tabs, the rest folded in « Détails »"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: its page parts merged up to #1394; 4b-2 (player, banner, « voir une version ») in #1424, #1425 and to come — carried to cycle 13 under its id on the decider's word of 2026-12-04
     acceptance:
       - "Given a meeting's page, when it is drawn, then one bar of actions holds « Partager ▾ », « Agenda (n) » once a date is found, « Refaire ▾ » and « ⋯ », each with its words and its icon — no action of the bar is an icon alone, its accessible name beginning with its visible words (WCAG 2.5.3) —; the focus order is the sidebar, the page's header and its actions, the tabs, the content; held by the e2e and axe-core, in both languages and themes"
       - "Given a meeting with a summary, when « Partager » opens, then it offers its channels — with none, « Ajouter un canal », opening the channel's form in a sheet of the page, not Settings —, « Copier », « Exporter en PDF » and « Exporter en Markdown », which write the file through `exporting/v1` (D108, D109) where the user chooses; a confidential meeting's sends are asked again as PDR-0007 says; a send is said once (#1252); held by the e2e, the file's first bytes read"
@@ -37,21 +39,21 @@ deliverables:
   - id: D122
     title: "One engine card, the same in the first run, in Settings and in « Refaire », « Auto » by default"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the first run, Settings and the « Refaire » dialog, when each offers an engine for transcribing or writing, then each draws D120's engine card — its name in words, where it runs (« Sur cet ordinateur » or « En ligne »), its state (« Prêt », « À télécharger · 874 Mo », « Clé manquante ») —, the engine's id, address and size behind « Détails »; held by the e2e reading one structure in the three places"
       - "Given a new install, when no engine was chosen, then each job is on « Auto », the card saying which engine « Auto » is; a choice in « Refaire » applies to that meeting only, « Par défaut » marked; for each meeting the engine and its model are chosen apart, for the transcription and for the summary separately (D96), the card's « Détails » offering the model; the compact bar chooses no engine; held by the e2e and the shell's tests"
   - id: D123
     title: "Settings grouped in a few tabs, everything technical folded away, and an « À propos »"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: Settings' tabs merged (#1334, #1354); D123 (b), Settings at rest saying nothing technical, open in #1397
     acceptance:
       - "Given Settings, when they open, then their sections are tabs — « Enregistrement », « Écoute et rédaction », « Partage », « Stockage et confidentialité », « Général » —, WAI-ARIA's tabs pattern; each setting of today found in one tab, listed in D123's section with its tab; the channels moved to « Partage »; « Général » ends on « À propos » — the version, the licence, the credits, the updates —; held by the e2e"
       - "Given each tab at rest, when its text is read, then it holds no address, port, path, engine id or byte count: those live under « Avancé », folded in each tab, and the developer mode's under it; at 420 px a banner stays inside the pane, no label is said twice (« Modèle » over « Modèle de transcription »), no button holds an emoji; D95's measure holds at 1920, 840, 600 and 420 px; held by the e2e"
   - id: D124
     title: "The window's words rewritten to one voice: no raw data, no contradiction, one word per concept"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: the voice's rewrites merged (#1277, #1286, #1366); « — » removed from every sentence (#1373) parked on the decider's word of 2026-11-30
     acceptance:
       - "Given `modules/shell/docs/voice.md`, when it is read, then it carries the voice of `audit-2026-11-26/messages.md` §2 — rules V1 to V10 —, its message patterns (§3) and its terminology (§5): « moteur », « format », « canal », « confidentielle »; no « — » in its rules or its templates, « modèle » nowhere for an engine or a format"
       - "Given every sentence of `src/words.rs`, in both languages, when `tests/words.rs` reads them, then none holds a host, a port, a path, a raw engine id or a count of bytes under 1 Mo, none holds « — », and « modèle » / « model » names neither an engine nor a format (PDR-0008); its exceptions named one by one, each under « Avancé », « Détails » or the developer mode"
@@ -60,13 +62,13 @@ deliverables:
   - id: D125
     title: "The compact bar simplified"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given the bar at rest, when it is drawn, then it holds the context's field (« Sujet de l'appel, participants »), record and expand; while it records, the time, the two voices' meters (PDR-0008's), a stop button calm and neutral — red is the live dot's alone —, one lock that shows and turns « Confidentielle » on and off — open or closed, no « Rendre confidentiel » button —, and one disclosure for the context and the microphone — no engine, no language; a failure is said in two lines then « Ouvrir », never cut in a word; no focus ring shows until the keyboard is used; held by the e2e, axe-core and its shots, in both languages and themes"
   - id: D126
     title: "A newcomer reaches their first summary in three screens: a choice, a check while it downloads, « Prêt », and an example meeting to try"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a first run, when it starts, then it is three screens: (1) three cards by kind of engine, no list of models — « Auto », marked « Par défaut » and saying what it resolves to, « Sur cet ordinateur » and « Service en ligne », each with its facts —, « Je choisirai plus tard » keeping « Auto », the download of what « Auto » needs starting at once in the background (amended 2026-11-26: the decider accepted mock-up v5, which shows these three cards); (2) the sound checked inline, the two meters moving, a progress under it saying what is prepared, its size and the time left, in the words D124 rewrote for the download; (3) « Prêt. Enregistrez votre premier appel », the record button and the shortcut, and « Essayer sur un exemple »; held by the e2e, each screen shot in both languages and themes"
       - "Given a new install, when its settings are first written, then « Après un enregistrement » is « Transcrire, puis rédiger le compte rendu », so that the first meeting has its summary without a click; a settings file that already says another choice keeps it; held by `settings.rs`'s tests"
@@ -74,7 +76,7 @@ deliverables:
   - id: D127
     title: "Finding a meeting by what was said: a search in the summaries and the transcripts, its passages shown, a result opening the meeting at its line"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: the search by what was said merged (#1400, #1401); its speed on 500 meetings (#1421, #1422) and the title from the summary (#1418) open — carried to cycle 13 under its id on the decider's word of 2026-12-04
     acceptance:
       - "Given meetings whose summaries and transcripts hold a word, when it is typed in the search (the sidebar's, or Ctrl+K once D128 is merged), then the results are grouped — « Titres », « Comptes rendus », « Transcriptions » —, each with its passage, the word marked, and the transcript's with its time; Enter opens the meeting scrolled to that line, the player cued there; held by the e2e"
       - "Given 500 meetings of an hour, made for the test, when a word is searched, then the first results show within the budget D105 sets for an interaction, measured on the release package; the method — a scan of the files or an index — chosen by that measure and written in D127's section"
@@ -82,40 +84,40 @@ deliverables:
   - id: D128
     title: "Kitokey by the keyboard: a set of shortcuts, a sheet that lists them, and a command palette"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: the palette merged (#1317, #1390); the meetings it finds by what was said open in #1414 — carried to cycle 13 under its id on the decider's word of 2026-12-04
     acceptance:
       - "Given the window, when its shortcuts are pressed, then Ctrl+R records or stops, Ctrl+K opens the palette, Ctrl+F searches in the page, Ctrl+, opens Settings, Ctrl+Shift+C copies the summary, Esc goes back, J and K go to the next and previous meeting, « ? » opens the sheet that lists them; each shown in its menu entry and its tooltip; none taken while a field has the focus; held by the e2e, each shortcut pressed"
       - "Given the palette (Ctrl+K), when a word is typed, then it lists the actions that match — Enregistrer, Partager vers…, Refaire, Exporter, a section of Settings — and the meetings D127 finds, moved through by the arrows, Enter acting; it follows WAI-ARIA's combobox pattern; held by the e2e and axe-core"
   - id: D129
     title: "The summary can be written in a format the user made: `summarising/v1` expanded to take a format's sections, the built-in six unchanged"
     module: summary
-    state: ready
+    state: accepted
     acceptance:
       - "Given a format the user made — its name, its sections, each an id and what it holds, the one that holds the actions named —, when `kitokey-summary` is given it, then it writes `minutes/v5` in that format; held by the module's tests on two formats made for them"
       - "Given `summarising/v1` expanded by its expand step (03-contracts.md), when the six built-in structures or no structure are asked, then they work as before, and a format it cannot read is a wrong argument with nothing written; held by the contract's tests and the comparator (ADR-0005) on its schema"
   - id: D130
     title: "Formats are managed: made, duplicated, renamed, changed, deleted — the built-in ones hidden only —, one the default, one chosen in « Refaire »"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: « Refaire… » offering the formats merged (#1324, #1340); criterion 1, the screen that manages them, not built
     acceptance:
       - "Given « Écoute et rédaction › Formats » in Settings (D123), when the user manages them, then a format can be created, duplicated, renamed, changed — its sections, each a title and what it holds, one holding the actions — and deleted after a confirmation (PDR-0008); a built-in format can be hidden and shown again, never changed or deleted; one is the default; the formats are kept in the user's settings folder, never sent anywhere; held by the e2e and the shell's tests"
       - "Given « Refaire… » on a summary (D121), when its dialog opens, then it offers the formats — the default marked —, a choice applying to that meeting; the summary is written in the format chosen through D129's `summarising/v1`; the summary's line of provenance names its format; held by the e2e with the summary's stand-in"
   - id: D131
     title: "Each line of a transcript says who spoke, named by the user: a name given to one line, or to a voice everywhere"
     module: shell
-    state: ready
+    state: deferred       # at the closure, 2026-12-04: a line naming who spoke open in #1411 and #1406, not merged — carried to cycle 13 under its id on the decider's word of 2026-12-04
     acceptance:
       - "Given a meeting's transcript, when the user names the speaker of one line, then that line takes the name, written as `transcript/v1` lets the shell write it (#1251); when they name a voice, every line of that voice takes it (`speakers.json`); a redo keeps both, as the contract's key says; held by the e2e and the shell's tests"
   - id: D132
     title: "`send` sends the parts of a summary the user chose: `posting/v1` expanded with an optional list of parts"
     module: send
-    state: ready
+    state: accepted
     acceptance:
       - "Given `posting/v1` expanded by its expand step (03-contracts.md), when its input names the parts to send — among the title, the summary, the actions, the key points, the dates —, then `kitokey-send` sends those alone, for each kind; without the field it sends as before; never the audio, never the transcript; held by the contract's tests, the comparator (ADR-0005) on its schema, and the module's tests per kind"
   - id: D102
     title: "The package for the Microsoft Store carries Kitokey's real identity, updates and licenses through the Store, and passes Microsoft's certification kit"
     module: install
-    state: ready          # re-entered under its id (deferred at cycle 11's closure) on the decider's word of 2026-11-29, relayed by the coordinator: macOS and Windows are what pays
+    state: deferred       # at the closure, 2026-12-04: Partner Center's identity, its first two criteria, still awaited; cycle 13 carries it under its id, as its file says
     acceptance:
       - "Given the identity Partner Center shows once the name is reserved, when CI builds the MSIX, then its `Identity` and `PublisherDisplayName` are Partner Center's, read from `identity.json` with no placeholder left — the build fails on one —, and the package installs, upgrades and is removed in CI as D54 already proves with the test certificate; held by CI's Windows job"
       - "Given the MSIX build, when it is made, then cycle 07's self-updater is off in it — the Store updates the package —, and its trial is the app's own — PDR-0005's rule, held by D83's counter, the Store's trial set to « Unlimited » in Partner Center and the Store selling the licence (the decider, 2026-11-20: « essai (a) ») —; held by a test of the build, each switch read from the built package"
@@ -131,7 +133,7 @@ deliverables:
   - id: D134
     title: "The macOS app is built for the Mac App Store: sandboxed, its entitlements each with its reason, signed for distribution and uploaded by CI — the chain proven today without the account, the upload waiting on it"
     module: install
-    state: ready          # entered cycle 12 on the decider's word of 2026-11-29; its criteria rewritten on 2026-11-29 on the decider's word, relayed by the coordinator: the Mac App Store, not a Developer ID download (ADR-0022)
+    state: deferred       # at the closure, 2026-12-04: Apple's validation of the account awaited, no build uploaded; cycle 13 carries it under its id: D140's first criterion builds on it
     acceptance:
       - "Given CI's macOS job, when `macos-app.yml` builds the app, then it is sandboxed with the entitlements of a file of the repository — `com.apple.security.app-sandbox`, `com.apple.security.device.audio-input`, `com.apple.security.network.client`, and no other unless its reason is written —, each with its reason beside it, `codesign -d --entitlements :-` shows exactly those, and its `Info.plist` carries the microphone's and the system sound's usage sentences in Kitokey's words; held by CI's macOS job"
       - "Given the sandboxed app, when it starts on CI's runner, then its process lives 10 s without a crash and its helper programs start inside the sandbox; the microphone and the system's sound actually recorded by Kitokey in the sandbox are a person's, on the TestFlight build (*What needs a person*); held by CI's macOS job"
@@ -445,6 +447,40 @@ the closure, its criterion 3 merged, and cycle 13 carries it under the same id.
 
 ## Closure
 
-<Written at the end.>
+**Closed at the circuit breaker, 2026-12-04**, the day after its end, on the decider's word that day, given to the
+coordinator: ship what is delivered, carry D121, D127, D128 and D131 to cycle 13 to be finished first, defer the rest.
+Outcome **shipped**. Closed by the coordinator; the accepted states come from the records (`nstack deliver --write-states`);
+six empty start branches removed by `nstack plan --prune`.
 
-**Documents brought current:** <at the closure>
+**Delivered and accepted (6 of 16)** — from their records:
+
+| | Deliverable | Its pull requests |
+|---|---|---|
+| D108 | A meeting's summary and transcript become a file to edit, a PDF or subtitles | #1212, #1279, #1283, #1284 |
+| D122 | One engine card, the same in the first run, in Settings and in « Refaire », « Auto » by default | #1278, #1288, #1395 |
+| D125 | The compact bar simplified | #1299, #1308, #1315, #1383 |
+| D126 | A newcomer reaches their first summary in three screens, and an example meeting to try | #1276, #1287, #1297, #1307, #1325, #1372 |
+| D129 | The summary written in a format the user made: `summarising/v1` expanded | #1309, #1321 |
+| D132 | `send` sends the parts of a summary the user chose: `posting/v1` expanded | #1303, #1322 |
+
+**Carried to cycle 13 under their ids (4)**, on the decider's word of 2026-12-04, finished first there — and D102 and
+D134, which cycle 13's own criteria name:
+
+| | Where it stands | What is left |
+|---|---|---|
+| D121 | Page parts merged (#1301 to #1394) | 4b-2: the player and 420 px (#1424), one banner (#1425), « voir une version » |
+| D127 | Search by what was said merged (#1400, #1401) | Speed on 500 meetings (#1421, #1422), the title from the summary (#1418) |
+| D128 | The palette merged (#1317, #1390) | The meetings found by what was said (#1414) |
+| D131 | Not merged | Who spoke on each line (#1411, #1406, then D131 b) |
+| D102 | Package work merged in cycle 11 | Partner Center's identity, the decider's |
+| D134 | Not built | Apple's validation of the account, the decider's |
+
+**Deferred (4)**, each with its reason in the front matter: D120 (the value test, parked), D123 (b, in #1397),
+D124 (« — », parked), D130 (the formats' screen). D133 was dropped on 2026-11-29.
+
+**Success criteria moved**: none recorded at this closure.
+
+**Due at this closure**: ADR-0019 (kitokey.com opened), read: met — the line under its success criterion, in this pull request.
+
+**Documents brought current:** the design system's gallery and tokens (D120, #1298, #1329); the cycle 13 file, started
+by this pull request.
