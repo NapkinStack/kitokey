@@ -830,6 +830,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */
 .minutes .body .empty-section { color: var(--soft); }
+/* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
+.dialog.sheet > .says { margin-bottom: var(--sp-3); }
+.menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
 
 /* D128a: the sheet of the window's shortcuts (« ? »), each row its keys then what they do. */
 .keys-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
@@ -847,6 +850,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .palette-option { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }
 .palette-option:hover { background: var(--color-tint); }
 .palette-option .glyph { width: var(--sp-4); height: var(--sp-4); vertical-align: middle; color: var(--color-text-soft); }
+/* A meeting found by what was said (D128): its passage beneath its name, its time first, as the sidebar shows a result. */
+.palette-said { display: block; font-size: var(--fs-small); color: var(--color-text-soft); }
+.palette-said .at { font-variant-numeric: tabular-nums; }
 .palette-option[aria-selected="true"] { background: var(--color-tint); outline: var(--ring-width) solid var(--color-accent); outline-offset: calc(var(--ring-width) * -1); }
 .palette-none { padding: var(--sp-4); }
 .palette-none:empty { display: none; }
