@@ -273,6 +273,58 @@ fn what_is_kept_between_searches_follows_the_files_rewritten_and_the_meetings_go
 }
 
 #[test]
+fn a_kept_file_is_used_again_while_its_stamp_holds_and_read_again_once_its_length_changes() {
+    // `Stamp` is (modified, length): a file whose stamp holds is not read again — its kept words still found, even
+    // rewritten to the same length within the clock's granularity (the stamp's limit, FAT's 2 s) —; one whose length
+    // changed is read again, its time put back or not. The time put back here is that limit, made at will.
+    let root = tempfile::tempdir().unwrap();
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du devis.")],
+    );
+    let file = root.path().join("b").join("transcript.jsonl");
+    let corpus = search::Corpus::default();
+    let kept = |typed: &str| {
+        names(
+            &corpus
+                .found(&sessions::list(root.path(), None), typed, &|| true)
+                .expect("not replaced")
+                .transcripts,
+        )
+    };
+    assert_eq!(kept("devis"), ["b"]);
+    let was = fs::metadata(&file).unwrap().modified().unwrap();
+    let back = || fs::File::options().write(true).open(&file).unwrap().set_modified(was).unwrap();
+    // The same length, the same time: the kept words, not the file's.
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du radio.")],
+    );
+    back();
+    assert_eq!(kept("devis"), ["b"], "a file whose stamp holds is used as kept, not read again");
+    // Another length, the same time: read again.
+    meeting(
+        root.path(),
+        "b",
+        "2026-11-02T10:00:00+01:00",
+        None,
+        None,
+        &[(4.0, "On parle du planning.")],
+    );
+    back();
+    assert_eq!(kept("planning"), ["b"], "a file whose length changed is read again");
+    assert!(kept("devis").is_empty(), "its old words gone");
+}
+
+#[test]
 fn warmed_before_a_word_is_typed_every_file_is_kept_and_the_results_are_the_same() {
     // The search's field focused or the palette opened (D127 b): the files read then, off the window, so the first word
     // typed finds them kept.
