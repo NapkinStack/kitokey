@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run on a Mac by scripts/release.sh: Kitokey.app from the artefacts each module's release
-# left — the six programs side by side in Contents/MacOS, where the shell looks for them, and
-# transcription's kitokey-speech beside its own (D42) —, its
+# left — the six programs side by side in Contents/MacOS, where the shell looks for them,
+# transcription's kitokey-speech beside its own (D42), and kitokey-llm, which release.sh built (ADR-0020) —, its
 # Info.plist and icon, signed ad hoc (an Apple chip runs nothing unsigned), zipped as macOS keeps a
 # bundle whole. Usage: build.sh <artefacts> <version> <out>
 set -euo pipefail
@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 app=$work/Kitokey.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription transcription/kitokey-speech \
-  summary/kitokey-summary export/kitokey-export send/kitokey-send; do
+  summary/kitokey-summary export/kitokey-export send/kitokey-send llm/kitokey-llm; do
   install -m755 "$artefacts/$program" "$app/Contents/MacOS/${program#*/}"
 done
 python3 "$here/info.py" "$app" "$version"
@@ -33,6 +33,7 @@ install -m644 "$artefacts/transcription/THIRD-PARTY-NOTICES.html" "$app/Contents
 install -m644 "$artefacts/summary/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-summary.html"
 install -m644 "$artefacts/export/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-export.html"
 install -m644 "$artefacts/send/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-send.html"
+install -m644 "$artefacts/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-llm.txt"
 # Each program, then the bundle: its seal covers the Info.plist and the resources added above.
 for program in "$app"/Contents/MacOS/kitokey-*; do codesign --force --sign - "$program"; done
 codesign --force --sign - "$app"
