@@ -16566,11 +16566,11 @@ def store_shots(now: dt.datetime) -> None:
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
                 STORE_BOXES +
-                "const crosses = y => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
+                "const crosses = (y, top) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y || near({...r, top: r.top + scrollY, bottom: r.bottom + scrollY}, y, top));"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
-                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight));"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text` : null;"
+                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y, true) && !crosses(y + innerHeight, false));"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text, or a line within 12 px of an edge` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
