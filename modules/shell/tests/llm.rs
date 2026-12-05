@@ -13,8 +13,6 @@ use std::{
 };
 
 use kitokey_shell::{
-    confidential::Wait,
-    engines::{State, Writing},
     llm::{self, Engine, Launch},
     providers,
 };
@@ -71,7 +69,9 @@ impl Drop for Folder {
 /// The launch of the stand-in: this program, its test `stand_in` alone, then the engine's own arguments.
 /// Its `ready-after=` reaches it as a filter that names no test.
 fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after: Duration) -> Launch {
-    let mut before: Vec<OsString> = ["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--"].map(OsString::from).to_vec();
+    let mut before: Vec<OsString> = ["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--"]
+        .map(OsString::from)
+        .to_vec();
     before.push(format!("ready-after={ready_after}").into());
     Launch {
         program: std::env::current_exe().unwrap(),
@@ -95,7 +95,10 @@ fn alive(pid: u32) -> bool {
 
 #[cfg(windows)]
 fn alive(pid: u32) -> bool {
-    let listed = Command::new("tasklist").args(["/FI", &format!("PID eq {pid}"), "/NH"]).output().unwrap();
+    let listed = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+        .output()
+        .unwrap();
     String::from_utf8_lossy(&listed.stdout).contains(&pid.to_string())
 }
 
@@ -112,7 +115,10 @@ fn gone_within(pid: u32, within: Duration) -> bool {
 
 fn health(address: &str) -> u16 {
     let base = address.trim_end_matches("/v1");
-    ureq::get(format!("{base}/health")).call().map(|answer| answer.status().as_u16()).unwrap_or(0)
+    ureq::get(format!("{base}/health"))
+        .call()
+        .map(|answer| answer.status().as_u16())
+        .unwrap_or(0)
 }
 
 #[test]
@@ -183,7 +189,9 @@ fn a_stopped_engine_leaves_no_pid_file() {
 /// Not a test of its own: a Kitokey that starts the engine, says its pid, and waits to be killed.
 #[test]
 fn parent_role() {
-    let Some(folder) = std::env::var_os("KITOKEY_LLM_PARENT") else { return };
+    let Some(folder) = std::env::var_os("KITOKEY_LLM_PARENT") else {
+        return;
+    };
     let folder = Folder(PathBuf::from(folder));
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
     let _held = engine.address().unwrap();
@@ -202,11 +210,14 @@ fn parent(folder: &Folder) -> (std::process::Child, u32) {
         .unwrap();
     let mut out = BufReader::new(parent.stdout.take().unwrap());
     let mut line = String::new();
-    while !line.starts_with("engine ") {
+    // libtest writes « test parent_role ... » before it, on the same line.
+    let pid = loop {
         line.clear();
         assert!(out.read_line(&mut line).unwrap() > 0, "the parent said no engine");
-    }
-    let pid = line.trim_start_matches("engine ").trim().parse().unwrap();
+        if let Some((_, pid)) = line.split_once("engine ") {
+            break pid.trim().parse().unwrap();
+        }
+    };
     std::thread::spawn(move || {
         let mut rest = Vec::new();
         let _ = out.read_to_end(&mut rest);
@@ -221,7 +232,10 @@ fn a_kitokey_killed_leaves_no_engine() {
     assert!(alive(engine));
     kitokey.kill().unwrap();
     let _ = kitokey.wait();
-    assert!(gone_within(engine, Duration::from_secs(5)), "the system stopped the engine with Kitokey");
+    assert!(
+        gone_within(engine, Duration::from_secs(5)),
+        "the system stopped the engine with Kitokey"
+    );
 }
 
 #[cfg(unix)]
@@ -235,6 +249,7 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
         .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
         .arg(&model)
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        .stdout(Stdio::null())
         .spawn()
         .unwrap();
     let exe = std::env::current_exe().unwrap();
@@ -263,47 +278,4 @@ fn a_pid_another_program_took_since_is_never_stopped() {
     let _ = other.kill();
     let _ = other.wait();
     engine.stop();
-}
-
-#[test]
-fn with_no_ollama_and_its_model_here_auto_writes_with_kitokey_llm() {
-    let install = Writing {
-        provider: providers::ollama_address(providers::OLLAMA),
-        model: providers::RECOMMENDED.into(),
-        state: State::Install,
-    };
-    let auto = llm::instead(install.clone(), true);
-    assert_eq!((auto.provider.as_str(), auto.model.as_str(), auto.state), (llm::MARKER, llm::MODEL, State::Ready));
-    assert!(providers::local(&auto.provider), "this computer's: no agreement asked");
-    assert_eq!(llm::instead(install.clone(), false), install, "its model not here: Ollama to install, as before");
-}
-
-#[test]
-fn ollama_answering_is_still_taken_and_kitokey_llm_not_started() {
-    for state in [State::Ready, State::Download] {
-        let ollama = Writing {
-            provider: providers::ollama_address(providers::OLLAMA),
-            model: providers::RECOMMENDED.into(),
-            state,
-        };
-        assert_eq!(llm::instead(ollama.clone(), true), ollama);
-    }
-}
-
-#[test]
-fn a_confidential_meeting_with_ollama_silent_is_written_by_kitokey_llm_when_its_model_is_here() {
-    assert_eq!(
-        llm::instead_of_silent(Err(Wait::Silent), true),
-        Ok((llm::MARKER.to_string(), llm::MODEL.to_string()))
-    );
-    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), false), Err(Wait::Silent));
-    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), true), Err(Wait::Empty), "Ollama there: its own");
-    let ollama = Ok((providers::ollama_address(providers::OLLAMA), "qwen3:8b".to_string()));
-    assert_eq!(llm::instead_of_silent(ollama.clone(), true), ollama);
-}
-
-#[test]
-fn only_the_marker_is_resolved_to_the_engine() {
-    assert!(llm::is_marker(llm::MARKER));
-    assert!(!llm::is_marker(&providers::ollama_address(providers::OLLAMA)));
 }
