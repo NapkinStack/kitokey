@@ -10729,7 +10729,8 @@ def renaming(now: dt.datetime) -> None:
         # The field opened and left takes the heading's place and nothing more (D127 c3, #1418): the header keeps its
         # height and what is under it stays under the pointer — else a click that leaves the field lands beside its
         # target, as transcript_corrected's pencil did (no layout shift, WCAG 2.2 SC 3.2.1's spirit, CLS).
-        placed = ("const h = document.querySelector('#meeting .meeting-head'), n = document.querySelector('#meeting .drawn');"
+        # Under it, the tabs, there whether or not its sound plays (D121 criterion 5: a track the window cannot play has no player).
+        placed = ("const h = document.querySelector('#meeting .meeting-head'), n = document.querySelector('#meeting [role=tablist]');"
                   " return [Math.round(h.getBoundingClientRect().height), Math.round(n.getBoundingClientRect().top), !!document.getElementById('naming')]")
         rest = browser.execute_script(placed)
         opened(browser)
