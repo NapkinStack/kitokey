@@ -18290,7 +18290,7 @@ def main() -> int:
             (WORK / "summary-args").unlink()
             window.file.write_text(window.file.read_text().replace('minutes_agreed = "openrouter.ai"\n', ""))
             to_agree("agree-local-open")
-            browser.find_element(By.ID, "agree-local-open").click()
+            press(browser, "agree-local-open")
             Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
             browser.find_element(By.ID, "agree-local-write").click()
             here = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
@@ -18317,7 +18317,7 @@ def main() -> int:
             show_tab(browser, "minutes")
             wait_for(browser, lambda b: b.find_element(By.ID, "make-minutes").is_displayed(), 5)
             (WORK / "slow-minutes").touch()
-            browser.find_element(By.ID, "make-minutes").click()
+            press(browser, "make-minutes")
             state = lambda b: b.find_element(By.ID, "minutes-state").text if b.find_elements(By.ID, "minutes-state") else ""
             # Being made: said by the page's one bar, the step and what makes it, its card silent (D92, #938).
             bar = ("const m = document.getElementById('making'); return m && m.getClientRects().length"
