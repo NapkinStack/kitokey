@@ -165,6 +165,13 @@ pub fn read(text: &str) -> Result<Vec<Listed>, String> {
         .collect()
 }
 
+/// The model the local engine writes the minutes with (ADR-0020): the list's `llm`, its first
+/// model, read as a Whisper model is. A list without it still reads for Whisper (`read`): a build
+/// before this one reads past the field.
+pub fn engine(text: &str) -> Result<Published, String> {
+    Err(format!("not yet ({} bytes)", text.len()))
+}
+
 fn listed(entry: &serde_json::Value) -> Result<Listed, String> {
     let text = |name: &str| entry.get(name).and_then(serde_json::Value::as_str);
     let address = text("address").ok_or("no address")?;
