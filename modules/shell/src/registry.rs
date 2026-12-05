@@ -169,7 +169,15 @@ pub fn read(text: &str) -> Result<Vec<Listed>, String> {
 /// model, read as a Whisper model is. A list without it still reads for Whisper (`read`): a build
 /// before this one reads past the field.
 pub fn engine(text: &str) -> Result<Published, String> {
-    Err(format!("not yet ({} bytes)", text.len()))
+    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
+    let first = list
+        .get("llm")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|models| models.first());
+    let first = first.ok_or("the list names no model for the engine")?;
+    listed(first)
+        .map(|listed| listed.published)
+        .map_err(|why| format!("the engine's model: {why}"))
 }
 
 fn listed(entry: &serde_json::Value) -> Result<Listed, String> {
