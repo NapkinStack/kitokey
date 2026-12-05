@@ -178,6 +178,37 @@ fn an_idle_engine_is_stopped_and_started_again_when_needed() {
 }
 
 #[test]
+fn an_idle_engine_lives_its_idle_delay_counted_from_its_release() {
+    let folder = Folder::new("delay");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(2000)));
+    let (_, held) = engine.address().unwrap();
+    let pid = engine.pid().unwrap();
+    // Held longer than the delay: the delay is counted from the release, not from the start.
+    std::thread::sleep(Duration::from_millis(2500));
+    drop(held);
+    std::thread::sleep(Duration::from_millis(1000));
+    assert!(alive(pid), "still there halfway through its idle delay");
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once the delay is over");
+}
+
+#[test]
+fn an_engine_let_go_without_a_stop_leaves_no_process_nor_pid_file() {
+    let folder = Folder::new("dropped");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let (_, held) = engine.address().unwrap();
+    let pid = engine.pid().unwrap();
+    drop(held);
+    drop(engine);
+    assert!(gone_within(pid, Duration::from_secs(5)), "no process left");
+    let pid_file = folder.0.join(llm::PID_FILE);
+    let removed = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        !pid_file.exists()
+    });
+    assert!(removed, "no pid file left");
+}
+
+#[test]
 fn a_stopped_engine_leaves_no_pid_file() {
     let folder = Folder::new("pidfile");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
