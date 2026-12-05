@@ -10167,8 +10167,10 @@ def meeting_named(now: dt.datetime) -> None:
             "return [getComputedStyle(d).whiteSpace, getComputedStyle(d).textOverflow, d.getBoundingClientRect().height < 30, d.getBoundingClientRect().right <= r.right]")
         check("a long title on one line, cut by an ellipsis, inside its row", fits == ["nowrap", "ellipsis", True, True], fits)
         browser.execute_script("const f = document.getElementById('find'); f.value = 'recrutement'; f.dispatchEvent(new Event('input'))")
-        found = wait_for(browser, lambda b: b.execute_script("return [...document.querySelectorAll('#groups li')].filter(l => !l.hidden).length") == 1, 5)
-        check("the search finds a meeting by its title", found)
+        # The results in their own box, the list hidden whole (D127 c2): the one meeting titled so, and it alone.
+        results = "return [...document.querySelectorAll('#found:not([hidden]) a.found')].map(a => decodeURIComponent(a.getAttribute('href')))"
+        found = wait_for(browser, lambda b: b.execute_script(results) == [f"#/meeting/{named.name}"], 5)
+        check("the search finds a meeting by its title", found, browser.execute_script(results))
         browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
         head = "return [...document.querySelectorAll('#meeting .named > *')].map(e => [e.tagName, e.className, e.textContent])"
         # From the title's last letter to its length and weight, and their bottoms (D89, board 4): the
