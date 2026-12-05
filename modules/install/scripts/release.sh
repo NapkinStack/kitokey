@@ -21,12 +21,12 @@ else
   target=${KITOKEY_TARGET:-$(. /etc/os-release && echo "$ID-$VERSION_ID")}
 fi
 # kitokey-llm (ADR-0020): no module's release leaves it. Built here from llama.cpp's source (llm/PIN),
-# in a container of the system the package is for, unless it is there already — the e2e's stand-in,
-# or one built for this system: built-for names it, since one dist sees several systems' releases.
+# in a container of the system the package is for, unless built-for says it was for this system — one
+# dist sees several systems' releases — or is the e2e's stand-in. Without built-for, built again.
 llm=$artefacts/llm
 build_llm() { # <image> <what installs the build's tools there>
   if [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] &&
-    { [ ! -f "$llm/built-for" ] || [ "$(cat "$llm/built-for")" = "$target" ]; }; then
+    [ -f "$llm/built-for" ] && { [ "$(cat "$llm/built-for")" = "$target" ] || [ "$(cat "$llm/built-for")" = stand-in ]; }; then
     return
   fi
   local tarball

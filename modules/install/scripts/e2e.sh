@@ -36,6 +36,7 @@ if [ -z "$package$copr" ]; then
   printf '#!/bin/sh\necho "version: 0 (build %s, commit %s)"\n' "$(sed -n 's/^tag=b//p' "$here/llm/PIN")" "$(sed -n 's/^tag=//p' "$here/llm/PIN")" > "$work/llm/kitokey-llm"
   chmod +x "$work/llm/kitokey-llm"
   echo 'kitokey-llm: stand-in notices' > "$work/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt"
+  echo stand-in > "$work/llm/built-for"
   printf '[Desktop Entry]\nType=Application\nName=Kitokey\nComment[fr]=x\nExec=kitokey\nIcon=com.napkinstack.Kitokey\n' > "$work/shell/com.napkinstack.Kitokey.desktop"
   printf 'png' > "$work/shell/com.napkinstack.Kitokey.png"
   echo 0.0.0 > "$work/shell/VERSION"

@@ -123,8 +123,8 @@ with tempfile.TemporaryDirectory() as work:
     check("a source whose sum is not llm/PIN's is refused before anything is built, and said",
           ran.returncode == 2 and "sum" in ran.stderr and not os.path.exists(os.path.join(work, "out")), (ran.returncode, ran.stderr[-300:]))
 # One dist, several releases: a kitokey-llm built for another system is built again, never packed
-# (#1445: Fedora's, glibc 2.43, in Ubuntu's .deb); one built for this system, or the e2e's stand-in,
-# is kept. podman and curl are stand-ins: a fetch is the build starting, refused on its sum.
+# (#1445: Fedora's, glibc 2.43, in Ubuntu's .deb), as one that does not say its system; one built
+# for this system, or the e2e's stand-in, is kept. podman and curl are stand-ins: a fetch is the build starting, refused on its sum.
 def release(built_for):
     with tempfile.TemporaryDirectory() as work:
         bin_ = os.path.join(work, "bin")
@@ -149,10 +149,11 @@ def release(built_for):
         ran = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[1]), "scripts", "release.sh")],
                              capture_output=True, text=True, env=env)
         return "llm/PIN" in ran.stderr, (open(log).read() if os.path.exists(log) else ""), ran.stderr[-300:]
-fetched, ran_podman, said = release("fedora-44")
-check("a kitokey-llm built for fedora-44 is built again for ubuntu-24.04, never packed in its .deb",
-      fetched and "/deb/build.sh" not in ran_podman, (ran_podman, said))
-for built_for, what in (("ubuntu-24.04", "one built for ubuntu-24.04"), ("", "the e2e's stand-in, built for no system")):
+for built_for, what in (("fedora-44", "a kitokey-llm built for fedora-44"), ("", "a kitokey-llm that does not say its system")):
+    fetched, ran_podman, said = release(built_for)
+    check(f"{what} is built again for ubuntu-24.04, never packed in its .deb",
+          fetched and "/deb/build.sh" not in ran_podman, (ran_podman, said))
+for built_for, what in (("ubuntu-24.04", "one built for ubuntu-24.04"), ("stand-in", "the e2e's stand-in")):
     fetched, ran_podman, said = release(built_for)
     check(f"{what} is packed as it is, nothing built",
           not fetched and "/deb/build.sh" in ran_podman and "/recipe" not in ran_podman, (ran_podman, said))
