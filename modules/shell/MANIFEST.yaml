@@ -227,6 +227,14 @@ dependencies:
     exit_strategy: >
       One helper, tests/kept/mod.rs; the flac program, or any encoder Symphonia reads exactly,
       replaces it. Removing it loses the tests, not the program.
+  - name: jsonschema
+    purpose: >
+      For the tests only (a dev-dependency) — reads what a test made against a contract's own
+      schema, the crate and version capture's tests already use
+    adr: docs/adr/0005-a-contract-carries-a-schema-and-a-comparator-judges-its-changes.md
+    exit_strategy: >
+      One test, tests/search_speed.rs; any validator of JSON Schema 2020-12 replaces it.
+      Removing it loses the test, not the program.
   - name: getrandom
     purpose: The loopback server's token, 128 random bits from the system
     adr: docs/adr/0008-the-window-plays-a-meeting-from-a-loopback-server.md
@@ -408,6 +416,11 @@ evidence:
     - pattern: '"message":"shell\.minutes_failed"'
       level: error
       scenario: N
+    # The window's DQ: kitokey-llm's program missing, its refusal logged where it happens (D143); any
+    # other refusal of the engine is not provoked.
+    - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
+      level: warning
+      scenario: DQ
     # A command the page calls refused (D47): the window's AB corrects a transcript not complete.
     - pattern: '"message":"shell\.command_failed"'
       level: warning
