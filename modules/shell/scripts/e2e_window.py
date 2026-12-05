@@ -11930,6 +11930,37 @@ def palette_used(now: dt.datetime) -> None:
               and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
               [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+        # D127 c2: the shell answers in parts. A double of `searched` answers « devis » with nothing found yet and not
+        # complete, then — held until let go — with the meeting it found, complete: the palette asks again, says
+        # nothing meanwhile (never « Rien ne correspond » before the end), and lists the meeting of the later part.
+        said_in = str(meetings / "2026-11-25_10-00")
+        browser.execute_script(
+            "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__answers = arguments[0]; window.__go = false;"
+            " window.__asked = 0;"
+            " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => {"
+            "   if (asked !== 'searched') return core.invoke(asked, rest, options);"
+            "   window.__asked++; const one = window.__answers.shift(); if (!one) return Promise.resolve(null);"
+            "   const wait = (done) => (!one.hold || window.__go) ? done(one) : setTimeout(() => wait(done), 10);"
+            "   return new Promise(wait); } });"
+            " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });",
+            [{"typed": "devis", "titles": [], "minutes": [], "transcripts": [], "complete": False},
+             {"hold": True, "typed": "devis", "titles": [], "minutes": [],
+              "transcripts": [{"folder": said_in, "passage": "On renvoie le devis vendredi.", "start": 4.5}], "complete": True}])
+        got = typed(browser, "devis")
+        asked_again = wait_for(browser, lambda b: b.execute_script("return window.__asked") == 2, 5)
+        got = browser.execute_script(seen) or {}
+        check("the shell's first part complete false, nothing in it: the palette asks again, says nothing, no « Rien ne correspond »",
+              asked_again and got.get("said") == "" and options(got, "Réunions") == [],
+              [browser.execute_script("return window.__asked"), got.get("said"), got.get("groups")])
+        browser.execute_script("window.__go = true")
+        listed = wait_for(browser, lambda b: options(b.execute_script(seen) or {}, "Réunions") != [], 5)
+        got = browser.execute_script(seen) or {}
+        check("the later part, complete: the meeting it found listed under « Réunions », its passage beneath, nothing said",
+              listed and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."] and got.get("said") == ""
+              and browser.execute_script("return window.__asked") == 2,
+              [got.get("groups"), got.get("said"), browser.execute_script("return window.__asked")])
+        browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
         # D127's search (criterion 2): « devis », said in « Revue produit de la semaine » alone, in no title, lists that
         # meeting under « Réunions », its passage beneath, the word marked, once the shell has answered.
         typed(browser, "devis")
