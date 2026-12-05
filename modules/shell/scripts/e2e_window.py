@@ -16561,9 +16561,8 @@ def store_shots(now: dt.datetime) -> None:
             # The scroll is chosen from the page as drawn, never tuned: the least from 0 to the tabs' top — the tabs whole
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
-                "const leaves = [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select')))"
-                "  .map(e => { const r = e.getBoundingClientRect(); return {top: r.top + scrollY, bottom: r.bottom + scrollY}; });"
-                "const crosses = y => leaves.some(r => r.top < y && r.bottom > y);"
+                STORE_BOXES +
+                "const crosses = y => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
                 "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight));"
