@@ -112,7 +112,14 @@ to 16 384 tokens, 45 min each, where llama.cpp's server wrote the minutes in 1 3
 temperature 0.6, top_p 0.95, top_k 20, min_p 0 — with a `presence_penalty` of 1.5 against endless
 repetitions ([Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B), *Best Practices*, read 2026-12-04:
 « between 0 and 2 »; the value is D141's assumption, and the page warns of a language mixed in).
-Any other model keeps its engine's settings. A provider with a key is asked as before.
+Any other model keeps its engine's settings. Such an engine is also asked in words for that JSON:
+the request's rules and meeting stay, its Markdown form is replaced by the schema given as text,
+each content in Markdown, one action a line, the transcript never copied — as Ollama advises
+([structured outputs](https://docs.ollama.com/capabilities/structured-outputs), read 2026-12-05:
+« pass the JSON schema as a string in the prompt »; [ollama#18567](https://github.com/ollama/ollama/issues/18567),
+2026-09-21). Without it, 2 answers of 12 copied the transcript into the actions until cut (S5 at
+36f8f4a2, 2026-12-05); the decider agreed to this change of the request (2026-12-05). A provider
+with a key is asked as before.
 `scripts/repro_minutes.py` replays #1221's meeting against an Ollama, outside a sandbox.
 
 What it does is logged — each step and each failure with its detail, never a word of the

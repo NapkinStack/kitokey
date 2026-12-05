@@ -63,7 +63,8 @@ Writes the minutes of a transcript.
 ## Areas not to change without approval
 
 - The format of `minutes.md`: it is `contracts/minutes/v3`.
-- The rules of the request in `request()`: they are D5's third criterion.
+- The rules of the request in `request()`: they are D5's third criterion. `request_shaped()`, for an
+  engine asked with no key, changes only their form to JSON (the decider, 2026-12-05).
 
 ## Non-standard commands
 
