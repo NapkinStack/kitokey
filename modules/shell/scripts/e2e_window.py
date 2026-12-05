@@ -11930,7 +11930,8 @@ def palette_used(now: dt.datetime) -> None:
               and options(got, "Réunions") == ["Revue produit de la semaine 00:04 On renvoie le devis vendredi."],
               [browser.execute_script("return window.__late"), got.get("groups"), got.get("said")])
         browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
-        # D127 c2: the shell answers in parts. A double of `searched` answers « devis » with nothing found yet and not
+        # D127 c2: the shell answers in parts. A double of `searched` — for « devis » alone, the « d », « de »… typed key by
+        # key going to the shell — answers « devis » with nothing found yet and not
         # complete, then — held until let go — with the meeting it found, complete: the palette asks again, says
         # nothing meanwhile (never « Rien ne correspond » before the end), and lists the meeting of the later part.
         said_in = str(meetings / "2026-11-25_10-00")
@@ -11938,7 +11939,7 @@ def palette_used(now: dt.datetime) -> None:
             "const t = window.__TAURI__, core = t.core; window.__tauri = t; window.__answers = arguments[0]; window.__go = false;"
             " window.__asked = 0;"
             " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => {"
-            "   if (asked !== 'searched') return core.invoke(asked, rest, options);"
+            "   if (asked !== 'searched' || rest?.typed !== 'devis') return core.invoke(asked, rest, options);"
             "   window.__asked++; const one = window.__answers.shift(); if (!one) return Promise.resolve(null);"
             "   const wait = (done) => (!one.hold || window.__go) ? done(one) : setTimeout(() => wait(done), 10);"
             "   return new Promise(wait); } });"
