@@ -16382,9 +16382,10 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
                "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), text: true}); }"
-               # A line shown within 12 px of an edge reads cut, though whole (the coordinator, 2026-12-05): at its top, a
-               # line seen and starting less than 12 px under it; at its bottom, one seen and ending less than 12 px above.
-               "const near = (r, y, top) => r.text && (top ? r.bottom > y && r.top < y + 12 : r.top < y && r.bottom > y - 12);")
+               # A line shown within 8 px of an edge reads cut, though whole (the coordinator, 2026-12-05: 8 px, the tabs
+               # kept whole): at its top, a line seen and starting less than 8 px under it; at its bottom, one seen and
+               # ending less than 8 px above.
+               "const near = (r, y, top) => r.text && (top ? r.bottom > y && r.top < y + 8 : r.top < y && r.bottom > y - 8);")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -16570,7 +16571,7 @@ def store_shots(now: dt.datetime) -> None:
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
                 "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y, true) && !crosses(y + innerHeight, false));"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text, or a line within 12 px of an edge` : null;"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text, or a line within 8 px of an edge` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
@@ -16705,9 +16706,9 @@ def store_shots(now: dt.datetime) -> None:
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # Its top may cut the Models card's own padding — a page scrolled —, never the card above nor a line or a control
     # (the coordinator, 2026-11-21, after #1081's longer Tester line left no offset with the card's top whole).
-    check("Settings' shot cuts no text or control at its top, nor the card above its models, no line within 12 px of it (D103, D137)", len(above) == 2 and not any(above.values()), above)
+    check("Settings' shot cuts no text or control at its top, nor the card above its models, no line within 8 px of it (D103, D137)", len(above) == 2 and not any(above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text, no line within 12 px of it (D103, D137)",
+    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text, no line within 8 px of it (D103, D137)",
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.
