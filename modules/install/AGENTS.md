@@ -6,7 +6,8 @@
   assembles them (`assembles` in the manifest, `nstack release` runs them first). One exception, no
   module's: `kitokey-llm`, llama.cpp's server (ADR-0020), built by `llm/build.sh` from the source
   `llm/PIN` names — in the spec's `%build` from Source1, else by `scripts/release.sh` in the package's
-  container or on the Mac (Metal), unless `dist/llm/` holds it already (the e2e's stand-in). On Windows,
+  container, unless `dist/llm/built-for` names that system or says `stand-in` (the e2e's): one built for
+  another system, or that says none, is built again (#1445); on the Mac, with Metal. On Windows,
   llama.cpp's own build of the tag, its zip's sum in `llm/PIN`, laid by `windows/llm.py` with the C++
   runtime it links. Bumped on purpose only: a new tag and both sums in `llm/PIN`, the minutes' bench read again.
 - It decides no library: `rpmbuild` reads what each program links and requires its package.

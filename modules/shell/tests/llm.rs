@@ -13,6 +13,8 @@ use std::{
 };
 
 use kitokey_shell::{
+    confidential::Wait,
+    engines::{State, Writing},
     llm::{self, Engine, Launch},
     providers,
 };
@@ -309,4 +311,58 @@ fn a_pid_another_program_took_since_is_never_stopped() {
     let _ = other.kill();
     let _ = other.wait();
     engine.stop();
+}
+
+#[test]
+fn with_no_ollama_and_its_model_here_auto_writes_with_kitokey_llm() {
+    let install = Writing {
+        provider: providers::ollama_address(providers::OLLAMA),
+        model: providers::RECOMMENDED.into(),
+        state: State::Install,
+    };
+    let auto = llm::instead(install.clone(), true);
+    assert_eq!(
+        (auto.provider.as_str(), auto.model.as_str(), auto.state),
+        (llm::MARKER, llm::MODEL, State::Ready)
+    );
+    assert!(providers::local(&auto.provider), "this computer's: no agreement asked");
+    assert_eq!(
+        llm::instead(install.clone(), false),
+        install,
+        "its model not here: Ollama to install, as before"
+    );
+}
+
+#[test]
+fn ollama_answering_is_still_taken_and_kitokey_llm_not_started() {
+    for state in [State::Ready, State::Download] {
+        let ollama = Writing {
+            provider: providers::ollama_address(providers::OLLAMA),
+            model: providers::RECOMMENDED.into(),
+            state,
+        };
+        assert_eq!(llm::instead(ollama.clone(), true), ollama);
+    }
+}
+
+#[test]
+fn a_confidential_meeting_with_ollama_silent_is_written_by_kitokey_llm_when_its_model_is_here() {
+    assert_eq!(
+        llm::instead_of_silent(Err(Wait::Silent), true),
+        Ok((llm::MARKER.to_string(), llm::MODEL.to_string()))
+    );
+    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), false), Err(Wait::Silent));
+    assert_eq!(
+        llm::instead_of_silent(Err(Wait::Empty), true),
+        Err(Wait::Empty),
+        "Ollama there: its own"
+    );
+    let ollama = Ok((providers::ollama_address(providers::OLLAMA), "qwen3:8b".to_string()));
+    assert_eq!(llm::instead_of_silent(ollama.clone(), true), ollama);
+}
+
+#[test]
+fn only_the_marker_is_resolved_to_the_engine() {
+    assert!(llm::is_marker(llm::MARKER));
+    assert!(!llm::is_marker(&providers::ollama_address(providers::OLLAMA)));
 }
