@@ -307,8 +307,14 @@ with tempfile.TemporaryDirectory() as work:
     told = open(os.path.join(out, "THIRD-PARTY-NOTICES-kitokey-llm.txt"), encoding="utf-8").read()
     check("its notices add OpenMP's licence (libomp.dll) and name Microsoft's runtime",
           told.startswith("llama.cpp's licences") and "LICENSE-LLVM-OpenMP" in told and "Visual C++" in told, told)
-    check("what build.py and msix.py lay of it: every file but its notices, which notices.py names",
-          sorted(name for _, name in windows_llm.laid(os.path.dirname(out))) == sorted(set(os.listdir(out)) - {"THIRD-PARTY-NOTICES-kitokey-llm.txt"}))
+    # What else may sit in the folder — a download left there — is never packed: only what is named.
+    for stray in ("llama.cpp-b12774.tar.gz", "llama-b12774-bin-win-vulkan-x64.zip", "llama-cli.exe"):
+        open(os.path.join(out, stray), "w").write(stray)
+    check("what build.py and msix.py lay of it: the server, the libraries named, the runtime — no download, no other file",
+          sorted(name for _, name in windows_llm.laid(os.path.dirname(out))) == sorted(
+              ["kitokey-llm.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll",
+               "ggml-vulkan.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "libomp.dll", "msvcp140.dll", "vcruntime140.dll",
+               "vcruntime140_1.dll"]), sorted(name for _, name in windows_llm.laid(os.path.dirname(out))))
 certification = open(os.path.join(os.path.dirname(mac), "windows", "certification.md"), encoding="utf-8").read()
 check("the notes for certification say why runFullTrust and the microphone, and what removal keeps",
       all(word in certification for word in ("runFullTrust", "microphone", "both sides", "Documents", "removes")))
