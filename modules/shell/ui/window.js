@@ -962,6 +962,25 @@ function heading(session, words) {
   return `${date} · ${time}`;
 }
 
+// A titled meeting's date, beneath its name in its row and above it on its page; its title Kitokey's guess from the
+// summary (D127), said so beside it: on the page in words, in the row — narrow — by the sparkles a summary written
+// shows (D126), named and in its tooltip: a title the model wrote is a guess (#1240). The user's own name, nothing.
+function guessedOn(session, words, said) {
+  const on = element("span", "on", heading(session, words));
+  if (!session.guessed) return on;
+  const mark = element("span", "guessed");
+  mark.append(icon("sparkles"));
+  // On the page its words say it; in the row, its name and its tooltip — never the words twice to a screen reader.
+  if (said) mark.append(words.title_guessed);
+  else {
+    mark.title = words.title_guessed;
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", words.title_guessed);
+  }
+  on.append(" ", mark);
+  return on;
+}
+
 // What a meeting holds. A list's row and a meeting's header say only what is not at rest —
 // recording, cut, its audio freed, a step being made —: the row's marks and the page's cards say
 // the rest, where each step ran with them (D89).
@@ -1477,7 +1496,7 @@ function row(session, words) {
   // Named by its minutes (D48): the name whole in its tooltip, the date beneath it.
   title.textContent = session.title ?? heading(session, words);
   if (session.title) title.title = session.title;
-  if (session.title) when.append(element("span", "on", heading(session, words)));
+  if (session.title) when.append(guessedOn(session, words, false));
   else when.append(title);
   if (session.seconds !== null) {
     const lasted = document.createElement("span");
@@ -3911,7 +3930,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const title = element("section", "meeting-title");
   const named = element("div", "named");
   // Named by its minutes (D48): the date above the name.
-  if (session.title) named.append(element("span", "on", heading(session, words)));
+  if (session.title) named.append(guessedOn(session, words, true));
   named.append(meetingName(session, words));
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
@@ -4090,6 +4109,9 @@ function meetingName(session, words) {
   button.type = "button";
   button.id = "rename";
   button.title = words.rename_meeting;
+  // Its description the gesture, never the name said twice to a screen reader (accname 1.2 §4.3.2: aria-description
+  // before title).
+  button.setAttribute("aria-description", words.rename_meeting);
   button.addEventListener("click", () => nameField(heading_, button, session, words, session.title ?? ""));
   heading_.append(button);
   return heading_;
@@ -4114,6 +4136,7 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     nameRefused = null;
     said.remove();
     field.replaceWith(button);
+    heading_.style.flex = heading_.style.minHeight = "";
   };
   const keep = async () => {
     if (done) return;
@@ -4127,6 +4150,8 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
     try {
       await window.__TAURI__.core.invoke("title_saved", { name: nameOf(session), title: field.value });
       button.textContent = field.value.trim() || heading(session, words);
+      // Named by the user: Kitokey's guess no longer names it, its mark goes with it (D127).
+      if (field.value.trim()) heading_.parentElement?.querySelector(".on .guessed")?.remove();
       leave();
       await refresh();
     } catch (why) {
@@ -4154,6 +4179,14 @@ function nameField(heading_, button, session, words, typed, refused = "", focuse
   field.addEventListener("blur", () => {
     if (document.activeElement !== field) keep();
   });
+  // The field takes the name's place and no more (#1418): on the name's line, as high as the name was, widened only
+  // into that line's free room — never a line of its own that pushes the length and weight, then the page, down while
+  // it is open and back up as it closes, under a pointer already on its way to the next target.
+  const box = heading_.getBoundingClientRect();
+  if (box.width > 0) {
+    heading_.style.flex = `1 1 ${box.width}px`;
+    heading_.style.minHeight = `${box.height}px`;
+  }
   button.replaceWith(field);
   heading_.after(said);
   if (!focused) return;

@@ -281,7 +281,12 @@ fn a_session_listed_says_its_minutes_title() {
     let listed = kitokey_shell::sessions::list(sessions.path(), None);
     let title = |name: &str| listed.iter().find(|session| session.folder.ends_with(name)).unwrap().title.clone();
     assert_eq!(title("titled").as_deref(), Some("Un nom"));
-    for untitled in ["old", "none", "broken", "long"] {
+    // No title of their own, or one out of the contract's bounds: their first highlight names them (D127, criterion 3).
+    let highlight = Some("La date de l'événement est fixée au jeudi 3 juin, avec le 10 en seconde date");
+    for highlighted in ["old", "long"] {
+        assert_eq!(title(highlighted).as_deref(), highlight, "{highlighted}");
+    }
+    for untitled in ["none", "broken"] {
         assert_eq!(title(untitled), None, "{untitled}");
     }
 }
