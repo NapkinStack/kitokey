@@ -11217,6 +11217,19 @@ def keys_taught(now: dt.datetime) -> None:
         copy = browser.execute_script("const c = document.getElementById('copy-minutes'); return [c.title, c.getAttribute('aria-keyshortcuts')]")
         check("« Copier le compte rendu » says Ctrl+Maj+C in its tooltip and to a screen reader",
               "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C", copy)
+        # And in its menu entry, « Partager › Copier le compte rendu », as D128's first criterion asks: the keys at the
+        # entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone.
+        press(browser, "share-open")
+        wait_for(browser, lambda b: b.find_element(By.ID, "share-menu").is_displayed(), 5)
+        entry = browser.execute_script(
+            "const e = document.getElementById('share-copy'), k = e?.querySelector('kbd');"
+            " return {keys: k?.textContent ?? null, shown: !!k && k.getClientRects().length > 0, hidden: k?.getAttribute('aria-hidden') ?? null,"
+            " aria: e?.getAttribute('aria-keyshortcuts') ?? null, words: e?.firstChild?.textContent ?? null}")
+        shot(browser, "cx-share-keys")
+        press(browser, "share-open")
+        check("« Partager › Copier le compte rendu » shows Ctrl+Maj+C at its end and says it to a screen reader, its name its words (D128)",
+              entry == {"keys": "Ctrl+Maj+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C", "words": "Copier le compte rendu"},
+              entry)
         # J and K: the next and the previous meeting of the list, as Gmail and Linear move.
         to_body(browser)
         chord(browser, "j")
