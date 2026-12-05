@@ -32,6 +32,24 @@ $2 >/dev/null
 bash /recipe/build.sh /llm/${tarball##*/} /llm
 "
 }
+# On a Mac, built on the Mac itself, with Metal (llm/build.sh).
+build_llm_here() {
+  [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
+  bash "$here/llm/build.sh" "$(bash "$here/llm/fetch.sh" "$llm")" "$llm"
+}
+# On Windows, llama.cpp's own build of the tag (windows/llm.py); its notices read in the tag's source,
+# of which only the licences are unpacked.
+build_llm_windows() {
+  [ -f "$llm/kitokey-llm.exe" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
+  local tarball source
+  tarball=$(bash "$here/llm/fetch.sh" "$llm")
+  source=$(mktemp -d)
+  tar -xzf "$tarball" -C "$source" --strip-components=1 --wildcards --no-wildcards-match-slash '*/LICENSE' '*/licenses/*' \
+    '*/vendor/cpp-httplib/LICENSE' '*/vendor/hash/*/LICENSE*' '*/vendor/stb/stb_image.h' '*/vendor/miniaudio/miniaudio.h'
+  bash "$here/llm/notices.sh" "$source" "$llm"
+  rm -rf "$source"
+  python "$here/windows/llm.py" "$llm"
+}
 # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone.
 case $target in
   fedora-[0-9]*)
@@ -60,12 +78,14 @@ rpmbuild -bb /kitokey.spec --define 'artefacts /artefacts' --define 'kitokey_ver
   macos-arm64)
     # No container: a Mac's app is made on a Mac, GitHub's runner (D38).
     [ "$(uname -s)" = Darwin ] || { echo "release: Kitokey.app is made on a Mac" >&2; exit 2; }
+    build_llm_here
     bash "$here/mac/build.sh" "$artefacts" "$version" "$dist"
     ls "$dist"/*.zip
     ;;
   windows-x64)
     # No container: Windows' zip and package are made on Windows, GitHub's runner (D53, D54).
     [ "${OS:-}" = Windows_NT ] || { echo "release: Windows' zip and package are made on Windows" >&2; exit 2; }
+    build_llm_windows
     python "$here/windows/build.py" "$artefacts" "$version" "$dist"
     python "$here/windows/msix.py" "$artefacts" "$version" "$dist"
     ;;

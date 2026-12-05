@@ -14,7 +14,8 @@ if [ ! -f "$tarball" ]; then
     "https://github.com/ggml-org/llama.cpp/archive/refs/tags/$tag.tar.gz"
   mv "$tarball.part" "$tarball"
 fi
-if ! echo "$source_sha256  $tarball" | sha256sum -c --quiet - >/dev/null 2>&1; then
+sums() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+if ! echo "$source_sha256  $tarball" | sums -c - >/dev/null 2>&1; then
   rm -f "$tarball"
   echo "llm: what was fetched is not llama.cpp $tag's source: its sum is not llm/PIN's" >&2
   exit 2
