@@ -29,9 +29,9 @@ install -m755 "$work/build/bin/llama-server" "$out/kitokey-llm"
 {
   echo "kitokey-llm is llama.cpp's llama-server, $tag (https://github.com/ggml-org/llama.cpp), under the MIT licence;"
   echo "the libraries it builds in follow, each under its own."
-  for file in LICENSE licenses/* vendor/cpp-httplib/LICENSE vendor/hash/*/LICENSE*; do
-    printf '\n==== %s\n\n' "$file"
-    cat "$work/$file"
+  for file in "$work"/LICENSE "$work"/licenses/* "$work"/vendor/cpp-httplib/LICENSE "$work"/vendor/hash/*/LICENSE*; do
+    printf '\n==== %s\n\n' "${file#"$work"/}"
+    cat "$file"
   done
   printf '\n==== vendor/stb/stb_image.h\n\n'
   sed -n '/^This software is available under 2 licenses/,$p' "$work/vendor/stb/stb_image.h"

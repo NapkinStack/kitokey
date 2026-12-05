@@ -33,7 +33,7 @@ if [ -z "$package$copr" ]; then
   done
   # kitokey-llm's stand-in (ADR-0020): saying llm/PIN's tag, as the program built from it does.
   mkdir -p "$work/llm"
-  printf '#!/bin/sh\necho "version: %s (%s)"\n' "$(sed -n 's/^tag=b//p' "$here/llm/PIN")" "$(sed -n 's/^tag=//p' "$here/llm/PIN")" > "$work/llm/kitokey-llm"
+  printf '#!/bin/sh\necho "version: 0 (build %s, commit %s)"\n' "$(sed -n 's/^tag=b//p' "$here/llm/PIN")" "$(sed -n 's/^tag=//p' "$here/llm/PIN")" > "$work/llm/kitokey-llm"
   chmod +x "$work/llm/kitokey-llm"
   echo 'kitokey-llm: stand-in notices' > "$work/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt"
   printf '[Desktop Entry]\nType=Application\nName=Kitokey\nComment[fr]=x\nExec=kitokey\nIcon=com.napkinstack.Kitokey\n' > "$work/shell/com.napkinstack.Kitokey.desktop"
@@ -114,7 +114,7 @@ done
 # kitokey-llm (ADR-0020, D142): llama.cpp'"'"'s server at llm/PIN'"'"'s tag, every library found; packed, 25 MB or
 # less — what the package grows by. gzip -9, in every image, packs less tightly than the rpm'"'"'s zstd -19.
 check "kitokey-llm on the path, every library found" "command -v kitokey-llm >/dev/null && ! ldd \$(command -v kitokey-llm) 2>/dev/null | grep -q \"not found\""
-check "kitokey-llm says llama.cpp'"'"'s tag, $llm_tag" "kitokey-llm --version 2>&1 | grep -q \"^version: ${llm_tag#b} \""
+check "kitokey-llm says llama.cpp'"'"'s tag, $llm_tag" "kitokey-llm --version 2>&1 | grep -qF \"(build ${llm_tag#b}, commit $llm_tag)\""
 packed=$( { gzip -9 -c /usr/bin/kitokey-llm 2>/dev/null || true; } | wc -c)
 [ -z "$real" ] || check "kitokey-llm packed weighs 25 MB or less: $packed bytes with gzip -9" "[ $packed -gt 0 ] && [ $packed -le 25000000 ]"
 check "the tray'"'"'s library is installed with it — the shell opens it at run time" "ldconfig -p | grep -E \"lib(ayatana-)?appindicator3\.so\.1\" >/dev/null"
