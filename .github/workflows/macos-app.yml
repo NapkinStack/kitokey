@@ -58,9 +58,20 @@ jobs:
           ditto -x -k "$zip" "$unpacked"
           app=$unpacked/Kitokey.app
           for program in kitokey kitokey-capture kitokey-transcription kitokey-speech kitokey-summary \
-            kitokey-export kitokey-send; do
+            kitokey-export kitokey-send kitokey-llm; do
             test -x "$app/Contents/MacOS/$program"
           done
+          # kitokey-llm (ADR-0020, D142): llama.cpp's server at llm/PIN's tag, linking the system's alone.
+          tag=$(sed -n 's/^tag=//p' modules/install/llm/PIN)
+          said=$("$app/Contents/MacOS/kitokey-llm" --version 2>&1)
+          echo "$said"
+          grep -qF "(build ${tag#b}, commit $tag)" <<<"$said"
+          linked=$(otool -L "$app/Contents/MacOS/kitokey-llm" | tail -n +2)
+          echo "$linked"
+          if grep -vE '^\s+(/usr/lib/|/System/Library/)' <<<"$linked"; then
+            echo "kitokey-llm links outside macOS"
+            exit 1
+          fi
           # What the programs owe their third parties (D102), as modules/install/windows/notices.py names them.
           owed=$(python3 - <<'PY'
           import sys

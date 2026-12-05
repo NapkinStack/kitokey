@@ -71,14 +71,23 @@ jobs:
           import sys, zipfile
           sys.path.insert(0, "modules/install/windows")
           import notices  # what the programs owe their third parties, by name (D102)
+          import llm  # kitokey-llm and what it loads, as release.sh laid it (ADR-0020)
           names = sorted(zipfile.ZipFile(sys.argv[1]).namelist())
           programs = ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export",
                       "kitokey-send")
           owed = [name for _, name in notices.files("dist")]
-          wanted = sorted([f"Kitokey/{p}.exe" for p in programs] + [f"Kitokey/{name}" for name in owed])
+          wanted = sorted([f"Kitokey/{p}.exe" for p in programs] + [f"Kitokey/{name}" for name in owed]
+                          + [f"Kitokey/{name}" for _, name in llm.laid("dist")])
           print(names)
           sys.exit(names != wanted)
           PY
+          # kitokey-llm starts from the unpacked folder, its libraries beside it, and says llm/PIN's tag (D142).
+          unpacked=$(mktemp -d)
+          python -m zipfile -e "$zip" "$unpacked"
+          tag=$(sed -n 's/^tag=//p' modules/install/llm/PIN)
+          said=$("$unpacked/Kitokey/kitokey-llm.exe" --version 2>&1)
+          echo "$said"
+          grep -qF "(build ${tag#b}, commit $tag)" <<<"$said"
 
       - name: The zip, kept for the colleagues
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
