@@ -7543,12 +7543,15 @@ function palette() {
     told(typed.length > 0);
     // D127's search (D128 criterion 2): the meetings whose summary or transcript holds the words, after those named so,
     // each once, its passage beneath, as the sidebar shows a result (#1400); Entrée opens it there (`cue`). They come when
-    // the shell answers, the active option kept: they only ever join the list's end.
+    // the shell answers, the active option kept: they only ever join the list's end. The shell answers in parts (D127 c2):
+    // asked again while its answer is not complete, each part's new meetings appended, « Nothing matches » said only
+    // once every meeting is read.
     const now = ++asked;
     if (!typed.length) return;
-    window.__TAURI__.core.invoke("searched", { typed: field.value }).then((result) => {
+    const typedNow = field.value;
+    const listed = new Set(items.filter(([of, parts]) => of === 1 && typed.every((word) => folded(parts.join(" ")).includes(word))).map(([, , , href]) => href));
+    const part = (result) => {
       if (now !== asked || !dialog.open || !result) return;
-      const listed = new Set(items.filter(([of, parts]) => of === 1 && typed.every((word) => folded(parts.join(" ")).includes(word))).map(([, , , href]) => href));
       for (const [tab, hit] of [...result.minutes.map((hit) => ["minutes", hit]), ...result.transcripts.map((hit) => ["transcript", hit])]) {
         const href = `#/meeting/${encodeURIComponent(nameOf(hit))}`;
         const row = document.querySelector(`#groups a.session[href="${CSS.escape(href)}"]`);
@@ -7566,8 +7569,11 @@ function palette() {
         option.append(" ", passage);
         box.append(option);
       }
-      told();
-    }, () => now === asked && dialog.open && told());
+      told(!result.complete);
+      if (!result.complete) ask();
+    };
+    const ask = () => window.__TAURI__.core.invoke("searched", { typed: typedNow }).then(part, () => now === asked && dialog.open && told());
+    ask();
   };
   field.addEventListener("input", draw);
   field.addEventListener("keydown", (event) => {
