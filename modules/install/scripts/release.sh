@@ -23,6 +23,8 @@ fi
 # kitokey-llm (ADR-0020): no module's release leaves it. Built here from llama.cpp's source (llm/PIN),
 # in a container of the system the package is for, unless it is there already — the e2e's stand-in.
 llm=$artefacts/llm
+# What is downloaded to make it, apart: never in what a package takes.
+downloads=$artefacts/llm-downloads
 build_llm() { # <image> <what installs the build's tools there>
   [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
   local tarball
@@ -35,20 +37,20 @@ bash /recipe/build.sh /llm/${tarball##*/} /llm
 # On a Mac, built on the Mac itself, with Metal (llm/build.sh).
 build_llm_here() {
   [ -x "$llm/kitokey-llm" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
-  bash "$here/llm/build.sh" "$(bash "$here/llm/fetch.sh" "$llm")" "$llm"
+  bash "$here/llm/build.sh" "$(bash "$here/llm/fetch.sh" "$downloads")" "$llm"
 }
 # On Windows, llama.cpp's own build of the tag (windows/llm.py); its notices read in the tag's source,
 # of which only the licences are unpacked.
 build_llm_windows() {
   [ -f "$llm/kitokey-llm.exe" ] && [ -f "$llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" ] && return
   local tarball source
-  tarball=$(bash "$here/llm/fetch.sh" "$llm")
+  tarball=$(bash "$here/llm/fetch.sh" "$downloads")
   source=$(mktemp -d)
   tar -xzf "$tarball" -C "$source" --strip-components=1 --wildcards --no-wildcards-match-slash '*/LICENSE' '*/licenses/*' \
     '*/vendor/cpp-httplib/LICENSE' '*/vendor/hash/*/LICENSE*' '*/vendor/stb/stb_image.h' '*/vendor/miniaudio/miniaudio.h'
   bash "$here/llm/notices.sh" "$source" "$llm"
   rm -rf "$source"
-  python "$here/windows/llm.py" "$llm"
+  python "$here/windows/llm.py" "$llm" "$downloads"
 }
 # No relabelling of what is mounted (`:Z` would relabel the files in place): labels left alone.
 case $target in

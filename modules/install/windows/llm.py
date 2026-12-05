@@ -6,7 +6,7 @@ and a Windows without the runtime installed would not start it. Its notices, whi
 from the same tag's source, get OpenMP's licence and the runtime's name. Run on Windows by
 scripts/release.sh.
 
-Usage: llm.py <out>
+Usage: llm.py <out> <downloads>
 """
 import glob
 import hashlib
@@ -54,9 +54,11 @@ def lay(archive, out, runtime, sha256=None):
 
 
 def laid(artefacts):
-    """(the file to read, its name in the package), for each file of kitokey-llm but its notices, which notices.py names."""
+    """(the file to read, its name in the package), for each file of kitokey-llm named here — the server, the
+    libraries KEPT names, the runtime —, never another file of the folder; its notices notices.py names."""
     folder = os.path.join(artefacts, "llm")
-    return [(os.path.join(folder, name), name) for name in sorted(os.listdir(folder)) if name != NOTICES]
+    return [(os.path.join(folder, name), name) for name in sorted(os.listdir(folder))
+            if name == "kitokey-llm.exe" or KEPT.fullmatch(name) or name in RUNTIME]
 
 
 def runtime():
@@ -70,9 +72,10 @@ def runtime():
     return found[-1]
 
 
-def main(out):
+def main(out, downloads):
     known = pin()
-    archive = os.path.join(out, known["windows_zip"])
+    os.makedirs(downloads, exist_ok=True)
+    archive = os.path.join(downloads, known["windows_zip"])
     if not os.path.isfile(archive):
         url = f"https://github.com/ggml-org/llama.cpp/releases/download/{known['tag']}/{known['windows_zip']}"
         # Bounded: a stalled server fails the release, said, instead of holding it.
@@ -84,4 +87,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
