@@ -380,3 +380,69 @@ fn an_engine_asked_with_no_key_is_asked_its_json_in_words_with_the_schema_and_a_
         .to_string();
     assert!(asked.contains("Open your answer on one line") && !asked.contains("JSON"), "{asked}");
 }
+
+/// What D129 holds of a format a person made, and D111 of a structure, held on the way of an engine asked with no
+/// key too: each section asked under its id, in the person's words or the structure's, in their order, the actions'
+/// as every structure asks them; the schema's keys the same, in the same order.
+#[test]
+fn an_engine_asked_with_no_key_is_asked_a_persons_format_and_a_structures_sections_by_their_ids_in_their_order() {
+    let format = json!({
+        "structure": "client_weekly",
+        "sections": [
+            {"id": "contexte", "about": "Où en est le client, en deux phrases « sans jargon »."},
+            {"id": "demandes", "about": "Ce que le client a demandé, une puce par demande."},
+            {"id": "suites", "about": "Ce que chacun fera."}
+        ],
+        "actions": "suites"
+    });
+    let actions = "Every task the meeting agreed on or asked for, one bullet each";
+    for (given, asks) in [
+        (
+            vec!["--format", "FORMAT"],
+            vec![
+                ("contexte", "Où en est le client, en deux phrases « sans jargon ».\n"),
+                ("demandes", "Ce que le client a demandé, une puce par demande.\n"),
+                ("suites", actions),
+            ],
+        ),
+        (
+            vec!["--structure", "stand_up"],
+            vec![
+                ("progress", "What each person did and will do next, one bullet each.\n"),
+                ("blockers", "What stops someone, and who can help, one bullet each.\n"),
+                ("actions", actions),
+            ],
+        ),
+    ] {
+        let folder = session();
+        let file = folder.path().join("format.json");
+        fs::write(&file, format.to_string()).unwrap();
+        let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
+        let _ = program()
+            .arg(folder.path())
+            .args(["--provider", &address, "--model", "a-model"])
+            .args(given.iter().map(|arg| if *arg == "FORMAT" { file.to_str().unwrap() } else { arg }))
+            .env_remove("KITOKEY_PROVIDER_KEY")
+            .output()
+            .unwrap();
+        let (_, sent) = received.recv().unwrap();
+        let asked = serde_json::from_str::<Value>(&sent).unwrap()["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let schema: String = sent.split_whitespace().collect();
+        let schema = &schema[schema.find("\"response_format\":").unwrap()..];
+        let (mut said, mut keyed) = (0, schema.find("\"properties\":{\"title\":").expect("the title first"));
+        for (n, (id, ask)) in asks.iter().enumerate() {
+            let item = format!("\n{}. \"{id}\": {ask}", n + 1);
+            let at = asked.find(&item).unwrap_or_else(|| panic!("{given:?} {item}: {asked}"));
+            assert!(at > said, "{given:?} {id} out of order: {asked}");
+            said = at;
+            let key = schema
+                .find(&format!("\"{id}\":{{\"type\":\"object\""))
+                .unwrap_or_else(|| panic!("{id}: {schema}"));
+            assert!(key > keyed, "{given:?} {id} out of order in the schema: {schema}");
+            keyed = key;
+        }
+    }
+}
