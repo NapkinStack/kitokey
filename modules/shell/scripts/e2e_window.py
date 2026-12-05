@@ -16681,6 +16681,9 @@ def store_shots(now: dt.datetime) -> None:
     # The site shows these shots, and it holds no « — » (the decider, 2026-11-29): a meeting's title says it otherwise.
     dashed = {shot: rows for shot, page in shown.items() if (rows := [row for row in page["said"] if "—" in row])}
     check("no meeting the list shows holds « — » in its row (#1374)", len(shown) == 8 and not dashed, dashed)
+    # Nor anything else a shot shows (D137): the page's words as drawn, its minutes' actions in their table included.
+    dashed = {shot: [line for line in page["text"].splitlines() if "—" in line] for shot, page in shown.items() if "—" in page["text"]}
+    check("no screenshot shows « — » anywhere on its page (D137)", len(shown) == 8 and not dashed, dashed)
     here = {shot: page["here"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot says the minutes written on this computer, as every meeting's are (D103)", len(here) == 2 and all(here.values()), here)
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
