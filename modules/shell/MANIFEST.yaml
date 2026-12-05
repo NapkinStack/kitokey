@@ -178,11 +178,11 @@ dependencies:
   - name: pulldown-cmark
     purpose: >
       Renders a session's minutes from CommonMark, the reader kitokey-summary judged them with, and reads their
-      text, markup aside, for the search (D127)
+      text, markup aside, for the search and a meeting's title from its first highlight (D127)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: >
-      Two functions, parse_minutes in src/minutes.rs and blocks in src/search.rs; any CommonMark
-      renderer whose events let raw HTML and links be turned to text.
+      Three functions, parse_minutes and highlight in src/minutes.rs and blocks in src/search.rs; any
+      CommonMark renderer whose events let raw HTML and links be turned to text.
   - name: icu_normalizer
     purpose: >
       Words folded as the window folds them, for the search (D127): Unicode's NFD, with icu_properties' general
@@ -416,6 +416,11 @@ evidence:
     - pattern: '"message":"shell\.minutes_failed"'
       level: error
       scenario: N
+    # The window's DQ: kitokey-llm's program missing, its refusal logged where it happens (D143); any
+    # other refusal of the engine is not provoked.
+    - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
+      level: warning
+      scenario: DQ
     # A command the page calls refused (D47): the window's AB corrects a transcript not complete.
     - pattern: '"message":"shell\.command_failed"'
       level: warning
