@@ -143,6 +143,82 @@ pub fn title(folder: &Path) -> Option<String> {
     (sections_in(body) == expected).then(|| fields.get("title").and_then(|written| value(written)).and_then(within))?
 }
 
+/// A meeting's name when its summary gives none (D127, criterion 3): its first section's first paragraph or item — the
+/// first highlight —, its words without their markup, its first sentence, a time ending an item and a final period
+/// left out; cut on a word, an ellipsis where cut, within a title's 80 characters. None when the summary does not read,
+/// as [`title`] reads it, or its first section holds no words.
+pub fn highlight(folder: &Path) -> Option<String> {
+    use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
+
+    let text = fs::read_to_string(folder.join("minutes.md")).ok()?;
+    let (fields, body) = front_matter(&text)?;
+    let expected = match fields.get("contract").and_then(|written| value(written)).as_deref() {
+        Some("minutes/v5") => structured(&fields)?.0.len(),
+        _ => 3,
+    };
+    if sections_in(body) != expected {
+        return None;
+    }
+    let (mut titles, mut inside, mut words) = (0, false, String::new());
+    for event in Parser::new(body) {
+        match event {
+            Event::Start(Tag::Heading {
+                level: HeadingLevel::H2, ..
+            }) => {
+                titles += 1;
+                if titles > 1 {
+                    break;
+                }
+            }
+            Event::Start(Tag::Paragraph | Tag::Item) if titles == 1 && !inside => inside = true,
+            Event::Start(Tag::List(_)) if inside && !words.trim().is_empty() => break,
+            Event::End(TagEnd::Paragraph | TagEnd::Item) if inside => break,
+            Event::Text(said) | Event::Code(said) if inside => words.push_str(&said),
+            Event::SoftBreak | Event::HardBreak if inside => words.push(' '),
+            _ => {}
+        }
+    }
+    let mut said = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    // An item's time, ` [mm:ss]` at its end (D75): where it was said, no part of its name.
+    if let Some(open) = said.rfind(" [")
+        && said.ends_with(']')
+        && second_of(&said[open + 2..said.len() - 1]).is_some()
+    {
+        said.truncate(open);
+    }
+    // Its first sentence: up to the first stop followed by a space, a question or an exclamation keeping its mark. A
+    // period ending a word of one or two letters is an abbreviation's — « M. », « Mr. », « p. ex. » —, no sentence's end.
+    let abbreviated = |before: &str| before.rsplit(' ').next().is_some_and(|word| word.chars().count() <= 2);
+    if let Some(stop) = said.char_indices().find_map(|(at, c)| {
+        (matches!(c, '.' | '?' | '!') && said[at + c.len_utf8()..].starts_with(' ') && !(c == '.' && abbreviated(&said[..at])))
+            .then_some(at + c.len_utf8())
+    }) {
+        said.truncate(stop);
+    }
+    let said = said.strip_suffix('.').unwrap_or(&said).trim_end();
+    if !said.chars().any(char::is_alphanumeric) {
+        return None;
+    }
+    if said.chars().count() <= TITLE_MOST {
+        return Some(said.to_string());
+    }
+    // As many words as fit with the ellipsis; one word longer than a title, its start.
+    let mut cut = String::new();
+    for word in said.split(' ') {
+        if cut.chars().count() + usize::from(!cut.is_empty()) + word.chars().count() + 1 > TITLE_MOST {
+            break;
+        }
+        if !cut.is_empty() {
+            cut.push(' ');
+        }
+        cut.push_str(word);
+    }
+    if cut.is_empty() {
+        cut = said.chars().take(TITLE_MOST - 1).collect();
+    }
+    Some(format!("{cut}…"))
+}
+
 /// A title within the contract: on one line, not blank, at most 80 characters.
 fn within(title: String) -> Option<String> {
     let one_line = !title.chars().any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'));

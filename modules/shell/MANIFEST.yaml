@@ -178,11 +178,11 @@ dependencies:
   - name: pulldown-cmark
     purpose: >
       Renders a session's minutes from CommonMark, the reader kitokey-summary judged them with, and reads their
-      text, markup aside, for the search (D127)
+      text, markup aside, for the search and a meeting's title from its first highlight (D127)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: >
-      Two functions, parse_minutes in src/minutes.rs and blocks in src/search.rs; any CommonMark
-      renderer whose events let raw HTML and links be turned to text.
+      Three functions, parse_minutes and highlight in src/minutes.rs and blocks in src/search.rs; any
+      CommonMark renderer whose events let raw HTML and links be turned to text.
   - name: icu_normalizer
     purpose: >
       Words folded as the window folds them, for the search (D127): Unicode's NFD, with icu_properties' general

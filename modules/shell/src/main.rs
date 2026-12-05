@@ -5992,7 +5992,7 @@ fn of_meeting(app: &AppHandle, notice: &Notice, folder: &Path) -> Notice {
 /// A meeting as a sentence names it: its title, else when it was recorded (D92).
 fn meeting_said(folder: &Path, language: Language) -> String {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let title = named::read(folder).or_else(|| minutes::title(folder));
+    let (title, _) = sessions::title_of(folder);
     let started = chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d_%H-%M").ok();
     words::meeting(title.as_deref(), started, chrono::Local::now().date_naive(), language)
 }
