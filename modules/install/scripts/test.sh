@@ -122,6 +122,40 @@ with tempfile.TemporaryDirectory() as work:
     ran = subprocess.run(["bash", os.path.join(llm, "build.sh"), forged, os.path.join(work, "out")], capture_output=True, text=True)
     check("a source whose sum is not llm/PIN's is refused before anything is built, and said",
           ran.returncode == 2 and "sum" in ran.stderr and not os.path.exists(os.path.join(work, "out")), (ran.returncode, ran.stderr[-300:]))
+# One dist, several releases: a kitokey-llm built for another system is built again, never packed
+# (#1445: Fedora's, glibc 2.43, in Ubuntu's .deb); one built for this system, or the e2e's stand-in,
+# is kept. podman and curl are stand-ins: a fetch is the build starting, refused on its sum.
+def release(built_for):
+    with tempfile.TemporaryDirectory() as work:
+        bin_ = os.path.join(work, "bin")
+        os.makedirs(bin_)
+        log = os.path.join(work, "podman.log")
+        open(os.path.join(bin_, "podman"), "w").write(f'#!/bin/sh\necho "$*" >> {log}\n')
+        open(os.path.join(bin_, "curl"), "w").write('#!/bin/sh\nfor a; do [ "$o" = -o ] && echo junk > "$a"; o=$a; done\n')
+        for stub in ("podman", "curl"):
+            os.chmod(os.path.join(bin_, stub), 0o755)
+        artefacts = os.path.join(work, "artefacts")
+        os.makedirs(os.path.join(artefacts, "shell"))
+        os.makedirs(os.path.join(artefacts, "install"))
+        open(os.path.join(artefacts, "shell", "VERSION"), "w").write("1.0.0\n")
+        os.makedirs(os.path.join(artefacts, "llm"))
+        open(os.path.join(artefacts, "llm", "kitokey-llm"), "w").write("#!/bin/sh\n")
+        os.chmod(os.path.join(artefacts, "llm", "kitokey-llm"), 0o755)
+        open(os.path.join(artefacts, "llm", LLM_OWED), "w").write("notices\n")
+        if built_for:
+            open(os.path.join(artefacts, "llm", "built-for"), "w").write(built_for + "\n")
+        env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ["PATH"], KITOKEY_TARGET="ubuntu-24.04",
+                   NSTACK_DIST=os.path.join(artefacts, "install"))
+        ran = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[1]), "scripts", "release.sh")],
+                             capture_output=True, text=True, env=env)
+        return "llm/PIN" in ran.stderr, (open(log).read() if os.path.exists(log) else ""), ran.stderr[-300:]
+fetched, ran_podman, said = release("fedora-44")
+check("a kitokey-llm built for fedora-44 is built again for ubuntu-24.04, never packed in its .deb",
+      fetched and "/deb/build.sh" not in ran_podman, (ran_podman, said))
+for built_for, what in (("ubuntu-24.04", "one built for ubuntu-24.04"), ("", "the e2e's stand-in, built for no system")):
+    fetched, ran_podman, said = release(built_for)
+    check(f"{what} is packed as it is, nothing built",
+          not fetched and "/deb/build.sh" in ran_podman and "/recipe" not in ran_podman, (ran_podman, said))
 # The Mac's app (D38): made on a Mac by mac/build.sh; its Info.plist and French strings written
 # here by the same mac/info.py, and read.
 mac = sys.argv[4]
