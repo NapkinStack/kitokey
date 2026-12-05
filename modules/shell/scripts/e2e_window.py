@@ -16381,7 +16381,10 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "for (const walk = document.createTreeWalker(document.getElementById('settings') ?? document.createElement('i'), NodeFilter.SHOW_TEXT); walk.nextNode();) {"
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
-               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }")
+               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim(), text: true}); }"
+               # A line shown within 12 px of an edge reads cut, though whole (the coordinator, 2026-12-05): at its top, a
+               # line seen and starting less than 12 px under it; at its bottom, one seen and ending less than 12 px above.
+               "const near = (r, y, top) => r.text && (top ? r.bottom > y && r.top < y + 12 : r.top < y && r.bottom > y - 12);")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -16442,11 +16445,12 @@ def store_shots(now: dt.datetime) -> None:
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
-        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => r.top < innerHeight && r.bottom > innerHeight).map(r => r.what); })(),"
+        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => r.top < innerHeight && r.bottom > innerHeight || near(r, innerHeight, false)).map(r => r.what); })(),"
         " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
         " && ![...s.querySelectorAll('h2')].some(h => ['Modèles', 'Models'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
         " ...[...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
-        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)],"
+        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName),"
+        " ...(() => { " + STORE_BOXES + " return boxes.filter(r => near(r, 0, true)).map(r => r.what); })()],"
         " fit: window.storeFit ?? null,"
         " live: (() => { const t = document.getElementById('page-time'), h = document.querySelector('#meeting h1'),"
         " m = [...document.querySelectorAll('#meeting .page-level')]; return t && t.getClientRects().length && h ? {time: t.textContent,"
@@ -16701,9 +16705,9 @@ def store_shots(now: dt.datetime) -> None:
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # Its top may cut the Models card's own padding — a page scrolled —, never the card above nor a line or a control
     # (the coordinator, 2026-11-21, after #1081's longer Tester line left no offset with the card's top whole).
-    check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)", len(above) == 2 and not any(above.values()), above)
+    check("Settings' shot cuts no text or control at its top, nor the card above its models, no line within 12 px of it (D103, D137)", len(above) == 2 and not any(above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text (D103)",
+    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text, no line within 12 px of it (D103, D137)",
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.
