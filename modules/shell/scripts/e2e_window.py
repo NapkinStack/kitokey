@@ -5023,9 +5023,29 @@ def microphone_chosen(now: dt.datetime) -> None:
         if browser.find_element(By.ID, "small-more").get_attribute("aria-expanded") != "true":
             press(browser, "small-more")
         wait_for(browser, lambda b: b.execute_script(state)["shown"], 8)
+    # The bar as tall as it shows, and so over two frames: bar_fit's resize has landed (#1398).
+    bar_settled = ("const done = arguments[0]; const size = () => { const e = document.scrollingElement; return [e.scrollHeight, innerHeight]; };"
+                   " const a = size(); requestAnimationFrame(() => requestAnimationFrame(() => { const b = size();"
+                   " done(a[0] === b[0] && a[1] === b[1] && b[0] <= b[1]); }));")
+    # What the page held at the next press: the bar not yet as tall as it shows, the element pressed was scrolled
+    # under the press and moved before its release, a press with no click (#1398).
+    pressed_on = ("window.pressedOn = null; document.addEventListener('mousedown', () => {"
+                  " const e = document.scrollingElement; window.pressedOn = [e.scrollHeight, innerHeight]; }, { capture: true, once: true });")
     def pick(browser) -> None:
         options(browser)
+        # Pressed as a person can press it: once the bar has grown to show it, never while it is still 48 high.
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
+        browser.execute_script(pressed_on)
         press(browser, "small-microphone")
+        pressed = browser.execute_script("return window.pressedOn")
+        check("the name pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
+    def row(browser, index: int) -> None:
+        """A row of the open list clicked, as the name is pressed: the list opening grows the bar too (#1398)."""
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
+        browser.execute_script(pressed_on)
+        browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
+        pressed = browser.execute_script("return window.pressedOn")
+        check("a row of the list pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
     def to_the_name(browser) -> None:
         """By Tab alone, from where the window opened: the recording's gesture."""
         for _ in range(6):
@@ -5180,7 +5200,7 @@ def microphone_chosen(now: dt.datetime) -> None:
                 def click_row(index: int) -> None:
                     pick(browser)
                     wait_for(browser, lambda b: b.execute_script(state)["panel"], 3)
-                    browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
+                    row(browser, index)
                     wait_for(browser, lambda b: not b.execute_script(state)["panel"], 3)
                     time.sleep(1.6)
                 click_row(0)
@@ -5246,7 +5266,7 @@ def microphone_chosen(now: dt.datetime) -> None:
             wait_for(browser, lambda b: len(b.execute_script(choices)) == 3, 5)
             # The list read at the opening answered first: it never paints the name after the refusal.
             time.sleep(1.6)
-            browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[2].click()
+            row(browser, 2)
             check("a choice the settings cannot keep is said not kept",
                   wait_for(browser, lambda b: "n’a pas été enregistré" in b.execute_script(said), 5), browser.execute_script(said))
             named = browser.execute_script(state)["name"]
