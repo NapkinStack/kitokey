@@ -4776,6 +4776,59 @@ pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> 
     notice(title, body).expect("always said")
 }
 
+/// The fetch of `kitokey-llm`'s model ended (D143): ready, or why not and what to do. Said as the
+/// summary engine (V6), never as a model.
+pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Language) -> Notice {
+    // Shows: a notification, its title then its body. When: the fetch of the summary engine ended.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: {needed} the space it
+    // needs, {free} the space free.
+    use crate::model::{Failed, size};
+    use Language::{English, French};
+    let (title, body) = match (outcome, language) {
+        (Ok(()), English) => (
+            "Summary engine ready",
+            "Verified. Summaries are now written on this computer.".to_string(),
+        ),
+        (Ok(()), French) => (
+            "Moteur de rédaction prêt",
+            "Vérifié. Le compte rendu s’écrit désormais sur cet ordinateur.".to_string(),
+        ),
+        (Err(Failed::NoRoom { needed, free }), English) => (
+            "Not enough space for the summary engine",
+            format!(
+                "It needs {needed} and {free} is free. Free up some space, then try again.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::NoRoom { needed, free }), French) => (
+            "Pas assez d’espace pour le moteur",
+            format!(
+                "Il faut {needed} et {free} sont libres. Libérez de l’espace, puis réessayez.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::Cut(_)), English) => (
+            "Summary engine download interrupted",
+            "Try again: the download resumes where it stopped.".to_string(),
+        ),
+        (Err(Failed::Cut(_)), French) => (
+            "Téléchargement du moteur interrompu",
+            "Réessayez\u{a0}: le téléchargement reprend là où il s’est arrêté.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), English) => (
+            "Summary engine download failed",
+            "The file received was not the one expected and was deleted. You can try again.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), French) => (
+            "Échec du téléchargement du moteur",
+            "Le fichier reçu n’était pas celui attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
+        ),
+    };
+    notice(title, body).expect("always said")
+}
+
 /// What a model of Settings' list is good for, as the list says it (D37, D40).
 pub fn offered_good(language: Language, good: Good) -> &'static str {
     // Shows: Settings' list of models to download, beside a model. When: always. At most: about 30
