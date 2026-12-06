@@ -3180,6 +3180,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {len(body)} {sha}") as browser:
         offered(browser)
         press(browser, "llm-fetch")
+        # Its first 2 s: how far alone, the speed not yet measured — the page reads every 1.5 s, so a reading falls in them.
+        early = wait_for(browser, lambda b: "Téléchargement… " in b.execute_script(state), 10)
+        first = [browser.execute_script(state) for _ in range(18) if time.sleep(0.1) is None]
+        check("its first 2 s: « Téléchargement… n % », no time left until its speed is measured over 2 s (D143)",
+              early and not any("min restantes" in said for said in first), first)
         far = re.compile(r"\d+\u202f% · environ \d+\u00a0min restantes")
         timed = wait_for(browser, lambda b: far.search(b.execute_script(state)), 10)
         check("while it comes: « n % · environ X min restantes », from its speed (D143)", timed, browser.execute_script(state))
