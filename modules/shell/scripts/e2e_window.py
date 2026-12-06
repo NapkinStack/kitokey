@@ -8203,10 +8203,12 @@ def versions_kept(now: dt.datetime) -> None:
             " p ? [...p.querySelectorAll('button')].map((x) => x.textContent.trim()) : null,"
             " document.querySelector('.card.minutes .body')?.textContent ?? ''] : null")
     # Its outline (ines, #1462): the kept text's own headings — none at h2 beside « Versions », its titles at h5 under the
-    # panel's h4 —, and its scrolling frame a region named by that h4 (WAI-ARIA APG's scrollable region).
+    # panel's h4 —, and its scrolling frame a region named by that h4 (WAI-ARIA APG's scrollable region), a Tab stop
+    # however short its text (WCAG 2.1.1); the panel itself labelled by that h4 (APG's disclosure; ines's m6, m7).
     outline = ("const p = document.getElementById(`${arguments[0]}-seen-panel`); const t = p?.querySelector('.seen-text');"
                " return p ? [p.querySelectorAll('h1, h2, h3').length, [...p.querySelectorAll('h5')].map((h) => h.textContent),"
-               " t?.getAttribute('role') ?? null, t?.getAttribute('aria-labelledby') === p.querySelector('h4')?.id] : null")
+               " t?.getAttribute('role') ?? null, t?.getAttribute('aria-labelledby') === p.querySelector('h4')?.id,"
+               " t?.tabIndex ?? null, p.getAttribute('aria-labelledby') === p.querySelector('h4')?.id] : null")
     meetings = WORK / "versions"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
@@ -8271,8 +8273,8 @@ def versions_kept(now: dt.datetime) -> None:
               and unfolded[5] == 0 and unfolded[6] == ["Revenir à cette version"] and "La première version." not in unfolded[7]
               and browser.execute_script("return document.activeElement?.id") == "minutes-seen", [folded, unfolded])
         shape = browser.execute_script(outline, "minutes")
-        check("the kept summary unfolded keeps its outline under the panel's heading: its section titles h5, none at h2 beside « Versions »; its frame a region named by that heading (WCAG 1.3.1)",
-              shape == [0, ["Points saillants", "Actions", "Points clés"], "region", True], shape)
+        check("the kept summary unfolded keeps its outline under the panel's heading: its section titles h5, none at h2 beside « Versions »; its frame a region named by that heading, reached by Tab (WCAG 1.3.1, 2.1.1); the panel labelled by it",
+              shape == [0, ["Points saillants", "Actions", "Points clés"], "region", True, 0, True], shape)
         found = axe_violations(browser)
         check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         # Dark too: the panel's border and soft text are its own (ines, #1462); the theme's roles put on the page, then taken off.
