@@ -155,6 +155,7 @@ certificates is possible before then.
 **Carried from cycle 12 (2026-12-04)**: D121, D127, D128 and D131, on the decider's word given at cycle 12's circuit
 breaker — finished first, their open pull requests already verified or in verification; their sections are cycle 12's,
 read there. D134 is carried with them: D140's first criterion builds on it, and it waits on Apple's validation.
+D121's criteria held by its cycle-12 merges are answered by a person, in [D121's acceptance issue](https://github.com/NapkinStack/kitokey/issues/1485) (named 2026-12-06, *What needs a person*); D127 and D128 were delivered by cycle 13's merges, D131's work is not merged yet, and D134 has no merge.
 
 ### D102
 
@@ -196,6 +197,7 @@ machine alone.
 | D102 | The decider | Once Partner Center validates the account (« Manual reviews typically take 2–5 business days », [Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29): *Apps and games* → *New product* → *MSIX or PWA app* → the name → *Check availability* → *Reserve product name* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name), read 2026-11-29); the app → *Product management* → *Product identity*: send the coordinator the three `Package/…` values ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details)); *Pricing and availability*: 69 € (PDR-0009), *Free trial* → *Unlimited* ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability)) |
 | D102, D137 | The decider | The submission: the product's *Product release* → *Start submission*; the listing in French and English, the privacy policy's address; then *Submit for certification* on the *Application overview* page ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission), read 2026-11-29). Paste `install/windows/certification.md`'s notes in *Notes for certification* |
 | D134 (cycle 12), D139, D140 | The decider | The Apple account is created (2026-11-29), Apple's validation awaited; once validated, in App Store Connect: the Paid Apps agreement (*Agreements, Tax, and Banking*), the app's record with its bundle identifier, D139's two in-app purchases (« 14-day Trial » at Tier 0, the unlock at PDR-0009's price), and the API key for CI — the literal paths read on Apple's pages before they are sent |
+| D121 (cycle 12) | The decider | Read the table of [#1485](https://github.com/NapkinStack/kitokey/issues/1485) on main: each criterion its cycle-12 merges hold, with the e2e scenario that holds it; answer « yes » in a comment, or name the criterion that does not hold |
 
 ## Out of scope
 
