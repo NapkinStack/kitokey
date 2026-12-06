@@ -12579,6 +12579,17 @@ def dates_mentioned(now: dt.datetime) -> None:
             browser.execute_script(
                 "const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
                 " asked === 'dates_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)}", str(ics))
+            # Refused first: the dialog stays open, the refusal said in it, nothing said by the toast (#1487).
+            browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+                                   " asked === 'dates_ics' ? Promise.reject('REFUS') : real.invoke(asked, ...rest)}; window.restoreIcs = () => { window.__TAURI__.core = real; };")
+            browser.execute_script(TOAST_WATCH)
+            press(browser, "dates-ics")
+            refused = wait_for(browser, lambda b: b.execute_script("const e = document.getElementById('dates-said'); return !!e && !e.hidden && e.textContent.includes('REFUS')"), 5)
+            time.sleep(0.5)
+            kept = browser.execute_script("return [!!document.querySelector('#dates[open]'), document.getElementById('dates-said')?.textContent ?? null]")
+            check(f"{language}: the .ics refused: the dialog stays open, the refusal said in it, nothing said by the toast (#1487)",
+                  refused and kept[0] and toast_said(browser) == [], [kept, toast_said(browser)])
+            browser.execute_script("window.restoreIcs()")
             browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
             done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]
@@ -12586,16 +12597,20 @@ def dates_mentioned(now: dt.datetime) -> None:
             # Seen, not only shown: the toast on top at its own centre — never under a modal dialog's backdrop, inert.
             seen = browser.execute_script("const t = document.getElementById('toast'); const r = t.getBoundingClientRect();"
                                           " return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('#toast') && !t.closest('[inert]') && !document.querySelector('dialog[open]:modal')")
+            # Its work done, the dialog closed, the toast in the region announced, the focus back on what opened it.
+            after = browser.execute_script("return [!!document.getElementById('dates'), document.getElementById('toast').getAttribute('role'), document.activeElement?.id ?? null]")
+            seen = seen and after == [False, "status", "dates-open"]
             in_place = browser.execute_script("const e = document.getElementById('dates-saved'); return e ? e.textContent : ''")
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
-            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; « {done} » said by the toast, nothing in place (#1487)",
+            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; the dialog closed, « {done} » said by the toast and seen, nothing in place, the focus back on « Agenda » (#1487)",
                   written and args[1:5] == ["--format", "ics", "--lang", language[:2]]
                   and given.get("dates") == [{"id": "a1", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
                                               "passage": "Inès, tu envoies le devis jeudi ?\nOui, jeudi."}]
                   and in_place == "" and seen,
-                  [written, seen, args, given.get("dates"), toast_said(browser), in_place])
-            press(browser, "dates-close")
+                  [written, seen, after, args, given.get("dates"), toast_said(browser), in_place])
+            if browser.find_elements(By.ID, "dates-close"):
+                press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
