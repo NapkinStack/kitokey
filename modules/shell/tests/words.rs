@@ -2312,7 +2312,8 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     const NAMES: [&str; 8] = ["unreadable", "error", "why", "failed", "refused", "detail", "reason", "problem"];
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
-    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "transcripts_failed", "failed_said"];
+    // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
+    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed_said"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
