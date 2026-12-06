@@ -281,7 +281,12 @@ fn a_session_listed_says_its_minutes_title() {
     let listed = kitokey_shell::sessions::list(sessions.path(), None);
     let title = |name: &str| listed.iter().find(|session| session.folder.ends_with(name)).unwrap().title.clone();
     assert_eq!(title("titled").as_deref(), Some("Un nom"));
-    for untitled in ["old", "none", "broken", "long"] {
+    // No title of their own, or one out of the contract's bounds: their first highlight names them (D127, criterion 3).
+    let highlight = Some("La date de l'événement est fixée au jeudi 3 juin, avec le 10 en seconde date");
+    for highlighted in ["old", "long"] {
+        assert_eq!(title(highlighted).as_deref(), highlight, "{highlighted}");
+    }
+    for untitled in ["none", "broken"] {
         assert_eq!(title(untitled), None, "{untitled}");
     }
 }
@@ -704,4 +709,20 @@ fn an_about_of_200_characters_is_within_its_bounds() {
         matches!(read_v5(&text), Read::Present(_)),
         "200 characters is the most, not too many"
     );
+}
+
+/// D130: the format the minutes were written in, as v5's front matter names it — the summary's
+/// line of provenance says it; v1 to v4 name none.
+#[test]
+fn minutes_v5_say_their_structure_and_earlier_ones_none() {
+    let Read::Present(minutes) = read_v5(&v5_example()) else {
+        panic!("v5's own example not read")
+    };
+    assert_eq!(minutes.structure.as_deref(), Some("project_review"));
+    let own = v5_example().replace("structure: project_review", "structure: point_client_hebdo");
+    let Read::Present(minutes) = read_v5(&own) else {
+        panic!("not read: {own}")
+    };
+    assert_eq!(minutes.structure.as_deref(), Some("point_client_hebdo"));
+    assert_eq!(present(&third("", "- a", "- d")).structure, None);
 }

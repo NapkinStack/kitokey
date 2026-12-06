@@ -16,7 +16,7 @@ began=$SECONDS
 
 # Built once, before the shards share it: each one's own build then finds it done.
 cargo build --locked 2>&1 | tail -1 >> "$out/e2e.txt"
-mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists "${KITOKEY_E2E_SHARDS:-3}" scripts/e2e_window.py scripts/e2e_times.txt)
+mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists "${KITOKEY_E2E_SHARDS:-4}" scripts/e2e_window.py scripts/e2e_times.txt)
 # Beside the sessions headless.sh makes, never under /tmp: the shards' screenshots and logs.
 shards=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/kitokey-shards-XXXXXX")
 trap 'rm -rf "$shards"' EXIT

@@ -25,10 +25,30 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "services_offered",
+        2,
+        "an addition to the engine cards of « Refaire ▾ »'s dialog and of Settings (D96, D121, D122): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+    ),
+    (
+        "models_offered",
         1,
-        "an addition to « Refaire ▾ »'s dialog's engine cards (D96, D121): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+        "Settings' engine cards (D122): not read, no cards are drawn and each job's setup is there under « Avancé », every choice as before; the next drawing reads again",
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
+    (
+        "formats_offered",
+        2,
+        "returns no `Result`: it cannot fail — Refaire's list and the summary's format named (D130)",
+    ),
+    (
+        "searched",
+        2,
+        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127; in the palette (D128), the meetings named so stay alone",
+    ),
+    (
+        "search_warmed",
+        2,
+        "returns no `Result`: it cannot fail (D127 b; asked at the first list drawn and on the search's focus, D127 c2); unanswered, the first search reads the files itself, only slower",
+    ),
     (
         "dates_file_chosen",
         1,
@@ -92,6 +112,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "returns no `Result`: how the fetch goes is said where it is shown",
     ),
+    (
+        "llm_fetch",
+        1,
+        "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
+    ),
     ("asked", 1, "model_offered_fetch or ollama_pull_offered: neither returns a `Result`"),
     (
         "registry_refresh",
@@ -108,7 +133,7 @@ const SILENT: &[(&str, usize, &str)] = &[
         2,
         "an offer: returns `Ok` on what it reads, and is simply absent otherwise",
     ),
-    ("URL", 8, "no command: an address that does not parse is kept as it was typed"),
+    ("URL", 9, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
 
