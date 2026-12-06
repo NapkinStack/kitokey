@@ -7003,6 +7003,12 @@ function notShown(said) {
 }
 // What the meeting's page was drawn from, to know whether it changed since.
 let drawnMeeting = null;
+// A page come after one left fades in once (D101's « arrives, rather than blinks »): its fade over, it has arrived,
+// and a part shown again later — its banner, #page-said — appears as it is, never fading again from 0.4 (#1357).
+for (const over of ["animationend", "animationcancel"])
+  document.getElementById("meeting").addEventListener(over, (event) => {
+    if (event.animationName === "page-arrives") event.currentTarget.classList.remove("arriving");
+  });
 // And the agreement's: drawn again only when that changed, never under the person choosing (#1420, D101).
 let drawnAgreement = null;
 
