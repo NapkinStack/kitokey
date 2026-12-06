@@ -309,6 +309,32 @@ says (b)'s sentence for the private path; nothing of (a) is built in this cycle 
 their date, so it finds dates. The title from the summary is #1240's, moved here: it is what makes the list
 readable.
 
+**Criterion 2, measured on 2026-12-05** at #1422's head 821180d7. Budget: D105's 100 ms for a response (cycle 11,
+as amended on 2026-11-20). Machine: AMD Ryzen AI 7 PRO 350, 16 threads, 24 GB, Linux 7.3, WebKitGTK 2.54.2. Set:
+500 meetings of an hour each, made for the measure by `modules/shell/scripts/meetings_made.py` (seed 127; valid
+against `session-audio/v2`, #1421), no real meeting, every line one the shell reads: « devis » in three
+transcripts, « budget » in every summary, « zzqx » nowhere. Figures in ms, medians.
+
+| Method | Measured where | First search | A search after it |
+|---|---|---|---|
+| Kept: each summary and transcript read once, folded, read again only once its file changes (`search::Corpus`) | `tests/search_speed.rs`, release build, the machine's slot | 455 (every file read) | 33 (« devis » 34.8, « budget » 32.5, « zzqx » 32.1) |
+| **Kept, answered in parts, the list hidden whole** | the release build in a session of its own, by D105's method (#1034): in the page, from the words typed to the status, the first passage and the search complete, each plus one frame; 5 runs | status 33, first passage **100** (runs 89–117), complete 105 | « budget » passage 96 (complete 102), « zzqx » complete 89, « devis » passage 73 (82) |
+
+- **Chosen: the kept passages, answered in parts.** A search reads for 50 ms at most, newest meetings first, every
+  title in its first answer; the window draws each answer as it comes, says « Recherche… » until the search is
+  complete, and asks again. The texts are read ahead from the first list drawn.
+- **Held at the limit, cold:** the first passage cold is 100 ms in the median, the budget itself, two runs of five
+  above it (114, 117). Warm, 73 to 96 ms. The page's thread stalls 50 ms in the median of the cold runs, 65 at most.
+- **The cost: memory.** Holding the passages takes 122 MB more for 500 hours (5 MB resident before the first
+  search, 127 MB after): each line kept as written and folded.
+- **The cold case was first not the search.** The window's search hid the list's 500 rows one by one: 1.9 s in
+  WebKitGTK, and 2.1 s to show them again (measured in the page). The list is now hidden in one write; its rows are
+  filtered one by one only when the shell does not answer. The same cost elsewhere in the window: #1419.
+- Figures first measured on 2026-12-01 (77 ms cold) used a set that left two lines in three unread by the shell;
+  they were too low and are not kept. The generator's test now demands each line read.
+- The probe that measured the app (`speed_search.py`, on #1034's harness) is in D127's pull request, as its method;
+  it is not merged.
+
 ### D128
 
 `screens-and-delight.md` §4, *Shortcuts* and *Command palette*. The global shortcut, which the desktop grants, stays as it is.
