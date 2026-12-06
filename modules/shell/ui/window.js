@@ -2571,7 +2571,7 @@ function heardBy(words, engine, model) {
 // deleted. A dialog of rows, each its title, its line and its buttons (GNOME HIG's boxed list); Escape closes it.
 // The kept one is seen before it is made current (4b-2c, as Google Docs' and Notion's histories preview one): « Voir »,
 // WAI-ARIA's disclosure, unfolds it under its row, read-only — said as the previous version, with its line —, its
-// summary as its card draws it or its transcript's lines, « Rendre actuelle » at its foot; nothing in it acts on the
+// summary as its card draws it or its transcript's lines, « Revenir à cette version » at its foot; nothing in it acts on the
 // current one.
 function versionsDialog(session, words, kept, names) {
   const name = nameOf(session);
@@ -2606,8 +2606,8 @@ function versionsDialog(session, words, kept, names) {
       let panel = null;
       if (which === "previous") {
         const swap = () => window.__TAURI__.core.invoke("previous_back", { name, step });
-        const madeCurrent = (id) => {
-          const made = element("button", "button secondary", words.version_made_current);
+        const madeCurrent = (id, label) => {
+          const made = element("button", "button secondary", label);
           made.id = id;
           made.type = "button";
           made.addEventListener("click", async () => {
@@ -2625,7 +2625,7 @@ function versionsDialog(session, words, kept, names) {
           });
           return made;
         };
-        const made = madeCurrent(`${step}-made-current`);
+        const made = madeCurrent(`${step}-made-current`, words.version_made_current);
         panel = element("section", "version-seen");
         panel.id = `${step}-seen-panel`;
         panel.hidden = true;
@@ -2639,7 +2639,7 @@ function versionsDialog(session, words, kept, names) {
         else for (const segment of seen.segments ?? [])
           text.append(element("p", "", fill(words.transcript_copied_line, clock(segment.start), whoSaid(segment, words, names), segment.text)));
         const foot = element("div", "actions");
-        foot.append(madeCurrent(`${step}-seen-made-current`));
+        foot.append(madeCurrent(`${step}-seen-made-current`, words.version_seen_made_current));
         panel.append(heading, element("p", "provenance", line), text, foot);
         const see = element("button", "button secondary", words.version_see);
         see.id = `${step}-seen`;

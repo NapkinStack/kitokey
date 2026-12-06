@@ -1700,6 +1700,9 @@ pub struct Window {
     /// Shows: « Versions »'s dialog, the heading of the kept version unfolded by « Voir » (D121 4b-2c). When: it is
     /// unfolded. At most: one line. Placeholders: none.
     pub version_seen: &'static str,
+    /// Shows: « Versions »'s dialog, the button at the foot of the kept version unfolded by « Voir », making it current
+    /// (D121 4b-2c, as Google Docs' « Restaurer cette version »). When: it is unfolded. At most: four words. Placeholders: none.
+    pub version_seen_made_current: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as an error above its button (#771). When: the redo
     /// could not start. At most: no limit. Placeholders: {} what is wrong and what to do, as the failure
     /// says it.
@@ -2693,6 +2696,7 @@ pub fn window(language: Language) -> Window {
             versions_close: "Close",
             version_see: "See",
             version_seen: "Previous version, read-only",
+            version_seen_made_current: "Restore this version",
             redo_not_done: "Not redone: {}",
             redo_keeps_minutes: "The current summary is kept; write it again afterwards if needed.",
             make_minutes: "Write summary",
@@ -3335,6 +3339,7 @@ pub fn window(language: Language) -> Window {
             versions_close: "Fermer",
             version_see: "Voir",
             version_seen: "Version précédente, en lecture seule",
+            version_seen_made_current: "Revenir à cette version",
             redo_not_done: "Pas refait\u{a0}: {}",
             redo_keeps_minutes: "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin.",
             make_minutes: "Rédiger le compte rendu",
