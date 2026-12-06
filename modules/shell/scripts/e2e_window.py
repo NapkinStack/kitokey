@@ -1683,7 +1683,7 @@ esac
         browser.find_element(By.ID, "settings-link").click()
         offered = wait_for(browser, lambda b: "speechanalyzer=" in b.execute_script(pick), 10)
         check("SpeechAnalyzer is offered among who hears, its model said not on this Mac yet",
-              offered and "SpeechAnalyzer d’Apple, sur ce Mac — modèle d’Apple pas encore téléchargé" in browser.execute_script(pick),
+              offered and "SpeechAnalyzer d’Apple, sur ce Mac (modèle d’Apple pas encore téléchargé)" in browser.execute_script(pick),
               browser.execute_script(pick))
         check("its model is not fetched when Settings open", asked.read_text().split() == ["status", "fr-FR"], asked.read_text())
         Select(browser.find_element(By.ID, "model")).select_by_value("speechanalyzer")
@@ -3108,13 +3108,13 @@ def first_run(now: dt.datetime) -> None:
         again = browser.execute_script("const b = document.getElementById('welcome-ollama-again');"
                                        " return b ? [b.tagName, b.textContent, b.closest('.welcome-wait')?.textContent.includes('ollama.com') ?? false] : null")
         check("Ollama not answering: « Réessayer » beside ollama.com, a button (#781)", again == ["BUTTON", "Réessayer", True], again)
-        first_read_said(browser, ("welcome-later",), ["Plus tard — vos réunions attendront le modèle"],
+        first_read_said(browser, ("welcome-later",), ["Plus tard, vos réunions attendront le modèle"],
                         [browser.find_element(By.ID, "welcome-later").text])
         # Once the card is past its fade's first frame (#965).
         wait_for(browser, lambda b: b.find_element(By.ID, "welcome-later").text != "", 5)
         later = browser.find_element(By.ID, "welcome-later").text
         check("the model missing: « Plus tard » says the meetings will wait for it (#781)",
-              later == "Plus tard — vos réunions attendront le modèle", later)
+              later == "Plus tard, vos réunions attendront le modèle", later)
         check("the model missing: offered with its size and host",
               "Télécharger le modèle (874 Mo)" in said.replace(" Mo", " Mo") and "Depuis huggingface.co, vérifié avant utilisation." in said, said)
         check("nothing is saved before the last screen", "minutes_provider" not in window.file.read_text(), window.file.read_text())
@@ -3275,14 +3275,14 @@ def first_run(now: dt.datetime) -> None:
         press(browser, "welcome-next")
         wait_for(browser, lambda b: "Private mode" in b.execute_script(summary), 5)
         check("Next with nothing chosen is private", "Private mode" in browser.execute_script(summary), browser.execute_script(summary))
-        later_en = ["Later — your meetings will wait for the model", "Try again"]
+        later_en = ["Later, your meetings will wait for the model", "Try again"]
         buttons = lambda b: [b.find_element(By.ID, i).text for i in ("welcome-later", "welcome-ollama-again")]
         first_read_said(browser, ("welcome-later", "welcome-ollama-again"), later_en, buttons(browser))
         # Once the card is past its fade's first frame, where `.text` is '' (#965).
         wait_for(browser, lambda b: buttons(b) == later_en, 5)
         english = buttons(browser)
         check("in English: « Later » says what waits, « Try again » beside ollama.com (#781)",
-              english == ["Later — your meetings will wait for the model", "Try again"], english)
+              english == ["Later, your meetings will wait for the model", "Try again"], english)
         seen(browser, "d58-3-summary-private-dark")
         press(browser, "welcome-back")
         until_question(browser)
@@ -3641,7 +3641,7 @@ def meeting_language(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "meetings-language"), 10)
         chosen = browser.execute_script("const p = document.getElementById('meetings-language'); return p.selectedIndex < 0 ? '' : p.options[p.selectedIndex].text")
         check("Settings too: the meetings' language SpeechAnalyzer does not hear stays chosen, said as heard",
-              chosen == "Deutsch — SpeechAnalyzer transcrit en celle du système", chosen)
+              chosen == "Deutsch (SpeechAnalyzer transcrit en celle du système)", chosen)
     # Its own language written while Whisper heard, one SpeechAnalyzer does not hear: said as heard.
     (heard / "language").write_text("de\n")
     with window as browser:
@@ -3649,7 +3649,7 @@ def meeting_language(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
         open_details(browser)  # the language is in « Détails » (D121 4b)
         own = Select(browser.find_element(By.ID, "meeting-language")).first_selected_option.text
-        check("a meeting's own language SpeechAnalyzer does not hear: kept, said with the one it hears", own == "Deutsch — SpeechAnalyzer transcrit en Français", own)
+        check("a meeting's own language SpeechAnalyzer does not hear: kept, said with the one it hears", own == "Deutsch (SpeechAnalyzer transcrit en Français)", own)
     (heard / "language").unlink()
 
 
@@ -5045,10 +5045,10 @@ def heard_checked(now: dt.datetime) -> None:
     expected = {
         "fr_FR.UTF-8": ("fr", "Votre micro", "Le son de la réunion",
                         "Aucun signal\u00a0: vérifiez que le micro n’est pas coupé sur l’appareil et qu’il est allumé.",
-                        "La réunion\u00a0: rien depuis 2\u00a0min — enregistrement en cours.", "Votre micro n’est pas enregistré pour l’instant."),
+                        "La réunion est silencieuse depuis 2\u00a0min. L’enregistrement continue.", "Votre micro n’est pas enregistré pour l’instant."),
         "en_US.UTF-8": ("en", "Your microphone", "Meeting audio",
                         "No signal: check the microphone isn’t muted on the device and that it’s switched on.",
-                        "Meeting: silent for 2 min — still recording.", "Your microphone isn’t being recorded right now."),
+                        "The meeting has been silent for 2 min. Still recording.", "Your microphone isn’t being recorded right now."),
     }
     for language, (short, me, others, nothing, silent, waiting) in expected.items():
         for theme in ("light", "dark"):
@@ -5180,7 +5180,7 @@ def microphone_chosen(now: dt.datetime) -> None:
             keys(browser, Keys.TAB)
     for language, (short, auto, title, gone, waits) in {
         "fr_FR.UTF-8": ("fr", "Micro\u00a0: Auto", "Micro\u00a0: Digital Microphone", "Le micro choisi est débranché\u00a0: Auto prend le relais.", "Votre micro n’est pas enregistré pour l’instant."),
-        "en_US.UTF-8": ("en", "Microphone: Auto", "Microphone: Digital Microphone", "The microphone you chose is unplugged — Auto takes over.", "Your microphone isn’t being recorded right now."),
+        "en_US.UTF-8": ("en", "Microphone: Auto", "Microphone: Digital Microphone", "The microphone you chose is unplugged. Auto takes over.", "Your microphone isn’t being recorded right now."),
     }.items():
         for theme in ("light", "dark"):
             listed.write_text(lines(*two))
@@ -6905,9 +6905,9 @@ def settings_narrow_without_model(now: dt.datetime) -> None:
             said = browser.execute_script(
                 "const p = document.getElementById('model'); return [p.title, p.options[p.selectedIndex]?.text ?? null,"
                 " document.querySelector('#model-state .says')?.textContent ?? null]")
-            whole = {"fr": "pas encore téléchargé", "en": "not downloaded yet"}[short]
+            whole = {"fr": "(pas encore téléchargé)", "en": "(not downloaded yet)"}[short]
             check(f"{short}, 420 px, no model on this computer: the choice whole as the list's tooltip, the state said under it (#868)",
-                  said[0] == said[1] and said[0] and said[0].endswith(whole) and said[2] and whole.split()[0] in said[2].lower(), said)
+                  said[0] == said[1] and said[0] and said[0].endswith(whole) and said[2] and whole.strip("()").split()[0] in said[2].lower(), said)
             browser.execute_script("document.getElementById('model').scrollIntoView({block: 'center'})")
             # A short word in its tag stays on one line at 420 px (#1235): « intégré » broke as « intégr / é ».
             tags = browser.execute_script(
@@ -12233,9 +12233,9 @@ def dates_mentioned(now: dt.datetime) -> None:
             wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("items"), 5)
             got = browser.execute_script(panel)
             check(f"{language}: each date in full, the action's words, its passage; the month's end not offered; nothing ticked; "
-                  "the meeting's day shown, the 24th though it started at 23:30; no « échéance »",
-                  got["day"] == "2026-11-24" and got["items"] == [[thursday, "Envoyer le devis — Inès", "Inès, tu envoies le devis jeudi ?\nOui, jeudi.", False],
-                                                                  [december, "Rappeler Jiří — Marc", "Marc rappelle Jiří le 12 décembre.", False]]
+                  "the meeting's day shown, the 24th though it started at 23:30; no « échéance »; who in parentheses, no « — » (D124)",
+                  got["day"] == "2026-11-24" and got["items"] == [[thursday, "Envoyer le devis (Inès)", "Inès, tu envoies le devis jeudi ?\nOui, jeudi.", False],
+                                                                  [december, "Rappeler Jiří (Marc)", "Marc rappelle Jiří le 12 décembre.", False]]
                   and "échéance" not in got["text"].lower() and got["google"] == [False, True], got)
             browser.execute_script("const d = document.getElementById('dates-day'); d.value = '2026-11-27'; d.dispatchEvent(new Event('change'))")
             moved = wait_for(browser, lambda b: ((b.execute_script(panel) or {}).get("items") or [[None]])[0][0] == later, 5)
@@ -13083,8 +13083,8 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "minutes") and b.find_elements(By.ID, "reminder"), 10)
             # What « Tester » sends and to whom, this computer's Ollama saved: said so, never its address (#1080).
             sends = browser.execute_script("return document.getElementById('minutes-tested')?.textContent ?? null")
-            check("Tester, this computer's Ollama saved: « … à Ollama, sur cet ordinateur — rien de vos réunions. », no address (#1080)",
-                  sends == "Le test envoie une courte phrase à Ollama, sur cet ordinateur — rien de vos réunions.", sends)
+            check("Tester, this computer's Ollama saved: « … à Ollama, sur cet ordinateur, rien de vos réunions. », no address (#1080)",
+                  sends == "Le test envoie une courte phrase à Ollama, sur cet ordinateur, rien de vos réunions.", sends)
             Select(browser.find_element(By.ID, "minutes")).select_by_visible_text("Mistral 7b")
             unsaid = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-unsaved").is_displayed(), 3)
             # The list as it is, marked in the page: a reference the driver holds is refused once it is gone.
@@ -18289,7 +18289,7 @@ def main() -> int:
             browser.execute_script("window.scrollTo(0, 0)")
             checked = browser.execute_script("return document.querySelector('input[name=after]:checked').value")
             check("out of the box, the transcript follows", checked == "transcript", checked)
-            names = [o.text.split(" — ")[0] for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
+            names = [o.text.rsplit(" (", 1)[0] for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
             # The services are no longer in this list: « Un service », a step of its own (D95, BG).
             check("the models on this computer are offered, by the names people say", names == ["Whisper large v3 turbo", "Whisper small"], names)
             ready = browser.find_element(By.ID, "model-state").text
