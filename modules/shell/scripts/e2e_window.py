@@ -3077,9 +3077,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
-    def started(published: str) -> "Window":
-        # Ollama silent: its address a port nothing answers on.
-        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    def started(published: str, ollama: str = "http://127.0.0.1:9") -> "Window":
+        # Ollama silent by default: its address a port nothing answers on.
+        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=ollama)
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
         return window
 
@@ -3092,9 +3092,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine, not Ollama.
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
-        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size and host, not Ollama (D143)",
-              shown and button(browser, "llm-fetch").startswith("Télécharger le moteur de rédaction (") and "127.0.0.1" in button(browser, "llm-fetch")
-              and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(state)])
+        source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
+        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
+              shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
+              and browser.execute_script(source).startswith("Depuis 127.0.0.1") and browser.execute_script(source).endswith(", vérifié avant utilisation.")
+              and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         browser.execute_script("document.getElementById('llm-fetch').focus()")
@@ -3115,6 +3117,27 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
         check("Settings' list, Ollama absent: the engine offered in its place, never « Nécessite Ollama » (D143)",
               listed and "Ollama" not in browser.execute_script(item), browser.execute_script(item))
+
+    # Ollama answering with no model (#1461): the engine offered in its place, never Ollama's own model nor the page's list.
+    class Empty(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("content-length", "13")
+            self.end_headers()
+            self.wfile.write(b'{"models":[]}')
+
+        def log_message(self, *_):
+            pass
+
+    empty = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Empty)
+    threading.Thread(target=empty.serve_forever, daemon=True).start()
+    with started(f"{address} {len(body)} {sha}", f"http://127.0.0.1:{empty.server_address[1]}") as browser:
+        shown = offered(browser)
+        listed = browser.execute_script("const l = document.querySelector('#minutes-state')?.parentElement?.querySelector('.make-with'); return !l || l.hidden")
+        check("Ollama answering with no model, the engine offerable: the card offers it, not Ollama nor qwen3:8b, no model list (#1461)",
+              shown and "Ollama" not in browser.execute_script(state) and "qwen3" not in browser.execute_script(state)
+              and listed and not browser.find_elements(By.ID, "ollama-fetch"), [browser.execute_script(state), listed])
+    empty.shutdown()
 
     # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
     with started(f"{address} {len(body)} {sha}") as browser:
