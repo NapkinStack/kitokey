@@ -2961,8 +2961,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
     (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
-    # The engine stood in: it says its arguments and its pid, and answers /health as llama.cpp's server does.
-    engine, said, pid_file = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid"
+    # The engine stood in: it says its arguments, its pid and its port, and answers /health as llama.cpp's server does.
+    engine, said, pid_file, bound = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid", WORK / "llm-port"
     engine.write_text(
         "#!/usr/bin/env python3\n"
         "import http.server, os, sys\n"
@@ -2975,7 +2975,11 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         "        self.end_headers()\n"
         "    def log_message(self, *_):\n"
         "        pass\n"
-        "http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health).serve_forever()\n")
+        # Given port 0, it binds a free port itself and says which, as llama.cpp's server does (#1481).
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        f"open({str(bound)!r}, 'w').write(str(served.server_port))\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
     engine.chmod(0o755)
     writing = WORK / "summary-args"
     read = lambda path: path.read_text() if path.exists() else ""
@@ -2993,10 +2997,12 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
             written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file() and b.execute_script(idle), 20)
             args = read(said).split()
-            port = args[args.index("--port") + 1] if "--port" in args else None
+            port = read(bound).strip() or None
             check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
                   args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
                   args)
+            check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
+                  "--port" in args and args[args.index("--port") + 1] == "0", args)
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
@@ -3099,7 +3105,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         "        self.end_headers()\n"
         "    def log_message(self, *_):\n"
         "        pass\n"
-        "http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health).serve_forever()\n")
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
     engine.chmod(0o755)
     meetings = WORK / "kitokey-llm-fetched"
     meeting = meetings / "2026-10-21_10-00"

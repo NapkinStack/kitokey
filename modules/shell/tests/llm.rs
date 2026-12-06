@@ -1,7 +1,8 @@
 //! D143 (ADR-0020): `kitokey-llm`, llama.cpp's server built with the package, started by the shell on
 //! 127.0.0.1 when a summary needs it, checked ready, stopped when idle and when Kitokey ends — no
 //! process left. The engine is stood in by this very test program, run again with its test
-//! `stand_in` alone and the engine's arguments: it then answers `/health` as llama.cpp's server does.
+//! `stand_in` alone and the engine's arguments: it then says the port it listens on and answers
+//! `/health` as llama.cpp's server does.
 
 use std::{
     ffi::OsString,
@@ -35,6 +36,10 @@ fn stand_in() {
     let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
     let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
     let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    // Given port 0, it binds a free port itself and says which, in llama.cpp's server's own words
+    // (b12774, `server_on_listening`; read from the built `kitokey-llm` on 2026-12-06, #1481).
+    let bound = listener.local_addr().unwrap().port();
+    eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
         let mut line = String::new();
@@ -277,12 +282,13 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let folder = Folder::new("stale");
     // An engine left: its pid file written, the engine running, Kitokey gone without a word.
     let model = folder.0.join(llm::MODEL);
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let mut left = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
         .arg(&model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        // Port 0, its own: one picked here and released could be taken before it binds (#1481).
+        .args(["--host", "127.0.0.1", "--port", "0"])
         .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap();
     let exe = std::env::current_exe().unwrap();
