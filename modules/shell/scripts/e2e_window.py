@@ -8001,6 +8001,8 @@ def versions_kept(now: dt.datetime) -> None:
         if browser.find_elements(By.ID, "minutes-seen"):
             press(browser, "minutes-seen")
         unfolded = browser.execute_script(seen, "minutes")
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-version-seen-{theme}", theme)
         check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Rendre actuelle » its one button —, the page's summary still the current one",
               folded is not None and folded[:2] == ["false", False] and unfolded is not None and unfolded[:2] == ["true", True]
               and "version précédente" in (unfolded[2] or "").lower() and "lecture seule" in (unfolded[2] or "")
