@@ -928,13 +928,6 @@ pub struct Window {
     /// transcribed Kitokey's own sound. At most: no limit. Placeholders: none.
     pub service_tested: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
-    /// service is saved. At most: no limit. Placeholders: {} the host, or this computer said so
-    /// (#775).
-    pub service_saved: &'static str,
-    /// Shows: Settings, « Transcription », under the service's form, once saved. When: the address saved is
-    /// this computer's, where nothing leaves it (#775). At most: one line. Placeholders: none.
-    pub service_saved_here: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
     /// agreement is not ticked. At most: no limit. Placeholders: {} the host.
     pub service_agree_first: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, under « Enregistrer ». When: the
@@ -2433,8 +2426,6 @@ pub fn window(language: Language) -> Window {
             service_save: "Save",
             service_test: "Test",
             service_tested: "It works: a test clip was transcribed with timestamps.",
-            service_saved: "Saved. {} will transcribe your next meetings.",
-            service_saved_here: "Saved: this computer hears your next meetings.",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
             service_address_bad: "Not saved: the address must start with https:// or http://, for example https://api.groq.com/openai/v1.",
             service_model_named: "Not saved: enter the model name, for example whisper-large-v3.",
@@ -3062,8 +3053,6 @@ pub fn window(language: Language) -> Window {
             service_save: "Enregistrer",
             service_test: "Tester",
             service_tested: "Ça fonctionne\u{a0}: un extrait audio de test a été transcrit avec ses horodatages.",
-            service_saved: "Enregistré\u{a0}: {} transcrira vos prochaines réunions.",
-            service_saved_here: "Enregistré\u{a0}: cet ordinateur transcrira vos prochaines réunions.",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
             service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https:// ou http://, par exemple https://api.groq.com/openai/v1.",
             service_model_named: "Non enregistré\u{a0}: indiquez le nom du modèle, par exemple whisper-large-v3.",
