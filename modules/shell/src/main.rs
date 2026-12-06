@@ -411,6 +411,7 @@ fn main() {
             transcription_models,
             speech_installed,
             ollama_pull_offered,
+            llm_fetch,
             header,
             meeting_seen,
             makings,
@@ -5807,6 +5808,63 @@ fn pull(app: &AppHandle) {
         tell(&app, &words::pulled(&outcome, providers::RECOMMENDED, shell.language()));
         waiting(&app, true);
         // The confidential minutes that waited for a model of Ollama's: made now (D60).
+        if outcome.is_ok() {
+            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            for folder in waited {
+                write_minutes_from(&app, folder, None, None, true, Cancel::default());
+            }
+        }
+    });
+}
+
+/// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
+fn llm_published() -> Option<Published> {
+    if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
+        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
+        return Some(Published {
+            address: leaked(address),
+            host: leaked(registry::host(address)),
+            bytes: bytes.parse().ok()?,
+            sha256: leaked(sha256),
+        });
+    }
+    registry::engine(registry::SHIPPED).ok()
+}
+
+/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
+#[tauri::command]
+fn llm_fetch(app: AppHandle) {
+    let Some(wanted) = llm_published() else {
+        return tracing::error!("shell.llm_unlisted");
+    };
+    if llm_here() {
+        return;
+    }
+    let shell = app.state::<Shell>();
+    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
+        return;
+    }
+    *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
+            if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
+                *far = held;
+            }
+        });
+        let shell = app.state::<Shell>();
+        *shell.fetched.lock().unwrap() = None;
+        *shell.fetching.lock().unwrap() = false;
+        if let Err(why) = &outcome {
+            tracing::error!(detail = %why, "shell.llm_fetch_failed");
+        }
+        tell(&app, &words::llm_fetched(&outcome, shell.language()));
+        // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
             for folder in waited {
