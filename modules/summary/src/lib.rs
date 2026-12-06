@@ -360,6 +360,39 @@ pub fn speakers(folder: &Path) -> Names {
     }
 }
 
+/// The language a transcript's header names (#1473): a code of ISO 639-1, as the shell writes it (`session-audio`'s
+/// `language`), or none — detected by the engine (`null`), or anything else, never put in a request as it is.
+pub fn language_of(transcript: &str) -> Option<String> {
+    let header: serde_json::Value = serde_json::from_str(transcript.lines().next()?).ok()?;
+    let code = header["language"].as_str()?;
+    (code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase())).then(|| code.to_string())
+}
+
+/// The sentence of a request that leaves the meeting's language for the model to guess.
+const GUESSED: &str = "Write everything in the language the meeting is held in";
+
+/// `asked` with the meeting's language said by its name when the header names one (#1473): a small local model left
+/// to infer it followed the language of these instructions, English. None, `asked` as it is.
+pub fn in_language(asked: String, language: Option<&str>) -> String {
+    let Some(code) = language else { return asked };
+    let name = match code {
+        "fr" => "French",
+        "en" => "English",
+        "de" => "German",
+        "es" => "Spanish",
+        "it" => "Italian",
+        "pt" => "Portuguese",
+        "nl" => "Dutch",
+        _ => "",
+    };
+    let named = if name.is_empty() {
+        format!("Write everything in the language of ISO 639-1 code \"{code}\", the language the meeting is held in")
+    } else {
+        format!("Write everything in {name} ({code}), the language the meeting is held in")
+    };
+    asked.replacen(GUESSED, &named, 1)
+}
+
 /// What a provider is asked for `minutes/v4`: [`request_in`] without a structure.
 pub fn request(segments: &[Segment], context: Option<&str>) -> String {
     request_in(segments, context, None)
