@@ -9,6 +9,7 @@ service_named 18.2
 models_guided 8.6
 transcription_guided 5.3
 ollama_pulled 12.4
+kitokey_llm_fetched 15.2
 kitokey_llm_written 1.7
 first_run 37.5
 first_run_ready 35.5

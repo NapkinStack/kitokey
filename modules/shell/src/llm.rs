@@ -426,10 +426,11 @@ pub fn instead(writing: Writing, here: bool) -> Writing {
     }
 }
 
-/// A confidential meeting's writer (D60), Ollama silent: `kitokey-llm` instead when its model is `here`.
+/// A confidential meeting's writer (D60), Ollama silent or holding no model: `kitokey-llm` instead when
+/// its model is `here` (#1461). Ollama holding a model is taken as before.
 pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
     match chosen {
-        Err(Wait::Silent) if here => Ok((MARKER.into(), MODEL.into())),
+        Err(Wait::Silent | Wait::Empty) if here => Ok((MARKER.into(), MODEL.into())),
         chosen => chosen,
     }
 }

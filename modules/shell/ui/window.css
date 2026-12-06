@@ -486,6 +486,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .making-state .by { color: var(--soft); font-size: 14px; }
 .making-state.failed { background: transparent; border: 1px solid var(--edge); }
 .making-state .detail { flex-basis: 100%; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+/* Where the summary engine comes from, under its button, never in it (#1461). */
+.llm-from { color: var(--soft); font-size: var(--fs-small); }
+.making-state .llm-from { flex-basis: 100%; }
+#offered .llm-from { display: block; margin-top: var(--sp-1); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92: a meeting's making, one bar across both steps under its head: the step, what makes it, « Annuler »,
