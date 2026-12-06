@@ -55,27 +55,35 @@ fn a_language_named_is_said_by_its_name_and_none_leaves_the_request_byte_for_byt
         "{french}"
     );
     assert!(!french.contains(SAID_BEFORE), "{french}");
-    // Only that sentence changes.
-    assert_eq!(french.replace(" French (fr), the language", " the language"), before);
+    // That sentence, and one closing line after the transcript, in French itself: a small model follows the last
+    // words it reads and their language (#1473, repro at 882cfa6d: English 2 runs in 5 with the sentence alone).
+    assert!(french.ends_with("\nRéponds en français, titres compris.\n"), "{french}");
+    let without_closing = french.strip_suffix("\nRéponds en français, titres compris.\n").unwrap();
+    assert_eq!(without_closing.replace(" French (fr), the language", " the language"), before);
 
-    for (code, name) in [
-        ("en", "English"),
-        ("de", "German"),
-        ("es", "Spanish"),
-        ("it", "Italian"),
-        ("pt", "Portuguese"),
-        ("nl", "Dutch"),
+    for (code, name, closing) in [
+        ("en", "English", "Answer in English, the titles included."),
+        ("de", "German", "Antworte auf Deutsch, auch die Titel."),
+        ("es", "Spanish", "Responde en español, también los títulos."),
+        ("it", "Italian", "Rispondi in italiano, anche i titoli."),
+        ("pt", "Portuguese", "Responda em português, incluindo os títulos."),
+        ("nl", "Dutch", "Antwoord in het Nederlands, ook de titels."),
     ] {
         let asked = in_language(before.clone(), Some(code));
         assert!(
             asked.contains(&format!("Write everything in {name} ({code}), the language")),
             "{code}: {asked}"
         );
+        assert!(asked.ends_with(&format!("\n{closing}\n")), "{code}: {asked}");
     }
     // A code with no name here is said as the code it is.
     let asked = in_language(before.clone(), Some("sw"));
     assert!(
         asked.contains("Write everything in the language of ISO 639-1 code \"sw\", the language the meeting is held in"),
+        "{asked}"
+    );
+    assert!(
+        asked.ends_with("\nAnswer in the language of ISO 639-1 code \"sw\", the titles included.\n"),
         "{asked}"
     );
 }
@@ -109,6 +117,7 @@ fn the_program_asks_a_french_meeting_in_french_with_a_key_and_without_one() {
             french.contains("Write everything in French (fr), the language"),
             "{key:?}: {french}"
         );
+        assert!(french.ends_with("\nRéponds en français, titres compris.\n"), "{key:?}: {french}");
         let detected = asked("null", key);
         assert!(detected.contains(SAID_BEFORE), "{key:?}: {detected}");
     }
