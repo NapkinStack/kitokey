@@ -554,9 +554,6 @@ pub struct Window {
     /// Shows: the sidebar and the recording bar, as a button. When: record button label while the
     /// recording stops. At most: about 24 characters. Placeholders: none.
     pub record_stopping: &'static str,
-    /// Shows: Settings, beside a setting just saved. When: for a moment after it is. At most: one
-    /// line. Placeholders: none.
-    pub saved: &'static str,
     /// Shows: the recording bar, as a help line. When: the user wanted the meeting confidential
     /// from the bar, but it is not. At most: no limit. Placeholders: none.
     pub small_not_confidential: &'static str,
@@ -2285,7 +2282,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Couldn’t reload the context: {}",
             record_starting: "Starting…",
             record_stopping: "Stopping…",
-            saved: "Saved",
             small_not_confidential: "This meeting isn’t confidential. Open it to mark it as confidential.",
             trial_over: "Your trial has ended. Your meetings stay yours: you can still read, play and export them.",
             buy: "Buy Kitokey",
@@ -2904,7 +2900,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Impossible de relire le contexte\u{a0}: {}",
             record_starting: "Démarrage…",
             record_stopping: "Arrêt…",
-            saved: "Enregistré",
             small_not_confidential: "Cette réunion n’est pas confidentielle. Ouvrez-la pour la marquer comme telle.",
             trial_over: "Votre essai est terminé. Vos réunions restent à vous\u{a0}: vous pouvez toujours les lire, les écouter et les exporter.",
             buy: "Acheter Kitokey",
