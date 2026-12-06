@@ -1155,7 +1155,10 @@ function paintState(said, shown, of) {
     if (shown.llm) {
       // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
       const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
+      // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
+      const held = said.contains(document.activeElement);
       said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+      if (held) said.querySelector("button")?.focus();
     } else if (shown.silent) {
       const again = element("button", "open", of.try_again);
       again.type = "button";
@@ -1275,7 +1278,11 @@ function paintOffered(list = document.getElementById("offered")) {
     if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
-    else if (llm) state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+    else if (llm) {
+      const held = state.contains(document.activeElement);
+      state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+      if (held) state.querySelector("button")?.focus();
+    }
     else if (far !== null) state.replaceChildren(element("span", "says", fill(words.offered_far, far)));
     else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
     else {
