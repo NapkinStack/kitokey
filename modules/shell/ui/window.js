@@ -516,7 +516,7 @@ function showGallery(words) {
     section(chips, row(...galleryChips(words))),
     section(options, galleryOptions(words)),
     section(progresses, galleryProgress(words)),
-    section(toasts, row(...[["copied", words.minutes_copied], ["saved", words.saved]].map(([state, said]) => {
+    section(toasts, row(...[["copied", words.minutes_copied]].map(([state, said]) => {
       const made = element("div", "toast");
       made.setAttribute("role", "status");
       made.append(icon("check"), element("span", "", said));
@@ -1507,11 +1507,6 @@ function say(text, action = null) {
     toast.hidden = true;
     toast.replaceChildren();
   }, 5000);
-}
-
-// « Enregistré », once a setting is written (D68): the toast says it, the page neither grows nor moves (D101).
-function savedSaid(saved) {
-  if (saved) say(words.saved);
 }
 
 // Each reading of the makings numbered: an answer a later reading has overtaken is dropped — the
@@ -4607,7 +4602,6 @@ function minutesRow(minutes, words, locked) {
     if (failed === null && keyId) keyed.forget(keyId);
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // Chosen, not yet saved: who writes them meanwhile is said — going through a list, with the
   // keyboard's arrows too, never changes who does (D25).
@@ -4831,7 +4825,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     }
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // A card chosen (D122): « Auto » names nothing for its job; a Whisper model, SpeechAnalyzer or a service as their
   // own controls save them — a service with its key kept, a transcription's host only once agreed to (D43).
@@ -4855,7 +4848,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     }
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // A job's engine cards first, its setup as it was — the way, the models, the service, the downloads — folded under
   // « Avancé » (D122, D123: nothing technical at rest), a disclosure (ARIA APG) as « Général »'s. `kept` stays outside.
