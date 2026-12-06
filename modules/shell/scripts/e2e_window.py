@@ -6547,9 +6547,9 @@ def speakers_by_line(now: dt.datetime) -> None:
             return wait_for(browser, lambda b: not panel_open(b), 5)
 
         page()
-        tags = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.tagName)")
-        check("each line's speaker is a button, its side as the page says it",
-              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres", "Les autres"] and set(tags) == {"BUTTON"},
+        tags = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.tagName + (w.querySelector('svg.glyph') ? ' ⌄' : ''))")
+        check("each line's speaker is a button, its side as the page says it, its chevron drawn at rest (#1096: never text alone)",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres", "Les autres"] and set(tags) == {"BUTTON ⌄"},
               [browser.execute_script(whos), tags])
         if who(2) is not None:
             browser.execute_script("document.getElementById(arguments[0]).focus()", who(2))
