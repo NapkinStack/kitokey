@@ -830,6 +830,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .minutes .body .empty-section { color: var(--soft); }
 /* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
 .dialog.sheet > .says { margin-bottom: var(--sp-3); }
+/* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
+   leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
+#share-menu { left: 0; right: auto; }
+.menu-item > .menu-keys { margin-left: auto; padding-left: var(--sp-4); color: var(--color-text-soft); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
 
 /* D128a: the sheet of the window's shortcuts (« ? »), each row its keys then what they do. */
