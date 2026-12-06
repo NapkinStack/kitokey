@@ -758,6 +758,25 @@ pub struct Window {
     /// Shows: a meeting's page, as an error under the fields, what was typed kept. When: the names could not be
     /// kept in the meeting's folder. At most: one line. Placeholders: none.
     pub speakers_not_saved: &'static str,
+    /// Who spoke on one line, named by the user (D131): the speaker's button on each line, its name and tooltip.
+    /// Shows: a meeting's page, as a button's name. When: a complete transcript of a v3 meeting. At most: one line.
+    /// Placeholders: {} who speaks there now, {} the line's time.
+    pub who_change: &'static str,
+    /// Shows: a meeting's page, as a field's label. When: a line's speaker being named. At most: about 30
+    /// characters. Placeholders: none.
+    pub who_field: &'static str,
+    /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for that line alone.
+    /// At most: about 25 characters. Placeholders: none.
+    pub who_line_only: &'static str,
+    /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
+    /// voice. At most: about 35 characters. Placeholders: none.
+    pub who_everywhere: &'static str,
+    /// Shows: a meeting's page, as an error under the field, what was typed kept. When: a line's speaker named with
+    /// nothing but spaces. At most: one line. Placeholders: none.
+    pub who_empty: &'static str,
+    /// Shows: a meeting's page, as an error under the field, what was typed kept. When: the name could not be kept.
+    /// At most: one line. Placeholders: {} why, as the shell says it.
+    pub who_failed: &'static str,
     /// Who spoke over the meeting, for whoever does not see the drawing.
     /// Shows: a meeting's page, as a name for a screen reader. When: screen reader: the
     /// speaking-time drawing. At most: no limit. Placeholders: none.
@@ -2358,6 +2377,12 @@ pub fn window(language: Language) -> Window {
             speakers_cancel: "Cancel",
             speakers_hint: "Kept with this meeting. Leave a field empty to keep “You” or “Others”.",
             speakers_not_saved: "Kitokey could not save these names. Try again.",
+            who_change: "{}: change who speaks at {}",
+            who_field: "Who speaks on this line?",
+            who_line_only: "This line only",
+            who_everywhere: "Every line of this voice",
+            who_empty: "Type a name, or press Escape to cancel.",
+            who_failed: "Name not saved: {}",
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
@@ -2977,6 +3002,12 @@ pub fn window(language: Language) -> Window {
             speakers_cancel: "Annuler",
             speakers_hint: "Gardés avec cette réunion. Laissez un champ vide pour garder «\u{a0}Vous\u{a0}» ou «\u{a0}Les autres\u{a0}».",
             speakers_not_saved: "Kitokey n’a pas pu enregistrer ces noms. Réessayez.",
+            who_change: "{}\u{a0}: changer qui parle à {}",
+            who_field: "Qui parle sur cette ligne\u{202f}?",
+            who_line_only: "Cette ligne seulement",
+            who_everywhere: "Toutes les lignes de cette voix",
+            who_empty: "Saisissez un nom, ou appuyez sur Échap pour annuler.",
+            who_failed: "Nom non enregistré\u{a0}: {}",
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",

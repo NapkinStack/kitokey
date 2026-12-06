@@ -1,9 +1,10 @@
 //! The names a person gives a meeting's speakers (#1205): `speakers.json` of `contracts/session-audio/v3`, written by
 //! the shell on the user's word and read by it and by `summary`. Without a producer that tells voices apart, the shell
 //! names the two sides alone — `me`, the local track, where it says « Vous », and `others`, the remote one, where it
-//! says « Les autres » —; `voices` it never writes, and keeps as it found them.
+//! says « Les autres » —. `voices` it writes for a voice a person gave (D131, `voices.rs`), and keeps the others as it
+//! found them.
 
-use std::{fs, io, path::Path};
+use std::{collections::BTreeMap, fs, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -30,7 +31,7 @@ impl Speakers {
 }
 
 /// A name as the contract allows it: one line, 1 to 60 characters, not blank.
-fn allowed(name: &str) -> bool {
+pub fn allowed(name: &str) -> bool {
     !name.trim().is_empty() && name.chars().count() <= LONGEST && !name.contains(['\n', '\r'])
 }
 
@@ -95,11 +96,16 @@ pub fn write(folder: &Path, wanted: &Speakers) -> io::Result<Speakers> {
             None => object.remove(key),
         };
     }
+    save(folder, object).map(|()| kept)
+}
+
+/// The file written whole — beside, then renamed —; an empty object, no file.
+fn save(folder: &Path, object: Map<String, Value>) -> io::Result<()> {
     let target = folder.join(FILE);
     if object.is_empty() {
         return match fs::remove_file(&target) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(kept),
+            _ => Ok(()),
         };
     }
     let beside = folder.join(".speakers.json.part");
@@ -108,5 +114,32 @@ pub fn write(folder: &Path, wanted: &Speakers) -> io::Result<Speakers> {
     if written.is_err() {
         let _ = fs::remove_file(&beside);
     }
-    written.map(|()| kept)
+    written
+}
+
+/// The voices' names the meeting holds, keyed `<track>/<voice>`: each the contract allows, else absent.
+pub fn voices(folder: &Path) -> BTreeMap<String, String> {
+    let held = object_of(folder).and_then(|mut object| object.remove("voices"));
+    let Some(Value::Object(voices)) = held else {
+        return BTreeMap::new();
+    };
+    voices
+        .into_iter()
+        .filter_map(|(key, name)| match name {
+            Value::String(name) if allowed(&name) && key.contains('/') => Some((key, name)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A voice's name written, keyed `<track>/<voice>`, whatever else the file holds kept. The caller has trimmed it
+/// and checked the contract allows it.
+pub fn voice_written(folder: &Path, key: &str, name: &str) -> io::Result<()> {
+    let mut object = object_of(folder).unwrap_or_default();
+    let voices = object.entry("voices").or_insert_with(|| Value::Object(Map::new()));
+    if !voices.is_object() {
+        *voices = Value::Object(Map::new());
+    }
+    voices[key] = Value::String(name.to_string());
+    save(folder, object)
 }

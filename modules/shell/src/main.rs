@@ -50,7 +50,7 @@ use kitokey_shell::{
     spoken,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
-    trial,
+    trial, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
 };
 
@@ -449,6 +449,8 @@ fn main() {
             summary_sent,
             transcript_redo,
             transcript_corrected,
+            line_named,
+            voice_named,
             transcript_asked,
             example_tried,
             transcript_again,
@@ -1910,6 +1912,8 @@ struct Opened {
     /// The names the user gave its two sides (#1205); none where the meeting cannot hold them — before
     /// session-audio/v3 —: the page then offers no naming.
     speakers: Option<SpeakersShown>,
+    /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
+    voices: std::collections::BTreeMap<String, String>,
     /// The last transcript a redo replaced, the same way (D113).
     previous_transcript: Option<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -2045,6 +2049,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
             _ => None,
         },
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
+        voices: speakers::voices(&folder),
         previous_transcript: match meeting::previous(&folder) {
             Read::Present(kept) => Some(Previous {
                 made: kept.made,
@@ -2075,6 +2080,47 @@ fn speakers_named(shell: State<'_, Shell>, name: String, me: Option<String>, oth
     })?;
     tracing::info!(me = kept.me.is_some(), others = kept.others.is_some(), "shell.speakers_named");
     Ok(SpeakersShown::from(kept))
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
+/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
+fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    let folder = session_folder(shell, name)?;
+    let running = shell.transcription.lock().unwrap();
+    let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
+    let waits = shell.waiting.lock().unwrap().iter().any(|(queued, ..)| *queued == folder);
+    if (running.is_some() && hearing) || waits {
+        return Err(shell.told(Failure::Busy, format!("the transcript of {name} is being made")));
+    }
+    if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
+        return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
+    }
+    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let given = if everywhere {
+        voices::voice_named(&folder, track, start, who, &when)
+    } else {
+        voices::line_named(&folder, track, start, who, &when).map(|_| ())
+    };
+    given.map_err(|refused| match refused {
+        voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
+        voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
+        voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
+        voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    })?;
+    drop(running);
+    tracing::info!(track, everywhere, "shell.voice_given");
+    Ok(())
+}
+
+#[tauri::command]
+fn line_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, false)
+}
+
+#[tauri::command]
+fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, true)
 }
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
