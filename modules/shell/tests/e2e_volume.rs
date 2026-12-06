@@ -60,10 +60,17 @@ fn a_level_a_mute_or_a_balance_changed_is_not() {
     let muted = r#"{"volume":1.000000, "mute":true, "channelVolumes":[1.000000, 1.000000], "channelMap":["FL", "FR"]}"#;
     let left = r#"{"volume":1.000000, "mute":false, "channelVolumes":[0.500000, 1.000000], "channelMap":["FL", "FR"]}"#;
     let quieter_mono = r#"{"volume":1.000000, "mute":false, "channelMap":["MONO"], "channelVolumes":[0.500000]}"#;
-    let pairs: Vec<(String, String)> = [lower, muted, left, quieter_mono]
+    let mut pairs: Vec<(String, String)> = [lower, muted, left, quieter_mono]
         .iter()
         .map(|changed| (line(changed), line(STEREO)))
         .collect();
+    // The balance swapped, or one channel brought to another's level: the same levels, not on the
+    // same channels (marc's review of #1467).
+    let right = r#"{"volume":1.000000, "mute":false, "channelVolumes":[1.000000, 0.500000], "channelMap":["FL", "FR"]}"#;
+    let three = r#"{"volume":1.000000, "mute":false, "channelVolumes":[0.500000, 1.000000, 1.000000], "channelMap":["FL", "FR", "LFE"]}"#;
+    let lowered = r#"{"volume":1.000000, "mute":false, "channelVolumes":[0.500000, 0.500000, 1.000000], "channelMap":["FL", "FR", "LFE"]}"#;
+    pairs.push((line(right), line(left)));
+    pairs.push((line(lowered), line(three)));
     let Some(said) = compared(&pairs) else { return };
-    assert_eq!(said, [false, false, false, false], "a volume changed read as the same");
+    assert_eq!(said, [false; 6], "a volume changed read as the same");
 }
