@@ -895,23 +895,16 @@ def tray_entries() -> tuple[str, str, list[tuple[int, str]]]:
     ours = {str(pid) for pid in instances()}
     # The program's own buses: the watcher lists an item as `bus@path`, or since GNOME's
     # AppIndicator 66 as its path alone; the bus is the one of ours that answers for its menu.
-    # Oldest first, by the number the bus gave each connection — the toolkit's, opened at start, holds
-    # the menu —, never `busctl list`'s order: past :1.999 it sorts as text, and put first a later
-    # connection of Kitokey's that answers nothing, each ask then waiting out D-Bus's 25 s (#1411).
     names = subprocess.run(["busctl", "--user", "list", "--no-legend"], capture_output=True, text=True).stdout
-    buses = sorted((words[0] for words in (line.split() for line in names.splitlines())
-                    if len(words) > 1 and words[0].startswith(":") and words[1] in ours),
-                   key=lambda bus: [int(part) for part in bus[1:].split(".") if part.isdigit()])
+    buses = [words[0] for words in (line.split() for line in names.splitlines())
+             if len(words) > 1 and words[0].startswith(":") and words[1] in ours]
     for item in (word.strip('"') for word in listed.split() if "kitokey" in word):
-        bus_named, _, path = item.rpartition("@")
-        for bus in [bus_named] if bus_named else buses:
-            answered = subprocess.run(["busctl", "--user", "--json=short", "--timeout=5", "call", bus, f"{path}/Menu",
-                                       "com.canonical.dbusmenu", "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
+        path = item.split("@", 1)[-1]
+        for bus in buses:
+            answered = subprocess.run(["busctl", "--user", "--json=short", "call", bus, f"{path}/Menu", "com.canonical.dbusmenu",
+                                       "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
             if answered.returncode == 0:
                 break
-            # Asked and silent: said, the bus named, rather than a click late for no reason seen.
-            if "timed out" in answered.stderr:
-                print(f"  tray: {bus} of Kitokey's did not answer for {path}/Menu within 5 s", flush=True)
         else:
             continue
         layout = answered.stdout
