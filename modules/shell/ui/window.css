@@ -59,8 +59,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 /* D121: a deletion last in its menu, after a line, in the destructive role's colour (PDR-0008). */
 .menu-item.destructive { color: var(--color-destructive); }
 .menu-separator { height: 1px; margin: var(--sp-1) 0; background: var(--color-divider); }
-/* A meeting refused the trash (D100): said under its bar, nothing when nothing is said. */
-#trash-said:empty { display: none; }
 /* An export said in place (D121), nothing when nothing is said; a confidential meeting's line atop « Partager »'s menu. */
 #share-said:empty { display: none; }
 #share-said { flex: 1 1 100%; margin: 0; }
@@ -832,6 +830,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .minutes .body .empty-section { color: var(--soft); }
 /* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
 .dialog.sheet > .says { margin-bottom: var(--sp-3); }
+/* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
+   leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
+#share-menu { left: 0; right: auto; }
+.menu-item > .menu-keys { margin-left: auto; padding-left: var(--sp-4); color: var(--color-text-soft); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
 
 /* D128a: the sheet of the window's shortcuts (« ? »), each row its keys then what they do. */
