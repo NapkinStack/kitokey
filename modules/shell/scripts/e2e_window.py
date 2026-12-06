@@ -3043,6 +3043,172 @@ def kitokey_llm_written(now: dt.datetime) -> None:
               [failed, failed_said()[-300:], read(writing)])
 
 
+def kitokey_llm_fetched(now: dt.datetime) -> None:
+    """DR. D143: no Ollama, `kitokey-llm` shipped, its model absent — offered where Ollama was: a confidential
+    meeting's summary card and Settings' list, never Ollama's install. Fetched on a click: how far and how long said,
+    no room said before anything is fetched, a cut said and taken up where it stopped, a wrong sum said and nothing
+    kept; once it is here, the minutes that waited written by it. The published file and the engine stood in."""
+    print("DR. no Ollama, kitokey-llm's model offered and fetched: progress, no room, a cut, a wrong sum, then written (D143)")
+    body = bytes((n * 2654435761 >> 24) & 0xFF for n in range(3_000_000))
+    sha = hashlib.sha256(body).hexdigest()
+    asked: list[str] = []
+    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    cuts = [1_200_000]
+
+    class Published(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            ranged = self.headers.get("Range", "")
+            asked.append(ranged)
+            start = int(ranged.removeprefix("bytes=").rstrip("-")) if ranged else 0
+            rest = body[start:]
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(rest)))
+            self.end_headers()
+            cut = cuts.pop(0) if cuts else None
+            try:
+                if cut is None:
+                    self.wfile.write(rest)
+                    return
+                for at in range(0, cut, 30_000):
+                    self.wfile.write(rest[at:min(at + 30_000, cut)])
+                    self.wfile.flush()
+                    time.sleep(0.15)
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Published)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_address[1]}/Qwen3-8B-Q4_K_M.gguf"
+    # The engine stood in, as DQ's: it answers /health as llama.cpp's server does.
+    engine = WORK / "kitokey-llm-fetched-engine"
+    engine.write_text(
+        "#!/usr/bin/env python3\n"
+        "import http.server, sys\n"
+        "class Health(http.server.BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health' else 404)\n"
+        "        self.send_header('content-length', '0')\n"
+        "        self.end_headers()\n"
+        "    def log_message(self, *_):\n"
+        "        pass\n"
+        "http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health).serve_forever()\n")
+    engine.chmod(0o755)
+    meetings = WORK / "kitokey-llm-fetched"
+    meeting = meetings / "2026-10-21_10-00"
+    session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    (meeting / "confidential").touch()
+    data = WORK / "data-kitokey-llm-fetched"
+    models = data / "kitokey" / "models"
+    state = "return document.getElementById('minutes-state')?.innerText || ''"
+    focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
+    button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
+
+    def started(published: str, ollama: str = "http://127.0.0.1:9") -> "Window":
+        # Ollama silent by default: its address a port nothing answers on.
+        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=ollama)
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
+        return window
+
+    def offered(browser) -> bool:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+        press(browser, "make-minutes")
+        return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
+
+    # No room: said before anything is fetched, with what it needs; Settings' list offers the engine, not Ollama.
+    with started(f"{address} {10 ** 16} {sha}") as browser:
+        shown = offered(browser)
+        source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
+        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
+              shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
+              and browser.execute_script(source).startswith("Depuis 127.0.0.1") and browser.execute_script(source).endswith(", vérifié avant utilisation.")
+              and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+        found = axe_violations(browser)
+        check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
+        press(browser, "llm-fetch")
+        refused = wait_for(browser, lambda b: "Libérez de l’espace" in b.execute_script(state), 10)
+        check("no room: said in place before anything is fetched, how much it needs, Try again (D143)",
+              refused and "Il faut " in browser.execute_script(state) and button(browser, "llm-fetch") == "Réessayer"
+              and asked == [] and not (models.exists() and any(models.iterdir())),
+              [browser.execute_script(state), asked])
+        check("the engine's button pressed, then said refused: the focus not left to the page's start (WCAG 2.4.3, D101)",
+              browser.execute_script(focused) != "body", browser.execute_script(focused))
+        found = axe_violations(browser)
+        check("the card said refused, Réessayer: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        browser.find_element(By.ID, "settings-link").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
+        press(browser, "offered-toggle")
+        item = "return document.querySelector('#offered li[data-by]')?.innerText || ''"
+        listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
+        check("Settings' list, Ollama absent: the engine offered in its place, never « Nécessite Ollama » (D143)",
+              listed and "Ollama" not in browser.execute_script(item), browser.execute_script(item))
+
+    # Ollama answering with no model (#1461): the engine offered in its place, never Ollama's own model nor the page's list.
+    class Empty(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("content-length", "13")
+            self.end_headers()
+            self.wfile.write(b'{"models":[]}')
+
+        def log_message(self, *_):
+            pass
+
+    empty = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Empty)
+    threading.Thread(target=empty.serve_forever, daemon=True).start()
+    with started(f"{address} {len(body)} {sha}", f"http://127.0.0.1:{empty.server_address[1]}") as browser:
+        shown = offered(browser)
+        listed = browser.execute_script("const l = document.querySelector('#minutes-state')?.parentElement?.querySelector('.make-with'); return !l || l.hidden")
+        check("Ollama answering with no model, the engine offerable: the card offers it, not Ollama nor qwen3:8b, no model list (#1461)",
+              shown and "Ollama" not in browser.execute_script(state) and "qwen3" not in browser.execute_script(state)
+              and listed and not browser.find_elements(By.ID, "ollama-fetch"), [browser.execute_script(state), listed])
+    empty.shutdown()
+
+    # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
+    with started(f"{address} {len(body)} {sha}") as browser:
+        offered(browser)
+        press(browser, "llm-fetch")
+        far = re.compile(r"\d+\u202f% · environ \d+\u00a0min restantes")
+        timed = wait_for(browser, lambda b: far.search(b.execute_script(state)), 10)
+        check("while it comes: « n % · environ X min restantes », from its speed (D143)", timed, browser.execute_script(state))
+        cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
+        part = models / "Qwen3-8B-Q4_K_M.gguf.part"
+        check("cut: said in place, Try again, what came kept and never the model (D143)",
+              cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
+              and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
+        press(browser, "llm-fetch")
+        # Read once the button is gone — what says it coming, or the minutes written, in its place: until then it holds the focus.
+        gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
+        after_again = browser.execute_script(focused)
+        check("Réessayer pressed, what says it coming in its place: the focus not left to the page's start (WCAG 2.4.3, D101)",
+              gone and after_again != "body", [gone, after_again])
+        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
+        check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
+              written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,
+              [asked, written])
+    # A wrong sum: said, nothing of it kept.
+    (models / "Qwen3-8B-Q4_K_M.gguf").unlink()
+    (meeting / "minutes.md").unlink()
+    with started(f"{address} {len(body)} {'0' * 64}") as browser:
+        offered(browser)
+        press(browser, "llm-fetch")
+        wrong = wait_for(browser, lambda b: "n’était pas celui attendu" in b.execute_script(state), 20)
+        check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
+              wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
+              [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+    server.shutdown()
+
+
 def first_run(now: dt.datetime) -> None:
     """Y. « Refaire la configuration » (D58): one question, then the setting said plainly. The first start's own
     assistant until D126; the first run's own checks are scenario CV's since (their names kept)."""
@@ -19812,6 +19978,7 @@ def main() -> int:
     transcription_guided(now)
     ollama_pulled(now)
     kitokey_llm_written(now)
+    kitokey_llm_fetched(now)
     first_run(now)
     first_run_ready(now)
     first_run_screens(now)

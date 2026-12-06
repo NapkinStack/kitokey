@@ -1042,7 +1042,9 @@ function minutesState(name) {
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
   // Confidential, waiting for Ollama: silent, or holding no model (D60).
   if (makings.ollama_waiting[name] !== undefined) {
-    return { kind: "ollama", silent: makings.ollama_waiting[name] === "silent", busy: makings.model_fetching !== null };
+    const silent = makings.ollama_waiting[name] === "silent";
+    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
+    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1113,6 +1115,9 @@ function paintState(said, shown, of) {
   // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
   const offered = document.getElementById(of.offer);
   if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // The engine offered: no model to choose on the page until it is here (#1461).
+  const withLine = said.parentElement?.querySelector(".make-with");
+  if (withLine) withLine.hidden = !!shown?.llm;
   // Drawn again only when it says something else — a link or a button under the pointer or the
   // keyboard's focus stays the same one —; while it is made, only its time moves.
   const { seconds, ...same } = shown ?? {};
@@ -1147,7 +1152,11 @@ function paintState(said, shown, of) {
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
     // as Settings offer it — once it is there, the minutes are made.
-    if (shown.silent) {
+    if (shown.llm) {
+      // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
+      const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
+      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+    } else if (shown.silent) {
       const again = element("button", "open", of.try_again);
       again.type = "button";
       again.id = of.again;
@@ -1203,6 +1212,51 @@ function modelFetch(busy = false, said = words.model_offer) {
   return fetch_;
 }
 
+// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: how far and how long
+// while it comes — its speed measured from the first reading of this fetch —, or why it failed.
+let llmSpeed = null;
+function llmShown() {
+  const offer = makings?.llm_offer;
+  const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
+  if (!coming) llmSpeed = null;
+  if (!offer) return null;
+  if (coming) {
+    const far = Math.floor((100 * coming.held) / Math.max(coming.bytes, 1));
+    const now = Date.now();
+    if (llmSpeed === null || coming.held < llmSpeed.held) llmSpeed = { at: now, held: coming.held };
+    const seconds = (now - llmSpeed.at) / 1000;
+    const rate = seconds >= 2 ? (coming.held - llmSpeed.held) / seconds : 0;
+    const left = rate > 0 ? Math.max(1, Math.ceil((coming.bytes - coming.held) / rate / 60)) : null;
+    return { state: "far", said: left === null ? fill(words.offered_far, far) : fill(words.llm_far, far, left) };
+  }
+  const busy = makings.model_fetching !== null;
+  return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
+}
+
+// What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
+function llmDrawn(shown, id) {
+  if (shown.state === "far") return [element("span", "says", shown.said)];
+  const offer = makings.llm_offer;
+  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words));
+  const fetch_ = element("button", "open", label);
+  fetch_.type = "button";
+  fetch_.id = id;
+  fetch_.disabled = shown.busy;
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
+  // Its host under the button, never in it, as the welcome says it (D126, #1461).
+  const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
+  from.id = `${id}-from`;
+  return [fetch_, from];
+}
+
 // Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
 function paintOffered(list = document.getElementById("offered")) {
   if (!list || makings === null) return;
@@ -1210,11 +1264,17 @@ function paintOffered(list = document.getElementById("offered")) {
   for (const item of list.children) {
     const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
     const absent = item.dataset.by === "absent";
-    const kind = item.dataset.here === "true" ? "here" : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
+    // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
+    const llm = absent ? llmShown() : null;
+    const here = item.dataset.here === "true" || (absent && makings.llm_here);
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) continue;
     item.dataset.kind = kind;
+    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
+    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+    else if (llm) state.replaceChildren(...llmDrawn(llm, "offered-llm"));
     else if (far !== null) state.replaceChildren(element("span", "says", fill(words.offered_far, far)));
     else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
     else {
