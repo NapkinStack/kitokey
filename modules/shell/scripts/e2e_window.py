@@ -886,6 +886,21 @@ def single_instance_held() -> bool:
     return any(line.split()[0].startswith("com.napkinstack.Kitokey.SingleInstance") for line in listed.splitlines() if line.strip())
 
 
+def bus_order(buses: list[str]) -> list[str]:
+    """Connections oldest first, by the number the bus gave each — the toolkit's, opened at start, holds
+    the menu —, never `busctl list`'s order: past :1.999 it sorts as text, and put first a later
+    connection of Kitokey's that answers nothing, each ask then waiting out D-Bus's 25 s (#1411)."""
+    return sorted(buses, key=lambda bus: [int(part) for part in bus[1:].split(".") if part.isdigit()])
+
+
+def tray_asks(item: str, buses: list[str]) -> tuple[list[str], str]:
+    """The buses to ask for a tray item's menu, and its path: the watcher lists an item as `bus@path`,
+    that bus alone, or since GNOME's AppIndicator 66 as its path alone, then each of Kitokey's buses,
+    oldest first (tests/e2e_tray.rs)."""
+    named, _, path = item.rpartition("@")
+    return ([named] if named else bus_order(buses)), path
+
+
 def tray_entries() -> tuple[str, str, list[tuple[int, str]]]:
     """The tray's menu of the Kitokey under test, as the desktop reads it: its bus, its path, and
     each entry's number and words (D64)."""
@@ -893,18 +908,20 @@ def tray_entries() -> tuple[str, str, list[tuple[int, str]]]:
     listed = subprocess.run(["busctl", "--user", "get-property", *watcher, "RegisteredStatusNotifierItems"],
                             capture_output=True, text=True).stdout
     ours = {str(pid) for pid in instances()}
-    # The program's own buses: the watcher lists an item as `bus@path`, or since GNOME's
-    # AppIndicator 66 as its path alone; the bus is the one of ours that answers for its menu.
+    # The program's own buses; the bus is the one of ours that answers for its menu (tray_asks).
     names = subprocess.run(["busctl", "--user", "list", "--no-legend"], capture_output=True, text=True).stdout
     buses = [words[0] for words in (line.split() for line in names.splitlines())
              if len(words) > 1 and words[0].startswith(":") and words[1] in ours]
     for item in (word.strip('"') for word in listed.split() if "kitokey" in word):
-        path = item.split("@", 1)[-1]
-        for bus in buses:
-            answered = subprocess.run(["busctl", "--user", "--json=short", "call", bus, f"{path}/Menu", "com.canonical.dbusmenu",
-                                       "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
+        asked, path = tray_asks(item, buses)
+        for bus in asked:
+            answered = subprocess.run(["busctl", "--user", "--json=short", "--timeout=5", "call", bus, f"{path}/Menu",
+                                       "com.canonical.dbusmenu", "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
             if answered.returncode == 0:
                 break
+            # Asked and silent: said, the bus named, rather than a click late for no reason seen.
+            if "timed out" in answered.stderr:
+                print(f"  tray: {bus} of Kitokey's did not answer for {path}/Menu within 5 s", flush=True)
         else:
             continue
         layout = answered.stdout
