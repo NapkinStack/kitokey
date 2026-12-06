@@ -1801,10 +1801,16 @@ def service_named(now: dt.datetime) -> None:
               refused and "hears.example" in agreement and "transcription_provider" not in window.file.read_text(), (agreement, browser.execute_script(said)))
         # Agreed: saved, and who hears is that service.
         browser.find_element(By.ID, "transcription-own-agreed").click()
+        browser.execute_script(TOAST_WATCH)
         browser.find_element(By.ID, "transcription-own-save").click()
         saved = wait_for(browser, lambda b: 'engine = "service"' in window.file.read_text(), 5)
         check("agreed, the service is saved as who hears, its host kept as agreed",
               saved and 'transcription_agreed = "hears.example"' in window.file.read_text() and "whisper-1" in window.file.read_text(), window.file.read_text())
+        # A setting: it applies at once and says nothing — neither beside its « Enregistrer », where the refusal before
+        # it is gone, nor by the toast (#1487, #1472's rule).
+        time.sleep(1)
+        check("the service saved: nothing said in place, the refusal before it gone, nothing said by the toast (#1487)",
+              saved and browser.execute_script(said) == "" and toast_said(browser) == [], [browser.execute_script(said), toast_said(browser)])
         # Saved, the model no longer needed: Settings are drawn anew at the next reading of the makings,
         # perhaps between finding the button and clicking it. Clicked in the page, as it is now.
         browser.execute_script("document.getElementById('transcription-test').click()")
@@ -2313,6 +2319,7 @@ def transcription_guided(now: dt.datetime) -> None:
             # No agreement asked where none is owed: the address is this computer's (#859).
             agreement_shown = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
             check("the service on this computer: no agreement to send the sound asked (#859)", not agreement_shown, agreement_shown)
+            browser.execute_script(TOAST_WATCH)
             press(browser, "transcription-save")
             saved = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             text = window.file.read_text()
@@ -2320,8 +2327,10 @@ def transcription_guided(now: dt.datetime) -> None:
                   saved and 'engine = "service"' in text and f'transcription_provider = "{stand}"' in text and "transcription_agreed" not in text
                   and "sk-stand-in" not in text, text)
             host = stand.split("/")[2]
+            time.sleep(1)
             told = browser.execute_script("return document.getElementById('transcription-said')?.textContent || ''")
-            check("saved on this computer: said so, not as an address and a port (#775)", "cet ordinateur" in told and host not in told, told)
+            check("saved on this computer: nothing said in place nor by the toast, never an address and a port (#1487, #775)",
+                  told == "" and toast_said(browser) == [] and host not in told, [told, toast_said(browser)])
             logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
             check("the key never logged", logged == [], logged)
             # Drawn again: the service and its model said as chosen, no address shown.
@@ -12570,16 +12579,22 @@ def dates_mentioned(now: dt.datetime) -> None:
             browser.execute_script(
                 "const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
                 " asked === 'dates_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)}", str(ics))
+            browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
-            written = wait_for(browser, lambda b: ics.is_file() and b.execute_script("return document.getElementById('dates-saved').textContent") != "", 10)
+            done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]
+            written = wait_for(browser, lambda b: ics.is_file() and toast_said(b)[:1] == [[done, None]], 10)
+            # Seen, not only shown: the toast on top at its own centre — never under a modal dialog's backdrop, inert.
+            seen = browser.execute_script("const t = document.getElementById('toast'); const r = t.getBoundingClientRect();"
+                                          " return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('#toast') && !t.closest('[inert]') && !document.querySelector('dialog[open]:modal')")
+            in_place = browser.execute_script("const e = document.getElementById('dates-saved'); return e ? e.textContent : ''")
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
-            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row, said done",
+            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; « {done} » said by the toast, nothing in place (#1487)",
                   written and args[1:5] == ["--format", "ics", "--lang", language[:2]]
                   and given.get("dates") == [{"id": "a1", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
                                               "passage": "Inès, tu envoies le devis jeudi ?\nOui, jeudi."}]
-                  and ics.name in browser.execute_script("return document.getElementById('dates-saved').textContent"),
-                  [written, args, given.get("dates"), browser.execute_script("return document.getElementById('dates-saved').textContent")])
+                  and in_place == "" and seen,
+                  [written, seen, args, given.get("dates"), toast_said(browser), in_place])
             press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
             # A meeting whose actions name no date: nothing offered.
