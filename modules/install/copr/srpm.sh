@@ -2,7 +2,8 @@
 # The source package Copr builds Kitokey from (D78), at a git ref: the sources of the modules this
 # one assembles (MANIFEST.yaml's `assembles`), every crate their lock files name vendored beside
 # them — Copr builds without the network —, assemble.sh, which runs each module's own `release`
-# command as `nstack release` does, and kitokey.spec, its version written in. Made in a Fedora
+# command as `nstack release` does, llama.cpp's source for kitokey-llm (llm/PIN), and kitokey.spec, its
+# version written in. Made in a Fedora
 # container, so that nothing is installed here. Usage: copr/srpm.sh <ref> <version> <out-folder>.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,7 +20,7 @@ work=$(mktemp -d)
 trap 'podman unshare rm -rf "$work"' EXIT
 top=$work/kitokey-$version
 mkdir -p "$top"
-git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
+git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modules/install/llm $(printf 'modules/%s ' $assembled) | tar -x -C "$top"
 # Each module's release, as its manifest declares it, run from its folder into dist/<module>.
 {
   echo '# Each module this package assembles, released as its manifest says (copr/srpm.sh).'
@@ -31,8 +32,11 @@ git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices $(pri
     echo "mkdir -p dist/$module && (cd modules/$module && NSTACK_DIST=\"\$top/dist/$module\" $command)"
   done
 } > "$top/assemble.sh"
-# The spec of that ref, its version written in: Copr reads it again from the source package alone.
-{ echo "%global kitokey_version $version"; at modules/install/kitokey.spec; } > "$work/kitokey.spec"
+# llama.cpp's source at that ref's llm/PIN, its sum checked: the spec's Source1 (ADR-0020).
+bash "$top/modules/install/llm/fetch.sh" "$work" >/dev/null
+llm_tag=$(sed -n 's/^tag=//p' "$top/modules/install/llm/PIN")
+# The spec of that ref, its version and llama.cpp's tag written in: Copr reads it again from the source package alone.
+{ echo "%global kitokey_version $version"; echo "%global llm_tag $llm_tag"; at modules/install/kitokey.spec; } > "$work/kitokey.spec"
 # No relabelling of what is mounted: labels left alone.
 podman run --rm --security-opt label=disable -v "$work:/work" -v "$out:/out" -w /work \
   registry.fedoraproject.org/fedora:44 bash -euo pipefail -c "

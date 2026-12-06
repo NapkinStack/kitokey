@@ -1831,7 +1831,17 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 28] = [
+const KEPT: [(&str, &str, &str); 30] = [
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Searching…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Recherche…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
     (
         "ellipsis",
         r#"window.version_forget[0] "Delete…""#,
@@ -2723,7 +2733,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 18] = [
+const NOTIFYING: [&str; 19] = [
     "for_meeting",
     "of",
     "notice",
@@ -2741,6 +2751,7 @@ const NOTIFYING: [&str; 18] = [
     "carry_failed",
     "model_needed",
     "pulled",
+    "llm_fetched",
     "fetched",
 ];
 
@@ -2917,6 +2928,17 @@ fn every_notice(language: Language) -> Vec<Notice> {
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }
+    }
+    for outcome in [
+        Ok(()),
+        Err(kitokey_shell::model::Failed::NoRoom {
+            needed: 5_000_000_000,
+            free: 1_000_000_000,
+        }),
+        Err(kitokey_shell::model::Failed::Cut("x".into())),
+        Err(kitokey_shell::model::Failed::NotPublished("x".into())),
+    ] {
+        notices.push(words::llm_fetched(&outcome, language));
     }
     // Each one sent again with its meeting named first (D92): its title kept.
     let named: Vec<_> = notices
