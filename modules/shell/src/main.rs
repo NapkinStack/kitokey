@@ -1985,6 +1985,10 @@ struct Previous {
     made_in: Option<f64>,
     cost: Option<f64>,
     currency: Option<String>,
+    // What « Versions › Voir » unfolds, read-only (D121 4b-2c): a summary's body as its card draws it, a
+    // transcript's lines; the other none.
+    body: Option<String>,
+    segments: Option<Vec<meeting::Segment>>,
 }
 
 /// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
@@ -2041,6 +2045,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: Some(kept.body),
+                segments: None,
             }),
             _ => None,
         },
@@ -2053,6 +2059,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: None,
+                segments: Some(kept.segments),
             }),
             _ => None,
         },
