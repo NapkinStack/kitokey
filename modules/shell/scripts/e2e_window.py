@@ -3148,6 +3148,12 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               browser.execute_script(focused) != "body", browser.execute_script(focused))
         found = axe_violations(browser)
         check("the card said refused, Réessayer: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        # Its button drawn anew by a later reading — the page's own, its last drawing forgotten —: the focus kept on it (#1461).
+        browser.execute_script("const b = document.getElementById('llm-fetch'); b.focus(); b.dataset.old = '1';"
+                               "document.getElementById('minutes-state').dataset.key = ''")
+        anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('llm-fetch')?.dataset.old === undefined"), 5)
+        check("the card's engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
+              anew and browser.execute_script(focused) == "llm-fetch", [anew, browser.execute_script(focused)])
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
         press(browser, "offered-toggle")
@@ -3155,6 +3161,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
         check("Settings' list, Ollama absent: the engine offered in its place, never « Nécessite Ollama » (D143)",
               listed and "Ollama" not in browser.execute_script(item), browser.execute_script(item))
+        browser.execute_script("const b = document.getElementById('offered-llm'); b.focus(); b.dataset.old = '1';"
+                               "document.querySelector('#offered li[data-by]').dataset.kind = ''")
+        anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('offered-llm')?.dataset.old === undefined"), 5)
+        check("Settings' engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
+              anew and browser.execute_script(focused) == "offered-llm", [anew, browser.execute_script(focused)])
 
     # Ollama answering with no model (#1461): the engine offered in its place, never Ollama's own model nor the page's list.
     class Empty(http.server.BaseHTTPRequestHandler):
