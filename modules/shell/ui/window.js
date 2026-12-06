@@ -1254,6 +1254,7 @@ function llmDrawn(shown, id) {
   // Its host under the button, never in it, as the welcome says it (D126, #1461).
   const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
   from.id = `${id}-from`;
+  fetch_.setAttribute("aria-describedby", from.id);
   return [fetch_, from];
 }
 

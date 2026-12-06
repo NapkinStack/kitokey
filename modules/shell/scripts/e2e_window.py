@@ -3132,7 +3132,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
         check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
               shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
-              and browser.execute_script(source).startswith("Depuis 127.0.0.1") and browser.execute_script(source).endswith(", vérifié avant utilisation.")
+              and browser.execute_script(source).startswith("Depuis 127.0.0.1")
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
               and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
