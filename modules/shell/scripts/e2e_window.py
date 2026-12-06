@@ -17976,11 +17976,16 @@ def settings_engine_cards(now: dt.datetime) -> None:
         back = drawn_with(browser, "transcribe", "")
         check("« Auto » chosen back to transcribe: no `model`, no `engine` in settings.toml, « Auto » chosen", chose and auto and back, [keys_of(), written()])
         browser.execute_script(marked, "write")
+        browser.execute_script(TOAST_WATCH)
         chose = pick(browser, "write", "mistral:7b")
         saved = wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in written() and f'minutes_provider = "{base}' in written(), 5)
         again = drawn_with(browser, "write", "mistral:7b")
         check("an Ollama model's card chosen to write: saved as Settings' writer, by Ollama's address, its card chosen once drawn again",
               chose and saved and again, [written(), browser.execute_script(read, "write")])
+        # The writer's card saved as a service's is (`minutes_saved`, engineChosen's own branch): it applies at once
+        # and says nothing by the toast (#1472, nora's m3 on #1474).
+        time.sleep(1)
+        check("a writer's card chosen: written, nothing said by the toast (#1472)", saved and toast_said(browser) == [], [written(), toast_said(browser)])
         # Two cards chosen in a row, a drawing begun between: Settings read before the second save never drawn after it,
         # the page showing the first card while settings.toml names the second (09 on the EC flake).
         browser.execute_script(marked, "write")
