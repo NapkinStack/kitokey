@@ -984,6 +984,18 @@ pub struct Window {
     /// typed were found — the meetings' titles, their summaries, their transcripts. Shows: the sidebar, while a word
     /// is typed in its search. When: asked. At most: about 20 characters each. Placeholders: none.
     pub found: [&'static str; 3],
+    /// The search still reading (D127 c2): said while what it found so far shows, until every meeting is read.
+    /// Shows: the sidebar, under the search's results. When: a search not yet complete. At most: about 20 characters.
+    /// Placeholders: none.
+    pub seeking: &'static str,
+    /// A group of the search's results past its first 50 (D127 c2): the button that shows the others.
+    /// Shows: the sidebar, at a group's end. When: a group has more than 50 results. At most: about 24 characters.
+    /// Placeholders: {} how many more.
+    pub found_more: &'static str,
+    /// Said of a meeting's title Kitokey took from its summary, never the user's (D127): beside its date, on its page in
+    /// words and in its row as the sparkles' name and tooltip. Shows: the sidebar's rows, a meeting's header. When: its
+    /// title is the summary's. At most: about 30 characters. Placeholders: none.
+    pub title_guessed: &'static str,
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -2432,6 +2444,9 @@ pub fn window(language: Language) -> Window {
             keys_heads: ["Key", "Action"],
             palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
             found: ["Titles", "Summaries", "Transcripts"],
+            seeking: "Searching…",
+            found_more: "Show {} more",
+            title_guessed: "Title suggested by Kitokey",
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -3056,6 +3071,9 @@ pub fn window(language: Language) -> Window {
                 "Rien ne correspond à «\u{a0}{}\u{a0}»",
             ],
             found: ["Titres", "Comptes rendus", "Transcriptions"],
+            seeking: "Recherche…",
+            found_more: "Afficher {} de plus",
+            title_guessed: "Titre proposé par Kitokey",
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",

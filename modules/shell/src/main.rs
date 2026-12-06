@@ -32,7 +32,7 @@ use kitokey_shell::{
     confidential::{self, Left, Wait, What},
     context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
-    log,
+    llm, log,
     meeting::{self, Read, Transcript},
     meeting_models, migrate,
     minutes::{self, Minutes},
@@ -72,6 +72,8 @@ struct Shell {
     keyring: Mutex<Option<String>>,
     /// The search asked last (D127): a search sees it moved, and stops, once a newer one is asked.
     searches: search::Searches,
+    /// What the searches read, kept folded between them, each file read again once it changed (D127 b).
+    corpus: search::Corpus,
     /// The system's language, read at start: the interface's unless the user chose one (D64), and
     /// the one SpeechAnalyzer hears in when a meeting names none — never the interface's.
     system: Language,
@@ -220,6 +222,8 @@ struct Shell {
     sound_check: Mutex<sound_check::Slot>,
     /// The applications that hold a microphone now, as the graph says (D30): a call — no test sound then.
     holders: Mutex<std::collections::BTreeSet<u64>>,
+    /// `kitokey-llm`, started when a summary needs it, stopped once idle and when Kitokey ends (D143).
+    llm: llm::Engine,
 }
 
 impl Shell {
@@ -389,6 +393,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             listed,
             searched,
+            search_warmed,
             destination_added,
             destination_forgotten,
             microphones_listed,
@@ -565,8 +570,10 @@ fn main() {
                 settings: Mutex::new(read.clone().unwrap_or_default()),
                 settings_read: Mutex::new(read.is_ok()),
                 saving: Mutex::new(()),
+                llm: llm::Engine::new(llm_launch()),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
+                corpus: search::Corpus::default(),
                 system,
                 recording: Mutex::new(None),
                 recorded: Mutex::new(None),
@@ -683,9 +690,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Kitokey could not start");
     // No window is no reason to leave: Kitokey lives in the tray until the user quits it.
-    app.run(|_, event| {
-        if let RunEvent::ExitRequested { api, code: None, .. } = event {
-            api.prevent_exit();
+    app.run(|app, event| {
+        match event {
+            RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // No engine left behind (D143).
+            RunEvent::Exit => app.state::<Shell>().llm.stop(),
+            _ => {}
         }
     });
 }
@@ -1069,13 +1079,21 @@ type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<
 /// What the search found (D127): where the words typed are, by group — each hit a meeting's own words, never the shell's.
 #[derive(serde::Serialize)]
 struct Searched {
+    /// The words this answer is for: the window ignores an answer for words replaced since (D127 c2).
+    typed: String,
     titles: Vec<search::Hit>,
     minutes: Vec<search::Hit>,
     transcripts: Vec<search::Hit>,
+    /// Every meeting read: until then the window shows what came and asks again.
+    complete: bool,
 }
 
-/// The meetings that hold the words typed (D127), read off the window's thread; `None` when a newer search replaced
-/// this one before it ended: the last words typed win.
+/// How long a search reads before it answers with what it found (D127 c2): the first results drawn within D105's
+/// 100 ms, the window asking again for the rest.
+const SEARCH_ANSWERS_WITHIN: Duration = Duration::from_millis(50);
+
+/// The meetings that hold the words typed (D127), read off the window's thread for `SEARCH_ANSWERS_WITHIN` at most,
+/// newest first; `None` when a newer search replaced this one before it ended: the last words typed win.
 #[tauri::command]
 async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
     let asked = app.state::<Shell>().searches.begin();
@@ -1084,15 +1102,31 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
         let current = || shell.searches.current(asked);
         let recorded = shell.recorded.lock().unwrap().clone();
         let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
-        search::found(&listed, &typed, &current).map(|found| Searched {
+        let until = Instant::now() + SEARCH_ANSWERS_WITHIN;
+        shell.corpus.found_until(&listed, &typed, &current, until).map(|found| Searched {
+            typed,
             titles: found.titles,
             minutes: found.minutes,
             transcripts: found.transcripts,
+            complete: found.complete,
         })
     })
     .await
     .ok()
     .flatten()
+}
+
+/// Every meeting's summary and transcript read and kept for the search, off the window's thread, before a word is
+/// typed (D127 b): asked once the window's list is drawn, and when the search's field takes the focus or the palette
+/// opens; kept files only looked at.
+#[tauri::command]
+async fn search_warmed(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let recorded = shell.recorded.lock().unwrap().clone();
+        shell.corpus.warm(&sessions::list(&shell.settings().sessions, recorded.as_deref()));
+    })
+    .await;
 }
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it
@@ -2146,7 +2180,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
     let base = ollama();
     let ollama_listed = providers::ollama_listed(&base);
     let ollama_models = ollama_listed.clone().unwrap_or_default();
-    let auto_writing = engines::writing(&base, || ollama_listed);
+    let auto_writing = llm::instead(engines::writing(&base, || ollama_listed), llm_here());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -2989,6 +3023,25 @@ struct SettingsShown {
 /// The folder Kitokey keeps its models in: the default model's.
 fn models_folder() -> PathBuf {
     Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
+fn llm_here() -> bool {
+    models_folder().join(llm::MODEL).is_file()
+}
+
+/// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
+/// file in Kitokey's own folder (D143).
+fn llm_launch() -> llm::Launch {
+    let models = models_folder();
+    llm::Launch {
+        program: program("kitokey-llm", "KITOKEY_LLM"),
+        before: Vec::new(),
+        model: models.join(llm::MODEL),
+        pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
+        ready_within: llm::READY_WITHIN,
+        idle_after: llm::IDLE_AFTER,
+    }
 }
 
 /// Settings' start-with-the-session switch: on or off, whether it is offered, and who holds it.
@@ -4499,7 +4552,7 @@ fn write_minutes_from(
     // model, they wait, said, and nothing is asked nor sent (D60).
     let wanted = if confidential::marked(&folder) {
         let base = ollama();
-        match confidential::writer(wanted, &base, || providers::ollama_listed(&base)) {
+        match llm::instead_of_silent(confidential::writer(wanted, &base, || providers::ollama_listed(&base)), llm_here()) {
             Ok(choice) => {
                 shell.ollama_waiting.lock().unwrap().remove(&folder);
                 tracing::info!(model = %choice.1, "shell.confidential_written");
@@ -4523,7 +4576,10 @@ fn write_minutes_from(
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
         let base = ollama();
-        engines::writer(None, &engines::writing(&base, || providers::ollama_listed(&base)))
+        engines::writer(
+            None,
+            &llm::instead(engines::writing(&base, || providers::ollama_listed(&base)), llm_here()),
+        )
     } else {
         wanted
     };
@@ -4622,11 +4678,19 @@ fn write_minutes_from(
         // Said confidential since it was asked: nothing is sent — ended here, made again here (D60).
         let here =
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
+        // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
+        let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address());
+        let address = match &engine {
+            Some(Ok((address, _held))) => address.clone(),
+            _ => provider.clone(),
+        };
         let started = if here() {
             Err(std::io::Error::other("the meeting was said confidential"))
         } else if cancel.cancelled() {
             // Cancelled while the keyring was asked: never started (D92).
             Err(std::io::Error::other("cancelled"))
+        } else if let Some(Err(why)) = &engine {
+            Err(std::io::Error::other(why.clone()))
         } else {
             // In the format chosen for it, else Settings' default (D130): its file, when it is a
             // person's own, written beside the settings.
@@ -4639,7 +4703,7 @@ fn write_minutes_from(
                     Summarising::start_as(
                         &program("kitokey-summary", "KITOKEY_SUMMARY"),
                         &folder,
-                        &provider,
+                        &address,
                         &model,
                         key.as_deref(),
                         &shape,
@@ -5956,7 +6020,7 @@ fn of_meeting(app: &AppHandle, notice: &Notice, folder: &Path) -> Notice {
 /// A meeting as a sentence names it: its title, else when it was recorded (D92).
 fn meeting_said(folder: &Path, language: Language) -> String {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let title = named::read(folder).or_else(|| minutes::title(folder));
+    let (title, _) = sessions::title_of(folder);
     let started = chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d_%H-%M").ok();
     words::meeting(title.as_deref(), started, chrono::Local::now().date_naive(), language)
 }
