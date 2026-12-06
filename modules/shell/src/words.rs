@@ -652,6 +652,10 @@ pub struct Window {
     /// and its files. Shows: a meeting's page, the bar of actions, a button. When: always. At most: about 12
     /// characters. Placeholders: none.
     pub meeting_share: &'static str,
+    /// D121, criterion 2: « Partager » with no channel set up, and the title of the sheet that adds one, Settings' form
+    /// in it. Shows: a meeting's page, « Partager »'s menu, an item; the sheet's title. When: no channel is set up.
+    /// At most: about 24 characters. Placeholders: none.
+    pub channel_add: &'static str,
     /// D121, « Partager »'s export of the summary alone as a PDF, written where the user chooses in the system's
     /// dialog. Shows: a meeting's page, « Partager »'s menu, an item. When: always. At most: about 24 characters.
     /// Placeholders: none.
@@ -980,6 +984,18 @@ pub struct Window {
     /// typed were found — the meetings' titles, their summaries, their transcripts. Shows: the sidebar, while a word
     /// is typed in its search. When: asked. At most: about 20 characters each. Placeholders: none.
     pub found: [&'static str; 3],
+    /// The search still reading (D127 c2): said while what it found so far shows, until every meeting is read.
+    /// Shows: the sidebar, under the search's results. When: a search not yet complete. At most: about 20 characters.
+    /// Placeholders: none.
+    pub seeking: &'static str,
+    /// A group of the search's results past its first 50 (D127 c2): the button that shows the others.
+    /// Shows: the sidebar, at a group's end. When: a group has more than 50 results. At most: about 24 characters.
+    /// Placeholders: {} how many more.
+    pub found_more: &'static str,
+    /// Said of a meeting's title Kitokey took from its summary, never the user's (D127): beside its date, on its page in
+    /// words and in its row as the sparkles' name and tooltip. Shows: the sidebar's rows, a meeting's header. When: its
+    /// title is the summary's. At most: about 30 characters. Placeholders: none.
+    pub title_guessed: &'static str,
     /// When an application takes the microphone (D30): its name and line, as board 4 has them.
     /// Shows: Settings, « Général », a list: its name, then its line under it (D30). When: always.
     /// At most: one line for the name, the line wraps. Placeholders: none.
@@ -1049,6 +1065,13 @@ pub struct Window {
     /// The button that opens the send panel (D110). Shows: a meeting's page, the summary's actions. When: a
     /// summary, a destination set up, the meeting not confidential. At most: one word. Placeholders: none.
     pub send_open: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » has nothing to send (D67, #1333). Shows: a meeting's page, under
+    /// the bar. When: a channel set up, no summary yet. At most: one sentence. Placeholders: none.
+    pub send_nothing: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » is pressed before the channels are read, or when they could not be
+    /// (D67, #1333). Shows: a meeting's page, under the bar. When: `sending_of` not answered. At most: one sentence.
+    /// Placeholders: none.
+    pub send_unread: &'static str,
     /// Each destination's button in the send panel (PDR-0007 §2). Shows: a meeting's page, the send panel. When:
     /// the panel is open. At most: four words. Placeholders: {} the destination's name.
     pub send_to: &'static str,
@@ -1600,6 +1623,15 @@ pub struct Window {
     /// Shows: Redo…'s list of formats, and the summary's line naming its format. When: a built-in
     /// format is offered or named. At most: about 20 characters. Placeholders: none.
     pub format_names: [&'static str; 6],
+    /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
+    /// minutes. At most: about 12 characters. Placeholders: none.
+    pub redo_format: &'static str,
+    /// Shows: Redo…'s list of formats, as a choice. When: the format Settings name the default.
+    /// At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_default: &'static str,
+    /// Shows: a meeting's page, the summary's line of provenance, after who wrote it. When: the
+    /// minutes name their format. At most: about 30 characters. Placeholders: {} the format's name.
+    pub minutes_format: &'static str,
     /// Shows: the summary's redo panel, its one button that starts, naming the making and its model
     /// (D96): « Refaire le compte rendu avec Qwen3 14b ». When: a summary model is known, the meeting's,
     /// the one chosen in « Avancé » or Settings'; else `redo_title`. At most: wraps inside the panel.
@@ -2295,6 +2327,7 @@ pub fn window(language: Language) -> Window {
             ],
             more_actions: "More actions",
             meeting_share: "Share",
+            channel_add: "Add a channel",
             export_pdf: "Export to PDF",
             export_md: "Export to Markdown",
             export_done: "Exported: “{}”.",
@@ -2411,6 +2444,9 @@ pub fn window(language: Language) -> Window {
             keys_heads: ["Key", "Action"],
             palette: ["Search for an action or a meeting", "Actions", "Meetings", "Nothing matches “{}”"],
             found: ["Titles", "Summaries", "Transcripts"],
+            seeking: "Searching…",
+            found_more: "Show {} more",
+            title_guessed: "Title suggested by Kitokey",
             offer: [
                 "When an app uses the microphone",
                 "Usually a call starting. Kitokey never records without you knowing.",
@@ -2438,6 +2474,8 @@ pub fn window(language: Language) -> Window {
             destination_added: "Destination {} added.",
             destination_not_added: "Destination not added: {}",
             send_open: "Send…",
+            send_nothing: "Nothing to send: the summary is not written yet.",
+            send_unread: "The channels to send to are not read yet.",
             send_to: "Send to “{}”",
             send_notice: "The title, the summary and its actions go to “{}”. Never the audio, never the transcript. A summary sent cannot be taken back.",
             send_confidential_ask: "This meeting is confidential: its summary will leave this computer for “{}”.",
@@ -2624,6 +2662,9 @@ pub fn window(language: Language) -> Window {
             free_done: "Done — moved to the trash.",
             redo_title: "Write the summary again",
             format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            redo_format: "Format",
+            format_default: "{} (default)",
+            minutes_format: "{} format",
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
             redo_minutes_do: "Write the summary again with {}",
             redo_transcript_do: "Write the transcript again with {}",
@@ -2905,6 +2946,7 @@ pub fn window(language: Language) -> Window {
             ],
             more_actions: "Plus d’actions",
             meeting_share: "Partager",
+            channel_add: "Ajouter un canal",
             export_pdf: "Exporter en PDF",
             export_md: "Exporter en Markdown",
             export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
@@ -3029,6 +3071,9 @@ pub fn window(language: Language) -> Window {
                 "Rien ne correspond à «\u{a0}{}\u{a0}»",
             ],
             found: ["Titres", "Comptes rendus", "Transcriptions"],
+            seeking: "Recherche…",
+            found_more: "Afficher {} de plus",
+            title_guessed: "Titre proposé par Kitokey",
             offer: [
                 "Quand une application utilise le micro",
                 "Le plus souvent, un appel qui commence. Kitokey n’enregistre jamais à votre insu.",
@@ -3056,6 +3101,8 @@ pub fn window(language: Language) -> Window {
             destination_added: "Destination {} ajoutée.",
             destination_not_added: "Destination non ajoutée\u{a0}: {}",
             send_open: "Envoyer…",
+            send_nothing: "Rien à envoyer\u{a0}: le compte rendu n’est pas encore rédigé.",
+            send_unread: "Les canaux d’envoi ne sont pas encore lus.",
             send_to: "Envoyer à « {} »",
             send_notice: "Le titre, le compte rendu et ses actions partent vers « {} ». Jamais le son, jamais la transcription. Un compte rendu envoyé ne peut pas être repris.",
             send_confidential_ask: "Cette réunion est confidentielle\u{a0}: son compte rendu va quitter cet ordinateur pour «\u{a0}{}\u{a0}».",
@@ -3255,6 +3302,9 @@ pub fn window(language: Language) -> Window {
                 "Entretien",
                 "Revue de projet",
             ],
+            redo_format: "Format",
+            format_default: "{} (par défaut)",
+            minutes_format: "Format «\u{a0}{}\u{a0}»",
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
             redo_minutes_do: "Refaire le compte rendu avec {}",
             redo_transcript_do: "Refaire la transcription avec {}",
@@ -4721,6 +4771,59 @@ pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> 
         (Err(_), Language::French) => (
             "Échec du téléchargement du modèle",
             "Rien n’a été modifié. Vous pouvez réessayer.".into(),
+        ),
+    };
+    notice(title, body).expect("always said")
+}
+
+/// The fetch of `kitokey-llm`'s model ended (D143): ready, or why not and what to do. Said as the
+/// summary engine (V6), never as a model.
+pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Language) -> Notice {
+    // Shows: a notification, its title then its body. When: the fetch of the summary engine ended.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: {needed} the space it
+    // needs, {free} the space free.
+    use crate::model::{Failed, size};
+    use Language::{English, French};
+    let (title, body) = match (outcome, language) {
+        (Ok(()), English) => (
+            "Summary engine ready",
+            "Verified. Summaries are now written on this computer.".to_string(),
+        ),
+        (Ok(()), French) => (
+            "Moteur de rédaction prêt",
+            "Vérifié. Le compte rendu s’écrit désormais sur cet ordinateur.".to_string(),
+        ),
+        (Err(Failed::NoRoom { needed, free }), English) => (
+            "Not enough space for the summary engine",
+            format!(
+                "It needs {needed} and {free} is free. Free up some space, then try again.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::NoRoom { needed, free }), French) => (
+            "Pas assez d’espace pour le moteur",
+            format!(
+                "Il faut {needed} et {free} sont libres. Libérez de l’espace, puis réessayez.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::Cut(_)), English) => (
+            "Summary engine download interrupted",
+            "Try again: the download resumes where it stopped.".to_string(),
+        ),
+        (Err(Failed::Cut(_)), French) => (
+            "Téléchargement du moteur interrompu",
+            "Réessayez\u{a0}: le téléchargement reprend là où il s’est arrêté.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), English) => (
+            "Summary engine download failed",
+            "The file received was not the one expected and was deleted. You can try again.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), French) => (
+            "Échec du téléchargement du moteur",
+            "Le fichier reçu n’était pas celui attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
         ),
     };
     notice(title, body).expect("always said")

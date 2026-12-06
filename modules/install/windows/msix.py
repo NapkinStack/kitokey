@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 
+import llm
 import notices as owed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +61,9 @@ def stage(artefacts, version, folder):
     shutil.copytree(os.path.join(HERE, "Assets"), os.path.join(folder, "Assets"))
     # What the programs owe the authors of what they ship, beside them (D102).
     for source, name in owed.files(artefacts):
+        shutil.copy(source, os.path.join(folder, name))
+    # kitokey-llm and what it loads, beside the shell, which starts it (ADR-0020).
+    for source, name in llm.laid(artefacts):
         shutil.copy(source, os.path.join(folder, name))
     with open(os.path.join(folder, "AppxManifest.xml"), "w", encoding="utf-8") as file:
         file.write(manifest(version, identity()))
