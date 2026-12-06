@@ -847,8 +847,11 @@ pub struct Window {
     pub offered_far: &'static str,
     /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143).
     /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
-    /// 50 characters. Placeholders: {} its size, then {} its host.
+    /// 50 characters. Placeholders: {} its size.
     pub llm_offer: &'static str,
+    /// Shows: under that button, where it is fetched from (D126's welcome caption, #1461). When: the button
+    /// is offered. At most: one line. Placeholders: {} its host.
+    pub llm_from: &'static str,
     /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
     /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
     pub llm_far: &'static str,
@@ -2401,7 +2404,8 @@ pub fn window(language: Language) -> Window {
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
-            llm_offer: "Download the summary engine ({}, {})",
+            llm_offer: "Download the summary engine ({})",
+            llm_from: "From {}, verified before use.",
             llm_far: "{}% · about {} min left",
             llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
@@ -3027,7 +3031,8 @@ pub fn window(language: Language) -> Window {
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
-            llm_offer: "Télécharger le moteur de rédaction ({}, {})",
+            llm_offer: "Télécharger le moteur de rédaction ({})",
+            llm_from: "Depuis {}, vérifié avant utilisation.",
             llm_far: "{}\u{202f}% · environ {}\u{a0}min restantes",
             llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",

@@ -1043,7 +1043,8 @@ function minutesState(name) {
   // Confidential, waiting for Ollama: silent, or holding no model (D60).
   if (makings.ollama_waiting[name] !== undefined) {
     const silent = makings.ollama_waiting[name] === "silent";
-    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: silent ? llmShown() : null };
+    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
+    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1114,6 +1115,9 @@ function paintState(said, shown, of) {
   // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
   const offered = document.getElementById(of.offer);
   if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // The engine offered: no model to choose on the page until it is here (#1461).
+  const withLine = said.parentElement?.querySelector(".make-with");
+  if (withLine) withLine.hidden = !!shown?.llm;
   // Drawn again only when it says something else — a link or a button under the pointer or the
   // keyboard's focus stays the same one —; while it is made, only its time moves.
   const { seconds, ...same } = shown ?? {};
@@ -1233,12 +1237,10 @@ function llmShown() {
 function llmDrawn(shown, id) {
   if (shown.state === "far") return [element("span", "says", shown.said)];
   const offer = makings.llm_offer;
-  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words), offer.host);
+  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words));
   const fetch_ = element("button", "open", label);
   fetch_.type = "button";
   fetch_.id = id;
-  // Fetched from Hugging Face: its mark before the words naming the host, as modelFetch's (#1238).
-  if (shown.state !== "failed" && /(^|\.)huggingface\.co$/.test(offer.host ?? "")) fetch_.prepend(brandMark("huggingface"));
   fetch_.disabled = shown.busy;
   fetch_.addEventListener("click", async () => {
     // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
@@ -1248,7 +1250,11 @@ function llmDrawn(shown, id) {
     await readMakings();
     placeBack(place);
   });
-  return shown.state === "failed" ? [element("span", "what", shown.said), fetch_] : [fetch_];
+  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
+  // Its host under the button, never in it, as the welcome says it (D126, #1461).
+  const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
+  from.id = `${id}-from`;
+  return [fetch_, from];
 }
 
 // Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
