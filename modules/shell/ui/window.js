@@ -2641,8 +2641,19 @@ function versionsDialog(session, words, kept, names) {
         const text = element("div", "seen-text");
         // Long, it scrolls in its own frame, reached by the keyboard too (WCAG 2.1.1).
         text.tabIndex = 0;
-        if (seen.body !== null) text.innerHTML = seen.body;
-        else for (const segment of seen.segments ?? [])
+        // Named by the panel's heading, a scrollable region a screen reader announces at its Tab stop (WAI-ARIA APG).
+        text.setAttribute("role", "region");
+        text.setAttribute("aria-labelledby", heading.id);
+        if (seen.body !== null) {
+          text.innerHTML = seen.body;
+          // The card's section titles are h2: inside the panel's h4 they become h5, so a heading list keeps them under
+          // the kept version, never siblings of « Versions » (WCAG 1.3.1).
+          for (const title of text.querySelectorAll("h2")) {
+            const lower = element("h5", "", "");
+            lower.append(...title.childNodes);
+            title.replaceWith(lower);
+          }
+        } else for (const segment of seen.segments ?? [])
           text.append(element("p", "", fill(words.transcript_copied_line, clock(segment.start), whoSaid(segment, words, names), segment.text)));
         const foot = element("div", "actions");
         foot.append(madeCurrent(`${step}-seen-made-current`, words.version_seen_made_current));
