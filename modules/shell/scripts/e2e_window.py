@@ -419,9 +419,12 @@ def show_tab(browser, key: str) -> None:
     """The meeting's tab — "minutes" or "transcript" — chosen when the page draws them as tabs (D121 4b, under
     1400 px) and it is not chosen yet; nothing done otherwise: idempotent, side by side or already shown."""
     tab = f"meeting-tabs-tab-{key}"
-    found = browser.find_elements(By.ID, tab)
-    if found and found[0].is_displayed() and found[0].get_attribute("aria-selected") != "true":
-        found[0].click()
+    # Read and pressed afresh, never through an element held: the page draws itself again when the shell writes one of
+    # its files, and a tab found a moment before is gone (#1412).
+    unchosen = ("const t = document.getElementById(arguments[0]);"
+                " return !!t && t.getClientRects().length > 0 && t.getAttribute('aria-selected') !== 'true'")
+    if browser.execute_script(unchosen, tab):
+        press(browser, tab)
         wait_for(browser, lambda b: b.find_element(By.ID, tab).get_attribute("aria-selected") == "true", 5)
 
 
@@ -886,6 +889,21 @@ def single_instance_held() -> bool:
     return any(line.split()[0].startswith("com.napkinstack.Kitokey.SingleInstance") for line in listed.splitlines() if line.strip())
 
 
+def bus_order(buses: list[str]) -> list[str]:
+    """Connections oldest first, by the number the bus gave each — the toolkit's, opened at start, holds
+    the menu —, never `busctl list`'s order: past :1.999 it sorts as text, and put first a later
+    connection of Kitokey's that answers nothing, each ask then waiting out D-Bus's 25 s (#1411)."""
+    return sorted(buses, key=lambda bus: [int(part) for part in bus[1:].split(".") if part.isdigit()])
+
+
+def tray_asks(item: str, buses: list[str]) -> tuple[list[str], str]:
+    """The buses to ask for a tray item's menu, and its path: the watcher lists an item as `bus@path`,
+    that bus alone, or since GNOME's AppIndicator 66 as its path alone, then each of Kitokey's buses,
+    oldest first (tests/e2e_tray.rs)."""
+    named, _, path = item.rpartition("@")
+    return ([named] if named else bus_order(buses)), path
+
+
 def tray_entries() -> tuple[str, str, list[tuple[int, str]]]:
     """The tray's menu of the Kitokey under test, as the desktop reads it: its bus, its path, and
     each entry's number and words (D64)."""
@@ -893,18 +911,20 @@ def tray_entries() -> tuple[str, str, list[tuple[int, str]]]:
     listed = subprocess.run(["busctl", "--user", "get-property", *watcher, "RegisteredStatusNotifierItems"],
                             capture_output=True, text=True).stdout
     ours = {str(pid) for pid in instances()}
-    # The program's own buses: the watcher lists an item as `bus@path`, or since GNOME's
-    # AppIndicator 66 as its path alone; the bus is the one of ours that answers for its menu.
+    # The program's own buses; the bus is the one of ours that answers for its menu (tray_asks).
     names = subprocess.run(["busctl", "--user", "list", "--no-legend"], capture_output=True, text=True).stdout
     buses = [words[0] for words in (line.split() for line in names.splitlines())
              if len(words) > 1 and words[0].startswith(":") and words[1] in ours]
     for item in (word.strip('"') for word in listed.split() if "kitokey" in word):
-        path = item.split("@", 1)[-1]
-        for bus in buses:
-            answered = subprocess.run(["busctl", "--user", "--json=short", "call", bus, f"{path}/Menu", "com.canonical.dbusmenu",
-                                       "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
+        asked, path = tray_asks(item, buses)
+        for bus in asked:
+            answered = subprocess.run(["busctl", "--user", "--json=short", "--timeout=5", "call", bus, f"{path}/Menu",
+                                       "com.canonical.dbusmenu", "GetLayout", "iias", "0", "--", "-1", "0"], capture_output=True, text=True)
             if answered.returncode == 0:
                 break
+            # Asked and silent: said, the bus named, rather than a click late for no reason seen.
+            if "timed out" in answered.stderr:
+                print(f"  tray: {bus} of Kitokey's did not answer for {path}/Menu within 5 s", flush=True)
         else:
             continue
         layout = answered.stdout
@@ -1189,11 +1209,18 @@ def axe_violations(browser) -> list:
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
+    # #1357: and what would start moving while axe runs — a part of the page shown again, a dialog's pop begun late
+    # under load — is held still for as long as it measures (Playwright's `animations: "disabled"`), then let go, the
+    # finite motions that letting go starts again finished at once: the page as it rests, measured, and left so.
+    # A rule put in the window's own sheet: its CSP (default-src 'self') refuses a <style> written by a script.
     result = browser.execute_script(
-        "let t0 = 0;"
+        "let t0 = 0; const sheet = document.styleSheets[document.styleSheets.length - 1]; let still = -1;"
+        " const letGo = () => { if (still >= 0) sheet.deleteRule(still); void document.body.offsetWidth; for (const a of document.getAnimations())"
+        " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
         " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
         ".map((a) => a.finished.catch(() => null)))"
-        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); still = sheet.insertRule('*, *::before, *::after {{ animation: none !important; transition: none !important; }}', sheet.cssRules.length); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        ".finally(letGo)"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
         f" t0, t1: Math.round(document.timeline.currentTime), moving: {moving},"
         " related: r.violations.concat(r.incomplete).flatMap((v) => v.nodes.slice(0, 3).map((n) => [v.id, n.target.join(' '),"
@@ -1255,9 +1282,19 @@ def remembered() -> str | None:
 
 
 def same_volume(one: str | None, other: str | None) -> bool:
-    """The same volume remembered: the system writes the line's keys in no fixed order."""
-    read = lambda line: line and json.loads(line.split("=", 1)[1])
-    return read(one) == read(other)
+    """The same volume remembered: the level, the mute and each channel's level the user hears — never
+    the layout of the last stream that played: a mono meeting at the same level writes one channel,
+    `MONO`, where a stereo one wrote two (#1411). Every channel at one level, that level is compared;
+    else each channel's, by its name — a balance swapped is heard (#1467). The system writes the
+    line's keys in no fixed order."""
+    def heard(line: str | None):
+        said = line and json.loads(line.split("=", 1)[1])
+        if not said:
+            return said
+        levels = said.get("channelVolumes", [])
+        channels = levels[0] if len(set(levels)) == 1 else list(zip(said.get("channelMap", []), levels))
+        return (said.get("volume"), said.get("mute"), channels)
+    return heard(one) == heard(other)
 
 
 def played_to(window: "Window") -> set[str]:
@@ -5325,9 +5362,29 @@ def microphone_chosen(now: dt.datetime) -> None:
         if browser.find_element(By.ID, "small-more").get_attribute("aria-expanded") != "true":
             press(browser, "small-more")
         wait_for(browser, lambda b: b.execute_script(state)["shown"], 8)
+    # The bar as tall as it shows, and so over two frames: bar_fit's resize has landed (#1398).
+    bar_settled = ("const done = arguments[0]; const size = () => { const e = document.scrollingElement; return [e.scrollHeight, innerHeight]; };"
+                   " const a = size(); requestAnimationFrame(() => requestAnimationFrame(() => { const b = size();"
+                   " done(a[0] === b[0] && a[1] === b[1] && b[0] <= b[1]); }));")
+    # What the page held at the next press: the bar not yet as tall as it shows, the element pressed was scrolled
+    # under the press and moved before its release, a press with no click (#1398).
+    pressed_on = ("window.pressedOn = null; document.addEventListener('mousedown', () => {"
+                  " const e = document.scrollingElement; window.pressedOn = [e.scrollHeight, innerHeight]; }, { capture: true, once: true });")
     def pick(browser) -> None:
         options(browser)
+        # Pressed as a person can press it: once the bar has grown to show it, never while it is still 48 high.
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
+        browser.execute_script(pressed_on)
         press(browser, "small-microphone")
+        pressed = browser.execute_script("return window.pressedOn")
+        check("the name pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
+    def row(browser, index: int) -> None:
+        """A row of the open list clicked, as the name is pressed: the list opening grows the bar too (#1398)."""
+        wait_for(browser, lambda b: b.execute_async_script(bar_settled), 5)
+        browser.execute_script(pressed_on)
+        browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
+        pressed = browser.execute_script("return window.pressedOn")
+        check("a row of the list pressed on a bar as tall as it shows (#1398)", bool(pressed) and pressed[0] <= pressed[1], pressed)
     def to_the_name(browser) -> None:
         """By Tab alone, from where the window opened: the recording's gesture."""
         for _ in range(6):
@@ -5482,7 +5539,7 @@ def microphone_chosen(now: dt.datetime) -> None:
                 def click_row(index: int) -> None:
                     pick(browser)
                     wait_for(browser, lambda b: b.execute_script(state)["panel"], 3)
-                    browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[index].click()
+                    row(browser, index)
                     wait_for(browser, lambda b: not b.execute_script(state)["panel"], 3)
                     time.sleep(1.6)
                 click_row(0)
@@ -5548,7 +5605,7 @@ def microphone_chosen(now: dt.datetime) -> None:
             wait_for(browser, lambda b: len(b.execute_script(choices)) == 3, 5)
             # The list read at the opening answered first: it never paints the name after the refusal.
             time.sleep(1.6)
-            browser.find_elements(By.CSS_SELECTOR, "#small-microphones .choice")[2].click()
+            row(browser, 2)
             check("a choice the settings cannot keep is said not kept",
                   wait_for(browser, lambda b: "n’a pas été enregistré" in b.execute_script(said), 5), browser.execute_script(said))
             named = browser.execute_script(state)["name"]
@@ -10572,7 +10629,7 @@ def minutes_checked(now: dt.datetime) -> None:
             check(f"{short}: Space too, without pausing what plays; a line starting within that second is its passage", spaced, browser.execute_script(audio))
             check(f"{short}: what a failure said before is gone",
                   browser.execute_script("return document.getElementById('not-played').textContent") == "", browser.execute_script("return document.getElementById('not-played').textContent"))
-            stop = browser.execute_script("return document.querySelector('#meeting .lines li[tabindex=\"0\"]').textContent")
+            stop = browser.execute_script("return document.querySelector('#meeting .lines li:has(> .at[tabindex=\"0\"])').textContent")
             check(f"{short}: Tab goes on from its passage, the line starting at 110.6 s for a time of 110", "numéro 55," in stop, stop)
             # A search that hides the passage gives way to it.
             show_tab(browser, "transcript")
@@ -14167,6 +14224,100 @@ def two_panes(now: dt.datetime) -> None:
             "return document.documentElement.scrollWidth > window.innerWidth"))
 
 
+def lines_play_from_their_time(now: dt.datetime) -> None:
+    """DK. #1409: a line of a meeting that plays is no button around buttons. Its time is the button that plays from
+    it (as Otter and Granola put play on the timestamp), one line's time in the order of Tab, the arrows moving it
+    (D26), its pencil following it (D62); a click anywhere on the line still plays from it. axe on the page."""
+    print("DK. a line of a meeting that plays: its time plays from it, the line no button around buttons (#1409, D26, D62)")
+    meetings = WORK / "lines-from-their-time"
+    meeting = meetings / "2026-11-30_15-00"
+    session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
+    # A sound that plays, as AB's, ten seconds of it; the transcript complete, so each line has its pencil (D62).
+    with wave.open(str(meeting / "local.wav"), "wb") as made:
+        made.setparams((2, 3, 48000, 0, "NONE", "not compressed"))
+        made.writeframes(bytes(6 * 48000 * 10))
+    (meeting / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((meeting / "session.json").read_text())
+    (meeting / "session.json").write_text(json.dumps(record | {"tracks": {"local": {"device": "Mic"}}}))
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":1.0,"text":"On commence."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":1.5,"end":3.0,"text":"Les tests passent."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
+        '{"type":"complete","duration":7.0}\n')
+    at = lambda b: b.execute_script("const a = document.querySelector('audio.track'); return a && !a.paused ? a.currentTime : -1")
+    # Each line as its role, its own place in Tab's order, its time's tag, name and place, and its pencil's place.
+    lines = ("return [...document.querySelectorAll('#meeting .transcript .lines li')].map(l => { const t = l.querySelector('.at');"
+             " return [l.getAttribute('role'), l.getAttribute('tabindex'), t?.tagName ?? null, t?.getAttribute('aria-label') ?? null,"
+             " t?.getAttribute('tabindex') ?? null, l.querySelector('.edit')?.getAttribute('tabindex') ?? null] })")
+    stops = lambda b: [line[4:] for line in b.execute_script(lines)]
+    focused = "const a = document.activeElement; return a?.matches('#meeting .lines li *') ? [a.className, a.closest('li').dataset.start] : (a?.id || a?.tagName)"
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        def opened() -> bool:
+            # Under 840 px the list comes first: the meeting opened from it again, its transcript's tab chosen.
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting") or b.find_element(By.ID, "meeting").get_attribute("hidden") is not None, 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            drawn = wait_for(browser, lambda b: b.execute_script("const m = document.getElementById('meeting'); return !m.hidden && m.dataset.name")
+                             == meeting.name and len(b.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .edit")) == 4, 10)
+            show_tab(browser, "transcript")
+            time.sleep(0.3)
+            return drawn
+
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+        ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and len(b.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .edit")) == 4, 15)
+        check("precondition: a meeting that plays, its transcript complete, each of its four lines with its pencil", ready)
+        show_tab(browser, "transcript")
+        got = browser.execute_script(lines)
+        check("each line's time a button named « Écouter à partir de » that time, the first alone in Tab's order with its pencil;"
+              " the line itself no button, out of Tab's order",
+              got == [[None, None, "BUTTON", f"Écouter à partir de {time_}", "0" if i == 0 else "-1", "0" if i == 0 else "-1"]
+                      for i, time_ in enumerate(("00:00", "00:01", "00:03", "00:05"))], got)
+        violations = axe_violations(browser)
+        check("axe: a meeting that plays, its lines and their pencils, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        # Before and after (#1409): the line in Tab's order focused as the keyboard reaches it, at 1100 and 420 px.
+        for width in (1100, 420):
+            browser.set_window_size(width, 800)
+            opened()
+            browser.execute_script("const s = document.querySelector('#meeting .lines .at[tabindex=\"0\"], #meeting .lines li[tabindex=\"0\"]');"
+                                   " s?.scrollIntoView({block: 'center'}); s?.focus()")
+            for theme in ("light", "dark"):
+                shot_themed(browser, f"dk-line-focused-{width}-{theme}", theme)
+        browser.set_window_size(1100, 800)
+        opened()
+        # By the keyboard alone: the first line's time, ↓, Enter.
+        browser.execute_script("document.querySelector('#meeting .transcript .lines .at')?.focus()")
+        browser.switch_to.active_element.send_keys(Keys.ARROW_DOWN)
+        moved = wait_for(browser, lambda b: b.execute_script(focused) == ["at", "1.5"], 3)
+        check("↓ on a line's time: the next line's time focused, it and its pencil alone in Tab's order (D26, D62)",
+              moved and stops(browser) == [["-1", "-1"], ["0", "0"], ["-1", "-1"], ["-1", "-1"]], (browser.execute_script(focused), stops(browser)))
+        browser.switch_to.active_element.send_keys(Keys.ENTER)
+        played = wait_for(browser, lambda b: 1.4 <= at(b) < 2.8, 8)
+        check("Enter on it plays from its line, the focus staying on it (D26)", played and browser.execute_script(focused) == ["at", "1.5"],
+              (at(browser), browser.execute_script(focused)))
+        # Enter held down: the first press alone plays (#1411's guard). WebKitGTK's driver sends no repeat for a key
+        # pressed again before its release (seen: repeats 0 at cdfdf9a1), so the guard is read on the time itself: a
+        # held Enter's keydown has its default prevented, the first press's not.
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+        held = browser.execute_script(
+            "const t = document.activeElement; const key = (repeat) => !t.dispatchEvent(new KeyboardEvent('keydown',"
+            " {key: 'Enter', repeat, bubbles: true, cancelable: true})); return {first: key(false), held: key(true)}")
+        check("Enter held down on a line's time: its repeats passed over, its first press left to play (prevented: first no, held yes)",
+              held == {"first": False, "held": True} and browser.execute_script(focused) == ["at", "1.5"], (held, browser.execute_script(focused)))
+        browser.switch_to.active_element.send_keys(Keys.TAB)
+        check("Tab from it: its pencil (D62)", browser.execute_script("return document.activeElement?.id") == "correct-remote-1.5",
+              browser.execute_script(focused))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+        # By the mouse: a click on a line's words plays from it, its time now the one in Tab's order.
+        browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .text")[3].click()
+        clicked = wait_for(browser, lambda b: 5.4 <= at(b) < 6.8, 8)
+        check("a click on a line's words plays from it, its time the one in Tab's order (D26)",
+              clicked and stops(browser) == [["-1", "-1"], ["-1", "-1"], ["-1", "-1"], ["0", "0"]], (at(browser), stops(browser)))
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+
+
 def meeting_tabs(now: dt.datetime) -> None:
     """DE. Under 1400 px, the summary and the transcript two tabs; side by side from 1400 px (D121 4b, criterion 5)."""
     print("DE. under 1400 px the summary and the transcript are two tabs, « Compte rendu » first; side by side from 1400 px (D121 4b)")
@@ -14274,10 +14425,10 @@ def meeting_tabs(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
         ready = wait_for(browser, lambda b: b.find_elements(By.ID, "play") and (b.execute_script(TABS) or {}).get("chosen") == ["minutes"]
-                         and b.execute_script("return document.querySelector('#meeting .lines li')?.getAttribute('role')") == "button", 10)
+                         and b.execute_script("return document.querySelector('#meeting .lines li .at')?.tagName") == "BUTTON", 10)
         browser.find_element(By.CSS_SELECTOR, "#meeting .minutes button.line-time").click()
         opened = wait_for(browser, lambda b: (b.execute_script(TABS) or {}).get("chosen") == ["transcript"], 3)
-        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li') ? Number(a.dataset.start) : (a?.id || a?.tagName)")
+        landed = browser.execute_script("const a = document.activeElement; return a?.matches('#meeting .lines li .at') ? Number(a.closest('li').dataset.start) : (a?.id || a?.tagName)")
         check("1100 px, a meeting that plays: a time of the summary chooses « Transcription », the focus on the line it names (D75, APG)",
               ready and opened and landed == 4, (ready, browser.execute_script(TABS), landed))
         browser.execute_script("document.querySelector('audio.track')?.pause()")
@@ -14542,6 +14693,15 @@ def page_said_once(now: dt.datetime) -> None:
         check("the focus not moved to the banner: on « Partager », where its menu gives it back", where == ["share-open", False], where)
         violations = axe_violations(browser)
         check("the page with its banner shown: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        # #1357: a fade that starts while axe measures — as the arrival's did, under load — is no finding of axe's:
+        # it measures the page at rest. The meeting's head made to fade from 0.4 as axe.run begins, slowly enough to be
+        # mid-fade whenever axe reads its colours (a 120 ms fade begun on a timer ended before or after: no red, #1357).
+        browser.execute_script("const run = axe.run; axe.run = function (...asked) { axe.run = run;"
+                               " document.querySelector('.meeting-head').style.animation = 'page-arrives 5s linear';"
+                               " return run.apply(this, asked); }")
+        fading = axe_violations(browser)
+        browser.execute_script("document.querySelector('.meeting-head').style.animation = ''")
+        check("a fade begun while axe measures: axe measures the page at rest, no violation (#1357)", fading == [], fading)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-page-said-1100-{theme}", theme)
         # « Confidentielle » refused next: its sentence replaces the export's, one at a time.
@@ -14742,10 +14902,10 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("complete, each line has its pencil, named by the line's time", browser.execute_script(pencils) == 2
               and browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].get_attribute("aria-label") == "Corriger la ligne à 00:01")
         check("before any correction, the minutes say nothing of one", not browser.find_elements(By.ID, "corrected-since"))
-        # By the keyboard alone: Tab from the first line reaches its pencil; Enter opens the field. Its tab first,
-        # under 1400 px (D121 4b).
+        # By the keyboard alone: Tab from the first line's time — the line's own stop, #1409 — reaches its pencil;
+        # Enter opens the field. Its tab first, under 1400 px (D121 4b).
         show_tab(browser, "transcript")
-        first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li")
+        first = browser.find_element(By.CSS_SELECTOR, "#meeting .lines li button.at")
         browser.execute_script("arguments[0].focus()", first)
         keys(browser, Keys.TAB)
         on_pencil = browser.execute_script("return document.activeElement.classList.contains('edit')")
@@ -15129,9 +15289,19 @@ def press_on_the_page_left(now: dt.datetime) -> None:
         browser.execute_script("window.restore()")
         check("away and straight back: the page is there", browser.execute_script(page_of) == beside, browser.execute_script("return document.getElementById('meeting').childElementCount"))
         # A page come after one left arrives; drawn again where it stands, it does not.
+        # Its fade seen as it starts, not read after: once over, the page no longer arrives (#1357).
+        browser.execute_script("window.__arrives = 0; document.addEventListener('animationstart', (e) => {"
+                               " if (e.animationName === 'page-arrives' && e.target === document.getElementById('meeting').firstElementChild) window.__arrives++; }, true)")
         at_page(browser, asked)
         moved = "return getComputedStyle(document.getElementById('meeting').firstElementChild).animationName"
-        check("a page come after one left arrives, once", browser.execute_script(moved) == "page-arrives", browser.execute_script(moved))
+        check("a page come after one left arrives, once", wait_for(browser, lambda b: b.execute_script("return window.__arrives") == 1, 5),
+              browser.execute_script("return window.__arrives"))
+        # A part of the arrived page shown again — as its banner, #page-said, is —: it does not fade again from 0.4
+        # (#1357: a flicker for the user, and axe measuring the page mid-fade).
+        time.sleep(0.3)
+        again = ("const part = document.getElementById('meeting').firstElementChild; part.hidden = true; void part.offsetWidth;"
+                 " part.hidden = false; void part.offsetWidth; return getComputedStyle(part).animationName")
+        check("a part of the arrived page shown again: it does not fade again (#1357)", browser.execute_script(again) == "none", browser.execute_script(again))
         browser.execute_script("window.dispatchEvent(new Event('focus'))")
         check("drawn again where it stands: it does not", wait_for(browser, lambda b: b.execute_script(moved) == "none", 5), browser.execute_script(moved))
         browser.execute_script(f"location.hash = '#/meeting/{beside}'")
@@ -19790,17 +19960,19 @@ def main() -> int:
             up = wait_for(browser, lambda b: slider(b) == "5", 5)
             drawing.send_keys(Keys.ARROW_DOWN)
             check("up and down, page up and page down, as a slider's keys", down and up and wait_for(browser, lambda b: slider(b) == "0", 5), slider(browser))
-            stops = lambda b: b.execute_script("return [...document.querySelectorAll('.lines li')].map(li => li.tabIndex)")
+            stops = lambda b: b.execute_script("return [...document.querySelectorAll('.lines li')].map(li => li.querySelector('.at')?.tabIndex)")
             # The line clicked last is the one in Tab's order.
             check("one line in the order of Tab, the one clicked last", stops(browser) == [-1, -1, 0], stops(browser))
-            first = browser.find_elements(By.CSS_SELECTOR, ".lines li")[0]
+            # Each line's time the button that plays it, the line itself none (#1409: no button around buttons).
+            first = browser.find_elements(By.CSS_SELECTOR, ".lines li .at")[0]
             first.send_keys(Keys.ARROW_DOWN)
-            line = browser.find_elements(By.CSS_SELECTOR, ".lines li")[1]
+            line = browser.find_elements(By.CSS_SELECTOR, ".lines li .at")[1]
             focused = browser.execute_script("return document.activeElement === arguments[0]", line)
             check("the arrow moves the line in the order of Tab", stops(browser) == [-1, 0, -1], stops(browser))
             line.send_keys(Keys.ENTER)
             entered = wait_for(browser, lambda b: abs(at(b) - 2.5) < 0.6, 5)
-            check("down to a line, Enter plays from it", focused and entered and line.get_attribute("role") == "button", at(browser))
+            check("down to a line, Enter on its time plays from it", focused and entered and line.tag_name == "button"
+                  and browser.execute_script("return document.querySelector('.lines li').getAttribute('role')") is None, at(browser))
             # A search that hides that line: the first line shown takes its place in Tab's order.
             browser.find_element(By.ID, "search").send_keys("Commençons")
             sought = wait_for(browser, lambda b: stops(b) == [-1, -1, 0], 5)
@@ -19914,6 +20086,7 @@ def main() -> int:
     meeting_language(now)
     transcript_corrected(now)
     corrections_gated(now)
+    lines_play_from_their_time(now)
     agreement_kept_drawn_again(now)
     press_on_the_page_left(now)
     context_gaps(now)

@@ -33,7 +33,7 @@ if [ "${1:-}" != --inside ]; then
   # A full run is cut in shards side by side, each a session of its own like this one (#862): the
   # tray's part, and the window's scenarios balanced by their measured times. KITOKEY_E2E_SHARDS=1
   # runs it whole, in this one session, as before.
-  if [ -z "${KITOKEY_E2E_PART:-}" ] && [ -z "$asked" ] && [ "${KITOKEY_E2E_SHARDS:-3}" -gt 1 ]; then
+  if [ -z "${KITOKEY_E2E_PART:-}" ] && [ -z "$asked" ] && [ "${KITOKEY_E2E_SHARDS:-4}" -gt 1 ]; then
     exec bash "$here/e2e_sharded.sh"
   fi
   root=${XDG_CACHE_HOME:-$HOME/.cache}/kitokey-headless/run-$$
