@@ -360,6 +360,49 @@ pub fn speakers(folder: &Path) -> Names {
     }
 }
 
+/// The language a transcript's header names (#1473): a code of ISO 639-1, as the shell writes it (`session-audio`'s
+/// `language`), or none — detected by the engine (`null`), or anything else, never put in a request as it is.
+pub fn language_of(transcript: &str) -> Option<String> {
+    let header: serde_json::Value = serde_json::from_str(transcript.lines().next()?).ok()?;
+    let code = header["language"].as_str()?;
+    (code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase())).then(|| code.to_string())
+}
+
+/// The sentence of a request that leaves the meeting's language for the model to guess.
+const GUESSED: &str = "Write everything in the language the meeting is held in";
+
+/// `asked` with the meeting's language said by its name when the header names one (#1473): a small local model left
+/// to infer it followed the language of these instructions, English. Said once more after the transcript, in that
+/// language itself: a 1B model follows the last words it reads and their language (gemma3:1b answered in English 2
+/// runs in 5 with the first sentence alone). None, `asked` as it is.
+pub fn in_language(asked: String, language: Option<&str>) -> String {
+    let Some(code) = language else { return asked };
+    let (name, closing) = match code {
+        "fr" => ("French", "Réponds en français, titres compris."),
+        "en" => ("English", "Answer in English, the titles included."),
+        "de" => ("German", "Antworte auf Deutsch, auch die Titel."),
+        "es" => ("Spanish", "Responde en español, también los títulos."),
+        "it" => ("Italian", "Rispondi in italiano, anche i titoli."),
+        "pt" => ("Portuguese", "Responda em português, incluindo os títulos."),
+        "nl" => ("Dutch", "Antwoord in het Nederlands, ook de titels."),
+        _ => ("", ""),
+    };
+    let (named, closing) = if name.is_empty() {
+        (
+            format!("Write everything in the language of ISO 639-1 code \"{code}\", the language the meeting is held in"),
+            format!("Answer in the language of ISO 639-1 code \"{code}\", the titles included."),
+        )
+    } else {
+        (
+            format!("Write everything in {name} ({code}), the language the meeting is held in"),
+            closing.to_string(),
+        )
+    };
+    let mut asked = asked.replacen(GUESSED, &named, 1);
+    asked.push_str(&format!("\n{closing}\n"));
+    asked
+}
+
 /// What a provider is asked for `minutes/v4`: [`request_in`] without a structure.
 pub fn request(segments: &[Segment], context: Option<&str>) -> String {
     request_in(segments, context, None)

@@ -346,19 +346,19 @@ fn ollama_answering_is_still_taken_and_kitokey_llm_not_started() {
 }
 
 #[test]
-fn a_confidential_meeting_with_ollama_silent_is_written_by_kitokey_llm_when_its_model_is_here() {
-    assert_eq!(
-        llm::instead_of_silent(Err(Wait::Silent), true),
-        Ok((llm::MARKER.to_string(), llm::MODEL.to_string()))
-    );
+fn a_confidential_meeting_with_ollama_silent_or_empty_is_written_by_kitokey_llm_when_its_model_is_here() {
+    let engine = Ok((llm::MARKER.to_string(), llm::MODEL.to_string()));
+    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), true), engine);
     assert_eq!(llm::instead_of_silent(Err(Wait::Silent), false), Err(Wait::Silent));
-    assert_eq!(
-        llm::instead_of_silent(Err(Wait::Empty), true),
-        Err(Wait::Empty),
-        "Ollama there: its own"
-    );
+    // Ollama answering with no model can write nothing: the engine instead, decided 2026-12-06 (#1461).
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), true), engine);
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), false), Err(Wait::Empty));
     let ollama = Ok((providers::ollama_address(providers::OLLAMA), "qwen3:8b".to_string()));
-    assert_eq!(llm::instead_of_silent(ollama.clone(), true), ollama);
+    assert_eq!(
+        llm::instead_of_silent(ollama.clone(), true),
+        ollama,
+        "Ollama holding a model: its own"
+    );
 }
 
 #[test]

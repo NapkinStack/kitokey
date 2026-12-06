@@ -24,8 +24,8 @@ use std::{
 };
 
 use kitokey_summary::{
-    Made, Refused, Structure, TEST, format, log, minutes_in, provider::Provider, read_transcript, reported, request_named, request_shaped,
-    shape, speakers, structure, write_minutes,
+    Made, Refused, Structure, TEST, format, in_language, language_of, log, minutes_in, provider::Provider, read_transcript, reported,
+    request_named, request_shaped, shape, speakers, structure, write_minutes,
 };
 use serde_json::json;
 use tracing::{error, info, warn};
@@ -186,6 +186,8 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     } else {
         request_named(&segments, context.as_deref(), structure, &names)
     };
+    // The language the header names, said to the model by its name (#1473); none, the request as before.
+    let asked = in_language(asked, language_of(&transcript).as_deref());
     let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(schema);
     // Said before anything leaves, and after the address was read: where it goes, and how much.
     let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": asked.chars().count() });
