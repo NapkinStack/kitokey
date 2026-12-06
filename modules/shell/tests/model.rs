@@ -201,6 +201,8 @@ fn room_counts_what_the_part_already_holds() {
     };
     // More than is free in all, less once the part is counted: room enough.
     assert_eq!(model::room(&model, &to), Ok(()));
-    fs::remove_file(model::part(&to)).unwrap();
-    assert!(matches!(model::room(&model, &to), Err(model::Failed::NoRoom { .. })));
+    // The same model where no part is begun, on the same disk with the part still on it (on
+    // Windows the part takes its room; removing it would free that much): no room.
+    let begun_nowhere = folder.path().join("other.bin");
+    assert!(matches!(model::room(&model, &begun_nowhere), Err(model::Failed::NoRoom { .. })));
 }
