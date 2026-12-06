@@ -554,9 +554,6 @@ pub struct Window {
     /// Shows: the sidebar and the recording bar, as a button. When: record button label while the
     /// recording stops. At most: about 24 characters. Placeholders: none.
     pub record_stopping: &'static str,
-    /// Shows: Settings, beside a setting just saved. When: for a moment after it is. At most: one
-    /// line. Placeholders: none.
-    pub saved: &'static str,
     /// Shows: the recording bar, as a help line. When: the user wanted the meeting confidential
     /// from the bar, but it is not. At most: no limit. Placeholders: none.
     pub small_not_confidential: &'static str,
@@ -1711,6 +1708,15 @@ pub struct Window {
     pub version_forget_failed: &'static str,
     /// Shows: « Versions »'s dialog, its last button (D121 4a). When: always. At most: one word. Placeholders: none.
     pub versions_close: &'static str,
+    /// Shows: « Versions »'s dialog, the kept version's first button, a disclosure (D121 4b-2c). When: one is kept.
+    /// At most: one word. Placeholders: none.
+    pub version_see: &'static str,
+    /// Shows: « Versions »'s dialog, the heading of the kept version unfolded by « Voir » (D121 4b-2c). When: it is
+    /// unfolded. At most: one line. Placeholders: none.
+    pub version_seen: &'static str,
+    /// Shows: « Versions »'s dialog, the button at the foot of the kept version unfolded by « Voir », making it current
+    /// (D121 4b-2c, as Google Docs' « Restaurer cette version »). When: it is unfolded. At most: four words. Placeholders: none.
+    pub version_seen_made_current: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as an error above its button (#771). When: the redo
     /// could not start. At most: no limit. Placeholders: {} what is wrong and what to do, as the failure
     /// says it.
@@ -2302,7 +2308,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Couldn’t reload the context: {}",
             record_starting: "Starting…",
             record_stopping: "Stopping…",
-            saved: "Saved",
             small_not_confidential: "This meeting isn’t confidential. Open it to mark it as confidential.",
             trial_over: "Your trial has ended. Your meetings stay yours: you can still read, play and export them.",
             buy: "Buy Kitokey",
@@ -2707,6 +2712,9 @@ pub fn window(language: Language) -> Window {
             undo: "Undo",
             version_forget_failed: "Couldn’t delete the previous version: {}",
             versions_close: "Close",
+            version_see: "See",
+            version_seen: "Previous version, read-only",
+            version_seen_made_current: "Restore this version",
             redo_not_done: "Not redone: {}",
             redo_keeps_minutes: "The current summary is kept; write it again afterwards if needed.",
             make_minutes: "Write summary",
@@ -2926,7 +2934,6 @@ pub fn window(language: Language) -> Window {
             context_not_read: "Impossible de relire le contexte\u{a0}: {}",
             record_starting: "Démarrage…",
             record_stopping: "Arrêt…",
-            saved: "Enregistré",
             small_not_confidential: "Cette réunion n’est pas confidentielle. Ouvrez-la pour la marquer comme telle.",
             trial_over: "Votre essai est terminé. Vos réunions restent à vous\u{a0}: vous pouvez toujours les lire, les écouter et les exporter.",
             buy: "Acheter Kitokey",
@@ -3352,6 +3359,9 @@ pub fn window(language: Language) -> Window {
             undo: "Annuler",
             version_forget_failed: "Impossible de supprimer la version précédente\u{a0}: {}",
             versions_close: "Fermer",
+            version_see: "Voir",
+            version_seen: "Version précédente, en lecture seule",
+            version_seen_made_current: "Revenir à cette version",
             redo_not_done: "Pas refait\u{a0}: {}",
             redo_keeps_minutes: "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin.",
             make_minutes: "Rédiger le compte rendu",
@@ -4567,14 +4577,14 @@ pub fn follows(language: Language) -> &'static str {
 }
 
 /// The menu's entry that fetches the default model: what it is, how big, and from where — the
-/// user's click on it is their agreement.
-pub fn download(language: Language, size: &str, host: &str) -> String {
+/// user's click on it is their agreement. Its size in the language's units, as the window says it (#1480).
+pub fn download(language: Language, bytes: u64, host: &str) -> String {
     // Shows: the Kitokey icon's menu, as a menu entry. When: the default model is not here.
     // At most: about 60 characters. Placeholders: {size} the model's size, {host} where it comes
     // from.
     match language {
-        Language::English => format!("Download the model ({size}, {host})"),
-        Language::French => format!("Télécharger le modèle ({size}, {host})"),
+        Language::English => format!("Download the model ({size}, {host})", size = crate::model::size(bytes)),
+        Language::French => format!("Télécharger le modèle ({size}, {host})", size = taille(bytes)),
     }
 }
 
@@ -4788,11 +4798,11 @@ pub fn carry_failed(language: Language) -> Notice {
     }
 }
 
-pub fn model_needed(language: Language, size: &str, host: &str) -> Notice {
+pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
     // Shows: a notification, its title then its body. When: a transcript needs the default model
     // and it is not here. At most: the title, 50 characters; the body, no limit. Placeholders:
     // {entry} the menu's entry that fetches it.
-    let entry = download(language, size, host);
+    let entry = download(language, bytes, host);
     let (title, body) = match language {
         Language::English => (
             "Transcription model needed",

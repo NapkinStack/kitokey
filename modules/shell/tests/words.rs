@@ -389,10 +389,10 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
 #[test]
 fn the_model_is_offered_with_its_size_and_host_and_its_fetch_is_said() {
     for language in BOTH {
-        let entry = words::download(language, "874 MB", "huggingface.co");
-        assert!(entry.contains("874 MB") && entry.contains("huggingface.co"), "{entry}");
+        let entry = words::download(language, 874_188_075, "huggingface.co");
+        assert!(entry.contains("874") && entry.contains("huggingface.co"), "{entry}");
         // The notice names the very entry to choose, and keeps the recording.
-        let needed = words::model_needed(language, "874 MB", "huggingface.co");
+        let needed = words::model_needed(language, 874_188_075, "huggingface.co");
         assert!(needed.body.contains(&entry), "{}", needed.body);
         let kept = if language == Language::French {
             "L’enregistrement est conservé"
@@ -2923,7 +2923,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
     }
     notices.push(words::carried_over(language));
     notices.push(words::carry_failed(language));
-    notices.push(words::model_needed(language, "1.6 GB", "huggingface.co"));
+    notices.push(words::model_needed(language, 1_624_555_275, "huggingface.co"));
     for outcome in [Ok(()), Err("x".to_string())] {
         notices.push(words::pulled(&outcome, "qwen3:8b", language));
         for chosen in [false, true] {
@@ -3111,6 +3111,33 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         let said = words::window(language);
         assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
     }
+}
+
+#[test]
+fn the_menu_s_model_entry_and_its_notice_say_its_size_as_the_window_does_in_french() {
+    // The window says « 874 Mo », « 1,6 Go » (window.js `size`); the Kitokey menu's entry and the
+    // notice that names it say the size the same way (#1480).
+    assert_eq!(
+        words::download(Language::French, 874_188_075, "huggingface.co"),
+        "Télécharger le modèle (874\u{a0}Mo, huggingface.co)"
+    );
+    let needed = words::model_needed(Language::French, 1_624_555_275, "huggingface.co");
+    assert!(
+        needed
+            .body
+            .contains("«\u{a0}Télécharger le modèle (1,6\u{a0}Go, huggingface.co)\u{a0}»"),
+        "{}",
+        needed.body
+    );
+    // In English, the entry is unchanged.
+    assert_eq!(
+        words::download(Language::English, 874_188_075, "huggingface.co"),
+        "Download the model (874 MB, huggingface.co)"
+    );
+    assert_eq!(
+        words::download(Language::English, 1_624_555_275, "huggingface.co"),
+        "Download the model (1.6 GB, huggingface.co)"
+    );
 }
 
 #[test]
