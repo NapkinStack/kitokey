@@ -4618,6 +4618,34 @@ pub fn fetching(language: Language, held: u64, bytes: u64) -> String {
     downloading(language, held * 100 / bytes.max(1))
 }
 
+/// A size in French, as the window's `size` says it with `Intl` (window.js): the window's units, the unit
+/// chosen on the value as written, a decimal only under 10, digits grouped by a narrow no-break
+/// space, a decimal comma — « 10 000 000 Go », « 1,2 Go » (#1478).
+fn taille(bytes: u64) -> String {
+    let rounded = |v: f64, unit: usize| {
+        let d = if v < 10.0 && unit > 0 { 10.0 } else { 1.0 };
+        (v * d).round() / d
+    };
+    let (mut value, mut unit) = (bytes as f64, 0);
+    while rounded(value, unit) >= 1000.0 && unit < 3 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let tenths = (rounded(value, unit) * 10.0).round() as u64;
+    let whole = (tenths / 10).to_string();
+    let mut grouped = String::new();
+    for (index, digit) in whole.chars().enumerate() {
+        if index > 0 && (whole.len() - index).is_multiple_of(3) {
+            grouped.push('\u{202f}');
+        }
+        grouped.push(digit);
+    }
+    if !tenths.is_multiple_of(10) {
+        grouped.push_str(&format!(",{}", tenths % 10));
+    }
+    format!("{grouped}\u{a0}{}", window(Language::French).units[unit])
+}
+
 /// Why the system's trash did not take the audio, in the user's words rather than the system's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
@@ -4847,8 +4875,8 @@ pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Languag
             "Pas assez d’espace pour le moteur",
             format!(
                 "Il faut {needed} et {free} sont libres. Libérez de l’espace, puis réessayez.",
-                needed = size(*needed),
-                free = size(*free)
+                needed = taille(*needed),
+                free = taille(*free)
             ),
         ),
         (Err(Failed::Cut(_)), English) => (
