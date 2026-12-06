@@ -1496,6 +1496,9 @@ def model_offered(now: dt.datetime) -> None:
         speak("")
         check("the tray's entry that fetches it speaks the language chosen, at once", offered and english
               and wait_for(browser, lambda b: tray(b, "Télécharger le modèle"), 5), tray_labels())
+        # Its size said as the window says it, « 300 ko », a no-break space before the unit (#1480).
+        check("the tray's entry says the model's size in French units, as the window does (#1480)",
+              f"Télécharger le modèle (300\u00a0ko, {host})" in tray_labels(), tray_labels())
         # Offered, it stays the same button across the page's readings: a focus on it is kept.
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
