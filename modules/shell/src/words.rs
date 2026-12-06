@@ -868,6 +868,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for.
     /// When: always. At most: one line. Placeholders: none.
     pub offered_ollama_good: &'static str,
+    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When: no
+    /// Ollama answers, Kitokey's own engine runs it (D143). At most: one line. Placeholders: none.
+    pub offered_llm_good: &'static str,
     /// Shows: Settings, « Modèles », models to download, beside the summary's model. When: no
     /// Ollama answers on this computer. At most: one line. Placeholders: none.
     pub offered_needs_ollama: &'static str,
@@ -2404,6 +2407,7 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
             offered_ollama_good: "For summaries, on this computer, with Ollama",
+            offered_llm_good: "For summaries, on this computer",
             offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -3029,6 +3033,7 @@ pub fn window(language: Language) -> Window {
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
             offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
+            offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",

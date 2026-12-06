@@ -1244,6 +1244,8 @@ function paintOffered(list = document.getElementById("offered")) {
     const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) continue;
     item.dataset.kind = kind;
+    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
+    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
     else if (llm) state.replaceChildren(...llmDrawn(llm, "offered-llm"));
