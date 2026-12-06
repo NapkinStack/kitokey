@@ -99,8 +99,8 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given any screenshot the shell's e2e takes, when `shot()` runs the layout audit (`getBoundingClientRect`, the box intersection of Galen Framework's layout specs; axe has no such rule), then no two visible boxes (control, label, chip, heading, paragraph) intersect by more than 0.5 px unless one contains the other, a label holds its own control, or they sit on different layers (menu, toast, tooltip, dialog); in an open dialog each focusable's ring box (outline width plus offset, measured with the focus on it) meets no other box and is not cut by a clipping ancestor; no label is under 8 px from its control on one line or under 4 px above it; a dialog's consecutive rows are at least 12 px apart; sibling cards in one row put the same part at the same height (± 1 px); held by the e2e, `check()` on each list the audit returns"
-      - "Given main today, when the audit runs, then the redo dialog's shots (`6-redo`, `cz-redo-formats`, `dc-redo-minutes-fr-light`) fail on ring, glued label, gap and cards (predicted by the auditor's probe on a rebuild in Firefox, confirmed red by the e2e in this deliverable's pull request); once fixed, every shot passes, any other hit fixed or written on an allow-list in the e2e with its reason and the coordinator's or the decider's word"
+      - "Given any screenshot the shell's e2e takes, when `shot()` runs the layout audit (`getBoundingClientRect`, the box intersection of Galen Framework's layout specs; axe has no such rule), then no two visible boxes (control, label, chip, heading, paragraph) intersect by more than 0.5 px unless one contains the other, a label holds its own control, or they sit on different layers (menu, toast, tooltip, dialog); in an open dialog each focusable's ring box (outline width plus offset, measured with the focus on it) meets no other box and is not cut by a clipping ancestor; no label is under 8 px from its control on one line or under 4 px above it; a dialog's consecutive rows are at least 12 px apart; sibling cards in one row put the same part at the same height (± 1 px); the content of a closed `details` outside its summary, and what `checkVisibility()` reports unrendered, are not measured; held by the e2e, `check()` on each list the audit returns"
+      - "Given main 9f5f1af6, when the audit runs in the full e2e on WebKitGTK, then it is red: `6-redo` 9 items, `dc-redo-minutes-fr-light` 9, `cz-redo-formats` 10 (rings, glued label, rows 6.5 px apart), the engine cards' parts misaligned (84 items, up to 56 px: first run, gallery, redo dialog) and the small bar's microphone ring (4); once fixed, every shot of the full e2e flags 0, the allow-list in the e2e holding only `#palette-list` against `.palette-field` (one surface) and `#small-context-clear` inside `#small-next-context`, any other entry with its reason and the coordinator's or the decider's word"
   - id: D158
     title: "Content arrives in place: once drawn, no block of a meeting's page moves while the rest of it arrives"
     module: shell
@@ -240,9 +240,12 @@ here unless D149 already does them. Left out: expressive motion.
 The decider's screenshot of the redo dialog showed parts drawn over each other; the audit found three CSS causes that
 repeat elsewhere (no common vertical spacing in dialogs, « Format » unstyled, the « Par défaut » chip pushing one card's
 first row down). Convention: Galen Framework's layout specs, box intersections in the WebDriver e2e already run; a
-probe is ready (`audit-2026-12-design/audit-layout.patch`, `layout_probe.py`). The figures it predicts were measured in
-Firefox on a rebuild; WebKitGTK's runs are pending, so each red on main is confirmed by the e2e in this deliverable's
-pull request. Left out: visual diffing of whole screenshots.
+probe is ready (`audit-2026-12-design/audit-layout.patch`, `layout_probe.py`). Its run in the full e2e at main 9f5f1af6
+on WebKitGTK flagged 123 shots (431 items); 43 of them are known in detail (168 items: 99 defects, 61 noise from closed
+`details` that WebKitGTK gives boxes to, now excluded, 8 allow-listed), because `e2e_sharded.sh` merged the shards'
+shots with `cp` and one shard's record overwrote the others. One full run with the probe's second version triages the
+other 80 shots first; the criterion holds whatever they turn out to be. Covers the audit's S1–S4 and S7; size M,
+2–3 days. Left out: visual diffing of whole screenshots.
 
 ### D158
 Two blocks arrive late and push the rest (audit F8). The existing check « nothing moves » read only the final height.
