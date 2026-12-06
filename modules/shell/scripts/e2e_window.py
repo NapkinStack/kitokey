@@ -3062,6 +3062,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     data = WORK / "data-kitokey-llm-fetched"
     models = data / "kitokey" / "models"
     state = "return document.getElementById('minutes-state')?.innerText || ''"
+    focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
     def started(published: str) -> "Window":
@@ -3082,12 +3083,20 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size and host, not Ollama (D143)",
               shown and button(browser, "llm-fetch").startswith("Télécharger le moteur de rédaction (") and "127.0.0.1" in button(browser, "llm-fetch")
               and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(state)])
+        found = axe_violations(browser)
+        check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
+        after_click = wait_for(browser, lambda b: b.execute_script(focused) != "body", 3) and browser.execute_script(focused)
         refused = wait_for(browser, lambda b: "Libérez de l’espace" in b.execute_script(state), 10)
         check("no room: said in place before anything is fetched, how much it needs, Try again (D143)",
               refused and "Il faut " in browser.execute_script(state) and button(browser, "llm-fetch") == "Réessayer"
               and asked == [] and not (models.exists() and any(models.iterdir())),
               [browser.execute_script(state), asked])
+        check("the engine's button pressed, then said refused: the focus never left to the page's start (WCAG 2.4.3, D101)",
+              after_click not in (False, "body") and browser.execute_script(focused) != "body", [after_click, browser.execute_script(focused)])
+        found = axe_violations(browser)
+        check("the card said refused, Réessayer: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
         press(browser, "offered-toggle")
@@ -3108,7 +3117,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("cut: said in place, Try again, what came kept and never the model (D143)",
               cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
+        after_again = wait_for(browser, lambda b: b.execute_script(focused) != "body", 3) and browser.execute_script(focused)
+        check("Réessayer pressed, what says it coming in its place: the focus never left to the page's start (WCAG 2.4.3, D101)",
+              after_again not in (False, "body"), after_again)
         written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
         check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
               written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,

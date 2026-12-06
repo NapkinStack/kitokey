@@ -1222,11 +1222,16 @@ function llmDrawn(shown, id) {
   const fetch_ = element("button", "open", label);
   fetch_.type = "button";
   fetch_.id = id;
+  // Fetched from Hugging Face: its mark before the words, as modelFetch's (#1238).
+  if (/(^|\.)huggingface\.co$/.test(offer.host ?? "")) fetch_.prepend(brandMark("huggingface"));
   fetch_.disabled = shown.busy;
   fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
     waiting(fetch_, true);
     await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
-    readMakings();
+    await readMakings();
+    placeBack(place);
   });
   return shown.state === "failed" ? [element("span", "what", shown.said), fetch_] : [fetch_];
 }
