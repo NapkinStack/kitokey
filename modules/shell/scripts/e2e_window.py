@@ -1262,9 +1262,19 @@ def remembered() -> str | None:
 
 
 def same_volume(one: str | None, other: str | None) -> bool:
-    """The same volume remembered: the system writes the line's keys in no fixed order."""
-    read = lambda line: line and json.loads(line.split("=", 1)[1])
-    return read(one) == read(other)
+    """The same volume remembered: the level, the mute and each channel's level the user hears — never
+    the layout of the last stream that played: a mono meeting at the same level writes one channel,
+    `MONO`, where a stereo one wrote two (#1411). Every channel at one level, that level is compared;
+    else each channel's, by its name — a balance swapped is heard (#1467). The system writes the
+    line's keys in no fixed order."""
+    def heard(line: str | None):
+        said = line and json.loads(line.split("=", 1)[1])
+        if not said:
+            return said
+        levels = said.get("channelVolumes", [])
+        channels = levels[0] if len(set(levels)) == 1 else list(zip(said.get("channelMap", []), levels))
+        return (said.get("volume"), said.get("mute"), channels)
+    return heard(one) == heard(other)
 
 
 def played_to(window: "Window") -> set[str]:
