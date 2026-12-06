@@ -7927,8 +7927,10 @@ def versions_kept(now: dt.datetime) -> None:
     is kept (D113); its dialog lists the current one and the kept one, each with its line of provenance — when, its
     model —; the kept one is made current, said in a toast with « Annuler », which swaps them back; or deleted after
     a confirmation, « Annuler » focused, its button destructive (PDR-0008), to the trash; the current one cannot be
-    deleted; the card no longer offers « Revenir à la version précédente ». The transcript's kept version deleted with
-    the summary made on it (#1070), refused while the meeting is being made. Each gesture read on disk. In French."""
+    deleted; the card no longer offers « Revenir à la version précédente ». The kept one can be seen (part 4b-2c): « Voir »
+    unfolds it under its row, read-only, said as the previous version with its line, « Rendre actuelle » at its foot.
+    The transcript's kept version deleted with the summary made on it (#1070), refused while the meeting is being made.
+    Each gesture read on disk. In French."""
     print("VE. « Refaire ▾ › Versions »: the kept version made current, said with « Annuler », or deleted after asking (D121 4a)")
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.minutes_waiting.length === 0)")
@@ -7936,6 +7938,14 @@ def versions_kept(now: dt.datetime) -> None:
             ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.title').textContent, r.querySelector('.provenance').textContent,"
             " [...r.querySelectorAll('button')].map((b) => b.textContent.trim())]) : null")
     toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button')].map((b) => b.textContent.trim())] : null"
+    # The kept version of a step unfolded by its « Voir » (part 4b-2c): the button's state, then its panel — shown, its
+    # heading, its line, its text, what in it can be typed into, its buttons — and the summary on the page behind.
+    seen = ("const b = document.getElementById(`${arguments[0]}-seen`); const p = b && document.getElementById(b.getAttribute('aria-controls'));"
+            " return b ? [b.getAttribute('aria-expanded'), !!p && !p.hidden, p?.querySelector('h4')?.textContent ?? null,"
+            " p?.querySelector('.provenance')?.textContent ?? null, p?.querySelector('.seen-text')?.textContent ?? '',"
+            " p ? p.querySelectorAll('input, textarea, [contenteditable=true]').length : null,"
+            " p ? [...p.querySelectorAll('button')].map((x) => x.textContent.trim()) : null,"
+            " document.querySelector('.card.minutes .body')?.textContent ?? ''] : null")
     meetings = WORK / "versions"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
@@ -7986,11 +7996,27 @@ def versions_kept(now: dt.datetime) -> None:
               len(mine) == 2 and mine[0][1:3] == ["current", "Actuelle"] and "Mistral" in mine[0][3] and mine[0][4] == []
               and mine[1][1:3] == ["previous", "Précédente"] and "18 oct." in mine[1][3] and "Qwen3 14b" in mine[1][3]
               and "en 2 min 05 s" in mine[1][3] and "0,012" in mine[1][3] and "$" in mine[1][3]
-              and mine[1][4] == ["Rendre actuelle", "Supprimer…"], listed)
+              and mine[1][4][:1] == ["Voir"] and mine[1][4][-2:] == ["Rendre actuelle", "Supprimer…"], listed)
+        folded = browser.execute_script(seen, "minutes")
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        unfolded = browser.execute_script(seen, "minutes")
+        check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Rendre actuelle » its one button —, the page's summary still the current one",
+              folded is not None and folded[:2] == ["false", False] and unfolded is not None and unfolded[:2] == ["true", True]
+              and "version précédente" in (unfolded[2] or "").lower() and "lecture seule" in (unfolded[2] or "")
+              and "18 oct." in (unfolded[3] or "") and "La première version." in unfolded[4] and "Mistral" not in unfolded[4]
+              and unfolded[5] == 0 and unfolded[6] == ["Rendre actuelle"] and "La première version." not in unfolded[7]
+              and browser.execute_script("return document.activeElement?.id") == "minutes-seen", [folded, unfolded])
         found = axe_violations(browser)
-        check("fr, light: « Versions » open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
-        if mine:
-            press(browser, "minutes-made-current")
+        check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        again = browser.execute_script(seen, "minutes")
+        check("« Voir » pressed again folds it", again is not None and again[:2] == ["false", False], again)
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        if browser.find_elements(By.ID, "minutes-seen-made-current"):
+            press(browser, "minutes-seen-made-current")
         swapped = wait_for(None, lambda b: held(current) == first and held(kept) == second, 10)
         said = wait_for(browser, lambda b: b.execute_script(toast), 5) and browser.execute_script(toast)
         check("made current: the two swap on disk, the dialog closed, said in a toast with « Annuler », the focus back on « Refaire »",
@@ -8054,6 +8080,15 @@ def versions_kept(now: dt.datetime) -> None:
         check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
               holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
         page()
+        versions(browser)
+        if browser.find_elements(By.ID, "transcript-seen"):
+            press(browser, "transcript-seen")
+        heard = browser.execute_script(seen, "transcript")
+        check("the transcript's kept version seen the same way: its lines, their time and text, read-only (part 4b-2c)",
+              heard is not None and heard[:2] == ["true", True] and "[00:00]" in heard[4] and "premiere." in heard[4] and "deuxieme" not in heard[4]
+              and heard[5] == 0 and heard[6] == ["Rendre actuelle"], heard)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: not b.execute_script(rows), 3)
         forget("transcript")
         both = wait_for(None, lambda b: not transcript_kept.exists() and not kept.exists(), 10)
         check("the transcript's kept version deleted with the summary made on it, both to the trash; the current ones untouched (#1070)",
