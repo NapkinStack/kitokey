@@ -1,10 +1,10 @@
 ---
-goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens from the design system its code exports, the sync held by a check; no function lost"
+goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; no function lost"
 status: proposed          # accepted on 2026-12-06 during cycle 13; started by cycle 13's closure (C5)
 accepted_on: 2026-12-06   # the decider's acceptance, relayed by the coordinator; their approval of this pull request is the gesture
-appetite_days: 5          # the decider, 2026-12-06; 5 S + 4 M items of the audit's §7, verification included, with five agents
+appetite_days: 10         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, then 5 more for the design audit's (amended the same evening)
 start: 2026-12-09         # cycle 13's closure at its end date; moves with the closure
-end: 2026-12-14           # start + appetite: the circuit breaker, where the cycle is re-planned
+end: 2026-12-19           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
   - id: D144
     title: "The action bar and the sidebar's groups read in sentence case, as the accepted v5 draws them: « Partager », « Agenda », « Refaire », « Plus »"
@@ -65,6 +65,35 @@ deliverables:
     state: ready
     acceptance:
       - "Given a meeting's page, when it is drawn, then its title is `--font-display` at 24 px, « ✦ Titre proposé » does not wrap at 840 px and more, no rule of `window.css` sets `monospace` except `.keys`, no timecode is written between `[` `]`, and a summary's timecode is a link that cues the player at its time; held by the e2e (computed styles and text read) and the shell's tests"
+  - id: D153
+    title: "A step that runs on a meeting's page shows as the design system's progress card: padded, no border, a slim track, the step to come said"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting whose transcription runs, when its page is drawn at 1100 px in both themes, then `#making` has the `progress` class, a computed padding of 16 px and no border; each bar is 6 px high on `--color-sunken`, filled with `--color-accent`; « Annuler » is a `.button.ghost`; the task line holds no model id and a caption says the step to come; the header shows no « Transcription… » chip while `#making` shows; held by the e2e (computed styles and text read) and a shot beside the audit's mock §1"
+      - "Given `ui/window.css`, when the shell's tests run, then no `.card.making` rule remains; held by `tests/look.rs`"
+  - id: D154
+    title: "One tab component, the underline, for the meeting's page and for Settings; the segmented control kept for a value among a few"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given the meeting page under 1400 px and Settings, when they are drawn in both themes, then each tab list has a 1 px `--color-divider` bottom border and no background, the chosen tab's bottom border is 2 px `--color-accent`, and no tab has a side border; held by the e2e (computed styles read) and `tests/look.rs`, whose pinned tab component (D123) is rewritten to this one"
+      - "Given `tokens.css`, when the shell's tests run, then `--color-accent` is at least 3:1 against `--color-canvas`, `--color-surface` and `--color-divider`, light and dark; held by `tests/look.rs` (computed)"
+      - "Given either tab list, when the existing APG key scenarios run (arrows, Home, End), then they pass unchanged; held by the e2e"
+  - id: D155
+    title: "One button family: every button a `.button` with one of primary, secondary, ghost, icon or destructive, one focus ring"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `ui/window.css` and `ui/window.js`, when the shell's tests run, then no rule sets `background`, `font-size`, `border-radius` or `outline` on a button selector outside an allow-list of layout classes written in the test, and `window.js` makes no button with the class `open`, `primary` or `link`; held by `tests/look.rs`"
+      - "Given every screen the e2e draws, when a button takes the keyboard focus, then its ring computes to 2 px `--color-accent` with a 2 px offset; the e2e's `.open` selectors are moved to ids or roles first, in the same pull request; held by the e2e"
+  - id: D156
+    title: "Motion, radii and disclosure from the tokens: one duration and easing scale, the radius scale, one disclosure glyph"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `ui/window.css`, when the shell's tests run, then it holds no duration (`ms`, `s`) or easing literal outside `@keyframes`, every `border-radius` is a `--r-*` token, and every hoverable control has a background transition of `--d-instant`; reduced motion still stops them; held by `tests/look.rs`"
+      - "Given Settings and a meeting's details, when they are drawn, then every `details > summary` shows the same disclosure glyph class, Settings' sections are 16 px apart, and the Versions dialog's summary heading is `--fs-title-sm`; held by the e2e (computed styles read)"
 ---
 
 # Cycle 14 — Kitokey in plain words, at any size, by any keyboard
@@ -80,6 +109,10 @@ code kept in sync with the design system shown in Claude Design, the code the on
 check. The audit (`kitokey-team/audit-2026-12-ux/report.md`, draft 2, main b9600225) found 3 blockers, 7 majors and
 4 keyboard findings, and proposed 9 deliverables. This cycle keeps all 9, one deliverable each, in the audit's order.
 
+The same evening the decider amended the cycle: every item of the independent visual design audit
+(`kitokey-team/audit-2026-12-design/report.md`, main 9f5f1af, mocks `mocks/mocks-1440.png`) also goes before the
+tag, D153 to D156 and the player's criteria added to D121, and the appetite grows by 5 days.
+
 | Audit item (§7) | Deliverable | Findings | Size |
 |---|---|---|---|
 | 2 | D144 | B2, m1 (groups) | S |
@@ -91,11 +124,17 @@ check. The audit (`kitokey-team/audit-2026-12-ux/report.md`, draft 2, main b9600
 | 6 | D150 | M5, m5 | S |
 | 8 | D151 | m2–m4, m7 | S |
 | 5 | D152 | M2, M3 | M |
+| design §6 | D153 | F1 | S |
+| design §6 | D154 | F2 | S |
+| design §6 | D155 | F3 | M |
+| design §6 | D121 (carried) | F4 | +0.5 d |
+| design §6 | D156 | F5, F6, F7 (h3) | S |
 
-Order: D144 and D145 first (every screen, every Store shot), then D146 and D147, then D148, then D149–D152.
+Order: D144, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
+then D146, D147 and D154, then D148, then D149–D152 and D156.
 
-The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D152. At the circuit breaker
-(2026-12-14) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D156. At the circuit breaker
+(2026-12-19) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
@@ -135,16 +174,45 @@ D123 (b), #1397 open: it continues there, to v5's `p-settings-1440`.
 ### D150, D151, D152
 As the audit's M5/m5, m2–m4/m7 and M2/M3 say.
 
+### D153
+The design system's `.progress` already exists and is used only in its gallery; the page takes it (audit F1). The
+track's light `--color-sunken` (1.12:1 on the surface, 1.06:1 dark) does not have to reach 3:1 under WCAG 2.2 SC 1.4.11:
+the fill is 5.85:1 against the track and 6.55:1 against the surface (8.53 and 8.07 dark), so how far the step has gone
+is seen, and the step and the time left are also said in text, so the track's own extent carries nothing that is not
+in text (accessibility review, ines, 2026-12-06, ratios computed from main's `tokens.css`). Leaders: Apple HIG and
+Material 3 draw slim tracks with a text caption. Left out: M3's stop dot at the track's end.
+
+### D154
+The coordinator settled on 2026-12-06: the underline everywhere, as v5 draws the meeting's tabs, for one component
+instead of two and for WCAG 2.2 SC 1.4.11. It departs from the accepted v5 on Settings only, a documented
+accessibility fix under the alignment rule. Under SC 1.4.11 the chosen state rests on the 2 px `--color-accent` line,
+6.12:1 against the canvas, 6.55:1 against the surface and 5.24:1 against the divider it sits on (8.76, 8.07 and 6.22
+dark); the tabs' words identify them, so no boundary box is owed (accessibility review, ines, 2026-12-06). Today's
+chosen tab rests on a band at 1.05:1. Leaders: Fluent TabList, Primer UnderlineNav and Otter's Summary/Transcript tabs
+underline. `.seg` stays for a value among a few (D149's listening choice), its chosen segment marked by a check.
+
+### D155
+Two button families live side by side today (`.open` and `.primary`, 32 uses, against `.button`, 15). Primer and the
+GNOME HIG keep one family and one suggested action per view. Merged before D137's Store shots are made again.
+
+### D156
+Ten hardcoded durations and five radii off the scale (audit F6). The disclosure glyph and the sections' gap are done
+here unless D149 already does them. Left out: expressive motion.
+
+### D157 (reserved)
+The auditor is writing an automated layout check, nothing drawn over anything else (bounding boxes compared); it enters
+this cycle by a further amendment, with its criteria, under this id.
+
 ## Carried from cycle 13 (the closure decides)
 
 Recommended to carry under their ids, if not accepted at cycle 13's closure, with the appetite counted for them:
 
 | Item | What is left (as known on 2026-12-06) |
 |---|---|
-| D121 | its criteria still open; #1462 (4b-2c, « Versions › Voir ») is in verification |
+| D121 | its criteria still open; #1462 (4b-2c, « Versions › Voir ») is in verification. Carried, it gains the design audit's F4 criterion: given a playable meeting, when « Écouter » is pressed, then `#play`'s bounding width is unchanged, its `aria-label` reads « Pause », it holds an svg and no text node, and `#played` reads `m:ss / m:ss` in the text face's tabular figures, no monospace. If D121 is accepted at cycle 13's closure without it, that criterion goes to D155 |
 | D142 | criterion 2: the 30-minute bench of `kitokey-llm` against Ollama, written in `modules/install` |
 | D143 | its run on the release package |
-| D137 | made again after D144 and D145 (capitals and technical words are in today's shots) |
+| D137 | made again after D144, D145 and D155 (capitals, technical words and two button families are in today's shots) |
 | #1459 | not a deliverable: the Store listing's descriptions, out of cycle, merges as is |
 
 The Store deliverables (D102, D134, D139, D140) wait on accounts; carrying them is the closure's call, not this
@@ -163,7 +231,8 @@ proposal's.
 
 `window.css` migrated to tokens screen by screen beyond the ratchet; « Nouveau ▾ » import and drop; the celebration
 screen; Outlook in dates; GNOME high contrast and `forced-colors`; signing off axe's « to a person » contrasts (F9);
-the journey 8 jump to Settings after Ctrl+R (an issue if reproduced); D104 and D105 (deferred in cycle 13).
+the journey 8 jump to Settings after Ctrl+R (an issue if reproduced); D104 and D105 (deferred in cycle 13); from the
+design audit, a new palette, new illustrations and a dark theme rework.
 
 ## Later
 
