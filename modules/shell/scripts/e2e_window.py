@@ -361,6 +361,18 @@ LINES = ("return [...document.querySelectorAll(arguments[0])].map((m) => [...m.c
          ".map((n) => n.tagName === 'SELECT' ? n.options[n.selectedIndex]?.textContent ?? '' : n.textContent).join(''))")
 
 
+# The page's one banner of refusals (D121 4b-2b): what it says, whether it is shown, its role, the design system's warning
+# banner, above the tabs and beside them, never in the meeting's header.
+PAGE_SAID = ("const s = document.getElementById('page-said'), c = document.querySelector('#meeting .columns');"
+             " return s ? {text: s.innerText.trim(), shown: !s.hidden && s.getClientRects().length > 0, role: s.getAttribute('role'),"
+             " banner: s.matches('.banner.warning'), head: !!s.closest('.meeting-head'),"
+             " above: !!c && s.parentElement === c.parentElement && !!(s.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)} : {}")
+
+
+def page_said(browser) -> dict:
+    return browser.execute_script(PAGE_SAID) or {}
+
+
 def lines_seen(browser, selector: str) -> list[str]:
     """LINES as an element's text reads them on screen, as Selenium's `.text` did before a list sat in
     them: a no-break space a space, white space collapsed."""
@@ -8647,8 +8659,9 @@ def channel_added_from_page(now: dt.datetime) -> None:
             press(browser, "share-open")
             wait_for(browser, lambda b: b.execute_script(menu), 2)
             press(browser, "share-send")
-            early = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["unread"], 2)
-            early_got = browser.execute_script("return [document.getElementById('share-said')?.textContent, window.__late, !!document.querySelector('dialog[open]')]")
+            early = wait_for(browser, lambda b: page_said(b).get("text") == words["unread"], 2)
+            early_got = browser.execute_script("return [document.getElementById('page-said')?.innerText.trim(), window.__late, !!document.querySelector('dialog[open]'),"
+                                               " document.getElementById('share-said')?.textContent ?? '']")
             read = wait_for(browser, lambda b: b.execute_script("return window.__late") > 0, 3)
             time.sleep(0.3)
             press(browser, "share-open")
@@ -8656,7 +8669,7 @@ def channel_added_from_page(now: dt.datetime) -> None:
             press(browser, "share-send")
             then = wait_for(browser, lambda b: b.execute_script(sheet), 3)
             check(f"{short}: « Envoyer… » pressed before the channels are read says « {words['unread']} »; once read, the sheet (D67)",
-                  held and early and early_got[1] == 0 and early_got[2] is False and read and bool(then), [held, early_got, read, bool(then)])
+                  held and early and early_got[1] == 0 and early_got[2] is False and early_got[3] == "" and read and bool(then), [held, early_got, read, bool(then)])
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             shut = wait_for(browser, lambda b: not b.execute_script(sheet), 3)
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
@@ -8751,9 +8764,10 @@ def channel_added_from_page(now: dt.datetime) -> None:
             press(browser, "share-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "share-send")
-            nothing = wait_for(browser, lambda b: b.execute_script("return document.getElementById('share-said')?.textContent") == words["nothing"], 3)
-            check(f"{short}: a channel, no summary yet: « {words['send']} » says « {words['nothing']} », never silent (D67)",
-                  nothing, browser.execute_script("return document.getElementById('share-said')?.textContent"))
+            nothing = wait_for(browser, lambda b: page_said(b).get("text") == words["nothing"], 3)
+            old = browser.execute_script("return document.getElementById('share-said')?.textContent ?? ''")
+            check(f"{short}: a channel, no summary yet: « {words['send']} » says « {words['nothing']} » in the page's banner, never silent (D67, D121 4b-2b)",
+                  nothing and old == "", [page_said(browser), old])
 
 
 def meeting_actions_bar(now: dt.datetime) -> None:
@@ -9010,8 +9024,9 @@ def meeting_exported(now: dt.datetime) -> None:
                 press(browser, "share-open")
                 wait_for(browser, lambda b: b.execute_script(menu), 3)
                 press(browser, "share-pdf")
-                refused = wait_for(browser, lambda b: (b.execute_script(said) or "").startswith(words["failed"]), 10)
-                check(f"{short}: a file refused is said, what to do with it, nothing written", refused and not to.exists(), browser.execute_script(said))
+                refused = wait_for(browser, lambda b: page_said(b).get("text", "").startswith(words["failed"]), 10)
+                check(f"{short}: a file refused is said in the page's banner, not under the bar, what to do with it, nothing written (D121 4b-2b)",
+                      refused and browser.execute_script(said) == "" and not to.exists(), [page_said(browser), browser.execute_script(said)])
                 browser.execute_script("window.restore()")
             finally:
                 (WORK / "export-refuse").unlink(missing_ok=True)
@@ -9098,9 +9113,11 @@ def meeting_trashed(now: dt.datetime) -> None:
                 wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
                 ask_to_trash(browser)
                 keys(browser, Keys.TAB, Keys.ENTER)
-                why = wait_for(browser, lambda b: (b.execute_script("return document.getElementById('trash-said')?.innerText || ''") or "") != "", 5)
-                check(f"{short}: while it is recorded, refused, said why, nothing moved (D100)", why and live.is_dir(),
-                      [browser.execute_script("return document.getElementById('trash-said')?.innerText || ''"), live.is_dir()])
+                why = wait_for(browser, lambda b: page_said(b).get("text", "") != "", 5)
+                banner = page_said(browser)
+                check(f"{short}: while it is recorded, refused, said why in the page's banner above the tabs, nothing moved (D100, D121 4b-2b)",
+                      why and banner.get("shown") and banner.get("above") and not banner.get("head") and live.is_dir()
+                      and not browser.find_elements(By.ID, "trash-said"), [banner, live.is_dir()])
             else:
                 check(f"{short}: a recording started, to be refused (D100)", False, recording)
 
@@ -12787,9 +12804,9 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             press(browser, "redo-open")
             wait_for(browser, lambda b: b.execute_script(menu), 3)
             press(browser, "redo-minutes-item")
-            unread = wait_for(browser, lambda b: "illisible pour l’essai" in (b.execute_script("return document.getElementById('trash-said')?.textContent") or ""), 3)
-            check("the models not read: said under the bar, no dialog opened", bool(unread) and browser.execute_script(dialog) is None,
-                  [browser.execute_script("return document.getElementById('trash-said')?.textContent"), browser.execute_script(dialog)])
+            unread = wait_for(browser, lambda b: "illisible pour l’essai" in page_said(b).get("text", ""), 3)
+            check("the models not read: said in the page's banner, no dialog opened (D121 4b-2b)", bool(unread) and browser.execute_script(dialog) is None,
+                  [page_said(browser), browser.execute_script(dialog)])
             browser.execute_script("window.restore()")
             # A transcript a person corrected: its dialog says, before it starts, that the corrections will be lost, as the
             # card's panel says (ADR-0014; the author's own reading of #1337).
@@ -14269,11 +14286,11 @@ def meeting_details(now: dt.datetime) -> None:
         try:
             browser.find_element(By.ID, "confidential-switch").click()
             said_ = "const s = document.getElementById('confidential-said'); return s && !s.hidden ? s.textContent : ''"
-            refused = wait_for(browser, lambda b: "Impossible de marquer la réunion comme confidentielle" in b.execute_script(said_), 5)
+            refused = wait_for(browser, lambda b: "Impossible de marquer la réunion comme confidentielle" in page_said(b).get("text", ""), 5)
             pill = browser.execute_script(PILL) or {}
-            check("« Confidentielle » refused on the page: said under the header, aria-pressed back to false, not violet, nothing on disk",
-                  refused and pill.get("pressed") == "false" and not pill.get("violet") and not (folder / "confidential").exists(),
-                  (browser.execute_script(said_), pill))
+            check("« Confidentielle » refused on the page: said in the page's banner, not under the header; aria-pressed back to false, not violet, nothing on disk",
+                  refused and browser.execute_script(said_) == "" and pill.get("pressed") == "false" and not pill.get("violet")
+                  and not (folder / "confidential").exists(), (page_said(browser), browser.execute_script(said_), pill))
         finally:
             folder.chmod(0o755)
         browser.execute_script("document.getElementById('confidential-switch').focus()")
@@ -14306,9 +14323,10 @@ def meeting_details(now: dt.datetime) -> None:
                                " asked === 'open_folder' ? Promise.reject('REFUS dossier') : real.invoke(asked, ...rest) };"
                                " window.restoreFolder = () => { window.__TAURI__.core = real; };")
         browser.find_element(By.ID, "open-folder").click()
-        refused = wait_for(browser, lambda b: "REFUS dossier" in b.find_element(By.ID, "trash-said").text, 5)
+        refused = wait_for(browser, lambda b: "REFUS dossier" in page_said(b).get("text", ""), 5)
         browser.execute_script("window.restoreFolder()")
-        check("« Ouvrir le dossier » refused: its reason said, shown (D67)", refused, browser.find_element(By.ID, "trash-said").text)
+        banner = page_said(browser)
+        check("« Ouvrir le dossier » refused: its reason said in the page's banner, shown (D67, D121 4b-2b)", refused and banner.get("shown"), banner)
         browser.execute_script("window.__old = document.getElementById('meeting-details'); refresh()")
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('meeting-details'); return !!t && t !== window.__old"), 10)
         check("drawn again: still open", (browser.execute_script(DETAILS) or {}).get("open") is True, browser.execute_script(DETAILS))
@@ -14351,6 +14369,70 @@ def meeting_details(now: dt.datetime) -> None:
         details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
         check("in English: « Meeting details », the pill « Confidential »",
               bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
+
+
+def page_said_once(now: dt.datetime) -> None:
+    """DN. A refusal of the page — the trash, the folder, an export, a send, « Confidentielle » — is said in one banner
+    above the tabs: an alert, the design system's warning banner, one sentence at a time, the last replacing the one
+    before; the focus where it was; gone once the next action of the page succeeds, never by a timer (D121 4b-2b,
+    criterion 5; WCAG 2.2.1, 4.1.3)."""
+    print("DN. a refusal of the page said in one banner above the tabs, the last one alone, gone at the next success (D121 4b-2b)")
+    meetings = WORK / "page-said"
+    folder = meetings / "2026-11-24_15-00"
+    session(folder, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (folder / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":4.0,"end":7.0,"text":"On valide le devis."}\n'
+        '{"type":"complete","duration":20.0}\n')
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v3\nmade: 2026-11-24T15:30:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    # The shell refuses what the page asks, as each refusal comes: the export and « Confidentielle ».
+    stub = ("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+            " asked === 'export_file_chosen' ? Promise.resolve('/nowhere/refused.pdf')"
+            " : asked === 'meeting_export' ? Promise.reject('REFUS export')"
+            " : asked === 'confidential_set' && window.refuseSecret ? Promise.reject('REFUS secret') : real.invoke(asked, ...rest)};"
+            " window.refuseSecret = true; window.restore = () => { window.__TAURI__.core = real; };")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.find_elements(By.ID, "confidential-switch"), 10)
+        time.sleep(0.4)
+        banner = page_said(browser)
+        check("nothing refused: the page's banner hidden, nothing said", not banner.get("shown") and banner.get("text", "") == "", banner)
+        browser.execute_script(stub)
+        press(browser, "share-open")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-pdf") and b.find_element(By.ID, "share-pdf").is_displayed(), 3)
+        press(browser, "share-pdf")
+        said = wait_for(browser, lambda b: page_said(b).get("text", "") != "", 5)
+        banner = page_said(browser)
+        where = browser.execute_script("const a = document.activeElement; return [a?.id ?? null, !!a?.closest('#page-said')]")
+        check("an export refused: said in one banner above the tabs, an alert, the warning banner, never in the header",
+              said and banner.get("shown") and banner.get("role") == "alert" and banner.get("banner") and banner.get("above") and not banner.get("head")
+              and "REFUS export" in banner.get("text", ""), banner)
+        check("the focus not moved to the banner: on « Partager », where its menu gives it back", where == ["share-open", False], where)
+        violations = axe_violations(browser)
+        check("the page with its banner shown: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-page-said-1100-{theme}", theme)
+        # « Confidentielle » refused next: its sentence replaces the export's, one at a time.
+        browser.find_element(By.ID, "confidential-switch").click()
+        replaced = wait_for(browser, lambda b: "Impossible de marquer la réunion comme confidentielle" in page_said(b).get("text", ""), 5)
+        banner = page_said(browser)
+        check("« Confidentielle » refused: its sentence alone, the export's gone", replaced and "REFUS export" not in banner.get("text", ""), banner)
+        # Still said after a few seconds: no timer takes it away (WCAG 2.2.1).
+        time.sleep(4)
+        check("still said 4 s later: never taken away by a timer", "Impossible de marquer" in page_said(browser).get("text", ""), page_said(browser))
+        # Drawn again (the window coming forward): still said.
+        browser.execute_script("window.__old = document.getElementById('meeting-details'); refresh()")
+        wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('meeting-details'); return !!t && t !== window.__old"), 10)
+        check("the same meeting drawn again: still said", "Impossible de marquer" in page_said(browser).get("text", ""), page_said(browser))
+        # The next action of the page succeeds: the banner gone.
+        browser.execute_script("window.refuseSecret = false")
+        browser.find_element(By.ID, "confidential-switch").click()
+        gone = wait_for(browser, lambda b: (folder / "confidential").exists() and not page_said(b).get("shown"), 5)
+        check("« Confidentielle » then saved: the banner gone, nothing said", gone and page_said(browser).get("text", "") == "", page_said(browser))
+        browser.execute_script("window.restore()")
 
 
 def player_when_it_plays(now: dt.datetime) -> None:
@@ -19659,6 +19741,7 @@ def main() -> int:
     meeting_tabs(now)
     meeting_details(now)
     player_when_it_plays(now)
+    page_said_once(now)
     sidebar_folded(now)
     app_language(now)
     confidential_every_way(now)
