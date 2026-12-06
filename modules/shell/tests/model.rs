@@ -186,3 +186,21 @@ fn a_whole_part_with_the_published_fingerprint_is_put_in_place_without_asking_ag
     model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
     assert_eq!(fs::read(&to).unwrap(), file());
 }
+
+#[test]
+fn room_counts_what_the_part_already_holds() {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    // A part of 256 MB, sparse where the disk allows it: what it holds is not asked again.
+    let held = 256 << 20;
+    fs::File::create(model::part(&to)).unwrap().set_len(held).unwrap();
+    let free = model::free(&to).unwrap();
+    let model = Published {
+        bytes: free + held / 2,
+        ..published(&file())
+    };
+    // More than is free in all, less once the part is counted: room enough.
+    assert_eq!(model::room(&model, &to), Ok(()));
+    fs::remove_file(model::part(&to)).unwrap();
+    assert!(matches!(model::room(&model, &to), Err(model::Failed::NoRoom { .. })));
+}
