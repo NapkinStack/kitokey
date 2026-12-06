@@ -1,0 +1,502 @@
+//! D143 (ADR-0020): `kitokey-llm`, llama.cpp's server built with the package, started by the shell on
+//! 127.0.0.1 when a summary needs it, checked ready, stopped when idle and when Kitokey ends — no
+//! process left. The engine is stood in by this very test program, run again with its test
+//! `stand_in` alone and the engine's arguments: it then answers `/health` as llama.cpp's server does.
+
+use std::{
+    ffi::OsString,
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
+
+use kitokey_shell::{
+    confidential::Wait,
+    engines::{State, Writing},
+    llm::{self, Engine, Launch},
+    providers,
+};
+
+/// Not a test of its own: the stand-in, when this program is run again as the engine.
+#[test]
+fn stand_in() {
+    // Run as the engine, it is given the engine's arguments; run with the others, it does nothing.
+    let args: Vec<String> = std::env::args().collect();
+    if !args.iter().any(|arg| arg == "--host") {
+        return;
+    }
+    let after = |flag: &str| args.iter().position(|arg| arg == flag).map(|at| args[at + 1].clone());
+    assert_eq!(after("--host").as_deref(), Some("127.0.0.1"), "{args:?}");
+    assert!(after("-m").is_some_and(|model| Path::new(&model).is_file()), "{args:?}");
+    let port = after("--port").unwrap();
+    // How long it answers 503 before 200, an argument of its own: « never » never answers 200.
+    let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
+    let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
+    let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { continue };
+        let mut line = String::new();
+        let _ = BufReader::new(&stream).read_line(&mut line);
+        let ready = ready_at.is_some_and(|at| Instant::now() >= at);
+        let answer = match (line.starts_with("GET /health "), ready) {
+            (true, true) => "HTTP/1.1 200 OK\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{\"status\":\"ok\"}",
+            (true, false) => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        };
+        let _ = stream.write_all(answer.as_bytes());
+    }
+}
+
+/// A folder of the test's own, removed when it ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("kitokey-llm-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(llm::MODEL), b"GGUF").unwrap();
+        Self(folder)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The launch of the stand-in: this program, its test `stand_in` alone, then the engine's own arguments.
+/// Its `ready-after=` reaches it as a filter that names no test.
+fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after: Duration) -> Launch {
+    let mut before: Vec<OsString> = ["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--"]
+        .map(OsString::from)
+        .to_vec();
+    before.push(format!("ready-after={ready_after}").into());
+    Launch {
+        program: std::env::current_exe().unwrap(),
+        before,
+        model: folder.0.join(llm::MODEL),
+        pid_file: folder.0.join(llm::PID_FILE),
+        ready_within,
+        idle_after,
+    }
+}
+
+#[cfg(unix)]
+fn alive(pid: u32) -> bool {
+    // A zombie is gone for the person: reaped or not, it runs nothing.
+    let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok();
+    match state {
+        Some(stat) => !stat.rsplit(')').next().unwrap_or_default().trim_start().starts_with('Z'),
+        None => unsafe { libc::kill(pid as i32, 0) == 0 },
+    }
+}
+
+#[cfg(windows)]
+fn alive(pid: u32) -> bool {
+    let listed = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&listed.stdout).contains(&pid.to_string())
+}
+
+fn gone_within(pid: u32, within: Duration) -> bool {
+    let until = Instant::now() + within;
+    while Instant::now() < until {
+        if !alive(pid) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    !alive(pid)
+}
+
+fn health(address: &str) -> u16 {
+    let base = address.trim_end_matches("/v1");
+    ureq::get(format!("{base}/health"))
+        .call()
+        .map(|answer| answer.status().as_u16())
+        .unwrap_or(0)
+}
+
+#[test]
+fn the_engine_is_started_on_this_computer_and_checked_ready_before_its_address_is_given() {
+    let folder = Folder::new("ready");
+    let engine = Engine::new(launch(&folder, "400", Duration::from_secs(20), Duration::from_secs(300)));
+    let (address, _held) = engine.address().expect("the engine started");
+    assert!(address.starts_with("http://127.0.0.1:") && address.ends_with("/v1"), "{address}");
+    assert!(providers::local(&address), "{address}");
+    assert_eq!(health(&address), 200, "ready when its address is given");
+    // Asked again, the same engine: never a second one.
+    let pid = engine.pid().expect("its pid");
+    let (again, _held) = engine.address().unwrap();
+    assert_eq!((again, engine.pid()), (address, Some(pid)));
+    engine.stop();
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped, no process left");
+}
+
+#[test]
+fn an_engine_never_ready_within_its_bound_is_said_and_stopped() {
+    let folder = Folder::new("never");
+    let engine = Engine::new(launch(&folder, "never", Duration::from_millis(1500), Duration::from_secs(300)));
+    let began = Instant::now();
+    let refused = engine.address().expect_err("never ready");
+    assert!(began.elapsed() < Duration::from_secs(10), "bounded: {:?}", began.elapsed());
+    assert!(refused.contains("kitokey-llm"), "said, by its name: {refused}");
+    let pid = engine.last_pid().expect("it was started");
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once given up");
+}
+
+#[test]
+fn an_engine_that_cannot_start_is_said() {
+    let folder = Folder::new("missing");
+    let mut missing = launch(&folder, "0", Duration::from_secs(5), Duration::from_secs(300));
+    missing.program = folder.0.join("no-such-kitokey-llm");
+    missing.before.clear();
+    let refused = Engine::new(missing).address().expect_err("no program");
+    assert!(refused.contains("kitokey-llm"), "{refused}");
+}
+
+#[test]
+fn an_idle_engine_is_stopped_and_started_again_when_needed() {
+    let folder = Folder::new("idle");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(800)));
+    let (_, held) = engine.address().unwrap();
+    let pid = engine.pid().unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(alive(pid), "never stopped while a making holds it");
+    drop(held);
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once idle");
+    assert_eq!(engine.pid(), None);
+    let (address, _held) = engine.address().expect("started again");
+    assert_eq!(health(&address), 200);
+    engine.stop();
+}
+
+#[test]
+fn an_idle_engine_lives_its_idle_delay_counted_from_its_release() {
+    let folder = Folder::new("delay");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(2000)));
+    let (_, held) = engine.address().unwrap();
+    let pid = engine.pid().unwrap();
+    // Held longer than the delay: the delay is counted from the release, not from the start.
+    std::thread::sleep(Duration::from_millis(2500));
+    drop(held);
+    std::thread::sleep(Duration::from_millis(1000));
+    assert!(alive(pid), "still there halfway through its idle delay");
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once the delay is over");
+}
+
+#[test]
+fn an_engine_let_go_without_a_stop_leaves_no_process_nor_pid_file() {
+    let folder = Folder::new("dropped");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let (_, held) = engine.address().unwrap();
+    let pid = engine.pid().unwrap();
+    drop(held);
+    drop(engine);
+    assert!(gone_within(pid, Duration::from_secs(5)), "no process left");
+    let pid_file = folder.0.join(llm::PID_FILE);
+    let removed = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        !pid_file.exists()
+    });
+    assert!(removed, "no pid file left");
+}
+
+#[test]
+fn a_stopped_engine_leaves_no_pid_file() {
+    let folder = Folder::new("pidfile");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let _ = engine.address().unwrap();
+    let written = std::fs::read_to_string(folder.0.join(llm::PID_FILE)).expect("written at launch");
+    assert!(written.starts_with(&engine.pid().unwrap().to_string()), "{written}");
+    engine.stop();
+    assert!(!folder.0.join(llm::PID_FILE).exists());
+}
+
+/// Not a test of its own: a Kitokey that starts the engine, says its pid, and waits to be killed.
+#[test]
+fn parent_role() {
+    let Some(folder) = std::env::var_os("KITOKEY_LLM_PARENT") else {
+        return;
+    };
+    let folder = Folder(PathBuf::from(folder));
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let _held = engine.address().unwrap();
+    println!("engine {}", engine.pid().unwrap());
+    std::io::stdout().flush().unwrap();
+    std::thread::sleep(Duration::from_secs(60));
+    std::mem::forget(folder);
+}
+
+fn parent(folder: &Folder) -> (std::process::Child, u32) {
+    let mut parent = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "parent_role", "--nocapture", "--test-threads", "1"])
+        .env("KITOKEY_LLM_PARENT", &folder.0)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = BufReader::new(parent.stdout.take().unwrap());
+    let mut line = String::new();
+    // libtest writes « test parent_role ... » before it, on the same line.
+    let pid = loop {
+        line.clear();
+        assert!(out.read_line(&mut line).unwrap() > 0, "the parent said no engine");
+        if let Some((_, pid)) = line.split_once("engine ") {
+            break pid.trim().parse().unwrap();
+        }
+    };
+    std::thread::spawn(move || {
+        let mut rest = Vec::new();
+        let _ = out.read_to_end(&mut rest);
+    });
+    (parent, pid)
+}
+
+#[test]
+fn a_kitokey_killed_leaves_no_engine() {
+    let folder = Folder::new("killed");
+    let (mut kitokey, engine) = parent(&folder);
+    assert!(alive(engine));
+    kitokey.kill().unwrap();
+    let _ = kitokey.wait();
+    assert!(
+        gone_within(engine, Duration::from_secs(5)),
+        "the system stopped the engine with Kitokey"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
+    let folder = Folder::new("stale");
+    // An engine left: its pid file written, the engine running, Kitokey gone without a word.
+    let model = folder.0.join(llm::MODEL);
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut left = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
+        .arg(&model)
+        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let exe = std::env::current_exe().unwrap();
+    std::fs::write(folder.0.join(llm::PID_FILE), format!("{}\n{}\n", left.id(), exe.display())).unwrap();
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let _ = engine.address().unwrap();
+    let reaped = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        left.try_wait().unwrap().is_some()
+    });
+    assert!(reaped, "the engine left was stopped");
+    engine.stop();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pid_another_program_took_since_is_never_stopped() {
+    let folder = Folder::new("reused");
+    // The pid file names this program, but the pid now runs another one: it is left alone.
+    let mut other = Command::new("sleep").arg("30").spawn().unwrap();
+    let exe = std::env::current_exe().unwrap();
+    std::fs::write(folder.0.join(llm::PID_FILE), format!("{}\n{}\n", other.id(), exe.display())).unwrap();
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let _ = engine.address().unwrap();
+    assert!(other.try_wait().unwrap().is_none(), "another program's process is never stopped");
+    let _ = other.kill();
+    let _ = other.wait();
+    engine.stop();
+}
+
+#[test]
+fn with_no_ollama_and_its_model_here_auto_writes_with_kitokey_llm() {
+    let install = Writing {
+        provider: providers::ollama_address(providers::OLLAMA),
+        model: providers::RECOMMENDED.into(),
+        state: State::Install,
+    };
+    let auto = llm::instead(install.clone(), true);
+    assert_eq!(
+        (auto.provider.as_str(), auto.model.as_str(), auto.state),
+        (llm::MARKER, llm::MODEL, State::Ready)
+    );
+    assert!(providers::local(&auto.provider), "this computer's: no agreement asked");
+    assert_eq!(
+        llm::instead(install.clone(), false),
+        install,
+        "its model not here: Ollama to install, as before"
+    );
+}
+
+#[test]
+fn ollama_answering_is_still_taken_and_kitokey_llm_not_started() {
+    for state in [State::Ready, State::Download] {
+        let ollama = Writing {
+            provider: providers::ollama_address(providers::OLLAMA),
+            model: providers::RECOMMENDED.into(),
+            state,
+        };
+        assert_eq!(llm::instead(ollama.clone(), true), ollama);
+    }
+}
+
+#[test]
+fn a_confidential_meeting_with_ollama_silent_or_empty_is_written_by_kitokey_llm_when_its_model_is_here() {
+    let engine = Ok((llm::MARKER.to_string(), llm::MODEL.to_string()));
+    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), true), engine);
+    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), false), Err(Wait::Silent));
+    // Ollama answering with no model can write nothing: the engine instead, decided 2026-12-06 (#1461).
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), true), engine);
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), false), Err(Wait::Empty));
+    let ollama = Ok((providers::ollama_address(providers::OLLAMA), "qwen3:8b".to_string()));
+    assert_eq!(
+        llm::instead_of_silent(ollama.clone(), true),
+        ollama,
+        "Ollama holding a model: its own"
+    );
+}
+
+#[test]
+fn only_the_marker_is_resolved_to_the_engine() {
+    assert!(llm::is_marker(llm::MARKER));
+    assert!(!llm::is_marker(&providers::ollama_address(providers::OLLAMA)));
+}
+
+/// D143's download: the model fetched for the engine, from a server played here, its bytes known.
+mod fetched {
+    use std::{
+        fs,
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    use kitokey_shell::{
+        llm,
+        model::{self, Failed, Published},
+    };
+    use sha2::{Digest, Sha256};
+
+    fn body() -> Vec<u8> {
+        (0..200_000u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect()
+    }
+
+    fn published(body: &[u8], sha256: Option<&str>) -> Published {
+        let hex: String = Sha256::digest(body).iter().map(|byte| format!("{byte:02x}")).collect();
+        Published {
+            address: "unused",
+            host: "example.org",
+            bytes: body.len() as u64,
+            sha256: Box::leak(sha256.map_or(hex, str::to_owned).into_boxed_str()),
+        }
+    }
+
+    /// A server for one request each: from the range asked, or whole, cut after `cut` bytes if said.
+    fn served(cuts: Vec<Option<usize>>) -> String {
+        served_with(cuts, true)
+    }
+
+    /// As `served`, its length said or not: with none, a cut is a clean close, as a chunked or
+    /// close-delimited answer ends (nora's finding on #1457).
+    fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::MODEL);
+        thread::spawn(move || {
+            let body = body();
+            for cut in cuts {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut from = 0;
+                for line in BufReader::new(stream.try_clone().unwrap()).lines() {
+                    let line = line.unwrap();
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(range) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                        from = range.trim_end_matches('-').parse().unwrap();
+                    }
+                }
+                let status = if from > 0 { "206 Partial Content" } else { "200 OK" };
+                let rest = &body[from..];
+                let length = if length {
+                    format!("Content-Length: {}\r\n", rest.len())
+                } else {
+                    String::new()
+                };
+                let head = format!("HTTP/1.1 {status}\r\n{length}Connection: close\r\n\r\n");
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&rest[..cut.unwrap_or(rest.len())]);
+            }
+        });
+        address
+    }
+
+    #[test]
+    fn the_engine_s_model_is_fetched_whole_its_sum_checked_and_put_in_place() {
+        let models = tempfile::tempdir().unwrap();
+        let mut told = 0;
+        llm::fetch(&published(&body(), None), &served(vec![None]), models.path(), &mut |held| {
+            told = held
+        })
+        .unwrap();
+        assert_eq!(fs::read(models.path().join(llm::MODEL)).unwrap(), body());
+        assert_eq!(told, body().len() as u64, "how far it is, told up to the last byte");
+        assert!(!model::part(&models.path().join(llm::MODEL)).exists());
+    }
+
+    #[test]
+    fn no_room_for_it_is_said_before_anything_is_fetched_with_what_it_needs() {
+        let models = tempfile::tempdir().unwrap();
+        let huge = Published {
+            bytes: u64::MAX / 4,
+            ..published(&body(), None)
+        };
+        // Nothing listens there: a fetch begun would fail as cut, not as no room.
+        let said = llm::fetch(&huge, "http://127.0.0.1:9/none.gguf", models.path(), &mut |_| {}).unwrap_err();
+        let Failed::NoRoom { needed, free } = said else {
+            panic!("not said as no room: {said:?}")
+        };
+        assert_eq!(needed, u64::MAX / 4);
+        assert!(free < needed && free == model::free(models.path()).unwrap());
+        assert_eq!(fs::read_dir(models.path()).unwrap().count(), 0, "nothing written");
+    }
+
+    #[test]
+    fn a_cut_is_said_as_cut_never_left_as_the_model_and_taken_up_where_it_stopped() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let address = served(vec![Some(70_000), None]);
+        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
+        assert!(!to.exists(), "a cut file is never the model");
+        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
+        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), body());
+    }
+
+    #[test]
+    fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let address = served_with(vec![Some(70_000), None], false);
+        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
+        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
+        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), body());
+    }
+
+    #[test]
+    fn a_file_whose_sum_is_not_the_published_one_is_removed_and_said() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let wrong = published(&body(), Some(&"0".repeat(64)));
+        let said = llm::fetch(&wrong, &served(vec![None]), models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");
+        assert!(!to.exists() && !model::part(&to).exists(), "nothing of it kept");
+    }
+}

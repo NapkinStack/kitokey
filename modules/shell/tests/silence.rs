@@ -35,6 +35,21 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
     (
+        "formats_offered",
+        2,
+        "returns no `Result`: it cannot fail — Refaire's list and the summary's format named (D130)",
+    ),
+    (
+        "searched",
+        2,
+        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127; in the palette (D128), the meetings named so stay alone",
+    ),
+    (
+        "search_warmed",
+        2,
+        "returns no `Result`: it cannot fail (D127 b; asked at the first list drawn and on the search's focus, D127 c2); unanswered, the first search reads the files itself, only slower",
+    ),
+    (
         "dates_file_chosen",
         1,
         "returns an `Option`, `None` when the user closes the dialog: nothing chosen, nothing to say (D115)",
@@ -96,6 +111,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         "ollama_pull_offered",
         1,
         "returns no `Result`: how the fetch goes is said where it is shown",
+    ),
+    (
+        "llm_fetch",
+        1,
+        "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
     ),
     ("asked", 1, "model_offered_fetch or ollama_pull_offered: neither returns a `Result`"),
     (

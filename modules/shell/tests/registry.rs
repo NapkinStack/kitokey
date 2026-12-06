@@ -133,3 +133,23 @@ fn a_list_larger_than_64_kb_is_refused_before_it_is_read() {
     let text = format!("{}{padding}", one(&entry("https://huggingface.co/m.bin", "1", FINGERPRINT)));
     assert!(registry::read(&text).is_err());
 }
+
+/// The model the local engine writes the minutes with (ADR-0020, D142): named by the list as a
+/// Whisper model is — its address, size and SHA-256, the sum the download is checked against.
+#[test]
+fn the_list_shipped_names_the_local_engine_s_model_with_its_size_and_sum() {
+    let engine = registry::engine(registry::SHIPPED).expect("the list in modules/shell/registry names the engine's model");
+    assert_eq!(model::file(&engine), kitokey_shell::llm::MODEL);
+    assert_eq!(engine.host, "huggingface.co");
+    assert_eq!(engine.bytes, 5_027_783_488);
+    assert_eq!(engine.sha256, "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785");
+}
+
+#[test]
+fn a_list_naming_no_model_for_the_engine_says_so_and_still_reads_for_whisper() {
+    let text = one(&entry("https://huggingface.co/a/b/resolve/main/ggml-x.bin", "1", FINGERPRINT));
+    assert_eq!(registry::engine(&text).unwrap_err(), "the list names no model for the engine");
+    assert!(registry::read(&text).is_ok());
+    let no_size = r#"{"version": 1, "whisper": [], "llm": [{"address": "https://huggingface.co/q.gguf", "bytes": 0, "sha256": "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f"}]}"#;
+    assert_eq!(registry::engine(no_size).unwrap_err(), "the engine's model: no size");
+}

@@ -360,6 +360,49 @@ pub fn speakers(folder: &Path) -> Names {
     }
 }
 
+/// The language a transcript's header names (#1473): a code of ISO 639-1, as the shell writes it (`session-audio`'s
+/// `language`), or none — detected by the engine (`null`), or anything else, never put in a request as it is.
+pub fn language_of(transcript: &str) -> Option<String> {
+    let header: serde_json::Value = serde_json::from_str(transcript.lines().next()?).ok()?;
+    let code = header["language"].as_str()?;
+    (code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase())).then(|| code.to_string())
+}
+
+/// The sentence of a request that leaves the meeting's language for the model to guess.
+const GUESSED: &str = "Write everything in the language the meeting is held in";
+
+/// `asked` with the meeting's language said by its name when the header names one (#1473): a small local model left
+/// to infer it followed the language of these instructions, English. Said once more after the transcript, in that
+/// language itself: a 1B model follows the last words it reads and their language (gemma3:1b answered in English 2
+/// runs in 5 with the first sentence alone). None, `asked` as it is.
+pub fn in_language(asked: String, language: Option<&str>) -> String {
+    let Some(code) = language else { return asked };
+    let (name, closing) = match code {
+        "fr" => ("French", "Réponds en français, titres compris."),
+        "en" => ("English", "Answer in English, the titles included."),
+        "de" => ("German", "Antworte auf Deutsch, auch die Titel."),
+        "es" => ("Spanish", "Responde en español, también los títulos."),
+        "it" => ("Italian", "Rispondi in italiano, anche i titoli."),
+        "pt" => ("Portuguese", "Responda em português, incluindo os títulos."),
+        "nl" => ("Dutch", "Antwoord in het Nederlands, ook de titels."),
+        _ => ("", ""),
+    };
+    let (named, closing) = if name.is_empty() {
+        (
+            format!("Write everything in the language of ISO 639-1 code \"{code}\", the language the meeting is held in"),
+            format!("Answer in the language of ISO 639-1 code \"{code}\", the titles included."),
+        )
+    } else {
+        (
+            format!("Write everything in {name} ({code}), the language the meeting is held in"),
+            closing.to_string(),
+        )
+    };
+    let mut asked = asked.replacen(GUESSED, &named, 1);
+    asked.push_str(&format!("\n{closing}\n"));
+    asked
+}
+
 /// What a provider is asked for `minutes/v4`: [`request_in`] without a structure.
 pub fn request(segments: &[Segment], context: Option<&str>) -> String {
     request_in(segments, context, None)
@@ -369,6 +412,39 @@ pub fn request(segments: &[Segment], context: Option<&str>) -> String {
 /// v4's three otherwise, the context the user attached, the meeting.
 pub fn request_in(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>) -> String {
     request_named(segments, context, structure, &Names::default())
+}
+
+/// [`request_named`] for an engine asked with no key, sent `shape`'s schema (D141): the rules and the meeting the
+/// same, the minutes' Markdown form replaced by their JSON — the schema given as text, each content in Markdown, an
+/// action a line, the transcript never copied. Ollama advises the schema in the prompt beside its `format`
+/// (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05; ollama#18567, 2026-09-21); without it, S5 at
+/// 36f8f4a2 copied the transcript into the actions until cut. The decider agreed to this change of D5's request
+/// for that engine alone (2026-12-05).
+pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names, shape: &str) -> String {
+    let mut asked = request_named(segments, context, structure, names);
+    let from = asked.find("Open your answer on one line").expect("the request asks its form");
+    let (end, sections) = match structure {
+        None => ("in this order:\n", STRUCTURES[0].sections),
+        Some(structure) => ("What each section holds:\n", structure.sections),
+    };
+    let to = from + asked[from..].find(end).expect("the request lists its sections") + end.len();
+    let form = format!(
+        "Answer with one JSON object, nothing before or after it, as this JSON schema says:\n{shape}\n\
+         Its \"title\" names the meeting: a few words in the meeting's language saying what it was about, at most \
+         80 characters, never a date, without a slash. Each section is an object: its \"title\", a few words in the \
+         meeting's language naming the section, never its content; its \"content\", in Markdown, without a title. \
+         In the actions, one action a line, a bullet each. Never copy the transcript into a section: write what \
+         the meeting said, once. What each section holds, under its key, in this order:\n"
+    );
+    asked.replace_range(from..to, &form);
+    // The sections listed « 1. … » after it, each named by its key.
+    let mut at = from + form.len() - 1;
+    for (n, section) in sections.iter().enumerate() {
+        let item = format!("\n{}. ", n + 1);
+        at += asked[at..].find(&item).expect("the request lists each section") + item.len();
+        asked.insert_str(at, &format!("\"{}\": ", section.id));
+    }
+    asked
 }
 
 /// [`request_in`], each line saying its side's name beside the transcript's word, « me (Sarah) », and one rule saying
@@ -609,6 +685,63 @@ fn not_minutes(body: &str, sections: usize) -> Option<String> {
     said.contains(&false).then(|| "a section is empty".into())
 }
 
+/// The JSON schema of the minutes asked for (D141, #1221): the meeting's title, then one object per
+/// section of the structure — v4's three without one, `general`'s —, its title and its content, each
+/// required, nothing else. Plain enough for llama.cpp's grammar, which skips what it cannot hold:
+/// no `$ref`, no `pattern`. Written as text, in that order: the engine writes the keys in the order
+/// it reads them (llama.cpp's `common/json-schema-to-grammar.cpp`, `_build_object_rule`, read
+/// 2026-12-04), and serde_json's map sorts them — the minutes' title came last (S5 at 040f6abc).
+pub fn shape(structure: Option<&Structure>) -> String {
+    let structure = structure.unwrap_or(&STRUCTURES[0]);
+    let text = r#"{"type":"string","minLength":1}"#;
+    let section = format!(
+        r#"{{"type":"object","properties":{{"title":{text},"content":{text}}},"required":["title","content"],"additionalProperties":false}}"#
+    );
+    let ids: Vec<String> = structure
+        .sections
+        .iter()
+        .map(|section| serde_json::Value::from(section.id).to_string())
+        .collect();
+    let properties: String = ids.iter().map(|id| format!(",{id}:{section}")).collect();
+    let required: String = ids.iter().map(|id| format!(",{id}")).collect();
+    format!(
+        r#"{{"type":"object","properties":{{"title":{text}{properties}}},"required":["title"{required}],"additionalProperties":false}}"#
+    )
+}
+
+/// The answer as the minutes' Markdown: a thought left before it set aside; JSON in `shape`'s form
+/// written as its title and its sections, in the structure's order, judged then as any answer; any
+/// other text as it came, an engine that ignored the schema. JSON of another form is not minutes.
+fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std::borrow::Cow<'a, str>, Refused> {
+    let trimmed = answer.trim_start().trim_start_matches('\u{feff}');
+    let answer = match trimmed.strip_prefix("<think>").and_then(|rest| rest.split_once("</think>")) {
+        Some((_, after)) => after.trim_start(),
+        None => answer,
+    };
+    if !answer.trim_start().starts_with(['{', '[']) {
+        return Ok(answer.into());
+    }
+    let not_minutes = |why: &str| refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
+    let Ok(serde_json::Value::Object(said)) = serde_json::from_str::<serde_json::Value>(answer.trim()) else {
+        return not_minutes("its JSON does not read as an object");
+    };
+    let Some(title) = said.get("title").and_then(serde_json::Value::as_str) else {
+        return not_minutes("its JSON holds no title");
+    };
+    let mut written = format!("# {title}\n\n");
+    for section in structure.unwrap_or(&STRUCTURES[0]).sections {
+        let part = &said.get(section.id);
+        let (Some(named), Some(content)) = (
+            part.and_then(|part| part["title"].as_str()),
+            part.and_then(|part| part["content"].as_str()),
+        ) else {
+            return not_minutes(&format!("its JSON holds no section {}", section.id));
+        };
+        written.push_str(&format!("## {named}\n\n{content}\n\n"));
+    }
+    Ok(written.into())
+}
+
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a
 /// section; said apart, the meeting's name when `minutes/v3` lets it be one. Any other title
 /// stays, and is judged.
@@ -824,6 +957,7 @@ pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
 pub fn minutes_in(answer: &str, made: &Made, structure: Option<&Structure>) -> Result<Minutes, Refused> {
     // One way to end a line, before anything reads it: readers do not agree on a lone
     // carriage return, and the file is written with the line ends it was judged with.
+    let answer = in_sections(answer, structure)?;
     let unified = answer.replace("\r\n", "\n").replace('\r', "\n");
     let (title, body) = without_title(unified.trim().trim_start_matches('\u{feff}').trim());
     // Judged as it will be written: a section that held only a time it may not keep is empty.

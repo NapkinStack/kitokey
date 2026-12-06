@@ -1831,7 +1831,17 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 28] = [
+const KEPT: [(&str, &str, &str); 30] = [
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Searching…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Recherche…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
     (
         "ellipsis",
         r#"window.version_forget[0] "Delete…""#,
@@ -2302,7 +2312,8 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     const NAMES: [&str; 8] = ["unreadable", "error", "why", "failed", "refused", "detail", "reason", "problem"];
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
-    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "transcripts_failed", "failed_said"];
+    // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
+    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed_said"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -2723,7 +2734,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 18] = [
+const NOTIFYING: [&str; 19] = [
     "for_meeting",
     "of",
     "notice",
@@ -2741,6 +2752,7 @@ const NOTIFYING: [&str; 18] = [
     "carry_failed",
     "model_needed",
     "pulled",
+    "llm_fetched",
     "fetched",
 ];
 
@@ -2918,6 +2930,17 @@ fn every_notice(language: Language) -> Vec<Notice> {
             notices.push(words::fetched(&outcome, chosen, language));
         }
     }
+    for outcome in [
+        Ok(()),
+        Err(kitokey_shell::model::Failed::NoRoom {
+            needed: 5_000_000_000,
+            free: 1_000_000_000,
+        }),
+        Err(kitokey_shell::model::Failed::Cut("x".into())),
+        Err(kitokey_shell::model::Failed::NotPublished("x".into())),
+    ] {
+        notices.push(words::llm_fetched(&outcome, language));
+    }
     // Each one sent again with its meeting named first (D92): its title kept.
     let named: Vec<_> = notices
         .iter()
@@ -3088,4 +3111,35 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         let said = words::window(language);
         assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
     }
+}
+
+#[test]
+fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
+    // The offer's button says « 10 000 000 Go » (window.js `size`); its refusal, on the same card,
+    // says the sizes the same way: French units, digits grouped, a decimal comma (#1478).
+    let no_room = |needed, free| words::llm_fetched(&Err(kitokey_shell::model::Failed::NoRoom { needed, free }), Language::French).body;
+    assert_eq!(
+        no_room(10_000_000_000_000_000, 59_200_000_000),
+        "Il faut 10\u{202f}000\u{202f}000\u{a0}Go et 59\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(5_027_783_488, 1_240_000_000),
+        "Il faut 5\u{a0}Go et 1,2\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(999_999_999, 874_188_075),
+        "Il faut 1\u{a0}Go et 874\u{a0}Mo sont libres. Libérez de l’espace, puis réessayez."
+    );
+    // In English, the sentence is unchanged.
+    assert_eq!(
+        words::llm_fetched(
+            &Err(kitokey_shell::model::Failed::NoRoom {
+                needed: 5_027_783_488,
+                free: 1_240_000_000
+            }),
+            Language::English
+        )
+        .body,
+        "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
+    );
 }
