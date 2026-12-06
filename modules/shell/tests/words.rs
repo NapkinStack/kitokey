@@ -3111,3 +3111,33 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
     }
 }
+
+#[test]
+fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
+    // The offer's button says « 10 000 000 Go » (window.js `size`); its refusal, on the same card,
+    // says the sizes the same way: French units, digits grouped, a decimal comma (#1478).
+    let no_room = |needed, free| {
+        words::llm_fetched(&Err(kitokey_shell::model::Failed::NoRoom { needed, free }), Language::French).body
+    };
+    assert_eq!(
+        no_room(10_000_000_000_000_000, 59_200_000_000),
+        "Il faut 10\u{202f}000\u{202f}000\u{a0}Go et 59\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(5_027_783_488, 1_240_000_000),
+        "Il faut 5\u{a0}Go et 1,2\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(999_999_999, 874_188_075),
+        "Il faut 1\u{a0}Go et 874\u{a0}Mo sont libres. Libérez de l’espace, puis réessayez."
+    );
+    // In English, the sentence is unchanged.
+    assert_eq!(
+        words::llm_fetched(
+            &Err(kitokey_shell::model::Failed::NoRoom { needed: 5_027_783_488, free: 1_240_000_000 }),
+            Language::English
+        )
+        .body,
+        "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
+    );
+}
