@@ -17522,19 +17522,38 @@ def settings_engine_cards(now: dt.datetime) -> None:
         browser.execute_script(marked, "write")
         chose = browser.execute_script("refresh(); " + picked, "write", "mistral:7b")
         saved = wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in written(), 5)
-        chosen_seen, until = [], time.monotonic() + 2
-        while time.monotonic() < until:
-            chosen_seen.append(browser.execute_script("return document.querySelector('#engine-cards-write input[type=radio]:checked')?.value ?? null"))
-            time.sleep(0.05)
-        stale = [one for one in chosen_seen if one is not None and "qwen3:8b" in one]
+        # The writer's card shown chosen, read every 50 ms for 2 s: the values seen.
+        # `redrawn`: only once the marked box is replaced — a card not clicked stays chosen until a drawing.
+        def chosen_seen(redrawn=False):
+            seen, until = [], time.monotonic() + 2
+            while time.monotonic() < until:
+                seen.append(browser.execute_script("const box = document.getElementById('engine-cards-write');"
+                                                   " if (arguments[0] && (!box || box.dataset.before)) return null;"
+                                                   " return box?.querySelector('input[type=radio]:checked')?.value ?? null", redrawn))
+                time.sleep(0.05)
+            return seen
+        stale = [one for one in chosen_seen() if one is not None and "qwen3:8b" in one]
         again = drawn_with(browser, "write", "mistral:7b")
         check("two cards chosen in a row, Settings drawn again between: never the first card shown chosen once the second is saved, the second chosen",
               first and chose and saved and not stale and again, [written(), stale[:3], browser.execute_script(read, "write")])
+        # « Auto » chosen back, a drawing begun just before: Settings' own save (`save`) races it as the cards' did.
         browser.execute_script(marked, "write")
-        chose = pick(browser, "write", "")
+        chose = browser.execute_script("refresh(); " + picked, "write", "")
         auto = wait_for(browser, lambda b: "minutes_model" not in keys_of() and "minutes_provider" not in keys_of(), 5)
+        stale = [one for one in chosen_seen() if one is not None and "mistral:7b" in one]
         back = drawn_with(browser, "write", "")
-        check("« Auto » chosen back to write: no `minutes_provider`, no `minutes_model` in settings.toml, « Auto » chosen", chose and auto and back, [keys_of(), written()])
+        check("« Auto » chosen back to write, Settings drawn again just before: no `minutes_provider`, no `minutes_model` in settings.toml, never mistral shown chosen once saved, « Auto » chosen",
+              chose and auto and not stale and back, [keys_of(), written(), stale[:3]])
+        # The writer's own Ollama model saved from its setup (`minutesRow`), a drawing begun just before: never « Auto »
+        # shown chosen once qwen is saved, then qwen's card chosen.
+        browser.execute_script(marked, "write")
+        chose = browser.execute_script("const pick = document.getElementById('minutes'); if (!pick) return false; pick.value = arguments[0];"
+                                       " refresh(); document.getElementById('minutes-save').click(); return true", "qwen3:8b")
+        saved = wait_for(browser, lambda b: 'minutes_model = "qwen3:8b"' in written(), 5)
+        stale = [one for one in chosen_seen(redrawn=True) if one == ""]
+        again = drawn_with(browser, "write", "qwen3:8b")
+        check("the writer's model saved from its setup, Settings drawn again just before: never « Auto » shown chosen once qwen is saved, qwen's card chosen",
+              chose and saved and not stale and again, [written(), stale[:3], browser.execute_script(read, "write")])
         # The setup reached as a person reaches it: its « Avancé » unfolded, kept unfolded once drawn again.
         browser.find_element(By.ID, "model")
         unfolded = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model')?.getClientRects().length > 0"), 3)
