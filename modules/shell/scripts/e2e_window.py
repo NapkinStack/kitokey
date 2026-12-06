@@ -7928,7 +7928,7 @@ def versions_kept(now: dt.datetime) -> None:
     model —; the kept one is made current, said in a toast with « Annuler », which swaps them back; or deleted after
     a confirmation, « Annuler » focused, its button destructive (PDR-0008), to the trash; the current one cannot be
     deleted; the card no longer offers « Revenir à la version précédente ». The kept one can be seen (part 4b-2c): « Voir »
-    unfolds it under its row, read-only, said as the previous version with its line, « Rendre actuelle » at its foot.
+    unfolds it under its row, read-only, said as the previous version with its line, « Revenir à cette version » at its foot.
     The transcript's kept version deleted with the summary made on it (#1070), refused while the meeting is being made.
     Each gesture read on disk. In French."""
     print("VE. « Refaire ▾ › Versions »: the kept version made current, said with « Annuler », or deleted after asking (D121 4a)")
@@ -8003,11 +8003,11 @@ def versions_kept(now: dt.datetime) -> None:
         unfolded = browser.execute_script(seen, "minutes")
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-version-seen-{theme}", theme)
-        check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Rendre actuelle » its one button —, the page's summary still the current one",
+        check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Revenir à cette version » its one button —, the page's summary still the current one",
               folded is not None and folded[:2] == ["false", False] and unfolded is not None and unfolded[:2] == ["true", True]
               and "version précédente" in (unfolded[2] or "").lower() and "lecture seule" in (unfolded[2] or "")
               and "18 oct." in (unfolded[3] or "") and "La première version." in unfolded[4] and "Mistral" not in unfolded[4]
-              and unfolded[5] == 0 and unfolded[6] == ["Rendre actuelle"] and "La première version." not in unfolded[7]
+              and unfolded[5] == 0 and unfolded[6] == ["Revenir à cette version"] and "La première version." not in unfolded[7]
               and browser.execute_script("return document.activeElement?.id") == "minutes-seen", [folded, unfolded])
         found = axe_violations(browser)
         check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
@@ -8088,7 +8088,7 @@ def versions_kept(now: dt.datetime) -> None:
         heard = browser.execute_script(seen, "transcript")
         check("the transcript's kept version seen the same way: its lines, their time and text, read-only (part 4b-2c)",
               heard is not None and heard[:2] == ["true", True] and "[00:00]" in heard[4] and "premiere." in heard[4] and "deuxieme" not in heard[4]
-              and heard[5] == 0 and heard[6] == ["Rendre actuelle"], heard)
+              and heard[5] == 0 and heard[6] == ["Revenir à cette version"], heard)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         wait_for(browser, lambda b: not b.execute_script(rows), 3)
         forget("transcript")
