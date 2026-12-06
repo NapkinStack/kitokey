@@ -2733,7 +2733,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 18] = [
+const NOTIFYING: [&str; 19] = [
     "for_meeting",
     "of",
     "notice",
@@ -2751,6 +2751,7 @@ const NOTIFYING: [&str; 18] = [
     "carry_failed",
     "model_needed",
     "pulled",
+    "llm_fetched",
     "fetched",
 ];
 
@@ -2927,6 +2928,17 @@ fn every_notice(language: Language) -> Vec<Notice> {
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }
+    }
+    for outcome in [
+        Ok(()),
+        Err(kitokey_shell::model::Failed::NoRoom {
+            needed: 5_000_000_000,
+            free: 1_000_000_000,
+        }),
+        Err(kitokey_shell::model::Failed::Cut("x".into())),
+        Err(kitokey_shell::model::Failed::NotPublished("x".into())),
+    ] {
+        notices.push(words::llm_fetched(&outcome, language));
     }
     // Each one sent again with its meeting named first (D92): its title kept.
     let named: Vec<_> = notices
