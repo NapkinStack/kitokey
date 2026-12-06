@@ -1189,11 +1189,18 @@ def axe_violations(browser) -> list:
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
+    # #1357: and what would start moving while axe runs — a part of the page shown again, a dialog's pop begun late
+    # under load — is held still for as long as it measures (Playwright's `animations: "disabled"`), then let go, the
+    # finite motions that letting go starts again finished at once: the page as it rests, measured, and left so.
     result = browser.execute_script(
-        "let t0 = 0;"
+        "let t0 = 0; const still = document.createElement('style');"
+        " still.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';"
+        " const letGo = () => { still.remove(); void document.body.offsetWidth; for (const a of document.getAnimations())"
+        " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
         " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
         ".map((a) => a.finished.catch(() => null)))"
-        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); document.head.append(still); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        ".finally(letGo)"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
         f" t0, t1: Math.round(document.timeline.currentTime), moving: {moving},"
         " related: r.violations.concat(r.incomplete).flatMap((v) => v.nodes.slice(0, 3).map((n) => [v.id, n.target.join(' '),"
