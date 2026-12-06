@@ -842,6 +842,20 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, in place of that button. When: the model
     /// is being downloaded. At most: one line. Placeholders: {} how far, in percent.
     pub offered_far: &'static str,
+    /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143).
+    /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
+    /// 50 characters. Placeholders: {} its size.
+    pub llm_offer: &'static str,
+    /// Shows: under that button, where it is fetched from (D126's welcome caption, #1461). When: the button
+    /// is offered. At most: one line. Placeholders: {} its host.
+    pub llm_from: &'static str,
+    /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
+    /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
+    pub llm_far: &'static str,
+    /// Shows: a confidential meeting's summary card, before the button that fetches the summary
+    /// engine (D143). When: Ollama does not answer, and the engine can be fetched. At most: one line.
+    /// Placeholders: none.
+    pub llm_needed: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
@@ -854,6 +868,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for.
     /// When: always. At most: one line. Placeholders: none.
     pub offered_ollama_good: &'static str,
+    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When: no
+    /// Ollama answers, Kitokey's own engine runs it (D143). At most: one line. Placeholders: none.
+    pub offered_llm_good: &'static str,
     /// Shows: Settings, « Modèles », models to download, beside the summary's model. When: no
     /// Ollama answers on this computer. At most: one line. Placeholders: none.
     pub offered_needs_ollama: &'static str,
@@ -1691,6 +1708,15 @@ pub struct Window {
     pub version_forget_failed: &'static str,
     /// Shows: « Versions »'s dialog, its last button (D121 4a). When: always. At most: one word. Placeholders: none.
     pub versions_close: &'static str,
+    /// Shows: « Versions »'s dialog, the kept version's first button, a disclosure (D121 4b-2c). When: one is kept.
+    /// At most: one word. Placeholders: none.
+    pub version_see: &'static str,
+    /// Shows: « Versions »'s dialog, the heading of the kept version unfolded by « Voir » (D121 4b-2c). When: it is
+    /// unfolded. At most: one line. Placeholders: none.
+    pub version_seen: &'static str,
+    /// Shows: « Versions »'s dialog, the button at the foot of the kept version unfolded by « Voir », making it current
+    /// (D121 4b-2c, as Google Docs' « Restaurer cette version »). When: it is unfolded. At most: four words. Placeholders: none.
+    pub version_seen_made_current: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as an error above its button (#771). When: the redo
     /// could not start. At most: no limit. Placeholders: {} what is wrong and what to do, as the failure
     /// says it.
@@ -2383,9 +2409,14 @@ pub fn window(language: Language) -> Window {
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
+            llm_offer: "Download the summary engine ({})",
+            llm_from: "From {}, verified before use.",
+            llm_far: "{}% · about {} min left",
+            llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
             offered_ollama_good: "For summaries, on this computer, with Ollama",
+            offered_llm_good: "For summaries, on this computer",
             offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -2681,6 +2712,9 @@ pub fn window(language: Language) -> Window {
             undo: "Undo",
             version_forget_failed: "Couldn’t delete the previous version: {}",
             versions_close: "Close",
+            version_see: "See",
+            version_seen: "Previous version, read-only",
+            version_seen_made_current: "Restore this version",
             redo_not_done: "Not redone: {}",
             redo_keeps_minutes: "The current summary is kept; write it again afterwards if needed.",
             make_minutes: "Write summary",
@@ -3004,9 +3038,14 @@ pub fn window(language: Language) -> Window {
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
+            llm_offer: "Télécharger le moteur de rédaction ({})",
+            llm_from: "Depuis {}, vérifié avant utilisation.",
+            llm_far: "{}\u{202f}% · environ {}\u{a0}min restantes",
+            llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
             offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
+            offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
@@ -3320,6 +3359,9 @@ pub fn window(language: Language) -> Window {
             undo: "Annuler",
             version_forget_failed: "Impossible de supprimer la version précédente\u{a0}: {}",
             versions_close: "Fermer",
+            version_see: "Voir",
+            version_seen: "Version précédente, en lecture seule",
+            version_seen_made_current: "Revenir à cette version",
             redo_not_done: "Pas refait\u{a0}: {}",
             redo_keeps_minutes: "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin.",
             make_minutes: "Rédiger le compte rendu",
@@ -4535,14 +4577,14 @@ pub fn follows(language: Language) -> &'static str {
 }
 
 /// The menu's entry that fetches the default model: what it is, how big, and from where — the
-/// user's click on it is their agreement.
-pub fn download(language: Language, size: &str, host: &str) -> String {
+/// user's click on it is their agreement. Its size in the language's units, as the window says it (#1480).
+pub fn download(language: Language, bytes: u64, host: &str) -> String {
     // Shows: the Kitokey icon's menu, as a menu entry. When: the default model is not here.
     // At most: about 60 characters. Placeholders: {size} the model's size, {host} where it comes
     // from.
     match language {
-        Language::English => format!("Download the model ({size}, {host})"),
-        Language::French => format!("Télécharger le modèle ({size}, {host})"),
+        Language::English => format!("Download the model ({size}, {host})", size = crate::model::size(bytes)),
+        Language::French => format!("Télécharger le modèle ({size}, {host})", size = taille(bytes)),
     }
 }
 
@@ -4569,6 +4611,34 @@ pub fn fetching(language: Language, held: u64, bytes: u64) -> String {
         .to_string();
     }
     downloading(language, held * 100 / bytes.max(1))
+}
+
+/// A size in French, as the window's `size` says it with `Intl` (window.js): the window's units, the unit
+/// chosen on the value as written, a decimal only under 10, digits grouped by a narrow no-break
+/// space, a decimal comma — « 10 000 000 Go », « 1,2 Go » (#1478).
+fn taille(bytes: u64) -> String {
+    let rounded = |v: f64, unit: usize| {
+        let d = if v < 10.0 && unit > 0 { 10.0 } else { 1.0 };
+        (v * d).round() / d
+    };
+    let (mut value, mut unit) = (bytes as f64, 0);
+    while rounded(value, unit) >= 1000.0 && unit < 3 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let tenths = (rounded(value, unit) * 10.0).round() as u64;
+    let whole = (tenths / 10).to_string();
+    let mut grouped = String::new();
+    for (index, digit) in whole.chars().enumerate() {
+        if index > 0 && (whole.len() - index).is_multiple_of(3) {
+            grouped.push('\u{202f}');
+        }
+        grouped.push(digit);
+    }
+    if !tenths.is_multiple_of(10) {
+        grouped.push_str(&format!(",{}", tenths % 10));
+    }
+    format!("{grouped}\u{a0}{}", window(Language::French).units[unit])
 }
 
 /// Why the system's trash did not take the audio, in the user's words rather than the system's.
@@ -4728,11 +4798,11 @@ pub fn carry_failed(language: Language) -> Notice {
     }
 }
 
-pub fn model_needed(language: Language, size: &str, host: &str) -> Notice {
+pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
     // Shows: a notification, its title then its body. When: a transcript needs the default model
     // and it is not here. At most: the title, 50 characters; the body, no limit. Placeholders:
     // {entry} the menu's entry that fetches it.
-    let entry = download(language, size, host);
+    let entry = download(language, bytes, host);
     let (title, body) = match language {
         Language::English => (
             "Transcription model needed",
@@ -4800,8 +4870,8 @@ pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Languag
             "Pas assez d’espace pour le moteur",
             format!(
                 "Il faut {needed} et {free} sont libres. Libérez de l’espace, puis réessayez.",
-                needed = size(*needed),
-                free = size(*free)
+                needed = taille(*needed),
+                free = taille(*free)
             ),
         ),
         (Err(Failed::Cut(_)), English) => (

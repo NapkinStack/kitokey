@@ -214,6 +214,9 @@ struct Shell {
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
     fetched: Mutex<Option<(String, u64, u64)>>,
+    /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
+    /// a retry, until the next fetch begins (D143).
+    llm_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
@@ -635,6 +638,7 @@ fn main() {
                 ollama_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
+                llm_failed: Mutex::new(None),
                 refused: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
@@ -1985,6 +1989,10 @@ struct Previous {
     made_in: Option<f64>,
     cost: Option<f64>,
     currency: Option<String>,
+    // What « Versions › Voir » unfolds, read-only (D121 4b-2c): a summary's body as its card draws it, a
+    // transcript's lines; the other none.
+    body: Option<String>,
+    segments: Option<Vec<meeting::Segment>>,
 }
 
 /// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
@@ -2041,6 +2049,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: Some(kept.body),
+                segments: None,
             }),
             _ => None,
         },
@@ -2053,6 +2063,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: None,
+                segments: Some(kept.segments),
             }),
             _ => None,
         },
@@ -4227,6 +4239,12 @@ struct Makings {
     /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
     ollama_waiting: HashMap<String, Wait>,
     ollama_recommended: &'static str,
+    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    llm_offer: Option<LlmOffer>,
+    /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
+    llm_failed_said: Option<String>,
+    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
@@ -4235,6 +4253,13 @@ struct Makings {
     /// Every summary is written to a folder too (D109); those not written there, by their meeting.
     export: bool,
     not_exported: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct LlmOffer {
+    file: &'static str,
+    bytes: u64,
+    host: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -4372,6 +4397,9 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, wait)| (named(folder), *wait))
             .collect(),
         ollama_recommended: providers::RECOMMENDED,
+        llm_offer: llm_offer(),
+        llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
+        llm_here: llm_here(),
         stopped: shell
             .stopped
             .lock()
@@ -5687,12 +5715,13 @@ fn published_named(index: usize) -> Option<Published> {
 fn offer(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let wanted = published();
-    let size = model::size(wanted.bytes);
-    tell(app, &words::model_needed(shell.language(), &size, wanted.host));
+    tell(app, &words::model_needed(shell.language(), wanted.bytes, wanted.host));
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
         let shell = app.state::<Shell>();
-        let _ = shell.download.set_text(words::download(shell.language(), &size, wanted.host));
+        let _ = shell
+            .download
+            .set_text(words::download(shell.language(), wanted.bytes, wanted.host));
         let _ = shell.download.set_enabled(true);
         if !shell
             .menu
@@ -5835,6 +5864,18 @@ fn llm_published() -> Option<Published> {
     registry::engine(registry::SHIPPED).ok()
 }
 
+/// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
+fn llm_offer() -> Option<LlmOffer> {
+    if llm_here() || !llm_launch().program.is_file() {
+        return None;
+    }
+    llm_published().map(|wanted| LlmOffer {
+        file: llm::MODEL,
+        bytes: wanted.bytes,
+        host: wanted.host,
+    })
+}
+
 /// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
@@ -5850,6 +5891,7 @@ fn llm_fetch(app: AppHandle) {
         return;
     }
     *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
+    *shell.llm_failed.lock().unwrap() = None;
     let app = app.clone();
     std::thread::spawn(move || {
         let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
@@ -5863,7 +5905,11 @@ fn llm_fetch(app: AppHandle) {
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
-        tell(&app, &words::llm_fetched(&outcome, shell.language()));
+        let notice = words::llm_fetched(&outcome, shell.language());
+        if outcome.is_err() {
+            *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
+        }
+        tell(&app, &notice);
         // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
@@ -5939,7 +5985,7 @@ fn fetch(app: &AppHandle, index: usize) {
         let chosen = shell.settings().model == to;
         tell(&app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
-            let text = words::download(shell.language(), &model::size(published().bytes), published().host);
+            let text = words::download(shell.language(), published().bytes, published().host);
             return label(&app, Some(text), true);
         }
         if index != 0 {
@@ -5982,7 +6028,7 @@ fn relabel(app: &AppHandle) {
         let default = model::file(&model::DEFAULT);
         let text = match shell.fetched.lock().unwrap().as_ref() {
             Some((file, held, _)) if file == default => words::fetching(shell.language(), *held, wanted.bytes),
-            _ => words::download(shell.language(), &model::size(wanted.bytes), wanted.host),
+            _ => words::download(shell.language(), wanted.bytes, wanted.host),
         };
         let _ = shell.download.set_text(text);
     });

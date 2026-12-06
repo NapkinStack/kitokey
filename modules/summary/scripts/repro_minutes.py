@@ -90,9 +90,9 @@ lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp"
 at, turn = 0.0, 0
 while turn < turns:
     me = turn % 2 == 0
-    said = [sentence() for _ in range(random.randint(1, 4))]
+    turn_said = [sentence() for _ in range(random.randint(1, 4))]
     # One segment a sentence, as Whisper cut the bench's turns: each line carries its own time and speaker.
-    for text in said:
+    for text in turn_said:
         length = len(text) / 14  # espeak-ng at -s 155: some 14 characters a second (the times only)
         lines.append({"type": "segment", "speaker": "me" if me else "others", "track": "local" if me else "remote",
                       "voice": None, "start": round(at, 2), "end": round(at + length, 2), "text": text})

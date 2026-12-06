@@ -1496,6 +1496,9 @@ def model_offered(now: dt.datetime) -> None:
         speak("")
         check("the tray's entry that fetches it speaks the language chosen, at once", offered and english
               and wait_for(browser, lambda b: tray(b, "Télécharger le modèle"), 5), tray_labels())
+        # Its size said as the window says it, « 300 ko », a no-break space before the unit (#1480).
+        check("the tray's entry says the model's size in French units, as the window does (#1480)",
+              f"Télécharger le modèle (300\u00a0ko, {host})" in tray_labels(), tray_labels())
         # Offered, it stays the same button across the page's readings: a focus on it is kept.
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
@@ -2961,8 +2964,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
     (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
-    # The engine stood in: it says its arguments and its pid, and answers /health as llama.cpp's server does.
-    engine, said, pid_file = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid"
+    # The engine stood in: it says its arguments, its pid and its port, and answers /health as llama.cpp's server does.
+    engine, said, pid_file, bound = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid", WORK / "llm-port"
     engine.write_text(
         "#!/usr/bin/env python3\n"
         "import http.server, os, sys\n"
@@ -2975,7 +2978,11 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         "        self.end_headers()\n"
         "    def log_message(self, *_):\n"
         "        pass\n"
-        "http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health).serve_forever()\n")
+        # Given port 0, it binds a free port itself and says which, as llama.cpp's server does (#1481).
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        f"open({str(bound)!r}, 'w').write(str(served.server_port))\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
     engine.chmod(0o755)
     writing = WORK / "summary-args"
     read = lambda path: path.read_text() if path.exists() else ""
@@ -2993,10 +3000,12 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
             written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file() and b.execute_script(idle), 20)
             args = read(said).split()
-            port = args[args.index("--port") + 1] if "--port" in args else None
+            port = read(bound).strip() or None
             check("no Ollama, its model here: kitokey-llm started on 127.0.0.1 with the model in Kitokey's models folder (D143)",
                   args[:2] == ["-m", str(models / "Qwen3-8B-Q4_K_M.gguf")] and "--host" in args and args[args.index("--host") + 1] == "127.0.0.1",
                   args)
+            check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
+                  "--port" in args and args[args.index("--port") + 1] == "0", args)
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
@@ -3044,6 +3053,195 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         check("kitokey-llm refused: the making failed, its reason in the log, kitokey-summary never started (D143)",
               failed and failed_said() != "" and not writing.exists() and not (refused / "minutes.md").exists(),
               [failed, failed_said()[-300:], read(writing)])
+
+
+def kitokey_llm_fetched(now: dt.datetime) -> None:
+    """DR. D143: no Ollama, `kitokey-llm` shipped, its model absent — offered where Ollama was: a confidential
+    meeting's summary card and Settings' list, never Ollama's install. Fetched on a click: how far and how long said,
+    no room said before anything is fetched, a cut said and taken up where it stopped, a wrong sum said and nothing
+    kept; once it is here, the minutes that waited written by it. The published file and the engine stood in."""
+    print("DR. no Ollama, kitokey-llm's model offered and fetched: progress, no room, a cut, a wrong sum, then written (D143)")
+    body = bytes((n * 2654435761 >> 24) & 0xFF for n in range(3_000_000))
+    sha = hashlib.sha256(body).hexdigest()
+    asked: list[str] = []
+    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    cuts = [1_200_000]
+
+    class Published(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            ranged = self.headers.get("Range", "")
+            asked.append(ranged)
+            start = int(ranged.removeprefix("bytes=").rstrip("-")) if ranged else 0
+            rest = body[start:]
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(rest)))
+            self.end_headers()
+            cut = cuts.pop(0) if cuts else None
+            try:
+                if cut is None:
+                    self.wfile.write(rest)
+                    return
+                for at in range(0, cut, 30_000):
+                    self.wfile.write(rest[at:min(at + 30_000, cut)])
+                    self.wfile.flush()
+                    time.sleep(0.15)
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Published)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_address[1]}/Qwen3-8B-Q4_K_M.gguf"
+    # The engine stood in, as DQ's: it answers /health as llama.cpp's server does.
+    engine = WORK / "kitokey-llm-fetched-engine"
+    engine.write_text(
+        "#!/usr/bin/env python3\n"
+        "import http.server, sys\n"
+        "class Health(http.server.BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health' else 404)\n"
+        "        self.send_header('content-length', '0')\n"
+        "        self.end_headers()\n"
+        "    def log_message(self, *_):\n"
+        "        pass\n"
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
+    engine.chmod(0o755)
+    meetings = WORK / "kitokey-llm-fetched"
+    meeting = meetings / "2026-10-21_10-00"
+    session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    (meeting / "confidential").touch()
+    data = WORK / "data-kitokey-llm-fetched"
+    models = data / "kitokey" / "models"
+    state = "return document.getElementById('minutes-state')?.innerText || ''"
+    focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
+    button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
+
+    def started(published: str, ollama: str = "http://127.0.0.1:9") -> "Window":
+        # Ollama silent by default: its address a port nothing answers on.
+        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=ollama)
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
+        return window
+
+    def offered(browser) -> bool:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+        press(browser, "make-minutes")
+        return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
+
+    # No room: said before anything is fetched, with what it needs; Settings' list offers the engine, not Ollama.
+    with started(f"{address} {10 ** 16} {sha}") as browser:
+        shown = offered(browser)
+        source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
+        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
+              shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
+              and browser.execute_script(source).startswith("Depuis 127.0.0.1")
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
+              and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+        found = axe_violations(browser)
+        check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
+        press(browser, "llm-fetch")
+        refused = wait_for(browser, lambda b: "Libérez de l’espace" in b.execute_script(state), 10)
+        check("no room: said in place before anything is fetched, how much it needs, Try again (D143)",
+              refused and "Il faut " in browser.execute_script(state) and button(browser, "llm-fetch") == "Réessayer"
+              and asked == [] and not (models.exists() and any(models.iterdir())),
+              [browser.execute_script(state), asked])
+        check("the engine's button pressed, then said refused: the focus not left to the page's start (WCAG 2.4.3, D101)",
+              browser.execute_script(focused) != "body", browser.execute_script(focused))
+        found = axe_violations(browser)
+        check("the card said refused, Réessayer: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        # Its button drawn anew by a later reading — the page's own, its last drawing forgotten —: the focus kept on it (#1461).
+        browser.execute_script("const b = document.getElementById('llm-fetch'); b.focus(); b.dataset.old = '1';"
+                               "document.getElementById('minutes-state').dataset.key = ''")
+        anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('llm-fetch')?.dataset.old === undefined"), 5)
+        check("the card's engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
+              anew and browser.execute_script(focused) == "llm-fetch", [anew, browser.execute_script(focused)])
+        browser.find_element(By.ID, "settings-link").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
+        press(browser, "offered-toggle")
+        item = "return document.querySelector('#offered li[data-by]')?.innerText || ''"
+        listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
+        check("Settings' list, Ollama absent: the engine offered in its place, never « Nécessite Ollama » (D143)",
+              listed and "Ollama" not in browser.execute_script(item), browser.execute_script(item))
+        browser.execute_script("const b = document.getElementById('offered-llm'); b.focus(); b.dataset.old = '1';"
+                               "document.querySelector('#offered li[data-by]').dataset.kind = ''")
+        anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('offered-llm')?.dataset.old === undefined"), 5)
+        check("Settings' engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
+              anew and browser.execute_script(focused) == "offered-llm", [anew, browser.execute_script(focused)])
+
+    # Ollama answering with no model (#1461): the engine offered in its place, never Ollama's own model nor the page's list.
+    class Empty(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("content-length", "13")
+            self.end_headers()
+            self.wfile.write(b'{"models":[]}')
+
+        def log_message(self, *_):
+            pass
+
+    empty = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Empty)
+    threading.Thread(target=empty.serve_forever, daemon=True).start()
+    with started(f"{address} {len(body)} {sha}", f"http://127.0.0.1:{empty.server_address[1]}") as browser:
+        shown = offered(browser)
+        listed = browser.execute_script("const l = document.querySelector('#minutes-state')?.parentElement?.querySelector('.make-with'); return !l || l.hidden")
+        check("Ollama answering with no model, the engine offerable: the card offers it, not Ollama nor qwen3:8b, no model list (#1461)",
+              shown and "Ollama" not in browser.execute_script(state) and "qwen3" not in browser.execute_script(state)
+              and listed and not browser.find_elements(By.ID, "ollama-fetch"), [browser.execute_script(state), listed])
+    empty.shutdown()
+
+    # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
+    with started(f"{address} {len(body)} {sha}") as browser:
+        offered(browser)
+        press(browser, "llm-fetch")
+        # Its first 2 s: how far alone, the speed not yet measured — the page reads every 1.5 s, so a reading falls in them.
+        early = wait_for(browser, lambda b: "Téléchargement… " in b.execute_script(state), 10)
+        # Counted in time, not in readings: a reading's own cost never stretches it past the third, at 3 s (lina, #1461).
+        end, first = time.monotonic() + 1.8, []
+        while time.monotonic() < end:
+            first.append(browser.execute_script(state))
+            time.sleep(0.1)
+        check("its first 2 s: « Téléchargement… n % », no time left until its speed is measured over 2 s (D143)",
+              early and not any("min restantes" in said for said in first), first)
+        far = re.compile(r"\d+\u202f% · environ \d+\u00a0min restantes")
+        timed = wait_for(browser, lambda b: far.search(b.execute_script(state)), 10)
+        check("while it comes: « n % · environ X min restantes », from its speed (D143)", timed, browser.execute_script(state))
+        cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
+        part = models / "Qwen3-8B-Q4_K_M.gguf.part"
+        check("cut: said in place, Try again, what came kept and never the model (D143)",
+              cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
+              and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
+        browser.execute_script("document.getElementById('llm-fetch').focus()")
+        press(browser, "llm-fetch")
+        # Read once the button is gone — what says it coming, or the minutes written, in its place: until then it holds the focus.
+        gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
+        after_again = browser.execute_script(focused)
+        check("Réessayer pressed, what says it coming in its place: the focus not left to the page's start (WCAG 2.4.3, D101)",
+              gone and after_again != "body", [gone, after_again])
+        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
+        check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
+              written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,
+              [asked, written])
+    # A wrong sum: said, nothing of it kept.
+    (models / "Qwen3-8B-Q4_K_M.gguf").unlink()
+    (meeting / "minutes.md").unlink()
+    with started(f"{address} {len(body)} {'0' * 64}") as browser:
+        offered(browser)
+        press(browser, "llm-fetch")
+        wrong = wait_for(browser, lambda b: "n’était pas celui attendu" in b.execute_script(state), 20)
+        check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
+              wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
+              [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+    server.shutdown()
 
 
 def first_run(now: dt.datetime) -> None:
@@ -8005,8 +8203,10 @@ def versions_kept(now: dt.datetime) -> None:
     is kept (D113); its dialog lists the current one and the kept one, each with its line of provenance — when, its
     model —; the kept one is made current, said in a toast with « Annuler », which swaps them back; or deleted after
     a confirmation, « Annuler » focused, its button destructive (PDR-0008), to the trash; the current one cannot be
-    deleted; the card no longer offers « Revenir à la version précédente ». The transcript's kept version deleted with
-    the summary made on it (#1070), refused while the meeting is being made. Each gesture read on disk. In French."""
+    deleted; the card no longer offers « Revenir à la version précédente ». The kept one can be seen (part 4b-2c): « Voir »
+    unfolds it under its row, read-only, said as the previous version with its line, « Revenir à cette version » at its foot.
+    The transcript's kept version deleted with the summary made on it (#1070), refused while the meeting is being made.
+    Each gesture read on disk. In French."""
     print("VE. « Refaire ▾ › Versions »: the kept version made current, said with « Annuler », or deleted after asking (D121 4a)")
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
             " && m.minutes_waiting.length === 0)")
@@ -8014,6 +8214,21 @@ def versions_kept(now: dt.datetime) -> None:
             ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.title').textContent, r.querySelector('.provenance').textContent,"
             " [...r.querySelectorAll('button')].map((b) => b.textContent.trim())]) : null")
     toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button')].map((b) => b.textContent.trim())] : null"
+    # The kept version of a step unfolded by its « Voir » (part 4b-2c): the button's state, then its panel — shown, its
+    # heading, its line, its text, what in it can be typed into, its buttons — and the summary on the page behind.
+    seen = ("const b = document.getElementById(`${arguments[0]}-seen`); const p = b && document.getElementById(b.getAttribute('aria-controls'));"
+            " return b ? [b.getAttribute('aria-expanded'), !!p && !p.hidden, p?.querySelector('h4')?.textContent ?? null,"
+            " p?.querySelector('.provenance')?.textContent ?? null, p?.querySelector('.seen-text')?.textContent ?? '',"
+            " p ? p.querySelectorAll('input, textarea, [contenteditable=true]').length : null,"
+            " p ? [...p.querySelectorAll('button')].map((x) => x.textContent.trim()) : null,"
+            " document.querySelector('.card.minutes .body')?.textContent ?? ''] : null")
+    # Its outline (ines, #1462): the kept text's own headings — none at h2 beside « Versions », its titles at h5 under the
+    # panel's h4 —, and its scrolling frame a region named by that h4 (WAI-ARIA APG's scrollable region), a Tab stop
+    # however short its text (WCAG 2.1.1); the panel itself labelled by that h4 (APG's disclosure; ines's m6, m7).
+    outline = ("const p = document.getElementById(`${arguments[0]}-seen-panel`); const t = p?.querySelector('.seen-text');"
+               " return p ? [p.querySelectorAll('h1, h2, h3').length, [...p.querySelectorAll('h5')].map((h) => h.textContent),"
+               " t?.getAttribute('role') ?? null, t?.getAttribute('aria-labelledby') === p.querySelector('h4')?.id,"
+               " t?.tabIndex ?? null, p.getAttribute('aria-labelledby') === p.querySelector('h4')?.id] : null")
     meetings = WORK / "versions"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
@@ -8064,11 +8279,37 @@ def versions_kept(now: dt.datetime) -> None:
               len(mine) == 2 and mine[0][1:3] == ["current", "Actuelle"] and "Mistral" in mine[0][3] and mine[0][4] == []
               and mine[1][1:3] == ["previous", "Précédente"] and "18 oct." in mine[1][3] and "Qwen3 14b" in mine[1][3]
               and "en 2 min 05 s" in mine[1][3] and "0,012" in mine[1][3] and "$" in mine[1][3]
-              and mine[1][4] == ["Rendre actuelle", "Supprimer…"], listed)
+              and mine[1][4][:1] == ["Voir"] and mine[1][4][-2:] == ["Rendre actuelle", "Supprimer…"], listed)
+        folded = browser.execute_script(seen, "minutes")
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        unfolded = browser.execute_script(seen, "minutes")
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d121-version-seen-{theme}", theme)
+        check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Revenir à cette version » its one button —, the page's summary still the current one",
+              folded is not None and folded[:2] == ["false", False] and unfolded is not None and unfolded[:2] == ["true", True]
+              and "version précédente" in (unfolded[2] or "").lower() and "lecture seule" in (unfolded[2] or "")
+              and "18 oct." in (unfolded[3] or "") and "La première version." in unfolded[4] and "Mistral" not in unfolded[4]
+              and unfolded[5] == 0 and unfolded[6] == ["Revenir à cette version"] and "La première version." not in unfolded[7]
+              and browser.execute_script("return document.activeElement?.id") == "minutes-seen", [folded, unfolded])
+        shape = browser.execute_script(outline, "minutes")
+        check("the kept summary unfolded keeps its outline under the panel's heading: its section titles h5, none at h2 beside « Versions »; its frame a region named by that heading, reached by Tab (WCAG 1.3.1, 2.1.1); the panel labelled by it",
+              shape == [0, ["Points saillants", "Actions", "Points clés"], "region", True, 0, True], shape)
         found = axe_violations(browser)
-        check("fr, light: « Versions » open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
-        if mine:
-            press(browser, "minutes-made-current")
+        check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # Dark too: the panel's border and soft text are its own (ines, #1462); the theme's roles put on the page, then taken off.
+        browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens("dark"), "dark")
+        found = axe_violations(browser)
+        browser.execute_script("document.documentElement.style.cssText = ''")
+        check("fr, dark: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        again = browser.execute_script(seen, "minutes")
+        check("« Voir » pressed again folds it", again is not None and again[:2] == ["false", False], again)
+        if browser.find_elements(By.ID, "minutes-seen"):
+            press(browser, "minutes-seen")
+        if browser.find_elements(By.ID, "minutes-seen-made-current"):
+            press(browser, "minutes-seen-made-current")
         swapped = wait_for(None, lambda b: held(current) == first and held(kept) == second, 10)
         said = wait_for(browser, lambda b: b.execute_script(toast), 5) and browser.execute_script(toast)
         check("made current: the two swap on disk, the dialog closed, said in a toast with « Annuler », the focus back on « Refaire »",
@@ -8132,6 +8373,15 @@ def versions_kept(now: dt.datetime) -> None:
         check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
               holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
         page()
+        versions(browser)
+        if browser.find_elements(By.ID, "transcript-seen"):
+            press(browser, "transcript-seen")
+        heard = browser.execute_script(seen, "transcript")
+        check("the transcript's kept version seen the same way: its lines, their time and text, read-only (part 4b-2c)",
+              heard is not None and heard[:2] == ["true", True] and "[00:00]" in heard[4] and "premiere." in heard[4] and "deuxieme" not in heard[4]
+              and heard[5] == 0 and heard[6] == ["Revenir à cette version"], heard)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: not b.execute_script(rows), 3)
         forget("transcript")
         both = wait_for(None, lambda b: not transcript_kept.exists() and not kept.exists(), 10)
         check("the transcript's kept version deleted with the summary made on it, both to the trash; the current ones untouched (#1070)",
@@ -19934,6 +20184,7 @@ def main() -> int:
     transcription_guided(now)
     ollama_pulled(now)
     kitokey_llm_written(now)
+    kitokey_llm_fetched(now)
     first_run(now)
     first_run_ready(now)
     first_run_screens(now)
