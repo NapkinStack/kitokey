@@ -24,6 +24,7 @@ use std::{
 use crate::{
     confidential::Wait,
     engines::{State, Writing},
+    model::{self, Failed, Published},
 };
 
 /// Who writes, until the engine is asked its address: this computer's, so that no agreement is
@@ -425,12 +426,22 @@ pub fn instead(writing: Writing, here: bool) -> Writing {
     }
 }
 
-/// A confidential meeting's writer (D60), Ollama silent: `kitokey-llm` instead when its model is `here`.
+/// A confidential meeting's writer (D60), Ollama silent or holding no model: `kitokey-llm` instead when
+/// its model is `here` (#1461). Ollama holding a model is taken as before.
 pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
     match chosen {
-        Err(Wait::Silent) if here => Ok((MARKER.into(), MODEL.into())),
+        Err(Wait::Silent | Wait::Empty) if here => Ok((MARKER.into(), MODEL.into())),
         chosen => chosen,
     }
+}
+
+/// Fetches the model it writes with into `models` (D143): room for what is still to come checked
+/// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
+/// keeps what came, taken up next time; a file that is not the published one is removed.
+pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let to = models.join(MODEL);
+    model::room(published, &to)?;
+    model::fetch_checked(published, address, &to, progress)
 }
 
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.

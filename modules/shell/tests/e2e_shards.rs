@@ -9,6 +9,21 @@ use std::{collections::HashMap, fs, process::Command};
 /// The most a shard is planned for, in seconds: `e2e.sh`'s 1200 s less a margin (#1413).
 const PLANNED_AT_MOST: f64 = 1000.0;
 
+/// The window's shards a full run plays, as `e2e_sharded.sh` and `headless.sh` default to (#1464).
+const SHARDS: usize = 4;
+
+#[test]
+fn a_full_run_plays_the_shards_planned_here() {
+    let here = env!("CARGO_MANIFEST_DIR");
+    for script in ["e2e_sharded.sh", "headless.sh"] {
+        let text = fs::read_to_string(format!("{here}/scripts/{script}")).unwrap();
+        assert!(
+            text.contains(&format!("${{KITOKEY_E2E_SHARDS:-{SHARDS}}}")),
+            "scripts/{script} does not default to {SHARDS} shards"
+        );
+    }
+}
+
 #[test]
 fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
     let here = env!("CARGO_MANIFEST_DIR");
@@ -17,7 +32,7 @@ fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
             "-I",
             &format!("{here}/scripts/e2e_shards.py"),
             "lists",
-            "3",
+            &SHARDS.to_string(),
             &format!("{here}/scripts/e2e_window.py"),
             &format!("{here}/scripts/e2e_times.txt"),
         ])
@@ -56,7 +71,7 @@ fn no_shard_of_the_window_is_planned_beyond_1000_s_with_the_times_measured() {
             )
         })
         .collect();
-    assert_eq!(planned.len(), 3, "{shards}");
+    assert_eq!(planned.len(), SHARDS, "{shards}");
     // A name main() no longer calls leaves the one it calls at the median (lina, #1417): every name
     // timed is one the shards hold, and the sweep whole is gone for its two halves.
     let called: Vec<&str> = shards.lines().flat_map(|shard| shard.split(',')).collect();

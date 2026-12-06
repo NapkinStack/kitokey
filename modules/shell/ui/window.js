@@ -1042,7 +1042,9 @@ function minutesState(name) {
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
   // Confidential, waiting for Ollama: silent, or holding no model (D60).
   if (makings.ollama_waiting[name] !== undefined) {
-    return { kind: "ollama", silent: makings.ollama_waiting[name] === "silent", busy: makings.model_fetching !== null };
+    const silent = makings.ollama_waiting[name] === "silent";
+    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
+    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1113,6 +1115,9 @@ function paintState(said, shown, of) {
   // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
   const offered = document.getElementById(of.offer);
   if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // The engine offered: no model to choose on the page until it is here (#1461).
+  const withLine = said.parentElement?.querySelector(".make-with");
+  if (withLine) withLine.hidden = !!shown?.llm;
   // Drawn again only when it says something else — a link or a button under the pointer or the
   // keyboard's focus stays the same one —; while it is made, only its time moves.
   const { seconds, ...same } = shown ?? {};
@@ -1147,7 +1152,14 @@ function paintState(said, shown, of) {
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
     // as Settings offer it — once it is there, the minutes are made.
-    if (shown.silent) {
+    if (shown.llm) {
+      // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
+      const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
+      // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
+      const held = said.contains(document.activeElement);
+      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+      if (held) said.querySelector("button")?.focus();
+    } else if (shown.silent) {
       const again = element("button", "open", of.try_again);
       again.type = "button";
       again.id = of.again;
@@ -1203,6 +1215,52 @@ function modelFetch(busy = false, said = words.model_offer) {
   return fetch_;
 }
 
+// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: how far and how long
+// while it comes — its speed measured from the first reading of this fetch —, or why it failed.
+let llmSpeed = null;
+function llmShown() {
+  const offer = makings?.llm_offer;
+  const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
+  if (!coming) llmSpeed = null;
+  if (!offer) return null;
+  if (coming) {
+    const far = Math.floor((100 * coming.held) / Math.max(coming.bytes, 1));
+    const now = Date.now();
+    if (llmSpeed === null || coming.held < llmSpeed.held) llmSpeed = { at: now, held: coming.held };
+    const seconds = (now - llmSpeed.at) / 1000;
+    const rate = seconds >= 2 ? (coming.held - llmSpeed.held) / seconds : 0;
+    const left = rate > 0 ? Math.max(1, Math.ceil((coming.bytes - coming.held) / rate / 60)) : null;
+    return { state: "far", said: left === null ? fill(words.offered_far, far) : fill(words.llm_far, far, left) };
+  }
+  const busy = makings.model_fetching !== null;
+  return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
+}
+
+// What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
+function llmDrawn(shown, id) {
+  if (shown.state === "far") return [element("span", "says", shown.said)];
+  const offer = makings.llm_offer;
+  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words));
+  const fetch_ = element("button", "open", label);
+  fetch_.type = "button";
+  fetch_.id = id;
+  fetch_.disabled = shown.busy;
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
+  // Its host under the button, never in it, as the welcome says it (D126, #1461).
+  const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
+  from.id = `${id}-from`;
+  fetch_.setAttribute("aria-describedby", from.id);
+  return [fetch_, from];
+}
+
 // Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
 function paintOffered(list = document.getElementById("offered")) {
   if (!list || makings === null) return;
@@ -1210,11 +1268,21 @@ function paintOffered(list = document.getElementById("offered")) {
   for (const item of list.children) {
     const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
     const absent = item.dataset.by === "absent";
-    const kind = item.dataset.here === "true" ? "here" : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
+    // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
+    const llm = absent ? llmShown() : null;
+    const here = item.dataset.here === "true" || (absent && makings.llm_here);
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) continue;
     item.dataset.kind = kind;
+    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
+    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+    else if (llm) {
+      const held = state.contains(document.activeElement);
+      state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+      if (held) state.querySelector("button")?.focus();
+    }
     else if (far !== null) state.replaceChildren(element("span", "says", fill(words.offered_far, far)));
     else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
     else {
@@ -1895,7 +1963,7 @@ function cued(page, name) {
   if (!line) return toName();
   tabHolding(line);
   roam(lines, line);
-  (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+  (line.querySelector("button.at") ?? line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
   line.scrollIntoView({ block: "center" });
   if (player?.name === name) player.seek(start);
 }
@@ -3222,8 +3290,8 @@ function lineTimes(body, session, transcript, words) {
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
-      // The line when lines take the focus (a player there), else the transcript's panel.
-      if (tabbed) (line?.tabIndex === 0 ? line : lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+      // The line's time when it takes the focus (a player there), else the transcript's panel.
+      if (tabbed) (line?.querySelector("button.at") ?? lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
@@ -3340,13 +3408,14 @@ function marking(root, wanted) {
 
 // The one line of a transcript in the order of Tab: this one, the others reached by the arrows.
 function roam(lines, line) {
-  if (!line || line.tabIndex === -1 && !line.hasAttribute("role")) return;
+  if (!line?.querySelector("button.at")) return;
   for (const other of lines.children) {
-    if (!other.hasAttribute("role")) continue;
-    other.tabIndex = other === line ? 0 : -1;
+    const time = other.querySelector("button.at");
+    if (!time) continue;
+    time.tabIndex = other === line ? 0 : -1;
     // Its pencil follows it in the order of Tab: one line, one pencil reached by Tab (D62).
     const pencil = other.querySelector(".edit");
-    if (pencil) pencil.tabIndex = other.tabIndex;
+    if (pencil) pencil.tabIndex = time.tabIndex;
   }
 }
 
@@ -3553,7 +3622,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const line = element("li");
     line.dataset.track = segment.track;
     line.dataset.start = String(segment.start);
-    // A click on a line, or Enter on it, plays the meeting from it (D26).
+    // A click on a line, or on its time, plays the meeting from it (D26).
     const from = () => {
       if (!player || player.name !== nameOf(session)) return;
       player.seek(segment.start);
@@ -3563,23 +3632,24 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       roam(lines, line);
       from();
     });
-    // By the keyboard: one line in the order of Tab, the arrows to the others; Enter or Space
-    // plays from it, as a button's keys do.
-    if (player?.name === nameOf(session)) {
-      line.setAttribute("role", "button");
-      line.tabIndex = lines.children.length === 0 ? 0 : -1;
-      line.addEventListener("keydown", (event) => {
+    // By the keyboard, its time is the button (#1409: a button's children are presentational in WAI-ARIA,
+    // so a line holding its pencil is no button): one line's time in the order of Tab, the arrows to the
+    // others; Enter or Space plays from it, its click reaching the line's.
+    const time = element(player?.name === nameOf(session) ? "button" : "span", "at", clock(segment.start));
+    if (time.tagName === "BUTTON") {
+      time.type = "button";
+      time.setAttribute("aria-label", fill(words.time_listen, clock(segment.start)));
+      time.tabIndex = lines.children.length === 0 ? 0 : -1;
+      time.addEventListener("keydown", (event) => {
+        // Enter held down: the first press alone plays.
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
         // The next line shown: one a search hides is passed over.
         let next = { ArrowDown: line.nextElementSibling, ArrowUp: line.previousElementSibling }[event.key];
         while (next?.hidden) next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
-        if (next) {
-          event.preventDefault();
-          roam(lines, next);
-          next.focus();
-        }
-        if (event.key !== "Enter" && event.key !== " ") return;
+        if (!next) return;
         event.preventDefault();
-        if (!event.repeat) from();
+        roam(lines, next);
+        next.querySelector("button.at")?.focus();
       });
     }
     const who = whoSaid(segment, words, names);
@@ -3587,7 +3657,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const text = element("span", "text", segment.text);
     said.append(element("span", `who ${segment.track}`, who), text);
     if (segment.edited) said.append(element("span", "edited", words.corrected));
-    line.append(element("span", "at", clock(segment.start)), said);
+    line.append(time, said);
     // Corrected by whoever listens, once complete (D62): the line becomes a field; Enter or leaving
     // it keeps what is typed, Escape leaves it as it was.
     if (read.complete) {
@@ -3599,7 +3669,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       pencil.dataset.name = nameOf(session);
       pencil.setAttribute("aria-label", fill(words.correct_line, clock(segment.start)));
       pencil.title = pencil.getAttribute("aria-label");
-      pencil.tabIndex = line.hasAttribute("role") ? line.tabIndex : 0;
+      pencil.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
       // Its own keys: Enter on it opens the field, never plays the line it sits in.
       pencil.addEventListener("keydown", (event) => event.stopPropagation());
       pencil.addEventListener("click", (event) => {
@@ -3673,7 +3743,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     }
     nothing.hidden = shown > 0;
     // The line in the order of Tab hidden: the first one shown takes its place.
-    const stop = [...lines.children].find((line) => line.tabIndex === 0);
+    const stop = [...lines.children].find((line) => line.querySelector("button.at")?.tabIndex === 0);
     if (stop?.hidden) roam(lines, [...lines.children].find((line) => !line.hidden));
   });
   card.append(lines, nothing);
@@ -4529,7 +4599,7 @@ function minutesRow(minutes, words, locked) {
   const save = async (provider, model, key, keyId) => {
     let failed = null;
     try {
-      const notKept = await window.__TAURI__.core.invoke("minutes_saved", { provider, model, key });
+      const notKept = await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -4755,7 +4825,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const save = async (change) => {
     let failed = null;
     try {
-      await window.__TAURI__.core.invoke("settings_saved", { change });
+      await settingsSaved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
@@ -4776,9 +4846,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     let failed = null;
     try {
       const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
-      const notKept = job === "write"
-        ? await window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
-        : await window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host });
+      const notKept = await settingsSaved(() => job === "write"
+        ? window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
+        : window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -7003,6 +7073,21 @@ let notSaved = null;
 // The latest drawing asked for: one begun before it, its answers come later, draws nothing.
 let drawing = 0;
 
+// Settings' saves begun, and those not answered yet: Settings read while one was under way are older than it, and
+// drawn they would show the choice before it — a card clicked there, already chosen, would change nothing. That
+// save's own drawing follows; the older one draws nothing.
+let settingsSaves = 0;
+let settingsSaving = 0;
+async function settingsSaved(call) {
+  settingsSaves += 1;
+  settingsSaving += 1;
+  try {
+    return await call();
+  } finally {
+    settingsSaving -= 1;
+  }
+}
+
 // Under 840 px, one pane at a time (D61): the list's address is the list alone.
 const narrow = matchMedia("(max-width: 839px)");
 // Only the list's address shows another thing across the break (its pane beside it, D61): a meeting's
@@ -7034,6 +7119,12 @@ function notShown(said) {
 }
 // What the meeting's page was drawn from, to know whether it changed since.
 let drawnMeeting = null;
+// A page come after one left fades in once (D101's « arrives, rather than blinks »): its fade over, it has arrived,
+// and a part shown again later — its banner, #page-said — appears as it is, never fading again from 0.4 (#1357).
+for (const over of ["animationend", "animationcancel"])
+  document.getElementById("meeting").addEventListener(over, (event) => {
+    if (event.animationName === "page-arrives") event.currentTarget.classList.remove("arriving");
+  });
 // And the agreement's: drawn again only when that changed, never under the person choosing (#1420, D101).
 let drawnAgreement = null;
 
@@ -7371,6 +7462,8 @@ async function draw(mine, again) {
   paintMakings();
   if (settings) {
     // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
+    const saves = settingsSaves;
+    const saving = settingsSaving;
     const [shown, minutes, offered, services] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
@@ -7379,6 +7472,8 @@ async function draw(mine, again) {
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
+    // Read while a save was under way, or before one began: that save's own drawing shows what it saved.
+    if (saving > 0 || settingsSaving > 0 || saves !== settingsSaves) return;
     showSettings(shown, minutes, words, offered, services);
   }
 }

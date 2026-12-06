@@ -2312,7 +2312,8 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     const NAMES: [&str; 8] = ["unreadable", "error", "why", "failed", "refused", "detail", "reason", "problem"];
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
-    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "transcripts_failed", "failed_said"];
+    // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
+    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed_said"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -2733,7 +2734,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 18] = [
+const NOTIFYING: [&str; 19] = [
     "for_meeting",
     "of",
     "notice",
@@ -2751,6 +2752,7 @@ const NOTIFYING: [&str; 18] = [
     "carry_failed",
     "model_needed",
     "pulled",
+    "llm_fetched",
     "fetched",
 ];
 
@@ -2927,6 +2929,17 @@ fn every_notice(language: Language) -> Vec<Notice> {
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }
+    }
+    for outcome in [
+        Ok(()),
+        Err(kitokey_shell::model::Failed::NoRoom {
+            needed: 5_000_000_000,
+            free: 1_000_000_000,
+        }),
+        Err(kitokey_shell::model::Failed::Cut("x".into())),
+        Err(kitokey_shell::model::Failed::NotPublished("x".into())),
+    ] {
+        notices.push(words::llm_fetched(&outcome, language));
     }
     // Each one sent again with its meeting named first (D92): its title kept.
     let named: Vec<_> = notices

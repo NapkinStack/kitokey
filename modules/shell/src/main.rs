@@ -214,6 +214,9 @@ struct Shell {
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
     fetched: Mutex<Option<(String, u64, u64)>>,
+    /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
+    /// a retry, until the next fetch begins (D143).
+    llm_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
@@ -411,6 +414,7 @@ fn main() {
             transcription_models,
             speech_installed,
             ollama_pull_offered,
+            llm_fetch,
             header,
             meeting_seen,
             makings,
@@ -634,6 +638,7 @@ fn main() {
                 ollama_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
+                llm_failed: Mutex::new(None),
                 refused: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
@@ -4234,6 +4239,12 @@ struct Makings {
     /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
     ollama_waiting: HashMap<String, Wait>,
     ollama_recommended: &'static str,
+    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    llm_offer: Option<LlmOffer>,
+    /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
+    llm_failed_said: Option<String>,
+    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
@@ -4242,6 +4253,13 @@ struct Makings {
     /// Every summary is written to a folder too (D109); those not written there, by their meeting.
     export: bool,
     not_exported: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct LlmOffer {
+    file: &'static str,
+    bytes: u64,
+    host: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -4379,6 +4397,9 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, wait)| (named(folder), *wait))
             .collect(),
         ollama_recommended: providers::RECOMMENDED,
+        llm_offer: llm_offer(),
+        llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
+        llm_here: llm_here(),
         stopped: shell
             .stopped
             .lock()
@@ -5815,6 +5836,80 @@ fn pull(app: &AppHandle) {
         tell(&app, &words::pulled(&outcome, providers::RECOMMENDED, shell.language()));
         waiting(&app, true);
         // The confidential minutes that waited for a model of Ollama's: made now (D60).
+        if outcome.is_ok() {
+            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            for folder in waited {
+                write_minutes_from(&app, folder, None, None, true, Cancel::default());
+            }
+        }
+    });
+}
+
+/// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
+fn llm_published() -> Option<Published> {
+    if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
+        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
+        return Some(Published {
+            address: leaked(address),
+            host: leaked(registry::host(address)),
+            bytes: bytes.parse().ok()?,
+            sha256: leaked(sha256),
+        });
+    }
+    registry::engine(registry::SHIPPED).ok()
+}
+
+/// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
+fn llm_offer() -> Option<LlmOffer> {
+    if llm_here() || !llm_launch().program.is_file() {
+        return None;
+    }
+    llm_published().map(|wanted| LlmOffer {
+        file: llm::MODEL,
+        bytes: wanted.bytes,
+        host: wanted.host,
+    })
+}
+
+/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
+#[tauri::command]
+fn llm_fetch(app: AppHandle) {
+    let Some(wanted) = llm_published() else {
+        return tracing::error!("shell.llm_unlisted");
+    };
+    if llm_here() {
+        return;
+    }
+    let shell = app.state::<Shell>();
+    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
+        return;
+    }
+    *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
+    *shell.llm_failed.lock().unwrap() = None;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
+            if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
+                *far = held;
+            }
+        });
+        let shell = app.state::<Shell>();
+        *shell.fetched.lock().unwrap() = None;
+        *shell.fetching.lock().unwrap() = false;
+        if let Err(why) = &outcome {
+            tracing::error!(detail = %why, "shell.llm_fetch_failed");
+        }
+        let notice = words::llm_fetched(&outcome, shell.language());
+        if outcome.is_err() {
+            *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
+        }
+        tell(&app, &notice);
+        // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
             for folder in waited {

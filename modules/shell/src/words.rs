@@ -845,6 +845,20 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, in place of that button. When: the model
     /// is being downloaded. At most: one line. Placeholders: {} how far, in percent.
     pub offered_far: &'static str,
+    /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143).
+    /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
+    /// 50 characters. Placeholders: {} its size.
+    pub llm_offer: &'static str,
+    /// Shows: under that button, where it is fetched from (D126's welcome caption, #1461). When: the button
+    /// is offered. At most: one line. Placeholders: {} its host.
+    pub llm_from: &'static str,
+    /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
+    /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
+    pub llm_far: &'static str,
+    /// Shows: a confidential meeting's summary card, before the button that fetches the summary
+    /// engine (D143). When: Ollama does not answer, and the engine can be fetched. At most: one line.
+    /// Placeholders: none.
+    pub llm_needed: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
@@ -857,6 +871,9 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for.
     /// When: always. At most: one line. Placeholders: none.
     pub offered_ollama_good: &'static str,
+    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When: no
+    /// Ollama answers, Kitokey's own engine runs it (D143). At most: one line. Placeholders: none.
+    pub offered_llm_good: &'static str,
     /// Shows: Settings, « Modèles », models to download, beside the summary's model. When: no
     /// Ollama answers on this computer. At most: one line. Placeholders: none.
     pub offered_needs_ollama: &'static str,
@@ -2396,9 +2413,14 @@ pub fn window(language: Language) -> Window {
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
+            llm_offer: "Download the summary engine ({})",
+            llm_from: "From {}, verified before use.",
+            llm_far: "{}% · about {} min left",
+            llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
             offered_ollama_good: "For summaries, on this computer, with Ollama",
+            offered_llm_good: "For summaries, on this computer",
             offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
@@ -3021,9 +3043,14 @@ pub fn window(language: Language) -> Window {
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
+            llm_offer: "Télécharger le moteur de rédaction ({})",
+            llm_from: "Depuis {}, vérifié avant utilisation.",
+            llm_far: "{}\u{202f}% · environ {}\u{a0}min restantes",
+            llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
             offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
+            offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
@@ -4786,6 +4813,59 @@ pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> 
         (Err(_), Language::French) => (
             "Échec du téléchargement du modèle",
             "Rien n’a été modifié. Vous pouvez réessayer.".into(),
+        ),
+    };
+    notice(title, body).expect("always said")
+}
+
+/// The fetch of `kitokey-llm`'s model ended (D143): ready, or why not and what to do. Said as the
+/// summary engine (V6), never as a model.
+pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Language) -> Notice {
+    // Shows: a notification, its title then its body. When: the fetch of the summary engine ended.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: {needed} the space it
+    // needs, {free} the space free.
+    use crate::model::{Failed, size};
+    use Language::{English, French};
+    let (title, body) = match (outcome, language) {
+        (Ok(()), English) => (
+            "Summary engine ready",
+            "Verified. Summaries are now written on this computer.".to_string(),
+        ),
+        (Ok(()), French) => (
+            "Moteur de rédaction prêt",
+            "Vérifié. Le compte rendu s’écrit désormais sur cet ordinateur.".to_string(),
+        ),
+        (Err(Failed::NoRoom { needed, free }), English) => (
+            "Not enough space for the summary engine",
+            format!(
+                "It needs {needed} and {free} is free. Free up some space, then try again.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::NoRoom { needed, free }), French) => (
+            "Pas assez d’espace pour le moteur",
+            format!(
+                "Il faut {needed} et {free} sont libres. Libérez de l’espace, puis réessayez.",
+                needed = size(*needed),
+                free = size(*free)
+            ),
+        ),
+        (Err(Failed::Cut(_)), English) => (
+            "Summary engine download interrupted",
+            "Try again: the download resumes where it stopped.".to_string(),
+        ),
+        (Err(Failed::Cut(_)), French) => (
+            "Téléchargement du moteur interrompu",
+            "Réessayez\u{a0}: le téléchargement reprend là où il s’est arrêté.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), English) => (
+            "Summary engine download failed",
+            "The file received was not the one expected and was deleted. You can try again.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), French) => (
+            "Échec du téléchargement du moteur",
+            "Le fichier reçu n’était pas celui attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
         ),
     };
     notice(title, body).expect("always said")
