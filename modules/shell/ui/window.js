@@ -4483,7 +4483,7 @@ function minutesRow(minutes, words, locked) {
   const save = async (provider, model, key, keyId) => {
     let failed = null;
     try {
-      const notKept = await window.__TAURI__.core.invoke("minutes_saved", { provider, model, key });
+      const notKept = await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -4709,7 +4709,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const save = async (change) => {
     let failed = null;
     try {
-      await window.__TAURI__.core.invoke("settings_saved", { change });
+      await settingsSaved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
@@ -4730,9 +4730,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     let failed = null;
     try {
       const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
-      const notKept = job === "write"
-        ? await window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
-        : await window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host });
+      const notKept = await settingsSaved(() => job === "write"
+        ? window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
+        : window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -6957,6 +6957,21 @@ let notSaved = null;
 // The latest drawing asked for: one begun before it, its answers come later, draws nothing.
 let drawing = 0;
 
+// Settings' saves begun, and those not answered yet: Settings read while one was under way are older than it, and
+// drawn they would show the choice before it — a card clicked there, already chosen, would change nothing. That
+// save's own drawing follows; the older one draws nothing.
+let settingsSaves = 0;
+let settingsSaving = 0;
+async function settingsSaved(call) {
+  settingsSaves += 1;
+  settingsSaving += 1;
+  try {
+    return await call();
+  } finally {
+    settingsSaving -= 1;
+  }
+}
+
 // Under 840 px, one pane at a time (D61): the list's address is the list alone.
 const narrow = matchMedia("(max-width: 839px)");
 // Only the list's address shows another thing across the break (its pane beside it, D61): a meeting's
@@ -7325,6 +7340,8 @@ async function draw(mine, again) {
   paintMakings();
   if (settings) {
     // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
+    const saves = settingsSaves;
+    const saving = settingsSaving;
     const [shown, minutes, offered, services] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
@@ -7333,6 +7350,8 @@ async function draw(mine, again) {
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
+    // Read while a save was under way, or before one began: that save's own drawing shows what it saved.
+    if (saving > 0 || settingsSaving > 0 || saves !== settingsSaves) return;
     showSettings(shown, minutes, words, offered, services);
   }
 }
