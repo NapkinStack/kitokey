@@ -133,6 +133,14 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
         held = receive(address, &part, held, progress).map_err(Failed::Cut)?;
     }
     progress(held);
+    // Short of its size: cut, though the answer closed cleanly (chunked or close-delimited, with no
+    // length said) — kept, taken up next time, never said as a wrong file.
+    if held < published.bytes {
+        return Err(Failed::Cut(format!(
+            "the fetch ended at {held} of {} bytes: it goes on from there next time",
+            published.bytes
+        )));
+    }
     let whole = held == published.bytes && fingerprint(&part).is_ok_and(|found| found == published.sha256);
     if !whole {
         let _ = fs::remove_file(&part);

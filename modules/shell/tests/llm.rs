@@ -398,6 +398,12 @@ mod fetched {
 
     /// A server for one request each: from the range asked, or whole, cut after `cut` bytes if said.
     fn served(cuts: Vec<Option<usize>>) -> String {
+        served_with(cuts, true)
+    }
+
+    /// As `served`, its length said or not: with none, a cut is a clean close, as a chunked or
+    /// close-delimited answer ends (nora's finding on #1457).
+    fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::MODEL);
         thread::spawn(move || {
@@ -416,7 +422,12 @@ mod fetched {
                 }
                 let status = if from > 0 { "206 Partial Content" } else { "200 OK" };
                 let rest = &body[from..];
-                let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", rest.len());
+                let length = if length {
+                    format!("Content-Length: {}\r\n", rest.len())
+                } else {
+                    String::new()
+                };
+                let head = format!("HTTP/1.1 {status}\r\n{length}Connection: close\r\n\r\n");
                 let _ = stream.write_all(head.as_bytes());
                 let _ = stream.write_all(&rest[..cut.unwrap_or(rest.len())]);
             }
@@ -462,6 +473,18 @@ mod fetched {
         let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
         assert!(matches!(said, Failed::Cut(_)), "{said:?}");
         assert!(!to.exists(), "a cut file is never the model");
+        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
+        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), body());
+    }
+
+    #[test]
+    fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let address = served_with(vec![Some(70_000), None], false);
+        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
         assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
         llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
         assert_eq!(fs::read(&to).unwrap(), body());
