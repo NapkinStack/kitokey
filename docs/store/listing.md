@@ -42,8 +42,8 @@ records, its time large and both sides' levels (#1076, #1112, #1126); its captio
 **Short description.** Be in the meeting. The minutes write themselves, on your computer.
 
 **Description.**
-Stay in the conversation: Kitokey records your call, transcribes it and writes its minutes —
-highlights, actions, key points. The minutes are written by an AI language model, on your computer by
+Stay in the conversation: Kitokey records your call, transcribes it and writes its minutes, with
+highlights, actions and key points. The minutes are written by an AI language model, on your computer by
 default. No bot joins your meeting, and no account is asked for.
 
 Your meetings stay on your computer. Transcript and minutes are made there by default. If you
@@ -81,7 +81,7 @@ ordinateur.
 
 **Description.**
 Restez dans la conversation : Kitokey enregistre votre appel, le transcrit et en écrit le compte
-rendu — points saillants, actions, points clés. Le compte rendu est rédigé par un modèle de langage
+rendu, avec les points saillants, les actions et les points clés. Le compte rendu est rédigé par un modèle de langage
 (IA), sur votre ordinateur par défaut. Aucun robot ne rejoint votre réunion, et aucun compte n'est
 demandé.
 
