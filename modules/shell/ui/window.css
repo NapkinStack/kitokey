@@ -59,8 +59,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 /* D121: a deletion last in its menu, after a line, in the destructive role's colour (PDR-0008). */
 .menu-item.destructive { color: var(--color-destructive); }
 .menu-separator { height: 1px; margin: var(--sp-1) 0; background: var(--color-divider); }
-/* A meeting refused the trash (D100): said under its bar, nothing when nothing is said. */
-#trash-said:empty { display: none; }
 /* An export said in place (D121), nothing when nothing is said; a confidential meeting's line atop « Partager »'s menu. */
 #share-said:empty { display: none; }
 #share-said { flex: 1 1 100%; margin: 0; }
