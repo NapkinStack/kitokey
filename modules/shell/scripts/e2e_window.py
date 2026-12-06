@@ -14074,17 +14074,15 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
         played = wait_for(browser, lambda b: 1.4 <= at(b) < 2.8, 8)
         check("Enter on it plays from its line, the focus staying on it (D26)", played and browser.execute_script(focused) == ["at", "1.5"],
               (at(browser), browser.execute_script(focused)))
-        # Enter held down (a WebDriver key pressed again before its release is sent as a repeat): the first press alone
-        # plays, as a native button does not fire again on a held key (#1411's guard, pinned by no check before).
-        browser.execute_script("document.querySelector('audio.track')?.pause(); const t = document.activeElement;"
-                               " window.__dk = {clicks: 0, repeats: 0};"
-                               " t.addEventListener('click', () => window.__dk.clicks++);"
-                               " t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) window.__dk.repeats++; })")
-        ActionChains(browser).key_down(Keys.ENTER).key_down(Keys.ENTER).key_down(Keys.ENTER).key_up(Keys.ENTER).perform()
-        time.sleep(0.5)
-        held = browser.execute_script("return window.__dk")
-        check("Enter held down on a line's time: it plays once, the repeats seen and passed over",
-              held == {"clicks": 1, "repeats": 2} and browser.execute_script(focused) == ["at", "1.5"], (held, browser.execute_script(focused)))
+        # Enter held down: the first press alone plays (#1411's guard). WebKitGTK's driver sends no repeat for a key
+        # pressed again before its release (seen: repeats 0 at cdfdf9a1), so the guard is read on the time itself: a
+        # held Enter's keydown has its default prevented, the first press's not.
+        browser.execute_script("document.querySelector('audio.track')?.pause()")
+        held = browser.execute_script(
+            "const t = document.activeElement; const key = (repeat) => !t.dispatchEvent(new KeyboardEvent('keydown',"
+            " {key: 'Enter', repeat, bubbles: true, cancelable: true})); return {first: key(false), held: key(true)}")
+        check("Enter held down on a line's time: its repeats passed over, its first press left to play (prevented: first no, held yes)",
+              held == {"first": False, "held": True} and browser.execute_script(focused) == ["at", "1.5"], (held, browser.execute_script(focused)))
         browser.switch_to.active_element.send_keys(Keys.TAB)
         check("Tab from it: its pencil (D62)", browser.execute_script("return document.activeElement?.id") == "correct-remote-1.5",
               browser.execute_script(focused))
