@@ -4730,14 +4730,16 @@ def settings_tabbed(now: dt.datetime) -> None:
 
 
 def toasts_said(now: dt.datetime) -> None:
-    """CY. D120, criterion 4: a setting written and a meeting's diagnostic copied are said by the window's one toast
-    (`#toast`, a status) for five seconds, never in place; in view, over neither the control pressed nor the focus
-    (WCAG 2.2 SC 2.4.11), the page not moved. A failure is still said in place, beside its cause."""
-    print("CY. the toasts: a setting written, a diagnostic copied — said by the window's toast for 5 s, never in place (D120)")
+    """CY. D120, criterion 4: a meeting's diagnostic copied is said by the window's one toast (`#toast`, a status) for
+    five seconds, never in place; in view, over neither the control pressed nor the focus (WCAG 2.2 SC 2.4.11), the page
+    not moved. A setting written says nothing (#1472): it applies at once, and its change is what says it. A failure is
+    still said in place, beside its cause."""
+    print("CY. the toasts: a diagnostic copied said by the window's toast for 5 s; a setting written says nothing (D120, #1472)")
     meetings = WORK / "toasts"
     meeting = meetings / "2026-10-18_12-00"
     session(meeting, now - dt.timedelta(hours=1), 40 / 60, {})
-    with Window(meetings, "fr_FR.UTF-8", "reminder = false\ndeveloper = true\n") as browser:
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\ndeveloper = true\n")
+    with window as browser:
         # A meeting's diagnostic, copied: here a meeting with no logs, said so by the toast.
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "more-open"), 10)
@@ -4761,10 +4763,13 @@ def toasts_said(now: dt.datetime) -> None:
         check("« Copier le diagnostic »: said by the window's toast, as what it copied says, nothing in place (D120)",
               copied is not None and said[:1] and said[0][0] == expected and said_in_place(browser, expected) == [],
               (said, (copied or "")[:80], said_in_place(browser, expected)))
+        wait_for(browser, lambda b: toast_said(b)[:1] and toast_said(b)[0][1] is not None, 8)
+        said_for = toast_said(browser)[0][1] if toast_said(browser)[:1] else None
+        check("said for five seconds, then gone (D120)", said_for is not None and 4500 <= said_for <= 6000, toast_said(browser))
         browser.execute_script("delete navigator.clipboard")
         wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
-        # The setting's word: said by the window's toast for five seconds, never in place (D120, criterion 4;
-        # it was said in the setting's line since D101).
+        # A setting written: it applies at once and says nothing, neither by the toast nor in place (#1472; GNOME
+        # Settings, macOS System Settings). « Enregistré » was the toast's since D120, the setting's line's since D101.
         browser.execute_script("location.hash = '#/settings'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "reminder"), 10)
         time.sleep(0.5)
@@ -4772,13 +4777,11 @@ def toasts_said(now: dt.datetime) -> None:
         place_now = "return [Math.round(scrollY), document.activeElement.id]"
         before = browser.execute_script(place_now)
         browser.execute_script("document.getElementById('reminder').click()")
-        told = wait_for(browser, lambda b: toast_now(b) == ["status", "Enregistré", True, True], 3)
-        check("a setting written says Enregistré by the window's toast, the page not moved, nothing in place (D120)",
-              told and said_in_place(browser, "Enregistré") == [] and browser.execute_script(place_now)[0] == before[0],
-              (toast_now(browser), said_in_place(browser, "Enregistré"), before, browser.execute_script(place_now)))
-        wait_for(browser, lambda b: toast_said(b)[:1] and toast_said(b)[0][1] is not None, 8)
-        said_for = toast_said(browser)[0][1] if toast_said(browser)[:1] else None
-        check("said for five seconds, then gone (D120)", said_for is not None and 4500 <= said_for <= 6000, toast_said(browser))
+        written = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 3)
+        time.sleep(1)
+        check("a setting written says nothing: no toast, nothing in place, the page not moved (#1472)",
+              written and toast_said(browser) == [] and said_in_place(browser, "Enregistré") == [] and browser.execute_script(place_now)[0] == before[0],
+              (window.file.read_text(), toast_said(browser), said_in_place(browser, "Enregistré"), before, browser.execute_script(place_now)))
         refuse = "const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'settings_saved' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };"
         browser.execute_script(refuse)
         browser.execute_script("document.getElementById('reminder').click()")
@@ -4809,36 +4812,36 @@ def toasts_said(now: dt.datetime) -> None:
         check("Settings left and opened again: the refusal is no longer said (#655)",
               back and not refusal(browser).is_displayed(), refusal(browser).text if back else "Settings not drawn again")
         browser.execute_script("window.restore()")
-        # A radio far down at the smallest size, and the minutes' Enregistrer: said by the toast, in view, over neither
-        # the control pressed nor the focus (WCAG 2.2 SC 2.4.11), the page not moved.
-        clear_of = ("const e = document.getElementById('toast'); if (!e) return [false, false, Math.round(scrollY)]; const t = e.getBoundingClientRect(), c = arguments[0] ? document.getElementById(arguments[0]) : arguments[1] ? document.querySelector(arguments[1]) : null;"
-                    " const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;"
-                    " const f = document.activeElement; return [!!c && !meet(t, c.getBoundingClientRect()), !f || f === document.body || !meet(t, f.getBoundingClientRect()), Math.round(scrollY)]")
+        # A radio far down at the smallest size, and the minutes' Enregistrer: written, nothing said, the page not moved
+        # (#1472). Where the toast goes, over neither the control pressed nor the focus, is the full window's check below.
         time.sleep(0.5)
         browser.set_window_size(420, 400)
-        # Its tab first (D123): a radio clicked in a hidden panel says its word in no view, and « in view » would hold for nothing.
+        # Its tab first (D123): a radio in a hidden panel is no radio a person clicks.
         browser.execute_script(REVEAL, "after-title")
         time.sleep(0.4)
         # A radio not chosen yet: one already chosen writes nothing, and says nothing.
+        browser.execute_script(TOAST_WATCH)
+        kept_before = window.file.read_text()
         browser.execute_script("document.querySelector('input[name=after][value=nothing]').scrollIntoView(); [...document.querySelectorAll('input[name=after]')].find((r) => !r.checked).click()")
         at = browser.execute_script("return Math.round(scrollY)")
-        told = wait_for(browser, lambda b: toast_now(b) == ["status", "Enregistré", True, True], 3)
-        got = browser.execute_script(clear_of, None, "input[name=after]:checked")
-        check("at 420 px, a radio far down: « Enregistré » by the toast, in view, over neither the radio nor the focus, the page not moved (D120)",
-              told and got == [True, True, at], (toast_now(browser), got, at))
-        wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
+        written = wait_for(browser, lambda b: "after =" in window.file.read_text() and window.file.read_text() != kept_before, 3)
+        time.sleep(1)
+        check("at 420 px, a radio far down: written, nothing said by the toast, the page not moved (#1472)",
+              written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
+              (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
         browser.execute_script("const p = document.getElementById('minutes-online'); p.scrollIntoView({block: 'center'}); p.click();"
                                " const a = document.getElementById('minutes-advanced'); if (a.getAttribute('aria-expanded') !== 'true') a.click()")
         wait_for(browser, lambda b: b.find_element(By.ID, "minutes-address").is_displayed(), 5)
         browser.find_element(By.ID, "minutes-address").send_keys("http://127.0.0.1:9/v1")
         browser.find_element(By.ID, "minutes-model").send_keys("mistral")
-        wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
+        browser.execute_script(TOAST_WATCH)
         browser.execute_script("const b = document.getElementById('minutes-own-save'); b.scrollIntoView({block: 'center'}); b.click()")
         at = browser.execute_script("return Math.round(scrollY)")
-        told = wait_for(browser, lambda b: toast_now(b) == ["status", "Enregistré", True, True], 5)
-        got = browser.execute_script(clear_of, "minutes-own-save", None)
-        check("the minutes' Enregistrer: « Enregistré » by the toast, in view, over neither its button nor the focus, the page not moved (D120)",
-              told and got == [True, True, at], (toast_now(browser), got, at))
+        written = wait_for(browser, lambda b: 'minutes_model = "mistral"' in window.file.read_text(), 5)
+        time.sleep(1)
+        check("the minutes' Enregistrer: written, nothing said by the toast, the page not moved (#1472)",
+              written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
+              (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
         # A window full of controls, no band free (the coordinator, #1329): the toast keeps the foot, or the top when
         # the focus is at the foot — never over the focus, never in a band of its own over a control.
         wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
@@ -7005,11 +7008,17 @@ def appearance_chosen(now: dt.datetime) -> None:
                   offered and choices == [("system", "Système"), ("light", "Clair"), ("dark", "Sombre")]
                   and Select(pick[0]).first_selected_option.get_attribute("value") == "system"
                   and browser.execute_script(ground) == grounds[system], (choices, browser.execute_script(ground)))
+            browser.execute_script(TOAST_WATCH)
             if pick:
                 chosen(browser, "appearance", other)
             taken = wait_for(browser, lambda b: b.execute_script(ground) == grounds[other], 3)
             check(f"the system {wanted}: « {'Clair' if other == 'light' else 'Sombre'} » chosen while the system says the other: the window takes it at once, kept (D98)",
                   taken and f'appearance = "{other}"' in window.file.read_text(), (browser.execute_script(ground), window.file.read_text()))
+            # Its own change is what says it (#1472; GNOME Settings, macOS System Settings): no toast, nothing in place.
+            time.sleep(1)
+            check(f"the system {wanted}: the appearance written says nothing, no toast, no « Enregistré » in place (#1472)",
+                  toast_said(browser) == [] and not toast_now(browser)[2] and said_in_place(browser, "Enregistré") == [],
+                  (toast_said(browser), toast_now(browser), said_in_place(browser, "Enregistré")))
             shot(browser, f"d98-settings-{other}")
             if pick:
                 chosen(browser, "appearance", "system")
@@ -7346,7 +7355,7 @@ GALLERY = {
     "chip": ("neutral", "accent", "success", "private", "warning"),
     "option-card": ("rest", "checked", "focus"),
     "progress": ("running",),
-    "toast": ("copied", "saved"),
+    "toast": ("copied",),
 }
 
 
@@ -9296,8 +9305,9 @@ def focus_kept(now: dt.datetime) -> None:
                  lambda b: keys(b, Keys.ARROW_DOWN), lambda: "meeting_language =" in settings())
             kept(browser, "Settings, the reminder turned by Space", "reminder",
                  lambda b: keys(b, Keys.SPACE), lambda: "reminder = true" in settings())
-            # « Enregistré » said by the window's toast, over neither the reminder's name nor its switch, the focus
-            # kept and seen, the page not moved: at full width and at 420×400 (D101, D120 criterion 4).
+            # The reminder turned by Space says nothing: its switch is what says it (#1472). Where the toast goes when it
+            # does speak — a copy's « Diagnostic copié » said with the focus on the reminder —: over neither the reminder's
+            # name nor its switch, the focus kept and seen, the page not moved, at full width and at 420×400 (D101, D120).
             clear = ("const t = document.getElementById('toast'); if (!t || !t.textContent.trim()) return null; const r = document.getElementById('reminder').closest('.saying');"
                      " const box = (e) => e && e.getBoundingClientRect(); const meet = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;"
                      " const said = box(t); return {words: t.textContent.trim(), overName: meet(said, box(r?.querySelector('.name'))), overControl: meet(said, box(document.getElementById('reminder'))),"
@@ -9306,21 +9316,29 @@ def focus_kept(now: dt.datetime) -> None:
                      # A tab panel (focusable by WAI-ARIA APG's pattern, D123) holds the controls; it is none itself.
                      " under: [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"]):not([role=tabpanel])')]"
                      ".filter((c) => !t.contains(c) && c.getClientRects().length && getComputedStyle(c).visibility !== 'hidden' && meet(said, box(c))).map((c) => c.id || c.tagName.toLowerCase())}")
-            for size, name in (((1100, 700), "d101-saved-1100"), ((420, 400), "d101-saved-420")):
+            for size in ((1100, 700), (420, 400)):
                 browser.set_window_size(*size)
                 wait_for(browser, lambda b: b.execute_script(clear) is None, 8)
                 browser.execute_script("const t = document.getElementById('reminder'); t.scrollIntoView({block: 'center'}); t.focus();")
                 time.sleep(0.4)
                 before = browser.execute_script(where)
+                browser.execute_script(TOAST_WATCH)
+                was = settings()
                 keys(browser, Keys.SPACE)
+                written = wait_for(browser, lambda b: settings() != was, 5)
+                time.sleep(1)
+                after = browser.execute_script(where)
+                shot(browser, f"i1472-setting-written-{size[0]}")
+                check(f"{size[0]}×{size[1]}: the reminder turned by Space, written, says nothing — no toast —, the focus and the page where they were (#1472, D101)",
+                      written and toast_said(browser) == [] and after[:2] == before[:2], {"said": toast_said(browser), "before": before, "after": after})
+                browser.execute_script("say('Diagnostic copié')")
                 shown = wait_for(browser, lambda b: b.execute_script(clear) is not None, 5)
                 got = browser.execute_script(clear)
-                shot(browser, name)
                 # The toast in the other theme too, as #1329's audit asked to see it (D120).
-                shot_themed(browser, f"d120-toast-saved-{size[0]}-dark", "dark")
+                shot_themed(browser, f"d120-toast-{size[0]}-dark", "dark")
                 after = browser.execute_script(where)
-                check(f"{size[0]}×{size[1]}: « Enregistré » said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
-                      shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Enregistré", "overName": False, "overControl": False, "inside": True}
+                check(f"{size[0]}×{size[1]}: a copy said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
+                      shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Diagnostic copié", "overName": False, "overControl": False, "inside": True}
                       and after[:2] == before[:2], {"said": got, "before": before, "after": after})
                 check(f"{size[0]}×{size[1]}: no control of the page under the toast, which goes up instead (#1329's audit, D120)",
                       shown and got is not None and got["under"] == [], got)
