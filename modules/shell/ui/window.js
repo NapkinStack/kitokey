@@ -693,12 +693,21 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
     button.setAttribute("aria-expanded", "false");
     if (back) button.focus();
   };
-  const entries = items.map(([id, said, act, destructive]) => {
+  const entries = items.map(([id, said, act, destructive, keys]) => {
     const item = element("button", destructive ? "menu-item destructive" : "menu-item", said);
     item.type = "button";
     item.id = id;
     item.tabIndex = -1;
     item.setAttribute("role", "menuitem");
+    // An entry with a shortcut shows it at its end, as D128's first criterion asks of a menu entry; a screen reader hears
+    // it by aria-keyshortcuts (WAI-ARIA 1.2 §6.7 asks the shortcut shown to all too), the entry's name staying its words.
+    if (keys) {
+      const [shown, aria] = keys;
+      const kbd = element("kbd", "menu-keys", shown);
+      kbd.setAttribute("aria-hidden", "true");
+      item.append(kbd);
+      item.setAttribute("aria-keyshortcuts", aria);
+    }
     item.addEventListener("click", () => {
       close(true);
       act();
@@ -3921,7 +3930,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     if (shareAddsChannel) return channelSheet(words);
     shared.textContent = minutes.state === "present" ? words.send_unread : words.send_nothing;
   };
-  const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes")],
+  const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes"), false, [keysHeld()[3], "Control+Shift+C"]],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
     { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
   // A confidential meeting is shared explicitly, and the menu says how (PDR-0007, amended 2026-11-24): its line heard

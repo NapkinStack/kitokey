@@ -11325,6 +11325,15 @@ def keys_taught(now: dt.datetime) -> None:
                 " write: async (items) => { for (const item of items) window.__copied.push(await (await item.getType('text/plain')).text()); }}})")
     hash_ = "return location.hash"
     focused = "const a = document.activeElement; return [a.id, a.tagName]"
+    # The menu entry « Copier le compte rendu » and its keys, as the eye and a screen reader meet them.
+    entry_seen = ("const e = document.getElementById('share-copy'), k = e?.querySelector('kbd');"
+                  " return {keys: k?.textContent ?? null, shown: !!k && k.getClientRects().length > 0, hidden: k?.getAttribute('aria-hidden') ?? null,"
+                  " aria: e?.getAttribute('aria-keyshortcuts') ?? null, words: e?.firstChild?.textContent ?? null}")
+    # The menu within the window, each entry's words and keys within the entry: nothing past the window's right edge.
+    fits = ("const m = document.getElementById('share-menu').getBoundingClientRect(), w = document.documentElement.clientWidth;"
+            " const out = [...document.querySelectorAll('#share-menu .menu-item')].filter((i) => i.scrollWidth > i.clientWidth"
+            "   || [...i.children].some((c) => c.getBoundingClientRect().right > i.getBoundingClientRect().right + 0.5)).map((i) => i.id);"
+            " return {left: Math.round(m.left), right: Math.round(m.right), width: w, out}")
 
     def chord(browser, *keys: str) -> None:
         """Keys held then the last pressed, as a person does: Ctrl and Maj down, the key, then up."""
@@ -11357,6 +11366,29 @@ def keys_taught(now: dt.datetime) -> None:
         copy = browser.execute_script("const c = document.getElementById('copy-minutes'); return [c.title, c.getAttribute('aria-keyshortcuts')]")
         check("« Copier le compte rendu » says Ctrl+Maj+C in its tooltip and to a screen reader",
               "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C", copy)
+        # And in its menu entry, « Partager › Copier le compte rendu », as D128's first criterion asks: the keys at the
+        # entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone.
+        press(browser, "share-open")
+        wait_for(browser, lambda b: b.find_element(By.ID, "share-menu").is_displayed(), 5)
+        entry = browser.execute_script(entry_seen)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"cx-share-keys-{theme}", theme)
+        press(browser, "share-open")
+        check("« Partager › Copier le compte rendu » shows Ctrl+Maj+C at its end and says it to a screen reader, its name its words (D128)",
+              entry == {"keys": "Ctrl+Maj+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C", "words": "Copier le compte rendu"},
+              entry)
+        # At the window's narrowest (420 px, its least width): the menu stays within the window, no entry clipped or
+        # spilling past it, the keys included (WCAG 2.2 SC 1.4.10).
+        browser.set_window_size(420, 600)
+        wait_for(browser, lambda b: b.execute_script("return document.documentElement.clientWidth") <= 440, 3)
+        press(browser, "share-open")
+        wait_for(browser, lambda b: b.find_element(By.ID, "share-menu").is_displayed(), 5)
+        got = browser.execute_script(fits)
+        shot(browser, "cx-share-keys-narrow")
+        press(browser, "share-open")
+        browser.set_window_size(1100, 800)
+        check("at the window's least width, « Partager »'s menu within the window, no entry clipped, its keys inside it",
+              got["width"] <= 440 and got["left"] >= 0 and got["right"] <= got["width"] and got["out"] == [], got)
         # J and K: the next and the previous meeting of the list, as Gmail and Linear move.
         to_body(browser)
         chord(browser, "j")
@@ -11485,6 +11517,19 @@ def keys_taught(now: dt.datetime) -> None:
         ctrl = wait_for(browser, lambda b: b.execute_script(hash_) == "#/settings", 3)
         check("turned off: kept in the settings; J and « ? » act no more; Ctrl+, still opens Settings (WCAG 2.2 SC 2.1.4)",
               kept and still == [rows[0], False] and ctrl, [window.file.read_text(), still, browser.execute_script(hash_)])
+    # In English, the keys as an English keyboard names them: Ctrl+Shift+C.
+    with Window(meetings, "en_US.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#groups .session"), 10)
+        browser.execute_script("location.hash = arguments[0]", browser.execute_script("return document.querySelector('#groups .session').getAttribute('href')"))
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        press(browser, "share-open")
+        wait_for(browser, lambda b: b.find_element(By.ID, "share-menu").is_displayed(), 5)
+        entry = browser.execute_script(entry_seen)
+        press(browser, "share-open")
+        check("in English, « Share › Copy summary » ends on Ctrl+Shift+C, said to a screen reader as Control+Shift+C",
+              {k: entry[k] for k in ("keys", "shown", "hidden", "aria")} == {"keys": "Ctrl+Shift+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C"},
+              entry)
 
 
 def found_by_what_was_said(now: dt.datetime) -> None:
