@@ -14376,6 +14376,14 @@ def page_said_once(now: dt.datetime) -> None:
         check("the focus not moved to the banner: on « Partager », where its menu gives it back", where == ["share-open", False], where)
         violations = axe_violations(browser)
         check("the page with its banner shown: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        # #1357: a fade that starts while axe measures — as the arrival's did, under load — is no finding of axe's:
+        # it measures the page at rest. The meeting's head made to fade from 0.4 as axe.run begins.
+        browser.execute_script("const run = axe.run; axe.run = function (...asked) { axe.run = run;"
+                               " setTimeout(() => { document.querySelector('.meeting-head').style.animation = 'page-arrives 120ms ease-out'; }, 0);"
+                               " return run.apply(this, asked); }")
+        fading = axe_violations(browser)
+        browser.execute_script("document.querySelector('.meeting-head').style.animation = ''")
+        check("a fade begun while axe measures: axe measures the page at rest, no violation (#1357)", fading == [], fading)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-page-said-1100-{theme}", theme)
         # « Confidentielle » refused next: its sentence replaces the export's, one at a time.
@@ -14963,9 +14971,19 @@ def press_on_the_page_left(now: dt.datetime) -> None:
         browser.execute_script("window.restore()")
         check("away and straight back: the page is there", browser.execute_script(page_of) == beside, browser.execute_script("return document.getElementById('meeting').childElementCount"))
         # A page come after one left arrives; drawn again where it stands, it does not.
+        # Its fade seen as it starts, not read after: once over, the page no longer arrives (#1357).
+        browser.execute_script("window.__arrives = 0; document.addEventListener('animationstart', (e) => {"
+                               " if (e.animationName === 'page-arrives' && e.target === document.getElementById('meeting').firstElementChild) window.__arrives++; }, true)")
         at_page(browser, asked)
         moved = "return getComputedStyle(document.getElementById('meeting').firstElementChild).animationName"
-        check("a page come after one left arrives, once", browser.execute_script(moved) == "page-arrives", browser.execute_script(moved))
+        check("a page come after one left arrives, once", wait_for(browser, lambda b: b.execute_script("return window.__arrives") == 1, 5),
+              browser.execute_script("return window.__arrives"))
+        # A part of the arrived page shown again — as its banner, #page-said, is —: it does not fade again from 0.4
+        # (#1357: a flicker for the user, and axe measuring the page mid-fade).
+        time.sleep(0.3)
+        again = ("const part = document.getElementById('meeting').firstElementChild; part.hidden = true; void part.offsetWidth;"
+                 " part.hidden = false; void part.offsetWidth; return getComputedStyle(part).animationName")
+        check("a part of the arrived page shown again: it does not fade again (#1357)", browser.execute_script(again) == "none", browser.execute_script(again))
         browser.execute_script("window.dispatchEvent(new Event('focus'))")
         check("drawn again where it stands: it does not", wait_for(browser, lambda b: b.execute_script(moved) == "none", 5), browser.execute_script(moved))
         browser.execute_script(f"location.hash = '#/meeting/{beside}'")
