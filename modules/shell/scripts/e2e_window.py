@@ -14541,7 +14541,7 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
         check("Enter held down on a line's time: its repeats passed over, its first press left to play (prevented: first no, held yes)",
               held == {"first": False, "held": True} and browser.execute_script(focused) == ["at", "1.5"], (held, browser.execute_script(focused)))
         browser.switch_to.active_element.send_keys(Keys.TAB)
-        check("Tab from it: its pencil (D62)", browser.execute_script("return document.activeElement?.id") == "correct-remote-1.5",
+        check("Tab from it: its speaker (D131), then its pencil (D62)", [browser.execute_script("return document.activeElement?.id"), browser.switch_to.active_element.send_keys(Keys.TAB), browser.execute_script("return document.activeElement?.id")] == ["who-remote-1.5", None, "correct-remote-1.5"],
               browser.execute_script(focused))
         browser.execute_script("document.querySelector('audio.track')?.pause()")
         # By the mouse: a click on a line's words plays from it, its time now the one in Tab's order.
