@@ -14384,9 +14384,10 @@ def page_said_once(now: dt.datetime) -> None:
         violations = axe_violations(browser)
         check("the page with its banner shown: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
         # #1357: a fade that starts while axe measures — as the arrival's did, under load — is no finding of axe's:
-        # it measures the page at rest. The meeting's head made to fade from 0.4 as axe.run begins.
+        # it measures the page at rest. The meeting's head made to fade from 0.4 as axe.run begins, slowly enough to be
+        # mid-fade whenever axe reads its colours (a 120 ms fade begun on a timer ended before or after: no red, #1357).
         browser.execute_script("const run = axe.run; axe.run = function (...asked) { axe.run = run;"
-                               " setTimeout(() => { document.querySelector('.meeting-head').style.animation = 'page-arrives 120ms ease-out'; }, 0);"
+                               " document.querySelector('.meeting-head').style.animation = 'page-arrives 5s linear';"
                                " return run.apply(this, asked); }")
         fading = axe_violations(browser)
         browser.execute_script("document.querySelector('.meeting-head').style.animation = ''")
