@@ -1192,14 +1192,14 @@ def axe_violations(browser) -> list:
     # #1357: and what would start moving while axe runs — a part of the page shown again, a dialog's pop begun late
     # under load — is held still for as long as it measures (Playwright's `animations: "disabled"`), then let go, the
     # finite motions that letting go starts again finished at once: the page as it rests, measured, and left so.
+    # A rule put in the window's own sheet: its CSP (default-src 'self') refuses a <style> written by a script.
     result = browser.execute_script(
-        "let t0 = 0; const still = document.createElement('style');"
-        " still.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';"
-        " const letGo = () => { still.remove(); void document.body.offsetWidth; for (const a of document.getAnimations())"
+        "let t0 = 0; const sheet = document.styleSheets[document.styleSheets.length - 1]; let still = -1;"
+        " const letGo = () => { if (still >= 0) sheet.deleteRule(still); void document.body.offsetWidth; for (const a of document.getAnimations())"
         " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
         " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
         ".map((a) => a.finished.catch(() => null)))"
-        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); document.head.append(still); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
+        f".then(() => {{ t0 = Math.round(document.timeline.currentTime); still = sheet.insertRule('*, *::before, *::after {{ animation: none !important; transition: none !important; }}', sheet.cssRules.length); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
         ".finally(letGo)"
         f".then((r) => ({{passes: r.passes.length, violations: {said('violations')}, incomplete: {said('incomplete')},"
         f" t0, t1: Math.round(document.timeline.currentTime), moving: {moving},"
