@@ -4567,14 +4567,14 @@ pub fn follows(language: Language) -> &'static str {
 }
 
 /// The menu's entry that fetches the default model: what it is, how big, and from where — the
-/// user's click on it is their agreement.
-pub fn download(language: Language, size: &str, host: &str) -> String {
+/// user's click on it is their agreement. Its size in the language's units, as the window says it (#1480).
+pub fn download(language: Language, bytes: u64, host: &str) -> String {
     // Shows: the Kitokey icon's menu, as a menu entry. When: the default model is not here.
     // At most: about 60 characters. Placeholders: {size} the model's size, {host} where it comes
     // from.
     match language {
-        Language::English => format!("Download the model ({size}, {host})"),
-        Language::French => format!("Télécharger le modèle ({size}, {host})"),
+        Language::English => format!("Download the model ({size}, {host})", size = crate::model::size(bytes)),
+        Language::French => format!("Télécharger le modèle ({size}, {host})", size = taille(bytes)),
     }
 }
 
@@ -4788,11 +4788,11 @@ pub fn carry_failed(language: Language) -> Notice {
     }
 }
 
-pub fn model_needed(language: Language, size: &str, host: &str) -> Notice {
+pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
     // Shows: a notification, its title then its body. When: a transcript needs the default model
     // and it is not here. At most: the title, 50 characters; the body, no limit. Placeholders:
     // {entry} the menu's entry that fetches it.
-    let entry = download(language, size, host);
+    let entry = download(language, bytes, host);
     let (title, body) = match language {
         Language::English => (
             "Transcription model needed",
