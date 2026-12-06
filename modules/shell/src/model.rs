@@ -52,32 +52,96 @@ pub fn part(to: &Path) -> PathBuf {
     to.with_file_name(name)
 }
 
+/// Why a fetch did not put the model in its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failed {
+    /// Not room enough where it goes: the bytes still to come, and those free there.
+    NoRoom { needed: u64, free: u64 },
+    /// Cut, refused, or the host not reached: what came is kept in `.part`, taken up next time.
+    Cut(String),
+    /// Whole, but not the published file: removed, fetched again from the start next time.
+    NotPublished(String),
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failed::NoRoom { needed, free } => write!(formatter, "{needed} bytes are needed where the model goes, {free} are free"),
+            Failed::Cut(said) | Failed::NotPublished(said) => formatter.write_str(said),
+        }
+    }
+}
+
+/// The bytes free for this user where `path` is, or in the nearest folder above it that exists.
+pub fn free(path: &Path) -> Option<u64> {
+    let folder = path.ancestors().find(|folder| folder.is_dir())?;
+    free_in(folder)
+}
+
+#[cfg(unix)]
+fn free_in(folder: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `name` is a NUL-terminated path and `stat` a value statvfs fills.
+    if unsafe { libc::statvfs(name.as_ptr(), &mut stat) } != 0 {
+        return None;
+    }
+    #[allow(clippy::unnecessary_cast)]
+    Some(stat.f_bavail as u64 * stat.f_frsize as u64)
+}
+
+#[cfg(windows)]
+fn free_in(folder: &Path) -> Option<u64> {
+    let name = windows::core::HSTRING::from(folder.as_os_str());
+    let mut free = 0u64;
+    // SAFETY: `name` is a path the call reads, `free` a value it fills.
+    unsafe { windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(&name, Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// Whether the bytes still to come — what `.part` holds already counted — fit where `to` goes. Free
+/// space that cannot be read is no reason to refuse: the fetch then says what the disk says.
+pub fn room(published: &Published, to: &Path) -> Result<(), Failed> {
+    let held = fs::metadata(part(to)).map_or(0, |part| part.len()).min(published.bytes);
+    let needed = published.bytes - held;
+    match free(to) {
+        Some(free) if free < needed => Err(Failed::NoRoom { needed, free }),
+        _ => Ok(()),
+    }
+}
+
 /// Fetches a published model to `to`, from `address` (the published one, or a test's). What a
 /// cut left in `.part` is taken up again where it stopped; `progress` is told the bytes held
 /// so far. The model is put in its place only whole and with its fingerprint: a file that is
 /// not the published one is removed, and the next fetch starts again from nothing.
 pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), String> {
+    fetch_checked(published, address, to, progress).map_err(|failed| failed.to_string())
+}
+
+/// As `fetch`, saying why it failed: cut, or not the published file.
+pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
     let part = part(to);
     if let Some(folder) = to.parent() {
-        fs::create_dir_all(folder).map_err(|error| format!("{} cannot be made ({error})", folder.display()))?;
+        fs::create_dir_all(folder).map_err(|error| Failed::Cut(format!("{} cannot be made ({error})", folder.display())))?;
     }
     let mut held = fs::metadata(&part).map_or(0, |part| part.len());
     if held > published.bytes {
         held = 0;
     }
     if held < published.bytes {
-        held = receive(address, &part, held, progress)?;
+        held = receive(address, &part, held, progress).map_err(Failed::Cut)?;
     }
     progress(held);
     let whole = held == published.bytes && fingerprint(&part).is_ok_and(|found| found == published.sha256);
     if !whole {
         let _ = fs::remove_file(&part);
-        return Err(format!(
+        return Err(Failed::NotPublished(format!(
             "what came from {} is not the published model, and was removed: it is fetched again from the start next time",
             published.host
-        ));
+        )));
     }
-    fs::rename(&part, to).map_err(|error| format!("{} cannot be put in its place ({error})", to.display()))
+    fs::rename(&part, to).map_err(|error| Failed::Cut(format!("{} cannot be put in its place ({error})", to.display())))
 }
 
 /// Receives the file from `held` bytes on into `part`, and says how many it holds then. A

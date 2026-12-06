@@ -24,6 +24,7 @@ use std::{
 use crate::{
     confidential::Wait,
     engines::{State, Writing},
+    model::{self, Failed, Published},
 };
 
 /// Who writes, until the engine is asked its address: this computer's, so that no agreement is
@@ -431,6 +432,15 @@ pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> 
         Err(Wait::Silent) if here => Ok((MARKER.into(), MODEL.into())),
         chosen => chosen,
     }
+}
+
+/// Fetches the model it writes with into `models` (D143): room for what is still to come checked
+/// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
+/// keeps what came, taken up next time; a file that is not the published one is removed.
+pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let to = models.join(MODEL);
+    model::room(published, &to)?;
+    model::fetch_checked(published, address, &to, progress)
 }
 
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.

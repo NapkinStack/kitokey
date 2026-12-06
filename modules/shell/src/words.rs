@@ -4776,6 +4776,57 @@ pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> 
     notice(title, body).expect("always said")
 }
 
+/// The fetch of `kitokey-llm`'s model ended (D143): ready, or why not and what to do.
+pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Language) -> Notice {
+    // Shows: a notification, its title then its body. When: the fetch of the minutes' model ended.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: {needed} and {free}, sizes.
+    use crate::model::{Failed, size};
+    use Language::{English, French};
+    let (title, body) = match (outcome, language) {
+        (Ok(()), English) => (
+            "Model ready",
+            "Model verified. Summaries are now written on this computer.".to_string(),
+        ),
+        (Ok(()), French) => (
+            "Modèle prêt",
+            "Modèle vérifié. Le compte rendu s’écrit désormais sur cet ordinateur.".to_string(),
+        ),
+        (Err(Failed::NoRoom { needed, free }), English) => (
+            "Not enough space for the model",
+            format!(
+                "It needs {} and {} is free. Free up some space, then try again.",
+                size(*needed),
+                size(*free)
+            ),
+        ),
+        (Err(Failed::NoRoom { needed, free }), French) => (
+            "Pas assez d’espace pour le modèle",
+            format!(
+                "Il faut {} et {} sont libres. Libérez de l’espace, puis réessayez.",
+                size(*needed),
+                size(*free)
+            ),
+        ),
+        (Err(Failed::Cut(_)), English) => (
+            "Model download interrupted",
+            "Try again: the download resumes where it stopped.".to_string(),
+        ),
+        (Err(Failed::Cut(_)), French) => (
+            "Téléchargement du modèle interrompu",
+            "Réessayez\u{a0}: le téléchargement reprend là où il s’est arrêté.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), English) => (
+            "Model download failed",
+            "The file received was not the expected model and was deleted. You can try again.".to_string(),
+        ),
+        (Err(Failed::NotPublished(_)), French) => (
+            "Échec du téléchargement du modèle",
+            "Le fichier reçu n’était pas le modèle attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
+        ),
+    };
+    notice(title, body).expect("always said")
+}
+
 /// What a model of Settings' list is good for, as the list says it (D37, D40).
 pub fn offered_good(language: Language, good: Good) -> &'static str {
     // Shows: Settings' list of models to download, beside a model. When: always. At most: about 30
