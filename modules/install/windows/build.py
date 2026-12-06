@@ -9,6 +9,7 @@ import os
 import sys
 import zipfile
 
+import llm
 import notices as owed
 
 PROGRAMS = ("shell/kitokey.exe", "capture/kitokey-capture.exe",
@@ -21,5 +22,8 @@ with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(os.path.join(artefacts, program), f"Kitokey/{program.split('/')[1]}")
     # What the programs owe the authors of what they ship, beside them (D102).
     for source, name in owed.files(artefacts):
+        archive.write(source, f"Kitokey/{name}")
+    # kitokey-llm and what it loads, beside the shell, which starts it (ADR-0020).
+    for source, name in llm.laid(artefacts):
         archive.write(source, f"Kitokey/{name}")
 print(path)

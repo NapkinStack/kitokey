@@ -44,7 +44,8 @@ first_use() {
 # Started again: the settings, the meeting and the welcome as the user left them.
 reads_again() {
   again=$(start)
-  check "started again, it reads the settings it left: the meetings' folder the user chose" "python3 -c 'import json, sys; sys.exit(json.loads(sys.argv[1])[\"folder\"] != sys.argv[2])' \"\$again\" \"\$chosen\""
+  # The window says the folder from the user's home, « ~/ » then its name, never from the machine's root (#1304).
+  check "started again, it reads the settings it left: the meetings' folder the user chose" "python3 -c 'import json, sys; sys.exit(json.loads(sys.argv[1])[\"folder\"] != sys.argv[2])' \"\$again\" \"~/\${chosen#\"\$home\"/}\""
   check "started again, it lists the meeting it left there" "python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.loads(sys.argv[1])[\"meetings\"])' \"\$again\" \"\$meeting\""
   check "started again, no welcome a second time" "test \"\$(welcomes)\" = 1"
 }

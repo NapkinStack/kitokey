@@ -30,9 +30,9 @@ use kitokey_shell::microphone;
 use kitokey_shell::{
     autostart,
     confidential::{self, Left, Wait, What},
-    context, correction, dates, desktop, engines, example, exporting, keys,
+    context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
-    log,
+    llm, log,
     meeting::{self, Read, Transcript},
     meeting_models, migrate,
     minutes::{self, Minutes},
@@ -72,6 +72,8 @@ struct Shell {
     keyring: Mutex<Option<String>>,
     /// The search asked last (D127): a search sees it moved, and stops, once a newer one is asked.
     searches: search::Searches,
+    /// What the searches read, kept folded between them, each file read again once it changed (D127 b).
+    corpus: search::Corpus,
     /// The system's language, read at start: the interface's unless the user chose one (D64), and
     /// the one SpeechAnalyzer hears in when a meeting names none — never the interface's.
     system: Language,
@@ -148,6 +150,9 @@ struct Shell {
     /// The model each meeting's last minutes were asked with, when one was named (a Refaire…):
     /// tried again, with that one (D25).
     minutes_tried: Mutex<HashMap<PathBuf, Option<(String, String)>>>,
+    /// The format a *Refaire…* chose for its meeting (D130), its structure: that making alone;
+    /// none, Settings' default.
+    format_chosen: Mutex<HashMap<PathBuf, String>>,
     /// The sessions whose transcripts wait for the one being made, or for the model — in
     /// the order they were asked, each once; made again as a *Refaire…* asked (D25, D59).
     waiting: Mutex<VecDeque<(PathBuf, Option<Again>, Cancel)>>,
@@ -217,6 +222,8 @@ struct Shell {
     sound_check: Mutex<sound_check::Slot>,
     /// The applications that hold a microphone now, as the graph says (D30): a call — no test sound then.
     holders: Mutex<std::collections::BTreeSet<u64>>,
+    /// `kitokey-llm`, started when a summary needs it, stopped once idle and when Kitokey ends (D143).
+    llm: llm::Engine,
 }
 
 impl Shell {
@@ -386,6 +393,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             listed,
             searched,
+            search_warmed,
             destination_added,
             destination_forgotten,
             microphones_listed,
@@ -419,6 +427,7 @@ fn main() {
             busy_meetings,
             freed,
             minutes_redo,
+            formats_offered,
             making_cancelled,
             context_shown,
             context_saved,
@@ -561,8 +570,10 @@ fn main() {
                 settings: Mutex::new(read.clone().unwrap_or_default()),
                 settings_read: Mutex::new(read.is_ok()),
                 saving: Mutex::new(()),
+                llm: llm::Engine::new(llm_launch()),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
+                corpus: search::Corpus::default(),
                 system,
                 recording: Mutex::new(None),
                 recorded: Mutex::new(None),
@@ -594,6 +605,7 @@ fn main() {
                 served: Mutex::new(None),
                 minutes_made: Mutex::new(HashMap::new()),
                 minutes_tried: Mutex::new(HashMap::new()),
+                format_chosen: Mutex::new(HashMap::new()),
                 asked_again: Mutex::new(HashMap::new()),
                 waiting: Mutex::new(VecDeque::new()),
                 examples: Mutex::default(),
@@ -678,9 +690,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Kitokey could not start");
     // No window is no reason to leave: Kitokey lives in the tray until the user quits it.
-    app.run(|_, event| {
-        if let RunEvent::ExitRequested { api, code: None, .. } = event {
-            api.prevent_exit();
+    app.run(|app, event| {
+        match event {
+            RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // No engine left behind (D143).
+            RunEvent::Exit => app.state::<Shell>().llm.stop(),
+            _ => {}
         }
     });
 }
@@ -1064,13 +1079,21 @@ type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<
 /// What the search found (D127): where the words typed are, by group — each hit a meeting's own words, never the shell's.
 #[derive(serde::Serialize)]
 struct Searched {
+    /// The words this answer is for: the window ignores an answer for words replaced since (D127 c2).
+    typed: String,
     titles: Vec<search::Hit>,
     minutes: Vec<search::Hit>,
     transcripts: Vec<search::Hit>,
+    /// Every meeting read: until then the window shows what came and asks again.
+    complete: bool,
 }
 
-/// The meetings that hold the words typed (D127), read off the window's thread; `None` when a newer search replaced
-/// this one before it ended: the last words typed win.
+/// How long a search reads before it answers with what it found (D127 c2): the first results drawn within D105's
+/// 100 ms, the window asking again for the rest.
+const SEARCH_ANSWERS_WITHIN: Duration = Duration::from_millis(50);
+
+/// The meetings that hold the words typed (D127), read off the window's thread for `SEARCH_ANSWERS_WITHIN` at most,
+/// newest first; `None` when a newer search replaced this one before it ended: the last words typed win.
 #[tauri::command]
 async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
     let asked = app.state::<Shell>().searches.begin();
@@ -1079,15 +1102,31 @@ async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
         let current = || shell.searches.current(asked);
         let recorded = shell.recorded.lock().unwrap().clone();
         let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
-        search::found(&listed, &typed, &current).map(|found| Searched {
+        let until = Instant::now() + SEARCH_ANSWERS_WITHIN;
+        shell.corpus.found_until(&listed, &typed, &current, until).map(|found| Searched {
+            typed,
             titles: found.titles,
             minutes: found.minutes,
             transcripts: found.transcripts,
+            complete: found.complete,
         })
     })
     .await
     .ok()
     .flatten()
+}
+
+/// Every meeting's summary and transcript read and kept for the search, off the window's thread, before a word is
+/// typed (D127 b): asked once the window's list is drawn, and when the search's field takes the focus or the palette
+/// opens; kept files only looked at.
+#[tauri::command]
+async fn search_warmed(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let recorded = shell.recorded.lock().unwrap().clone();
+        shell.corpus.warm(&sessions::list(&shell.settings().sessions, recorded.as_deref()));
+    })
+    .await;
 }
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it
@@ -1305,8 +1344,14 @@ fn minutes_redo(
     name: String,
     provider: Option<String>,
     model: Option<String>,
+    format: Option<String>,
 ) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
+    // The format chosen in its dialog, for this making (D130); none, Settings' default.
+    match format {
+        Some(format) => shell.format_chosen.lock().unwrap().insert(folder.clone(), format),
+        None => shell.format_chosen.lock().unwrap().remove(&folder),
+    };
     // The settings' model, as they name it now, when none is chosen: still a redo, which waits
     // its turn behind the meeting's own making — never taken for a second first one.
     let chosen = match provider.zip(model) {
@@ -1318,6 +1363,37 @@ fn minutes_redo(
     };
     write_minutes(&app, folder, None, chosen);
     Ok(())
+}
+
+/// A format as *Refaire…* offers it and the summary's line names it (D130): its structure, a
+/// person's own name — a built-in one is named by the page's words —, and whether it is the default.
+#[derive(serde::Serialize)]
+struct FormatOffered {
+    structure: String,
+    name: Option<String>,
+    default: bool,
+    shown: bool,
+}
+
+/// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
+/// in one still names it.
+#[tauri::command]
+fn formats_offered(shell: State<'_, Shell>) -> Vec<FormatOffered> {
+    let formats = shell.settings().formats;
+    let shown = formats.shown();
+    let hidden = formats::BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
+    shown
+        .iter()
+        .copied()
+        .map(|structure| (structure, true))
+        .chain(hidden.map(|structure| (structure, false)))
+        .map(|(structure, offered)| FormatOffered {
+            structure: structure.into(),
+            name: formats.own(structure).map(|format| format.name.clone()),
+            default: formats.default == structure,
+            shown: offered,
+        })
+        .collect()
 }
 
 /// « Annuler » on a meeting's page (D92, the decider's word of 2026-11-13): what is being made of
@@ -2104,7 +2180,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
     let base = ollama();
     let ollama_listed = providers::ollama_listed(&base);
     let ollama_models = ollama_listed.clone().unwrap_or_default();
-    let auto_writing = engines::writing(&base, || ollama_listed);
+    let auto_writing = llm::instead(engines::writing(&base, || ollama_listed), llm_here());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -2947,6 +3023,25 @@ struct SettingsShown {
 /// The folder Kitokey keeps its models in: the default model's.
 fn models_folder() -> PathBuf {
     Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
+fn llm_here() -> bool {
+    models_folder().join(llm::MODEL).is_file()
+}
+
+/// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
+/// file in Kitokey's own folder (D143).
+fn llm_launch() -> llm::Launch {
+    let models = models_folder();
+    llm::Launch {
+        program: program("kitokey-llm", "KITOKEY_LLM"),
+        before: Vec::new(),
+        model: models.join(llm::MODEL),
+        pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
+        ready_within: llm::READY_WITHIN,
+        idle_after: llm::IDLE_AFTER,
+    }
 }
 
 /// Settings' start-with-the-session switch: on or off, whether it is offered, and who holds it.
@@ -4457,7 +4552,7 @@ fn write_minutes_from(
     // model, they wait, said, and nothing is asked nor sent (D60).
     let wanted = if confidential::marked(&folder) {
         let base = ollama();
-        match confidential::writer(wanted, &base, || providers::ollama_listed(&base)) {
+        match llm::instead_of_silent(confidential::writer(wanted, &base, || providers::ollama_listed(&base)), llm_here()) {
             Ok(choice) => {
                 shell.ollama_waiting.lock().unwrap().remove(&folder);
                 tracing::info!(model = %choice.1, "shell.confidential_written");
@@ -4481,7 +4576,10 @@ fn write_minutes_from(
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
         let base = ollama();
-        engines::writer(None, &engines::writing(&base, || providers::ollama_listed(&base)))
+        engines::writer(
+            None,
+            &llm::instead(engines::writing(&base, || providers::ollama_listed(&base)), llm_here()),
+        )
     } else {
         wanted
     };
@@ -4557,6 +4655,7 @@ fn write_minutes_from(
     shell.stopped.lock().unwrap().remove(&folder);
     minuting(app, true);
     let app = app.clone();
+    let formats = settings.formats.clone();
     // The keyring may ask the user first: never on the window's and the tray's thread.
     std::thread::spawn(move || {
         let shell = app.state::<Shell>();
@@ -4579,19 +4678,37 @@ fn write_minutes_from(
         // Said confidential since it was asked: nothing is sent — ended here, made again here (D60).
         let here =
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
+        // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
+        let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address());
+        let address = match &engine {
+            Some(Ok((address, _held))) => address.clone(),
+            _ => provider.clone(),
+        };
         let started = if here() {
             Err(std::io::Error::other("the meeting was said confidential"))
         } else if cancel.cancelled() {
             // Cancelled while the keyring was asked: never started (D92).
             Err(std::io::Error::other("cancelled"))
+        } else if let Some(Err(why)) = &engine {
+            Err(std::io::Error::other(why.clone()))
         } else {
-            Summarising::start(
-                &program("kitokey-summary", "KITOKEY_SUMMARY"),
-                &folder,
-                &provider,
-                &model,
-                key.as_deref(),
-            )
+            // In the format chosen for it, else Settings' default (D130): its file, when it is a
+            // person's own, written beside the settings.
+            let structure = formats::for_making(&mut shell.format_chosen.lock().unwrap(), &folder, &formats.default);
+            let beside = settings::file().and_then(|file| file.parent().map(|folder| folder.join("formats")));
+            beside
+                .ok_or_else(|| std::io::Error::other("this system names no folder for settings"))
+                .and_then(|beside| formats::argument(&formats, &structure, &beside))
+                .and_then(|shape| {
+                    Summarising::start_as(
+                        &program("kitokey-summary", "KITOKEY_SUMMARY"),
+                        &folder,
+                        &address,
+                        &model,
+                        key.as_deref(),
+                        &shape,
+                    )
+                })
         };
         let events = match started {
             Ok((making, events)) => {
@@ -5903,7 +6020,7 @@ fn of_meeting(app: &AppHandle, notice: &Notice, folder: &Path) -> Notice {
 /// A meeting as a sentence names it: its title, else when it was recorded (D92).
 fn meeting_said(folder: &Path, language: Language) -> String {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let title = named::read(folder).or_else(|| minutes::title(folder));
+    let (title, _) = sessions::title_of(folder);
     let started = chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d_%H-%M").ok();
     words::meeting(title.as_deref(), started, chrono::Local::now().date_naive(), language)
 }

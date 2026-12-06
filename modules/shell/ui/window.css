@@ -38,6 +38,10 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .when { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .session .day { font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session .on, .named .on { color: var(--soft); font-size: 13.5px; }
+/* A title Kitokey took from the summary (D127): its sparkles beside the date, and on the page its words. */
+.on .guessed { margin-inline-start: var(--sp-1); }
+/* On the date's own line of text: its top the text's, never a line of its own to a reader of lines (D89's check). */
+.on .guessed .glyph { width: 1em; height: 1em; vertical-align: text-top; margin-inline-end: var(--sp-1); }
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
 .holds { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .chip { padding: 5px 10px; border-radius: 8px; background: var(--raised); }
@@ -55,8 +59,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 /* D121: a deletion last in its menu, after a line, in the destructive role's colour (PDR-0008). */
 .menu-item.destructive { color: var(--color-destructive); }
 .menu-separator { height: 1px; margin: var(--sp-1) 0; background: var(--color-divider); }
-/* A meeting refused the trash (D100): said under its bar, nothing when nothing is said. */
-#trash-said:empty { display: none; }
 /* An export said in place (D121), nothing when nothing is said; a confidential meeting's line atop « Partager »'s menu. */
 #share-said:empty { display: none; }
 #share-said { flex: 1 1 100%; margin: 0; }
@@ -95,7 +97,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-title h1 { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
 .meeting-title h1 .rename { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; }
 .meeting-title h1 .rename:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
-.meeting-title:has(.naming) h1 { flex: 1 1 100%; }
 .meeting-title h1 .naming { display: block; box-sizing: border-box; width: calc(100% + 9px); margin: -3px 0 -3px -9px; padding: 2px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: inherit; }
 .meeting-title h1 .naming::placeholder { color: var(--soft); }
 .freeable .name { overflow-wrap: anywhere; }
@@ -112,9 +113,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px 0 var(--mark-edge); border-radius: 2px; }
 .relief .local { fill: var(--accent); }
 .relief .remote { fill: var(--ok); }
-.relief.quiet line { stroke-width: 2px; stroke-dasharray: 2 6; stroke-linecap: round; }
-.relief.quiet .local { stroke: var(--accent); }
-.relief.quiet .remote { stroke: var(--ok); }
 .drawn .legend .here { color: var(--accent); }
 .drawn .legend .remote { color: var(--ok); }
 /* The minutes and the transcript: two tabs under 1400 px of window (D121 4b), side by side from 1400 px,
@@ -833,6 +831,13 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */
 .minutes .body .empty-section { color: var(--soft); }
+/* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
+.dialog.sheet > .says { margin-bottom: var(--sp-3); }
+/* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
+   leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
+#share-menu { left: 0; right: auto; }
+.menu-item > .menu-keys { margin-left: auto; padding-left: var(--sp-4); color: var(--color-text-soft); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
 
 /* D128a: the sheet of the window's shortcuts (« ? »), each row its keys then what they do. */
 .keys-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
@@ -850,6 +855,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .palette-option { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; }
 .palette-option:hover { background: var(--color-tint); }
 .palette-option .glyph { width: var(--sp-4); height: var(--sp-4); vertical-align: middle; color: var(--color-text-soft); }
+/* A meeting found by what was said (D128): its passage beneath its name, its time first, as the sidebar shows a result. */
+.palette-said { display: block; font-size: var(--fs-small); color: var(--color-text-soft); }
+.palette-said .at { font-variant-numeric: tabular-nums; }
 .palette-option[aria-selected="true"] { background: var(--color-tint); outline: var(--ring-width) solid var(--color-accent); outline-offset: calc(var(--ring-width) * -1); }
 .palette-none { padding: var(--sp-4); }
 .palette-none:empty { display: none; }
