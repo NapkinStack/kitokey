@@ -1,7 +1,8 @@
 //! D143 (ADR-0020): `kitokey-llm`, llama.cpp's server built with the package, started by the shell on
 //! 127.0.0.1 when a summary needs it, checked ready, stopped when idle and when Kitokey ends — no
 //! process left. The engine is stood in by this very test program, run again with its test
-//! `stand_in` alone and the engine's arguments: it then answers `/health` as llama.cpp's server does.
+//! `stand_in` alone and the engine's arguments: it then says the port it listens on and answers
+//! `/health` as llama.cpp's server does.
 
 use std::{
     ffi::OsString,
@@ -35,6 +36,26 @@ fn stand_in() {
     let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
     let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
     let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    // Given port 0, it binds a free port itself and says which, in llama.cpp's server's own words
+    // (b12774, `server_on_listening`; read from the built `kitokey-llm` on 2026-12-06, #1481).
+    let bound = listener.local_addr().unwrap().port();
+    // What it says, an argument of its own: « nothing » never says its port; « much » goes on
+    // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers.
+    let say = args.iter().find_map(|arg| arg.strip_prefix("say=")).unwrap_or("port");
+    if say != "nothing" {
+        eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
+    }
+    if say == "much" {
+        let line = format!(
+            "0.00.000.002 I srv  log_server_r: request: GET /health 127.0.0.1 200 {}\n",
+            "x".repeat(60)
+        );
+        let mut written = 0;
+        while written < 256 * 1024 {
+            std::io::stderr().write_all(line.as_bytes()).unwrap();
+            written += line.len();
+        }
+    }
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
         let mut line = String::new();
@@ -83,6 +104,13 @@ fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after
         ready_within,
         idle_after,
     }
+}
+
+/// The same launch, the stand-in saying `say` (see `stand_in`).
+fn launch_saying(folder: &Folder, say: &str, ready_within: Duration) -> Launch {
+    let mut saying = launch(folder, "0", ready_within, Duration::from_secs(300));
+    saying.before.push(format!("say={say}").into());
+    saying
 }
 
 #[cfg(unix)]
@@ -149,6 +177,31 @@ fn an_engine_never_ready_within_its_bound_is_said_and_stopped() {
     assert!(refused.contains("kitokey-llm"), "said, by its name: {refused}");
     let pid = engine.last_pid().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "stopped once given up");
+}
+
+#[test]
+fn an_engine_that_never_says_its_port_is_said_and_stopped_within_its_bound() {
+    // It binds and would answer, but never says where: no port is guessed, it is given up (#1481).
+    let folder = Folder::new("silent");
+    let engine = Engine::new(launch_saying(&folder, "nothing", Duration::from_millis(1500)));
+    let began = Instant::now();
+    let refused = engine.address().expect_err("never said its port");
+    assert!(began.elapsed() < Duration::from_secs(10), "bounded: {:?}", began.elapsed());
+    assert!(refused.contains("kitokey-llm was not ready within"), "said, by its name: {refused}");
+    let pid = engine.last_pid().expect("it was started");
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once given up");
+    assert!(!folder.0.join(llm::PID_FILE).exists(), "no pid file left");
+}
+
+#[test]
+fn an_engine_that_writes_past_a_full_pipe_after_its_port_is_ready() {
+    // What it writes after its port is read to its end all the same: a pipe left full would hold
+    // the engine on its next line, its answers with it (#1481).
+    let folder = Folder::new("chatty");
+    let engine = Engine::new(launch_saying(&folder, "much", Duration::from_secs(10)));
+    let (address, _held) = engine.address().expect("ready, its 256 KiB written");
+    assert_eq!(health(&address), 200);
+    engine.stop();
 }
 
 #[test]
@@ -277,12 +330,13 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let folder = Folder::new("stale");
     // An engine left: its pid file written, the engine running, Kitokey gone without a word.
     let model = folder.0.join(llm::MODEL);
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let mut left = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
         .arg(&model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        // Port 0, its own: one picked here and released could be taken before it binds (#1481).
+        .args(["--host", "127.0.0.1", "--port", "0"])
         .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap();
     let exe = std::env::current_exe().unwrap();
