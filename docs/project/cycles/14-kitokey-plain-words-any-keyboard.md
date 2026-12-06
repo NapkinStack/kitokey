@@ -1,10 +1,10 @@
 ---
-goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; no function lost"
+goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; nothing overlaps or jumps, colour marks only a state, a meeting is redone from its own card; no function lost"
 status: proposed          # accepted on 2026-12-06 during cycle 13; started by cycle 13's closure (C5)
 accepted_on: 2026-12-06   # the decider's acceptance, relayed by the coordinator; their approval of this pull request is the gesture
-appetite_days: 10         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, then 5 more for the design audit's (amended the same evening)
+appetite_days: 14         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening)
 start: 2026-12-09         # cycle 13's closure at its end date; moves with the closure
-end: 2026-12-19           # start + appetite: the circuit breaker, where the cycle is re-planned
+end: 2026-12-23           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
   - id: D144
     title: "The action bar and the sidebar's groups read in sentence case, as the accepted v5 draws them: « Partager », « Agenda », « Refaire », « Plus »"
@@ -94,6 +94,34 @@ deliverables:
     acceptance:
       - "Given `ui/window.css`, when the shell's tests run, then it holds no duration (`ms`, `s`) or easing literal outside `@keyframes`, every `border-radius` is a `--r-*` token, and every hoverable control has a background transition of `--d-instant`; reduced motion still stops them; held by `tests/look.rs`"
       - "Given Settings and a meeting's details, when they are drawn, then every `details > summary` shows the same disclosure glyph class, Settings' sections are 16 px apart, and the Versions dialog's summary heading is `--fs-title-sm`; held by the e2e (computed styles read)"
+  - id: D157
+    title: "Nothing drawn over anything else: every e2e screenshot measures its boxes and fails on an overlap, a ring reaching a neighbour, a glued label, a cramped dialog row or misaligned cards"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given any screenshot the shell's e2e takes, when `shot()` runs the layout audit (`getBoundingClientRect`, the box intersection of Galen Framework's layout specs; axe has no such rule), then no two visible boxes (control, label, chip, heading, paragraph) intersect by more than 0.5 px unless one contains the other, a label holds its own control, or they sit on different layers (menu, toast, tooltip, dialog); in an open dialog each focusable's ring box (outline width plus offset, measured with the focus on it) meets no other box and is not cut by a clipping ancestor; no label is under 8 px from its control on one line or under 4 px above it; a dialog's consecutive rows are at least 12 px apart; sibling cards in one row put the same part at the same height (± 1 px); the content of a closed `details` outside its summary, and what `checkVisibility()` reports unrendered, are not measured; held by the e2e, `check()` on each list the audit returns"
+      - "Given main 9f5f1af6, when the audit runs in the full e2e on WebKitGTK, then it is red: `6-redo` 9 items, `dc-redo-minutes-fr-light` 9, `cz-redo-formats` 10 (rings, glued label, rows 6.5 px apart), the engine cards' parts misaligned (84 items, up to 56 px: first run, gallery, redo dialog) and the small bar's microphone ring (4); once fixed, every shot of the full e2e flags 0, the allow-list in the e2e holding only `#palette-list` against `.palette-field` (one surface) and `#small-context-clear` inside `#small-next-context`, any other entry with its reason and the coordinator's or the decider's word"
+  - id: D158
+    title: "Content arrives in place: once drawn, no block of a meeting's page moves while the rest of it arrives"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting with a transcript, audio and minutes in a named format, when it opens at 1100 px light, then from its first drawn frame until the page settles (800 ms without a DOM change), no anchor — the legend, `#play`, the tab list, `#minutes-ai`, the summary's first block, the redo control, `#share-open` — moves its top or left by more than 1 px, read at every frame; held by the e2e (`waveform_drawn`, `formats_redone`). Predicted red on main by the auditor's probe in Firefox: the legend and `#play` about 4.89 px, the summary about 25.41 px; confirmed red by the e2e in this deliverable's pull request"
+      - "Given the waveform's data not yet read, when the page is drawn, then its place holds a placeholder of the same height (6 px bars on `--color-sunken`) that fades into the waveform over `--d-base`, with no fade under `prefers-reduced-motion`, and no spinner; the check « the drawing keeps the turns' height » compares the height before and after; held by the e2e"
+  - id: D159
+    title: "Colour only for a state: a meeting's marks coloured from the existing roles — private, being made, failed, recording —, each with its own shape and words for a screen reader"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `ui/window.css`, when the shell's tests run, then the marks resolve to these roles — locked `--color-private`, being made `--color-accent`, failed or cut `--color-warning` with the triangle glyph, recording `--color-record` as a dot —, what is simply there stays `--color-text-soft`, and no other colour is set on a glyph outside that list; each role is at least 3:1 against the sidebar, the selected row and the canvas, light and dark (computed); held by `tests/look.rs`"
+      - "Given a meeting's row and its page's header, when they are drawn, then every coloured mark keeps `role=\"img\"`, an `aria-label` and a title and has a shape of its own (WCAG 2.2 SC 1.4.1); the header's « Compte rendu », « Transcription » and audio size are icon chips whose words are their `aria-label` and title; the breathing and the pulse change opacity only, at a period of 1 s or more, and stop under `prefers-reduced-motion`; held by the e2e and axe (0 violations)"
+  - id: D160
+    title: "One way to redo: each card carries its own « Refaire… », the header none; the model a plain chip; « Versions » a history icon when a version is kept"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting with minutes and a transcript, when its page is drawn, then each card's header holds exactly one control named « Refaire… » (an icon button of 32 px with its `aria-label` and tooltip), the header bar holds none (`#redo-open` absent, `.page-redo` gone), and no element of a card's meta line is focusable or has the role menu, listbox or combobox; the meta line is a chip — a laptop icon for this computer, a cloud icon and the host for a service — with the model's name, then the date in `--color-text-faint`, the full sentence its `aria-label` and title; « Versions » is a history icon button in the card's header, only when a version is kept (D121 4a); held by the e2e, its selectors on `#redo-open`, `#redo-menu` and `#page-minutes-do` moved in the same pull request"
+      - "Given a card's « Refaire… » pressed, when the redo dialog opens, then it is set to that card's step with its model and format choices inside, a confidential meeting is offered local models alone (as D91 and D93 required), choosing starts nothing until the button that names the making, and Escape puts the focus back on that card's « Refaire… »; held by the e2e"
 ---
 
 # Cycle 14 — Kitokey in plain words, at any size, by any keyboard
@@ -111,7 +139,11 @@ check. The audit (`kitokey-team/audit-2026-12-ux/report.md`, draft 2, main b9600
 
 The same evening the decider amended the cycle: every item of the independent visual design audit
 (`kitokey-team/audit-2026-12-design/report.md`, main 9f5f1af, mocks `mocks/mocks-1440.png`) also goes before the
-tag, D153 to D156 and the player's criteria added to D121, and the appetite grows by 5 days.
+tag, D153 to D156 and the player's criteria added to D121, and the appetite grows by 5 days. A second amendment that
+evening adds the audit's D157 to D160, judged against the decider's bar for every item (audit §1): modern and
+high-end, visual before text — an icon, a colour, a shape, a motion rather than a sentence wherever the meaning stays
+clear —, the words kept for screen readers (`aria-label`, tooltip). The appetite grows by 4 days for them: the audit
+sizes them 5 to 7 author days, at the ratio the first amendment kept (7–8 author days for 5 days of cycle).
 
 | Audit item (§7) | Deliverable | Findings | Size |
 |---|---|---|---|
@@ -129,12 +161,17 @@ tag, D153 to D156 and the player's criteria added to D121, and the appetite grow
 | design §6 | D155 | F3 | M |
 | design §6 | D121 (carried) | F4 | +0.5 d |
 | design §6 | D156 | F5, F6, F7 (h3) | S |
+| design §6 | D157 | S1–S4 | M |
+| design §6 | D158 | F8 | S |
+| design §6 | D159 | F9, the header's chips | S |
+| design §6 | D160 | F10, S6 | M |
 
 Order: D144, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
-then D146, D147 and D154, then D148, then D149–D152 and D156.
+then D160 (it moves the header and the redo dialog), then D157 (its check then guards the rest), D146, D147, D154 and
+D158, then D148, then D149–D152, D156 and D159.
 
-The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D156. At the circuit breaker
-(2026-12-19) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160. At the circuit breaker
+(2026-12-23) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
@@ -199,9 +236,38 @@ GNOME HIG keep one family and one suggested action per view. Merged before D137'
 Ten hardcoded durations and five radii off the scale (audit F6). The disclosure glyph and the sections' gap are done
 here unless D149 already does them. Left out: expressive motion.
 
-### D157 (reserved)
-The auditor is writing an automated layout check, nothing drawn over anything else (bounding boxes compared); it enters
-this cycle by a further amendment, with its criteria, under this id.
+### D157
+The decider's screenshot of the redo dialog showed parts drawn over each other; the audit found three CSS causes that
+repeat elsewhere (no common vertical spacing in dialogs, « Format » unstyled, the « Par défaut » chip pushing one card's
+first row down). Convention: Galen Framework's layout specs, box intersections in the WebDriver e2e already run; a
+probe is ready (`audit-2026-12-design/audit-layout.patch`, `layout_probe.py`). Its run in the full e2e at main 9f5f1af6
+on WebKitGTK flagged 123 shots (431 items); 43 of them are known in detail (168 items: 99 defects, 61 noise from closed
+`details` that WebKitGTK gives boxes to, now excluded, 8 allow-listed), because `e2e_sharded.sh` merged the shards'
+shots with `cp` and one shard's record overwrote the others. One full run with the probe's second version triages the
+other 80 shots first; the criterion holds whatever they turn out to be. Covers the audit's S1–S4 and S7; size M,
+2–3 days. Left out: visual diffing of whole screenshots.
+
+### D158
+Two blocks arrive late and push the rest (audit F8). The existing check « nothing moves » read only the final height.
+Convention: Core Web Vitals' layout shift, and a placeholder of the final size for reads under a second (NN/g: no
+spinner under 1 s). Predicted figures as for D157.
+
+### D159
+Today every mark of a meeting's row is the same grey, the padlock included. No new colour: the roles exist. WCAG 2.2
+SC 1.4.11 holds: against the sidebar, the selected row (13 % accent over the surface) and the canvas, the lowest ratio
+is 4.42:1 (private on the selected row, light), the others 4.48 to 10.43 (accessibility review, ines, 2026-12-06,
+computed from main's `tokens.css` and `window.css`). SC 1.4.1 holds because each state has its own shape (padlock,
+triangle, dot), and SC 1.1.1 by the marks' existing `aria-label`. The recording pulse lasts as long as the recording:
+SC 2.2.2 asks a way to pause moving content of more than 5 s; the operating system's reduced-motion setting is taken as
+that way, a reading kept here with its condition (opacity only, no flash, 1 s or slower, so SC 2.3.1 is far off).
+Accent stays for what can be pressed, the voices' blue and teal for who spoke.
+
+### D160
+The decider's screenshot of 19:49: « Refaire ▾ » in the header and a model menu in each card's line, a third control
+revealed. The decider decided on 2026-12-06 that D160 supersedes criterion 5 of D93 (cycle 10), their own of 2026-11-13,
+which put the model as a choice on the page itself: the model is chosen in the redo dialog, opened from the card. What
+D93 required beside it stays — a confidential meeting offered local models alone, nothing started by a choice. Leaders:
+Notion AI's meeting notes retry the summary from the notes block itself, in one place; Fireflies offers it in two, a menu by the meeting's title and a control above the summary, which is Kitokey's confusion today (audit §2, both sourced). Granola's and Otter's pages could not be read and are not cited.
 
 ## Carried from cycle 13 (the closure decides)
 
