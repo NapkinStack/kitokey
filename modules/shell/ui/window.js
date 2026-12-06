@@ -3459,7 +3459,7 @@ function whoSaid(segment, words, names) {
 
 // A line's speaker said: its words, and on its button (D131) the name that says what pressing it does.
 function sayWho(who, segment, words, names) {
-  who.textContent = whoSaid(segment, words, names);
+  who.replaceChildren(whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
   if (who.tagName !== "BUTTON") return;
   who.setAttribute("aria-label", fill(words.who_change, who.textContent, clock(segment.start)));
   who.title = who.getAttribute("aria-label");
