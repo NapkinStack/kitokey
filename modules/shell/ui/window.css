@@ -194,6 +194,9 @@ button.who:hover { text-decoration: underline; }
 #settings .group { margin: 0; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--raised); }
+/* « Avancé »'s panel holds what the step held (D122b-1): drawn in the step's own rhythm, so the model's note is not
+   glued under its list's ring (D157). */
+.step > .engine-advanced { display: flex; flex-direction: column; gap: inherit; }
 .step select, .step .open, .step input { background: var(--surface); }
 .step .open:hover { background: var(--hover); }
 .step .open:active { background: var(--pressed); }
@@ -532,6 +535,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome .choice:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
+.choice input:focus { outline: none; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
 .welcome-actions .link { align-self: center; color: var(--soft); }
 .welcome-actions .primary { margin-left: auto; }
