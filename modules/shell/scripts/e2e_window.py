@@ -9381,7 +9381,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     bar = ("const b = document.getElementById('meeting-actions'); if (!b) return null;"
            " return [...b.querySelectorAll(':scope > button, :scope > .more > button')].filter((e) => !e.hidden).map((e) => ({id: e.id,"
-           " words: e.querySelector('.label')?.textContent.trim() ?? '', count: e.querySelector('.count')?.textContent.trim() ?? '',"
+           " words: e.querySelector('.words')?.textContent.trim() ?? '', count: e.querySelector('.count')?.textContent.trim() ?? '',"
            " name: e.getAttribute('aria-label') ?? e.textContent.trim(), icon: !!e.querySelector('svg'), popup: e.getAttribute('aria-haspopup'),"
            " expanded: e.getAttribute('aria-expanded')}))")
     menu = ("const m = document.getElementById('more-menu'); if (!m || m.hidden || !m.getClientRects().length) return null;"
@@ -9438,7 +9438,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             # their words; « Plus » is its own icon and has none (the coordinator's audit of #1301).
             chevrons = browser.execute_script(
                 "return ['share-open', 'redo-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
-                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.label'); })")
+                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.words'); })")
             check(f"{short}: « {said['share']} » and « {said['redo']} » a chevron after their words, « {said['more']} » none (v5)",
                   chevrons == [True, True, False], chevrons)
             # Before the cards in the focus order, and no positive tabindex anywhere.
@@ -12915,7 +12915,7 @@ def dates_mentioned(now: dt.datetime) -> None:
             form = browser.execute_script(
                 "const b = document.getElementById('dates-open'), bar = b?.closest('#meeting-actions'), redo = document.getElementById('redo-open');"
                 " return b ? {bar: !!bar, before: !!redo && !!(b.compareDocumentPosition(redo) & Node.DOCUMENT_POSITION_FOLLOWING),"
-                " words: b.querySelector('.label')?.textContent ?? '', count: b.querySelector('.count')?.textContent ?? '',"
+                " words: b.querySelector('.words')?.textContent ?? '', count: b.querySelector('.count')?.textContent ?? '',"
                 " name: b.getAttribute('aria-label'), tip: b.title, calendar: !!b.querySelector('svg rect') && b.querySelectorAll('svg path').length === 3} : null")
             counted = {"Dates mentionnées": "2 dates mentionnées", "Dates mentioned": "2 dates mentioned"}[opens]
             label = {"Dates mentionnées": "Agenda", "Dates mentioned": "Calendar"}[opens]
