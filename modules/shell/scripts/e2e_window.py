@@ -678,7 +678,7 @@ def context_opened(browser):
 
 
 REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
-               " const card = (c) => c.querySelector('.name').textContent;"
+               " const card = (c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent;"
                " return {title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
                " names: cards ? [...cards.querySelectorAll('.engine-card')].map(card) : [],"
                " checked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('input:checked')).map(card)[0] ?? null : null,"
@@ -747,9 +747,10 @@ def version_back(browser, step: str) -> None:
 
 
 def redo_choose(browser, name: str) -> None:
-    """The card of that name checked in Refaire's dialog, as a click on it."""
+    """The card of that name — its caption, when it has one (D145) — checked in Refaire's dialog, as a click on it."""
     browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                           " [...d.querySelectorAll('.engine-card')].find((c) => c.querySelector('.name').textContent === arguments[0]).querySelector('input').click()", name)
+                           " [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0])"
+                           ".querySelector('input').click()", name)
 
 
 def redo_pick(browser, step: str, index: int) -> None:
@@ -1482,6 +1483,7 @@ def model_offered(now: dt.datetime) -> None:
               offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
+        face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -2747,6 +2749,7 @@ def first_run_screens(now: dt.datetime) -> None:
                       voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+                face_plain(browser, "#welcome", f"{lang}: (1) the first run's choice")
                 for theme in ("light", "dark"):
                     shot_themed(browser, f"d126-choice-{lang}-{theme}", theme)
                 # A narrow window: one card a line, nothing wider than the window, shot in both themes.
@@ -3503,8 +3506,8 @@ def first_run(now: dt.datetime) -> None:
         later = browser.find_element(By.ID, "welcome-later").text
         check("the model missing: « Plus tard » says the meetings will wait for it (#781)",
               later == "Plus tard — vos réunions attendront le modèle", later)
-        check("the model missing: offered with its size and host",
-              "Télécharger le modèle (874 Mo)" in said.replace(" Mo", " Mo") and "Depuis huggingface.co, vérifié avant utilisation." in said, said)
+        check("the model missing: offered as the gesture and its size, the host in the caption, no « modèle » (D145)",
+              "Préparer la transcription (874 Mo, une seule fois)" in said.replace(" Mo", " Mo") and "Depuis huggingface.co, vérifié avant utilisation." in said, said)
         check("nothing is saved before the last screen", "minutes_provider" not in window.file.read_text(), window.file.read_text())
         seen(browser, "d58-3-summary-private-light")
         press(browser, "welcome-later")
@@ -3805,7 +3808,7 @@ def first_run(now: dt.datetime) -> None:
             check("Ollama answering without qwen3:8b: the minutes wait for the engine, Settings fetch it — no engine's name nor its id (D145)",
                   "Le moteur de rédaction n’est pas encore téléchargé" in said and not any(w in said.lower() for w in ("ollama", "qwen")), said)
             check("the model missing: Télécharger, its size and host shown, nothing fetched before the click",
-                  label == "Télécharger le modèle (300 ko)" and f"Depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
+                  label == "Préparer la transcription (300 ko, une seule fois)" and f"Depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
             for round_, way in enumerate(("refused", "cut", "whole")):
                 if round_:
                     offered = last_screen(browser)
@@ -4817,7 +4820,7 @@ def models_advanced(now: dt.datetime) -> None:
             browser.set_window_size(420, 700)
             time.sleep(1)
             inside = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                                            " const c = [...d.querySelectorAll('.engine-card')].find((c) => c.querySelector('.name').textContent === arguments[0]);"
+                                            " const c = [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0]);"
                                             " return [d.scrollWidth <= d.clientWidth + 1, c.getBoundingClientRect().right <= d.getBoundingClientRect().right + 0.5, d.getBoundingClientRect().right <= innerWidth]",
                                             LONG_SAID)
             browser.set_window_size(1100, 800)
@@ -4928,8 +4931,8 @@ def models_advanced(now: dt.datetime) -> None:
             check("« Détails » folded, opened by the page to say it (D121 4b)",
                   browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
             got = redo_open(browser, "transcription") or {}
-            check("and in Refaire's dialog: « Par défaut » checked, the model gone said, never silently another",
-                  got.get("checked") == "Whisper adv settings" and "n’est plus installé" in (got.get("said") or ""), got)
+            check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
+                  got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
@@ -4942,9 +4945,9 @@ def models_advanced(now: dt.datetime) -> None:
             (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
             got = redo_open(browser, "transcription") or {}
             check("confidential, Settings naming a service: no card online, « Par défaut » made here",
-                  bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Whisper adv settings"], got)
+                  bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
             check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
-                  got.get("checked") == "Whisper adv settings" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
+                  got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             got = redo_open(browser, "minutes") or {}
@@ -13841,6 +13844,17 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             browser.execute_script("location.hash = '#/meeting/2026-10-18_12-00'")
             redo_open(browser, "minutes")
             got = browser.execute_script(REDO_DIALOG) or {}
+            face_plain(browser, "dialog.redo-dialog[open] fieldset.engine-cards", "Refaire's engine cards")
+            # Cards named by their role: each one's accessible name — its label's words, the caption in them — its own (D145, WCAG 2.4.6).
+            spoken_ = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card > label')]"
+                                             ".map((l) => l.textContent.replace(/\\s+/g, ' ').trim())")
+            check("Refaire's cards: each one's accessible name its own, a role named twice told apart by its caption (D145)",
+                  spoken_ and len(set(spoken_)) == len(spoken_), spoken_)
+            # Told apart or not, each card still says where it runs: « Moteur externe » alone would read as away from here (V8).
+            placed = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card')]"
+                                            ".map((c) => [c.dataset.where, c.querySelector(':scope > label').textContent.replace(/\\s+/g, ' ').trim()])")
+            check("Refaire's cards: each one says where it runs, « Sur cet ordinateur » or online, a role told apart by its model too (D145, V8)",
+                  placed and all(("Sur cet ordinateur" in said) if at == "here" else ("en ligne" in said.lower()) for at, said in placed), placed)
             service = [n for n in got.get("online", []) if n.endswith(" · OpenRouter")]
             here = [n for n in got.get("names", []) if n not in got.get("online", [])]
             check("Refaire's dialog offers the service's models, each as people say it and named with the service, beside this computer's (D96, D122)",
@@ -18344,9 +18358,9 @@ def engine_cards_drawn(now: dt.datetime) -> None:
                       and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
               cards)
         write = cards["settings-write"]["cards"]
-        check("Settings naming no writer: « Auto » first and chosen, ready with the recommended model Ollama holds, said on its card",
+        check("Settings naming no writer: « Auto » first and chosen, ready with the recommended model Ollama holds, said on its card, its place said, no model named (D145)",
               write[0]["engine"] == "auto" and write[0]["radio"][1:3] == ["", True] and write[0]["state"] == "ready" and write[0]["at"] == "here"
-              and "Qwen3" in (write[0]["where"] or "") and write[0]["said"] == "Prêt",
+              and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt",
               write[:1])
         check("then each model Ollama holds, on this computer, and the service set up, online",
               [c["engine"] for c in write[1:]] == ["ollama", "ollama", "service"] and [c["at"] for c in write[1:]] == ["here", "here", "online"],
@@ -18366,9 +18380,9 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               done(true);
             }, (why) => done(String(why)));""")
         here = (browser.execute_script(read, "settings-transcribe-here") or {"cards": []})["cards"]
-        check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », the model named",
+        check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », its place said, no model named (D145)",
               here and here[0]["engine"] == "auto" and here[0]["state"] == "ready" and here[0]["said"] == "Prêt"
-              and "Whisper large v3 turbo" in (here[0]["where"] or ""),
+              and here[0]["where"] == "Sur cet ordinateur",
               here[:1])
         own = cards["meeting-write"]["cards"]
         check("a meeting that chose none: « Par défaut » first, marked and chosen, then the engines",
