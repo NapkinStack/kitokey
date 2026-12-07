@@ -1,10 +1,10 @@
 ---
 goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; nothing overlaps or jumps, colour marks only a state, a meeting is redone from its own card; no function lost"
-status: proposed          # accepted on 2026-12-06 during cycle 13; started by cycle 13's closure (C5)
+status: accepted          # accepted on 2026-12-06 during cycle 13; started by cycle 13's early closure, 2026-12-07 (C5)
 accepted_on: 2026-12-06   # the decider's acceptance, relayed by the coordinator; their approval of this pull request is the gesture
 appetite_days: 15         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening); 2026-12-07: 1 more for D144's hybrid bar and tooltip
-start: 2026-12-09         # cycle 13's closure at its end date; moves with the closure
-end: 2026-12-24           # start + appetite: the circuit breaker, where the cycle is re-planned
+start: 2026-12-07         # cycle 13's early closure
+end: 2026-12-22           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
   - id: D144
     title: "A hybrid action bar in sentence case, as the accepted v5 draws it: « Partager ▾ » and « Agenda (n) » an icon and words, « ⋯ » an icon alone named « Plus d'actions », each icon-only control a tooltip on hover and keyboard focus; the sidebar's groups in sentence case"
@@ -89,6 +89,7 @@ deliverables:
     acceptance:
       - "Given `ui/window.css` and `ui/window.js`, when the shell's tests run, then no rule sets `background`, `font-size`, `border-radius` or `outline` on a button selector outside an allow-list of layout classes written in the test, and `window.js` makes no button with the class `open`, `primary` or `link`; held by `tests/look.rs`"
       - "Given every screen the e2e draws, when a button takes the keyboard focus, then its ring computes to 2 px `--color-accent` with a 2 px offset; the e2e's `.open` selectors are moved to ids or roles first, in the same pull request; held by the e2e"
+      - "Given a playable meeting, when « Écouter » is pressed, then `#play`'s bounding width is unchanged, its `aria-label` reads « Pause », it holds an svg and no text node, and `#played` reads `m:ss / m:ss` in the text face's tabular figures, no monospace; held by the e2e (the design audit's F4, from D121, accepted at cycle 13's closure without it)"
   - id: D156
     title: "Motion, radii and disclosure from the tokens: one duration and easing scale, the radius scale, one disclosure glyph"
     module: shell
@@ -129,7 +130,7 @@ deliverables:
 # Cycle 14 — Kitokey in plain words, at any size, by any keyboard
 
 > The framework's words: `.nstack/handbook/glossary.md`. The decider accepted this cycle on 2026-12-06, during cycle
-> 13, through the coordinator; it starts at cycle 13's closure.
+> 13, through the coordinator; it started at cycle 13's early closure, 2026-12-07.
 
 ## Goal
 
@@ -178,7 +179,7 @@ then D160 (it moves the header and the redo dialog), then D144's hybrid bar and 
 D158, then D148, then D149–D152, D156 and D159.
 
 The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160. At the circuit breaker
-(2026-12-24) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+(2026-12-22) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
@@ -293,20 +294,13 @@ which put the model as a choice on the page itself: the model is chosen in the r
 D93 required beside it stays — a confidential meeting offered local models alone, nothing started by a choice. Leaders:
 Notion AI's meeting notes retry the summary from the notes block itself, in one place; Fireflies offers it in two, a menu by the meeting's title and a control above the summary, which is Kitokey's confusion today (audit §2, both sourced). Granola's and Otter's pages could not be read and are not cited.
 
-## Carried from cycle 13 (the closure decides)
+## Carried from cycle 13
 
-Recommended to carry under their ids, if not accepted at cycle 13's closure, with the appetite counted for them:
-
-| Item | What is left (as known on 2026-12-06) |
-|---|---|
-| D121 | its criteria still open; #1462 (4b-2c, « Versions › Voir ») is in verification. Carried, it gains the design audit's F4 criterion: given a playable meeting, when « Écouter » is pressed, then `#play`'s bounding width is unchanged, its `aria-label` reads « Pause », it holds an svg and no text node, and `#played` reads `m:ss / m:ss` in the text face's tabular figures, no monospace. If D121 is accepted at cycle 13's closure without it, that criterion goes to D155 |
-| D142 | criterion 2: the 30-minute bench of `kitokey-llm` against Ollama, written in `modules/install` |
-| D143 | its run on the release package |
-| D137 | made again after D144, D145 and D155 (capitals, technical words and two button families are in today's shots) |
-| #1459 | not a deliverable: the Store listing's descriptions, out of cycle, merges as is |
-
-The Store deliverables (D102, D134, D139, D140) wait on accounts; carrying them is the closure's call, not this
-proposal's.
+Cycle 13 closed early on 2026-12-07 and carried nothing: D121, D137, D142 and D143 were accepted there. D121 was
+accepted without the design audit's F4 criterion, so it goes to D155, as this section said it would. D137's shots are
+made again after D144, D145 and D155, before the next submission (*Later*). The Store deliverables (D102, D134, D139,
+D140) were deferred: they wait on Partner Center's and Apple's validations, outside the team, and come back under their
+ids by a re-framing once given.
 
 ## What needs a person
 
@@ -326,7 +320,8 @@ design audit, a new palette, new illustrations and a dark theme rework.
 
 ## Later
 
-Follow GNOME's text size at start; a zoom kept across restarts; high contrast; F9's contrasts computed and recorded in
+D137's Store shots made again after D144, D145 and D155, before the next submission. D102, D134, D139 and D140, once
+Partner Center and Apple validate the accounts. Follow GNOME's text size at start; a zoom kept across restarts; high contrast; F9's contrasts computed and recorded in
 `look.rs`; a second keyboard probe for Refaire ▾, Partager ▾ and Settings' tab arrows (audit §8).
 
 ## Open questions
