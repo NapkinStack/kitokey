@@ -1080,8 +1080,8 @@ function refusalNote(of, text) {
 }
 
 // « Annuler » (D92): what is made of the meeting ends within two seconds, or leaves the line.
-function cancelButton(said, id) {
-  const cancel = element("button", "open", words.making_cancel);
+function cancelButton(said, id, look = "open") {
+  const cancel = element("button", look, words.making_cancel);
   cancel.type = "button";
   if (id) cancel.id = id;
   // Its card read by its id when clicked: the page drawn again since has replaced it, not « Annuler » (#1502).
@@ -1338,7 +1338,8 @@ function paintMakings() {
     const minutes = chipped(minutesState(chip_.dataset.name));
     const transcript = chipped(transcriptState(chip_.dataset.name));
     const state = minutes ?? transcript;
-    chip_.hidden = state === null;
+    // Said once: on its page, by the bar while it shows, never by the header's chip as well (D153).
+    chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
     if (state === null) continue;
     if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
@@ -1417,25 +1418,46 @@ function paintBar() {
   const step = document.getElementById("making-step");
   const said = state.step === "transcript" ? words.transcript_making : words.minutes_making;
   if (step.textContent !== said) step.textContent = said;
+  // For how long, never by which model: no model id on its line (D153, D145).
   const shown = state.shown;
-  const by = shown === null ? "" : shown.host === undefined ? spoken(shown.model) : `${modelSaid(shown.model)} · ${shown.host}`;
-  const time = shown === null ? "" : `${Math.floor(shown.seconds / 60)}:${String(shown.seconds % 60).padStart(2, "0")}`;
-  bar.querySelector(".by").textContent = by ? `${by} · ${time}` : "";
+  bar.querySelector(".by").textContent = shown === null ? "" : `${Math.floor(shown.seconds / 60)}:${String(shown.seconds % 60).padStart(2, "0")}`;
   // What is left, from the speeds measured here: none known, nothing said — never a number made up.
   const minutesLeft = makings.left?.[bar.dataset.name];
   const left = bar.querySelector(".left");
   left.textContent = minutesLeft === undefined ? "" : fill(words.making_left, minutesLeft);
   left.hidden = minutesLeft === undefined;
-  const parts = bar.querySelector(".segments");
-  if (parts.childElementCount !== state.parts.length) parts.replaceChildren(...state.parts.map(() => element("span", "segment")));
-  state.parts.forEach((part, at) => { parts.children[at].dataset.state = part; });
+  // A progress bar per step, named by its step: done full, running without a value — its length unknown —, to come
+  // empty, its track alone; the step to come said in words beneath, never by a shade alone (WCAG 1.4.1).
+  const parts = bar.querySelector(".bars");
+  const named = state.parts.length > 1 ? [words.transcript, words.minutes] : [state.step === "transcript" ? words.transcript : words.minutes];
+  if (parts.childElementCount !== state.parts.length) {
+    parts.replaceChildren(...named.map((name) => {
+      const one = element("div", "bar");
+      one.setAttribute("role", "progressbar");
+      one.setAttribute("aria-label", name);
+      one.setAttribute("aria-valuemin", "0");
+      one.setAttribute("aria-valuemax", "100");
+      one.append(element("i"));
+      return one;
+    }));
+  }
+  state.parts.forEach((part, at) => {
+    const one = parts.children[at];
+    one.dataset.state = part;
+    if (part === "running") one.removeAttribute("aria-valuenow");
+    else one.setAttribute("aria-valuenow", part === "done" ? "100" : "0");
+  });
+  const caption = bar.querySelector(".caption");
+  const then = state.step === "transcript" && state.parts[1] === "next" ? words.making_then_minutes : "";
+  if (caption.textContent !== then) caption.textContent = then;
+  caption.hidden = then === "";
   // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4).
   const card = document.getElementById(state.step === "transcript" ? "transcript-state" : "minutes-state");
   const holder = bar.querySelector(".cancel");
   if (shown === null || !card) holder.replaceChildren();
   else if (holder.dataset.for !== state.step || !holder.firstChild) {
     holder.dataset.for = state.step;
-    holder.replaceChildren(cancelButton(card, "making-cancel"));
+    holder.replaceChildren(cancelButton(card, "making-cancel", "button ghost"));
   }
 }
 
@@ -4375,19 +4397,22 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   privacy.append(left, secret, secretDescribed);
   shared.before(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
-  // Its making, one bar across both steps under its head (D92), painted with the makings.
-  const making = element("section", "card making");
+  // Its making, one bar across both steps under its head (D92), painted with the makings: the design
+  // system's progress card (D153), its task line, a track per step, the step to come in a caption.
+  const making = element("section", "progress");
   making.id = "making";
   making.dataset.name = nameOf(session);
   making.hidden = true;
   // The same meeting drawn again — its transcript written, say —: its step's live region is the same
   // node, never one said anew, and the bar is painted before anything can show it missing.
-  const step = (same && document.getElementById("making-step")) || element("span", "what");
+  const step = (same && document.getElementById("making-step")) || element("b", "what");
   step.id = "making-step";
   step.setAttribute("aria-live", "polite");
   // « Annuler » in it the same node too: a keyboard user who has reached it keeps it (#1502).
   const cancel = (same && document.querySelector("#making .cancel")) || element("span", "cancel");
-  making.append(step, element("span", "by"), element("span", "left"), cancel, element("div", "segments"));
+  const task = element("div", "task");
+  task.append(step, element("span", "by"), element("span", "left"), cancel);
+  making.append(task, element("div", "bars"), element("p", "caption"));
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
   // that what it says stays and is not announced again; another meeting starts with none.
   const banner = (same && document.getElementById("page-said")) || element("div", "banner warning");
