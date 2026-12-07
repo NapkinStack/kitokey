@@ -700,8 +700,9 @@ fn main() {
     app.run(|app, event| {
         match event {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
-            // No engine left behind (D143).
-            RunEvent::Exit => app.state::<Shell>().llm.stop(),
+            // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
+            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            RunEvent::Exit => app.state::<Shell>().llm.stop_within(Duration::from_millis(500)),
             _ => {}
         }
     });
@@ -725,8 +726,11 @@ fn ends_on_sigterm(app: &AppHandle) {
             }
         };
         terminated.recv().await;
-        tracing::info!("shell.terminated");
         let shell = app.state::<Shell>();
+        // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
+        // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        shell.llm.stop_within(Duration::from_millis(500));
+        tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()
             .filter_map(|slot| slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone())

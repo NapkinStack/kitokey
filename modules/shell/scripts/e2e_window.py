@@ -889,6 +889,21 @@ def instances() -> list[int]:
     return found
 
 
+def living(pid: int) -> bool:
+    """Whether a process still has a thread that is not a zombie: one whose main thread has ended lives
+    on as long as another of its threads does, its leader a zombie meanwhile (#1493)."""
+    try:
+        tasks = list(Path(f"/proc/{pid}/task").iterdir())
+    except OSError:
+        return False
+    for task in tasks:
+        try:
+            if (task / "stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X"):
+                return True
+        except (OSError, IndexError):
+            pass
+    return False
+
 def single_instance_held() -> bool:
     """Whether a Kitokey still holds its single-instance name on this session's bus
     (`com.napkinstack.Kitokey.SingleInstance…`, tauri-plugin-single-instance): a start made meanwhile
@@ -3044,9 +3059,17 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             before = {event: logged(event) for event in ("shell.terminated", "shell.llm_stopped")}
             for kitokey in instances():
                 os.kill(kitokey, signal.SIGTERM)
+            # At a logout the session's bus and display go together: the bus closing is what sends SIGTERM (GDBus's
+            # exit-on-close), the display lost ends the process at once (GDK's _exit), nothing of Kitokey's own run
+            # after. Kitokey killed as soon as it says it heard SIGTERM (the release run, 2026-12-07, D143).
+            until = time.monotonic() + 5
+            while logged("shell.terminated") == before["shell.terminated"] and time.monotonic() < until:
+                time.sleep(0.005)
+            for kitokey in instances():
+                os.kill(kitokey, signal.SIGKILL)
             wait_for(None, lambda _: not instances(), 5)
             ended = {event: logged(event) - count for event, count in before.items()}
-            print(f"    (Kitokey ended by SIGTERM; its log since: {ended})")
+            print(f"    (Kitokey ended by SIGTERM, killed once heard; its log since: {ended})")
     except WebDriverException:
         # The window's own end, Kitokey already gone.
         pass
@@ -3065,6 +3088,11 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         os.kill(started, signal.SIGKILL)
     check("Kitokey ended: kitokey-llm's pid file removed, the engine stopped by Kitokey itself (D143)",
           not (data / "kitokey" / "kitokey-llm.pid").exists(), [sorted(p.name for p in (data / "kitokey").iterdir()), ended])
+    # Stopped before Kitokey says it heard SIGTERM: never left to the event loop's end, which a lost display never reaches.
+    said = [line for p in sorted(logs.glob("shell.*.jsonl")) for line in p.read_text().splitlines()
+            if '"shell.llm_stopped"' in line or '"shell.terminated"' in line][-2:]
+    check("SIGTERM heard: kitokey-llm stopped first, before anything a lost display can cut short (#1493)",
+          len(said) == 2 and '"shell.llm_stopped"' in said[0] and '"shell.terminated"' in said[1], said)
     # The engine refused (its program missing): the making fails with its reason in the log, kitokey-summary never started.
     refused = meetings / "2026-10-20_11-00"
     session(refused, now - dt.timedelta(minutes=30), 10, {"local.wav": 1000})
@@ -3082,6 +3110,72 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         check("kitokey-llm refused: the making failed, its reason in the log, kitokey-summary never started (D143)",
               failed and failed_said() != "" and not writing.exists() and not (refused / "minutes.md").exists(),
               [failed, failed_said()[-300:], read(writing)])
+    # SIGTERM while the engine is still starting (never ready: it never says its port): the engine's stop is bounded,
+    # then it is killed by its pid, said by « shell.llm_killed » — macOS has nothing that would end it with Kitokey —
+    # and Kitokey leaves within 1.5 s, never held for the engine's 120 s to be ready (#1493).
+    starting = meetings / "2026-10-20_12-00"
+    session(starting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
+    (starting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
+    deaf, deaf_pid = WORK / "kitokey-llm-deaf", WORK / "llm-deaf-pid"
+    deaf.write_text(f"#!/usr/bin/env python3\nimport os, time\nopen({str(deaf_pid)!r}, 'w').write(str(os.getpid()))\ntime.sleep(600)\n")
+    deaf.chmod(0o755)
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(deaf))
+    heard, gone, kills, signalled = None, None, 0, []
+    try:
+        with window as browser:
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", starting.name)
+            wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
+            count, kills = logged("shell.terminated"), logged("shell.llm_killed")
+            sent = time.monotonic()
+            # The pids read before SIGTERM: a Kitokey whose main thread has ended while another thread
+            # lives on no longer shows its program in /proc, and instances() misses it (#1493).
+            signalled = instances()
+            for kitokey in signalled:
+                os.kill(kitokey, signal.SIGTERM)
+            while logged("shell.terminated") == count and time.monotonic() < sent + 5:
+                time.sleep(0.01)
+            heard = time.monotonic() - sent if logged("shell.terminated") > count else None
+            wait_for(None, lambda _: not [pid for pid in signalled if living(pid)], 3)
+            gone = time.monotonic() - sent if not [pid for pid in signalled if living(pid)] else None
+    except WebDriverException:
+        pass
+    killed = logged("shell.llm_killed") - kills if heard is not None else 0
+    left = [pid for pid in signalled if living(pid)] if heard is not None else instances()
+    check("SIGTERM while kitokey-llm is still starting: Kitokey says it heard it within 1.5 s and leaves, never held for the engine (#1493)",
+          heard is not None and heard < 1.5 and not left, [heard, left])
+    check("SIGTERM while kitokey-llm is still starting: the engine killed by its pid, said once, Kitokey gone within 1.5 s (#1493)",
+          killed == 1 and gone is not None and gone < 1.5, [killed, gone])
+    for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+    # The tray's « Quitter » while the engine is still starting: no SIGTERM handler there, `RunEvent::Exit` alone stops
+    # the engine, bounded too, never held for its 120 s (#1493).
+    quitting = meetings / "2026-10-20_13-00"
+    session(quitting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
+    (quitting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
+    deaf_pid.unlink(missing_ok=True)
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(deaf))
+    gone, kills, quitters, clicked = None, logged("shell.llm_killed"), [], False
+    try:
+        with window as browser:
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", quitting.name)
+            wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
+            quitters, sent = instances(), time.monotonic()
+            clicked = tray_click("Quitter Kitokey")
+            wait_for(None, lambda _: not [pid for pid in quitters if living(pid)], 3)
+            gone = time.monotonic() - sent if not [pid for pid in quitters if living(pid)] else None
+    except WebDriverException:
+        pass
+    if gone is None and clicked and quitters and not [pid for pid in quitters if living(pid)]:
+        gone = time.monotonic() - sent
+    left = [pid for pid in quitters if living(pid)]
+    check("« Quitter » while kitokey-llm is still starting: the engine killed by its pid, said once, Kitokey gone within 1.5 s (#1493)",
+          clicked and logged("shell.llm_killed") - kills == 1 and gone is not None and gone < 1.5, [clicked, logged("shell.llm_killed") - kills, gone, left])
+    for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
 
 
 def kitokey_llm_fetched(now: dt.datetime) -> None:

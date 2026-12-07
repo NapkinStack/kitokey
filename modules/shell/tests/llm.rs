@@ -180,6 +180,38 @@ fn an_engine_never_ready_within_its_bound_is_said_and_stopped() {
 }
 
 #[test]
+fn an_engine_still_starting_is_killed_once_a_bounded_stop_has_waited() {
+    // Kitokey leaving while the engine starts: the stop waits its bound, then kills the engine by its
+    // pid, without waiting for its 120 s to be ready — macOS has nothing that would end it (#1493).
+    let folder = Folder::new("starting");
+    let engine = std::sync::Arc::new(Engine::new(launch(
+        &folder,
+        "never",
+        Duration::from_secs(120),
+        Duration::from_secs(300),
+    )));
+    let asking = std::sync::Arc::clone(&engine);
+    let asked = std::thread::spawn(move || asking.address().map(|(address, _)| address));
+    let until = Instant::now() + Duration::from_secs(10);
+    // Its pid read from its pid file: the engine's thread, busy starting it, answers no ask meanwhile.
+    let pid_file = folder.0.join(llm::PID_FILE);
+    let pid = loop {
+        let read = std::fs::read_to_string(&pid_file).unwrap_or_default();
+        if let Some(pid) = read.lines().next().and_then(|line| line.parse::<u32>().ok()) {
+            break pid;
+        }
+        assert!(Instant::now() < until, "it was started");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let began = Instant::now();
+    engine.stop_within(Duration::from_millis(200));
+    assert!(began.elapsed() < Duration::from_secs(1), "bounded: {:?}", began.elapsed());
+    assert!(gone_within(pid, Duration::from_secs(2)), "killed, not left to its 120 s");
+    let refused = asked.join().unwrap().expect_err("stopped before it was ready");
+    assert!(refused.contains("stopped before it was ready"), "{refused}");
+}
+
+#[test]
 fn an_engine_that_never_says_its_port_is_said_and_stopped_within_its_bound() {
     // It binds and would answer, but never says where: no port is guessed, it is given up (#1481).
     let folder = Folder::new("silent");
