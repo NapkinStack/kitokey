@@ -790,6 +790,12 @@ pub struct Window {
     /// Shows: a meeting's page, as a status. When: minutes card, none yet. At most: no limit.
     /// Placeholders: none.
     pub no_minutes: &'static str,
+    /// Shows: a meeting's page, as a status (D150, the UX audit's m5). When: transcript card, the
+    /// meeting still recording. At most: no limit. Placeholders: none.
+    pub transcript_at_stop: &'static str,
+    /// Shows: a meeting's page, as a status (D150, the UX audit's m5). When: minutes card, the
+    /// meeting still recording. At most: no limit. Placeholders: none.
+    pub minutes_at_stop: &'static str,
     /// Shows: a meeting's page, as a help line. When: transcript still being written: what is shown
     /// is partial. At most: no limit. Placeholders: none.
     pub being_made: &'static str,
@@ -2398,6 +2404,8 @@ pub fn window(language: Language) -> Window {
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
             no_minutes: "No summary yet.",
+            transcript_at_stop: "The transcript will be written when you stop.",
+            minutes_at_stop: "The summary will be written when you stop.",
             being_made: "Still transcribing — more is on its way.",
             unreadable: "This version of Kitokey can’t read this file.",
             unread: "{} unreadable line(s) skipped.",
@@ -3027,6 +3035,8 @@ pub fn window(language: Language) -> Window {
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",
             no_minutes: "Pas encore de compte rendu.",
+            transcript_at_stop: "La transcription s’écrira à l’arrêt.",
+            minutes_at_stop: "Le compte rendu s’écrira à l’arrêt.",
             being_made: "Transcription en cours\u{a0}: la suite arrive.",
             unreadable: "Cette version de Kitokey ne sait pas lire ce fichier.",
             unread: "{} ligne(s) illisible(s) ignorée(s).",

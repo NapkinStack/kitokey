@@ -3002,7 +3002,9 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   exported.hidden = true;
   card.append(exported);
   if (read.state !== "present") {
-    card.append(element("p", "none", read.state === "absent" ? words.no_minutes : words.unreadable));
+    // While it records, what comes at the stop, never « none yet » (D150).
+    const none = session.state === "recording" ? words.minutes_at_stop : words.no_minutes;
+    card.append(element("p", "none", read.state === "absent" ? none : words.unreadable));
     if (read.state === "absent" && transcript.state === "present" && transcript.complete) {
       const ask = offer(card, words.make_minutes, "make-minutes", "minutes_asked", session, words);
       // The model it will be made by, a choice beside it, which the button names (D93).
@@ -3684,7 +3686,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
   state.hidden = true;
   card.append(state);
   if (read.state !== "present") {
-    card.append(element("p", "none", read.state === "absent" ? words.no_transcript : words.unreadable));
+    const none = session.state === "recording" ? words.transcript_at_stop : words.no_transcript;
+    card.append(element("p", "none", read.state === "absent" ? none : words.unreadable));
     if (read.state === "absent" && session.audio > 0 && session.state !== "recording") {
       offer(card, words.make_transcript, "make-transcript", "transcript_asked", session, words);
     }
