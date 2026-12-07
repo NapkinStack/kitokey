@@ -14738,12 +14738,22 @@ def two_panes(now: dt.datetime) -> None:
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
         check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
-        # The pane's one primary action, its start (D150, the UX audit's M5, over #775's secondary); the folder a discreet line under it.
-        primaries = browser.execute_script("return [...document.querySelectorAll('#empty button.primary')].filter(b => b.offsetParent !== null).map(b => b.id)")
+        # At most one primary action a region (#775, the coordinator for D150, 2026-12-08: GNOME HIG's one suggested action
+        # a view, the sidebar its own): the sidebar's « Démarrer », the pane's start (the UX audit's M5); the folder a
+        # discreet line under it.
+        regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"
+                   ".filter((b) => b.offsetParent !== null).map((b) => b.id)]))")
+        primaries = browser.execute_script(regions)
         under = browser.execute_script("const r = document.getElementById('empty-record').getBoundingClientRect(), f = document.getElementById('empty-folder');"
                                        " return f.offsetParent !== null && f.getBoundingClientRect().top >= r.bottom")
-        check("no meeting: one primary action in the pane, its start; the folder said under it, never in its sentence (#775, D150)",
-              primaries == ["empty-record"] and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        check("no meeting: one primary action a region, the sidebar's « Démarrer », the pane's start; the folder said under it, never in its sentence (#775, D150)",
+              primaries == {"sidebar": ["record"], "pane": ["empty-record"]} and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        # The same reading red with two in the pane: the example made primary a moment, read, put back.
+        browser.execute_script("document.getElementById('empty-example').classList.add('primary')")
+        doubled = browser.execute_script(regions)
+        browser.execute_script("document.getElementById('empty-example').classList.remove('primary')")
+        check("no meeting: two primary actions in the pane are read as two, which the check above refuses (#775, D150)",
+              doubled["pane"] == ["empty-record", "empty-example"] and doubled != {"sidebar": ["record"], "pane": ["empty-record"]}, doubled)
         empty_led(browser, "no meeting")
         browser.set_window_size(420, 400)
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
