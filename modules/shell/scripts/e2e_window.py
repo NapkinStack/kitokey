@@ -9470,10 +9470,12 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             check(f"{short}: each name begins with its visible words, the count in it (WCAG 2.5.3)",
                   bool(got) and all(b["name"].startswith(b["words"]) and b["count"] in b["name"] for b in got), [b["name"] for b in got])
             # At the window's own width, its four actions too (« Agenda » among them): the bar on the name's line, at its
-            # right, as main() checks it (D89) — going under the name only where it does not fit (the audit of #1301).
+            # right, as main() checks it (D89) — going under the name only where it does not fit (the audit of #1301). « On the
+            # name's line »: the bar's box crosses the name's, whatever the header's height (D145 took « audio 1 ko » away from
+            # under the name, and the bar, centred on a shorter header, sat 24 px above the name's top, its line still).
             beside = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
-                " return [innerWidth, Math.abs(h.getBoundingClientRect().top - o.getBoundingClientRect().top) < 24 && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
+                " return [innerWidth, o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check(f"{short}: at the window's 1100 px, its four actions on the name's line, at its right (D89, D121)", beside[1] is True, beside)
             # A button that opens a menu of choices says so (v5): « Partager » and « Refaire » (D121's part 3) a chevron after
             # their words; « Plus » is its own icon and has none (the coordinator's audit of #1301).
@@ -19055,7 +19057,7 @@ def main() -> int:
             # D89: the meeting's header — its title at 18 px, its actions on its right; each card's actions icons, each with its tooltip and its name.
             head = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
-                " return [parseFloat(getComputedStyle(h).fontSize), Math.abs(h.getBoundingClientRect().top - o.getBoundingClientRect().top) < 24 && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
+                " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check("the meeting's title is 18 px, its bar of actions on the same line, at its right (D89, D121)", head == [18, True], head)
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
