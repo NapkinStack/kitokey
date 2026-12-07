@@ -239,8 +239,51 @@ fn unmatched(given: &[Given], made: &Lines) -> Vec<(String, f64)> {
         .collect()
 }
 
-/// The voices given in `previous` carried to `made`, a transcript made again, once it is complete: each new segment
-/// whose middle falls within a given one's stretch takes its `voice` and `given` (D113, `transcript/v1`). The given
+/// A line of a transcript: its index among the lines, its start and its end.
+type Stretch = (usize, f64, f64);
+
+/// For each voice `made`'s producer told (a label not of the person's own), the given voice of the same track it
+/// overlaps most in time, as diarization tools match speakers across two runs: every line of it takes that voice and
+/// that voice's latest `given`. Within two equal, the one given last.
+fn by_voice(given: &[Given], made: &Lines) -> Vec<(usize, Value, String)> {
+    // By track and voice, its lines: each its index, start and end.
+    let mut told: std::collections::BTreeMap<(&str, &str), Vec<Stretch>> = Default::default();
+    for (at, segment) in made.segments() {
+        if let (Some(voice), Some(start), Some(end)) = (segment["voice"].as_str(), segment["start"].as_f64(), segment["end"].as_f64())
+            && !voice.starts_with('#')
+        {
+            told.entry((track_of(segment), voice)).or_default().push((at, start, end));
+        }
+    }
+    let mut taken = Vec::new();
+    for ((track, _), its) in told {
+        // Each given voice of the track: its time shared with this one, and its segment given last.
+        let mut best: Option<(f64, &Given)> = None;
+        for one in given.iter().filter(|one| one.track == track) {
+            let of_it = given.iter().filter(|other| other.track == track && other.voice == one.voice);
+            let shared: f64 = of_it
+                .clone()
+                .map(|other| {
+                    its.iter()
+                        .map(|&(_, start, end)| (end.min(other.end) - start.max(other.start)).max(0.0))
+                        .sum::<f64>()
+                })
+                .sum();
+            let last = of_it.max_by_key(|other| other.instant).unwrap_or(one);
+            if shared > 0.0 && best.is_none_or(|(most, by)| shared > most || (shared == most && last.instant > by.instant)) {
+                best = Some((shared, last));
+            }
+        }
+        if let Some((_, by)) = best {
+            taken.extend(its.iter().map(|&(at, _, _)| (at, by.voice.clone(), by.given.clone())));
+        }
+    }
+    taken
+}
+
+/// The voices given in `previous` carried to `made`, a transcript made again, once it is complete: each voice its
+/// producer told takes the given voice it overlaps most, on every line of it; then each new segment whose middle
+/// falls within a given one's stretch takes its `voice` and `given` (D113, `transcript/v1`). The given
 /// segments no new one falls within are returned, each its track and start.
 pub fn carried(previous: &Path, made: &Path) -> Result<Vec<(String, f64)>, Refused> {
     let mut lines = Lines::read(made)?;
@@ -252,10 +295,14 @@ pub fn carried(previous: &Path, made: &Path) -> Result<Vec<(String, f64)>, Refus
         return Ok(Vec::new());
     }
     let lost = unmatched(&given, &lines);
-    let taken: Vec<(usize, Value, String)> = matches(&given, &lines)
-        .into_iter()
-        .filter_map(|(at, by)| by.map(|by| (at, by.voice.clone(), by.given.clone())))
-        .collect();
+    // A voice the producer told takes its name on every line of it first; then each line within a given stretch
+    // takes that stretch's voice, the narrower naming written last.
+    let mut taken = by_voice(&given, &lines);
+    taken.extend(
+        matches(&given, &lines)
+            .into_iter()
+            .filter_map(|(at, by)| by.map(|by| (at, by.voice.clone(), by.given.clone()))),
+    );
     if !taken.is_empty() {
         for (at, voice, given) in taken {
             lines.set(at, voice, &given);
