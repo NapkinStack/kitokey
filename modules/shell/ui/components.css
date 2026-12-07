@@ -132,7 +132,7 @@
 .progress .task .left { color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
 .progress .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-1); }
-.progress .bar { height: var(--sp-2); border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
+.progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
 .progress .bar > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--color-accent); }
 
 /* A toast: an action's outcome, said once at the window's foot and gone after 5 s (`role=status`); in the text's
