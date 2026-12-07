@@ -4,7 +4,7 @@
 // card's state and where it runs on the card itself, its id, address and size behind « Détails ».
 // The radios give the group and the arrow keys (WAI-ARIA APG, Radio Group: the native control first).
 // Drawn from models_offered (`offered`) and services_offered's (`services`): nothing read here.
-// It uses the window's own `element`, `fill`, `size`, `spoken` and `modelSaid` (window.js).
+// It uses the window's own `element`, `fill`, `size`, `spoken`, `modelSaid` and `disclosureGlyph` (window.js).
 
 // One card. `value` is what its radio stands for — "" for « Auto » or « Par défaut » —, `state` one of
 // ready, download, install, key; `at`: here or online.
@@ -26,7 +26,10 @@ function engineCard(job, group, { engine, value, name, at, state, said, facts, m
   label.append(element("span", `state chip ${{ ready: "success", key: "warning" }[state] ?? "neutral"}`, said.state));
   if (facts) label.append(element("span", "facts", facts));
   const more = element("details");
-  more.append(element("summary", "", said.details), ...details.filter(Boolean).map((line) => element("p", "detail", line)));
+  // Its « Détails » led by the window's one disclosure glyph (D156), as « Détails de la réunion » is.
+  const summary = element("summary", "", said.details);
+  summary.prepend(disclosureGlyph());
+  more.append(summary, ...details.filter(Boolean).map((line) => element("p", "detail", line)));
   card.append(label, more);
   return card;
 }

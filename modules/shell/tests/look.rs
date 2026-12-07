@@ -350,14 +350,18 @@ fn what_moves_moves_shortly_and_not_for_who_asked_it_not_to() {
             .unwrap_or_else(|| panic!("{selector}: {rule}"))
             .trim()
             .trim_end_matches(';');
-        // One name, one length, one ease: nothing repeating, nothing waiting.
+        // One name, one length, one ease: nothing repeating, nothing waiting. Its length a duration of the scale (D156).
         let parts: Vec<&str> = animation.split_whitespace().collect();
         assert_eq!(parts.len(), 3, "{selector}: {animation}");
-        let ms: u32 = parts[1]
-            .strip_suffix("ms")
-            .unwrap_or_else(|| panic!("{animation}"))
-            .parse()
-            .unwrap();
+        let token = parts[1]
+            .strip_prefix("var(")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("{selector}: {animation}"));
+        let ms: u32 = tokens(&style)
+            .into_iter()
+            .rfind(|(name, _)| name == token)
+            .and_then(|(_, value)| value.strip_suffix("ms").and_then(|ms| ms.parse().ok()))
+            .unwrap_or_else(|| panic!("{selector}: {token}"));
         assert!(ms <= 200, "{selector} {ms} ms");
     }
     assert!(style.contains("prefers-reduced-motion: reduce) { .small-rest, .small-live, .turned { animation: none; } }"));
@@ -409,8 +413,17 @@ const MOTION: [&str; 8] = [
     "animation-delay",
     "animation-timing-function",
 ];
-const EASINGS: [&str; 9] =
-    ["ease", "ease-in", "ease-out", "ease-in-out", "linear", "step-start", "step-end", "cubic-bezier", "steps"];
+const EASINGS: [&str; 9] = [
+    "ease",
+    "ease-in",
+    "ease-out",
+    "ease-in-out",
+    "linear",
+    "step-start",
+    "step-end",
+    "cubic-bezier",
+    "steps",
+];
 
 /// D156: a duration or an easing written in a rule rather than read from the scale (`--d-*`, `--ease-*`), and a
 /// radius that is not one of `--r-*` (0, no radius, is none).
@@ -420,7 +433,9 @@ fn off_the_motion_and_radius_scales(style: &str) -> Vec<String> {
         for (property, value) in body.split(';').filter_map(|one| one.split_once(':')) {
             let property = property.trim();
             let bare = without_vars(&value.trim().to_lowercase());
-            let words = bare.split(|c: char| c.is_whitespace() || ",()/".contains(c)).filter(|w| !w.is_empty());
+            let words = bare
+                .split(|c: char| c.is_whitespace() || ",()/".contains(c))
+                .filter(|w| !w.is_empty());
             if MOTION.contains(&property) {
                 for word in words {
                     let number = word.trim_end_matches("ms").trim_end_matches('s');
@@ -471,7 +486,10 @@ fn motion_and_radii_come_from_the_scales() {
     let found = off_the_motion_and_radius_scales(OUTSIDE);
     assert!(found.is_empty(), "{} values off the scales: {found:#?}", found.len());
     let hovered = hovered_at_once(OUTSIDE);
-    assert!(hovered.is_empty(), "grounds that answer the pointer with no --d-instant transition: {hovered:#?}");
+    assert!(
+        hovered.is_empty(),
+        "grounds that answer the pointer with no --d-instant transition: {hovered:#?}"
+    );
     let style = without_css_comments(OUTSIDE).split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         style.contains("@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }"),
@@ -489,7 +507,12 @@ fn a_value_off_the_scales_is_found() {
     let found = off_the_motion_and_radius_scales(style);
     assert_eq!(
         found,
-        [".a: transition: 120ms", ".a: transition: ease", ".a: border-radius: 10px", ".c: animation: 1.2s"],
+        [
+            ".a: transition: 120ms",
+            ".a: transition: ease",
+            ".a: border-radius: 10px",
+            ".c: animation: 1.2s"
+        ],
         "{found:?}"
     );
     assert_eq!(hovered_at_once(style), [".d"]);
