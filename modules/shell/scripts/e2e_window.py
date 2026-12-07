@@ -12052,15 +12052,18 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 "   asked !== 'searched' ? core.invoke(asked, rest, options)"
                 "   : core.invoke(asked, rest, options).then((r) => { if (r) for (const k of window.__drop) r[k] = []; return r; }) });"
                 " Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: Object.assign({}, t, { core: cut }) });")
+            # The window adds the titles it reads in its own list, so « none left » takes words only a summary holds.
+            redrawn = lambda b: b.execute_script("return !document.querySelector('#found a.found[data-old]')")
             gone = []
-            for drop in (["transcripts"], ["titles", "minutes", "transcripts"]):
+            for drop, words_typed, focused in ((["transcripts"], None, heard.name), (["minutes"], "janvier", summarised.name)):
+                if words_typed:
+                    browser.execute_script("window.__drop = []")
+                    typed(browser, words_typed)
+                    wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 1, 10)
                 browser.execute_script("window.__drop = arguments[0]; document.querySelectorAll('#found a.found').forEach((a) => { a.dataset.old = 'yes'; });", drop)
-                if drop == ["transcripts"]:
-                    browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{heard.name}\"]').focus()")
-                else:
-                    browser.execute_script("document.querySelector('#found a.found').focus()")
+                browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{focused}\"]').focus()")
                 browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
-                wait_for(browser, lambda b: b.execute_script("return !document.querySelector('#found a.found[data-old]')"), 10)
+                wait_for(browser, redrawn, 10)
                 gone.append(browser.execute_script("const a = document.activeElement; return a.getAttribute('href') || a.id || a.tagName"))
             check(f"{short}, the focused result gone from the answer: the focus on the first result, none left on the search field, never the body",
                   gone == [f"#/meeting/{titled.name}", "find"], gone)
