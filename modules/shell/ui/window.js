@@ -3147,9 +3147,6 @@ function datesPanel(mentioned, session, transcript, words, back) {
   ics.type = "button";
   ics.id = "dates-ics";
   ics.disabled = true;
-  const saved = element("p", "note");
-  saved.id = "dates-saved";
-  saved.setAttribute("role", "status");
   const said = element("p", "note warn");
   said.id = "dates-said";
   said.setAttribute("role", "status");
@@ -3159,7 +3156,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
   const goes = element("div", "dates-goes");
   goes.append(ics, google);
   dayLabel.append(day);
-  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, asking, saved, said);
+  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, asking, said);
   const full = new Intl.DateTimeFormat(document.documentElement.lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
@@ -3190,13 +3187,15 @@ function datesPanel(mentioned, session, transcript, words, back) {
   day.addEventListener("change", () => day.value && draw(day.value));
   ics.addEventListener("click", async () => {
     said.hidden = true;
-    saved.textContent = "";
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
     if (!to) return;
     const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}`, date, what: action.what, who: action.who, passage }));
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates });
-      saved.textContent = fill(words.dates_saved, to.split(/[\\/]/).pop());
+      // A file written elsewhere (#1472's rule): the dialog closed, its work done, then said by the toast — a modal's
+      // backdrop would hide it, its inert page keep it from being read (WCAG 4.1.3; GNOME's export: closed, then a toast).
+      end();
+      say(fill(words.dates_saved, to.split(/[\\/]/).pop()));
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
@@ -5354,10 +5353,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
       if (notKept !== null) return fill(words.key_not_kept, notKept);
-      // Saved: the key no longer kept in the page (#964).
+      // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
-      // This computer's: said so, never as an address and a port (#775).
-      return isHere(hostOf(provider)) ? words.service_saved_here : fill(words.service_saved, hostOf(provider));
+      return "";
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
