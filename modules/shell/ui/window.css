@@ -2,6 +2,8 @@
 * { box-sizing: border-box; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
+/* A control brought into view keeps its focus ring inside the window (D157, S8; WCAG 2.4.11). */
+html { scroll-padding-block: var(--sp-3); }
 body {
   margin: 0; background: var(--ground); color: var(--ink);
   font: 15px/1.45 system-ui, sans-serif;
@@ -461,9 +463,9 @@ body.small-window .frame { display: none; }
 .small-microphones .choice { flex: none; padding: 6px 10px; gap: 10px; }
 .small-microphones .said { min-width: 0; }
 .small-microphones .name, .small-microphones .says { display: block; overflow-wrap: anywhere; }
-/* The bar opened (D90, board 6): recording, the microphone recorded under its name; at rest « Vérifier le
+/* The bar opened (D90, board 6): recording, the microphone recorded under its name, 8 px under its list's ring (D157, S7); at rest « Vérifier le
    son » and its line; « Avancé » under a divider, closed, its chevron before its word. */
-#small #small-microphone-next { margin: -8px 0 0; font-size: 12px; line-height: 1.3; }
+#small #small-microphone-next { margin: -4px 0 0; font-size: 12px; line-height: 1.3; }
 #small #small-microphone-next[hidden] { display: none; }
 /* The context before the start, in the row at rest (D91, board 5): the room the row leaves, 28 px high, its
    ✕ inside it; under the row while one is kept, that it waits for the next recording. */
@@ -841,11 +843,12 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */
 .minutes .body .empty-section { color: var(--soft); }
-/* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
-.dialog.sheet > .says { margin-bottom: var(--sp-3); }
 /* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
    leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
 #share-menu { left: 0; right: auto; }
+/* Refaire's format (D130): its label above its list, as a form field (D157, S1: « Format » was glued to it). */
+.models-row { display: grid; justify-items: start; gap: var(--sp-1); }
+.models-row > .name { font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .menu-item > .menu-keys { margin-left: auto; padding-left: var(--sp-4); color: var(--color-text-soft); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
 
@@ -858,6 +861,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 /* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
    the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
 .palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+/* One surface, its field over its list: not a dialog's rows (D157). */
+.dialog.palette[open] { display: block; }
 .palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
 .palette-field:focus { outline: none; }
 .palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }
