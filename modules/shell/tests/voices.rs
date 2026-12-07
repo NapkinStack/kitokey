@@ -320,3 +320,97 @@ fn a_voice_made_again_takes_the_name_of_the_named_voice_it_overlaps_most_on_ever
         ]
     );
 }
+
+/// A segment the person gave `voice` at `given`.
+fn named(track: &str, voice: &str, given: &str, start: f64, end: f64) -> Value {
+    json!({"type": "segment", "speaker": "others", "track": track, "voice": voice, "given": given, "start": start, "end": end, "text": "a"})
+}
+
+/// A new segment, its voice the producer's (`None`: none told).
+fn told(track: &str, voice: Option<&str>, start: f64, end: f64) -> Value {
+    json!({"type": "segment", "speaker": "others", "track": track, "voice": voice, "start": start, "end": end, "text": "x"})
+}
+
+fn written(segments: &[Value]) -> String {
+    std::iter::once(HEADER.to_string())
+        .chain(segments.iter().map(Value::to_string))
+        .chain(std::iter::once(r#"{"type":"complete","duration":10.0}"#.to_string()))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
+type Carried = (Result<Vec<(String, f64)>, Refused>, usize, Vec<(Value, Value)>);
+
+/// `previous` carried to `made`: what `carried` returns, what `lost` counts then, and each new line's voice and given.
+fn carry(previous: &[Value], made: &[Value]) -> Carried {
+    let folder = tempfile::tempdir().unwrap();
+    let (was, now) = (folder.path().join("previous.jsonl"), folder.path().join("transcript.jsonl"));
+    fs::write(&was, written(previous)).unwrap();
+    fs::write(&now, written(made)).unwrap();
+    let carried = voices::carried(&was, &now);
+    let lost = voices::lost(&was, &now);
+    let after = lines(folder.path())
+        .iter()
+        .skip(1)
+        .take(made.len())
+        .map(|line| (line["voice"].clone(), line["given"].clone()))
+        .collect();
+    (carried, lost, after)
+}
+
+#[test]
+fn a_line_takes_the_voice_its_middle_falls_within_its_start_before_the_stretch_or_its_middle_on_the_stretch_s_start() {
+    let previous = [named("remote", "#1", WHEN, 2.0, 4.0)];
+    // 1.5–3.5: its start before the stretch, its middle 2.5 within. 1.0–3.0: its middle 2.0, the stretch's start.
+    for (start, end) in [(1.5, 3.5), (1.0, 3.0)] {
+        let (carried, _, after) = carry(&previous, &[told("remote", None, start, end)]);
+        assert_eq!(carried, Ok(vec![]), "{start}–{end}");
+        assert_eq!(after, vec![(json!("#1"), json!(WHEN))], "{start}–{end}");
+    }
+}
+
+#[test]
+fn a_new_line_never_takes_a_voice_named_on_the_other_track_and_that_named_line_is_said_lost() {
+    // Sarah named on « Vous » at 1.0–3.0; the call's new line, at the same time, never was.
+    let (carried, lost, after) = carry(&[named("local", "#1", WHEN, 1.0, 3.0)], &[told("remote", None, 1.5, 2.5)]);
+    assert_eq!(after, vec![(Value::Null, Value::Null)]);
+    assert_eq!(carried, Ok(vec![("local".to_string(), 1.0)]));
+    assert_eq!(lost, 1, "what the page says after the redo");
+}
+
+#[test]
+fn within_two_given_stretches_the_one_given_last_wins_whatever_their_order_in_the_file() {
+    let previous = [named("remote", "#1", WHEN, 1.0, 3.0), named("remote", "#2", LATER, 2.0, 4.0)];
+    let (_, _, after) = carry(&previous, &[told("remote", None, 2.7, 3.3)]);
+    assert_eq!(after, vec![(json!("#2"), json!(LATER))]);
+}
+
+#[test]
+fn a_voice_made_again_takes_the_named_voice_it_shares_the_most_time_with() {
+    // « A » shares 2 s with `#1` (1.0–3.0) and 0.5 s with `#2` (3.0–5.0); its line at 8.0–9.0 falls within neither.
+    let previous = [named("remote", "#1", WHEN, 1.0, 3.0), named("remote", "#2", LATER, 3.0, 5.0)];
+    let (_, _, after) = carry(
+        &previous,
+        &[told("remote", Some("A"), 1.0, 3.5), told("remote", Some("A"), 8.0, 9.0)],
+    );
+    assert_eq!(after[1], (json!("#1"), json!(WHEN)));
+}
+
+#[test]
+fn a_voice_made_again_never_takes_a_voice_named_on_the_other_track() {
+    // « A » on the call shares 3 s with « Vous »'s `#2` (0.0–4.0) and 1 s with the call's `#1` (1.0–2.0).
+    let previous = [named("local", "#2", WHEN, 0.0, 4.0), named("remote", "#1", LATER, 1.0, 2.0)];
+    let (_, _, after) = carry(
+        &previous,
+        &[told("remote", Some("A"), 0.5, 3.5), told("remote", Some("A"), 8.0, 9.0)],
+    );
+    assert_eq!(after[1], (json!("#1"), json!(LATER)));
+}
+
+#[test]
+fn a_voice_made_again_sharing_as_much_time_with_two_named_voices_takes_the_one_named_last() {
+    // « A », 1.0–4.0, middle 2.5 within neither: 1 s with `#1` (1.0–2.0), 1 s with `#2` (3.0–4.0), named later.
+    let previous = [named("remote", "#1", WHEN, 1.0, 2.0), named("remote", "#2", LATER, 3.0, 4.0)];
+    let (_, _, after) = carry(&previous, &[told("remote", Some("A"), 1.0, 4.0)]);
+    assert_eq!(after, vec![(json!("#2"), json!(LATER))]);
+}
