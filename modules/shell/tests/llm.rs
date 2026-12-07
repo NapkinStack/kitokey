@@ -547,7 +547,9 @@ mod fetched {
             panic!("not said as no room: {said:?}")
         };
         assert_eq!(needed, u64::MAX / 4);
-        assert!(free < needed && free == model::free(models.path()).unwrap());
+        // The disk's free space, read again: another writer may have moved it in between (#1497).
+        let now = model::free(models.path()).unwrap();
+        assert!(free < needed && free.abs_diff(now) < 1 << 30, "{free} said, {now} free now");
         assert_eq!(fs::read_dir(models.path()).unwrap().count(), 0, "nothing written");
     }
 
