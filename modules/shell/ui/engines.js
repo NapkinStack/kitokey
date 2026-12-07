@@ -25,6 +25,8 @@ function engineCard(job, group, { engine, value, name, at, state, said, facts, m
   // Where it runs, unless the card's name already says it (« Sur cet ordinateur », the coordinator's audit of #1307).
   const where = said.where ?? (at === "online" ? said.online : said.here);
   if (where !== name) label.append(element("span", said.caption ? "where caption" : "where", where));
+  // A role told apart by its model still says where it runs (V8: « Moteur externe » alone reads as away from here).
+  if (said.place) label.append(element("span", "where", said.place));
   label.append(element("span", `state chip ${{ ready: "success", key: "warning" }[state] ?? "neutral"}`, said.state));
   if (facts) label.append(element("span", "facts", facts));
   const more = element("details");
@@ -136,7 +138,8 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     if (times.get(named(card)) < 2 || !card.details[0]) continue;
     // A Whisper file as Kitokey says it, any other id as people say a model (a service's « openai/whisper-… »).
     const id = card.details[0], model = !writing && spoken(id) !== id ? spoken(id) : modelSaid(id);
-    card.said = { ...card.said, where: [model, card.said.caption ? card.said.where : null].filter(Boolean).join(" · "), caption: true };
+    const place = card.said.caption ? null : card.at === "online" ? card.said.online : card.said.here;
+    card.said = { ...card.said, where: [model, card.said.caption ? card.said.where : null].filter(Boolean).join(" · "), caption: true, place: place !== card.name ? place : null };
   }
   for (const card of cards) box.append(engineCard(job, group, card));
   const told = [];
