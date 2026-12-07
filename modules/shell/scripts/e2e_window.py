@@ -661,27 +661,23 @@ PAGE_SETTLED = (
     " && (!t || String(m.transcripts_made[s.dataset.name] ?? 0) === t.dataset.made)), () => done(false));")
 
 
+def redo_id(step: str) -> str:
+    """A card's « Refaire… » (D160): the summary's for "minutes", the transcript's for "transcription" or "transcript"."""
+    return "minutes-redo" if step == "minutes" else "transcript-redo"
+
+
 def redo_open(browser, step: str):
-    """The bar's « Refaire ▾ » (D121, criterion 3), its item for a step — "minutes" or "transcription" —, its dialog
-    awaited: what it shows (REDO_DIALOG), or None when it does not open."""
+    """A card's « Refaire… » (D160) for a step — "minutes" or "transcription" —, its dialog awaited: what it shows
+    (REDO_DIALOG), or None when it does not open."""
     if browser.execute_script(REDO_DIALOG) is not None:
         return browser.execute_script(REDO_DIALOG)
-    item = "redo-minutes-item" if step == "minutes" else "redo-transcript-item"
-    wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+    button = redo_id(step)
+    if not wait_for(browser, lambda b: b.find_elements(By.ID, button), 10):
+        return None
     # The page settled first: nothing being made, and its cards drawn with what the shell has made. Otherwise
-    # the page draws itself again (window.js, `moved`) under the menu just opened (sam's run of #1342 at c623057).
+    # the page draws itself again (window.js, `moved`) under the press (sam's run of #1342 at c623057).
     wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
-    press(browser, "redo-open")
-    if not wait_for(browser, lambda b: b.find_elements(By.ID, item) and b.find_element(By.ID, item).is_displayed(), 3):
-        return None
-    # The item clicked once it is what stands at its own middle (the menu laid out, nothing over it); else what
-    # covers it is said, rather than a click intercepted (sam's run of #1342 at 11410e1, as DC's in #1337).
-    over = (f"const i = document.getElementById('{item}'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
-            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
-    if not wait_for(browser, lambda b: b.execute_script(over) is None, 5):
-        check(f"Refaire's « {item} » not covered", False, browser.execute_script(over))
-        return None
-    press(browser, item)
+    press(browser, button)
     if not wait_for(browser, lambda b: b.execute_script(REDO_DIALOG), 5):
         return None
     return browser.execute_script(REDO_DIALOG)
@@ -692,15 +688,11 @@ VERSIONS_ROWS = ("const d = document.querySelector('dialog.versions-dialog[open]
 
 
 def version_kept(browser, step: str):
-    """« Refaire ▾ › Versions » (D121 4a), opened and closed again: the line of the version kept for a step — "minutes"
-    or "transcript" —, or None when the menu offers no « Versions » or none is kept for it."""
-    if not browser.find_elements(By.ID, "redo-open"):
+    """A card's « Versions » (D160, D121 4a), opened and closed again: the line of the version kept for a step —
+    "minutes" or "transcript" —, or None when the card offers no « Versions » or none is kept for it."""
+    if not browser.find_elements(By.ID, f"{step}-versions"):
         return None
-    press(browser, "redo-open")
-    if not wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 2):
-        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
-        return None
-    press(browser, "versions-item")
+    press(browser, f"{step}-versions")
     wait_for(browser, lambda b: b.execute_script(VERSIONS_ROWS), 3)
     rows = browser.execute_script(VERSIONS_ROWS) or []
     ActionChains(browser).send_keys(Keys.ESCAPE).perform()
@@ -709,10 +701,9 @@ def version_kept(browser, step: str):
 
 
 def version_back(browser, step: str) -> None:
-    """« Refaire ▾ › Versions » opened, its kept version of a step made current (D121 4a)."""
-    press(browser, "redo-open")
-    wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 3)
-    press(browser, "versions-item")
+    """A card's « Versions » opened, its kept version of a step made current (D160, D121 4a)."""
+    wait_for(browser, lambda b: b.find_elements(By.ID, f"{step}-versions"), 3)
+    press(browser, f"{step}-versions")
     wait_for(browser, lambda b: b.find_elements(By.ID, f"{step}-made-current"), 3)
     press(browser, f"{step}-made-current")
 
@@ -4751,7 +4742,7 @@ def models_advanced(now: dt.datetime) -> None:
         with full as browser:
             before = full.file.read_text()
             browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
             wait_for(browser, lambda b: b.execute_script(idle), 15)
             got = redo_open(browser, "transcription") or {}
             check("« Refaire la transcription »: Settings' first, « Par défaut », the meeting's own engine checked (D91, D122)",
@@ -8288,7 +8279,7 @@ def redo_says_what_is_wrong(now: dt.datetime) -> None:
         try:
             with Window(meetings, "fr_FR.UTF-8", settings) as browser:
                 browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
-                wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open") and b.execute_script(idle), 15)
+                wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(idle), 15)
                 if read_only:
                     meeting.chmod(0o555)
                 redo_open(browser, "transcription")
@@ -8312,7 +8303,7 @@ def redo_says_what_is_wrong(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{model}"\n') as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open") and b.execute_script(idle), 15)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(idle), 15)
         redo_open(browser, "transcription")
         # The last card checked, then marked: a dialog drawn anew would come without the mark.
         browser.execute_script("const p = document.querySelector('dialog.redo-dialog[open]'); const r = [...p.querySelectorAll('input[type=radio]')].at(-1);"
@@ -8370,7 +8361,7 @@ def redo_says_what_follows(now: dt.datetime) -> None:
         with Window(meetings, language, settings) as browser:
             for meeting, summarised, what in ((both, True, "with a summary"), (alone, False, "without one")):
                 browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
-                wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open") and b.execute_script(idle), 15)
+                wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(idle), 15)
                 hearing.unlink(missing_ok=True)
                 writing.unlink(missing_ok=True)
                 summary = lambda: (meeting / "minutes.md").read_bytes() if (meeting / "minutes.md").exists() else None
@@ -8445,7 +8436,7 @@ def previous_summary_back(now: dt.datetime) -> None:
         page()
         offered = wait_for(browser, lambda b: version_kept(b, "minutes"), 10)
         got = version_kept(browser, "minutes") or ""
-        check("« Refaire ▾ › Versions » offers the kept one, with its time and model (D113, D121 4a)",
+        check("the card’s « Versions » offers the kept one, with its time and model (D113, D121 4a)",
               offered and "18 oct." in got and "Qwen3 14b" in got, got)
         # Pressed when it is there; absent, the rows below fail saying so, never raise (s113bred).
         if offered:
@@ -8571,16 +8562,14 @@ def versions_kept(now: dt.datetime) -> None:
     binned = lambda: {p.name: p.read_text() for p in trashed.iterdir() if p.is_file()} if trashed.exists() else {}
     came = lambda before, start: sorted(text for name, text in binned().items() if name not in before and name.startswith(start))
 
-    def versions(browser):
-        """The menu's « Versions » pressed, its dialog awaited: its rows, or None when it is not offered."""
+    def versions(browser, step="minutes"):
+        """The card's « Versions » of `step` pressed (D160), its dialog awaited: its rows, or None when it is not offered."""
         if browser.execute_script(rows):
             return browser.execute_script(rows)
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
-        press(browser, "redo-open")
-        if not wait_for(browser, lambda b: b.find_elements(By.ID, "versions-item") and b.find_element(By.ID, "versions-item").is_displayed(), 3):
-            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        if not wait_for(browser, lambda b: b.find_elements(By.ID, f"{step}-versions"), 3):
             return None
-        press(browser, "versions-item")
+        press(browser, f"{step}-versions")
         return wait_for(browser, lambda b: b.execute_script(rows), 5) and browser.execute_script(rows)
 
     with Window(meetings, "fr_FR.UTF-8", settings) as browser:
@@ -8588,7 +8577,7 @@ def versions_kept(now: dt.datetime) -> None:
                         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}"),
                         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-state") and b.execute_script(idle), 15))
         page()
-        check("no version kept: « Refaire ▾ » offers no « Versions »", versions(browser) is None)
+        check("no version kept: the card offers no « Versions » (D160)", versions(browser) is None)
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
         wait_for(browser, lambda b: held(current) != first and b.execute_script(idle), 15)
         second = held(current)
@@ -8634,9 +8623,9 @@ def versions_kept(now: dt.datetime) -> None:
             press(browser, "minutes-seen-made-current")
         swapped = wait_for(None, lambda b: held(current) == first and held(kept) == second, 10)
         said = wait_for(browser, lambda b: b.execute_script(toast), 5) and browser.execute_script(toast)
-        check("made current: the two swap on disk, the dialog closed, said in a toast with « Annuler », the focus back on « Refaire »",
+        check("made current: the two swap on disk, the dialog closed, said in a toast with « Annuler », the focus back on the card's « Versions » (D160)",
               swapped and browser.execute_script("return document.querySelector('dialog[open]')") is None
-              and said == ["Version précédente rétablie.Annuler", ["Annuler"]] and browser.execute_script("return document.activeElement?.id") == "redo-open",
+              and said == ["Version précédente rétablie.Annuler", ["Annuler"]] and browser.execute_script("return document.activeElement?.id") == "minutes-versions",
               [swapped, said, browser.execute_script("return document.activeElement?.id")])
         browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.click()")
         check("« Annuler »: the two swap back on disk",
@@ -8654,7 +8643,7 @@ def versions_kept(now: dt.datetime) -> None:
         check("Escape keeps it", wait_for(None, lambda b: held(kept) == first, 2) and kept.is_file())
         def forget(step):
             """« Versions › Supprimer… » of `step` pressed and confirmed."""
-            versions(browser)
+            versions(browser, step)
             if browser.find_elements(By.ID, f"{step}-forget"):
                 press(browser, f"{step}-forget")
                 wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
@@ -8663,6 +8652,10 @@ def versions_kept(now: dt.datetime) -> None:
         before = binned()
         forget("minutes")
         gone = wait_for(None, lambda b: not kept.exists(), 10)
+        # The card's « Versions » gone with the last version kept: the focus on its « Refaire… », never lost (D160, S4).
+        focused = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "minutes-redo", 5)
+        check("the last version deleted: the focus on the summary's card's « Refaire… », its « Versions » gone (D160, WCAG 2.4.3)",
+              focused, browser.execute_script("return [document.activeElement?.id, document.activeElement?.tagName]"))
         check("confirmed: the kept one to the trash, the current one untouched, « Versions » no longer offered",
               gone and held(current) == second and came(before, "minutes-previous") == [first] and (page(), versions(browser))[1] is None,
               [gone, sorted(binned())])
@@ -8695,7 +8688,15 @@ def versions_kept(now: dt.datetime) -> None:
         check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
               holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
         page()
-        versions(browser)
+        # Both kept, each card's « Versions » lists its own step alone (D160, S3).
+        own_rows = []
+        for step in ("minutes", "transcript"):
+            own_rows.append(sorted({row[0] for row in versions(browser, step) or []}))
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script(rows), 3)
+        versions(browser, "transcript")
+        check("both kept: the summary's card's « Versions » lists the summary's alone, the transcript's the transcript's alone (D160)",
+              own_rows == [["minutes"], ["transcript"]], own_rows)
         if browser.find_elements(By.ID, "transcript-seen"):
             press(browser, "transcript-seen")
         heard = browser.execute_script(seen, "transcript")
@@ -8755,7 +8756,7 @@ def previous_transcript_back(now: dt.datetime) -> None:
         page()
         offered = wait_for(browser, lambda b: version_kept(b, "transcript"), 10)
         got = version_kept(browser, "transcript") or ""
-        check("« Refaire ▾ › Versions » offers the kept one, with its time and model (D113, D121 4a)",
+        check("the card’s « Versions » offers the kept one, with its time and model (D113, D121 4a)",
               offered and "18 oct." in got and "first" in got.lower(), got)
         # Pressed when it is there; absent, the rows below fail saying so, never raise.
         if offered:
@@ -8860,6 +8861,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
         if wait_for(browser, lambda b_: version_kept(b_, "transcript"), 10):
             version_back(browser, "transcript")
         page()
+        # « Versions » is the transcript's card's (D160): the summary's tab chosen again, as a person would to read it.
+        show_tab(browser, "minutes")
         said_other = wait_for(browser, lambda b_: b_.execute_script(other), 10)
         check("no previous summary: once back, the page says the summary was made on the other version, never as this one's (#1070, T10)",
               alone and said_other and browser.execute_script(other) == "Compte rendu fait sur l’autre version" and "Sur la deuxième." in held(minutes_now),
@@ -9461,10 +9464,11 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             browser.execute_script(f"location.hash = '#/meeting/{dated.name}'")
             drawn = wait_for(browser, lambda b: b.execute_script(bar), 10)
             got = browser.execute_script(bar) or []
-            # The four, in their order, each its words and its icon; the dates' count beside « Agenda ».
-            check(f"{short}: one bar, « {said['share']} », « {said['dates']} 2 », « {said['redo']} », « {said['more']} », each its words and its icon (D121)",
+            # The three, in their order, each its words and its icon; the dates' count beside « Agenda »; no « Refaire »,
+            # which each card carries (D160).
+            check(f"{short}: one bar, « {said['share']} », « {said['dates']} 2 », « {said['more']} », each its words and its icon, no « {said['redo']} » (D121, D160)",
                   drawn and [(b["id"], b["words"], b["count"], b["icon"]) for b in got]
-                  == [("share-open", said["share"], "", True), ("dates-open", said["dates"], "2", True), ("redo-open", said["redo"], "", True), ("more-open", said["more"], "", True)], got)
+                  == [("share-open", said["share"], "", True), ("dates-open", said["dates"], "2", True), ("more-open", said["more"], "", True)], got)
             # Each accessible name begins with its visible words, the count in it too (WCAG 2.5.3).
             check(f"{short}: each name begins with its visible words, the count in it (WCAG 2.5.3)",
                   bool(got) and all(b["name"].startswith(b["words"]) and b["count"] in b["name"] for b in got), [b["name"] for b in got])
@@ -9474,13 +9478,13 @@ def meeting_actions_bar(now: dt.datetime) -> None:
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
                 " return [innerWidth, Math.abs(h.getBoundingClientRect().top - o.getBoundingClientRect().top) < 24 && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check(f"{short}: at the window's 1100 px, its four actions on the name's line, at its right (D89, D121)", beside[1] is True, beside)
-            # A button that opens a menu of choices says so (v5): « Partager » and « Refaire » (D121's part 3) a chevron after
-            # their words; « Plus » is its own icon and has none (the coordinator's audit of #1301).
+            # A button that opens a menu of choices says so (v5): « Partager » a chevron after its words; « Plus » is its own
+            # icon and has none (the coordinator's audit of #1301).
             chevrons = browser.execute_script(
-                "return ['share-open', 'redo-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
+                "return ['share-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
                 " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.label'); })")
-            check(f"{short}: « {said['share']} » and « {said['redo']} » a chevron after their words, « {said['more']} » none (v5)",
-                  chevrons == [True, True, False], chevrons)
+            check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none (v5)",
+                  chevrons == [True, False], chevrons)
             # Before the cards in the focus order, and no positive tabindex anywhere.
             order = browser.execute_script(
                 "const b = document.getElementById('meeting-actions'), c = document.querySelector('#meeting .card');"
@@ -9522,16 +9526,16 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             check(f"{short}: Escape keeps the meeting, the focus back on « {said['more']} » (D121)", kept and dated.is_dir(), browser.execute_script(focused))
             # A meeting with no date found: no « Agenda » in the bar.
             browser.execute_script(f"location.hash = '#/meeting/{plain.name}'")
-            redrawn = wait_for(browser, lambda b: [e["id"] for e in b.execute_script(bar) or []] == ["share-open", "redo-open", "more-open"], 10)
+            redrawn = wait_for(browser, lambda b: [e["id"] for e in b.execute_script(bar) or []] == ["share-open", "more-open"], 10)
             check(f"{short}: no date found, no « {said['dates']} » in the bar (D121)", redrawn, browser.execute_script(bar))
-            # Nothing to make again — its audio alone —: no « Refaire » at all, never a button that does nothing (D121's
-            # part 3b; part 3a's risk). « Plus » stays: the meeting can still be named, opened, trashed.
+            # Nothing to make again — its audio alone —: no « Refaire » at all, in the bar or on a card, never a button that
+            # does nothing (D121's part 3b; D160). « Plus » stays: the meeting can still be named, opened, trashed.
             browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
             nothing = wait_for(browser, lambda b: b.execute_script("return document.querySelector('#meeting h1') && location.hash.endsWith('" + bare.name + "')")
                                and "more-open" in [e["id"] for e in b.execute_script(bar) or []], 10)
             ids = [e["id"] for e in browser.execute_script(bar) or []]
             check(f"{short}: its audio alone, nothing to make again: no « {said['redo']} » in the bar, « {said['more']} » still (D121)",
-                  nothing and "redo-open" not in ids and "more-open" in ids and browser.execute_script("return !document.getElementById('redo-open')"), ids)
+                  nothing and "more-open" in ids and browser.execute_script("return !document.querySelector('#redo-open, #minutes-redo, #transcript-redo')"), ids)
 
 
 
@@ -12850,7 +12854,9 @@ def palette_used(now: dt.datetime) -> None:
         check("on a meeting with no channel, « partager »: « Partager » and its items listed (« Ajouter un canal », no « Envoyer… »)",
               any("Ajouter un canal" in o for o in options(got, "Actions")) and not any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "refaire")
-        check("« refaire »: « Refaire »'s items listed", len(options(got, "Actions")) >= 1, got.get("groups"))
+        check("« refaire »: each card's « Refaire… » listed, the summary's and the transcript's (D160)",
+              any("Refaire" in o and "Compte rendu" in o for o in options(got, "Actions"))
+              and any("Refaire" in o and "Transcription" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "copier le compte")
         chord(browser, Keys.ENTER)
         copied = wait_for(browser, lambda b: b.execute_script("return window.__copied.length") == 1, 3)
@@ -12951,16 +12957,16 @@ def dates_mentioned(now: dt.datetime) -> None:
             browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
             shown = wait_for(browser, lambda b: b.execute_script(offered), 10)
             # In the meeting's bar of actions (D121, after #1213 and #1239): « Agenda », a calendar and its count « 2 », before
-            # « Refaire »; its name begins with its words and says the count (WCAG 2.5.3), its tooltip the count.
+            # « Plus » (D160); its name begins with its words and says the count (WCAG 2.5.3), its tooltip the count.
             form = browser.execute_script(
-                "const b = document.getElementById('dates-open'), bar = b?.closest('#meeting-actions'), redo = document.getElementById('redo-open');"
+                "const b = document.getElementById('dates-open'), bar = b?.closest('#meeting-actions'), redo = document.getElementById('more-open');"
                 " return b ? {bar: !!bar, before: !!redo && !!(b.compareDocumentPosition(redo) & Node.DOCUMENT_POSITION_FOLLOWING),"
                 " words: b.querySelector('.label')?.textContent ?? '', count: b.querySelector('.count')?.textContent ?? '',"
                 " name: b.getAttribute('aria-label'), tip: b.title, calendar: !!b.querySelector('svg rect') && b.querySelectorAll('svg path').length === 3} : null")
             counted = {"Dates mentionnées": "2 dates mentionnées", "Dates mentioned": "2 dates mentioned"}[opens]
             label = {"Dates mentionnées": "Agenda", "Dates mentioned": "Calendar"}[opens]
             named = f"{label} 2, {opens.lower()}"
-            check(f"{language}: in the bar of actions, « {label} 2 », a calendar and its count, before « Refaire », named « {named} », its tooltip « {counted} » (D121, #1239, WCAG 2.5.3)",
+            check(f"{language}: in the bar of actions, « {label} 2 », a calendar and its count, before « Plus », named « {named} », its tooltip « {counted} » (D121, #1239, WCAG 2.5.3)",
                   shown and form == {"bar": True, "before": True, "words": label, "count": "2", "name": named, "tip": counted, "calendar": True}, form)
             if language.startswith("fr"):
                 browser.execute_script("document.querySelector('#meeting .card.minutes').scrollIntoView({block: 'start'})")
@@ -13370,11 +13376,11 @@ def meeting_told_once(now: dt.datetime) -> None:
 
 
 def redo_from_the_bar(now: dt.datetime) -> None:
-    """DC. D121, criterion 3 (part 3a): « Refaire ▾ » is a menu — « Refaire le compte rendu… », « Refaire la
-    transcription… » —, each a dialog of the page (D120) with D122's engine card for the meeting, the meeting's own
-    choice checked, « Par défaut » being Settings'; its button names the making, never an engine; Escape keeps
-    everything as it was; another engine chosen is kept for the meeting and the making starts."""
-    print("DC. « Refaire ▾ »: a menu, each making again in a dialog with the engine card (D121, D122)")
+    """DC. D160 (after D121, criterion 3): each card's « Refaire… » opens a dialog of the page (D120) set to that card's
+    step, with D122's engine card for the meeting, the meeting's own choice checked, « Par défaut » being Settings'; its
+    button names the making, never an engine; Escape keeps everything as it was, the focus back on that card's
+    « Refaire… »; another engine chosen is kept for the meeting and the making starts."""
+    print("DC. each card's « Refaire… »: a dialog set to its step, with the engine card (D160, D121, D122)")
 
     class Tags(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -13402,8 +13408,6 @@ def redo_from_the_bar(now: dt.datetime) -> None:
     (WORK / "summary-args").unlink(missing_ok=True)
     idle = "return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null)"
     untouched = lambda: (meeting / "minutes.md").read_text() == minutes and not (WORK / "summary-args").exists()  # noqa: E731
-    menu = ("const m = document.getElementById('redo-menu'); if (!m || m.hidden || !m.getClientRects().length) return null;"
-            " return [...m.querySelectorAll('[role=menuitem]')].map((i) => [i.id, i.textContent.trim()])")
     dialog = ("const d = document.querySelector('dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
               " return {modal: d.matches(':modal'), title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
               " names: cards ? [...cards.querySelectorAll('.engine-card')].map((c) => c.textContent.trim()) : [],"
@@ -13413,33 +13417,18 @@ def redo_from_the_bar(now: dt.datetime) -> None:
         with Window(meetings, "fr_FR.UTF-8", named, ollama=base) as browser:
             browser.set_window_size(1100, 800)
             browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-redo"), 10)
             time.sleep(0.5)
             at = lambda: browser.execute_script("return document.activeElement?.id ?? null")  # noqa: E731
             keys = lambda *k: ActionChains(browser).send_keys(*k).perform()  # noqa: E731
-            # The keyboard of WAI-ARIA APG's menu button, on this menu (the verifier's reading, #1337).
-            browser.execute_script("document.getElementById('redo-open').focus()")
-            keys(Keys.ARROW_DOWN)
-            items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
-            check("« Refaire » is a menu: « Refaire le compte rendu », « Refaire la transcription », no ellipsis (D121, criterion 3; D124)",
-                  items == [["redo-minutes-item", "Refaire le compte rendu"], ["redo-transcript-item", "Refaire la transcription"]], items)
-            moved = [at()]
-            for key in (Keys.END, Keys.HOME, Keys.ARROW_DOWN, Keys.ARROW_UP):
-                keys(key)
-                moved.append(at())
-            keys(Keys.ESCAPE)
-            moved.append([at(), browser.execute_script(menu)])
-            check("the menu's keyboard: ↓ on « Refaire » its first item, End, Home, ↓, ↑ move in it, Escape closes it on « Refaire » (WAI-ARIA APG)",
-                  moved == ["redo-minutes-item", "redo-transcript-item", "redo-minutes-item", "redo-transcript-item", "redo-minutes-item", ["redo-open", None]], moved)
-            keys(Keys.ENTER)
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            entered = at()
+            # The summary's card's « Refaire… » by the keyboard: Enter opens its dialog, the focus on the meeting's own
+            # choice (WCAG 2.4.3).
+            browser.execute_script("document.getElementById('minutes-redo').focus()")
             keys(Keys.ENTER)
             opened = wait_for(browser, lambda b: b.execute_script(dialog), 5)
-            check("Enter on « Refaire » its first item, Enter on it its dialog, the focus on the meeting's own choice (WAI-ARIA APG, WCAG 2.4.3)",
-                  entered == "redo-minutes-item" and bool(opened)
-                  and browser.execute_script("return document.activeElement?.matches('dialog[open] input[type=radio]:checked') ?? false"),
-                  [entered, bool(opened), browser.execute_script("return document.activeElement?.outerHTML?.slice(0, 120)")])
+            check("Enter on the summary's « Refaire… »: its dialog, the focus on the meeting's own choice (D160, WCAG 2.4.3)",
+                  bool(opened) and browser.execute_script("return document.activeElement?.matches('dialog[open] input[type=radio]:checked') ?? false"),
+                  [bool(opened), browser.execute_script("return document.activeElement?.outerHTML?.slice(0, 120)")])
             got = browser.execute_script(dialog) or {}
             check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, the meeting's own choice checked (« Par défaut »), its button naming the making, never an engine (D121, D122)",
                   bool(opened) and got.get("modal") is True and got.get("title") == "Refaire le compte rendu" and got.get("job") == "write"
@@ -13454,13 +13443,11 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             shot_themed(browser, "dc-redo-minutes-fr-light", "light")
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             closed = wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            check("Escape: everything as it was, nothing kept for the meeting, nothing made, the focus back on « Refaire »",
+            check("Escape: everything as it was, nothing kept for the meeting, nothing made, the focus back on the card's « Refaire… » (D160)",
                   closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle)
-                  and browser.execute_script("return document.activeElement?.id") == "redo-open",
+                  and browser.execute_script("return document.activeElement?.id") == "minutes-redo",
                   [closed, (meeting / "models.json").exists(), browser.execute_script("return document.activeElement?.id")])
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "redo-minutes-item")
+            press(browser, "minutes-redo")
             wait_for(browser, lambda b: b.execute_script(dialog), 5)
             browser.execute_script("const d = document.querySelector('dialog[open]');"
                                    " [...d.querySelectorAll('.engine-card')].find((c) => c.textContent.includes('Mistral')).querySelector('input[type=radio]').click()")
@@ -13471,18 +13458,16 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             check("another engine chosen: kept for the meeting, the making started, the dialog closed (D121, D93)",
                   started and "mistral:7b" in kept and browser.execute_script(dialog) is None, [started, kept])
             wait_for(browser, lambda b: b.execute_script(idle), 30)
-            # The minutes written, the page drawn again: the focus still on « Refaire » (#1337).
-            redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "redo-open"
+            # The minutes written, the page drawn again: the focus still on the card's « Refaire… » (#1337, D160).
+            redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
                                and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
-            check("the making done and the page drawn again, the focus still on « Refaire » (WCAG 2.4.3)", bool(redrawn), at())
-            # A making written while the dialog is open: no redraw under it, « Refaire » kept to come back to (#1337).
-            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('redo-open'); const real = window.__TAURI__.core;"
+            check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
+            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
+            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
                                    " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
                                    " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
                                    " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "redo-minutes-item")
+            press(browser, "minutes-redo")
             reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
             # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
             # mutant m6 on #1337: « Par défaut » is both the first card and the first choice, so only this tells them apart).
@@ -13494,13 +13479,11 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
             keys(Keys.ESCAPE)
             wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            check("a making read while the dialog is open: the page not drawn under it, Escape back on « Refaire »",
-                  under == [True, True] and at() == "redo-open", [under, at()])
+            check("a making read while the dialog is open: the page not drawn under it, Escape back on the card's « Refaire… »",
+                  under == [True, True] and at() == "minutes-redo", [under, at()])
             browser.execute_script("window.restore()")
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById('redo-open') !== window.backTo"), 5)
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "redo-transcript-item")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-redo') !== window.backTo"), 5)
+            press(browser, "transcript-redo")
             wait_for(browser, lambda b: b.execute_script(dialog), 5)
             got = browser.execute_script(dialog) or {}
             loses = "const w = document.getElementById('redo-dialog-loses-corrections'); return w && w.closest('dialog[open]') ? w.textContent : null"
@@ -13514,9 +13497,7 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'minutes_redo'"
                                    " ? new Promise((_, no) => { window.release = () => no('refusé pour l’essai'); }) : real.invoke(asked, ...rest) };"
                                    " window.restore = () => { window.__TAURI__.core = real; };")
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "redo-minutes-item")
+            press(browser, "minutes-redo")
             wait_for(browser, lambda b: b.execute_script(dialog), 5)
             browser.execute_script("[...document.querySelectorAll('dialog[open] .actions button')].at(-1).click()")
             wait_for(browser, lambda b: b.execute_script("return typeof window.release === 'function'"), 3)
@@ -13535,9 +13516,7 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             # The models not read: said under the bar, no dialog (#1337).
             browser.execute_script("window.restore(); const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'models_offered'"
                                    " ? Promise.reject('illisible pour l’essai') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            press(browser, "redo-minutes-item")
+            press(browser, "minutes-redo")
             unread = wait_for(browser, lambda b: "illisible pour l’essai" in page_said(b).get("text", ""), 3)
             check("the models not read: said in the page's banner, no dialog opened (D121 4b-2b)", bool(unread) and browser.execute_script(dialog) is None,
                   [page_said(browser), browser.execute_script(dialog)])
@@ -13551,18 +13530,9 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             browser.execute_script("location.hash = '#/'")
             wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
             browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
-            press(browser, "redo-open")
-            wait_for(browser, lambda b: b.execute_script(menu), 3)
-            # The page just drawn again: the item clicked once it is what stands at its own middle; else, what covers it
-            # is said (the verifier's run at f0744ff, a click intercepted here).
-            over = ("const i = document.getElementById('redo-transcript-item'); if (!i) return 'no item'; const r = i.getBoundingClientRect();"
-                    " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
-            clear = wait_for(browser, lambda b: b.execute_script(over) is None, 5)
-            if not clear:
-                check("the menu's « Refaire la transcription » not covered, the page drawn again", False, browser.execute_script(over))
-                return
-            press(browser, "redo-transcript-item")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+            wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+            press(browser, "transcript-redo")
             warned = wait_for(browser, lambda b: b.execute_script(loses), 5) and browser.execute_script(loses)
             check("« Refaire la transcription » of a corrected transcript says, before it starts, that its corrections will be lost (ADR-0014)",
                   bool(warned) and "seront perdues" in warned, warned)
@@ -15789,7 +15759,7 @@ def press_on_the_page_left(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", service + 'minutes_agreed = "writes.example"\n') as browser:
         browser.set_window_size(1100, 800)
         wait_for(browser, lambda b: b.execute_script(page_of) is not None, 10)
-        for kind, keys in (("redo-open", (None, Keys.ENTER, Keys.SPACE)), ("redo-corrections", (None, Keys.ENTER, Keys.SPACE)), ("confidential-switch", (None, Keys.SPACE))):
+        for kind, keys in (("minutes-redo", (None, Keys.ENTER, Keys.SPACE)), ("redo-corrections", (None, Keys.ENTER, Keys.SPACE)), ("confidential-switch", (None, Keys.SPACE))):
             for key in keys:
                 at_page(browser, left)
                 args.unlink(missing_ok=True)
@@ -17037,7 +17007,7 @@ def gestures_answer(now: dt.datetime) -> None:
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{written.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         # Refaire's dialog (D121): Annuler, then Escape, each giving the focus back to « Refaire », nothing changed.
         before = (written / "minutes.md").read_text()
         for way in ("cancel", "escape"):
@@ -17047,8 +17017,8 @@ def gestures_answer(now: dt.datetime) -> None:
             else:
                 browser.switch_to.active_element.send_keys(Keys.ESCAPE)
             closed = redo_closed(browser)
-            check(f"Refaire's dialog closed by {way}: the focus back on « Refaire », nothing changed", closed
-                  and browser.execute_script("return document.activeElement.id") == "redo-open" and (written / "minutes.md").read_text() == before,
+            check(f"Refaire's dialog closed by {way}: the focus back on the card's « Refaire… » (D160), nothing changed", closed
+                  and browser.execute_script("return document.activeElement.id") == "minutes-redo" and (written / "minutes.md").read_text() == before,
                   (closed, browser.execute_script("return document.activeElement.outerHTML.slice(0, 80)")))
         redo_open(browser, "minutes")
         browser.execute_script("document.activeElement.blur()")
@@ -17056,7 +17026,7 @@ def gestures_answer(now: dt.datetime) -> None:
         check("Escape with the focus nowhere closes it too", redo_closed(browser))
         redo_open(browser, "transcription")
         browser.switch_to.active_element.send_keys(Keys.ESCAPE)
-        check("the transcript's too", redo_closed(browser) and browser.execute_script("return document.activeElement.id") == "redo-open")
+        check("the transcript's too, on its card's « Refaire… »", redo_closed(browser) and browser.execute_script("return document.activeElement.id") == "transcript-redo")
         # The setting's word, said by the window's toast: scenario CY (`toasts_said`).
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/'")
@@ -18501,7 +18471,7 @@ def formats_redone(now: dt.datetime) -> None:
             " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
     with window as browser:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         redo_open(browser, "minutes")
         listed = wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5) and browser.execute_script(offered)
         check("Refaire's dialog offers the built-in formats by their names, interview hidden, the person's own after; its default marked and chosen",
@@ -18554,7 +18524,7 @@ def formats_redone(now: dt.datetime) -> None:
             "---\ncontract: minutes/v5\nmade: 2026-11-27T12:00:00+01:00\nprovider: \"local\"\nmodel: \"m\"\ncontext: null\n"
             'structure: point_ancien\nsections: [{"id": "contexte", "about": "Le contexte"}]\n---\n\n## Contexte\n\nLe point.\n')
         browser.execute_script("location.reload()")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         browser.execute_script(f"location.hash = '#/meeting/{gone.name}'")
         wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .minutes .body h2').length === 1"), 10)
         time.sleep(1)
@@ -18563,7 +18533,7 @@ def formats_redone(now: dt.datetime) -> None:
         # lina's F4 on #1340: a format chosen in Refaire serves that making alone. The next one, started outside Refaire
         # — the switch said confidential, its minutes a service's —, is in Settings' default, through write_minutes_from.
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
         redone(browser, "stand_up")
         chosen = args.read_text().split()
         text = (meeting / "minutes.md").read_text()
@@ -19074,10 +19044,19 @@ def main() -> int:
             # left, nothing between (the coordinator's rule for #1418: 60fb99ff's layout, no CSS change).
             check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length and weight's —, those beside the title's last line or just under it, no chip at rest (D89, D127, board 4)",
                   bar[:5] == [True, True, ["16 min", "audio 8 ko"], True, []], bar)
-            # D121, criterion 3 (part 3b): Refaire is the bar's « Refaire ▾ » alone — no card keeps its « Refaire… ».
-            on_cards = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes [id^=redo-], #meeting .transcript [id^=redo-]')].map(e => e.id)")
-            check("no card keeps a « Refaire… » of its own: the bar's « Refaire ▾ » is the one way to make again (D121, criterion 3)",
-                  on_cards == [] and browser.execute_script("return !!document.getElementById('redo-open')"), on_cards)
+            # D160, criterion 1: one way to redo — each card's header exactly one « Refaire… », an icon button of 32 px with
+            # its name and tooltip; the header's bar none.
+            on_cards = browser.execute_script(
+                "return ['minutes', 'transcript'].map((kind) => { const c = document.querySelector(`#meeting .card.${kind}`); if (!c) return null;"
+                " const named = [...c.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === 'Refaire…');"
+                " const b = named[0], r = b?.getBoundingClientRect();"
+                " return {count: named.length, top: !!b && !!b.closest('.top') && b.closest('.card') === c, icon: !!b?.querySelector('svg'), words: b?.textContent.trim() ?? null,"
+                " tip: b?.title ?? null, size: r && r.width ? [Math.round(r.width), Math.round(r.height)] : null}; })")
+            bar_redo = browser.execute_script("const b = document.getElementById('meeting-actions');"
+                                              " return [!!document.getElementById('redo-open'), [...(b?.querySelectorAll('button') ?? [])].filter((e) => /^Refaire/.test(e.getAttribute('aria-label') ?? e.textContent.trim())).length]")
+            check("each card's header exactly one « Refaire… », an icon button named and its tooltip, 32 px where shown; the bar none (D160)",
+                  all(c and c["count"] == 1 and c["top"] and c["icon"] and c["words"] == "" and c["tip"] == "Refaire…" for c in on_cards)
+                  and any(c["size"] == [32, 32] for c in on_cards) and bar_redo == [False, 0], [on_cards, bar_redo])
             actions = browser.execute_script(
                 "return ['copy-minutes', 'copy-transcript'].map(id => document.getElementById(id)).map(e => [e.id, e.textContent.trim(), e.getAttribute('aria-label'), e.title,"
                 " e.classList.contains('icon-button') && e.querySelectorAll('svg.glyph').length === 1])")
@@ -19882,7 +19861,7 @@ def main() -> int:
             # Refaire's dialog: another engine checked, kept for this meeting (D91, D121); the minutes there go to the trash once replaced.
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             browser.execute_script("document.querySelector('dialog.redo-dialog[open] fieldset')?.scrollIntoView({block: 'center'})")
@@ -19927,7 +19906,7 @@ def main() -> int:
             before = (asked / "minutes.md").read_text()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             redo_pick(browser, "minutes", 1)
@@ -19994,7 +19973,7 @@ def main() -> int:
             (WORK / "fail-plainly").touch()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "minutes")
             redo_pick(browser, "minutes", 0)
             time.sleep(1)
@@ -20028,7 +20007,7 @@ def main() -> int:
             before = (asked / "minutes.md").read_text()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             browser.find_element(By.ID, "redo-dialog-do").click()
@@ -20041,7 +20020,7 @@ def main() -> int:
             second = (asked / "minutes.md").read_text()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "minutes")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             redo_pick(browser, "minutes", 1)
@@ -20072,7 +20051,7 @@ def main() -> int:
             heard = (asked / "transcript.jsonl").read_text()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             offered = redo_offered(browser, "transcription")
@@ -20095,7 +20074,7 @@ def main() -> int:
             (WORK / "fail-hearing").write_text("")
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             browser.find_element(By.ID, "redo-dialog-do").click()
@@ -20125,14 +20104,14 @@ def main() -> int:
             press(browser, "transcript-again")
             tried = wait_for(browser, lambda b: len(sorted(trash_files.glob("transcript-previous*"))) == trashed_before + 1, 10)
             check("Try again after a Refaire… makes it again with the meeting's own model it kept", tried and "Refait avec ggml-small" in (asked / "transcript.jsonl").read_text(), (asked / "transcript.jsonl").read_text() if (asked / "transcript.jsonl").exists() else "")
-            back_ = wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open") and b.execute_script(REDO_DIALOG) is None, 5)
+            back_ = wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.execute_script(REDO_DIALOG) is None, 5)
             check("Refaire is offered again once asked, the dialog gone", back_)
             # Being made: said on its card, by which model, for how long; a Refaire… meanwhile waits its
             # turn — the one being made too —, then is made, and the card shows it by itself.
             (WORK / "slow-hearing").touch()
             browser.execute_script("location.hash = '#/'")
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-open"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"))
             redo_open(browser, "transcription")
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             paths = [browser.execute_script("return window.__TAURI__.core.invoke('settings_shown').then(s => s.model)")]

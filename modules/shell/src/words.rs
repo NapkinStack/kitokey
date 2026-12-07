@@ -670,8 +670,9 @@ pub struct Window {
     /// The dates the summary's actions name, its count beside it. Shows: a meeting's page, the bar of actions, a
     /// button. When: a date is found in the summary's actions. At most: about 12 characters. Placeholders: none.
     pub meeting_dates: &'static str,
-    /// The engines that make the meeting again, and its versions. Shows: a meeting's page, the bar of actions, a
-    /// button. When: always. At most: about 12 characters. Placeholders: none.
+    /// Makes a card's summary or transcript again, in a dialog (D160): the name and tooltip of an icon button.
+    /// Shows: a meeting's page, each card's header. When: the card holds its summary or transcript. At most: about
+    /// 12 characters, its ellipsis saying a dialog follows. Placeholders: none.
     pub meeting_redo: &'static str,
     /// The rarer actions: renaming, opening the folder, the trash; its name for a screen reader `more_actions`, which
     /// begins with it. Shows: a meeting's page, the bar of actions, a menu button. When: always. At most: about 8
@@ -2373,7 +2374,7 @@ pub fn window(language: Language) -> Window {
             export_done: "Exported: “{}”.",
             share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
             meeting_dates: "Calendar",
-            meeting_redo: "Redo",
+            meeting_redo: "Redo…",
             meeting_more: "More",
             labelled: "{}:",
             minutes_title: "Summary",
@@ -3005,7 +3006,7 @@ pub fn window(language: Language) -> Window {
             export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
             share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
             meeting_dates: "Agenda",
-            meeting_redo: "Refaire",
+            meeting_redo: "Refaire…",
             meeting_more: "Plus",
             labelled: "{}\u{a0}:",
             minutes_title: "Compte rendu",
