@@ -3073,6 +3073,11 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         os.kill(started, signal.SIGKILL)
     check("Kitokey ended: kitokey-llm's pid file removed, the engine stopped by Kitokey itself (D143)",
           not (data / "kitokey" / "kitokey-llm.pid").exists(), [sorted(p.name for p in (data / "kitokey").iterdir()), ended])
+    # Stopped before Kitokey says it heard SIGTERM: never left to the event loop's end, which a lost display never reaches.
+    said = [line for p in sorted(logs.glob("shell.*.jsonl")) for line in p.read_text().splitlines()
+            if '"shell.llm_stopped"' in line or '"shell.terminated"' in line][-2:]
+    check("SIGTERM heard: kitokey-llm stopped first, before anything a lost display can cut short (#1493)",
+          len(said) == 2 and '"shell.llm_stopped"' in said[0] and '"shell.terminated"' in said[1], said)
     # The engine refused (its program missing): the making fails with its reason in the log, kitokey-summary never started.
     refused = meetings / "2026-10-20_11-00"
     session(refused, now - dt.timedelta(minutes=30), 10, {"local.wav": 1000})
