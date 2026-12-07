@@ -7,10 +7,11 @@ cycle before working (`AGENTS.md` §4).
 | File | Holds | Written by | Accepted by |
 |---|---|---|---|
 | `discovery.md` | An idea tested: evidence, value hypothesis, challenge, decision | The framer, then the challenger (`.nstack/playbooks/discovery.md`) | The decider |
+| `adoption.md` | An existing project taken over: its study with evidence, the interview, the module cut, the equivalence of the import | The pilot, a challenger from criticality high (`.nstack/playbooks/adoption.md`) | The decider |
 | `charter.md` | Users, problem, constraints, risks, success criteria, out of scope | The framer (`.nstack/playbooks/framing.md`) | The decider |
 | `cycles/NN-<slug>.md` | One goal, a finite list of deliverables, an appetite, an end date, the closure | The framer | The decider |
 | `rules/<subject>.md`, `rules/always.md` | The project's own rules, read with the playbook of the same name; absent until the project has one | Whoever meets the constraint, the decision or the incident | The foundation team |
-| `.nstack/forms/` — `discovery.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
+| `.nstack/forms/` — `discovery.md`, `adoption.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
 
 ```mermaid
 flowchart LR
@@ -58,7 +59,7 @@ missing.
 
 | Check | When | Rules |
 |---|---|---|
-| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words is refused. A decision record due at a closure and not yet read is warned of, never refused (C10) |
+| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
 | The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
 
 ## A cycle's progress
@@ -88,9 +89,10 @@ nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # crite
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
 ```
 
-It is refused with no merge of the deliverable on the default branch since the cycle started, with a criterion
-unanswered, or with an answer that is no merge of it, nor the acceptance issue the cycle names for it. Carried from
-an earlier cycle, its merges there, only that issue answers. A session on the hold, its person or the decider records it, a stale hold
+It is refused with no merge of the deliverable on the default branch since the cycle started — when it was made `accepted` on the default branch on its start day, since that commit, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
+unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another
+deliverable's merge that holds one of its criteria too, named in its section, beside its state, or on a table's row with its id. Carried from
+an earlier cycle, its merges there, only what the cycle names for it answers. A session on the hold, its person or the decider records it, a stale hold
 being taken over first. A delivered deliverable is not held, never goes stale, cannot be taken, and its issue
 closes; its recorder or the decider withdraws a record found wrong with `nstack unclaim`, and once a merge it names or every merge is seen reverted it reads as back in work; a revert that names nothing it undoes is not seen.
 The rule sees that a merge exists, never that a criterion is really met: the closure's reading is what
@@ -196,7 +198,13 @@ of one agent are therefore one holder. A renewed
 hold with no work branch left gets its first one again, unless the deliverable is merged.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
-is never this deliverable's work: the claim makes its own beside it.
+is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
+otherwise whose every copy, here and on the remote, holds only work from before the day the cycle
+before closed: the claim goes on with this deliverable's own branch, or makes one beside it, names the earlier one with the way back — work on it
+instead, `git switch` to it, when it is this deliverable carried over — and the literal command to
+archive it under `archive/`; it is never taken, never deleted, and its pull request hears nothing of
+the hold. The branch checked out is never set aside. An earlier branch merged by a merge commit holds
+no work of its own and is still taken, as is a branch with no commit of its own.
 
 When a deliverable's work went on other branches, the empty branch its claim started — one empty
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
