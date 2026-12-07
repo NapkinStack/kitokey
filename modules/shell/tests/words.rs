@@ -995,11 +995,11 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         assert!(!sentence.contains('\''), "{sentence}");
     }
     assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
-    assert!(french.welcome_ollama_silent.contains("ordinateur\u{a0}:") && french.welcome_ollama_silent.contains("ollama.com"));
+    assert!(french.welcome_ollama_silent.contains("pas\u{a0}:") && !french.welcome_ollama_silent.contains("ollama.com"));
     assert_eq!(french.welcome_private[0], "Mode privé");
     assert_eq!(english.welcome_private[0], "Private mode");
     assert_eq!(english.welcome_connected[0], "Connected mode");
-    assert!(english.welcome_ollama_silent.contains("ollama.com"));
+    assert!(!english.welcome_ollama_silent.contains("ollama.com"));
 }
 
 #[test]
@@ -1089,12 +1089,17 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
     ] {
         assert_eq!(said.matches("{}").count(), holes, "{said}");
     }
-    // Waiting for Ollama, said in a notification too, the model it would fetch named.
+    // Waiting for the engine on this computer, said in a notification too, by its role: never
+    // Ollama's name nor the id of the model it would fetch (D145).
     for language in [Language::French, Language::English] {
         for silent in [true, false] {
             let said = words::minutes(&words::Minutes::OllamaWaits { silent }, language);
-            assert!(said.body.contains("Ollama"), "{}", said.body);
-            assert_eq!(said.body.contains(kitokey_shell::providers::RECOMMENDED), !silent, "{}", said.body);
+            assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
+            assert!(
+                !said.body.contains("Ollama") && !said.body.contains(kitokey_shell::providers::RECOMMENDED),
+                "{}",
+                said.body
+            );
         }
     }
     let said = words::minutes(&words::Minutes::OllamaWaits { silent: false }, Language::French);
@@ -2042,6 +2047,127 @@ fn each_rule_of_d124_tells_its_case_apart() {
     }
 }
 
+/// D145's patterns, as its criterion writes them, case ignored: an address
+/// (`\d+\.\d+\.\d+\.\d+`), a port (`:\d{2,5}\b`), a domain (`\.(co|com|ai)\b`) or an engine's name.
+fn technical(text: &str) -> Vec<&'static str> {
+    // A placeholder (`{minutes:02}`) is filled before it is read: its own words are no sentence.
+    let mut said = String::new();
+    let mut depth = 0;
+    for c in text.chars() {
+        match c {
+            '{' => depth += 1,
+            '}' if depth > 0 => depth -= 1,
+            _ if depth == 0 => said.push(c),
+            _ => {}
+        }
+    }
+    let lower = said.to_lowercase();
+    let chars: Vec<char> = lower.chars().collect();
+    let digits = |from: usize| chars[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let word_ends = |at: usize| chars.get(at).is_none_or(|c| !(c.is_alphanumeric() || *c == '_'));
+    let mut found = Vec::new();
+    let address = (0..chars.len()).any(|at| {
+        let mut at = at;
+        for part in 0..4 {
+            let run = digits(at);
+            if run == 0 {
+                return false;
+            }
+            at += run;
+            if part < 3 {
+                if chars.get(at) != Some(&'.') {
+                    return false;
+                }
+                at += 1;
+            }
+        }
+        true
+    });
+    if address {
+        found.push("address");
+    }
+    if (0..chars.len()).any(|at| chars[at] == ':' && (2..=5).contains(&digits(at + 1)) && word_ends(at + 1 + digits(at + 1))) {
+        found.push("port");
+    }
+    if ["co", "com", "ai"].iter().any(|tld| {
+        lower
+            .match_indices(&format!(".{tld}"))
+            .any(|(at, _)| word_ends(lower[..at].chars().count() + 1 + tld.len()))
+    }) {
+        found.push("domain");
+    }
+    if ["ollama", "qwen", "whisper", "mistral", "ggml", "gguf"]
+        .iter()
+        .any(|name| lower.contains(name))
+    {
+        found.push("engine");
+    }
+    found
+}
+
+/// The sentences D145 lets name a host or an engine: a caption that says where a download comes
+/// from (« Depuis huggingface.co, vérifié »), and what « Détails » shows. Each one by its key.
+const TECHNICAL_KEPT: [(&str, &str); 0] = [];
+
+/// D145 (audit B1, §4): no host, port, domain or engine's name on Kitokey's face, in a button, a
+/// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`.
+#[test]
+fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
+    let mut wrong = Vec::new();
+    let mut kept_used = Vec::new();
+    for sentence in sentences() {
+        let name = sentence.name();
+        if technical(&sentence.text).is_empty() {
+            continue;
+        }
+        match TECHNICAL_KEPT.iter().position(|(key, _)| *key == name) {
+            Some(at) => kept_used.push(at),
+            None => wrong.push(format!("{:?} {name}", technical(&sentence.text))),
+        }
+    }
+    let stale: Vec<_> = (0..TECHNICAL_KEPT.len())
+        .filter(|at| !kept_used.contains(at))
+        .map(|at| TECHNICAL_KEPT[at].0)
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "`TECHNICAL_KEPT` names a sentence that says nothing technical: remove it\n{stale:#?}"
+    );
+    assert!(
+        wrong.is_empty(),
+        "{} sentences say a technical word (D145):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// Each of D145's patterns tells its case from what it must leave alone.
+#[test]
+fn each_pattern_of_d145_tells_its_case_apart() {
+    assert_eq!(technical("Télécharger le modèle (300 ko, 127.0.0.1:34065)"), ["address", "port"]);
+    assert_eq!(technical("Ollama ne répond pas sur\u{a0}:11434"), ["port", "engine"]);
+    assert_eq!(technical("Depuis huggingface.co"), ["domain"]);
+    assert_eq!(technical("gratuit, sur ollama.com."), ["domain", "engine"]);
+    assert_eq!(technical("Seul le texte part vers Mistral."), ["engine"]);
+    assert_eq!(technical("Télécharger qwen3:8b"), ["engine"]);
+    assert_eq!(technical("Whisper large v3 turbo"), ["engine"]);
+    assert_eq!(technical("Télécharger {} (127.0.0.1:34065)"), ["address", "port"]);
+    for right in [
+        "Réunion de 10h30",
+        "Compte rendu prêt.",
+        "Le compte rendu s’écrira à l’arrêt.",
+        "Télécharger le moteur de rédaction (4,7 Go)",
+        "Rédaction rapide",
+        "Auto, sur cet ordinateur",
+        "Point hebdo · 42\u{202f}%",
+        "Préparer la transcription (874 Mo, une seule fois)",
+        "Kitokey.",
+        "{hours} h {minutes:02}",
+    ] {
+        assert_eq!(technical(right), Vec::<&str>::new(), "{right}");
+    }
+}
+
 #[test]
 fn the_bar_says_a_silence_as_the_notifications_do() {
     // D49: the same gesture as the notification's, in each language; the side's own. D90: a
@@ -2129,7 +2255,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         ),
         (
             french.ollama_silent,
-            "Ollama ne répond pas ou n’a aucun modèle. Lancez Ollama, puis téléchargez un modèle.",
+            "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Lancez-le, puis téléchargez ce qu’il lui faut.",
         ),
         (french.key, "Clé d’API"),
         (french.agree_local_write, "Rédiger le compte rendu ici"),
@@ -2138,11 +2264,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
     ] {
         assert_eq!(said, wanted);
     }
-    assert!(
-        french.ollama_lacks.ends_with("ou téléchargez-le avec Ollama."),
-        "{}",
-        french.ollama_lacks
-    );
+    assert!(french.ollama_lacks.ends_with("ou téléchargez-le."), "{}", french.ollama_lacks);
     let menu = words::menu(Language::French);
     assert_eq!(menu.start, french.record_start);
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
@@ -2925,7 +3047,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
     notices.push(words::carry_failed(language));
     notices.push(words::model_needed(language, 1_624_555_275, "huggingface.co"));
     for outcome in [Ok(()), Err("x".to_string())] {
-        notices.push(words::pulled(&outcome, "qwen3:8b", language));
+        notices.push(words::pulled(&outcome, language));
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }
