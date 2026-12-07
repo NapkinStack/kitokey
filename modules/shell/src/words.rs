@@ -2087,10 +2087,6 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), the summary's row. When: a service is chosen
     /// already. At most: one line. Placeholders: none.
     pub welcome_online_chosen: &'static str,
-    /// Ollama and its model ({} the model as people say it).
-    /// Shows: the first run's assistant (D58), the summary's row. When: Ollama writes it. At most:
-    /// one line. Placeholders: {} the model, as people say it.
-    pub welcome_ollama_by: &'static str,
     /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is on. At
     /// most: one line. Placeholders: none.
     pub welcome_reminder_on: &'static str,
@@ -2100,9 +2096,9 @@ pub struct Window {
     /// Shows: the first run's assistant and a meeting's page, as an error. When: Ollama not
     /// answering: minutes wait. At most: no limit. Placeholders: none.
     pub welcome_ollama_silent: &'static str,
-    /// Ollama answers without the model ({} the model).
+    /// Ollama answers without the summary's engine, said as such (D145).
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
-    /// without the summary's model. At most: no limit. Placeholders: {} the model.
+    /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
     /// The model's download ({} its size), and where from ({} the host).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
@@ -2445,16 +2441,16 @@ pub fn window(language: Language) -> Window {
             llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
-            offered_ollama_good: "For summaries, on this computer, with Ollama",
+            offered_ollama_good: "For summaries, on this computer, with an external engine",
             offered_llm_good: "For summaries, on this computer",
-            offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
+            offered_needs_ollama: "Install Ollama (free)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
             speech_missing: "Apple’s model not downloaded yet",
             speech_fetch: "Download Apple’s model (macOS fetches it from Apple)",
             speech_fetching: "macOS is downloading Apple’s model…",
-            speech_failed: "Couldn’t download Apple’s model. Try again later; Whisper is still available.",
+            speech_failed: "Couldn’t download Apple’s transcription. Try again later; Kitokey’s own is still available.",
             service_option: "A service I name",
             service_address: "Service address",
             service_model: "Model",
@@ -2464,8 +2460,8 @@ pub fn window(language: Language) -> Window {
             service_test: "Test",
             service_tested: "It works: a test clip was transcribed with timestamps.",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
-            service_address_bad: "Not saved: the address must start with https:// or http://, for example https://api.groq.com/openai/v1.",
-            service_model_named: "Not saved: enter the model name, for example whisper-large-v3.",
+            service_address_bad: "Not saved: the address must start with https or http.",
+            service_model_named: "Not saved: enter the name the service gives its engine.",
             installed: "installed, {}",
             keep_other: "Other duration…",
             keep_not_days: "“{}” isn’t a valid number of days (1 to 36,500)",
@@ -2807,7 +2803,7 @@ pub fn window(language: Language) -> Window {
             shortcut_open: "Keyboard settings",
             test: "Test",
             test_sends: "The test sends a short sentence to {} — nothing from your meetings.",
-            test_sends_here: "The test sends a short sentence to Ollama, on this computer — nothing from your meetings.",
+            test_sends_here: "The test sends a short sentence to the engine on this computer, nothing from your meetings.",
             testing: "Testing…",
             test_answered: "It works: the model responds.",
             test_failed: "The model isn’t responding: {}",
@@ -2829,8 +2825,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Check the key",
             save: "Save",
             where_online: "Online — the transcript text is sent",
-            ollama_lacks: "Ollama has no model named {} on this computer. Pick one from the list or download it with Ollama.",
-            ollama_silent: "Ollama isn’t responding or has no models. Start Ollama, then download a model.",
+            ollama_lacks: "The external engine doesn’t have {} on this computer. Pick another from the list, or download it.",
+            ollama_silent: "The external engine isn’t responding, or has nothing to write with. Open Ollama, then try again.",
             welcome_title: "Let’s set up Kitokey with one question.",
             welcome_question: "Do your meetings cover confidential topics?",
             welcome_examples: "Clients, HR, health, legal, unpublished figures…",
@@ -2842,7 +2838,7 @@ pub fn window(language: Language) -> Window {
             welcome_next: "Next",
             welcome_back: "Back",
             welcome_writer: "Who writes the summary?",
-            welcome_here: ["This computer", "Nothing is sent. Requires Ollama (free); a bit slower."],
+            welcome_here: ["This computer", "Nothing is sent; a bit slower."],
             welcome_service: [
                 "An online service",
                 "Faster and more accurate. Only the meeting’s text is sent, never the audio. You’ll pick the service in Settings, and you’ll be asked before the first send.",
@@ -2856,11 +2852,10 @@ pub fn window(language: Language) -> Window {
             welcome_on_this_computer: "On this computer",
             welcome_online: "An online service (to choose)",
             welcome_online_chosen: "An online service",
-            welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Remind me to tell participants at the start",
             welcome_reminder_off: "Off (you can turn it on in Settings)",
-            welcome_ollama_silent: "Ollama isn’t responding on this computer, so the summary will wait. Ollama is free at ollama.com.",
-            welcome_ollama_lacks: "Ollama doesn’t have {} yet, so the summary will wait. Download it in one click in Settings.",
+            welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
+            welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
             welcome_fetch: "Download the model ({})",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
@@ -2928,7 +2923,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "the transcript to {}",
             confidential_left_summary: "the summary to “{}”",
             confidential_not_saved: "Couldn’t mark the meeting as confidential. Try again.",
-            confidential_ollama_empty: "Ollama has no model on this computer, so the summary will wait.",
+            confidential_ollama_empty: "The summary engine is missing, so the summary will wait.",
         },
         Language::French => Window {
             locale: "fr",
@@ -3081,16 +3076,16 @@ pub fn window(language: Language) -> Window {
             llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
-            offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
+            offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec un moteur externe",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
-            offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
+            offered_needs_ollama: "Installez Ollama (gratuit)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
             speech_missing: "modèle d’Apple pas encore téléchargé",
             speech_fetch: "Télécharger le modèle d’Apple (macOS le télécharge depuis Apple)",
             speech_fetching: "macOS télécharge le modèle d’Apple…",
-            speech_failed: "Impossible de télécharger le modèle d’Apple. Réessayez plus tard\u{202f}; Whisper reste disponible.",
+            speech_failed: "Impossible de télécharger la transcription d’Apple. Réessayez plus tard\u{202f}; celle de Kitokey reste disponible.",
             service_option: "Un service que je choisis",
             service_address: "Adresse du service",
             service_model: "Modèle",
@@ -3100,8 +3095,8 @@ pub fn window(language: Language) -> Window {
             service_test: "Tester",
             service_tested: "Ça fonctionne\u{a0}: un extrait audio de test a été transcrit avec ses horodatages.",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
-            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https:// ou http://, par exemple https://api.groq.com/openai/v1.",
-            service_model_named: "Non enregistré\u{a0}: indiquez le nom du modèle, par exemple whisper-large-v3.",
+            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https ou http.",
+            service_model_named: "Non enregistré\u{a0}: indiquez le nom que le service donne à son moteur.",
             installed: "installé, {}",
             keep_other: "Autre durée…",
             keep_not_days: "«\u{a0}{}\u{a0}» n’est pas un nombre de jours valide (de 1 à 36 500)",
@@ -3464,7 +3459,7 @@ pub fn window(language: Language) -> Window {
             shortcut_open: "Réglages du clavier",
             test: "Tester",
             test_sends: "Le test envoie une courte phrase à {}, rien de vos réunions.",
-            test_sends_here: "Le test envoie une courte phrase à Ollama, sur cet ordinateur — rien de vos réunions.",
+            test_sends_here: "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.",
             testing: "Test en cours…",
             test_answered: "Ça fonctionne\u{a0}: le modèle répond.",
             test_failed: "Le modèle ne répond pas\u{a0}: {}",
@@ -3486,8 +3481,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Vérifier la clé",
             save: "Enregistrer",
             where_online: "En ligne — le texte de la transcription est envoyé",
-            ollama_lacks: "Ollama n’a pas de modèle nommé {} sur cet ordinateur. Choisissez-en un dans la liste ou téléchargez-le avec Ollama.",
-            ollama_silent: "Ollama ne répond pas ou n’a aucun modèle. Lancez Ollama, puis téléchargez un modèle.",
+            ollama_lacks: "Le moteur externe n’a pas {} sur cet ordinateur. Choisissez-en un autre dans la liste, ou téléchargez-le.",
+            ollama_silent: "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
             welcome_title: "Configurons Kitokey en une question.",
             welcome_question: "Vos réunions abordent-elles des sujets confidentiels\u{202f}?",
             welcome_examples: "Clients, ressources humaines, santé, juridique, chiffres non publiés…",
@@ -3502,10 +3497,7 @@ pub fn window(language: Language) -> Window {
             welcome_next: "Suivant",
             welcome_back: "Retour",
             welcome_writer: "Qui rédige le compte rendu\u{202f}?",
-            welcome_here: [
-                "Cet ordinateur",
-                "Rien n’est envoyé. Nécessite Ollama (gratuit)\u{202f}; un peu plus lent.",
-            ],
+            welcome_here: ["Cet ordinateur", "Rien n’est envoyé\u{202f}; un peu plus lent."],
             welcome_service: [
                 "Un service en ligne",
                 "Plus rapide et plus précis. Seul le texte de la réunion est envoyé, jamais le son. Vous choisirez le service dans les Réglages\u{202f}; votre accord sera demandé avant le premier envoi.",
@@ -3519,11 +3511,10 @@ pub fn window(language: Language) -> Window {
             welcome_on_this_computer: "Sur cet ordinateur",
             welcome_online: "Un service en ligne, à choisir",
             welcome_online_chosen: "Un service en ligne",
-            welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
-            welcome_ollama_silent: "Ollama ne répond pas sur cet ordinateur\u{a0}: le compte rendu attendra. Ollama est gratuit, sur ollama.com.",
-            welcome_ollama_lacks: "Ollama n’a pas encore {}\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
+            welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
+            welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
             welcome_fetch: "Télécharger le modèle ({})",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
@@ -3591,7 +3582,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "la transcription à {}",
             confidential_left_summary: "le compte rendu à « {} »",
             confidential_not_saved: "Impossible de marquer la réunion comme confidentielle. Réessayez.",
-            confidential_ollama_empty: "Ollama n’a aucun modèle sur cet ordinateur\u{a0}: le compte rendu attendra.",
+            confidential_ollama_empty: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
         },
     }
 }
@@ -4116,14 +4107,14 @@ pub fn trouble(trouble: &Trouble, language: Language) -> Notice {
         (Trouble::NoModel(at), English) => {
             return said(
                 "Can’t transcribe: model missing",
-                format!("The recording is saved. Put the Whisper model at {at}, then choose “Transcribe last recording”."),
+                format!("The recording is saved. Put the transcription engine at {at}, then choose “Transcribe last recording”."),
             );
         }
         (Trouble::NoModel(at), French) => {
             return said(
                 "Transcription impossible\u{a0}: modèle manquant",
                 format!(
-                    "L’enregistrement est conservé. Placez le modèle Whisper ici\u{a0}: {at}, puis choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}»."
+                    "L’enregistrement est conservé. Placez le moteur de transcription ici\u{a0}: {at}, puis choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}»."
                 ),
             );
         }
@@ -4392,29 +4383,23 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
             ),
         ),
         // Shows: a notification, its title then its body. When: a confidential meeting's minutes
-        // wait for Ollama. At most: the title, 50 characters; the body, no limit. Placeholders: {}
-        // the model Kitokey's window fetches.
+        // wait for the engine on this computer. At most: the title, 50 characters; the body, no
+        // limit. Placeholders: none.
         (Minutes::OllamaWaits { silent: true }, English) => (
-            "The summary is waiting for Ollama",
-            "Confidential meeting: the summary must be written on this computer, but Ollama isn’t responding. Ollama is free at ollama.com.".to_string(),
+            "The summary is waiting for its engine",
+            "Confidential meeting: the summary must be written on this computer, but the engine here isn’t responding.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: true }, French) => (
-            "Le compte rendu attend Ollama",
-            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama ne répond pas. Ollama est gratuit, sur ollama.com.".to_string(),
+            "Le compte rendu attend son moteur",
+            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur ne répond pas.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: false }, English) => (
-            "The summary is waiting for Ollama",
-            format!(
-                "Confidential meeting: the summary must be written on this computer, but Ollama has no model. Download {} in one click in the Kitokey window.",
-                crate::providers::RECOMMENDED
-            ),
+            "The summary is waiting for its engine",
+            "Confidential meeting: the summary must be written on this computer, but its engine isn’t downloaded yet. Download it in one click in the Kitokey window.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: false }, French) => (
-            "Le compte rendu attend Ollama",
-            format!(
-                "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama n’a aucun modèle. Téléchargez {} en un clic dans la fenêtre de Kitokey.",
-                crate::providers::RECOMMENDED
-            ),
+            "Le compte rendu attend son moteur",
+            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur n’est pas encore téléchargé. Téléchargez-le en un clic dans la fenêtre de Kitokey.".to_string(),
         ),
     };
     notice(title, body).expect("the minutes' end is always said")
@@ -4856,17 +4841,17 @@ pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
 
 /// Said when Ollama's pull of a model ended: there, offered first for the minutes — or not, and
 /// offered again (D37).
-pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> Notice {
+pub fn pulled(outcome: &Result<(), String>, language: Language) -> Notice {
     // Shows: a notification, its title then its body. When: Ollama's pull of a model ended.
-    // At most: the title, 50 characters; the body, no limit. Placeholders: {model} the model.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: none.
     let (title, body) = match (outcome, language) {
         (Ok(()), Language::English) => (
             "Model ready",
-            format!("{model} is installed in Ollama and suggested first for summaries."),
+            "The summary engine is installed and suggested first for summaries.".into(),
         ),
         (Ok(()), Language::French) => (
             "Modèle prêt",
-            format!("{model} est installé dans Ollama et proposé en premier pour le compte rendu."),
+            "Le moteur de rédaction est installé et proposé en premier pour le compte rendu.".into(),
         ),
         (Err(_), Language::English) => ("Model download failed", "Nothing was changed. You can try again.".into()),
         (Err(_), Language::French) => (

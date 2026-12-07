@@ -5898,7 +5898,7 @@ fn pull(app: &AppHandle) {
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.model_pull_failed");
         }
-        tell(&app, &words::pulled(&outcome, providers::RECOMMENDED, shell.language()));
+        tell(&app, &words::pulled(&outcome, shell.language()));
         waiting(&app, true);
         // The confidential minutes that waited for a model of Ollama's: made now (D60).
         if outcome.is_ok() {
