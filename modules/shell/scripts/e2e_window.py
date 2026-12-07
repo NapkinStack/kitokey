@@ -8716,6 +8716,12 @@ def versions_kept(now: dt.datetime) -> None:
         shape = browser.execute_script(outline, "minutes")
         check("the kept summary unfolded keeps its outline under the panel's heading: its section titles h5, none at h2 beside « Versions »; its frame a region named by that heading, reached by Tab (WCAG 1.3.1, 2.1.1); the panel labelled by it",
               shape == [0, ["Points saillants", "Actions", "Points clés"], "region", True, 0, True], shape)
+        # A step's heading under the dialog's title (D156, the design audit's F7): `--fs-title-sm`, 16 px above it.
+        heading = browser.execute_script(
+            "const h = document.querySelector('dialog.versions-dialog[open] .versions-part h3'); if (!h) return null;"
+            " const c = getComputedStyle(h); return [h.textContent, c.fontSize, c.marginTop, getComputedStyle(document.getElementById('versions-title')).fontSize]")
+        check("« Versions »: a step's heading at --fs-title-sm (17 px), 16 px above it, under the dialog's 20 px title (D156)",
+              heading is not None and heading[1:] == ["17px", "16px", "20px"], heading)
         found = axe_violations(browser)
         check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         # Dark too: the panel's border and soft text are its own (ines, #1462); the theme's roles put on the page, then taken off.
@@ -18525,6 +18531,48 @@ def formats_redone(now: dt.datetime) -> None:
               chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
+def disclosures_alike(now: dt.datetime) -> None:
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
+    « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
+    print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
+    meetings = WORK / "disclosures"
+    meeting = meetings / "2026-10-18_12-00"
+    session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    # Each summary of the page shown: its first element's classes, how it is laid out (a list item draws the browser's
+    # marker), and where it is.
+    summaries = ("return [...document.querySelectorAll('details > summary')].filter((s) => s.getClientRects().length > 0)"
+                 ".map((s) => [s.closest('[id]')?.id ?? null, s.firstElementChild?.getAttribute('class') ?? null,"
+                 " s.firstElementChild?.tagName.toLowerCase() ?? null, getComputedStyle(s).display])")
+    # The space between each section and the next in the tab shown, by their boxes.
+    apart = ("const p = [...document.querySelectorAll('#settings [role=tabpanel]')].find((x) => !x.hidden); if (!p) return null;"
+             " const g = [...p.querySelectorAll('.group')].filter((x) => x.getClientRects().length > 0);"
+             " return [p.id, g.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - g[i].getBoundingClientRect().bottom))]")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(summaries), 10)
+        in_settings = browser.execute_script(summaries)
+        gaps = []
+        for key in ["recording", "listening", "sharing", "storage", "general"]:
+            browser.execute_script("document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`)?.click()", key)
+            wait_for(browser, lambda b: (b.execute_script(apart) or [""])[0] == f"settings-panel-{key}", 3)
+            gaps.append(browser.execute_script(apart))
+        check("Settings: each tab's sections 16 px apart, one from the next (D156, v5's p-settings)",
+              len(gaps) == 5 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
+              and all(space == 16 for g in gaps for space in g[1]), gaps)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
+        tab_for(browser, "meeting-details")
+        on_page = browser.execute_script(summaries)
+        seen = in_settings + on_page
+        check("every details > summary, an engine card's in Settings and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
+              bool(in_settings) and any(where == "meeting-details" for where, *_ in on_page)
+              and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
+
+
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D122 in Settings: « Écoute et rédaction » draws each job's engine cards first, engineCards()'s
     own structure (CS reads it in its three scopes), « Auto » first and chosen when Settings name no
@@ -20665,6 +20713,7 @@ def main() -> int:
     formats_redone(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
+    disclosures_alike(now)
     bar_after_stop(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)

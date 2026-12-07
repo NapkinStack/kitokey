@@ -363,6 +363,138 @@ fn what_moves_moves_shortly_and_not_for_who_asked_it_not_to() {
     assert!(style.contains("prefers-reduced-motion: reduce) { .small-rest, .small-live, .turned { animation: none; } }"));
 }
 
+/// D156 (design audit F6): the window's style outside its `@keyframes`, which say what moves and not for how long.
+fn without_keyframes(style: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = style;
+    while let Some(at) = rest.find("@keyframes") {
+        kept.push_str(&rest[..at]);
+        let mut depth = 0;
+        let mut end = rest.len();
+        for (i, c) in rest[at..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = at + i + 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        rest = &rest[end..];
+    }
+    kept + rest
+}
+
+/// A value with each `var(…)` it reads taken out: what is left is written in the rule itself.
+fn without_vars(value: &str) -> String {
+    let mut bare = value.to_string();
+    while let Some(at) = bare.find("var(") {
+        let end = bare[at..].find(')').map_or(bare.len(), |end| at + end + 1);
+        bare.replace_range(at..end, " ");
+    }
+    bare
+}
+
+const MOTION: [&str; 8] = [
+    "transition",
+    "transition-duration",
+    "transition-delay",
+    "transition-timing-function",
+    "animation",
+    "animation-duration",
+    "animation-delay",
+    "animation-timing-function",
+];
+const EASINGS: [&str; 9] =
+    ["ease", "ease-in", "ease-out", "ease-in-out", "linear", "step-start", "step-end", "cubic-bezier", "steps"];
+
+/// D156: a duration or an easing written in a rule rather than read from the scale (`--d-*`, `--ease-*`), and a
+/// radius that is not one of `--r-*` (0, no radius, is none).
+fn off_the_motion_and_radius_scales(style: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for (selector, body) in rules(&without_keyframes(&without_css_comments(style))) {
+        for (property, value) in body.split(';').filter_map(|one| one.split_once(':')) {
+            let property = property.trim();
+            let bare = without_vars(&value.trim().to_lowercase());
+            let words = bare.split(|c: char| c.is_whitespace() || ",()/".contains(c)).filter(|w| !w.is_empty());
+            if MOTION.contains(&property) {
+                for word in words {
+                    let number = word.trim_end_matches("ms").trim_end_matches('s');
+                    if (number != word && number.parse::<f64>().is_ok()) || EASINGS.contains(&word) {
+                        found.push(format!("{selector}: {property}: {word}"));
+                    }
+                }
+            } else if property.starts_with("border") && property.ends_with("radius") {
+                for word in words.filter(|word| *word != "0") {
+                    found.push(format!("{selector}: {property}: {word}"));
+                }
+            }
+        }
+    }
+    found
+}
+
+/// D156: a control whose ground answers the pointer and that has no `--d-instant` transition of that ground, on its
+/// own rule or on its last class's (`.step .open` moves as `.open` does).
+fn hovered_at_once(style: &str) -> Vec<String> {
+    let style = without_css_comments(style);
+    let mut found = Vec::new();
+    for (selectors, body) in rules(&style) {
+        let grounds = body
+            .split(';')
+            .filter_map(|one| one.split_once(':'))
+            .any(|(key, _)| ["background", "background-color"].contains(&key.trim()));
+        if !grounds {
+            continue;
+        }
+        for one in selectors.split(',').map(str::trim).filter(|one| one.ends_with(":hover")) {
+            let base = one.trim_end_matches(":hover");
+            let last = base.rsplit(' ').next().unwrap_or(base);
+            let moves = [base, last]
+                .iter()
+                .filter_map(|selector| declared(&style, selector, "transition"))
+                .any(|value| value.contains("background-color var(--d-instant)") || value.contains("background var(--d-instant)"));
+            if !moves {
+                found.push(base.to_string());
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn motion_and_radii_come_from_the_scales() {
+    let found = off_the_motion_and_radius_scales(OUTSIDE);
+    assert!(found.is_empty(), "{} values off the scales: {found:#?}", found.len());
+    let hovered = hovered_at_once(OUTSIDE);
+    assert!(hovered.is_empty(), "grounds that answer the pointer with no --d-instant transition: {hovered:#?}");
+    let style = without_css_comments(OUTSIDE).split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        style.contains("@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }"),
+        "less motion stops them all"
+    );
+}
+
+#[test]
+fn a_value_off_the_scales_is_found() {
+    let style = ".a { transition: opacity 120ms ease, transform var(--d-fast) var(--ease-out); border-radius: 10px var(--r-sm); }\n\
+                 .b { animation: beat var(--d-loop) var(--ease-in-out) infinite; border-radius: 0; border-top-left-radius: var(--r-md); }\n\
+                 @keyframes beat { from { opacity: 0; transition: none 1s; } }\n\
+                 .c { animation: x 1.2s; transition: background-color var(--d-instant) var(--ease-out); }\n\
+                 .c:hover, .d:hover { background: red; }\n.e .c:hover { background-color: red; }";
+    let found = off_the_motion_and_radius_scales(style);
+    assert_eq!(
+        found,
+        [".a: transition: 120ms", ".a: transition: ease", ".a: border-radius: 10px", ".c: animation: 1.2s"],
+        "{found:?}"
+    );
+    assert_eq!(hovered_at_once(style), [".d"]);
+}
+
 /// Each pair of colours the theme uses (D89's first round of drawings, *Contrast, both themes*), read
 /// from the file in both themes: text 4.5:1 (WCAG 2.2, 1.4.3), a control's edge or a meter 3:1 (1.4.11).
 /// `--line` is no pair: it divides, and borders no control (the test below).
