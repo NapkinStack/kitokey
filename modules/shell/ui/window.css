@@ -497,20 +497,19 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #offered .llm-from { display: block; margin-top: var(--sp-1); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
-/* D92: a meeting's making, one bar across both steps under its head: the step, what makes it, « Annuler »,
-   then a part per step — full once done, the one running moving, the next one empty —, never back. */
-.card.making { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.card.making .what { font-weight: 600; }
-.card.making .by { flex: 1 1 auto; color: var(--soft); font-size: 14px; }
-.card.making .left { color: var(--ink); font-size: 14px; white-space: nowrap; }
-.card.making .segments { display: flex; gap: 4px; flex-basis: 100%; }
-/* Each part at 3:1 at least against the card, the step to come too (WCAG 2.2 SC 1.4.11, #954): --edge, as the controls' border. */
-.card.making .segment { flex: 1; height: 4px; border-radius: 2px; background: var(--edge); }
-.card.making .segment[data-state="done"] { background: var(--accent); }
-.card.making .segment[data-state="running"] { background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat, var(--edge); animation: travel 1.4s ease-in-out infinite; }
-/* Still, never dimmed, never a partial fill, which reads as progress: the whole part striped --accent on --edge, a
-   pattern a part done (solid --accent) does not have, each colour at 3:1 (WCAG 2.2 SC 2.3.3, 1.4.1, 1.4.11; #954). */
-@media (prefers-reduced-motion: reduce) { .card.making .segment[data-state="running"] { animation: none; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, var(--edge) 6px 10px); } }
+/* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
+   the step, for how long, what is left, « Annuler » at its end —, a track per step, the step to come in a caption.
+   The window adds the steps' states alone: done full, running moving across, to come its track, said by the caption. */
+#making .task { flex-wrap: wrap; }
+#making .by { color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+#making .cancel { margin-left: auto; }
+#making .caption { margin: 0; color: var(--color-text-soft); font-size: var(--fs-caption); }
+#making .bar[data-state="next"] > i { width: 0; }
+#making .bar[data-state="running"] > i { width: 40%; animation: progress-travel 1.4s ease-in-out infinite; }
+@keyframes progress-travel { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Still, never a partial fill, which reads as progress: the whole track striped --color-accent on --color-sunken, a
+   pattern a step done (one fill) does not have (WCAG 2.2 SC 2.3.3, 1.4.1; #954). */
+@media (prefers-reduced-motion: reduce) { #making .bar[data-state="running"] > i { width: 100%; animation: none; background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, transparent 6px 10px); } }
 
 /* The first run's assistant (D58's board): one card, centred, alone in the window; its answers
    are radio cards, the setting said in a tinted band, then plain rows. */
