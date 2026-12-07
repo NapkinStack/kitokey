@@ -3149,6 +3149,33 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
         with contextlib.suppress(ProcessLookupError):
             os.kill(pid, signal.SIGKILL)
+    # The tray's « Quitter » while the engine is still starting: no SIGTERM handler there, `RunEvent::Exit` alone stops
+    # the engine, bounded too, never held for its 120 s (#1493).
+    quitting = meetings / "2026-10-20_13-00"
+    session(quitting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
+    (quitting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
+    deaf_pid.unlink(missing_ok=True)
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(deaf))
+    gone, kills, quitters, clicked = None, logged("shell.llm_killed"), [], False
+    try:
+        with window as browser:
+            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", quitting.name)
+            wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
+            quitters, sent = instances(), time.monotonic()
+            clicked = tray_click("Quitter Kitokey")
+            wait_for(None, lambda _: not [pid for pid in quitters if living(pid)], 3)
+            gone = time.monotonic() - sent if not [pid for pid in quitters if living(pid)] else None
+    except WebDriverException:
+        pass
+    if gone is None and clicked and quitters and not [pid for pid in quitters if living(pid)]:
+        gone = time.monotonic() - sent
+    left = [pid for pid in quitters if living(pid)]
+    check("« Quitter » while kitokey-llm is still starting: the engine killed by its pid, said once, Kitokey gone within 1.5 s (#1493)",
+          clicked and logged("shell.llm_killed") - kills == 1 and gone is not None and gone < 1.5, [clicked, logged("shell.llm_killed") - kills, gone, left])
+    for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
 
 
 def kitokey_llm_fetched(now: dt.datetime) -> None:
