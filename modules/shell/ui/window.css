@@ -141,7 +141,8 @@ mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px
 .speakers-choices { display: flex; gap: 8px; }
 /* D131: a line's speaker, a button: its name and a chevron at rest, as « Transcrit par m ⌄ » (#1096: never text alone), at least 24 px high by its padding (WCAG 2.5.8); its field under the line. */
 button.who { align-self: flex-start; padding: var(--sp-1) 0; border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
-button.who .glyph { width: 14px; height: 14px; margin-inline-start: 2px; color: var(--soft); } button.who:hover { text-decoration: underline; }
+button.who .glyph { width: 14px; height: 14px; margin-inline-start: 2px; color: var(--soft); }
+button.who:hover { text-decoration: underline; }
 .voice-panel { cursor: auto; }
 .voice-scope { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--sp-1) var(--sp-4); }
 .send-said:empty { display: none; }
