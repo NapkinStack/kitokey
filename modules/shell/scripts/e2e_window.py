@@ -1194,11 +1194,13 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
 
 # Every button shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality): its ring as
 # the design system's, 2 px solid --color-accent, 2 px away (D155, the design audit's F3; WCAG 2.2 SC 2.4.7). Says
-# how many were focused and, for each other one, what it drew; the focus given back to nothing.
+# how many were focused and, for each other one, what it drew; the focus given back to nothing. A tab is the tab
+# component's, its ring inside its segment (components.css), which D154 redraws; a button in a closed disclosure is
+# not reached.
 RINGS = ("const root = document.querySelector(arguments[0]) ?? document, p = document.createElement('i');"
          " p.style.color = 'var(--color-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();"
          " const all = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.disabled"
-         "  && getComputedStyle(b).visibility !== 'hidden');"
+         "  && getComputedStyle(b).visibility !== 'hidden' && !b.matches('[role=tab]') && !(b.closest('details:not([open])') && !b.closest('summary')));"
          " const off = all.map((b) => { b.focus({preventScroll: true}); const s = getComputedStyle(b);"
          "  const got = [document.activeElement === b, b.matches(':focus-visible'), s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset];"
          "  return got[0] && got[1] && got[2] === 'solid' && got[3] === '2px' && got[4] === accent && got[5] === '2px' ? null : [b.id || b.className, ...got]; })"
@@ -17364,6 +17366,8 @@ def pages_seen(now: dt.datetime) -> None:
                               lines["name"] is not None and lines["name"] <= 2 and lines["date"] == 1, lines)
                     shot_themed(browser, f"d89-{page}-{width}-{theme}", theme)
                     if width == 1920:
+                        if page == "meeting":
+                            open_details(browser)
                         rings = rings_off(browser, shown)
                         check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
                               rings["focused"] > 0 and rings["off"] == [], rings)
