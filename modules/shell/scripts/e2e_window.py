@@ -2505,9 +2505,9 @@ def ollama_pulled(now: dt.datetime) -> None:
     # No Ollama answering: where to get it is said, and nothing offered — Kitokey never installs it.
     with Window(meetings, "fr_FR.UTF-8") as browser:
         browser.find_element(By.ID, "settings-link").click()
-        absent = wait_for(browser, lambda b: "Moteur externe à installer" in b.execute_script(row))
-        check("no Ollama: the row says an external engine is to install, never its name nor its host, with no button (D145)",
-              absent and "ollama" not in browser.execute_script(row).lower()
+        absent = wait_for(browser, lambda b: "Installez Ollama (gratuit)" in b.execute_script(row))
+        check("no Ollama: the row says to install it, never its host, with no button (D145, V9)",
+              absent and "ollama.com" not in browser.execute_script(row).lower()
               and not browser.find_elements(By.CSS_SELECTOR, '[data-offered="qwen3:8b"] button'), browser.execute_script(row))
     server.shutdown()
 

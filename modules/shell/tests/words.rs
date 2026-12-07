@@ -2106,8 +2106,13 @@ fn technical(text: &str) -> Vec<&'static str> {
 }
 
 /// The sentences D145 lets name a host or an engine: a caption that says where a download comes
-/// from (« Depuis huggingface.co, vérifié »), and what « Détails » shows. Each one by its key.
-const TECHNICAL_KEPT: [(&str, &str); 0] = [];
+/// from (« Depuis huggingface.co, vérifié »), what « Détails » shows, and a help line that tells the
+/// person what to do with a program they must act on themselves (V9). Each one by its field, with
+/// its reason.
+const TECHNICAL_KEPT: [(&str, &str); 2] = [
+    ("ollama_silent", "V9 help line: the person opens Ollama themselves"),
+    ("offered_needs_ollama", "V9 help line: the person installs Ollama themselves"),
+];
 
 /// D145 (audit B1, §4): no host, port, domain or engine's name on Kitokey's face, in a button, a
 /// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`.
@@ -2120,7 +2125,8 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
         if technical(&sentence.text).is_empty() {
             continue;
         }
-        match TECHNICAL_KEPT.iter().position(|(key, _)| *key == name) {
+        let field = sentence.field.as_ref().map(|(field, _)| field.as_str());
+        match TECHNICAL_KEPT.iter().position(|(key, _)| Some(*key) == field) {
             Some(at) => kept_used.push(at),
             None => wrong.push(format!("{:?} {name}", technical(&sentence.text))),
         }
@@ -2255,7 +2261,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         ),
         (
             french.ollama_silent,
-            "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Lancez-le, puis téléchargez ce qu’il lui faut.",
+            "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
         ),
         (french.key, "Clé d’API"),
         (french.agree_local_write, "Rédiger le compte rendu ici"),
