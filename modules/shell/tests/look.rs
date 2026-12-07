@@ -1097,21 +1097,22 @@ fn a_field_rests_on_the_line_its_bottom_edged() {
     assert_eq!(missing, Vec::<String>::new());
 }
 
-/// #1094: a step's model on its line is a quiet list — no frame, no ground until hovered, a chevron
-/// after it (the language's setting's, board 4) — and the line reads in the text's face, not as a log.
+/// #1094: a summary waiting for its model offers it as a quiet list on its line — no frame, no ground
+/// until hovered, a chevron after it (the language's setting's, board 4) —; a version's line, a chip
+/// since D160, reads in the text's face, not as a log.
 #[test]
 fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     let maker = declared(STYLE, ".maker", "font").unwrap_or_default();
     assert!(!maker.contains("monospace"), ".maker is set in {maker}");
     for (name, value) in [("border-color", "transparent"), ("background", "transparent")] {
         assert_eq!(
-            declared(STYLE, ".maker .page-model", name).as_deref(),
+            declared(STYLE, ".make-with .page-model", name).as_deref(),
             Some(value),
-            ".maker .page-model {name}"
+            ".make-with .page-model {name}"
         );
     }
     assert_eq!(
-        declared(STYLE, ".maker .page-model:hover", "background").as_deref(),
+        declared(STYLE, ".make-with .page-model:hover", "background").as_deref(),
         Some("var(--raised)")
     );
     assert!(
