@@ -266,3 +266,57 @@ fn within_two_given_stretches_the_one_given_last_wins_and_nothing_is_carried_bef
     assert_eq!(lines(folder.path())[3]["voice"], json!("#2"));
     assert_eq!(lines(folder.path())[3]["given"], json!(LATER));
 }
+
+#[test]
+fn a_voice_made_again_takes_the_name_of_the_named_voice_it_overlaps_most_on_every_line_of_it() {
+    let folder = meeting("session-audio/v3", true);
+    let previous = folder.path().join("transcript-previous.jsonl");
+    let given: String = [
+        HEADER.to_string(),
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": "#1", "given": WHEN, "start": 1.0, "end": 3.0, "text": "a"}).to_string(),
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": "#1", "given": WHEN, "start": 3.5, "end": 5.0, "text": "b"}).to_string(),
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": "#2", "given": LATER, "start": 5.5, "end": 7.0, "text": "c"}).to_string(),
+        r#"{"type":"complete","duration":7.0}"#.to_string(),
+    ]
+    .iter()
+    .map(|line| format!("{line}\n"))
+    .collect();
+    fs::write(&previous, given).unwrap();
+    // Made again by a producer that tells voices: « A » over `#1`'s stretches, and once at 8.0–9.0, past every
+    // stretch named before; « B » over `#2`'s.
+    let voiced = |voice: &str, start: f64, end: f64| {
+        json!({"type": "segment", "speaker": "others", "track": "remote", "voice": voice, "start": start, "end": end, "text": "x"})
+            .to_string()
+    };
+    let made_text: String = [
+        HEADER.to_string(),
+        segment("me", "local", 0.1, 0.9, "On commence."),
+        voiced("A", 1.2, 2.8),
+        voiced("A", 3.6, 4.9),
+        voiced("B", 5.6, 6.9),
+        voiced("A", 8.0, 9.0),
+        r#"{"type":"complete","duration":10.0}"#.to_string(),
+    ]
+    .iter()
+    .map(|line| format!("{line}\n"))
+    .collect();
+    let made = folder.path().join("transcript.jsonl");
+    fs::write(&made, made_text).unwrap();
+    assert_eq!(voices::carried(&previous, &made), Ok(vec![]));
+    let after: Vec<(Value, Value)> = lines(folder.path())
+        .iter()
+        .skip(1)
+        .take(5)
+        .map(|line| (line["voice"].clone(), line["given"].clone()))
+        .collect();
+    assert_eq!(
+        after,
+        vec![
+            (Value::Null, Value::Null),  // local, never given
+            (json!("#1"), json!(WHEN)),  // « A », within `#1`'s stretch
+            (json!("#1"), json!(WHEN)),  // « A », within `#1`'s stretch
+            (json!("#2"), json!(LATER)), // « B », within `#2`'s stretch
+            (json!("#1"), json!(WHEN)),  // « A », past every stretch: its voice is `#1`'s, so is its name
+        ]
+    );
+}
