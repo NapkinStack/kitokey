@@ -14969,6 +14969,27 @@ def meeting_details(now: dt.datetime) -> None:
                " return {tag: d.tagName, open: d.open, summary: s ? s.textContent.trim() : null, first: d.firstElementChild === s,"
                " context: inside('context-toggle'), language: inside('meeting-language'), folder: inside('open-folder'),"
                " folders: document.querySelectorAll('#open-folder').length, pill: inside('confidential-switch')}")
+    # D144a: the bar's actions and the sidebar's groups in sentence case — each action's words at the body's size, never
+    # capitals; each group's title as written, its first letter alone a capital (the audit's B2 and m1).
+    CASED = ("const body = getComputedStyle(document.documentElement).getPropertyValue('--fs-body').trim();"
+             " const bar = [...document.querySelectorAll('#meeting-actions > button, #meeting-actions > .more > button')].filter((b) => b.getClientRects().length)"
+             " .map((b) => ({id: b.id, spans: [...b.querySelectorAll('span')].map((t) => { const c = getComputedStyle(t);"
+             " return {text: t.textContent.trim(), transform: c.textTransform, size: c.fontSize}; })}));"
+             " const groups = [...document.querySelectorAll('.sidebar .group > h2')].filter((h) => h.getClientRects().length)"
+             " .map((h) => ({text: h.innerText.trim(), transform: getComputedStyle(h).textTransform}));"
+             " return {body, bar, groups}")
+
+    def cased(where: str, groups: bool) -> None:
+        got = browser.execute_script(CASED)
+        spans = [span for action in got["bar"] for span in action["spans"]]
+        actions = bool(got["bar"]) and all(action["spans"] for action in got["bar"]) and all(
+            span["transform"] == "none" and span["size"] == got["body"] for span in spans)
+        check(f"{where}: each action of the bar in sentence case, at --fs-body ({got['body']})", actions, got["bar"])
+        if groups:
+            titled = bool(got["groups"]) and all(
+                g["transform"] == "none" and g["text"][:1] == g["text"][:1].upper() and g["text"] != g["text"].upper() for g in got["groups"])
+            check(f"{where}: the sidebar's group titles in sentence case", titled, got["groups"])
+
     PILL = ("const b = document.getElementById('confidential-switch'); if (!b) return null;"
             " const probe = document.createElement('span'); probe.style.color = 'var(--color-private)'; document.body.append(probe);"
             " const violet = getComputedStyle(probe).color; probe.remove();"
@@ -15134,6 +15155,7 @@ def meeting_details(now: dt.datetime) -> None:
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
         check("420 px: the pill folded to its lock", place["word"] is False, place)
+        cased("420 px", False)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
@@ -15150,10 +15172,18 @@ def meeting_details(now: dt.datetime) -> None:
         time.sleep(0.3)
         shot_themed(browser, "d121-details-1100-light", "light")
         shot_themed(browser, "d121-details-1100-dark", "dark")
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            cased(f"1100 px, {theme}", True)
+        browser.execute_script("document.documentElement.style.cssText = ''")
+        browser.set_window_size(1920, 900)
+        time.sleep(0.3)
+        cased("1920 px", True)
     with Window(meetings, "en_US.UTF-8") as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
         wait_for(browser, lambda b: b.execute_script(DETAILS) and b.execute_script(PILL), 10)
+        cased("in English, 1100 px", True)
         details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
         check("in English: « Meeting details », the pill « Confidential »",
               bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
