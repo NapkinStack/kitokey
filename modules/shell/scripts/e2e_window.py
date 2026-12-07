@@ -8581,7 +8581,9 @@ def meta_line_a_chip(now: dt.datetime) -> None:
             " return [p.querySelectorAll('a[href], button, input, select, textarea, [tabindex]').length,"
             " p.querySelectorAll('[role=menu], [role=listbox], [role=combobox]').length,"
             " c && [c.getAttribute('role'), c.classList.contains('here') ? 'here' : c.classList.contains('service') ? 'service' : null,"
-            " !!c.querySelector('svg.glyph'), c.textContent, c.getAttribute('aria-label'), c.title],"
+            # Which glyph it draws, by its paths (#1531, ines's m4): the cloud's or the laptop's, never one for the other.
+            " (g => g && (['cloud', 'laptop'].find(k => ICONS[k].join('|') === [...g.querySelectorAll('path')].map(s => s.getAttribute('d')).join('|')) ?? 'other'))(c.querySelector('svg.glyph')),"
+            " c.textContent, c.getAttribute('aria-label'), c.title],"
             " d && [d.textContent, getComputedStyle(d).color === getComputedStyle(p).color, d.getAttribute('aria-hidden')]]; })"
             ".concat([!!document.querySelector('.page-redo, .page-model, #page-minutes-do, #page-transcription-do')])")
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
@@ -8608,7 +8610,7 @@ def meta_line_a_chip(now: dt.datetime) -> None:
                 where, words, lead, day, tail = want
                 role, drawn_where, glyph, drawn_words, name, tip = line[2]
                 date = name[len(lead):].split(" · ")[0] if day else None
-                return (line[:2] == [0, 0] and [role, drawn_where, glyph, drawn_words] == ["img", where, True, words]
+                return (line[:2] == [0, 0] and [role, drawn_where, glyph, drawn_words] == ["img", where, {"service": "cloud", "here": "laptop"}[where], words]
                         and name == tip and name.startswith(lead + day) and name.endswith(tail)
                         and (line[3] == [date, True, "true"] if day else line[3] is None))
             check(f"{folder.name}: the summary's line a chip — {summary[1]} —, nothing in it to focus nor a list, the date secondary and silent,"
