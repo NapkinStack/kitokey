@@ -228,9 +228,10 @@ dependencies (*Deliverables*).
 
 ## Closure
 
-**Closed early, 2026-12-07**, two days before its end, at the coordinator's request under the decider's standing
-decision that the team never waits on a date or on a validation outside its hands; the decider's approval of this pull
-request accepts the closure. Outcome **shipped**: what is delivered ships, so that cycle 14 starts today. Closed by
+**Closed early, 2026-12-07**, two days before its end, at the coordinator's request, under the decider's standing
+decision of 2026-10-29: dates are estimates, work that waits only on people or on outside validations never holds a
+cycle back, and a cycle so blocked is closed early and the next one accepted. The decider's approval of this pull
+request is their word for this closure. Outcome **shipped**: what is delivered ships, so that cycle 14 starts today. Closed by
 marc; the accepted states come from the records (`nstack deliver --write-states`).
 
 **Delivered and accepted (8 of 14)** — from their records. Each line says only what the records did not prove:
