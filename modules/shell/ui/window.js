@@ -3411,6 +3411,9 @@ function roam(lines, line) {
     // Its pencil follows it in the order of Tab: one line, one pencil reached by Tab (D62).
     const pencil = other.querySelector(".edit");
     if (pencil) pencil.tabIndex = time.tabIndex;
+    // And its speaker's button (D131).
+    const who = other.querySelector("button.who");
+    if (who) who.tabIndex = time.tabIndex;
   }
 }
 
@@ -3442,8 +3445,117 @@ function tookAndCost(read, words) {
 // Who said a line, as the page names them: the track — by the name the user gave its side (#1205), else the
 // page's word —, and the voice within it when one was told.
 function whoSaid(segment, words, names) {
+  // A voice a person gave the line, by its name (D131).
+  const given = names?.voices?.[`${segment.track}/${segment.voice}`];
+  if (given) return given;
   const side = segment.track === "local" ? names?.me ?? words.here : names?.others ?? words.remote;
   return segment.voice === null ? side : `${side} · ${fill(words.voice, segment.voice)}`;
+}
+
+// A line's speaker said: its words, and on its button (D131) the name that says what pressing it does.
+function sayWho(who, segment, words, names) {
+  who.replaceChildren(whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
+  if (who.tagName !== "BUTTON") return;
+  who.setAttribute("aria-label", fill(words.who_change, who.textContent, clock(segment.start)));
+  who.title = who.getAttribute("aria-label");
+}
+
+// Who speaks on one line, named by the user (D131), in a field under it: that line alone, or every line of its voice
+// (Fireflies', Otter's two scopes). Enter saves, Escape or « Annuler » closes it as it was, the focus back on the
+// line's speaker; a name not kept is said under the field, what was typed kept. The names offered are the meeting's.
+function whoPanel(card, read, segment, who, words, session, names) {
+  // One at a time: another line's closes.
+  document.getElementById("voice-panel")?.remove();
+  for (const open of card.querySelectorAll("button.who[aria-expanded=true]")) open.setAttribute("aria-expanded", "false");
+  const panel = element("form", "fields speakers-panel voice-panel");
+  panel.id = "voice-panel";
+  panel.setAttribute("aria-label", words.who_field);
+  const close = () => {
+    panel.remove();
+    who.setAttribute("aria-expanded", "false");
+    who.focus();
+  };
+  const [row, input] = guidedField("voice-name", words.who_field, "text", "", false);
+  input.maxLength = 60;
+  input.autocomplete = "off";
+  input.placeholder = who.textContent;
+  const known = element("datalist");
+  known.id = "voice-names";
+  for (const name of new Set([names.me, names.others, ...Object.values(names.voices ?? {})].filter(Boolean))) {
+    const option = element("option");
+    option.value = name;
+    known.append(option);
+  }
+  input.setAttribute("list", "voice-names");
+  const scope = element("div", "voice-scope");
+  const choice = (id, text, checked) => {
+    const label = element("label", "choice");
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = "voice-scope";
+    radio.id = id;
+    radio.checked = checked;
+    label.append(radio, element("span", "", text));
+    scope.append(label);
+    return radio;
+  };
+  choice("voice-line", words.who_line_only, true);
+  const everywhere = choice("voice-all", words.who_everywhere, false);
+  const said = element("p", "note warn", "");
+  said.id = "voice-said";
+  said.setAttribute("role", "alert");
+  said.hidden = true;
+  const save = element("button", "primary", words.speakers_save);
+  save.type = "submit";
+  save.id = "voice-save";
+  const cancel = element("button", "", words.speakers_cancel);
+  cancel.type = "button";
+  cancel.id = "voice-cancel";
+  cancel.addEventListener("click", close);
+  const choices = element("div", "speakers-choices");
+  choices.append(save, cancel);
+  panel.append(row, known, scope, said, choices);
+  // Its own keys and clicks: never the line's, which plays the meeting from it.
+  for (const kind of ["click", "keydown"]) panel.addEventListener(kind, (event) => event.stopPropagation());
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    close();
+  });
+  panel.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // Nothing but spaces: said under the field, what was typed kept, nothing asked of the shell.
+    if (input.value.trim() === "") {
+      said.textContent = words.who_empty;
+      said.hidden = false;
+      return input.focus();
+    }
+    save.disabled = true;
+    try {
+      const asked = { name: nameOf(session), track: segment.track, start: segment.start, who: input.value };
+      await window.__TAURI__.core.invoke(everywhere.checked ? "voice_named" : "line_named", asked);
+      // The names and voices as the meeting now holds them: every line, and what a copy takes, says them.
+      const now = await window.__TAURI__.core.invoke("opened", { name: nameOf(session) });
+      Object.assign(names, now.speakers ?? {}, { voices: now.voices ?? {} });
+      const fresh = now.transcript.state === "present" ? now.transcript.segments : [];
+      const lines = card.querySelectorAll(".lines li");
+      read.segments.forEach((one, index) => {
+        const same = fresh[index];
+        if (same && same.track === one.track && same.start === one.start) one.voice = same.voice;
+        const shown = lines[index]?.querySelector(".who");
+        if (shown) sayWho(shown, one, words, names);
+      });
+      close();
+    } catch (why) {
+      said.textContent = fill(words.who_failed, why);
+      said.hidden = false;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  who.closest(".said").append(panel);
+  who.setAttribute("aria-expanded", "true");
+  input.focus();
 }
 
 // The button that opens the speakers' names, and its panel under the card's top (#1205): Enter saves, Escape or
@@ -3506,7 +3618,7 @@ function speakersButton(card, names, read, words, session) {
         const lines = card.querySelectorAll(".lines li");
         read.segments.forEach((segment, index) => {
           const who = lines[index]?.querySelector(".who");
-          if (who) who.textContent = whoSaid(segment, words, names);
+          if (who) sayWho(who, segment, words, names);
         });
         close();
       } catch {
@@ -3523,9 +3635,10 @@ function speakersButton(card, names, read, words, session) {
   return open;
 }
 
-function transcriptCard(read, words, session, onPage, previous, speakers) {
-  // The sides' names as kept (#1205): none where the meeting cannot hold them; renamed in place below.
-  const names = speakers ? { ...speakers } : null;
+function transcriptCard(read, words, session, onPage, previous, speakers, voices) {
+  // The sides' names as kept (#1205), and the voices' a person gave lines (D131): none where the meeting cannot
+  // hold them; renamed in place below.
+  const names = speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null;
   const card = element("aside", "card transcript");
   card.setAttribute("aria-label", words.transcript_title);
   const top = element("div", "top");
@@ -3650,7 +3763,27 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     const who = whoSaid(segment, words, names);
     const said = element("div", "said");
     const text = element("span", "text", segment.text);
-    said.append(element("span", `who ${segment.track}`, who), text);
+    // Its speaker, once complete in a meeting that holds names: a button that names who speaks there (D131).
+    const whoOf = element(read.complete && names ? "button" : "span", `who ${segment.track}`, who);
+    if (whoOf.tagName === "BUTTON") {
+      whoOf.type = "button";
+      whoOf.id = `who-${segment.track}-${segment.start}`;
+      whoOf.setAttribute("aria-expanded", "false");
+      whoOf.setAttribute("aria-controls", "voice-panel");
+      whoOf.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
+      sayWho(whoOf, segment, words, names);
+      whoOf.addEventListener("keydown", (event) => event.stopPropagation());
+      whoOf.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (whoOf.getAttribute("aria-expanded") === "true") {
+          document.getElementById("voice-panel")?.remove();
+          whoOf.setAttribute("aria-expanded", "false");
+          return;
+        }
+        whoPanel(card, read, segment, whoOf, words, session, names);
+      });
+    }
+    said.append(whoOf, text);
     if (segment.edited) said.append(element("span", "edited", words.corrected));
     line.append(time, said);
     // Corrected by whoever listens, once complete (D62): the line becomes a field; Enter or leaving
@@ -4010,7 +4143,7 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -4178,7 +4311,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
-    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state !== "absent");
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
@@ -7866,7 +7999,9 @@ window.addEventListener("focus", () => {
     || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
     || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
     // The speakers being named (#1205): what is typed stays.
-    || document.getElementById("speakers-panel");
+    || document.getElementById("speakers-panel")
+    // Or one line's speaker (D131).
+    || document.getElementById("voice-panel");
   // Back from a list's menu, not from elsewhere: nothing drawn anew (#944).
   const menu = inMenu;
   inMenu = false;
