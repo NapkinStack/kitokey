@@ -8925,6 +8925,31 @@ def page_one_bar(now: dt.datetime) -> None:
                       first and got["segments"] == ["running", "next"] and got["live"] == "polite" and got["cancel"] and got["cards"] == 0
                       and bool(timed.match(got["by"])), got)
                 shot_themed(browser, f"d92-page-bar-{short}-{theme}", theme)
+                # The design system's progress card (D153, the audit's F1 and mock §1): padded, no border, a slim
+                # track per step on --color-sunken, filled with --color-accent; « Annuler » a ghost button; no model
+                # id on its line, the step to come said in a caption; the header's chip gone while the card shows.
+                look = browser.execute_script(
+                    "const m = document.getElementById('making'), s = getComputedStyle(m);"
+                    " const colour = (v) => { const p = document.createElement('span'); p.style.color = v; m.append(p);"
+                    "   const c = getComputedStyle(p).color; p.remove(); return c; };"
+                    " return {width: innerWidth, progress: m.classList.contains('progress'),"
+                    "  padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],"
+                    "  border: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],"
+                    "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
+                    "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null]),"
+                    "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
+                    "  ghost: !!document.querySelector('#making .task #making-cancel.button.ghost'),"
+                    "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
+                    "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
+                then = {"fr": "Étape 1 sur 2, puis le compte rendu", "en": "Step 1 of 2, then the summary"}[short]
+                check(f"{short}, {theme}: the transcript made, the design system's progress card: padded 16 px, no border, a 6 px track per"
+                      " step on --color-sunken filled with --color-accent, « Annuler » a ghost button, no model id, the step to come said,"
+                      " no « Transcription… » chip in the header (D153)",
+                      look["width"] == 1100 and look["progress"] and look["padding"] == ["16px"] * 4 and look["border"] == ["0px"] * 4
+                      and [b[0] for b in look["bars"]] == ["running", "next"] and all(b[1] == 6 and b[2] == look["sunken"] for b in look["bars"])
+                      and look["bars"][0][3] == look["accent"] and look["ghost"]
+                      and look["task"] is not None and not re.search(r"one-bar|mistral|\.bin", look["task"])
+                      and look["caption"] == then and look["head"] == [], look)
                 # WCAG 2.2 SC 1.4.11: each part, the one to come too, at 3:1 at least against the card (#954).
                 seen = parts_contrast(browser.execute_script(BAR_COLOURS))
                 check(f"{short}, {theme}: each part of the bar, the step to come too, at 3:1 at least against the card, never dimmed (#954)",
