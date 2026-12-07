@@ -1,7 +1,8 @@
 //! D131: each line of a transcript says who spoke, named by the user (#1230's S2). `transcript/v1`'s « a voice
 //! given » (#1244): once complete, the shell sets one segment's `voice` to a label of the person's own — starting with
 //! `#` — and its `given` to when, the file replaced whole; the label's name is kept in `speakers.json`'s `voices`
-//! (`session-audio/v3`). No voice's sound is ever measured.
+//! (`session-audio/v3`). A transcript made again keeps the voices given, carried by each segment's stretch of the
+//! clock (D113); a given line no new one falls within is said, never dropped. No voice's sound is ever measured.
 
 use std::path::Path;
 
@@ -171,7 +172,104 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
     }
 }
 
-/// D131b's oracle: not carried yet.
-pub fn carried(_previous: &Path, _made: &Path) -> Result<Vec<(String, f64)>, Refused> {
-    Ok(Vec::new())
+/// A segment a person gave a voice: its track, stretch, voice and when.
+struct Given {
+    track: String,
+    start: f64,
+    end: f64,
+    voice: Value,
+    given: String,
+    instant: Option<chrono::DateTime<chrono::FixedOffset>>,
+}
+
+fn given_in(lines: &Lines) -> Vec<Given> {
+    lines
+        .segments()
+        .filter_map(|(_, segment)| {
+            let given = segment["given"].as_str().filter(|given| !given.is_empty())?;
+            Some(Given {
+                track: track_of(segment).to_string(),
+                start: segment["start"].as_f64()?,
+                end: segment["end"].as_f64()?,
+                voice: segment.get("voice").cloned().unwrap_or(Value::Null),
+                given: given.to_string(),
+                instant: chrono::DateTime::parse_from_rfc3339(given).ok(),
+            })
+        })
+        .collect()
+}
+
+/// For each segment of `made`, the given segment it takes its voice from: of the same track, the segment's middle
+/// within its stretch, both ends included; within two, the one given last.
+fn matches<'a>(given: &'a [Given], made: &Lines) -> Vec<(usize, Option<&'a Given>)> {
+    made.segments()
+        .map(|(at, segment)| {
+            let track = track_of(segment);
+            let found = match (segment["start"].as_f64(), segment["end"].as_f64()) {
+                (Some(start), Some(end)) => {
+                    let middle = (start + end) / 2.0;
+                    given
+                        .iter()
+                        .filter(|one| one.track == track && one.start <= middle && middle <= one.end)
+                        .max_by_key(|one| one.instant)
+                }
+                _ => None,
+            };
+            (at, found)
+        })
+        .collect()
+}
+
+/// The given segments that no new segment falls within: each its track and start.
+fn unmatched(given: &[Given], made: &Lines) -> Vec<(String, f64)> {
+    given
+        .iter()
+        .filter(|one| {
+            !made
+                .segments()
+                .any(|(_, segment)| match (segment["start"].as_f64(), segment["end"].as_f64()) {
+                    (Some(start), Some(end)) => {
+                        let middle = (start + end) / 2.0;
+                        track_of(segment) == one.track && one.start <= middle && middle <= one.end
+                    }
+                    _ => false,
+                })
+        })
+        .map(|one| (one.track.clone(), one.start))
+        .collect()
+}
+
+/// The voices given in `previous` carried to `made`, a transcript made again, once it is complete: each new segment
+/// whose middle falls within a given one's stretch takes its `voice` and `given` (D113, `transcript/v1`). The given
+/// segments no new one falls within are returned, each its track and start.
+pub fn carried(previous: &Path, made: &Path) -> Result<Vec<(String, f64)>, Refused> {
+    let mut lines = Lines::read(made)?;
+    if !lines.complete() {
+        return Err(Refused::NotComplete);
+    }
+    let given = given_in(&Lines::read(previous)?);
+    if given.is_empty() {
+        return Ok(Vec::new());
+    }
+    let lost = unmatched(&given, &lines);
+    let taken: Vec<(usize, Value, String)> = matches(&given, &lines)
+        .into_iter()
+        .filter_map(|(at, by)| by.map(|by| (at, by.voice.clone(), by.given.clone())))
+        .collect();
+    if !taken.is_empty() {
+        for (at, voice, given) in taken {
+            lines.set(at, voice, &given);
+        }
+        lines.write(made)?;
+    }
+    Ok(lost)
+}
+
+/// How many given segments of `previous` `current` holds no line for: what the page says after a redo. Unreadable
+/// files, none.
+pub fn lost(previous: &Path, current: &Path) -> usize {
+    let (Ok(previous), Ok(current)) = (Lines::read(previous), Lines::read(current)) else {
+        return 0;
+    };
+    unmatched(&given_in(&previous), &current).len()
 }
