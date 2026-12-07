@@ -1084,6 +1084,8 @@ function cancelButton(said, id) {
   const cancel = element("button", "open", words.making_cancel);
   cancel.type = "button";
   if (id) cancel.id = id;
+  // Its card read by its id when clicked: the page drawn again since has replaced it, not « Annuler » (#1502).
+  const card = () => document.getElementById(said.id) ?? said;
   cancel.addEventListener("click", async () => {
     waiting(cancel, true);
     cancelledFrom = { id: said.id, name: said.dataset.name };
@@ -1091,7 +1093,7 @@ function cancelButton(said, id) {
     document.querySelector(`.note[data-refused="${said.id}"]`)?.remove();
     const ended = await window.__TAURI__.core.invoke("making_cancelled", { name: said.dataset.name }).then(() => true, (why) => {
       // Said beside the line, which is drawn again as the makings are read: kept until the next gesture.
-      said.after(refusalNote(said.id, fill(words.making_cancel_failed, why)));
+      card().after(refusalNote(said.id, fill(words.making_cancel_failed, why)));
       cancelledFrom = null;
       waiting(cancel, false);
       return false;
@@ -1101,7 +1103,7 @@ function cancelButton(said, id) {
     for (let tries = 0; tries < (ended ? 15 : 1); tries++) {
       if (tries > 0) await new Promise((wait) => setTimeout(wait, 200));
       await readMakings();
-      if (!said.classList.contains("making") && !said.classList.contains("waiting")) break;
+      if (!card().classList.contains("making") && !card().classList.contains("waiting")) break;
     }
   });
   return cancel;
@@ -4382,7 +4384,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const step = (same && document.getElementById("making-step")) || element("span", "what");
   step.id = "making-step";
   step.setAttribute("aria-live", "polite");
-  const cancel = element("span", "cancel");
+  // « Annuler » in it the same node too: a keyboard user who has reached it keeps it (#1502).
+  const cancel = (same && document.querySelector("#making .cancel")) || element("span", "cancel");
   making.append(step, element("span", "by"), element("span", "left"), cancel, element("div", "segments"));
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
   // that what it says stays and is not announced again; another meeting starts with none.
