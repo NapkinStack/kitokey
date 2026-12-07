@@ -8555,14 +8555,14 @@ def versions_kept(now: dt.datetime) -> None:
     binned = lambda: {p.name: p.read_text() for p in trashed.iterdir() if p.is_file()} if trashed.exists() else {}
     came = lambda before, start: sorted(text for name, text in binned().items() if name not in before and name.startswith(start))
 
-    def versions(browser):
-        """The summary's card's « Versions » pressed (D160), its dialog awaited: its rows, or None when it is not offered."""
+    def versions(browser, step="minutes"):
+        """The card's « Versions » of `step` pressed (D160), its dialog awaited: its rows, or None when it is not offered."""
         if browser.execute_script(rows):
             return browser.execute_script(rows)
         wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
-        if not wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-versions"), 3):
+        if not wait_for(browser, lambda b: b.find_elements(By.ID, f"{step}-versions"), 3):
             return None
-        press(browser, "minutes-versions")
+        press(browser, f"{step}-versions")
         return wait_for(browser, lambda b: b.execute_script(rows), 5) and browser.execute_script(rows)
 
     with Window(meetings, "fr_FR.UTF-8", settings) as browser:
@@ -8636,7 +8636,7 @@ def versions_kept(now: dt.datetime) -> None:
         check("Escape keeps it", wait_for(None, lambda b: held(kept) == first, 2) and kept.is_file())
         def forget(step):
             """« Versions › Supprimer… » of `step` pressed and confirmed."""
-            versions(browser)
+            versions(browser, step)
             if browser.find_elements(By.ID, f"{step}-forget"):
                 press(browser, f"{step}-forget")
                 wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
@@ -8677,7 +8677,7 @@ def versions_kept(now: dt.datetime) -> None:
         check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
               holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
         page()
-        versions(browser)
+        versions(browser, "transcript")
         if browser.find_elements(By.ID, "transcript-seen"):
             press(browser, "transcript-seen")
         heard = browser.execute_script(seen, "transcript")
@@ -8842,6 +8842,8 @@ def previous_transcript_back(now: dt.datetime) -> None:
         if wait_for(browser, lambda b_: version_kept(b_, "transcript"), 10):
             version_back(browser, "transcript")
         page()
+        # « Versions » is the transcript's card's (D160): the summary's tab chosen again, as a person would to read it.
+        show_tab(browser, "minutes")
         said_other = wait_for(browser, lambda b_: b_.execute_script(other), 10)
         check("no previous summary: once back, the page says the summary was made on the other version, never as this one's (#1070, T10)",
               alone and said_other and browser.execute_script(other) == "Compte rendu fait sur l’autre version" and "Sur la deuxième." in held(minutes_now),
