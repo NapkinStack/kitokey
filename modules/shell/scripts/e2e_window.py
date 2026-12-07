@@ -8961,6 +8961,12 @@ def page_one_bar(now: dt.datetime) -> None:
                 check(f"{short}: the page drawn again while its summary is made: the same live region, nothing said again (D92)",
                       drawn and kept and browser.execute_script("return window.barSaid") == [writing],
                       [drawn, kept, browser.execute_script("return window.barSaid")])
+                # « Annuler », reached before that drawing, is the same button still, and keeps its focus: the
+                # page is drawn anew when the transcript is written, under a keyboard user who has just reached it (#1502).
+                cancel_kept = browser.execute_script("return [document.getElementById('making-cancel') === window.cancelNode,"
+                                                     " document.activeElement === window.cancelNode]")
+                check(f"{short}: the page drawn again after « Annuler » is reached: the same button, its focus kept (#1502)",
+                      cancel_kept == [True, True], cancel_kept)
                 gates[1].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(bar) is None and (meeting / "minutes.md").is_file(), 15)
                 time.sleep(0.3)
