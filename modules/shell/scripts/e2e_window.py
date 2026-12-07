@@ -13850,6 +13850,11 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
                                              ".map((l) => l.textContent.replace(/\\s+/g, ' ').trim())")
             check("Refaire's cards: each one's accessible name its own, a role named twice told apart by its caption (D145)",
                   spoken_ and len(set(spoken_)) == len(spoken_), spoken_)
+            # Told apart or not, each card still says where it runs: « Moteur externe » alone would read as away from here (V8).
+            placed = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card')]"
+                                            ".map((c) => [c.dataset.where, c.querySelector(':scope > label').textContent.replace(/\\s+/g, ' ').trim()])")
+            check("Refaire's cards: each one says where it runs, « Sur cet ordinateur » or online, a role told apart by its model too (D145, V8)",
+                  placed and all(("Sur cet ordinateur" in said) if at == "here" else ("en ligne" in said.lower()) for at, said in placed), placed)
             service = [n for n in got.get("online", []) if n.endswith(" · OpenRouter")]
             here = [n for n in got.get("names", []) if n not in got.get("online", [])]
             check("Refaire's dialog offers the service's models, each as people say it and named with the service, beside this computer's (D96, D122)",
