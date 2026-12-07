@@ -119,6 +119,8 @@ const ICONS = {
   send: ["M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z", "m21.854 2.147-10.94 10.939"],
   copy: [["rect", { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }], "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"],
   "rotate-ccw": ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+  // Lucide's history (ISC, ui/LUCIDE-LICENSE): a card's « Versions » (D160).
+  history: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"],
   "trash-2": ["M10 11v6", "M14 11v6", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M3 6h18", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
   folder: ["M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"],
   // Lucide's webhook, hash and globe (ISC, ui/LUCIDE-LICENSE): a webhook, a channel, an online service — the page's own,
@@ -2661,7 +2663,11 @@ function versionsDialog(session, words, kept, names) {
   const failed = element("p", "note warn");
   failed.setAttribute("role", "status");
   failed.hidden = true;
-  const refocus = () => document.getElementById("redo-open")?.focus();
+  // The focus back on the card's « Versions » that opened it, or, once no version is kept, on its « Refaire… » (D160):
+  // found again by id, the page drawn again meanwhile.
+  const opener = document.activeElement?.id ?? "";
+  const step = kept[0]?.step === "transcript" ? "transcript" : "minutes";
+  const refocus = () => (document.getElementById(opener) ?? document.getElementById(`${step}-redo`))?.focus();
   const close = () => {
     dialog.close();
     dialog.remove();
@@ -3093,11 +3099,11 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
 // beside it, the user choosing.
 function datesOffer(card, mentioned, session, transcript, words) {
   if (mentioned.length === 0) return;
-  // In the meeting's bar of actions (D121), « Agenda » and its count, before « Refaire »: its words and a calendar.
+  // In the meeting's bar of actions (D121), « Agenda » and its count, before « Plus »: its words and a calendar.
   const button = actionButton("calendar", words.meeting_dates, "dates-open");
   button.hidden = true;
-  const redo = meetingBar?.querySelector("#redo-open");
-  if (redo) redo.before(button);
+  const more = meetingBar?.querySelector("#more-open")?.closest(".more");
+  if (more) more.before(button);
   else card.append(button);
   window.__TAURI__.core
     .invoke("dates_resolved", { name: nameOf(session), whens: mentioned.map((m) => m.when), day: null })
@@ -4211,11 +4217,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     menu.prepend(note);
     menu.setAttribute("aria-describedby", note.id);
   }
-  // « Refaire ▾ » (D121, criterion 3): a menu as « Partager »'s, each making again in a dialog with D122's engine card.
-  const redoing = [];
-  if (minutes.state === "present") redoing.push(["redo-minutes-item", words.redo_title, () => redoDialog(session, words, "minutes")]);
-  if (transcript.state === "present") redoing.push(["redo-transcript-item", words.redo_transcript_title, () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))]);
-  // « Versions » (D121 4a), once a version is kept beside the one shown (D113): never a menu item that lists nothing.
+  // One way to redo (D160): each card its own « Refaire… », opening D122's dialog set to its step, and its « Versions »
+  // once a version is kept beside the one shown (D121 4a, D113) — never in the bar, never a button that lists nothing.
   const kept = [];
   if (previous_minutes && minutes.state === "present")
     kept.push({ step: "minutes", title: words.minutes_title, current: versionSaid(words, minutes, minutes.model ? modelSaid(minutes.model) : ""),
@@ -4223,11 +4226,22 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   if (previous_transcript && transcript.state === "present")
     kept.push({ step: "transcript", title: words.transcript_title, current: versionSaid(words, transcript, heardBy(words, transcript.engine, transcript.model)),
       previous: versionSaid(words, previous_transcript, heardBy(words, previous_transcript.provider, previous_transcript.model)), seen: previous_transcript });
-  if (kept.length) redoing.push(["versions-item", words.versions, () => versionsDialog(session, words, kept, speakers)]);
-  // Nothing to make again — neither summary nor transcript —: no « Refaire » at all, never a button that does nothing.
-  const redo = redoing.length
-    ? moreActions(redoing, words, { id: "redo-open", menuId: "redo-menu", glyph: "rotate-ccw", label: words.meeting_redo, name: words.meeting_redo, chevron: true })
-    : null;
+  const cardTools = (card, step, redo) => {
+    const copy = card.querySelector(step === "minutes" ? "#copy-minutes" : "#copy-transcript");
+    if (!copy) return card;
+    const own = kept.filter((part) => part.step === step);
+    const tools = [];
+    if (own.length) {
+      const versions = iconButton("history", words.versions, `${step}-versions`);
+      versions.addEventListener("click", () => versionsDialog(session, words, own, speakers));
+      tools.push(versions);
+    }
+    const again = iconButton("rotate-ccw", words.meeting_redo, `${step}-redo`);
+    again.addEventListener("click", redo);
+    tools.push(again);
+    copy.before(...tools);
+    return card;
+  };
   // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
   // last, asked in a dialog first, « Annuler » focused, its confirm destructive (PDR-0008).
   const rarer = [
@@ -4252,7 +4266,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     top.append(copied);
   }
   rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words), true]);
-  actions.append(...[share, redo].filter(Boolean), moreActions(rarer, words));
+  actions.append(share, moreActions(rarer, words));
   // The way back is the pane's, under 840 px alone (D61).
   top.append(actions);
   // The meeting's header (D89, board 4): a bar of 56 px, its name, how long and how heavy beside
@@ -4326,8 +4340,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
-  meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
-    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices, voices_lost), minutes.state !== "absent");
+  meetingTabs(columns, nameOf(session), words,
+    cardTools(minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version), "minutes",
+      () => redoDialog(session, words, "minutes")),
+    cardTools(transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices, voices_lost), "transcript",
+      () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
