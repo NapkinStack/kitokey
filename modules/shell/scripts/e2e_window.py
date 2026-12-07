@@ -1482,6 +1482,7 @@ def model_offered(now: dt.datetime) -> None:
               offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
+        face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -2747,6 +2748,7 @@ def first_run_screens(now: dt.datetime) -> None:
                       voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+                face_plain(browser, "#welcome", f"{lang}: (1) the first run's choice")
                 for theme in ("light", "dark"):
                     shot_themed(browser, f"d126-choice-{lang}-{theme}", theme)
                 # A narrow window: one card a line, nothing wider than the window, shot in both themes.
@@ -13767,6 +13769,12 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             browser.execute_script("location.hash = '#/meeting/2026-10-18_12-00'")
             redo_open(browser, "minutes")
             got = browser.execute_script(REDO_DIALOG) or {}
+            face_plain(browser, "dialog.redo-dialog[open] fieldset.engine-cards", "Refaire's engine cards")
+            # Cards named by their role: each one's accessible name — its label's words, the caption in them — its own (D145, WCAG 2.4.6).
+            spoken_ = browser.execute_script("return [...document.querySelectorAll('dialog.redo-dialog[open] .engine-card > label')]"
+                                             ".map((l) => l.textContent.replace(/\\s+/g, ' ').trim())")
+            check("Refaire's cards: each one's accessible name its own, a role named twice told apart by its caption (D145)",
+                  spoken_ and len(set(spoken_)) == len(spoken_), spoken_)
             service = [n for n in got.get("online", []) if n.endswith(" · OpenRouter")]
             here = [n for n in got.get("names", []) if n not in got.get("online", [])]
             check("Refaire's dialog offers the service's models, each as people say it and named with the service, beside this computer's (D96, D122)",
