@@ -2863,12 +2863,21 @@ def first_run_screens(now: dt.datetime) -> None:
                 twice = browser.execute_script("return [...document.querySelectorAll('#welcome .engine-card')].map((c) => [c.querySelector('.name').textContent, c.querySelector('.where')?.textContent ?? null])")
                 check(f"{lang}: (1) no card says twice where it runs: its line of place never its name again",
                       len(twice) == 3 and all(name != where for name, where in twice), twice)
-                # Each card's lines packed under its name, as v5 stacks them: never spread over the tallest card's height.
-                spread = browser.execute_script(
-                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const lines = [...c.querySelectorAll('label > .name, label > .where, label > .state, label > .facts, details > summary')].map((e) => e.getBoundingClientRect());"
-                    " return Math.round(Math.max(...lines.slice(1).map((r, i) => r.top - lines[i].bottom))); })")
-                check(f"{lang}: (1) each card's lines packed under its name, 8 px apart at most, whatever the other cards' height",
-                      len(spread) == 3 and all(gap <= 8 for gap in spread), spread)
+                # Each card's lines in order under its name, none over another, and the same part at the same height on the
+                # three cards (± 1 px): D157's aligned rows (accepted 2026-12-06) govern the packing this check held since
+                # D126 (#1307, 2026-11-27); a part a card lacks leaves its row empty.
+                parts = browser.execute_script(
+                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const top = c.getBoundingClientRect().top;"
+                    " return ['label > .name', 'label > .where', 'label > .state', 'label > .facts', 'details > summary'].map((s) => c.querySelector(s))"
+                    ".filter(Boolean).map((e) => { const r = e.getBoundingClientRect(); return [e.matches('summary') ? 'summary' : e.className.split(' ')[0], r.top - top, r.bottom - top]; }); })")
+                ordered = all(all(later[1] >= earlier[2] - 0.5 for earlier, later in zip(card, card[1:])) for card in parts)
+                tops: dict[str, list[float]] = {}
+                for card in parts:
+                    for part, top, _ in card:
+                        tops.setdefault(part, []).append(top)
+                aligned = all(max(at) - min(at) <= 1 for at in tops.values())
+                check(f"{lang}: (1) each card's lines in order under its name, none over another, the same part at the same height on the three cards (D157)",
+                      len(parts) == 3 and ordered and aligned, parts)
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)

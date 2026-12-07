@@ -849,7 +849,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
    leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
 #share-menu { left: 0; right: auto; }
 /* Refaire's format (D130): its label above its list, as a form field (D157, S1: « Format » was glued to it). */
-.models-row { display: grid; justify-items: start; gap: var(--sp-1); }
+.models-row { display: grid; justify-items: start; gap: var(--sp-2); }
 .models-row > .name { font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .menu-item > .menu-keys { margin-left: auto; padding-left: var(--sp-4); color: var(--color-text-soft); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .menu-item > .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); margin-right: var(--sp-2); }
