@@ -12726,7 +12726,9 @@ def dates_mentioned(now: dt.datetime) -> None:
             if language.startswith("fr"):
                 browser.execute_script("document.querySelector('#meeting .card.minutes').scrollIntoView({block: 'start'})")
                 shot(browser, "cm-dates-offered-light")
-            press(browser, "dates-open")
+            # Opened with nothing focused, as a mouse click leaves it in WebKit: the focus back on « Agenda »
+            # once the .ics is saved is then the window's own, not the dialog's restoring what it found (#1487).
+            browser.execute_script("document.activeElement?.blur(); document.getElementById('dates-open').click()")
             wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("items"), 5)
             got = browser.execute_script(panel)
             check(f"{language}: each date in full, the action's words, its passage; the month's end not offered; nothing ticked; "
