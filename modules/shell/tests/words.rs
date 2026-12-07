@@ -1084,8 +1084,8 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
         (english.confidential_left_sound, 1),
         (french.confidential_left_transcript, 1),
         (english.confidential_left_transcript, 1),
-        (french.minutes_fetch_then, 1),
-        (english.minutes_fetch_then, 1),
+        (french.minutes_fetch_then, 0),
+        (english.minutes_fetch_then, 0),
     ] {
         assert_eq!(said.matches("{}").count(), holes, "{said}");
     }
@@ -2124,8 +2124,20 @@ const TECHNICAL_KEPT: [(&str, &str); 2] = [
     ("offered_needs_ollama", "V9 help line: the person installs Ollama themselves"),
 ];
 
+/// The entry of the Kitokey icon's menu that fetches the default model keeps its host, filled at run
+/// time: a menu has no caption, and the click on it is the person's agreement (#1480), so where the
+/// download comes from is read before the click (the framer, D145 2/3). The one entry kept so.
+#[test]
+fn the_menu_s_download_entry_keeps_its_host_a_menu_having_no_caption() {
+    for language in [Language::French, Language::English] {
+        let entry = words::download(language, 874_188_075, "huggingface.co");
+        assert_eq!(technical(&entry), ["domain"], "{entry}");
+    }
+}
+
 /// D145 (audit B1, §4): no host, port, domain or engine's name on Kitokey's face, in a button, a
-/// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`.
+/// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`, and the
+/// menu's download entry, filled at run time (`the_menu_s_download_entry_keeps_its_host_…`).
 #[test]
 fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
     let mut wrong = Vec::new();
