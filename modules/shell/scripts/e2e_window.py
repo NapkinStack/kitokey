@@ -34,7 +34,7 @@ from pathlib import Path
 
 from selenium import webdriver
 from selenium.common.exceptions import (
-    ElementNotInteractableException, NoSuchElementException, NoSuchWindowException, StaleElementReferenceException, TimeoutException, WebDriverException,
+    ElementClickInterceptedException, ElementNotInteractableException, NoSuchElementException, NoSuchWindowException, StaleElementReferenceException, TimeoutException, WebDriverException,
 )
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
@@ -494,17 +494,27 @@ def chosen(browser, element_id: str, value: str) -> None:
         check(f"#{element_id}: « {value} » chosen", False, f"#{element_id} offered no « {value} » to choose for 10 s")
 
 
+# What stands at an element's middle when it is not the element itself, cut to 160 characters; null when it is.
+COVERED = ("const i = document.getElementById(arguments[0]); if (!i) return 'no element'; const r = i.getBoundingClientRect();"
+           " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
+
+
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
-    found before it can be clicked — shown, laid out — it is clicked a moment later (#510)."""
+    found before it can be clicked — shown, laid out — it is clicked a moment later (#510). Still covered
+    after the last try, a FAIL says what covered it, and the scenario goes on (#1402)."""
     tab_for(browser, element_id)
     for _ in range(10):
         try:
             browser.find_element(By.ID, element_id).click()
             return
-        except (StaleElementReferenceException, ElementNotInteractableException):
+        except (StaleElementReferenceException, ElementNotInteractableException, ElementClickInterceptedException):
             time.sleep(0.2)
-    browser.find_element(By.ID, element_id).click()
+    try:
+        browser.find_element(By.ID, element_id).click()
+    except ElementClickInterceptedException:
+        # WebKitGTK's driver names nothing (`Message: ;`): the page says what took the click.
+        check(f"« {element_id} » pressed, not covered", False, browser.execute_script(COVERED, element_id))
 
 
 # Keys a keyboard sends, through the compositor (Mutter's RemoteDesktop, as headless.sh makes the session's
