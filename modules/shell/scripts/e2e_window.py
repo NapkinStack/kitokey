@@ -7517,10 +7517,11 @@ def settings_narrow_without_model(now: dt.datetime) -> None:
                 "return [...document.querySelectorAll('#settings code.tag')].filter(t => t.offsetParent).map(t => [t.textContent, t.getClientRects().length,"
                 " Math.round(t.getBoundingClientRect().height / (parseFloat(getComputedStyle(t).lineHeight) || 16))])")
             check(f"{short}, 420 px: each tag one line, never broken inside its word (#1235)", tags and all(rects == 1 and rows == 1 for _, rects, rows in tags), tags)
-            # A model fetched from Hugging Face says so by its mark too (#1238), the host still in its words.
-            hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent] : null")
-            check(f"{short}: the model's download shows Hugging Face's mark, its host in its words (#1238)",
-                  hf and hf[0] == "brands/huggingface.svg" and "huggingface.co" in hf[1], hf)
+            # A model fetched from Hugging Face says so by its mark too (#1238); its host in the caption under it, never in its words (D145).
+            hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent,"
+                                        " document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null] : null")
+            check(f"{short}: the model's download shows Hugging Face's mark, its host in the caption, not in its words (#1238, D145)",
+                  hf and hf[0] == "brands/huggingface.svg" and "huggingface.co" not in hf[1] and hf[2] and "huggingface.co" in hf[2], hf)
             shot(browser, f"868-settings-420-{short}")
             # « Avancé » as a person reaches it: scrolled to, then clicked where it shows.
             toggle = browser.find_element(By.ID, "general-advanced")
