@@ -5761,12 +5761,13 @@ fn published_named(index: usize) -> Option<Published> {
 fn offer(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let wanted = published();
-    let size = model::size(wanted.bytes);
-    tell(app, &words::model_needed(shell.language(), &size, wanted.host));
+    tell(app, &words::model_needed(shell.language(), wanted.bytes, wanted.host));
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
         let shell = app.state::<Shell>();
-        let _ = shell.download.set_text(words::download(shell.language(), &size, wanted.host));
+        let _ = shell
+            .download
+            .set_text(words::download(shell.language(), wanted.bytes, wanted.host));
         let _ = shell.download.set_enabled(true);
         if !shell
             .menu
@@ -6030,7 +6031,7 @@ fn fetch(app: &AppHandle, index: usize) {
         let chosen = shell.settings().model == to;
         tell(&app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
-            let text = words::download(shell.language(), &model::size(published().bytes), published().host);
+            let text = words::download(shell.language(), published().bytes, published().host);
             return label(&app, Some(text), true);
         }
         if index != 0 {
@@ -6073,7 +6074,7 @@ fn relabel(app: &AppHandle) {
         let default = model::file(&model::DEFAULT);
         let text = match shell.fetched.lock().unwrap().as_ref() {
             Some((file, held, _)) if file == default => words::fetching(shell.language(), *held, wanted.bytes),
-            _ => words::download(shell.language(), &model::size(wanted.bytes), wanted.host),
+            _ => words::download(shell.language(), wanted.bytes, wanted.host),
         };
         let _ = shell.download.set_text(text);
     });
