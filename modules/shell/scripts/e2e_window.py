@@ -2330,8 +2330,11 @@ def transcription_guided(now: dt.datetime) -> None:
                   saved and 'engine = "service"' in text and f'transcription_provider = "{stand}"' in text and "transcription_agreed" not in text
                   and "sk-stand-in" not in text, text)
             host = stand.split("/")[2]
-            told = browser.execute_script("return document.getElementById('transcription-said')?.textContent || ''")
-            check("saved on this computer: said so, not as an address and a port (#775)", "cet ordinateur" in told and host not in told, told)
+            # The file is written a moment before the window draws its sentence (#930): the sentence awaited (#1408).
+            said_here = "return document.getElementById('transcription-said')?.textContent || ''"
+            here = wait_for(browser, lambda b: "cet ordinateur" in b.execute_script(said_here), 5)
+            told = browser.execute_script(said_here)
+            check("saved on this computer: said so, not as an address and a port (#775)", here and host not in told, told)
             logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
             check("the key never logged", logged == [], logged)
             # Drawn again: the service and its model said as chosen, no address shown.
