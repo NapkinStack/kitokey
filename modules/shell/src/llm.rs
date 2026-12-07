@@ -13,10 +13,13 @@
 use std::{
     ffi::OsString,
     fs,
-    net::TcpListener,
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
-    sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    process::{Child, ChildStderr, Command, Stdio},
+    sync::{
+        Arc, Mutex,
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -24,6 +27,7 @@ use std::{
 use crate::{
     confidential::Wait,
     engines::{State, Writing},
+    model::{self, Failed, Published},
 };
 
 /// Who writes, until the engine is asked its address: this computer's, so that no agreement is
@@ -64,7 +68,16 @@ enum Ask {
 /// The engine, started and stopped by a thread of its own.
 pub struct Engine {
     asks: Sender<Ask>,
+    starting: Starting,
 }
+
+/// The pid of an engine being started, not yet ready: a stop that cannot wait for it ends it by
+/// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
+/// ended once the system may have given it to another process.
+type Starting = Arc<Mutex<Option<u32>>>;
+
+/// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
+const STOPPED: &str = "kitokey-llm was stopped before it was ready";
 
 /// A making that writes with the engine: while one is held, the engine is never idle.
 #[derive(Debug)]
@@ -85,11 +98,13 @@ fn gone() -> String {
 impl Engine {
     pub fn new(launch: Launch) -> Self {
         let (asks, asked) = mpsc::channel();
+        let starting = Starting::default();
+        let started = starting.clone();
         thread::Builder::new()
             .name("kitokey-llm".into())
-            .spawn(move || run(&launch, &asked))
+            .spawn(move || run(&launch, &asked, &started))
             .expect("a thread for kitokey-llm");
-        Self { asks }
+        Self { asks, starting }
     }
 
     /// The engine's address for `kitokey-summary`, the engine started and ready first when it is
@@ -126,6 +141,20 @@ impl Engine {
             let _ = answer.recv();
         }
     }
+
+    /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed. An
+    /// engine still starting is killed then, by its pid, without waiting: macOS has nothing that
+    /// would end it with Kitokey, and its model, 5 GB, would stay loaded until the next start (#1493).
+    pub fn stop_within(&self, within: Duration) {
+        let (reply, answer) = mpsc::channel();
+        if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
+            let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(pid) = starting.take() {
+                end(pid);
+                tracing::info!(pid, "shell.llm_killed");
+            }
+        }
+    }
 }
 
 struct Running {
@@ -137,7 +166,7 @@ struct Running {
     _job: Option<job::Job>,
 }
 
-fn run(launch: &Launch, asked: &Receiver<Ask>) {
+fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     let mut running: Option<Running> = None;
     let mut last_pid = None;
     let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
@@ -149,10 +178,12 @@ fn run(launch: &Launch, asked: &Receiver<Ask>) {
                     stop(&mut running, launch);
                 }
                 if running.is_none() {
-                    match start(launch, &mut last_pid) {
+                    match start(launch, &mut last_pid, starting) {
                         Ok(engine) => running = Some(engine),
                         Err(why) => {
-                            tracing::warn!(detail = %why, "shell.llm_refused");
+                            if why != STOPPED {
+                                tracing::warn!(detail = %why, "shell.llm_refused");
+                            }
                             let _ = reply.send(Err(why));
                             continue;
                         }
@@ -204,21 +235,20 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String> {
+fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
-    let port = TcpListener::bind(("127.0.0.1", 0))
-        .and_then(|listener| listener.local_addr())
-        .map(|address| address.port())
-        .map_err(|error| format!("kitokey-llm found no free port on this computer ({error})"))?;
     let mut command = Command::new(&launch.program);
     command
         .args(&launch.before)
         .arg("-m")
         .arg(&launch.model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        // Port 0: the engine binds a free port itself and says which. A port picked here and
+        // released before the engine binds it can be taken meanwhile: the engine was lost, or
+        // another server's answer taken for its own (#1481).
+        .args(["--host", "127.0.0.1", "--port", "0"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -241,23 +271,41 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
         .spawn()
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
+    let said = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
     let program = running_program(child.id()).unwrap_or_else(|| fs::canonicalize(&launch.program).unwrap_or(launch.program.clone()));
     let _ = fs::write(&launch.pid_file, format!("{}\n{}\n", child.id(), program.display()));
-    tracing::info!(pid = child.id(), port, "shell.llm_started");
+    tracing::info!(pid = child.id(), "shell.llm_started");
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(1)))
         .build()
         .into();
-    let health = format!("http://127.0.0.1:{port}/health");
     let until = Instant::now() + launch.ready_within;
+    let mut port = None;
     let refused = loop {
-        if let Ok(Some(status)) = child.try_wait() {
-            break format!("kitokey-llm ended before it was ready ({status})");
+        {
+            let mut held = starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if held.is_none() {
+                break STOPPED.to_string();
+            }
+            if let Ok(Some(status)) = child.try_wait() {
+                *held = None;
+                break format!("kitokey-llm ended before it was ready ({status})");
+            }
         }
-        if agent.get(&health).call().is_ok_and(|answer| answer.status() == 200) {
-            tracing::info!(pid = child.id(), "shell.llm_ready");
+        port = port.or_else(|| said.try_recv().ok());
+        if let Some(port) = port
+            && agent
+                .get(format!("http://127.0.0.1:{port}/health"))
+                .call()
+                .is_ok_and(|answer| answer.status() == 200)
+        {
+            if starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take().is_none() {
+                break STOPPED.to_string();
+            }
+            tracing::info!(pid = child.id(), port, "shell.llm_ready");
             return Ok(Running {
                 child,
                 port,
@@ -268,6 +316,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
             });
         }
         if Instant::now() >= until {
+            *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
             break format!(
                 "kitokey-llm was not ready within {} s, and is stopped",
                 launch.ready_within.as_secs_f64()
@@ -279,6 +328,31 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
     let _ = child.wait();
     let _ = fs::remove_file(&launch.pid_file);
     Err(refused)
+}
+
+/// What llama.cpp's server writes once it listens (b12774, `server.cpp`, `server_on_listening`).
+const LISTENING: &str = "listening on http://127.0.0.1:";
+
+/// The port the engine says it listens on, read from what it writes; the rest is read to its end
+/// all the same, so that the engine never waits on a full pipe.
+fn listening(said: Option<ChildStderr>) -> Receiver<u16> {
+    let (port, read) = mpsc::channel();
+    if let Some(said) = said {
+        let _ = thread::Builder::new().name("kitokey-llm-said".into()).spawn(move || {
+            let (mut said, mut line) = (BufReader::new(said), Vec::new());
+            while said.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
+                let text = String::from_utf8_lossy(&line);
+                if let Some(at) = text.find(LISTENING) {
+                    let digits: String = text[at + LISTENING.len()..].chars().take_while(char::is_ascii_digit).collect();
+                    if let Ok(number) = digits.parse() {
+                        let _ = port.send(number);
+                    }
+                }
+                line.clear();
+            }
+        });
+    }
+    read
 }
 
 /// An engine an earlier Kitokey left, named by its pid file, stopped — only when that pid still
@@ -425,12 +499,22 @@ pub fn instead(writing: Writing, here: bool) -> Writing {
     }
 }
 
-/// A confidential meeting's writer (D60), Ollama silent: `kitokey-llm` instead when its model is `here`.
+/// A confidential meeting's writer (D60), Ollama silent or holding no model: `kitokey-llm` instead when
+/// its model is `here` (#1461). Ollama holding a model is taken as before.
 pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
     match chosen {
-        Err(Wait::Silent) if here => Ok((MARKER.into(), MODEL.into())),
+        Err(Wait::Silent | Wait::Empty) if here => Ok((MARKER.into(), MODEL.into())),
         chosen => chosen,
     }
+}
+
+/// Fetches the model it writes with into `models` (D143): room for what is still to come checked
+/// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
+/// keeps what came, taken up next time; a file that is not the published one is removed.
+pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let to = models.join(MODEL);
+    model::room(published, &to)?;
+    model::fetch_checked(published, address, &to, progress)
 }
 
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.

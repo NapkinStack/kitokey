@@ -50,7 +50,7 @@ use kitokey_shell::{
     spoken,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
-    trial,
+    trial, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
 };
 
@@ -214,6 +214,9 @@ struct Shell {
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
     fetched: Mutex<Option<(String, u64, u64)>>,
+    /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
+    /// a retry, until the next fetch begins (D143).
+    llm_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
@@ -411,6 +414,7 @@ fn main() {
             transcription_models,
             speech_installed,
             ollama_pull_offered,
+            llm_fetch,
             header,
             meeting_seen,
             makings,
@@ -448,6 +452,8 @@ fn main() {
             summary_sent,
             transcript_redo,
             transcript_corrected,
+            line_named,
+            voice_named,
             transcript_asked,
             example_tried,
             transcript_again,
@@ -634,6 +640,7 @@ fn main() {
                 ollama_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
+                llm_failed: Mutex::new(None),
                 refused: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
@@ -693,8 +700,9 @@ fn main() {
     app.run(|app, event| {
         match event {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
-            // No engine left behind (D143).
-            RunEvent::Exit => app.state::<Shell>().llm.stop(),
+            // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
+            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            RunEvent::Exit => app.state::<Shell>().llm.stop_within(Duration::from_millis(500)),
             _ => {}
         }
     });
@@ -718,8 +726,11 @@ fn ends_on_sigterm(app: &AppHandle) {
             }
         };
         terminated.recv().await;
-        tracing::info!("shell.terminated");
         let shell = app.state::<Shell>();
+        // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
+        // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        shell.llm.stop_within(Duration::from_millis(500));
+        tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()
             .filter_map(|slot| slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone())
@@ -1909,6 +1920,11 @@ struct Opened {
     /// The names the user gave its two sides (#1205); none where the meeting cannot hold them — before
     /// session-audio/v3 —: the page then offers no naming.
     speakers: Option<SpeakersShown>,
+    /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
+    voices: std::collections::BTreeMap<String, String>,
+    /// The lines given a voice in the transcript a redo replaced that the one shown holds no line for (D131):
+    /// the page says how many, the earlier version keeping them.
+    voices_lost: usize,
     /// The last transcript a redo replaced, the same way (D113).
     previous_transcript: Option<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -1984,6 +2000,10 @@ struct Previous {
     made_in: Option<f64>,
     cost: Option<f64>,
     currency: Option<String>,
+    // What « Versions › Voir » unfolds, read-only (D121 4b-2c): a summary's body as its card draws it, a
+    // transcript's lines; the other none.
+    body: Option<String>,
+    segments: Option<Vec<meeting::Segment>>,
 }
 
 /// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
@@ -2040,10 +2060,14 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: Some(kept.body),
+                segments: None,
             }),
             _ => None,
         },
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
+        voices: speakers::voices(&folder),
+        voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
         previous_transcript: match meeting::previous(&folder) {
             Read::Present(kept) => Some(Previous {
                 made: kept.made,
@@ -2052,6 +2076,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
                 made_in: kept.made_in,
                 cost: kept.cost,
                 currency: kept.currency,
+                body: None,
+                segments: Some(kept.segments),
             }),
             _ => None,
         },
@@ -2074,6 +2100,47 @@ fn speakers_named(shell: State<'_, Shell>, name: String, me: Option<String>, oth
     })?;
     tracing::info!(me = kept.me.is_some(), others = kept.others.is_some(), "shell.speakers_named");
     Ok(SpeakersShown::from(kept))
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
+/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
+fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    let folder = session_folder(shell, name)?;
+    let running = shell.transcription.lock().unwrap();
+    let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
+    let waits = shell.waiting.lock().unwrap().iter().any(|(queued, ..)| *queued == folder);
+    if (running.is_some() && hearing) || waits {
+        return Err(shell.told(Failure::Busy, format!("the transcript of {name} is being made")));
+    }
+    if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
+        return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
+    }
+    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let given = if everywhere {
+        voices::voice_named(&folder, track, start, who, &when)
+    } else {
+        voices::line_named(&folder, track, start, who, &when).map(|_| ())
+    };
+    given.map_err(|refused| match refused {
+        voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
+        voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
+        voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
+        voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    })?;
+    drop(running);
+    tracing::info!(track, everywhere, "shell.voice_given");
+    Ok(())
+}
+
+#[tauri::command]
+fn line_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, false)
+}
+
+#[tauri::command]
+fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, true)
 }
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
@@ -4226,6 +4293,12 @@ struct Makings {
     /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
     ollama_waiting: HashMap<String, Wait>,
     ollama_recommended: &'static str,
+    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    llm_offer: Option<LlmOffer>,
+    /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
+    llm_failed_said: Option<String>,
+    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
@@ -4234,6 +4307,13 @@ struct Makings {
     /// Every summary is written to a folder too (D109); those not written there, by their meeting.
     export: bool,
     not_exported: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct LlmOffer {
+    file: &'static str,
+    bytes: u64,
+    host: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -4371,6 +4451,9 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, wait)| (named(folder), *wait))
             .collect(),
         ollama_recommended: providers::RECOMMENDED,
+        llm_offer: llm_offer(),
+        llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
+        llm_here: llm_here(),
         stopped: shell
             .stopped
             .lock()
@@ -5440,6 +5523,16 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
             }) {
                 kept_beside = name.map(|name| (name, not_put_back));
             }
+            // The voices a person gave the one replaced, carried to the new one by their stretch of the clock (D131,
+            // D113), before its summary reads it; the making's lock held, as a correction holds it. Those it holds
+            // no line for stay in the previous version, and its page says how many.
+            if written {
+                let _writing = shell.transcription.lock().unwrap();
+                match voices::carried(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)) {
+                    Ok(lost) => tracing::info!(lost = lost.len(), "shell.voices_carried"),
+                    Err(refused) => tracing::warn!(?refused, "shell.voices_not_carried"),
+                }
+            }
         }
         if *shell.leaving.lock().unwrap() {
             return;
@@ -5686,12 +5779,13 @@ fn published_named(index: usize) -> Option<Published> {
 fn offer(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let wanted = published();
-    let size = model::size(wanted.bytes);
-    tell(app, &words::model_needed(shell.language(), &size, wanted.host));
+    tell(app, &words::model_needed(shell.language(), wanted.bytes, wanted.host));
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
         let shell = app.state::<Shell>();
-        let _ = shell.download.set_text(words::download(shell.language(), &size, wanted.host));
+        let _ = shell
+            .download
+            .set_text(words::download(shell.language(), wanted.bytes, wanted.host));
         let _ = shell.download.set_enabled(true);
         if !shell
             .menu
@@ -5816,6 +5910,80 @@ fn pull(app: &AppHandle) {
     });
 }
 
+/// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
+fn llm_published() -> Option<Published> {
+    if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
+        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
+        return Some(Published {
+            address: leaked(address),
+            host: leaked(registry::host(address)),
+            bytes: bytes.parse().ok()?,
+            sha256: leaked(sha256),
+        });
+    }
+    registry::engine(registry::SHIPPED).ok()
+}
+
+/// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
+fn llm_offer() -> Option<LlmOffer> {
+    if llm_here() || !llm_launch().program.is_file() {
+        return None;
+    }
+    llm_published().map(|wanted| LlmOffer {
+        file: llm::MODEL,
+        bytes: wanted.bytes,
+        host: wanted.host,
+    })
+}
+
+/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
+#[tauri::command]
+fn llm_fetch(app: AppHandle) {
+    let Some(wanted) = llm_published() else {
+        return tracing::error!("shell.llm_unlisted");
+    };
+    if llm_here() {
+        return;
+    }
+    let shell = app.state::<Shell>();
+    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
+        return;
+    }
+    *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
+    *shell.llm_failed.lock().unwrap() = None;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
+            if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
+                *far = held;
+            }
+        });
+        let shell = app.state::<Shell>();
+        *shell.fetched.lock().unwrap() = None;
+        *shell.fetching.lock().unwrap() = false;
+        if let Err(why) = &outcome {
+            tracing::error!(detail = %why, "shell.llm_fetch_failed");
+        }
+        let notice = words::llm_fetched(&outcome, shell.language());
+        if outcome.is_err() {
+            *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
+        }
+        tell(&app, &notice);
+        // The confidential minutes that waited for an engine on this computer: made now (D60).
+        if outcome.is_ok() {
+            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            for folder in waited {
+                write_minutes_from(&app, folder, None, None, true, Cancel::default());
+            }
+        }
+    });
+}
+
 /// One of the models Settings offer, fetched on the user's click, unless it is there (D37).
 #[tauri::command]
 fn model_offered_fetch(app: AppHandle, file: String) {
@@ -5881,7 +6049,7 @@ fn fetch(app: &AppHandle, index: usize) {
         let chosen = shell.settings().model == to;
         tell(&app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
-            let text = words::download(shell.language(), &model::size(published().bytes), published().host);
+            let text = words::download(shell.language(), published().bytes, published().host);
             return label(&app, Some(text), true);
         }
         if index != 0 {
@@ -5924,7 +6092,7 @@ fn relabel(app: &AppHandle) {
         let default = model::file(&model::DEFAULT);
         let text = match shell.fetched.lock().unwrap().as_ref() {
             Some((file, held, _)) if file == default => words::fetching(shell.language(), *held, wanted.bytes),
-            _ => words::download(shell.language(), &model::size(wanted.bytes), wanted.host),
+            _ => words::download(shell.language(), wanted.bytes, wanted.host),
         };
         let _ = shell.download.set_text(text);
     });

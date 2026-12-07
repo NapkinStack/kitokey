@@ -421,6 +421,11 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.llm_refused")(?=.*"detail":"kitokey-llm could not be started )'
       level: warning
       scenario: DQ
+    # The window's DR: kitokey-llm's model fetched with no room, cut, then a wrong sum, each said in
+    # place with Try again (D143).
+    - pattern: '"message":"shell\.llm_fetch_failed"'
+      level: error
+      scenario: DR
     # A command the page calls refused (D47): the window's AB corrects a transcript not complete.
     - pattern: '"message":"shell\.command_failed"'
       level: warning

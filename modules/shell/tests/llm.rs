@@ -1,7 +1,8 @@
 //! D143 (ADR-0020): `kitokey-llm`, llama.cpp's server built with the package, started by the shell on
 //! 127.0.0.1 when a summary needs it, checked ready, stopped when idle and when Kitokey ends — no
 //! process left. The engine is stood in by this very test program, run again with its test
-//! `stand_in` alone and the engine's arguments: it then answers `/health` as llama.cpp's server does.
+//! `stand_in` alone and the engine's arguments: it then says the port it listens on and answers
+//! `/health` as llama.cpp's server does.
 
 use std::{
     ffi::OsString,
@@ -35,6 +36,26 @@ fn stand_in() {
     let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
     let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
     let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    // Given port 0, it binds a free port itself and says which, in llama.cpp's server's own words
+    // (b12774, `server_on_listening`; read from the built `kitokey-llm` on 2026-12-06, #1481).
+    let bound = listener.local_addr().unwrap().port();
+    // What it says, an argument of its own: « nothing » never says its port; « much » goes on
+    // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers.
+    let say = args.iter().find_map(|arg| arg.strip_prefix("say=")).unwrap_or("port");
+    if say != "nothing" {
+        eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
+    }
+    if say == "much" {
+        let line = format!(
+            "0.00.000.002 I srv  log_server_r: request: GET /health 127.0.0.1 200 {}\n",
+            "x".repeat(60)
+        );
+        let mut written = 0;
+        while written < 256 * 1024 {
+            std::io::stderr().write_all(line.as_bytes()).unwrap();
+            written += line.len();
+        }
+    }
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
         let mut line = String::new();
@@ -83,6 +104,13 @@ fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after
         ready_within,
         idle_after,
     }
+}
+
+/// The same launch, the stand-in saying `say` (see `stand_in`).
+fn launch_saying(folder: &Folder, say: &str, ready_within: Duration) -> Launch {
+    let mut saying = launch(folder, "0", ready_within, Duration::from_secs(300));
+    saying.before.push(format!("say={say}").into());
+    saying
 }
 
 #[cfg(unix)]
@@ -149,6 +177,63 @@ fn an_engine_never_ready_within_its_bound_is_said_and_stopped() {
     assert!(refused.contains("kitokey-llm"), "said, by its name: {refused}");
     let pid = engine.last_pid().expect("it was started");
     assert!(gone_within(pid, Duration::from_secs(5)), "stopped once given up");
+}
+
+#[test]
+fn an_engine_still_starting_is_killed_once_a_bounded_stop_has_waited() {
+    // Kitokey leaving while the engine starts: the stop waits its bound, then kills the engine by its
+    // pid, without waiting for its 120 s to be ready — macOS has nothing that would end it (#1493).
+    let folder = Folder::new("starting");
+    let engine = std::sync::Arc::new(Engine::new(launch(
+        &folder,
+        "never",
+        Duration::from_secs(120),
+        Duration::from_secs(300),
+    )));
+    let asking = std::sync::Arc::clone(&engine);
+    let asked = std::thread::spawn(move || asking.address().map(|(address, _)| address));
+    let until = Instant::now() + Duration::from_secs(10);
+    // Its pid read from its pid file: the engine's thread, busy starting it, answers no ask meanwhile.
+    let pid_file = folder.0.join(llm::PID_FILE);
+    let pid = loop {
+        let read = std::fs::read_to_string(&pid_file).unwrap_or_default();
+        if let Some(pid) = read.lines().next().and_then(|line| line.parse::<u32>().ok()) {
+            break pid;
+        }
+        assert!(Instant::now() < until, "it was started");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let began = Instant::now();
+    engine.stop_within(Duration::from_millis(200));
+    assert!(began.elapsed() < Duration::from_secs(1), "bounded: {:?}", began.elapsed());
+    assert!(gone_within(pid, Duration::from_secs(2)), "killed, not left to its 120 s");
+    let refused = asked.join().unwrap().expect_err("stopped before it was ready");
+    assert!(refused.contains("stopped before it was ready"), "{refused}");
+}
+
+#[test]
+fn an_engine_that_never_says_its_port_is_said_and_stopped_within_its_bound() {
+    // It binds and would answer, but never says where: no port is guessed, it is given up (#1481).
+    let folder = Folder::new("silent");
+    let engine = Engine::new(launch_saying(&folder, "nothing", Duration::from_millis(1500)));
+    let began = Instant::now();
+    let refused = engine.address().expect_err("never said its port");
+    assert!(began.elapsed() < Duration::from_secs(10), "bounded: {:?}", began.elapsed());
+    assert!(refused.contains("kitokey-llm was not ready within"), "said, by its name: {refused}");
+    let pid = engine.last_pid().expect("it was started");
+    assert!(gone_within(pid, Duration::from_secs(5)), "stopped once given up");
+    assert!(!folder.0.join(llm::PID_FILE).exists(), "no pid file left");
+}
+
+#[test]
+fn an_engine_that_writes_past_a_full_pipe_after_its_port_is_ready() {
+    // What it writes after its port is read to its end all the same: a pipe left full would hold
+    // the engine on its next line, its answers with it (#1481).
+    let folder = Folder::new("chatty");
+    let engine = Engine::new(launch_saying(&folder, "much", Duration::from_secs(10)));
+    let (address, _held) = engine.address().expect("ready, its 256 KiB written");
+    assert_eq!(health(&address), 200);
+    engine.stop();
 }
 
 #[test]
@@ -277,12 +362,13 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let folder = Folder::new("stale");
     // An engine left: its pid file written, the engine running, Kitokey gone without a word.
     let model = folder.0.join(llm::MODEL);
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let mut left = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
         .arg(&model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        // Port 0, its own: one picked here and released could be taken before it binds (#1481).
+        .args(["--host", "127.0.0.1", "--port", "0"])
         .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap();
     let exe = std::env::current_exe().unwrap();
@@ -346,23 +432,157 @@ fn ollama_answering_is_still_taken_and_kitokey_llm_not_started() {
 }
 
 #[test]
-fn a_confidential_meeting_with_ollama_silent_is_written_by_kitokey_llm_when_its_model_is_here() {
-    assert_eq!(
-        llm::instead_of_silent(Err(Wait::Silent), true),
-        Ok((llm::MARKER.to_string(), llm::MODEL.to_string()))
-    );
+fn a_confidential_meeting_with_ollama_silent_or_empty_is_written_by_kitokey_llm_when_its_model_is_here() {
+    let engine = Ok((llm::MARKER.to_string(), llm::MODEL.to_string()));
+    assert_eq!(llm::instead_of_silent(Err(Wait::Silent), true), engine);
     assert_eq!(llm::instead_of_silent(Err(Wait::Silent), false), Err(Wait::Silent));
-    assert_eq!(
-        llm::instead_of_silent(Err(Wait::Empty), true),
-        Err(Wait::Empty),
-        "Ollama there: its own"
-    );
+    // Ollama answering with no model can write nothing: the engine instead, decided 2026-12-06 (#1461).
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), true), engine);
+    assert_eq!(llm::instead_of_silent(Err(Wait::Empty), false), Err(Wait::Empty));
     let ollama = Ok((providers::ollama_address(providers::OLLAMA), "qwen3:8b".to_string()));
-    assert_eq!(llm::instead_of_silent(ollama.clone(), true), ollama);
+    assert_eq!(
+        llm::instead_of_silent(ollama.clone(), true),
+        ollama,
+        "Ollama holding a model: its own"
+    );
 }
 
 #[test]
 fn only_the_marker_is_resolved_to_the_engine() {
     assert!(llm::is_marker(llm::MARKER));
     assert!(!llm::is_marker(&providers::ollama_address(providers::OLLAMA)));
+}
+
+/// D143's download: the model fetched for the engine, from a server played here, its bytes known.
+mod fetched {
+    use std::{
+        fs,
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    use kitokey_shell::{
+        llm,
+        model::{self, Failed, Published},
+    };
+    use sha2::{Digest, Sha256};
+
+    fn body() -> Vec<u8> {
+        (0..200_000u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect()
+    }
+
+    fn published(body: &[u8], sha256: Option<&str>) -> Published {
+        let hex: String = Sha256::digest(body).iter().map(|byte| format!("{byte:02x}")).collect();
+        Published {
+            address: "unused",
+            host: "example.org",
+            bytes: body.len() as u64,
+            sha256: Box::leak(sha256.map_or(hex, str::to_owned).into_boxed_str()),
+        }
+    }
+
+    /// A server for one request each: from the range asked, or whole, cut after `cut` bytes if said.
+    fn served(cuts: Vec<Option<usize>>) -> String {
+        served_with(cuts, true)
+    }
+
+    /// As `served`, its length said or not: with none, a cut is a clean close, as a chunked or
+    /// close-delimited answer ends (nora's finding on #1457).
+    fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::MODEL);
+        thread::spawn(move || {
+            let body = body();
+            for cut in cuts {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut from = 0;
+                for line in BufReader::new(stream.try_clone().unwrap()).lines() {
+                    let line = line.unwrap();
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(range) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                        from = range.trim_end_matches('-').parse().unwrap();
+                    }
+                }
+                let status = if from > 0 { "206 Partial Content" } else { "200 OK" };
+                let rest = &body[from..];
+                let length = if length {
+                    format!("Content-Length: {}\r\n", rest.len())
+                } else {
+                    String::new()
+                };
+                let head = format!("HTTP/1.1 {status}\r\n{length}Connection: close\r\n\r\n");
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&rest[..cut.unwrap_or(rest.len())]);
+            }
+        });
+        address
+    }
+
+    #[test]
+    fn the_engine_s_model_is_fetched_whole_its_sum_checked_and_put_in_place() {
+        let models = tempfile::tempdir().unwrap();
+        let mut told = 0;
+        llm::fetch(&published(&body(), None), &served(vec![None]), models.path(), &mut |held| {
+            told = held
+        })
+        .unwrap();
+        assert_eq!(fs::read(models.path().join(llm::MODEL)).unwrap(), body());
+        assert_eq!(told, body().len() as u64, "how far it is, told up to the last byte");
+        assert!(!model::part(&models.path().join(llm::MODEL)).exists());
+    }
+
+    #[test]
+    fn no_room_for_it_is_said_before_anything_is_fetched_with_what_it_needs() {
+        let models = tempfile::tempdir().unwrap();
+        let huge = Published {
+            bytes: u64::MAX / 4,
+            ..published(&body(), None)
+        };
+        // Nothing listens there: a fetch begun would fail as cut, not as no room.
+        let said = llm::fetch(&huge, "http://127.0.0.1:9/none.gguf", models.path(), &mut |_| {}).unwrap_err();
+        let Failed::NoRoom { needed, free } = said else {
+            panic!("not said as no room: {said:?}")
+        };
+        assert_eq!(needed, u64::MAX / 4);
+        assert!(free < needed && free == model::free(models.path()).unwrap());
+        assert_eq!(fs::read_dir(models.path()).unwrap().count(), 0, "nothing written");
+    }
+
+    #[test]
+    fn a_cut_is_said_as_cut_never_left_as_the_model_and_taken_up_where_it_stopped() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let address = served(vec![Some(70_000), None]);
+        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
+        assert!(!to.exists(), "a cut file is never the model");
+        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
+        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), body());
+    }
+
+    #[test]
+    fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let address = served_with(vec![Some(70_000), None], false);
+        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
+        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
+        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), body());
+    }
+
+    #[test]
+    fn a_file_whose_sum_is_not_the_published_one_is_removed_and_said() {
+        let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::MODEL);
+        let wrong = published(&body(), Some(&"0".repeat(64)));
+        let said = llm::fetch(&wrong, &served(vec![None]), models.path(), &mut |_| {}).unwrap_err();
+        assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");
+        assert!(!to.exists() && !model::part(&to).exists(), "nothing of it kept");
+    }
 }

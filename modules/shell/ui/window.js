@@ -280,13 +280,24 @@ function channelSheet(words) {
 // engine card for the meeting, its own choice checked — « Par défaut » being Settings' —, the panels' notes, « Annuler »
 // then a button naming the making, never an engine. Another engine chosen is kept for the meeting first, as Refaire…
 // keeps it (D93, D96); then the making starts, said where it is made (D25). Escape keeps everything as it was.
+// The page's one banner of refusals (D121 4b-2b, criterion 5): the trash, the folder, an export, a send, « Confidentielle »,
+// the models « Refaire » reads — a page's error in a banner, a field's beside its field, as GNOME's and Apple's HIG
+// place them. An alert, one sentence at a time, the last replacing the one before; the focus left where it is; emptied
+// when the next of these actions begins, never by a timer (WCAG 2.2.1). Successes are the toast's, never said here.
+function pageRefused(sentence) {
+  const banner = document.getElementById("page-said");
+  if (!banner) return;
+  banner.querySelector("p").textContent = sentence;
+  banner.hidden = sentence === "";
+}
+
 async function redoDialog(session, words, step, corrected = false) {
   const back = document.activeElement;
   const name = nameOf(session);
-  // Not read: said under the bar, where the meeting says what it refused, and no dialog opens.
+  // Not read: said in the page's banner, and no dialog opens.
+  pageRefused("");
   const offered = await window.__TAURI__.core.invoke("models_offered", { name }).catch((why) => {
-    const said = document.getElementById("trash-said");
-    if (said) said.textContent = fill(words.models_not_read, why);
+    pageRefused(fill(words.models_not_read, why));
     return null;
   });
   if (!offered) return;
@@ -505,7 +516,7 @@ function showGallery(words) {
     section(chips, row(...galleryChips(words))),
     section(options, galleryOptions(words)),
     section(progresses, galleryProgress(words)),
-    section(toasts, row(...[["copied", words.minutes_copied], ["saved", words.saved]].map(([state, said]) => {
+    section(toasts, row(...[["copied", words.minutes_copied]].map(([state, said]) => {
       const made = element("div", "toast");
       made.setAttribute("role", "status");
       made.append(icon("check"), element("span", "", said));
@@ -693,12 +704,21 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
     button.setAttribute("aria-expanded", "false");
     if (back) button.focus();
   };
-  const entries = items.map(([id, said, act, destructive]) => {
+  const entries = items.map(([id, said, act, destructive, keys]) => {
     const item = element("button", destructive ? "menu-item destructive" : "menu-item", said);
     item.type = "button";
     item.id = id;
     item.tabIndex = -1;
     item.setAttribute("role", "menuitem");
+    // An entry with a shortcut shows it at its end, as D128's first criterion asks of a menu entry; a screen reader hears
+    // it by aria-keyshortcuts (WAI-ARIA 1.2 §6.7 asks the shortcut shown to all too), the entry's name staying its words.
+    if (keys) {
+      const [shown, aria] = keys;
+      const kbd = element("kbd", "menu-keys", shown);
+      kbd.setAttribute("aria-hidden", "true");
+      item.append(kbd);
+      item.setAttribute("aria-keyshortcuts", aria);
+    }
     item.addEventListener("click", () => {
       close(true);
       act();
@@ -899,9 +919,6 @@ function confidentialCard(session, confidential, words) {
   card.setAttribute("aria-describedby", described.id);
   const left = element("p", "left");
   left.id = "confidential-left";
-  const said = element("p", "says");
-  said.id = "confidential-said";
-  said.setAttribute("role", "status");
   const paint = (shown) => {
     card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
@@ -911,16 +928,15 @@ function confidentialCard(session, confidential, words) {
     card.prepend(drawn);
     left.textContent = leftSaid(words, shown.left);
     left.hidden = left.textContent === "";
-    said.hidden = said.textContent === "";
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";
     // Pressed at once, as a switch moves under the finger; put back if the save is refused.
     card.setAttribute("aria-pressed", String(on));
     waiting(card, true);
+    pageRefused("");
     try {
       const shown = await window.__TAURI__.core.invoke("confidential_set", { name, on });
-      said.textContent = "";
       paint(shown);
       // Its lists read again, in place: no service offered once said confidential (D91, D93).
       if (pageOffered?.name === name) pageOffered.again();
@@ -928,8 +944,7 @@ function confidentialCard(session, confidential, words) {
       if (shown.on) document.getElementById("send-panel")?.remove();
     } catch {
       card.setAttribute("aria-pressed", String(!on));
-      said.textContent = words.confidential_not_saved;
-      said.hidden = false;
+      pageRefused(words.confidential_not_saved);
     }
     waiting(card, false);
     readMakings();
@@ -940,7 +955,7 @@ function confidentialCard(session, confidential, words) {
   card.append(element("span", "name", words.confidential_chip), sw);
   paint(confidential);
   confidentialShown = { name, paint };
-  return [card, left, said, described];
+  return [card, left, described];
 }
 
 // A session's folder name: what the window calls it, and the only date it says when its start
@@ -1027,7 +1042,9 @@ function minutesState(name) {
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
   // Confidential, waiting for Ollama: silent, or holding no model (D60).
   if (makings.ollama_waiting[name] !== undefined) {
-    return { kind: "ollama", silent: makings.ollama_waiting[name] === "silent", busy: makings.model_fetching !== null };
+    const silent = makings.ollama_waiting[name] === "silent";
+    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
+    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1098,6 +1115,9 @@ function paintState(said, shown, of) {
   // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
   const offered = document.getElementById(of.offer);
   if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // The engine offered: no model to choose on the page until it is here (#1461).
+  const withLine = said.parentElement?.querySelector(".make-with");
+  if (withLine) withLine.hidden = !!shown?.llm;
   // Drawn again only when it says something else — a link or a button under the pointer or the
   // keyboard's focus stays the same one —; while it is made, only its time moves.
   const { seconds, ...same } = shown ?? {};
@@ -1132,7 +1152,14 @@ function paintState(said, shown, of) {
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
     // as Settings offer it — once it is there, the minutes are made.
-    if (shown.silent) {
+    if (shown.llm) {
+      // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
+      const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
+      // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
+      const held = said.contains(document.activeElement);
+      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+      if (held) said.querySelector("button")?.focus();
+    } else if (shown.silent) {
       const again = element("button", "open", of.try_again);
       again.type = "button";
       again.id = of.again;
@@ -1188,6 +1215,52 @@ function modelFetch(busy = false, said = words.model_offer) {
   return fetch_;
 }
 
+// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: how far and how long
+// while it comes — its speed measured from the first reading of this fetch —, or why it failed.
+let llmSpeed = null;
+function llmShown() {
+  const offer = makings?.llm_offer;
+  const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
+  if (!coming) llmSpeed = null;
+  if (!offer) return null;
+  if (coming) {
+    const far = Math.floor((100 * coming.held) / Math.max(coming.bytes, 1));
+    const now = Date.now();
+    if (llmSpeed === null || coming.held < llmSpeed.held) llmSpeed = { at: now, held: coming.held };
+    const seconds = (now - llmSpeed.at) / 1000;
+    const rate = seconds >= 2 ? (coming.held - llmSpeed.held) / seconds : 0;
+    const left = rate > 0 ? Math.max(1, Math.ceil((coming.bytes - coming.held) / rate / 60)) : null;
+    return { state: "far", said: left === null ? fill(words.offered_far, far) : fill(words.llm_far, far, left) };
+  }
+  const busy = makings.model_fetching !== null;
+  return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
+}
+
+// What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
+function llmDrawn(shown, id) {
+  if (shown.state === "far") return [element("span", "says", shown.said)];
+  const offer = makings.llm_offer;
+  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words));
+  const fetch_ = element("button", "open", label);
+  fetch_.type = "button";
+  fetch_.id = id;
+  fetch_.disabled = shown.busy;
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
+  // Its host under the button, never in it, as the welcome says it (D126, #1461).
+  const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
+  from.id = `${id}-from`;
+  fetch_.setAttribute("aria-describedby", from.id);
+  return [fetch_, from];
+}
+
 // Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
 function paintOffered(list = document.getElementById("offered")) {
   if (!list || makings === null) return;
@@ -1195,11 +1268,21 @@ function paintOffered(list = document.getElementById("offered")) {
   for (const item of list.children) {
     const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
     const absent = item.dataset.by === "absent";
-    const kind = item.dataset.here === "true" ? "here" : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
+    // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
+    const llm = absent ? llmShown() : null;
+    const here = item.dataset.here === "true" || (absent && makings.llm_here);
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) continue;
     item.dataset.kind = kind;
+    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
+    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+    else if (llm) {
+      const held = state.contains(document.activeElement);
+      state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+      if (held) state.querySelector("button")?.focus();
+    }
     else if (far !== null) state.replaceChildren(element("span", "says", fill(words.offered_far, far)));
     else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
     else {
@@ -1424,11 +1507,6 @@ function say(text, action = null) {
     toast.hidden = true;
     toast.replaceChildren();
   }, 5000);
-}
-
-// « Enregistré », once a setting is written (D68): the toast says it, the page neither grows nor moves (D101).
-function savedSaid(saved) {
-  if (saved) say(words.saved);
 }
 
 // Each reading of the makings numbered: an answer a later reading has overtaken is dropped — the
@@ -1752,7 +1830,12 @@ async function found(value, typed) {
     }
     // Replaced, here or by the shell, or an answer for other words: the newer search draws.
     if (asked !== searchAsked || result === null || result.typed !== value) return;
+    // The result that held the focus, given it back once drawn anew, as `show()` gives a row back; gone from the
+    // answer, the first result, or the field: never the body (#1489).
+    let held = null;
     if (drawn === null) {
+      const had = document.activeElement?.closest?.("#found a.found");
+      if (had) held = [had.closest(".found-group").getAttribute("aria-labelledby"), had.getAttribute("href")];
       drawn = new Map();
       box.replaceChildren();
       // A meeting is found by its name as its row says it too: an untitled one is named by its day, and the shell
@@ -1766,6 +1849,8 @@ async function found(value, typed) {
       }
     }
     foundMore(box, groups, drawn, result, typed);
+    if (held) ([...box.querySelectorAll(`.found-group[aria-labelledby="${held[0]}"] a.found`)].find((a) => a.getAttribute("href") === held[1])
+      ?? box.querySelector("a.found") ?? document.getElementById("find")).focus({ preventScroll: true });
     seeking.hidden = result.complete;
     // « Nothing found » once every meeting is read, never while it reads.
     none.hidden = !result.complete || drawn.size > 0;
@@ -1880,7 +1965,7 @@ function cued(page, name) {
   if (!line) return toName();
   tabHolding(line);
   roam(lines, line);
-  (line.tabIndex === 0 ? line : line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+  (line.querySelector("button.at") ?? line.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
   line.scrollIntoView({ block: "center" });
   if (player?.name === name) player.seek(start);
 }
@@ -2560,7 +2645,11 @@ function heardBy(words, engine, model) {
 // it (D113), each its line. The kept one is made current — said in the toast with « Annuler », which swaps them back —
 // or sent to the trash once asked, « Annuler » focused, its button destructive (PDR-0008); the current one is never
 // deleted. A dialog of rows, each its title, its line and its buttons (GNOME HIG's boxed list); Escape closes it.
-function versionsDialog(session, words, kept) {
+// The kept one is seen before it is made current (4b-2c, as Google Docs' and Notion's histories preview one): « Voir »,
+// WAI-ARIA's disclosure, unfolds it under its row, read-only — said as the previous version, with its line —, its
+// summary as its card draws it or its transcript's lines, « Revenir à cette version » at its foot; nothing in it acts on the
+// current one.
+function versionsDialog(session, words, kept, names) {
   const name = nameOf(session);
   const dialog = element("dialog", "dialog versions-dialog");
   const heading = element("h2", "", words.versions);
@@ -2580,7 +2669,7 @@ function versionsDialog(session, words, kept) {
     failed.hidden = false;
   };
   dialog.append(heading);
-  for (const { step, title, current, previous } of kept) {
+  for (const { step, title, current, previous, seen } of kept) {
     const part = element("section", "versions-part");
     part.append(element("h3", "", title));
     for (const [which, line] of [["current", current], ["previous", previous]]) {
@@ -2590,22 +2679,63 @@ function versionsDialog(session, words, kept) {
       const what = element("div", "what");
       what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), element("p", "provenance", line));
       row.append(what);
+      let panel = null;
       if (which === "previous") {
         const swap = () => window.__TAURI__.core.invoke("previous_back", { name, step });
-        const made = element("button", "button secondary", words.version_made_current);
-        made.id = `${step}-made-current`;
-        made.addEventListener("click", async () => {
-          waiting(made, true);
-          try {
-            await swap();
-          } catch (why) {
-            waiting(made, false);
-            return said(words.previous_failed, why);
+        const madeCurrent = (id, label) => {
+          const made = element("button", "button secondary", label);
+          made.id = id;
+          made.type = "button";
+          made.addEventListener("click", async () => {
+            waiting(made, true);
+            try {
+              await swap();
+            } catch (why) {
+              waiting(made, false);
+              return said(words.previous_failed, why);
+            }
+            close();
+            await refresh();
+            refocus();
+            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => say(fill(words.previous_failed, why))) });
+          });
+          return made;
+        };
+        const made = madeCurrent(`${step}-made-current`, words.version_made_current);
+        panel = element("section", "version-seen");
+        panel.id = `${step}-seen-panel`;
+        panel.hidden = true;
+        const heading = element("h4", "", words.version_seen);
+        heading.id = `${step}-seen-title`;
+        panel.setAttribute("aria-labelledby", heading.id);
+        const text = element("div", "seen-text");
+        // Long, it scrolls in its own frame, reached by the keyboard too (WCAG 2.1.1).
+        text.tabIndex = 0;
+        // Named by the panel's heading, a scrollable region a screen reader announces at its Tab stop (WAI-ARIA APG).
+        text.setAttribute("role", "region");
+        text.setAttribute("aria-labelledby", heading.id);
+        if (seen.body !== null) {
+          text.innerHTML = seen.body;
+          // The card's section titles are h2: inside the panel's h4 they become h5, so a heading list keeps them under
+          // the kept version, never siblings of « Versions » (WCAG 1.3.1).
+          for (const title of text.querySelectorAll("h2")) {
+            const lower = element("h5", "", "");
+            lower.append(...title.childNodes);
+            title.replaceWith(lower);
           }
-          close();
-          await refresh();
-          refocus();
-          say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => say(fill(words.previous_failed, why))) });
+        } else for (const segment of seen.segments ?? [])
+          text.append(element("p", "", fill(words.transcript_copied_line, clock(segment.start), whoSaid(segment, words, names), segment.text)));
+        const foot = element("div", "actions");
+        foot.append(madeCurrent(`${step}-seen-made-current`, words.version_seen_made_current));
+        panel.append(heading, element("p", "provenance", line), text, foot);
+        const see = element("button", "button secondary", words.version_see);
+        see.id = `${step}-seen`;
+        see.type = "button";
+        see.setAttribute("aria-expanded", "false");
+        see.setAttribute("aria-controls", panel.id);
+        see.addEventListener("click", () => {
+          panel.hidden = !panel.hidden;
+          see.setAttribute("aria-expanded", String(!panel.hidden));
         });
         const forget = element("button", "button secondary", words.version_forget);
         forget.id = `${step}-forget`;
@@ -2622,12 +2752,13 @@ function versionsDialog(session, words, kept) {
           await refresh();
           refocus();
         });
-        for (const button of [made, forget]) button.type = "button";
+        forget.type = "button";
         const actions = element("div", "actions");
-        actions.append(made, forget);
+        actions.append(see, made, forget);
         row.append(actions);
       }
       part.append(row);
+      if (panel) part.append(panel);
     }
     dialog.append(part);
   }
@@ -3016,9 +3147,6 @@ function datesPanel(mentioned, session, transcript, words, back) {
   ics.type = "button";
   ics.id = "dates-ics";
   ics.disabled = true;
-  const saved = element("p", "note");
-  saved.id = "dates-saved";
-  saved.setAttribute("role", "status");
   const said = element("p", "note warn");
   said.id = "dates-said";
   said.setAttribute("role", "status");
@@ -3028,7 +3156,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
   const goes = element("div", "dates-goes");
   goes.append(ics, google);
   dayLabel.append(day);
-  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, asking, saved, said);
+  dialog.append(head, element("p", "note", words.dates_says), dayLabel, list, goes, asking, said);
   const full = new Intl.DateTimeFormat(document.documentElement.lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   let shown = [];
   const ticked = () => shown.filter((item) => item.box.checked);
@@ -3059,13 +3187,15 @@ function datesPanel(mentioned, session, transcript, words, back) {
   day.addEventListener("change", () => day.value && draw(day.value));
   ics.addEventListener("click", async () => {
     said.hidden = true;
-    saved.textContent = "";
     const to = await window.__TAURI__.core.invoke("dates_file_chosen", { name }).catch(() => null);
     if (!to) return;
     const dates = ticked().map(({ date, action, passage }) => ({ id: `a${action.place}`, date, what: action.what, who: action.who, passage }));
     try {
       await window.__TAURI__.core.invoke("dates_ics", { name, to, dates });
-      saved.textContent = fill(words.dates_saved, to.split(/[\\/]/).pop());
+      // A file written elsewhere (#1472's rule): the dialog closed, its work done, then said by the toast — a modal's
+      // backdrop would hide it, its inert page keep it from being read (WCAG 4.1.3; GNOME's export: closed, then a toast).
+      end();
+      say(fill(words.dates_saved, to.split(/[\\/]/).pop()));
     } catch (why) {
       said.textContent = fill(words.not_saved, why);
       said.hidden = false;
@@ -3161,8 +3291,8 @@ function lineTimes(body, session, transcript, words) {
         search.dispatchEvent(new Event("input"));
       }
       roam(lines, line);
-      // The line when lines take the focus (a player there), else the transcript's panel.
-      if (tabbed) (line?.tabIndex === 0 ? line : lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
+      // The line's time when it takes the focus (a player there), else the transcript's panel.
+      if (tabbed) (line?.querySelector("button.at") ?? lines.closest("[role=tabpanel]"))?.focus({ preventScroll: true });
       // In view already, the page stays as it is; else its passage comes with what is around it.
       const box = line?.getBoundingClientRect();
       if (box && (box.top < 0 || box.bottom > innerHeight)) line.scrollIntoView({ block: "center" });
@@ -3279,13 +3409,17 @@ function marking(root, wanted) {
 
 // The one line of a transcript in the order of Tab: this one, the others reached by the arrows.
 function roam(lines, line) {
-  if (!line || line.tabIndex === -1 && !line.hasAttribute("role")) return;
+  if (!line?.querySelector("button.at")) return;
   for (const other of lines.children) {
-    if (!other.hasAttribute("role")) continue;
-    other.tabIndex = other === line ? 0 : -1;
+    const time = other.querySelector("button.at");
+    if (!time) continue;
+    time.tabIndex = other === line ? 0 : -1;
     // Its pencil follows it in the order of Tab: one line, one pencil reached by Tab (D62).
     const pencil = other.querySelector(".edit");
-    if (pencil) pencil.tabIndex = other.tabIndex;
+    if (pencil) pencil.tabIndex = time.tabIndex;
+    // And its speaker's button (D131).
+    const who = other.querySelector("button.who");
+    if (who) who.tabIndex = time.tabIndex;
   }
 }
 
@@ -3317,8 +3451,117 @@ function tookAndCost(read, words) {
 // Who said a line, as the page names them: the track — by the name the user gave its side (#1205), else the
 // page's word —, and the voice within it when one was told.
 function whoSaid(segment, words, names) {
+  // A voice a person gave the line, by its name (D131).
+  const given = names?.voices?.[`${segment.track}/${segment.voice}`];
+  if (given) return given;
   const side = segment.track === "local" ? names?.me ?? words.here : names?.others ?? words.remote;
   return segment.voice === null ? side : `${side} · ${fill(words.voice, segment.voice)}`;
+}
+
+// A line's speaker said: its words, and on its button (D131) the name that says what pressing it does.
+function sayWho(who, segment, words, names) {
+  who.replaceChildren(whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
+  if (who.tagName !== "BUTTON") return;
+  who.setAttribute("aria-label", fill(words.who_change, who.textContent, clock(segment.start)));
+  who.title = who.getAttribute("aria-label");
+}
+
+// Who speaks on one line, named by the user (D131), in a field under it: that line alone, or every line of its voice
+// (Fireflies', Otter's two scopes). Enter saves, Escape or « Annuler » closes it as it was, the focus back on the
+// line's speaker; a name not kept is said under the field, what was typed kept. The names offered are the meeting's.
+function whoPanel(card, read, segment, who, words, session, names) {
+  // One at a time: another line's closes.
+  document.getElementById("voice-panel")?.remove();
+  for (const open of card.querySelectorAll("button.who[aria-expanded=true]")) open.setAttribute("aria-expanded", "false");
+  const panel = element("form", "fields speakers-panel voice-panel");
+  panel.id = "voice-panel";
+  panel.setAttribute("aria-label", words.who_field);
+  const close = () => {
+    panel.remove();
+    who.setAttribute("aria-expanded", "false");
+    who.focus();
+  };
+  const [row, input] = guidedField("voice-name", words.who_field, "text", "", false);
+  input.maxLength = 60;
+  input.autocomplete = "off";
+  input.placeholder = who.textContent;
+  const known = element("datalist");
+  known.id = "voice-names";
+  for (const name of new Set([names.me, names.others, ...Object.values(names.voices ?? {})].filter(Boolean))) {
+    const option = element("option");
+    option.value = name;
+    known.append(option);
+  }
+  input.setAttribute("list", "voice-names");
+  const scope = element("div", "voice-scope");
+  const choice = (id, text, checked) => {
+    const label = element("label", "choice");
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = "voice-scope";
+    radio.id = id;
+    radio.checked = checked;
+    label.append(radio, element("span", "", text));
+    scope.append(label);
+    return radio;
+  };
+  choice("voice-line", words.who_line_only, true);
+  const everywhere = choice("voice-all", words.who_everywhere, false);
+  const said = element("p", "note warn", "");
+  said.id = "voice-said";
+  said.setAttribute("role", "alert");
+  said.hidden = true;
+  const save = element("button", "primary", words.speakers_save);
+  save.type = "submit";
+  save.id = "voice-save";
+  const cancel = element("button", "", words.speakers_cancel);
+  cancel.type = "button";
+  cancel.id = "voice-cancel";
+  cancel.addEventListener("click", close);
+  const choices = element("div", "speakers-choices");
+  choices.append(save, cancel);
+  panel.append(row, known, scope, said, choices);
+  // Its own keys and clicks: never the line's, which plays the meeting from it.
+  for (const kind of ["click", "keydown"]) panel.addEventListener(kind, (event) => event.stopPropagation());
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    close();
+  });
+  panel.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // Nothing but spaces: said under the field, what was typed kept, nothing asked of the shell.
+    if (input.value.trim() === "") {
+      said.textContent = words.who_empty;
+      said.hidden = false;
+      return input.focus();
+    }
+    save.disabled = true;
+    try {
+      const asked = { name: nameOf(session), track: segment.track, start: segment.start, who: input.value };
+      await window.__TAURI__.core.invoke(everywhere.checked ? "voice_named" : "line_named", asked);
+      // The names and voices as the meeting now holds them: every line, and what a copy takes, says them.
+      const now = await window.__TAURI__.core.invoke("opened", { name: nameOf(session) });
+      Object.assign(names, now.speakers ?? {}, { voices: now.voices ?? {} });
+      const fresh = now.transcript.state === "present" ? now.transcript.segments : [];
+      const lines = card.querySelectorAll(".lines li");
+      read.segments.forEach((one, index) => {
+        const same = fresh[index];
+        if (same && same.track === one.track && same.start === one.start) one.voice = same.voice;
+        const shown = lines[index]?.querySelector(".who");
+        if (shown) sayWho(shown, one, words, names);
+      });
+      close();
+    } catch (why) {
+      said.textContent = fill(words.who_failed, why);
+      said.hidden = false;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  who.closest(".said").append(panel);
+  who.setAttribute("aria-expanded", "true");
+  input.focus();
 }
 
 // The button that opens the speakers' names, and its panel under the card's top (#1205): Enter saves, Escape or
@@ -3381,7 +3624,7 @@ function speakersButton(card, names, read, words, session) {
         const lines = card.querySelectorAll(".lines li");
         read.segments.forEach((segment, index) => {
           const who = lines[index]?.querySelector(".who");
-          if (who) who.textContent = whoSaid(segment, words, names);
+          if (who) sayWho(who, segment, words, names);
         });
         close();
       } catch {
@@ -3398,9 +3641,10 @@ function speakersButton(card, names, read, words, session) {
   return open;
 }
 
-function transcriptCard(read, words, session, onPage, previous, speakers) {
-  // The sides' names as kept (#1205): none where the meeting cannot hold them; renamed in place below.
-  const names = speakers ? { ...speakers } : null;
+function transcriptCard(read, words, session, onPage, previous, speakers, voices, voicesLost) {
+  // The sides' names as kept (#1205), and the voices' a person gave lines (D131): none where the meeting cannot
+  // hold them; renamed in place below.
+  const names = speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null;
   const card = element("aside", "card transcript");
   card.setAttribute("aria-label", words.transcript_title);
   const top = element("div", "top");
@@ -3488,11 +3732,18 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
   said_.id = "correction-said";
   said_.setAttribute("role", "status");
   card.append(said_);
+  // Lines a person named that a redo found no line for (D131): said, never dropped; the earlier version keeps them.
+  if (voicesLost > 0) {
+    const lost = element("p", "note", voicesLost === 1 ? words.voices_lost_one : fill(words.voices_lost, voicesLost));
+    lost.id = "voices-lost";
+    lost.setAttribute("role", "status");
+    card.append(lost);
+  }
   for (const segment of read.segments) {
     const line = element("li");
     line.dataset.track = segment.track;
     line.dataset.start = String(segment.start);
-    // A click on a line, or Enter on it, plays the meeting from it (D26).
+    // A click on a line, or on its time, plays the meeting from it (D26).
     const from = () => {
       if (!player || player.name !== nameOf(session)) return;
       player.seek(segment.start);
@@ -3502,31 +3753,52 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       roam(lines, line);
       from();
     });
-    // By the keyboard: one line in the order of Tab, the arrows to the others; Enter or Space
-    // plays from it, as a button's keys do.
-    if (player?.name === nameOf(session)) {
-      line.setAttribute("role", "button");
-      line.tabIndex = lines.children.length === 0 ? 0 : -1;
-      line.addEventListener("keydown", (event) => {
+    // By the keyboard, its time is the button (#1409: a button's children are presentational in WAI-ARIA,
+    // so a line holding its pencil is no button): one line's time in the order of Tab, the arrows to the
+    // others; Enter or Space plays from it, its click reaching the line's.
+    const time = element(player?.name === nameOf(session) ? "button" : "span", "at", clock(segment.start));
+    if (time.tagName === "BUTTON") {
+      time.type = "button";
+      time.setAttribute("aria-label", fill(words.time_listen, clock(segment.start)));
+      time.tabIndex = lines.children.length === 0 ? 0 : -1;
+      time.addEventListener("keydown", (event) => {
+        // Enter held down: the first press alone plays.
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
         // The next line shown: one a search hides is passed over.
         let next = { ArrowDown: line.nextElementSibling, ArrowUp: line.previousElementSibling }[event.key];
         while (next?.hidden) next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
-        if (next) {
-          event.preventDefault();
-          roam(lines, next);
-          next.focus();
-        }
-        if (event.key !== "Enter" && event.key !== " ") return;
+        if (!next) return;
         event.preventDefault();
-        if (!event.repeat) from();
+        roam(lines, next);
+        next.querySelector("button.at")?.focus();
       });
     }
     const who = whoSaid(segment, words, names);
     const said = element("div", "said");
     const text = element("span", "text", segment.text);
-    said.append(element("span", `who ${segment.track}`, who), text);
+    // Its speaker, once complete in a meeting that holds names: a button that names who speaks there (D131).
+    const whoOf = element(read.complete && names ? "button" : "span", `who ${segment.track}`, who);
+    if (whoOf.tagName === "BUTTON") {
+      whoOf.type = "button";
+      whoOf.id = `who-${segment.track}-${segment.start}`;
+      whoOf.setAttribute("aria-expanded", "false");
+      whoOf.setAttribute("aria-controls", "voice-panel");
+      whoOf.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
+      sayWho(whoOf, segment, words, names);
+      whoOf.addEventListener("keydown", (event) => event.stopPropagation());
+      whoOf.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (whoOf.getAttribute("aria-expanded") === "true") {
+          document.getElementById("voice-panel")?.remove();
+          whoOf.setAttribute("aria-expanded", "false");
+          return;
+        }
+        whoPanel(card, read, segment, whoOf, words, session, names);
+      });
+    }
+    said.append(whoOf, text);
     if (segment.edited) said.append(element("span", "edited", words.corrected));
-    line.append(element("span", "at", clock(segment.start)), said);
+    line.append(time, said);
     // Corrected by whoever listens, once complete (D62): the line becomes a field; Enter or leaving
     // it keeps what is typed, Escape leaves it as it was.
     if (read.complete) {
@@ -3538,7 +3810,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
       pencil.dataset.name = nameOf(session);
       pencil.setAttribute("aria-label", fill(words.correct_line, clock(segment.start)));
       pencil.title = pencil.getAttribute("aria-label");
-      pencil.tabIndex = line.hasAttribute("role") ? line.tabIndex : 0;
+      pencil.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
       // Its own keys: Enter on it opens the field, never plays the line it sits in.
       pencil.addEventListener("keydown", (event) => event.stopPropagation());
       pencil.addEventListener("click", (event) => {
@@ -3612,7 +3884,7 @@ function transcriptCard(read, words, session, onPage, previous, speakers) {
     }
     nothing.hidden = shown > 0;
     // The line in the order of Tab hidden: the first one shown takes its place.
-    const stop = [...lines.children].find((line) => line.tabIndex === 0);
+    const stop = [...lines.children].find((line) => line.querySelector("button.at")?.tabIndex === 0);
     if (stop?.hidden) roam(lines, [...lines.children].find((line) => !line.hidden));
   });
   card.append(lines, nothing);
@@ -3833,7 +4105,7 @@ function meetingTabs(columns, name, words, summary, transcript, summarised) {
 // Asked first in the platform's own dialog (D120's `ask`, PDR-0008): what the meeting holds, that the system's trash
 // restores it, « Annuler » focused, the confirm destructive; Escape answers no, the focus back on « Plus ». Yes: sent
 // as « Faire de la place » sends it, the whole folder to the system's trash; refused (being recorded or made), said.
-async function trashAsked(session, transcript, minutes, words, refused) {
+async function trashAsked(session, transcript, minutes, words) {
   const name = nameOf(session);
   const held = [session.audio > 0, transcript.state === "present", minutes.state === "present"]
     .map((there, at) => (there ? words.trash_parts[at] : null))
@@ -3842,11 +4114,11 @@ async function trashAsked(session, transcript, minutes, words, refused) {
   const yes = await ask({ title: words.trash_ask, says: [holds, words.trash_restore].filter(Boolean).join(" "),
     cancel: words.trash_cancel, confirm: words.trash_confirm, destructive: true });
   if (!yes) return;
-  refused.textContent = "";
+  pageRefused("");
   try {
     await window.__TAURI__.core.invoke("freed", { names: [name], whole: true });
   } catch (why) {
-    refused.textContent = fill(words.trash_refused, why);
+    pageRefused(fill(words.trash_refused, why));
     return;
   }
   // The list next, the focus on the meeting after it — or before it, the last one —, or on the list.
@@ -3884,7 +4156,7 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices, voices_lost }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -3903,13 +4175,14 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // dialog, written by `kitokey-export` (exporting/v1). Nothing when the dialog is closed.
   const exportTo = (format) => async () => {
     shared.textContent = "";
+    pageRefused("");
     const to = await window.__TAURI__.core.invoke("export_file_chosen", { name, format }).catch(() => null);
     if (!to) return;
     try {
       await window.__TAURI__.core.invoke("meeting_export", { name, format, to });
       shared.textContent = fill(words.export_done, to.split(/[\\/]/).pop());
     } catch (why) {
-      shared.textContent = sentenceOf(String(why));
+      pageRefused(sentenceOf(String(why)));
     }
   };
   // « Envoyer… » sends where a channel is set up; with none, the summary's card says so (`sending_of`) and the item
@@ -3919,9 +4192,9 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const shareSend = () => {
     if (document.getElementById("send-open")) return press("send-open")();
     if (shareAddsChannel) return channelSheet(words);
-    shared.textContent = minutes.state === "present" ? words.send_unread : words.send_nothing;
+    pageRefused(minutes.state === "present" ? words.send_unread : words.send_nothing);
   };
-  const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes")],
+  const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes"), false, [keysHeld()[3], "Control+Shift+C"]],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
     { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
   // A confidential meeting is shared explicitly, and the menu says how (PDR-0007, amended 2026-11-24): its line heard
@@ -3943,19 +4216,15 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const kept = [];
   if (previous_minutes && minutes.state === "present")
     kept.push({ step: "minutes", title: words.minutes_title, current: versionSaid(words, minutes, minutes.model ? modelSaid(minutes.model) : ""),
-      previous: versionSaid(words, previous_minutes, previous_minutes.model ? modelSaid(previous_minutes.model) : "") });
+      previous: versionSaid(words, previous_minutes, previous_minutes.model ? modelSaid(previous_minutes.model) : ""), seen: previous_minutes });
   if (previous_transcript && transcript.state === "present")
     kept.push({ step: "transcript", title: words.transcript_title, current: versionSaid(words, transcript, heardBy(words, transcript.engine, transcript.model)),
-      previous: versionSaid(words, previous_transcript, heardBy(words, previous_transcript.provider, previous_transcript.model)) });
-  if (kept.length) redoing.push(["versions-item", words.versions, () => versionsDialog(session, words, kept)]);
+      previous: versionSaid(words, previous_transcript, heardBy(words, previous_transcript.provider, previous_transcript.model)), seen: previous_transcript });
+  if (kept.length) redoing.push(["versions-item", words.versions, () => versionsDialog(session, words, kept, speakers)]);
   // Nothing to make again — neither summary nor transcript —: no « Refaire » at all, never a button that does nothing.
   const redo = redoing.length
     ? moreActions(redoing, words, { id: "redo-open", menuId: "redo-menu", glyph: "rotate-ccw", label: words.meeting_redo, name: words.meeting_redo, chevron: true })
     : null;
-  // A meeting refused the trash (being recorded or made): said in place, nothing moved.
-  const refused = element("p", "note warn");
-  refused.id = "trash-said";
-  refused.setAttribute("role", "status");
   // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
   // last, asked in a dialog first, « Annuler » focused, its confirm destructive (PDR-0008).
   const rarer = [
@@ -3979,9 +4248,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     }]);
     top.append(copied);
   }
-  rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words, refused), true]);
+  rarer.push(["trash-meeting", words.trash_meeting, () => trashAsked(session, transcript, minutes, words), true]);
   actions.append(...[share, redo].filter(Boolean), moreActions(rarer, words));
-  top.append(refused);
   // The way back is the pane's, under 840 px alone (D61).
   top.append(actions);
   // The meeting's header (D89, board 4): a bar of 56 px, its name, how long and how heavy beside
@@ -4056,7 +4324,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
-    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers), minutes.state !== "absent");
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices, voices_lost), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
@@ -4065,7 +4333,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const same = page.dataset.name === nameOf(session);
   const typing = same && naming ? { value: naming.value, caret: naming.selectionStart, end: naming.selectionEnd, focused: document.activeElement === naming } : null;
   page.dataset.name = nameOf(session);
-  const [secret, left, secretSaid, secretDescribed] = confidentialCard(session, confidential, words);
+  const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
     (chosen) => window.__TAURI__.core.invoke("language_set", { name: nameOf(session), language: chosen }),
     language, languages, words, meeting_language, apple, system_language, "meeting-language", "language-said", nameOf(session),
@@ -4075,14 +4343,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   gone.id = "models-gone";
   gone.textContent = models_gone.map((step) => (step === "transcription" ? words.models_gone_transcription : words.models_gone_minutes)).join(" ");
   gone.hidden = models_gone.length === 0;
-  // The meeting's folder, in « Détails » (D121 4b): refused, said where the trash's refusal is. On the row of the context
+  // The meeting's folder, in « Détails » (D121 4b): refused, said in the page's banner (`pageRefused`). On the row of the context
   // and the language, as they are drawn: its icon, its word, its own width (mock-up v5's folder, v5-accepted.html:733).
   const folderOpen = element("button", "setting");
   folderOpen.append(icon("folder"), element("b", "value", words.open_folder));
   folderOpen.type = "button";
   folderOpen.id = "open-folder";
-  folderOpen.addEventListener("click", () => window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) })
-    .catch((why) => { document.getElementById("trash-said").textContent = why; }));
+  folderOpen.addEventListener("click", () => {
+    pageRefused("");
+    window.__TAURI__.core.invoke("open_folder", { name: nameOf(session) }).catch((why) => pageRefused(why));
+  });
   const settings = contextCard(session, { context, transcript, minutes }, words, [spoken, folderOpen], [spokenSaid, gone]);
   // « Détails de la réunion » (D121 4b): the context, the spoken language and the folder, a native disclosure folded
   // each time a meeting is opened; open, kept so through each redraw of the same meeting.
@@ -4099,7 +4369,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
   // name (window.css): what had left and what was not saved said under the bar.
   const privacy = element("div", "meeting-private");
-  privacy.append(left, secretSaid, secret, secretDescribed);
+  privacy.append(left, secret, secretDescribed);
   shared.before(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings.
@@ -4114,7 +4384,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   step.setAttribute("aria-live", "polite");
   const cancel = element("span", "cancel");
   making.append(step, element("span", "by"), element("span", "left"), cancel, element("div", "segments"));
-  page.replaceChildren(head, making, details, sound, columns);
+  // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
+  // that what it says stays and is not announced again; another meeting starts with none.
+  const banner = (same && document.getElementById("page-said")) || element("div", "banner warning");
+  if (!banner.id) {
+    banner.id = "page-said";
+    banner.setAttribute("role", "alert");
+    banner.append(icon("triangle-alert"), element("p", ""));
+    banner.hidden = true;
+  }
+  page.replaceChildren(head, making, details, sound, banner, columns);
   paintBar();
   // The line being said, marked while it plays; the page stays where the user left it (D26, the
   // decider, 2026-10-24: following the line was intrusive).
@@ -4461,7 +4740,7 @@ function minutesRow(minutes, words, locked) {
   const save = async (provider, model, key, keyId) => {
     let failed = null;
     try {
-      const notKept = await window.__TAURI__.core.invoke("minutes_saved", { provider, model, key });
+      const notKept = await settingsSaved(() => window.__TAURI__.core.invoke("minutes_saved", { provider, model, key }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
@@ -4469,7 +4748,6 @@ function minutesRow(minutes, words, locked) {
     if (failed === null && keyId) keyed.forget(keyId);
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // Chosen, not yet saved: who writes them meanwhile is said — going through a list, with the
   // keyboard's arrows too, never changes who does (D25).
@@ -4687,13 +4965,12 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const save = async (change) => {
     let failed = null;
     try {
-      await window.__TAURI__.core.invoke("settings_saved", { change });
+      await settingsSaved(() => window.__TAURI__.core.invoke("settings_saved", { change }));
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // A card chosen (D122): « Auto » names nothing for its job; a Whisper model, SpeechAnalyzer or a service as their
   // own controls save them — a service with its key kept, a transcription's host only once agreed to (D43).
@@ -4708,16 +4985,15 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     let failed = null;
     try {
       const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
-      const notKept = job === "write"
-        ? await window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
-        : await window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host });
+      const notKept = await settingsSaved(() => job === "write"
+        ? window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
+        : window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host }));
       if (notKept !== null) failed = fill(words.key_not_kept, notKept);
     } catch (why) {
       failed = fill(words.not_saved, why);
     }
     notSaved = failed;
     await refresh();
-    savedSaid(failed === null);
   };
   // A job's engine cards first, its setup as it was — the way, the models, the service, the downloads — folded under
   // « Avancé » (D122, D123: nothing technical at rest), a disclosure (ARIA APG) as « Général »'s. `kept` stays outside.
@@ -5077,10 +5353,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
       provider, model, key: key || null, agreed: box.checked,
     }).then((notKept) => {
       if (notKept !== null) return fill(words.key_not_kept, notKept);
-      // Saved: the key no longer kept in the page (#964).
+      // Saved: the key no longer kept in the page (#964). A setting: it applies at once and says nothing (#1487).
       keyed.forget(keyId);
-      // This computer's: said so, never as an address and a port (#775).
-      return isHere(hostOf(provider)) ? words.service_saved_here : fill(words.service_saved, hostOf(provider));
+      return "";
     }, (why) => fill(words.not_saved, why));
     // A Tester still asking stays: its answer comes after this, the button its own.
     serviceAnswer ??= { said: "", asking: false };
@@ -6935,6 +7210,21 @@ let notSaved = null;
 // The latest drawing asked for: one begun before it, its answers come later, draws nothing.
 let drawing = 0;
 
+// Settings' saves begun, and those not answered yet: Settings read while one was under way are older than it, and
+// drawn they would show the choice before it — a card clicked there, already chosen, would change nothing. That
+// save's own drawing follows; the older one draws nothing.
+let settingsSaves = 0;
+let settingsSaving = 0;
+async function settingsSaved(call) {
+  settingsSaves += 1;
+  settingsSaving += 1;
+  try {
+    return await call();
+  } finally {
+    settingsSaving -= 1;
+  }
+}
+
 // Under 840 px, one pane at a time (D61): the list's address is the list alone.
 const narrow = matchMedia("(max-width: 839px)");
 // Only the list's address shows another thing across the break (its pane beside it, D61): a meeting's
@@ -6966,6 +7256,12 @@ function notShown(said) {
 }
 // What the meeting's page was drawn from, to know whether it changed since.
 let drawnMeeting = null;
+// A page come after one left fades in once (D101's « arrives, rather than blinks »): its fade over, it has arrived,
+// and a part shown again later — its banner, #page-said — appears as it is, never fading again from 0.4 (#1357).
+for (const over of ["animationend", "animationcancel"])
+  document.getElementById("meeting").addEventListener(over, (event) => {
+    if (event.animationName === "page-arrives") event.currentTarget.classList.remove("arriving");
+  });
 // And the agreement's: drawn again only when that changed, never under the person choosing (#1420, D101).
 let drawnAgreement = null;
 
@@ -7303,6 +7599,8 @@ async function draw(mine, again) {
   paintMakings();
   if (settings) {
     // The engines Settings offer (D122), as Refaire's dialog reads them; not read, no cards, the setup unfolded.
+    const saves = settingsSaves;
+    const saving = settingsSaving;
     const [shown, minutes, offered, services] = await Promise.all([
       window.__TAURI__.core.invoke("settings_shown"),
       window.__TAURI__.core.invoke("minutes_shown"),
@@ -7311,6 +7609,8 @@ async function draw(mine, again) {
     ]);
     if (mine !== drawing) return;
     if (asked === makingsAsked) makings = seen;
+    // Read while a save was under way, or before one began: that save's own drawing shows what it saved.
+    if (saving > 0 || settingsSaving > 0 || saves !== settingsSaves) return;
     showSettings(shown, minutes, words, offered, services);
   }
 }
@@ -7711,7 +8011,9 @@ window.addEventListener("focus", () => {
     || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
     || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
     // The speakers being named (#1205): what is typed stays.
-    || document.getElementById("speakers-panel");
+    || document.getElementById("speakers-panel")
+    // Or one line's speaker (D131).
+    || document.getElementById("voice-panel");
   // Back from a list's menu, not from elsewhere: nothing drawn anew (#944).
   const menu = inMenu;
   inMenu = false;
