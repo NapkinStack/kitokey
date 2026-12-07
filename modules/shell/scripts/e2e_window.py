@@ -6498,6 +6498,159 @@ def speakers_named(now: dt.datetime) -> None:
     check("the naming is logged, never a name", lines and not any(name in line for line in lines for name in ("Sarah", "équipe", "Camille")), lines)
 
 
+def speakers_by_line(now: dt.datetime) -> None:
+    """DJ. D131, #1230's S2: each line of a complete transcript says who spoke, named by the user. Its speaker, a button
+    on the line, opens « Qui parle sur cette ligne ? »: a name given to this line alone gives it a voice of the
+    person's own (`transcript/v1`'s `voice` and `given`, #1244), its name in `speakers.json`'s `voices`; « Toutes les
+    lignes de cette voix » names every line of it; Escape closes it as it was; a blank name is said under the field,
+    what was typed kept; the field stays when the window comes back. Each line's speaker follows its line in the
+    order of Tab (D62). By keyboard alone; axe on the open field. No name is logged."""
+    print("DJ. each line of a transcript named by the user: one line, or a voice everywhere (D131)")
+    meetings = WORK / "speakers-by-line"
+    meeting = meetings / "2026-11-30_14-00"
+    session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
+    # A sound that plays, as AB's: each line a button in the order of Tab, one at a time (D26, D62).
+    with wave.open(str(meeting / "local.wav"), "wb") as made:
+        made.setparams((2, 3, 48000, 0, "NONE", "not compressed"))
+        made.writeframes(bytes(6 * 48000 * 10))
+    (meeting / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((meeting / "session.json").read_text())
+    (meeting / "session.json").write_text(json.dumps(record | {"tracks": {"local": {"device": "Mic"}}}))
+    current = meeting / "transcript.jsonl"
+    current.write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":1.0,"text":"On commence."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":1.5,"end":3.0,"text":"Les tests passent."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
+        '{"type":"complete","duration":7.0}\n')
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    held = lambda: [json.loads(line) for line in current.read_text().splitlines() if line.strip()]
+    voices = lambda: (json.loads((meeting / "speakers.json").read_text()) if (meeting / "speakers.json").is_file() else {}).get("voices")
+    panel_open = lambda b: bool(b.find_elements(By.ID, "voice-name"))
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    with window as browser:
+        def page():
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            return wait_for(browser, lambda b: b.execute_script(
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0, 15)
+
+        # Each line's speaker by its id, never a reference held across a redraw: absent, None.
+        def who(index):
+            found = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.id)")
+            return found[index] if index < len(found) and found[index] else None
+
+        def focused_on(index):
+            return who(index) is not None and browser.execute_script("return document.activeElement?.id") == who(index)
+
+        def name(index, typed, everywhere=False, key=Keys.ENTER):
+            """Line `index`'s speaker by keyboard alone: focused, Enter, the scope chosen, the name typed, `key`."""
+            if who(index) is None:
+                return False
+            browser.execute_script("document.getElementById(arguments[0]).focus()", who(index))
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            if not wait_for(browser, panel_open, 5):
+                return False
+            if everywhere and browser.find_elements(By.ID, "voice-all"):
+                browser.execute_script("document.getElementById('voice-all').click(); document.getElementById('voice-name').focus()")
+            field = browser.find_element(By.ID, "voice-name")
+            field.send_keys(Keys.CONTROL, "a")
+            field.send_keys(typed)
+            ActionChains(browser).send_keys(key).perform()
+            # A name the meeting already holds is offered under the field: the first Enter takes the suggestion, as a
+            # combobox's does (APG), the next one saves.
+            if not wait_for(browser, lambda b: not panel_open(b), 1.5) and panel_open(browser):
+                ActionChains(browser).send_keys(key).perform()
+            return wait_for(browser, lambda b: not panel_open(b), 5)
+
+        page()
+        tags = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.tagName + (w.querySelector('svg.glyph') ? ' ⌄' : ''))")
+        check("each line's speaker is a button, its side as the page says it, its chevron drawn at rest (#1096: never text alone)",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres", "Les autres"] and set(tags) == {"BUTTON ⌄"},
+              [browser.execute_script(whos), tags])
+        if who(2) is not None:
+            browser.execute_script("document.getElementById(arguments[0]).focus()", who(2))
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+        opened = wait_for(browser, panel_open, 5)
+        got = browser.execute_script(
+            "const f = document.getElementById('voice-name'); return f ? [document.activeElement.id, f.labels[0]?.textContent.trim(),"
+            " document.getElementById('voice-line')?.checked, document.getElementById(arguments[0] ?? '')?.getAttribute('aria-expanded')] : null", who(2))
+        check("Enter on a line's speaker opens « Qui parle sur cette ligne ? », its field focused and labelled, « Cette ligne seulement » chosen",
+              opened and got == ["voice-name", "Qui parle sur cette ligne\u202f?", True, "true"], got)
+        violations = axe_violations(browser) if opened else [("the field absent", None, 0, [])]
+        check("axe: the open field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        typed = "return document.getElementById('voice-name')?.value ?? null"
+        said_now = "const s = document.getElementById('voice-said'); return s && !s.hidden ? s.textContent : ''"
+        # Nothing but spaces: said under the field, what was typed kept, nothing written.
+        ActionChains(browser).send_keys("   ").perform()
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        shown = wait_for(browser, lambda b: b.execute_script(said_now), 5)
+        check("a blank name: « Saisissez un nom, ou appuyez sur Échap pour annuler. » under the field, what was typed kept, nothing written",
+              shown and browser.execute_script(said_now) == "Saisissez un nom, ou appuyez sur Échap pour annuler."
+              and browser.execute_script(typed) == "   " and all("given" not in line for line in held()) and voices() is None,
+              [browser.execute_script(said_now), browser.execute_script(typed), voices()])
+        browser.execute_script("document.getElementById('voice-name')?.select()")
+        ActionChains(browser).send_keys("Personne").perform()
+        # Back to the window while typing (window.js's focus draws the page anew): the field and what is typed stay.
+        browser.execute_script("window.dispatchEvent(new Event('focus'))")
+        time.sleep(1.5)
+        check("back to the window while naming: the field stays, what was typed kept",
+              browser.execute_script(typed) == "Personne", browser.execute_script(typed))
+        if browser.find_elements(By.ID, "voice-name"):
+            browser.execute_script("document.getElementById('voice-name').focus()")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        closed = wait_for(browser, lambda b: not panel_open(b), 5)
+        check("Escape closes it as it was: nothing written, the focus back on the line's speaker",
+              closed and all("given" not in line for line in held()) and voices() is None
+              and focused_on(2),
+              [closed, voices(), browser.execute_script("return document.activeElement?.className")])
+
+        # Criterion 1: one line named, that line alone.
+        done = name(2, "Maya")
+        lines = held()
+        check("a name given to one line: that line alone takes it, its voice the person's own (#1), given the instant",
+              done and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Les autres"]
+              and [line.get("voice") for line in lines[1:5]] == [None, None, "#1", None]
+              and bool(lines[3].get("given")) and voices() == {"remote/#1": "Maya"},
+              [browser.execute_script(whos), [line.get("voice") for line in lines[1:5]], voices()])
+        check("saved: the focus back on that line's speaker", focused_on(2), browser.execute_script("return document.activeElement?.id"))
+        named = browser.execute_script("return document.getElementById(arguments[0] ?? '')?.getAttribute('aria-label') ?? null", who(2))
+        check("its accessible name holds the name shown, then what pressing it does (WCAG 2.5.3)",
+              named == "Maya\u00a0: changer qui parle à 00:03", named)
+        # D62's order of Tab: one line in it by its time's button (#1411), its speaker with it; the arrows move both.
+        tabs = ("return [...document.querySelectorAll('#meeting .transcript .lines li')].map(l => [l.querySelector('button.at')?.tabIndex ?? null,"
+                " l.querySelector('button.who')?.tabIndex])")
+        rows = browser.execute_script(tabs)
+        browser.execute_script("document.querySelector('#meeting .transcript .lines li button.at[tabindex=\"0\"]')?.focus()")
+        ActionChains(browser).send_keys(Keys.ARROW_DOWN).perform()
+        moved = browser.execute_script(tabs)
+        check("each line's speaker follows its line's time in the order of Tab, one line at a time, the arrows moving both (D62)",
+              bool(rows) and all(time is not None for time, _ in rows) and all(time == who_ for time, who_ in rows)
+              and [time for time, _ in rows].count(0) == 1 and all(time == who_ for time, who_ in moved) and moved != rows,
+              [rows, moved])
+
+        done = name(3, "Maya")
+        check("the same name on another line is the same voice",
+              done and [line.get("voice") for line in held()[1:5]] == [None, None, "#1", "#1"]
+              and browser.execute_script(whos) == ["Vous", "Les autres", "Maya", "Maya"], browser.execute_script(whos))
+
+        # Criterion 2: a voice named, every line of it.
+        done = name(3, "Maya Durand", everywhere=True)
+        check("« Toutes les lignes de cette voix »: every line of it takes the name, the others as they were",
+              done and browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"]
+              and voices() == {"remote/#1": "Maya Durand"}, [browser.execute_script(whos), voices()])
+        page()
+        check("read again with the meeting: the names stay",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"], browser.execute_script(whos))
+    logs = WORK / "state" / "kitokey" / "logs"
+    logged = [line for log in sorted(logs.glob("*.jsonl")) for line in log.read_text().splitlines()]
+    given = [line for line in logged if "shell.voice_given" in line]
+    check("each naming is logged, never a name", len(given) >= 3 and not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
+          [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
+
+
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
     with Kitokey, is placed as a meeting of its own — its two tracks, its title saying it is an example — and runs
@@ -14482,7 +14635,7 @@ def lines_play_from_their_time(now: dt.datetime) -> None:
         check("Enter held down on a line's time: its repeats passed over, its first press left to play (prevented: first no, held yes)",
               held == {"first": False, "held": True} and browser.execute_script(focused) == ["at", "1.5"], (held, browser.execute_script(focused)))
         browser.switch_to.active_element.send_keys(Keys.TAB)
-        check("Tab from it: its pencil (D62)", browser.execute_script("return document.activeElement?.id") == "correct-remote-1.5",
+        check("Tab from it: its speaker (D131), then its pencil (D62)", [browser.execute_script("return document.activeElement?.id"), browser.switch_to.active_element.send_keys(Keys.TAB), browser.execute_script("return document.activeElement?.id")] == ["who-remote-1.5", None, "correct-remote-1.5"],
               browser.execute_script(focused))
         browser.execute_script("document.querySelector('audio.track')?.pause()")
         # By the mouse: a click on a line's words plays from it, its time now the one in Tab's order.
@@ -20311,6 +20464,7 @@ def main() -> int:
     confidential_sent(now)
     example_tried(now)
     speakers_named(now)
+    speakers_by_line(now)
     waveform_drawn(now)
     settings_version(now)
     settings_narrow_without_model(now)
