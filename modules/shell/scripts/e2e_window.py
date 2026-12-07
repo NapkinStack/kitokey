@@ -391,6 +391,40 @@ STARTED_HOME = Path.home()
 PRIVATE = sorted({str(STARTED_HOME), "/ " + " / ".join(STARTED_HOME.parts[1:]), "/home/", "/ home /", "/Users/", "/ Users /"})
 
 
+# D145: what Kitokey's face says — a button, a state, a card's name, place and chips — never a host, a port, a
+# domain or an engine's name; the source in a caption, the id behind « Détails », a select's options aside.
+FACE = ("const root = document.querySelector(arguments[0]); if (!root) return null;"
+        " const aside = 'details, .caption, .llm-from, .welcome-from, select';"
+        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .chip')]"
+        ".filter((e) => e.getClientRects().length && !e.closest(aside))"
+        ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"
+        " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
+# V9 (the framer, #1527): a help line names the program the person must open or install themselves.
+FACE_KEPT = ("Ouvrez Ollama, puis réessayez.", "Open Ollama, then try again.", "Installez Ollama (gratuit)", "Install Ollama (free)")
+
+
+def technical(said: str) -> list[str]:
+    """tests/words.rs's `technical`, on a drawn text: an address, a port, a domain, an engine's name."""
+    lower = said.lower()
+    found = []
+    if re.search(r"\d+\.\d+\.\d+\.\d+", lower):
+        found.append("address")
+    if re.search(r":\d{2,5}(?![\w])", lower):
+        found.append("port")
+    if re.search(r"\.(co|com|ai)(?![\w])", lower):
+        found.append("domain")
+    if any(name in lower for name in ("ollama", "qwen", "whisper", "mistral", "ggml", "gguf")):
+        found.append("engine")
+    return found
+
+
+def face_plain(browser, root: str, name: str) -> None:
+    """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
+    said = browser.execute_script(FACE, root)
+    wrong = [text for text in said or [] if technical(text) and not any(kept in text for kept in FACE_KEPT)]
+    check(f"{name}: no host, port, domain or engine's name in a button, a state or a card (D145)", said is not None and not wrong, wrong or said)
+
+
 def nothing_private(browser, name: str) -> None:
     """Before a screenshot: the window's words hold no folder of the machine's."""
     text = browser.execute_script("return document.body.innerText")
@@ -1445,6 +1479,7 @@ def model_offered(now: dt.datetime) -> None:
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         check("Settings offer the missing model, with its size and host", offered and label == f"Télécharger le modèle (300 ko, {host})", label)
         check("nothing is fetched before the click", asked == [], asked)
+        face_plain(browser, "#settings", "Settings, the model offered")
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -1471,6 +1506,7 @@ def model_offered(now: dt.datetime) -> None:
         waits = "return document.getElementById('transcript-state')?.innerText || ''"
         offered = wait_for(browser, lambda b: "En attente du modèle de transcription" in b.execute_script(waits) and b.find_elements(By.CSS_SELECTOR, "#transcript-state #model-fetch"))
         check("a meeting waiting for the model offers it on its page", offered, browser.execute_script(waits))
+        face_plain(browser, "#transcript-state", "a meeting waiting for the model")
         # #933: the offer names what follows it, the transcript (as D113's Refaire… names what it starts).
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows: « … et transcrire » (#933)",
@@ -2709,6 +2745,7 @@ def first_run_screens(now: dt.datetime) -> None:
                       voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+                face_plain(browser, "#welcome", f"{lang}: (1) the first run's choice")
                 for theme in ("light", "dark"):
                     shot_themed(browser, f"d126-choice-{lang}-{theme}", theme)
                 # A narrow window: one card a line, nothing wider than the window, shot in both themes.
@@ -16612,6 +16649,7 @@ def confidential_kept(now: dt.datetime) -> None:
         offered = browser.find_elements(By.ID, "ollama-fetch")
         check("holding no model: said, its recommended model offered", empty and offered and offered[0].text == "Télécharger qwen3:8b et rédiger le compte rendu",
               browser.execute_script(state))
+        face_plain(browser, "#minutes-state", "a confidential meeting's summary waiting for its engine")
         seen(browser, "d60-6-ollama-empty-light")
         press(browser, "ollama-fetch")
         written = wait_for(browser, lambda b: front(waiting / "wait", "model") == "qwen3:8b", 15)
