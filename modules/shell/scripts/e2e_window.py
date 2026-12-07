@@ -357,8 +357,12 @@ MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobr
 GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(21, 23, 28)"}
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
+# A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
+# what is hidden from a screen reader not at all.
 LINES = ("return [...document.querySelectorAll(arguments[0])].map((m) => [...m.childNodes]"
-         ".map((n) => n.tagName === 'SELECT' ? n.options[n.selectedIndex]?.textContent ?? '' : n.textContent).join(''))")
+         ".map((n) => n.nodeType !== 1 ? n.textContent : n.getAttribute('aria-hidden') === 'true' ? ''"
+         " : n.getAttribute('role') === 'img' ? n.getAttribute('aria-label') ?? ''"
+         " : n.tagName === 'SELECT' ? n.options[n.selectedIndex]?.textContent ?? '' : n.textContent).join(''))")
 
 
 # The page's one banner of refusals (D121 4b-2b): what it says, whether it is shown, its role, the design system's warning
@@ -8504,6 +8508,72 @@ def previous_summary_back(now: dt.datetime) -> None:
         gone = wait_for(None, lambda b: not meeting.exists(), 10)
         check("the meeting moved to the trash takes its previous version with it (D113)",
               gone and (trashed / "minutes-previous.md").is_file(), [meeting.exists(), sorted(p.name for p in trashed.iterdir()) if trashed.exists() else None])
+
+
+def meta_line_a_chip(now: dt.datetime) -> None:
+    """MC. D160, criterion 1: each card's line of provenance a chip — this computer's a laptop, a service's a cloud
+    and its host, with the model's name —, then the date, faint and silent to a screen reader; the whole sentence the
+    chip's name and its tooltip. Nothing in the line to focus, no list nor menu: the model is chosen in Refaire's
+    dialog, D93's criterion 5 withdrawn (the decider, 2026-12-06). In French."""
+    print("MC. each card's line a chip: a laptop or a cloud and its host, the model's name, the date faint (D160)")
+    meetings = WORK / "meta-chips"
+    away, here = meetings / "2026-10-13_12-00", meetings / "2026-10-14_12-00"
+    for folder in (away, here):
+        session(folder, now - dt.timedelta(hours=3), 10, {"local.wav": 1000})
+    segment = '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n'
+    (away / "transcript.jsonl").write_text('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-small.bin","language":"fr","context":null}\n'
+                                           + segment + '{"type":"complete","duration":2.0,"made":"2026-10-13T12:15:00+02:00"}\n')
+    (away / "minutes.md").write_text("---\ncontract: minutes/v4\nmade: 2026-10-13T12:21:00+02:00\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\n---\n\n"
+                                     "## Points saillants\n\nLoin.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    (here / "transcript.jsonl").write_text('{"type":"header","contract":"transcript/v1","engine":"api.groq.com","model":"whisper-large-v3","language":"fr","context":null}\n'
+                                           + segment + '{"type":"complete","duration":2.0}\n')
+    (here / "minutes.md").write_text("---\ncontract: minutes/v4\nmade: 2026-10-14T12:21:00+02:00\nprovider: local\nmodel: gemma3:1b\ncontext: null\n---\n\n"
+                                     "## Points saillants\n\nIci.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    # Each card's line: what in it can be focused, what is a list or a menu; its chip — its role, laptop or cloud, its
+    # icon, its words, its name, its tooltip —; its date — its words, faint, silent —; and anything of D93's lists left.
+    meta = ("const probe = document.createElement('span'); probe.style.color = 'var(--color-text-faint)'; document.body.append(probe);"
+            " const faint = getComputedStyle(probe).color; probe.remove();"
+            " return [['#meeting .minutes .maker'], ['#meeting .made .maker']].map(([at]) => { const p = document.querySelector(at); if (!p) return null;"
+            " const c = p.querySelector('.model-chip'), d = p.querySelector('.when');"
+            " return [p.querySelectorAll('a[href], button, input, select, textarea, [tabindex]').length,"
+            " p.querySelectorAll('[role=menu], [role=listbox], [role=combobox]').length,"
+            " c && [c.getAttribute('role'), c.classList.contains('here') ? 'here' : c.classList.contains('service') ? 'service' : null,"
+            " !!c.querySelector('svg.glyph'), c.textContent, c.getAttribute('aria-label'), c.title],"
+            " d && [d.textContent, getComputedStyle(d).color === faint, d.getAttribute('aria-hidden')]]; })"
+            ".concat([!!document.querySelector('.page-redo, .page-model, #page-minutes-do, #page-transcription-do')])")
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1920, 900)
+        for folder, summary, heard in (
+            # Each card: laptop or cloud, the chip's words, the sentence's lead, its date's start (none: no date), its tail.
+            (away, ["service", "Claude Sonnet · openrouter.ai", "Compte rendu du ", "13 oct. à ", " · Claude Sonnet, via openrouter.ai"],
+             ["here", "Whisper small", "Transcrit le ", "13 oct. à ", " · Whisper small"]),
+            (here, ["here", "Gemma3 1b", "Compte rendu du ", "14 oct. à ", " · Gemma3 1b, sur cet ordinateur"],
+             ["service", "whisper-large-v3 · api.groq.com", "Rédigé par whisper-large-v3, via api.groq.com", "", ""]),
+        ):
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{folder.name}")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                     and len(b.find_elements(By.CSS_SELECTOR, "#meeting .maker")) == 2, 15)
+            got = browser.execute_script(meta)
+            lines = lines_seen(browser, "#meeting .maker")
+
+            def chip(line, want):
+                """A card's line as D160 draws it: nothing to focus, a chip of `want`, the whole sentence its name and
+                tooltip; its date — the sentence's, after the lead — faint and silent, or none when the file says none."""
+                if not line or not line[2]:
+                    return False
+                where, words, lead, day, tail = want
+                role, drawn_where, glyph, drawn_words, name, tip = line[2]
+                date = name[len(lead):].split(" · ")[0] if day else None
+                return (line[:2] == [0, 0] and [role, drawn_where, glyph, drawn_words] == ["img", where, True, words]
+                        and name == tip and name.startswith(lead + day) and name.endswith(tail)
+                        and (line[3] == [date, True, "true"] if day else line[3] is None))
+            check(f"{folder.name}: the summary's line a chip — {summary[1]} —, nothing in it to focus nor a list, the date faint and silent,"
+                  " the whole sentence its name and tooltip (D160)", chip(got[0], summary), got[0])
+            check(f"{folder.name}: the transcript's — {heard[1]} — the same way (D160)",
+                  chip(got[1], heard), got[1])
+            check(f"{folder.name}: no list nor button of D93's on the page; each line heard whole (D160)",
+                  got[2] is False and any(line.startswith(summary[2] + summary[3]) and summary[4] in line for line in lines), [got[2], lines])
 
 
 def versions_kept(now: dt.datetime) -> None:
@@ -20660,6 +20730,7 @@ def main() -> int:
     redo_says_what_follows(now)
     previous_summary_back(now)
     versions_kept(now)
+    meta_line_a_chip(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)
