@@ -12802,7 +12802,9 @@ def palette_used(now: dt.datetime) -> None:
         check("on a meeting with no channel, « partager »: « Partager » and its items listed (« Ajouter un canal », no « Envoyer… »)",
               any("Ajouter un canal" in o for o in options(got, "Actions")) and not any("Envoyer…" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "refaire")
-        check("« refaire »: « Refaire »'s items listed", len(options(got, "Actions")) >= 1, got.get("groups"))
+        check("« refaire »: each card's « Refaire… » listed, the summary's and the transcript's (D160)",
+              any("Refaire" in o and "Compte rendu" in o for o in options(got, "Actions"))
+              and any("Refaire" in o and "Transcription" in o for o in options(got, "Actions")), got.get("groups"))
         got = typed(browser, "copier le compte")
         chord(browser, Keys.ENTER)
         copied = wait_for(browser, lambda b: b.execute_script("return window.__copied.length") == 1, 3)

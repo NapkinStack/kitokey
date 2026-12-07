@@ -1528,7 +1528,7 @@ async function readMakings() {
   // The minutes or the transcript of the meeting shown written since its page was drawn, however
   // quickly: drawn again, to show them — unless the user has a panel open there, or is typing in
   // it, which a redraw would take from under them; then once that is done.
-  // « Refaire ▾ »'s dialog (D121) is the page's too, though outside #meeting: its « Refaire » to come back to.
+  // Refaire's dialog (D121) is the page's too, though outside #meeting: its card's « Refaire… » to come back to.
   const busy = document.querySelector("#meeting input:focus, #meeting textarea:focus, dialog.redo-dialog[open]");
   const drawn = (id) => document.getElementById(id)?.dataset.made;
   const moved = opened && makings
@@ -4060,7 +4060,7 @@ document.addEventListener("keydown", (event) => {
 
 // A meeting to the trash from its page (D100, D121): once it went, the list focuses `trashedFocus`.
 let trashedFocus = null;
-// The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Refaire ».
+// The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Plus ».
 let meetingBar = null;
 // The meeting whose « Détails » are open, while it is shown (D121 4b).
 let detailsOpen = null;
@@ -4170,8 +4170,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const top = element("div", "meeting-top");
   const name = nameOf(session);
   // One bar of actions (D121), each its words and its icon: « Partager », « Agenda (n) » once a date is found
-  // (`datesOffer` puts it here), « Refaire », and the rarer ones behind « Plus ». Until « Partager » and « Refaire »
-  // have menus of their own (D121's next parts), they open the summary's send and copy, and its redo.
+  // (`datesOffer` puts it here), and the rarer ones behind « Plus »; redoing is each card's own (D160).
   const actions = element("div", "actions");
   actions.id = "meeting-actions";
   meetingBar = actions;
@@ -7719,8 +7718,8 @@ function keysSheet() {
   close.focus();
 }
 // D128b: the command palette, Ctrl+K — WAI-ARIA APG's combobox, its listbox in a modal dialog, as VS Code's, Linear's
-// and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Refaire »,
-// « Plus »), each tab of Settings — then the meetings by their title, those that hold every word typed, accents
+// and GNOME's own. It holds the actions at hand — recording, the open meeting's menus (« Partager », « Plus ») and
+// each card's « Refaire… » and « Versions » (D160), each tab of Settings — then the meetings by their title, those that hold every word typed, accents
 // and case aside. ↓ ↑ move the active option, the focus kept in the field; Entrée acts; Échap closes, the focus back
 // where it was. D127's search joins it: the meetings that hold the words in what was said or written, each once.
 function paletteItems() {
@@ -7730,6 +7729,13 @@ function paletteItems() {
   if (!document.getElementById("meeting").hidden) {
     for (const menu of document.querySelectorAll("#meeting-actions .menu[role=menu]")) {
       for (const item of menu.querySelectorAll("[role=menuitem]")) items.push([0, [menu.getAttribute("aria-label"), item.textContent], () => item.click()]);
+    }
+    // Each card's « Refaire… » and « Versions » (D160), named by its button and its card: off the bar, still at hand.
+    for (const [step, title] of [["minutes", words.minutes_title], ["transcript", words.transcript_title]]) {
+      for (const tool of ["versions", "redo"]) {
+        const button = document.getElementById(`${step}-${tool}`);
+        if (button) items.push([0, [button.getAttribute("aria-label"), title], () => button.click()]);
+      }
     }
   }
   SETTINGS_TABS.forEach((key, at) => items.push([0, [words.settings, words.settings_tabs[at]], () => reachTab(key)]));
