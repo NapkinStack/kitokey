@@ -16,7 +16,10 @@ use std::{
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, ChildStderr, Command, Stdio},
-    sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    sync::{
+        Arc, Mutex,
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -65,7 +68,16 @@ enum Ask {
 /// The engine, started and stopped by a thread of its own.
 pub struct Engine {
     asks: Sender<Ask>,
+    starting: Starting,
 }
+
+/// The pid of an engine being started, not yet ready: a stop that cannot wait for it ends it by
+/// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
+/// ended once the system may have given it to another process.
+type Starting = Arc<Mutex<Option<u32>>>;
+
+/// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
+const STOPPED: &str = "kitokey-llm was stopped before it was ready";
 
 /// A making that writes with the engine: while one is held, the engine is never idle.
 #[derive(Debug)]
@@ -86,11 +98,13 @@ fn gone() -> String {
 impl Engine {
     pub fn new(launch: Launch) -> Self {
         let (asks, asked) = mpsc::channel();
+        let starting = Starting::default();
+        let started = starting.clone();
         thread::Builder::new()
             .name("kitokey-llm".into())
-            .spawn(move || run(&launch, &asked))
+            .spawn(move || run(&launch, &asked, &started))
             .expect("a thread for kitokey-llm");
-        Self { asks }
+        Self { asks, starting }
     }
 
     /// The engine's address for `kitokey-summary`, the engine started and ready first when it is
@@ -128,12 +142,17 @@ impl Engine {
         }
     }
 
-    /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed —
-    /// an engine still starting is stopped once it is ready, or by the system when Kitokey goes.
+    /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed. An
+    /// engine still starting is killed then, by its pid, without waiting: macOS has nothing that
+    /// would end it with Kitokey, and its model, 5 GB, would stay loaded until the next start (#1493).
     pub fn stop_within(&self, within: Duration) {
         let (reply, answer) = mpsc::channel();
-        if self.asks.send(Ask::Stop(reply)).is_ok() {
-            let _ = answer.recv_timeout(within);
+        if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
+            let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(pid) = starting.take() {
+                end(pid);
+                tracing::info!(pid, "shell.llm_killed");
+            }
         }
     }
 }
@@ -147,7 +166,7 @@ struct Running {
     _job: Option<job::Job>,
 }
 
-fn run(launch: &Launch, asked: &Receiver<Ask>) {
+fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     let mut running: Option<Running> = None;
     let mut last_pid = None;
     let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
@@ -159,10 +178,12 @@ fn run(launch: &Launch, asked: &Receiver<Ask>) {
                     stop(&mut running, launch);
                 }
                 if running.is_none() {
-                    match start(launch, &mut last_pid) {
+                    match start(launch, &mut last_pid, starting) {
                         Ok(engine) => running = Some(engine),
                         Err(why) => {
-                            tracing::warn!(detail = %why, "shell.llm_refused");
+                            if why != STOPPED {
+                                tracing::warn!(detail = %why, "shell.llm_refused");
+                            }
                             let _ = reply.send(Err(why));
                             continue;
                         }
@@ -214,7 +235,7 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String> {
+fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
     let mut command = Command::new(&launch.program);
     command
@@ -250,6 +271,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
         .spawn()
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
     let said = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
@@ -263,8 +285,15 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
     let until = Instant::now() + launch.ready_within;
     let mut port = None;
     let refused = loop {
-        if let Ok(Some(status)) = child.try_wait() {
-            break format!("kitokey-llm ended before it was ready ({status})");
+        {
+            let mut held = starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if held.is_none() {
+                break STOPPED.to_string();
+            }
+            if let Ok(Some(status)) = child.try_wait() {
+                *held = None;
+                break format!("kitokey-llm ended before it was ready ({status})");
+            }
         }
         port = port.or_else(|| said.try_recv().ok());
         if let Some(port) = port
@@ -273,6 +302,9 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
                 .call()
                 .is_ok_and(|answer| answer.status() == 200)
         {
+            if starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take().is_none() {
+                break STOPPED.to_string();
+            }
             tracing::info!(pid = child.id(), port, "shell.llm_ready");
             return Ok(Running {
                 child,
@@ -284,6 +316,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>) -> Result<Running, String>
             });
         }
         if Instant::now() >= until {
+            *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
             break format!(
                 "kitokey-llm was not ready within {} s, and is stopped",
                 launch.ready_within.as_secs_f64()

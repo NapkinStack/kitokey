@@ -3111,7 +3111,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
               failed and failed_said() != "" and not writing.exists() and not (refused / "minutes.md").exists(),
               [failed, failed_said()[-300:], read(writing)])
     # SIGTERM while the engine is still starting (never ready: it never says its port): the engine's stop is bounded,
-    # Kitokey leaves within its two seconds, never held for the engine's 120 s to be ready (#1493).
+    # then it is killed by its pid, said by « shell.llm_killed » — macOS has nothing that would end it with Kitokey —
+    # and Kitokey leaves within 1.5 s, never held for the engine's 120 s to be ready (#1493).
     starting = meetings / "2026-10-20_12-00"
     session(starting, now - dt.timedelta(minutes=20), 10, {"local.wav": 1000})
     (starting / "transcript.jsonl").write_text((meeting / "transcript.jsonl").read_text())
@@ -3120,12 +3121,12 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     deaf.chmod(0o755)
     window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(deaf))
-    heard, signalled = None, []
+    heard, gone, kills, signalled = None, None, 0, []
     try:
         with window as browser:
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", starting.name)
             wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
-            count = logged("shell.terminated")
+            count, kills = logged("shell.terminated"), logged("shell.llm_killed")
             sent = time.monotonic()
             # The pids read before SIGTERM: a Kitokey whose main thread has ended while another thread
             # lives on no longer shows its program in /proc, and instances() misses it (#1493).
@@ -3136,11 +3137,15 @@ def kitokey_llm_written(now: dt.datetime) -> None:
                 time.sleep(0.01)
             heard = time.monotonic() - sent if logged("shell.terminated") > count else None
             wait_for(None, lambda _: not [pid for pid in signalled if living(pid)], 3)
+            gone = time.monotonic() - sent if not [pid for pid in signalled if living(pid)] else None
     except WebDriverException:
         pass
+    killed = logged("shell.llm_killed") - kills if heard is not None else 0
     left = [pid for pid in signalled if living(pid)] if heard is not None else instances()
     check("SIGTERM while kitokey-llm is still starting: Kitokey says it heard it within 1.5 s and leaves, never held for the engine (#1493)",
           heard is not None and heard < 1.5 and not left, [heard, left])
+    check("SIGTERM while kitokey-llm is still starting: the engine killed by its pid, said once, Kitokey gone within 1.5 s (#1493)",
+          killed == 1 and gone is not None and gone < 1.5, [killed, gone])
     for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
         with contextlib.suppress(ProcessLookupError):
             os.kill(pid, signal.SIGKILL)
