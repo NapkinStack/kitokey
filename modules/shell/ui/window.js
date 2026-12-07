@@ -3641,7 +3641,7 @@ function speakersButton(card, names, read, words, session) {
   return open;
 }
 
-function transcriptCard(read, words, session, onPage, previous, speakers, voices) {
+function transcriptCard(read, words, session, onPage, previous, speakers, voices, voicesLost) {
   // The sides' names as kept (#1205), and the voices' a person gave lines (D131): none where the meeting cannot
   // hold them; renamed in place below.
   const names = speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null;
@@ -3732,6 +3732,13 @@ function transcriptCard(read, words, session, onPage, previous, speakers, voices
   said_.id = "correction-said";
   said_.setAttribute("role", "status");
   card.append(said_);
+  // Lines a person named that a redo found no line for (D131): said, never dropped; the earlier version keeps them.
+  if (voicesLost > 0) {
+    const lost = element("p", "note", voicesLost === 1 ? words.voices_lost_one : fill(words.voices_lost, voicesLost));
+    lost.id = "voices-lost";
+    lost.setAttribute("role", "status");
+    card.append(lost);
+  }
   for (const segment of read.segments) {
     const line = element("li");
     line.dataset.track = segment.track;
@@ -4149,7 +4156,7 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices, voices_lost }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -4317,7 +4324,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   meetingTabs(columns, nameOf(session), words, minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version),
-    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices), minutes.state !== "absent");
+    transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices, voices_lost), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";
   // A name being typed is kept the same way, with its refusal and where the caret was (D70).
