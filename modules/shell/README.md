@@ -399,8 +399,9 @@ container with no Ollama, under a user of its own, its display `xvfb-run`'s and 
 
 The card spoke English: the container has no French locale. At f3176a45 the checks « the button offers the engine
 with its size, its host said » and « while it came, the card said how far and how long » were red, because the model
-had been put in place beforehand. At bc8d4836 the second was ok and the first failed. The offer is seen in the
-run's driver log only, at 03:09:43: « Download the summary engine (5 GB) », « From huggingface.co, verified before use ».
+had been put in place beforehand. At bc8d4836 the second held. The first failed because the run judged
+Kitokey's second start in the same container, the model fetched by then. The first start's driver log shows the offer
+with its size at 03:09:43: « Download the summary engine (5 GB) », « From huggingface.co, verified before use ».
 
 ## What it owes its crates' authors
 
