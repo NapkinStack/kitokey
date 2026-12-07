@@ -1842,6 +1842,10 @@ pub struct Window {
     /// meeting's page bar, after the step. When: both steps' speeds are known and more than thirty
     /// seconds are left. At most: « about 100 min ». Placeholders: {} the minutes, rounded.
     pub making_left: &'static str,
+    /// The step to come, under a meeting's page bar while its transcript is made and its summary will
+    /// follow (D153, the audit's mock §1). Shows: a meeting's page, the bar's caption. When: the
+    /// transcript is made and a summary is to follow it. At most: as written. Placeholders: none.
+    pub making_then_minutes: &'static str,
     /// Said on its page once the user cancelled its transcript, or its minutes: what was there stays.
     /// Shows: a meeting's page, where its transcript is. When: the user cancelled its transcript.
     /// At most: no limit. Placeholders: none.
@@ -2750,6 +2754,7 @@ pub fn window(language: Language) -> Window {
             making_cancel: "Cancel",
             making_cancel_failed: "Kitokey could not cancel: {}",
             making_left: "about {} min",
+            making_then_minutes: "Step 1 of 2, then the summary",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
             record_start: "Start recording",
@@ -3398,6 +3403,7 @@ pub fn window(language: Language) -> Window {
             making_cancel: "Annuler",
             making_cancel_failed: "Kitokey n’a pas pu annuler\u{a0}: {}",
             making_left: "environ {}\u{a0}min",
+            making_then_minutes: "Étape 1 sur 2, puis le compte rendu",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
             record_start: "Démarrer un enregistrement",

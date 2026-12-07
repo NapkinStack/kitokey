@@ -1720,3 +1720,11 @@ fn a_tab_is_a_segment_of_its_list_the_chosen_one_raised() {
     // Its words read on the band, the chosen one's on the surface (ROLE_PAIRS).
     assert!(ROLE_PAIRS.contains(&("--color-text-soft", "--color-sunken", 4.5)));
 }
+
+/// D153: a meeting's making is drawn by the design system's progress card (`components.css`'s `.progress`, the
+/// audit's F1): the window keeps no rule of its own for the old card.
+#[test]
+fn a_making_is_the_design_systems_progress_card() {
+    let window = without_css_comments(include_str!("../ui/window.css"));
+    assert!(!window.contains(".card.making"), "a `.card.making` rule is left in window.css");
+}

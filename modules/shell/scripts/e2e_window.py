@@ -1175,16 +1175,18 @@ def asking_less_motion(window: Window) -> Window:
     return window
 
 
-# The page's bar, each part's opaque colours and opacity, and the card's colour behind it (#954).
+# The page's bar (D153's progress card): each step's track, its fill's opaque colours, opacity and width, and the
+# card's colour behind it (#954).
 BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m) => m[1].split(',').map(Number))"
                "  .filter((c) => c.length < 4 || c[3] > 0).map((c) => c.slice(0, 3));"
                " const m = document.getElementById('making'); if (!m) return null; let e = m, behind = null;"
                " while (e && !behind) { behind = rgb(getComputedStyle(e).backgroundColor)[0] || null; e = e.parentElement; }"
-               " return {behind, parts: [...m.querySelectorAll('.segment')].map((g) => { const s = getComputedStyle(g);"
-               "  return {state: g.dataset.state, opacity: Number(s.opacity), colours: rgb(s.backgroundImage + ' ' + s.backgroundColor),"
-               "   repeating: s.backgroundImage.startsWith('repeating-linear-gradient'), width: g.getBoundingClientRect().width,"
+               " return {behind, parts: [...m.querySelectorAll('.bars > .bar')].map((g) => { const f = g.firstElementChild, s = getComputedStyle(f);"
+               "  return {state: g.dataset.state, track: rgb(getComputedStyle(g).backgroundColor)[0] || null, opacity: Number(s.opacity) * Number(getComputedStyle(g).opacity),"
+               "   colours: rgb(s.backgroundImage + ' ' + s.backgroundColor), repeating: s.backgroundImage.startsWith('repeating-linear-gradient'),"
+               "   filled: f.getBoundingClientRect().width, width: g.getBoundingClientRect().width,"
                "   period: (() => { const stop = [...s.backgroundImage.matchAll(/(\\d+(?:\\.\\d+)?)(px|%)/g)].pop();"
-               "     return stop ? Number(stop[1]) * (stop[2] === '%' ? g.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
+               "     return stop ? Number(stop[1]) * (stop[2] === '%' ? f.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
 
 
 def contrast(one: list[float], other: list[float]) -> float:
@@ -1196,11 +1198,14 @@ def contrast(one: list[float], other: list[float]) -> float:
     return (light + 0.05) / (dark + 0.05)
 
 
-def parts_contrast(got: dict | None) -> list[tuple[str, float, float]]:
-    """Each part of the bar: its state, the lowest contrast of its colours against the card, its opacity."""
+def parts_contrast(got: dict | None) -> list[tuple[str, float, float, float, bool]]:
+    """Each step of the bar: its state, its fill's lowest contrast against the card and against its track, its
+    opacity, and whether it is filled at all — a step to come is its track alone, said by the caption (D153)."""
     if not got or not got["behind"]:
         return []
-    return [(part["state"], round(min((contrast(c, got["behind"]) for c in part["colours"]), default=0.0), 2), part["opacity"])
+    return [(part["state"], round(min((contrast(c, got["behind"]) for c in part["colours"]), default=0.0), 2),
+             round(min((contrast(c, part["track"]) for c in part["colours"]), default=0.0), 2) if part["track"] else 0.0,
+             part["opacity"], part["filled"] > 0)
             for part in got["parts"]]
 
 
@@ -8969,12 +8974,12 @@ def page_one_bar(now: dt.datetime) -> None:
     bar = ("const m = document.getElementById('making'); if (!m || !m.getClientRects().length) return null;"
            " const s = document.getElementById('making-step'), c = document.getElementById('making-cancel');"
            " return {step: s ? s.textContent : null, live: s ? s.getAttribute('aria-live') : null, by: m.querySelector('.by').textContent,"
-           " segments: [...m.querySelectorAll('.segment')].map(g => g.dataset.state),"
+           " segments: [...m.querySelectorAll('.bars > .bar')].map(g => g.dataset.state),"
            " cancel: !!c && m.contains(c) && c.getClientRects().length > 0,"
            " cards: [...document.querySelectorAll('.making-state.making')].filter(e => e.getClientRects().length).length}")
     gates = [WORK / "gate-hearing", WORK / "gate-minutes"]
-    # What makes the step and for how long, as the cards said it: « model · m:ss ».
-    timed = re.compile(r"\S.* · \d+:\d\d$")
+    # For how long, never by which model (D153): « m:ss ».
+    timed = re.compile(r"^\d+:\d\d$")
     for language, short, theme, hearing, writing in (
         ("fr_FR.UTF-8", "fr", "light", "Transcription en cours", "Rédaction du compte rendu"),
         ("en_US.UTF-8", "en", "dark", "Transcribing", "Writing summary"),
@@ -8999,11 +9004,40 @@ def page_one_bar(now: dt.datetime) -> None:
                       first and got["segments"] == ["running", "next"] and got["live"] == "polite" and got["cancel"] and got["cards"] == 0
                       and bool(timed.match(got["by"])), got)
                 shot_themed(browser, f"d92-page-bar-{short}-{theme}", theme)
-                # WCAG 2.2 SC 1.4.11: each part, the one to come too, at 3:1 at least against the card (#954).
+                # The design system's progress card (D153, the audit's F1 and mock §1): padded, no border, a slim
+                # track per step on --color-sunken, filled with --color-accent; « Annuler » a ghost button; no model
+                # id on its line, the step to come said in a caption; the header's chip gone while the card shows.
+                look = browser.execute_script(
+                    "const m = document.getElementById('making'), s = getComputedStyle(m);"
+                    " const colour = (v) => { const p = document.createElement('span'); p.style.color = v; m.append(p);"
+                    "   const c = getComputedStyle(p).color; p.remove(); return c; };"
+                    " return {width: innerWidth, progress: m.classList.contains('progress'),"
+                    "  padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],"
+                    "  border: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],"
+                    "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
+                    "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
+                    "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
+                    "  ghost: !!document.querySelector('#making .task #making-cancel.button.ghost'),"
+                    "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
+                    "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
+                then = {"fr": "Étape 1 sur 2, puis le compte rendu", "en": "Step 1 of 2, then the summary"}[short]
+                check(f"{short}, {theme}: the transcript made, the design system's progress card: padded 16 px, no border, a 6 px track per"
+                      " step on --color-sunken filled with --color-accent, « Annuler » a ghost button, no model id, the step to come said,"
+                      " no « Transcription… » chip in the header; the step running with no value, the step to come at 0"
+                      " (WAI-ARIA 1.2 progressbar: an unknown value has no aria-valuenow) (D153)",
+                      look["width"] == 1100 and look["progress"] and look["padding"] == ["16px"] * 4 and look["border"] == ["0px"] * 4
+                      and [b[0] for b in look["bars"]] == ["running", "next"] and [b[4] for b in look["bars"]] == [None, "0"] and all(b[1] == 6 and b[2] == look["sunken"] for b in look["bars"])
+                      and look["bars"][0][3] == look["accent"] and look["ghost"]
+                      and look["task"] is not None and not re.search(r"one-bar|mistral|\.bin", look["task"])
+                      and look["caption"] == then and look["head"] == [], look)
+                # WCAG 2.2 SC 1.4.11: the step running filled at 3:1 at least against the card and against its track,
+                # never dimmed (#954); the step to come its track alone, said in words by the caption (D153, 1.4.1).
                 seen = parts_contrast(browser.execute_script(BAR_COLOURS))
-                check(f"{short}, {theme}: each part of the bar, the step to come too, at 3:1 at least against the card, never dimmed (#954)",
-                      [s for s, _, _ in seen] == ["running", "next"] and all(ratio >= 3 and opacity == 1 for _, ratio, opacity in seen), seen)
-                # Said in the run's output, for the test sheet: each part's lowest ratio, and its opacity.
+                check(f"{short}, {theme}: the step running filled at 3:1 at least against the card and its track, never dimmed;"
+                      " the step to come its track alone, said by the caption (#954, D153)",
+                      [p[0] for p in seen] == ["running", "next"] and seen[0][1] >= 3 and seen[0][2] >= 3 and seen[0][3] == 1 and seen[0][4]
+                      and not seen[1][4] and look["caption"] == then, seen)
+                # Said in the run's output, for the test sheet: each step's lowest ratios, its opacity, whether filled.
                 print(f"        {short}, {theme}, measured: {seen}")
                 # Between the two steps — its transcript written, its summary not yet in line — the shell says the
                 # meeting `between` them. That moment lasts a few milliseconds with no program to hold it open, so
@@ -9023,12 +9057,15 @@ def page_one_bar(now: dt.datetime) -> None:
                 browser.execute_script("window.barSeen = []; window.barSaid = []; const s = document.getElementById('making-step'); window.stepNode = s;"
                                        " new MutationObserver(() => window.barSaid.push(s.textContent)).observe(s, {childList: true, characterData: true, subtree: true});"
                                        " window.barTick = setInterval(() => { const m = document.getElementById('making');"
-                                       "   window.barSeen.push(m && m.getClientRects().length ? [...m.querySelectorAll('.segment')].map(g => g.dataset.state).join() : 'gone'); }, 50)")
+                                       "   window.barSeen.push(m && m.getClientRects().length ? [...m.querySelectorAll('.bars > .bar')].map(g => g.dataset.state).join() : 'gone'); }, 50)")
                 gates[0].unlink()
                 second = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == writing, 15)
                 got = browser.execute_script(bar)
-                check(f"{short}: then its summary: the same bar, the transcript's part full, the summary's running, « Annuler » in it (D92)",
-                      second and got["segments"] == ["done", "running"] and got["cancel"] and got["cards"] == 0 and bool(timed.match(got["by"])), got)
+                values = browser.execute_script("return [...document.querySelectorAll('#making .bars > .bar')].map((b) => b.getAttribute('aria-valuenow'))")
+                check(f"{short}: then its summary: the same bar, the transcript's part full at 100, the summary's running with no value,"
+                      " « Annuler » in it (D92; WAI-ARIA 1.2 progressbar, D153)",
+                      second and got["segments"] == ["done", "running"] and values == ["100", None] and got["cancel"] and got["cards"] == 0
+                      and bool(timed.match(got["by"])), [got, values])
                 # Reached by the keyboard, « Annuler » stays the same node while its step runs: the bar's
                 # readings, two of them at least, never take its focus away (#938, ines' mutant I).
                 reached = browser.execute_script("const c = document.getElementById('making-cancel'); c.focus(); window.cancelNode = c; return document.activeElement === c")
@@ -9106,11 +9143,12 @@ def page_one_bar(now: dt.datetime) -> None:
                 got = browser.execute_script(BAR_COLOURS)
                 seen = parts_contrast(got)
                 running = next((part for part in (got or {}).get("parts", []) if part["state"] == "running"), None)
-                check(f"{short}, {theme}, less motion: the running part never dimmed, each colour at 3:1 at least, a pattern across it, never one fill nor a partial one (#954)",
-                      shown and still and all(ratio >= 3 and opacity == 1 for _, ratio, opacity in seen)
-                      and running is not None and len({tuple(c) for c in running["colours"]}) > 1 and running["repeating"]
+                check(f"{short}, {theme}, less motion: the running step never dimmed, its stripes at 3:1 at least against the card and its"
+                      " track, a pattern across the whole track, never one fill nor a partial one (#954, D153)",
+                      shown and still and seen and seen[0][0] == "running" and seen[0][1] >= 3 and seen[0][2] >= 3 and seen[0][3] == 1
+                      and running is not None and running["repeating"] and abs(running["filled"] - running["width"]) <= 1
                       and running["period"] is not None and running["period"] <= running["width"] / 4,
-                      [still, seen, running and [running["repeating"], running["period"], running["width"]]])
+                      [still, seen, running and [running["repeating"], running["period"], running["filled"], running["width"]]])
                 print(f"        {short}, {theme}, less motion, measured: {seen}")
                 shot_themed(browser, f"d92-page-bar-still-{short}-{theme}", theme)
             finally:
@@ -19642,7 +19680,8 @@ def main() -> int:
                    " ? `${document.getElementById('making-step').textContent} · ${m.querySelector('.by').textContent}` : ''")
             shown = wait_for(browser, lambda b: "Rédaction du compte rendu" in b.execute_script(bar), 3)
             said = browser.execute_script(bar)
-            check("while they are written, the page says so — what, by which model, for how long", shown and "Qwen3 14b" in said and "0:0" in said, said)
+            check("while they are written, the page says so — what, for how long —, never by which model (D153)",
+                  shown and "0:0" in said and "qwen" not in said.lower(), said)
             # Asked meanwhile for another meeting: it waits its turn, said on its page and in the list.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_14-00'")
             wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"))
@@ -20013,8 +20052,9 @@ def main() -> int:
                    " ? `${document.getElementById('making-step').textContent} · ${m.querySelector('.by').textContent}` : ''")
             making_ = wait_for(browser, lambda b: "Transcription en cours" in b.execute_script(bar), 3)
             shot(browser, "7-transcript-making")
-            check("while it is made, the page's bar says so — what, by which model, for how long (D92)",
-                  making_ and "Whisper small · 0:0" in browser.execute_script(bar) and not browser.find_elements(By.ID, "transcript-again"), browser.execute_script(bar))
+            check("while it is made, the page's bar says so — what, for how long —, never by which model (D92, D153)",
+                  making_ and "Transcription en cours · 0:0" in browser.execute_script(bar) and "whisper" not in browser.execute_script(bar).lower()
+                  and not browser.find_elements(By.ID, "transcript-again"), browser.execute_script(bar))
             browser.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: '2026-10-18_11-00', model: arguments[0]})", paths[0])
             lined = lambda b: b.execute_async_script("window.__TAURI__.core.invoke('makings').then(m => arguments[arguments.length - 1](m.transcripts_waiting))")
             queued = wait_for(browser, lambda b: lined(b) == ["2026-10-18_11-00"], 3)
