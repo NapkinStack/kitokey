@@ -725,8 +725,11 @@ fn ends_on_sigterm(app: &AppHandle) {
             }
         };
         terminated.recv().await;
-        tracing::info!("shell.terminated");
         let shell = app.state::<Shell>();
+        // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
+        // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        shell.llm.stop_within(Duration::from_millis(500));
+        tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()
             .filter_map(|slot| slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone())

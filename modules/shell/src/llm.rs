@@ -127,6 +127,15 @@ impl Engine {
             let _ = answer.recv();
         }
     }
+
+    /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed —
+    /// an engine still starting is stopped once it is ready, or by the system when Kitokey goes.
+    pub fn stop_within(&self, within: Duration) {
+        let (reply, answer) = mpsc::channel();
+        if self.asks.send(Ask::Stop(reply)).is_ok() {
+            let _ = answer.recv_timeout(within);
+        }
+    }
 }
 
 struct Running {
