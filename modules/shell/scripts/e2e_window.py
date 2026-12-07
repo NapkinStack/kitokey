@@ -6520,8 +6520,10 @@ def speakers_by_line(now: dt.datetime) -> None:
     person's own (`transcript/v1`'s `voice` and `given`, #1244), its name in `speakers.json`'s `voices`; « Toutes les
     lignes de cette voix » names every line of it; Escape closes it as it was; a blank name is said under the field,
     what was typed kept; the field stays when the window comes back. Each line's speaker follows its line in the
-    order of Tab (D62). By keyboard alone; axe on the open field. No name is logged."""
-    print("DJ. each line of a transcript named by the user: one line, or a voice everywhere (D131)")
+    order of Tab (D62). A transcript made again keeps the
+    voices given, carried by their stretch of the clock, and says the named lines it could not find again (D113).
+    By keyboard alone; axe on the open field. No name is logged."""
+    print("DJ. each line of a transcript named by the user: one line, or a voice everywhere, kept across a redo (D131)")
     meetings = WORK / "speakers-by-line"
     meeting = meetings / "2026-11-30_14-00"
     session(meeting, now - dt.timedelta(hours=2), 1, {}, form="v3")
@@ -6540,11 +6542,25 @@ def speakers_by_line(now: dt.datetime) -> None:
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":3.5,"end":5.0,"text":"Je confirme pour la 2.4."}\n'
         '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":5.5,"end":7.0,"text":"Et la démo vendredi."}\n'
         '{"type":"complete","duration":7.0}\n')
+    # A model on disk for the redo (D113): the stand-in transcriber writes one line, local, 0.0–1.0.
+    data = WORK / "data-speakers-by-line"
+    model = data / "kitokey" / "models" / "ggml-tiny-a.bin"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"\0" * 16)
+    idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
+            " && m.transcripts_waiting.length === 0 && m.minutes_waiting.length === 0)")
     whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
-    held = lambda: [json.loads(line) for line in current.read_text().splitlines() if line.strip()]
+    def text() -> str:
+        # Set aside while it is made again: absent for a moment, read as empty, never raised.
+        try:
+            return current.read_text()
+        except OSError:
+            return ""
+    held = lambda: [json.loads(line) for line in text().splitlines() if line.strip()]
     voices = lambda: (json.loads((meeting / "speakers.json").read_text()) if (meeting / "speakers.json").is_file() else {}).get("voices")
     panel_open = lambda b: bool(b.find_elements(By.ID, "voice-name"))
-    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{model}"\n')
+    window.env.update(XDG_DATA_HOME=str(data))
     with window as browser:
         def page():
             browser.execute_script("location.hash = '#/'")
@@ -6660,6 +6676,20 @@ def speakers_by_line(now: dt.datetime) -> None:
         page()
         check("read again with the meeting: the names stay",
               browser.execute_script(whos) == ["Vous", "Les autres", "Maya Durand", "Maya Durand"], browser.execute_script(whos))
+
+        # Criterion 3: a redo keeps them. The stand-in writes one line, local, 0.0–1.0: « Vous »'s line given to
+        # Sarah falls within it; the call's two named lines have none and are said.
+        name(0, "Sarah")
+        browser.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})",
+                               meeting.name, str(model))
+        made = wait_for(browser, lambda b: "Refait avec" in text() and b.execute_script(idle), 20)
+        carried = wait_for(None, lambda b: (held()[1:2] or [{}])[0].get("voice") == "#1", 10)
+        page()
+        said = "return [...document.querySelectorAll('#meeting [role=status]')].map(s => s.textContent).join(' ')"
+        check("made again: the line given to Sarah keeps its voice and its name (D113)",
+              made and carried and browser.execute_script(whos) == ["Sarah"], [made, held()[1:2], browser.execute_script(whos)])
+        check("the named lines the new transcript does not hold are said, never dropped silently",
+              wait_for(browser, lambda b: "2 lignes nommées" in b.execute_script(said), 5), browser.execute_script(said))
     logs = WORK / "state" / "kitokey" / "logs"
     logged = [line for log in sorted(logs.glob("*.jsonl")) for line in log.read_text().splitlines()]
     given = [line for line in logged if "shell.voice_given" in line]
