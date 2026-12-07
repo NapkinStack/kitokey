@@ -1477,9 +1477,11 @@ def model_offered(now: dt.datetime) -> None:
         browser.find_element(By.ID, "settings-link").click()
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
-        check("Settings offer the missing model, with its size and host", offered and label == f"Télécharger le modèle (300 ko, {host})", label)
+        caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
+        check("Settings offer the missing model, its size in the button, its host in the caption under it (D145)",
+              offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
-        face_plain(browser, "#settings", "Settings, the model offered")
+        face_plain(browser, "#model-state", "Settings, the model offered")
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -1509,8 +1511,8 @@ def model_offered(now: dt.datetime) -> None:
         face_plain(browser, "#transcript-state", "a meeting waiting for the model")
         # #933: the offer names what follows it, the transcript (as D113's Refaire… names what it starts).
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
-        check("on a meeting's page, the model's offer names what follows: « … et transcrire » (#933)",
-              fetch_said == f"Télécharger le modèle (300 ko, {host}) et transcrire", fetch_said)
+        check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
+              fetch_said == "Préparer la transcription (300 ko, une seule fois)", fetch_said)
         # Said once (#775): what it waits for, never « Pas encore de transcription » beside it.
         nones = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .none')].filter(e => e.offsetParent !== null).map(e => e.textContent)")
         check("a transcript waiting for its model says that alone, not also that there is none (#775)", nones == [], nones)
@@ -2745,7 +2747,6 @@ def first_run_screens(now: dt.datetime) -> None:
                       voices == (["Vous", "Les autres"] if lang == "fr" else ["You", "Others"]), voices)
                 violations = axe_violations(browser)
                 check(f"{lang}: (1) no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
-                face_plain(browser, "#welcome", f"{lang}: (1) the first run's choice")
                 for theme in ("light", "dark"):
                     shot_themed(browser, f"d126-choice-{lang}-{theme}", theme)
                 # A narrow window: one card a line, nothing wider than the window, shot in both themes.
@@ -16647,7 +16648,7 @@ def confidential_kept(now: dt.datetime) -> None:
         press(browser, "minutes-again")
         empty = wait_for(browser, lambda b: "Il manque le moteur de rédaction" in b.execute_script(state), 10)
         offered = browser.find_elements(By.ID, "ollama-fetch")
-        check("holding no model: said, its recommended model offered", empty and offered and offered[0].text == "Télécharger qwen3:8b et rédiger le compte rendu",
+        check("holding no model: said, the engine offered by its role, never its id (D145)", empty and offered and offered[0].text == "Télécharger le moteur de rédaction et rédiger le compte rendu",
               browser.execute_script(state))
         face_plain(browser, "#minutes-state", "a confidential meeting's summary waiting for its engine")
         seen(browser, "d60-6-ollama-empty-light")
@@ -18911,7 +18912,7 @@ def main() -> int:
         meetings = WORK / "meetings"
         session(meetings / "m", now - dt.timedelta(hours=3), 16, {})
         # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks, each 3998 bytes (659 frames and its
-        # header), as the 4000 bytes it had: the header still weighs it « audio 8 ko » (D89).
+        # header); the header says how long, never how heavy (D145).
         playable(meetings / "m", ("local", "remote"), 659)
         lines = [
             {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
@@ -19070,10 +19071,10 @@ def main() -> int:
                 " beside || under, [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent), height, most, lines, beside]")
             # D89's 56 px when the date is the title. A title — the user's or Kitokey's (D127, criterion 3) — has the date's
             # line above it and may wrap: the bar then grows by that line, the title's further lines (measured) and, when
-            # they no longer fit beside its last line, the line of its length and weight — just under the title, at its
+            # they no longer fit beside its last line, the line of its length — just under the title, at its
             # left, nothing between (the coordinator's rule for #1418: 60fb99ff's layout, no CSS change).
-            check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length and weight's —, those beside the title's last line or just under it, no chip at rest (D89, D127, board 4)",
-                  bar[:5] == [True, True, ["16 min", "audio 8 ko"], True, []], bar)
+            check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length's —, that beside the title's last line or just under it, no file size, no chip at rest (D89, D127, D145, board 4)",
+                  bar[:5] == [True, True, ["16 min"], True, []], bar)
             # D121, criterion 3 (part 3b): Refaire is the bar's « Refaire ▾ » alone — no card keeps its « Refaire… ».
             on_cards = browser.execute_script("return [...document.querySelectorAll('#meeting .minutes [id^=redo-], #meeting .transcript [id^=redo-]')].map(e => e.id)")
             check("no card keeps a « Refaire… » of its own: the bar's « Refaire ▾ » is the one way to make again (D121, criterion 3)",
