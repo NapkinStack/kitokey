@@ -2107,7 +2107,7 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
     /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
-    /// The model's download ({} its size), and where from ({} the host).
+    /// The gesture and its size, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
     /// here yet. At most: one line. Placeholders: {} its size.
     pub welcome_fetch: &'static str,
@@ -2454,7 +2454,7 @@ pub fn window(language: Language) -> Window {
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
             speech_missing: "Apple’s model not downloaded yet",
-            speech_fetch: "Download Apple’s model (macOS fetches it from Apple)",
+            speech_fetch: "Set up transcription (macOS downloads it from Apple)",
             speech_fetching: "macOS is downloading Apple’s model…",
             speech_failed: "Couldn’t download Apple’s transcription. Try again later; Kitokey’s own is still available.",
             service_option: "A service I name",
@@ -2864,7 +2864,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Off (you can turn it on in Settings)",
             welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
             welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Download the model ({})",
+            welcome_fetch: "Set up transcription ({}, once)",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -3090,7 +3090,7 @@ pub fn window(language: Language) -> Window {
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
             speech_missing: "modèle d’Apple pas encore téléchargé",
-            speech_fetch: "Télécharger le modèle d’Apple (macOS le télécharge depuis Apple)",
+            speech_fetch: "Préparer la transcription (macOS la télécharge depuis Apple)",
             speech_fetching: "macOS télécharge le modèle d’Apple…",
             speech_failed: "Impossible de télécharger la transcription d’Apple. Réessayez plus tard\u{202f}; celle de Kitokey reste disponible.",
             service_option: "Un service que je choisis",
@@ -3524,7 +3524,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
             welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Télécharger le modèle ({})",
+            welcome_fetch: "Préparer la transcription ({}, une seule fois)",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",
