@@ -121,6 +121,9 @@ const ICONS = {
   "rotate-ccw": ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
   // Lucide's history (ISC, ui/LUCIDE-LICENSE): a card's « Versions » (D160).
   history: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"],
+  // Lucide's laptop and cloud (ISC, ui/LUCIDE-LICENSE): a version made on this computer, or by a service (D160).
+  laptop: ["M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z", "M20.054 15.987H3.946"],
+  cloud: ["M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"],
   "trash-2": ["M10 11v6", "M14 11v6", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M3 6h18", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
   folder: ["M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"],
   // Lucide's webhook, hash and globe (ISC, ui/LUCIDE-LICENSE): a webhook, a channel, an online service — the page's own,
@@ -2612,24 +2615,25 @@ function fitToChoice(pick, frames = 10) {
   if (document.fonts.status !== "loaded") document.fonts.ready.then(() => fitToChoice(pick, 0));
 }
 
-// The one button beside a version's list that starts its making again with the model chosen (D93).
-function startsOnPage(id, words, command) {
-  const go = element("button", "primary");
-  go.type = "button";
-  go.id = id;
-  go.addEventListener("click", async () => {
-    waiting(go, true);
-    try {
-      await command();
-      // Asked: its state is said where it is made (D25).
-      (go.closest(".page-redo") ?? go).hidden = true;
-      readMakings();
-    } catch (why) {
-      go.replaceWith(element("p", "note warn", fill(words.not_saved, why)));
-    }
-    waiting(go, false);
-  });
-  return go;
+// A version's line of provenance (D160): a chip — this computer's a laptop, a service's a cloud and its host — with the
+// model's name, then the date, faint. The whole sentence is the chip's name and tooltip, read as one (WCAG 1.1.1), the
+// date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog. `where`: "here",
+// "service", or null when the file does not say, no icon then claiming either.
+function metaLine(sentence, model, where, host, when) {
+  const line = element("p", "maker");
+  const chip = element("span", `model-chip${where ? ` ${where}` : ""}`);
+  chip.setAttribute("role", "img");
+  chip.setAttribute("aria-label", sentence);
+  chip.title = sentence;
+  if (where) chip.append(icon(where === "service" ? "cloud" : "laptop"));
+  chip.append(host ? `${model} · ${host}` : model);
+  line.append(chip);
+  if (when) {
+    const date = element("span", "when", when);
+    date.setAttribute("aria-hidden", "true");
+    line.append(date);
+  }
+  return line;
 }
 
 // The last version a redo replaced (D113): brought back by one button that names its time and model;
@@ -3016,27 +3020,11 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   // Written on this computer (`local`, minutes/v2): said so, never the contract's word (#1080).
   const from = read.provider === "local" ? `, ${words.on_computer}` : read.provider ? fill(words.written_via, read.provider) : "";
   const by = read.model ? modelSaid(read.model) + from : "";
-  // Its model a list in its place (D93, criterion 5); none named, the line alone.
-  // The model a list: written on this computer said after it, as without a list (#1090); a service's list says its host.
-  const placed = read.provider === "local" ? from : "";
-  const maker = (when
-    ? fill(words.minutes_of, when) + (by ? ` · ${IN_LINE}${placed}` : "")
-    : read.model ? fill(words.written_by, IN_LINE) + placed : fill(words.written_by, "—") + from) + tookAndCost(read, words);
-  if (by) {
-    const go = startsOnPage("page-minutes-do", words, () =>
-      window.__TAURI__.core.invoke("minutes_redo", { name: nameOf(session), provider: null, model: null }));
-    // Another model chosen: above its button, which made the summary shown — the line names the choice (D93).
-    const box = element("div", "page-redo");
-    const was = element("p", "says", fill(words.minutes_made_with, by));
-    was.id = "page-minutes-was";
-    box.append(was, go);
-    // The version's model: the one its line names, made here unless a host says otherwise.
-    // Its list names the model alone when the line says « sur cet ordinateur » after it (#1231).
-    const version = { said: placed ? modelSaid(read.model) : by, is: (chosen, offered) => chosen.model === read.model
-      && (read.provider && read.provider !== "local" ? via(chosen.provider) === read.provider : chosen.provider === offered.ollama_address) };
-    const [pick, said] = modelOnPage(onPage, words, "minutes", version, go, words.redo_minutes_do, words.redo_title, box);
-    card.append(lineWith(maker, pick), said, box);
-  } else card.append(element("p", "maker", maker));
+  // A chip once its model is named (D160); none named, the line alone.
+  const sentence = (when ? fill(words.minutes_of, when) + (by ? ` · ${by}` : "") : by ? fill(words.written_by, by) : fill(words.written_by, "—") + from)
+    + tookAndCost(read, words);
+  const where = read.provider === "local" ? "here" : read.provider ? "service" : null;
+  card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
   if (read.structure) {
     const named = element("p", "says", "");
@@ -3650,7 +3638,7 @@ function speakersButton(card, names, read, words, session) {
   return open;
 }
 
-function transcriptCard(read, words, session, onPage, previous, speakers, voices, voicesLost) {
+function transcriptCard(read, words, session, previous, speakers, voices, voicesLost) {
   // The sides' names as kept (#1205), and the voices' a person gave lines (D131): none where the meeting cannot
   // hold them; renamed in place below.
   const names = speakers ? { ...speakers, voices: { ...(voices ?? {}) } } : null;
@@ -3713,25 +3701,11 @@ function transcriptCard(read, words, session, onPage, previous, speakers, voices
   // a transcript that does not say it, its model alone, as before.
   const when = madeOn(words, read.made);
   const by = service ? (read.model || "—") + fill(words.written_via, read.engine) : read.model ? spoken(read.model) : read.engine || "";
-  // Its model a list in its place once it is whole (D93, criterion 5); none named, the line alone.
-  const choice = by && read.complete;
-  const heardSaid = when
-    ? fill(words.transcribed_on, when) + (by ? ` · ${choice ? IN_LINE : by}` : "")
-    : fill(service ? words.written_by : words.heard_by, choice ? IN_LINE : by || "—");
-  if (choice) {
-    const go = startsOnPage("page-transcription-do", words, () => window.__TAURI__.core.invoke("transcript_redo_own", { name: nameOf(session) }));
-    const box = element("div", "page-redo");
-    const was = element("p", "says", fill(words.transcript_made_with, by));
-    was.id = "page-transcription-was";
-    box.append(was, go);
-    // Made again, the transcript is another file: a person's corrections are not in it (ADR-0014).
-    if (read.segments.some((segment) => segment.edited)) box.append(element("p", "note warn", words.redo_loses_corrections));
-    const version = { said: by, is: (chosen) => read.engine === "SpeechAnalyzer" ? chosen.engine === "speechanalyzer"
-      : service ? chosen.engine === "service" && chosen.model === read.model && via(chosen.provider) === read.engine
-      : chosen.engine === "whisper" && chosen.model === read.model };
-    const [pick, said] = modelOnPage(onPage, words, "transcription", version, go, words.redo_transcript_do, words.redo_transcript_title, box);
-    heard.append(lineWith(heardSaid + tookAndCost(read, words), pick), said, box);
-  } else heard.append(element("p", "maker", heardSaid + tookAndCost(read, words)));
+  // A chip once its model is named (D160); none named, the line alone.
+  const heardSaid = (when ? fill(words.transcribed_on, when) + (by ? ` · ${by}` : "") : fill(service ? words.written_by : words.heard_by, by || "—"))
+    + tookAndCost(read, words);
+  const model = service ? read.model || "—" : read.model ? spoken(read.model) : read.engine;
+  heard.append(by ? metaLine(heardSaid, model, service ? "service" : "here", service ? read.engine : "", when) : element("p", "maker", heardSaid));
   card.append(heard);
   if (!read.complete) card.append(element("p", "note", words.being_made));
   if (read.unread > 0) card.append(element("p", "note", fill(words.unread, read.unread)));
@@ -4342,7 +4316,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   meetingTabs(columns, nameOf(session), words,
     cardTools(minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version), "minutes",
       () => redoDialog(session, words, "minutes")),
-    cardTools(transcriptCard(transcript, words, session, onPage, previous_transcript, speakers, voices, voices_lost), "transcript",
+    cardTools(transcriptCard(transcript, words, session, previous_transcript, speakers, voices, voices_lost), "transcript",
       () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent");
   // Shown again when the window comes forward: a search in progress in this meeting is kept.
   const searching = page.dataset.name === nameOf(session) ? (document.getElementById("search")?.value ?? "") : "";

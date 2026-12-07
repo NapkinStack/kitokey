@@ -332,18 +332,18 @@ select:hover, select:focus { border-color: var(--edge); }
 .corrected-since .note { margin: 0; }
 .maker, .make-with { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 .minutes > .primary, .transcript > .primary { align-self: flex-start; }
-/* A version's model, a list in its line (D93): the line's own size, a long name cut at the card's width,
-   said whole in its tooltip; under the line, which model made the version, then the button that makes it again. */
-.maker .page-model, .make-with .page-model { min-height: 0; max-width: 100%; padding: 0 4px; border-radius: 6px; font: inherit; text-overflow: ellipsis; vertical-align: baseline; appearance: none; -webkit-appearance: none; border-color: transparent; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; }
-/* A step's model on its line (#1094): a quiet list, its value and Lucide's chevron, a ground under the pointer. */
-.maker .page-model:hover, .make-with .page-model:hover { background: var(--raised); }
-.maker .chevron, .make-with .chevron { margin-left: -4px; color: var(--soft); pointer-events: none; }
+/* A summary waiting for its model (D93): the model a quiet list in its line, its value and Lucide's chevron, a ground under
+   the pointer (#1094), a long name cut at the card's width, said whole in its tooltip. */
+.make-with .page-model { min-height: 0; max-width: 100%; padding: 0 4px; border-radius: 6px; font: inherit; text-overflow: ellipsis; vertical-align: baseline; appearance: none; -webkit-appearance: none; border-color: transparent; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; }
+.make-with .page-model:hover { background: var(--raised); }
+.make-with .chevron { margin-left: -4px; color: var(--soft); pointer-events: none; }
+/* A version's line of provenance (D160): a chip — a laptop or a cloud, the model's name —, then the date in the line's
+   own secondary colour: the faint token reaches 4.46:1 in the dark theme, under AA's 4.5 (look.rs). */
+.maker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.model-chip { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--sp-6); padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text-soft); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.model-chip .glyph { flex: none; width: 14px; height: 14px; }
 .made > .maker { min-width: 0; }
 .made > .note { flex-basis: 100%; }
-.page-redo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.page-redo .says { margin: 0; }
-.made > .page-redo { flex-basis: 100%; }
-.page-redo .primary { max-width: 100%; padding-block: 6px; overflow-wrap: anywhere; text-align: start; }
 
 
 /* Freeing space (D11's third board). */

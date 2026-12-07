@@ -1665,16 +1665,6 @@ pub struct Window {
     /// Shows: a meeting's page, the summary's line of provenance, after who wrote it. When: the
     /// minutes name their format. At most: about 30 characters. Placeholders: {} the format's name.
     pub minutes_format: &'static str,
-    /// Shows: the summary's redo panel, its one button that starts, naming the making and its model
-    /// (D96): « Refaire le compte rendu avec Qwen3 14b ». When: a summary model is known, the meeting's,
-    /// the one chosen in « Avancé » or Settings'; else `redo_title`. At most: wraps inside the panel.
-    /// Placeholders: {} the model, as people say it.
-    pub redo_minutes_do: &'static str,
-    /// Shows: the transcript's redo panel, its one button that starts, naming its model (D96):
-    /// « Refaire la transcription avec Whisper Large V3 Turbo ». When: a transcription model is known;
-    /// else `redo_transcript_title`. At most: wraps inside the panel. Placeholders: {} the model, as
-    /// people say it.
-    pub redo_transcript_do: &'static str,
     /// Shows: the recording bar and Redo…, as a choice of a list; a meeting's page, after the model
     /// of minutes this computer wrote (#1080). When: appended to a local model's name. At most:
     /// about 20 characters. Placeholders: none.
@@ -1755,10 +1745,6 @@ pub struct Window {
     /// no summary yet (D93): « Faire le compte rendu avec Qwen3 14b ». When: a model is chosen there or
     /// named by Settings; else `make_minutes`. At most: no limit. Placeholders: {} the model, as people say it.
     pub make_minutes_with: &'static str,
-    /// Shows: a meeting's page, above the button that makes the summary again, the model that made the
-    /// one shown (D93). When: another model is chosen in its line. At most: no limit. Placeholders: {}
-    /// the model, as its line says it.
-    pub minutes_made_with: &'static str,
     /// Shows: a meeting's page, under the summary's line: a language model wrote it ([Store
     /// Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 11.16, #1092).
     /// When: a summary is shown. At most: one line. Placeholders: none.
@@ -1766,10 +1752,6 @@ pub struct Window {
     /// Shows: under a summary's section title, in the soft colour (#1234). When: the section was made with
     /// nothing in it. At most: 20 characters. Placeholders: none.
     pub section_empty: &'static str,
-    /// Shows: a meeting's page, above the button that makes the transcript again, the model that made
-    /// the one shown (D93). When: another model is chosen in its line. At most: no limit.
-    /// Placeholders: {} the model, as its line says it.
-    pub transcript_made_with: &'static str,
     /// What is made in the background, said on the pages (D25): the minutes being written (by,
     /// for how long), waiting their turn ({} before), waiting for the user's agreement to send them
     /// ({} the host) with the way to give it, not written ({} the reason); on a list's row.
@@ -2714,8 +2696,6 @@ pub fn window(language: Language) -> Window {
             format_default: "{} (default)",
             minutes_format: "{} format",
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
-            redo_minutes_do: "Write the summary again with {}",
-            redo_transcript_do: "Write the transcript again with {}",
             on_computer: "on this computer",
             redo_transcript_title: "Write the transcript again",
             redo_transcript_note: "The current transcript stays until the new one is finished, then goes to the trash. If something goes wrong, it’s kept.",
@@ -2741,10 +2721,8 @@ pub fn window(language: Language) -> Window {
             make_minutes: "Write summary",
             make_transcript: "Transcribe",
             make_minutes_with: "Write summary with {}",
-            minutes_made_with: "This summary was written with {}.",
             minutes_ai: "Written by AI: read it before you share it.",
             section_empty: "Nothing noted",
-            transcript_made_with: "This transcript was made with {}.",
             minutes_making: "Writing summary",
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
@@ -3366,8 +3344,6 @@ pub fn window(language: Language) -> Window {
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
-            redo_minutes_do: "Refaire le compte rendu avec {}",
-            redo_transcript_do: "Refaire la transcription avec {}",
             on_computer: "sur cet ordinateur",
             redo_transcript_title: "Refaire la transcription",
             redo_transcript_note: "La transcription actuelle reste en place jusqu’à ce que la nouvelle soit terminée, puis va à la corbeille. En cas d’échec, elle est conservée.",
@@ -3393,10 +3369,8 @@ pub fn window(language: Language) -> Window {
             make_minutes: "Rédiger le compte rendu",
             make_transcript: "Transcrire",
             make_minutes_with: "Rédiger le compte rendu avec {}",
-            minutes_made_with: "Ce compte rendu a été fait avec {}.",
             minutes_ai: "Rédigé par une IA\u{a0}: relisez-le avant de le partager.",
             section_empty: "Rien de noté",
-            transcript_made_with: "Cette transcription a été faite avec {}.",
             minutes_making: "Rédaction du compte rendu",
             minutes_waiting: "En attente · {} avant",
             minutes_awaiting: "En attente de votre accord pour l’envoi à {}",
