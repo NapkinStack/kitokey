@@ -170,3 +170,8 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
         }
     }
 }
+
+/// D131b's oracle: not carried yet.
+pub fn carried(_previous: &Path, _made: &Path) -> Result<Vec<(String, f64)>, Refused> {
+    Ok(Vec::new())
+}
