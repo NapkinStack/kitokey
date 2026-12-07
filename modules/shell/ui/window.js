@@ -7151,7 +7151,8 @@ async function showWelcome(again, words) {
     // Online, chosen already (from Settings): its host; else the services Settings offer.
     const offered = new Intl.ListFormat(words.locale, { type: "disjunction" }).format(minutes.online.map((service) => service.name));
     if (online) fact(minutesRow_, local ? words.welcome_online : words.welcome_online_chosen, local ? offered : host);
-    else fact(minutesRow_, words.welcome_on_this_computer, fill(words.welcome_ollama_by, modelSaid(ollamaModel)));
+    // Where it is written, never by what: no engine's name nor its id on the first run (D145).
+    else fact(minutesRow_, words.welcome_on_this_computer);
     fact(reminder, shown.reminder ? words.welcome_reminder_on : words.welcome_reminder_off);
     made.append(mode, facts);
     // The minutes wait for Ollama: said, with where it comes from — Kitokey never installs it.
@@ -7169,7 +7170,7 @@ async function showWelcome(again, words) {
       const wait = element("p", "says welcome-wait", words.welcome_ollama_silent);
       wait.append(" ", again);
       made.append(wait);
-    } else if (!online && !minutes.ollama.includes(ollamaModel)) made.append(element("p", "says welcome-wait", fill(words.welcome_ollama_lacks, ollamaModel)));
+    } else if (!online && !minutes.ollama.includes(ollamaModel)) made.append(element("p", "says welcome-wait", words.welcome_ollama_lacks));
     const actions = element("div", "welcome-actions");
     // The model still to fetch: « Plus tard » says the meetings will wait for it (#781).
     const waits = (engine === "speechanalyzer" && status?.offered && !status.installed) || (engine === "whisper" && fetchable);
