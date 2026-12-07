@@ -834,6 +834,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .kinds .tile { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; cursor: pointer; }
 .kinds .tile:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .kinds .tile:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the tile's, the radio drawing none of its own. */
+.kinds .tile input:focus-visible { outline: none; }
 .kinds .tile input { margin: 0; accent-color: var(--accent); }
 .kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
 #destinations li > .brand-mark, #destinations li > .glyph { align-self: center; margin-right: 8px; }

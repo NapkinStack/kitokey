@@ -124,6 +124,8 @@
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
+/* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
+.engine-card input:focus, .option-card input:focus { outline: none; }
 .engine-card input:checked, .option-card input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
