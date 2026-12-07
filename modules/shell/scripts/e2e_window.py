@@ -422,6 +422,20 @@ def technical(said: str) -> list[str]:
     return found
 
 
+def empty_led(browser, name: str) -> None:
+    """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
+    action, « Enregistrer », the design system's `.button.primary`; the example a link; its card's words holding no
+    folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
+    led = browser.execute_script(
+        "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
+        " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
+        " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
+        " example: x ? [x.classList.contains('link'), x.classList.contains('button')] : null,"
+        " folder: !!f && !c.contains(f) && e.contains(f), path: !!f && f.textContent !== '' && c.textContent.includes(f.textContent)}")
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, no folder in the card's words (D150)",
+          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not led["path"], led)
+
+
 def face_plain(browser, root: str, name: str) -> None:
     """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
     said = browser.execute_script(FACE, root)
@@ -2922,7 +2936,7 @@ def first_run_ready(now: dt.datetime) -> None:
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
             " document.getElementById('empty-example').textContent,"
-            " [...document.querySelectorAll('#sidebar .primary, #empty .primary')].filter((b) => b.offsetParent).length]")
+            " [...document.querySelectorAll('#empty .button.primary')].filter((b) => b.offsetParent).length]")
     # No disk path in a published shot (the decider, 2026-11-27): the bench's folder shown by its name alone.
     neutral = ("const f = document.getElementById('empty-folder');"
                " if (f) f.textContent = f.textContent.replace(/(dans|in) .*$/, '$1 Kitokey.')")
@@ -2947,8 +2961,9 @@ def first_run_ready(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
-            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
+            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the pane (D150)",
                   shown, browser.execute_script(pane))
+            empty_led(browser, f"{short}: (3) the first run's end")
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
@@ -11794,6 +11809,9 @@ def renaming(now: dt.datetime) -> None:
         name(browser, "En direct", Keys.ENTER)
         check("while recording: named at once", wait_for(browser, lambda b: head(b) == "En direct", 5), head(browser))
         check("while recording: kept in its folder", (recording / "title.txt").read_text() == "En direct\n")
+        waiting = browser.execute_script("return [...document.querySelectorAll('#meeting .card > p.none')].map((p) => p.textContent).sort()")
+        check("while recording: its cards say what comes at the stop, never « Pas encore de … » (D150, the UX audit's m5)",
+              waiting == ["La transcription s’écrira à l’arrêt.", "Le compte rendu s’écrira à l’arrêt."], waiting)
         # While it records, Libérer de l'espace names it too, busy, its date beside.
         browser.execute_script("location.hash = '#/free'")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#free .freeable.busy"), 10)
@@ -14720,12 +14738,13 @@ def two_panes(now: dt.datetime) -> None:
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
         check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
-        # One primary action, the header's (#775): the pane's start is a secondary one, the folder a discreet line under it.
-        primaries = browser.execute_script("return [...document.querySelectorAll('button.primary')].filter(b => b.offsetParent !== null).map(b => b.id)")
+        # The pane's one primary action, its start (D150, the UX audit's M5, over #775's secondary); the folder a discreet line under it.
+        primaries = browser.execute_script("return [...document.querySelectorAll('#empty button.primary')].filter(b => b.offsetParent !== null).map(b => b.id)")
         under = browser.execute_script("const r = document.getElementById('empty-record').getBoundingClientRect(), f = document.getElementById('empty-folder');"
                                        " return f.offsetParent !== null && f.getBoundingClientRect().top >= r.bottom")
-        check("no meeting: one primary action, the header's; the folder said under the pane's, never in its sentence (#775)",
-              primaries == ["record"] and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        check("no meeting: one primary action in the pane, its start; the folder said under it, never in its sentence (#775, D150)",
+              primaries == ["empty-record"] and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        empty_led(browser, "no meeting")
         browser.set_window_size(420, 400)
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
         check("under 840 px too: the sidebar, then what to do", narrow and not browser.execute_script(
