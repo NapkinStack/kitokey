@@ -8645,6 +8645,10 @@ def versions_kept(now: dt.datetime) -> None:
         before = binned()
         forget("minutes")
         gone = wait_for(None, lambda b: not kept.exists(), 10)
+        # The card's « Versions » gone with the last version kept: the focus on its « Refaire… », never lost (D160, S4).
+        focused = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "minutes-redo", 5)
+        check("the last version deleted: the focus on the summary's card's « Refaire… », its « Versions » gone (D160, WCAG 2.4.3)",
+              focused, browser.execute_script("return [document.activeElement?.id, document.activeElement?.tagName]"))
         check("confirmed: the kept one to the trash, the current one untouched, « Versions » no longer offered",
               gone and held(current) == second and came(before, "minutes-previous") == [first] and (page(), versions(browser))[1] is None,
               [gone, sorted(binned())])
@@ -8677,7 +8681,15 @@ def versions_kept(now: dt.datetime) -> None:
         check("the transcript's kept version not deleted while the meeting is being made: refused, every file as it was, nothing in the trash",
               holding and refused is not None and kept_then and as_written(), [holding, refused, kept_then, sorted(binned())])
         page()
+        # Both kept, each card's « Versions » lists its own step alone (D160, S3).
+        own_rows = []
+        for step in ("minutes", "transcript"):
+            own_rows.append(sorted({row[0] for row in versions(browser, step) or []}))
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script(rows), 3)
         versions(browser, "transcript")
+        check("both kept: the summary's card's « Versions » lists the summary's alone, the transcript's the transcript's alone (D160)",
+              own_rows == [["minutes"], ["transcript"]], own_rows)
         if browser.find_elements(By.ID, "transcript-seen"):
             press(browser, "transcript-seen")
         heard = browser.execute_script(seen, "transcript")
