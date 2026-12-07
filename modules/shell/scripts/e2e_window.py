@@ -4927,8 +4927,8 @@ def models_advanced(now: dt.datetime) -> None:
             check("« Détails » folded, opened by the page to say it (D121 4b)",
                   browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
             got = redo_open(browser, "transcription") or {}
-            check("and in Refaire's dialog: « Par défaut » checked, the model gone said, never silently another",
-                  got.get("checked") == "Whisper adv settings" and "n’est plus installé" in (got.get("said") or ""), got)
+            check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
+                  got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
@@ -4941,9 +4941,9 @@ def models_advanced(now: dt.datetime) -> None:
             (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
             got = redo_open(browser, "transcription") or {}
             check("confidential, Settings naming a service: no card online, « Par défaut » made here",
-                  bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Whisper adv settings"], got)
+                  bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
             check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
-                  got.get("checked") == "Whisper adv settings" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
+                  got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
             got = redo_open(browser, "minutes") or {}
