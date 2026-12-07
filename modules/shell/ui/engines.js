@@ -134,7 +134,8 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   for (const card of cards) times.set(named(card), (times.get(named(card)) ?? 0) + 1);
   for (const card of cards) {
     if (times.get(named(card)) < 2 || !card.details[0]) continue;
-    const model = writing ? modelSaid(card.details[0]) : spoken(card.details[0]);
+    // A Whisper file as Kitokey says it, any other id as people say a model (a service's « openai/whisper-… »).
+    const id = card.details[0], model = !writing && spoken(id) !== id ? spoken(id) : modelSaid(id);
     card.said = { ...card.said, where: [model, card.said.caption ? card.said.where : null].filter(Boolean).join(" · "), caption: true };
   }
   for (const card of cards) box.append(engineCard(job, group, card));

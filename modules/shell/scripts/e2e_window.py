@@ -4816,7 +4816,7 @@ def models_advanced(now: dt.datetime) -> None:
             browser.set_window_size(420, 700)
             time.sleep(1)
             inside = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                                            " const c = [...d.querySelectorAll('.engine-card')].find((c) => c.querySelector('.name').textContent === arguments[0]);"
+                                            " const c = [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0]);"
                                             " return [d.scrollWidth <= d.clientWidth + 1, c.getBoundingClientRect().right <= d.getBoundingClientRect().right + 0.5, d.getBoundingClientRect().right <= innerWidth]",
                                             LONG_SAID)
             browser.set_window_size(1100, 800)
@@ -18421,9 +18421,9 @@ def engine_cards_drawn(now: dt.datetime) -> None:
                       and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
               cards)
         write = cards["settings-write"]["cards"]
-        check("Settings naming no writer: « Auto » first and chosen, ready with the recommended model Ollama holds, said on its card",
+        check("Settings naming no writer: « Auto » first and chosen, ready with the recommended model Ollama holds, said on its card, its place said, no model named (D145)",
               write[0]["engine"] == "auto" and write[0]["radio"][1:3] == ["", True] and write[0]["state"] == "ready" and write[0]["at"] == "here"
-              and "Qwen3" in (write[0]["where"] or "") and write[0]["said"] == "Prêt",
+              and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt",
               write[:1])
         check("then each model Ollama holds, on this computer, and the service set up, online",
               [c["engine"] for c in write[1:]] == ["ollama", "ollama", "service"] and [c["at"] for c in write[1:]] == ["here", "here", "online"],
@@ -18443,9 +18443,9 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               done(true);
             }, (why) => done(String(why)));""")
         here = (browser.execute_script(read, "settings-transcribe-here") or {"cards": []})["cards"]
-        check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », the model named",
+        check("then the default Whisper model put in the scenario's folder: « Auto » ready, said « Prêt », its place said, no model named (D145)",
               here and here[0]["engine"] == "auto" and here[0]["state"] == "ready" and here[0]["said"] == "Prêt"
-              and "Whisper large v3 turbo" in (here[0]["where"] or ""),
+              and here[0]["where"] == "Sur cet ordinateur",
               here[:1])
         own = cards["meeting-write"]["cards"]
         check("a meeting that chose none: « Par défaut » first, marked and chosen, then the engines",
