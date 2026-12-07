@@ -1411,7 +1411,8 @@ function paintBar() {
   if (!bar || document.getElementById("meeting").hidden) return;
   const state = barOf(bar.dataset.name);
   bar.hidden = state === null;
-  if (state === null) return;
+  // Nothing made: « Annuler » goes with its step, so the next making of the same meeting has a button of its own (#1502).
+  if (state === null) { bar.querySelector(".cancel").replaceChildren(); return; }
   // The step said by a polite live region: its text changes only when the step does.
   const step = document.getElementById("making-step");
   const said = state.step === "transcript" ? words.transcript_making : words.minutes_making;
