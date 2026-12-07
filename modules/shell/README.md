@@ -383,6 +383,23 @@ extension or PipeWire, it says `NOT RUN`. `bash scripts/e2e.sh` alone still runs
 itself — the tray, the notifications and the window shown, the run's microphone made the
 system's default meanwhile — for whoever wants to watch it: quit Kitokey first.
 
+## kitokey-llm on the release package (D143, 2026-12-07)
+
+The summary engine was run once on the release package, as D143's last criterion asks. Package
+`kitokey-1.0.0-1.fc44`, built at f3176a45, whose `modules/` are the same as main's at 81e8b36b. It ran in a Fedora 44
+container with no Ollama, under a user of its own, its display `xvfb-run`'s and its bus
+`dbus-run-session`'s. The coordinator kept the runs' logs, outside the repository.
+
+| What | Seen (UTC) |
+|---|---|
+| The model fetched, for real: 5.03 GB, its sum `d98cdcbd…` checked, the card saying its percentage and the time left (« 0% · about 94 min left » to « 100% · about 1 min left ») | 03:09 to 04:07, at bc8d4836. The fetch code is the same at f3176a45 |
+| The minutes written by kitokey-llm, started on 127.0.0.1 (`shell.minutes` `host` 127.0.0.1, the model `Qwen3-8B-Q4_K_M.gguf`) | 07:02–07:03 at f3176a45, and at bc8d4836. There a first making failed on the run's transcript, not on the engine, and the second wrote them |
+| SIGTERM to Kitokey: no engine left 3 s later, `shell.llm_stopped` logged (50 ms after `shell.terminated`: the real engine takes longer than 0.5 s to be reaped, its SIGKILL sent first) | 07:04, at f3176a45 |
+| The session's display then its bus gone, before any SIGTERM: no engine left, ended by `PR_SET_PDEATHSIG`. Nothing more is logged, because Kitokey ends at once without its handler | 07:14, at f3176a45 |
+
+The card spoke English: the container has no French locale. At f3176a45 the two checks « the fetch offered » and
+« its progress » were red because the model had been put in place beforehand. They held in the bc8d4836 run above.
+
 ## What it owes its crates' authors
 
 `release` puts `THIRD-PARTY-NOTICES.html` beside the program, for the package to ship (D102): each
