@@ -1422,9 +1422,6 @@ pub struct Window {
     /// The first engine card in Settings and the first run (D122): Kitokey chooses. Shows: an engine
     /// card, as its name. When: no engine chosen. At most: 12 characters. Placeholders: none.
     pub engine_auto: &'static str,
-    /// What « Auto » takes today, under its name (D122). Shows: an engine card, as where it runs.
-    /// When: « Auto ». At most: about 50 characters. Placeholders: {} the engine's name.
-    pub engine_auto_is: &'static str,
     /// What « Auto » does, on its card (D122; the coordinator, 2026-11-26: never an online fallback).
     /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
     /// about 60 characters. Placeholders: none.
@@ -1444,6 +1441,17 @@ pub struct Window {
     /// The first run's third card (D122). Shows: an engine card, as its name. When: the first run.
     /// At most: about 20 characters. Placeholders: none.
     pub engine_online_kind: &'static str,
+    /// An engine Kitokey does not ship, on this computer, by its role (D145: never its name). Shows:
+    /// an engine card, as its name. When: Ollama's models. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_external: &'static str,
+    /// An online engine at an address no known service names, by its role (D145). Shows: an engine
+    /// card, as its name. When: the person's own server. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_yours: &'static str,
+    /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
+    /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
+    pub engine_apple: &'static str,
     /// What an online service does, on the first run's card (D122; V8: what leaves, what stays). Shows:
     /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
     /// none.
@@ -2634,13 +2642,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Transcription engine",
             engine_write: "Summary engine",
             engine_auto: "Auto",
-            engine_auto_is: "Today {}",
             engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
             engine_default: "Default",
             engine_here: "On this computer",
             engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
             engine_online_kind: "Online service",
+            engine_external: "External engine",
+            engine_yours: "Your server",
+            engine_apple: "Apple’s transcription",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_ready: "Ready",
@@ -3275,13 +3285,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Moteur de transcription",
             engine_write: "Moteur de rédaction",
             engine_auto: "Auto",
-            engine_auto_is: "Aujourd’hui {}",
             engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
             engine_default: "Par défaut",
             engine_here: "Sur cet ordinateur",
             engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
+            engine_external: "Moteur externe",
+            engine_yours: "Votre serveur",
+            engine_apple: "Transcription d’Apple",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_ready: "Prêt",

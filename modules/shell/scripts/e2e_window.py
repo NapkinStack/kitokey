@@ -674,7 +674,7 @@ def context_opened(browser):
 
 
 REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
-               " const card = (c) => c.querySelector('.name').textContent;"
+               " const card = (c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent;"
                " return {title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
                " names: cards ? [...cards.querySelectorAll('.engine-card')].map(card) : [],"
                " checked: cards ? [...cards.querySelectorAll('.engine-card')].filter((c) => c.querySelector('input:checked')).map(card)[0] ?? null : null,"
@@ -752,9 +752,10 @@ def version_back(browser, step: str) -> None:
 
 
 def redo_choose(browser, name: str) -> None:
-    """The card of that name checked in Refaire's dialog, as a click on it."""
+    """The card of that name — its caption, when it has one (D145) — checked in Refaire's dialog, as a click on it."""
     browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                           " [...d.querySelectorAll('.engine-card')].find((c) => c.querySelector('.name').textContent === arguments[0]).querySelector('input').click()", name)
+                           " [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0])"
+                           ".querySelector('input').click()", name)
 
 
 def redo_pick(browser, step: str, index: int) -> None:
