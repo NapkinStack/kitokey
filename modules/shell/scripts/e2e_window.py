@@ -8941,7 +8941,7 @@ def page_one_bar(now: dt.datetime) -> None:
                     "  padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],"
                     "  border: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],"
                     "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
-                    "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null]),"
+                    "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
                     "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
                     "  ghost: !!document.querySelector('#making .task #making-cancel.button.ghost'),"
                     "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
@@ -8949,9 +8949,10 @@ def page_one_bar(now: dt.datetime) -> None:
                 then = {"fr": "Étape 1 sur 2, puis le compte rendu", "en": "Step 1 of 2, then the summary"}[short]
                 check(f"{short}, {theme}: the transcript made, the design system's progress card: padded 16 px, no border, a 6 px track per"
                       " step on --color-sunken filled with --color-accent, « Annuler » a ghost button, no model id, the step to come said,"
-                      " no « Transcription… » chip in the header (D153)",
+                      " no « Transcription… » chip in the header; the step running with no value, the step to come at 0"
+                      " (WAI-ARIA 1.2 progressbar: an unknown value has no aria-valuenow) (D153)",
                       look["width"] == 1100 and look["progress"] and look["padding"] == ["16px"] * 4 and look["border"] == ["0px"] * 4
-                      and [b[0] for b in look["bars"]] == ["running", "next"] and all(b[1] == 6 and b[2] == look["sunken"] for b in look["bars"])
+                      and [b[0] for b in look["bars"]] == ["running", "next"] and [b[4] for b in look["bars"]] == [None, "0"] and all(b[1] == 6 and b[2] == look["sunken"] for b in look["bars"])
                       and look["bars"][0][3] == look["accent"] and look["ghost"]
                       and look["task"] is not None and not re.search(r"one-bar|mistral|\.bin", look["task"])
                       and look["caption"] == then and look["head"] == [], look)
@@ -8986,8 +8987,11 @@ def page_one_bar(now: dt.datetime) -> None:
                 gates[0].unlink()
                 second = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == writing, 15)
                 got = browser.execute_script(bar)
-                check(f"{short}: then its summary: the same bar, the transcript's part full, the summary's running, « Annuler » in it (D92)",
-                      second and got["segments"] == ["done", "running"] and got["cancel"] and got["cards"] == 0 and bool(timed.match(got["by"])), got)
+                values = browser.execute_script("return [...document.querySelectorAll('#making .bars > .bar')].map((b) => b.getAttribute('aria-valuenow'))")
+                check(f"{short}: then its summary: the same bar, the transcript's part full at 100, the summary's running with no value,"
+                      " « Annuler » in it (D92; WAI-ARIA 1.2 progressbar, D153)",
+                      second and got["segments"] == ["done", "running"] and values == ["100", None] and got["cancel"] and got["cards"] == 0
+                      and bool(timed.match(got["by"])), [got, values])
                 # Reached by the keyboard, « Annuler » stays the same node while its step runs: the bar's
                 # readings, two of them at least, never take its focus away (#938, ines' mutant I).
                 reached = browser.execute_script("const c = document.getElementById('making-cancel'); c.focus(); window.cancelNode = c; return document.activeElement === c")
