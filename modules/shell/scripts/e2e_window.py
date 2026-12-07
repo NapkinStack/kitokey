@@ -422,6 +422,29 @@ def technical(said: str) -> list[str]:
     return found
 
 
+def tabs_underlined(browser, root: str, name: str) -> None:
+    """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
+    list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
+    side border (WCAG 2.2 SC 1.4.11: the chosen state on a line of 3:1 at least, not on a band of 1.05:1)."""
+    read = ("const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
+            " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; l.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+            " const s = getComputedStyle(l), tabs = [...l.querySelectorAll('[role=tab]')];"
+            " const side = (t) => { const c = getComputedStyle(t); return [c.borderLeftStyle === 'none' || parseFloat(c.borderLeftWidth) === 0, c.borderRightStyle === 'none' || parseFloat(c.borderRightWidth) === 0]; };"
+            " const under = (t) => { const c = getComputedStyle(t); return c.borderBottomStyle === 'none' ? [0, null] : [parseFloat(c.borderBottomWidth), c.borderBottomColor]; };"
+            " return {shown: l.getClientRects().length > 0, list: [parseFloat(s.borderBottomWidth), s.borderBottomStyle, s.borderBottomColor === role('--color-divider'), s.backgroundColor, s.backgroundImage],"
+            " chosen: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => { const [w, c] = under(t); return [w, c === role('--color-accent')]; }),"
+            " sides: tabs.map(side).flat().every(Boolean)}")
+    was = browser.execute_script("return document.documentElement.getAttribute('data-theme')")
+    got = {}
+    for theme in ("light", "dark"):
+        browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+        got[theme] = browser.execute_script(read, root)
+    browser.execute_script("const r = document.documentElement; if (arguments[0] === null) r.removeAttribute('data-theme'); else r.setAttribute('data-theme', arguments[0])", was)
+    check(f"{name}: one tab component in both themes, its list a 1 px divider line and no ground, the chosen tab a 2 px accent line, no side border (D154, WCAG 1.4.11)",
+          all(g and g["shown"] and g["list"] == [1.0, "solid", True, "rgba(0, 0, 0, 0)", "none"] and g["chosen"] == [[2.0, True]] and g["sides"]
+              for g in got.values()), got)
+
+
 def face_plain(browser, root: str, name: str) -> None:
     """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
     said = browser.execute_script(FACE, root)
@@ -5007,6 +5030,7 @@ def settings_tabbed(now: dt.datetime) -> None:
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
               drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
+        tabs_underlined(browser, "#settings", "Settings")
         # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
         # tab on the same line and none cut off; « Confidentialité »'s section keeps its full name as its heading.
         row = browser.execute_script(
@@ -14865,6 +14889,7 @@ def meeting_tabs(now: dt.datetime) -> None:
         check("1100 px: « Compte rendu » then « Transcription », a tablist named, each tab its panel, the summary's card in the first",
               bool(tabs) and tabs["shown"] and bool(tabs["named"]) and tabs["said"] == ["Compte rendu", "Transcription"]
               and tabs["panels"] == ["minutes", "transcript"], tabs)
+        tabs_underlined(browser, "#meeting", "1100 px: the meeting's tabs")
         check("the summary chosen, the only stop of Tab, its card shown, the transcript's not (WAI-ARIA APG, Tabs)",
               bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
               and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
