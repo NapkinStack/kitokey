@@ -18569,7 +18569,7 @@ def disclosures_alike(now: dt.datetime) -> None:
         on_page = browser.execute_script(summaries)
         seen = in_settings + on_page
         check("every details > summary, an engine card's in Settings and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
-              bool(in_settings) and any(where == "meeting-details" for where, *_ in on_page)
+              bool(in_settings) and any(where == "meeting-details-summary" for where, *_ in on_page)
               and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
 
 
