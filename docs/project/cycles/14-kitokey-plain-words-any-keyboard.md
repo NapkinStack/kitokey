@@ -2,16 +2,18 @@
 goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; nothing overlaps or jumps, colour marks only a state, a meeting is redone from its own card; no function lost"
 status: proposed          # accepted on 2026-12-06 during cycle 13; started by cycle 13's closure (C5)
 accepted_on: 2026-12-06   # the decider's acceptance, relayed by the coordinator; their approval of this pull request is the gesture
-appetite_days: 14         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening)
+appetite_days: 15         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening); 2026-12-07: 1 more for D144's hybrid bar and tooltip
 start: 2026-12-09         # cycle 13's closure at its end date; moves with the closure
-end: 2026-12-23           # start + appetite: the circuit breaker, where the cycle is re-planned
+end: 2026-12-24           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
   - id: D144
-    title: "The action bar and the sidebar's groups read in sentence case, as the accepted v5 draws them: « Partager », « Agenda », « Refaire », « Plus »"
+    title: "A hybrid action bar in sentence case, as the accepted v5 draws it: « Partager ▾ » and « Agenda (n) » an icon and words, « ⋯ » an icon alone named « Plus d'actions », each icon-only control a tooltip on hover and keyboard focus; the sidebar's groups in sentence case"
     module: shell
     state: ready
     acceptance:
       - "Given a meeting's page, when it is drawn at 420, 1100 and 1920 px, in both languages and themes, then each action of the bar has `text-transform: none` and the font size of `--fs-body`, and the sidebar's group titles are in sentence case; held by the e2e (computed styles read) and the `d121-details-1100` shot showing « Partager »"
+      - "Given a meeting's page, when it is drawn, then one bar of actions holds « Partager ▾ » and, once a date is found, « Agenda (n) », each its icon and its words in sentence case, its accessible name holding those words (WCAG 2.5.3; first, as G208 advises), then « ⋯ », an icon button named « Plus d'actions » (« More actions »); redoing lives on each card (D160), not in the bar; the confidential switch, when on, is a chip with its padlock and its word, and when off its padlock alone, named either way; at 420 px the bar and the confidential switch hold on one line (their boxes' tops within 1 px); the focus order is the sidebar, the page's header and its actions, the tabs, the content; held by the e2e and axe-core, in both languages and themes"
+      - "Given every icon-only control of a meeting's page, when the pointer rests on it or it takes the keyboard focus (`:focus-visible`), then it has an accessible name and the design system's tooltip shows that name; Escape hides the tooltip without moving the focus, the pointer can move onto it without it closing, and it stays shown, with no time-out, while the pointer or the focus is on the control or the tooltip (still shown 5 s later) (WCAG 2.2 SC 1.4.13); none of these controls keeps a native `title`; held by the e2e (the tooltip read after hover and after Tab) and the design system's gallery"
   - id: D145
     title: "No technical word on Kitokey's face: no host, port, model id or engine name in a button, a state or a card; the source said in a caption, the id behind « Détails »"
     module: shell
@@ -145,9 +147,14 @@ high-end, visual before text — an icon, a colour, a shape, a motion rather tha
 clear —, the words kept for screen readers (`aria-label`, tooltip). The appetite grows by 4 days for them: the audit
 sizes them 5 to 7 author days, at the ratio the first amendment kept (7–8 author days for 5 days of cycle).
 
+On 2026-12-07 the decider accepted, through the coordinator, the independent audit « icons or words »
+(`kitokey-team/audit-2026-12-ux/icons-vs-words.md`, main aa895ed, §1 and §6): the market converges on a hybrid
+bar, one or two main actions in words and the rest as named icons, and an icon-only control needs a tooltip that the
+keyboard reaches too. D144 grows to that bar and that tooltip, from S to M; the appetite grows by 1 day.
+
 | Audit item (§7) | Deliverable | Findings | Size |
 |---|---|---|---|
-| 2 | D144 | B2, m1 (groups) | S |
+| 2 | D144 | B2, m1 (groups); icons-vs-words §1, §6 | M |
 | 1 | D145 | B1, §4, M6 | M |
 | 7 | D146 | M7 | S |
 | 9 | D147 | K1–K4 | S |
@@ -166,18 +173,35 @@ sizes them 5 to 7 author days, at the ratio the first amendment kept (7–8 auth
 | design §6 | D159 | F9, the header's chips | S |
 | design §6 | D160 | F10, S6 | M |
 
-Order: D144, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
-then D160 (it moves the header and the redo dialog), then D157 (its check then guards the rest), D146, D147, D154 and
+Order: D144's sentence case, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
+then D160 (it moves the header and the redo dialog), then D144's hybrid bar and tooltip (it needs the bar D160 leaves), then D157 (its check then guards the rest), D146, D147, D154 and
 D158, then D148, then D149–D152, D156 and D159.
 
 The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160. At the circuit breaker
-(2026-12-23) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+(2026-12-24) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
 ### D144
 The span of each action's words loses the generic `.label` eyebrow (`window.js:680`, `window.css:128`): a class of its
 own, or `.label` scoped to eyebrows. D137's Store shots are made again after D144 and D145 merge.
+
+The bar is hybrid (audit « icons or words » §1): « Partager » keeps its words, as Google Docs, Notion, Granola, Otter
+and Fireflies all do, since its glyph differs between platforms; « Agenda (n) » keeps them, a rare offer whose number
+alone would be ambiguous; « ⋯ » is the overflow every leader draws alone, as the accepted v5 does (audit §1). The
+leaders' weakness is the icon-only bar: Apple leans on SF Symbols learnt over years, which Lucide under Linux is not
+(NN/g, *Icon Usability*). WCAG asks a name for an icon alone, not visible words (SC 1.1.1, 4.1.2; SC 2.5.3 applies
+only to visible words). Today's tooltips are the native `title` (`window.js:914`), shown on hover
+only, so a sighted keyboard user would no longer read an icon's name: the design system's tooltip comes first, on
+hover and `:focus-visible`, as the GNOME HIG asks for every control of a header bar and Fluent for every icon button.
+The 420 px line is the audit's estimate (about 130 + 110 + 32 + 32 px, under 388 px), measured by the e2e. Sized by the
+audit: about 0.5 day for the bar and 0.5 day for the tooltip (`components.css` and a test). Left out: words that fold
+with the width (macOS), an « icons and text » setting, a user test of the icons before v1.0.0.
+
+D121's first criterion (cycle 13, delivered) wanted no icon alone in the bar and « Refaire ▾ » in it. The decider
+decided on 2026-12-07 that D144 as amended here and D160 supersede that criterion: the overflow « ⋯ » is an icon alone
+with its name and tooltip, and redoing lives on each card. What that criterion also required stays in D144: visible
+words starting the accessible name, the focus order, and axe in both languages and themes.
 
 ### D145
 Finishes D124's second criterion, deferred at cycle 12's closure. The audit's §4 table is the copy to write; the host
