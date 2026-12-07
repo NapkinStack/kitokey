@@ -53,7 +53,8 @@ mention such a commit, and where a ruleset does refuse, it catches a bypass.
 **Where the CI runs.** Every job runs on GitHub's hosted Ubuntu unless the repository
 variable `NSTACK_RUNS_ON` names another runner label — a self-hosted runner, for a private
 repository whose hosted minutes are spent: `gh variable set NSTACK_RUNS_ON --body
-<label>`. Such a runner needs `git` on its path, and whatever each module's commands need —
+<label>`. Such a runner needs `git` on its path — and the GitHub CLI, `gh`, which the *Sheet signed*
+workflow calls —, and whatever each module's commands need —
 its toolchain, its system libraries — which hosted Ubuntu mostly preinstalls; the workflows
 install uv themselves. A runner stopped leaves every run queued until it returns. Removing
 the variable sends new runs to hosted runners; queued ones keep the label they asked for, and
@@ -72,7 +73,8 @@ bash .nstack/install-engine.sh
 # 2. Hooks, once per clone
 pre-commit install
 
-# 3. Frame the project with your agent (nstack discover, .nstack/playbooks/framing.md), then create the first module
+# 3. Frame the project with your agent (nstack discover, .nstack/playbooks/framing.md), then create the first module —
+#    or, taking over an existing project, follow .nstack/playbooks/adoption.md with your agent
 nstack new-module billing acme/billing standard
 
 # 4. Check that the guardrails answer
@@ -211,8 +213,8 @@ author, when it is opened:
 Issues → Labels:
 
 - [ ] Labels `cross-module`, `over-budget`, `out-of-cycle`, `verified`, `request`, `bug`, `architecture`, `debt` and `acceptance` — the first three make the exceptions
-  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); `verified` is the verifier's gesture after signing
-  the sheet in a comment (`.nstack/playbooks/verification.md`); the other five are
+  visible **and countable** (`.nstack/handbook/10-measurement.md` §3); `verified` starts the sheet check again by hand,
+  where posting the signed sheet did not (`.nstack/playbooks/verification.md`); the other five are
   the ones the issue templates put on an issue, which GitHub drops without a word when the
   label does not exist
 
