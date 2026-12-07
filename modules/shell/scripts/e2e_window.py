@@ -16600,8 +16600,8 @@ def confidential_kept(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/meeting/wait'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
         press(browser, "make-minutes")
-        silent = wait_for(browser, lambda b: "Ollama ne répond pas sur cet ordinateur" in b.execute_script(state), 10)
-        check("Ollama silent: the minutes wait, said where to get it, nothing asked nor sent",
+        silent = wait_for(browser, lambda b: "Le moteur de cet ordinateur ne répond pas" in b.execute_script(state), 10)
+        check("Ollama silent: the minutes wait, the engine here said silent, nothing asked nor sent (D145)",
               silent and browser.find_elements(By.ID, "minutes-again") and counted["write"] == 1
               and not (waiting / "wait" / "minutes.md").exists(), browser.execute_script(state))
         retry_said = browser.execute_script("return document.getElementById('minutes-again')?.textContent ?? null")
