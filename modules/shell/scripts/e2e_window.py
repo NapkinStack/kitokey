@@ -1811,10 +1811,18 @@ def service_named(now: dt.datetime) -> None:
               refused and "hears.example" in agreement and "transcription_provider" not in window.file.read_text(), (agreement, browser.execute_script(said)))
         # Agreed: saved, and who hears is that service.
         browser.find_element(By.ID, "transcription-own-agreed").click()
+        browser.execute_script(TOAST_WATCH)
         browser.find_element(By.ID, "transcription-own-save").click()
         saved = wait_for(browser, lambda b: 'engine = "service"' in window.file.read_text(), 5)
         check("agreed, the service is saved as who hears, its host kept as agreed",
               saved and 'transcription_agreed = "hears.example"' in window.file.read_text() and "whisper-1" in window.file.read_text(), window.file.read_text())
+        # A setting: it applies at once and says nothing — neither beside its « Enregistrer », where the refusal before
+        # it is gone, nor by the toast (#1487, #1472's rule).
+        time.sleep(1)
+        check("the service saved: nothing said in place, the refusal before it gone, nothing said by the toast (#1487)",
+              saved and browser.execute_script(said) == "" and toast_said(browser) == [], [browser.execute_script(said), toast_said(browser)])
+        browser.execute_script("document.getElementById('transcription-own-save').scrollIntoView({block: 'center'})")
+        shot(browser, "i1487-service-saved-light")
         # Saved, the model no longer needed: Settings are drawn anew at the next reading of the makings,
         # perhaps between finding the button and clicking it. Clicked in the page, as it is now.
         browser.execute_script("document.getElementById('transcription-test').click()")
@@ -1837,32 +1845,40 @@ def service_named(now: dt.datetime) -> None:
         testing = "const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"
         check("drawn anew after it answered: the answer stays", browser.execute_script(said).startswith(hears), browser.execute_script(said))
         check("drawn anew after it answered: Tester can be asked again", not browser.execute_script(testing))
-        # Enregistrer while Tester asks: the sentence said, then the answer; the button given back.
-        browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
+        # Enregistrer while Tester asks: saved, nothing said (#1487), then the answer; the button given back. Each save
+        # counted as it reaches the shell: a save says nothing, so nothing else tells it done.
+        counted = ("const held = window.held; window.saves = 0; window.__TAURI__.core = { ...held, invoke: (asked, ...rest) =>"
+                   " { if (asked === 'transcription_saved') window.saves += 1; return held.invoke(asked, ...rest); } }")
+        browser.execute_script("window.answer = null; " + counted + "; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
         browser.execute_script("document.getElementById('transcription-own-save').click()")
-        saved_said = wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        check("Enregistrer while Tester asks: said, Tester still disabled", saved_said and browser.execute_script(testing), browser.execute_script(said))
+        saved_said = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        time.sleep(0.5)
+        check("Enregistrer while Tester asks: saved, nothing said (#1487), Tester still disabled",
+              saved_said and browser.execute_script(said) == "" and browser.execute_script(testing), browser.execute_script(said))
         browser.execute_script("window.answer()")
         check("then Tester's answer is said, and it can be asked again", wait_for(browser, lambda b: b.execute_script(said).startswith(hears) and not b.execute_script(testing), 10), browser.execute_script(said))
         browser.execute_script("window.restore()")
-        # Enregistrer's own sentence: it outlives a redraw too.
-        browser.execute_script("document.getElementById('transcription-own-save').click()")
-        wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        kept_said = browser.execute_script(said)
-        browser.execute_script("window.__old = document.getElementById('transcription-said'); refresh()")
+        # Saved again, Tester's answer before it no longer said — not of a save it did not test —, nor said back when
+        # drawn anew (#1487).
+        browser.execute_script("window.saves = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'transcription_saved') window.saves += 1; return real.invoke(asked, ...rest); } }; window.restore = () => { window.__TAURI__.core = real; };"
+                               " document.getElementById('transcription-own-save').click()")
+        wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        time.sleep(0.5)
+        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
         wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("Enregistrer's sentence: it stays when drawn anew", browser.execute_script(said) == kept_said, browser.execute_script(said))
+        check("saved again: nothing said, nor when drawn anew (#1487)", browser.execute_script(said) == "", browser.execute_script(said))
         # Another address saved while Tester asks about the first: its answer is not said of the second.
         address_to = "const a = document.getElementById('transcription-provider'); a.value = arguments[0]; a.dispatchEvent(new Event('input')); document.getElementById('transcription-own-agreed').click(); document.getElementById('transcription-own-save').click()"
         browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
         browser.execute_script(address_to, "https://other.example/v1")
-        moved = wait_for(browser, lambda b: "other.example" in b.execute_script(said) and 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
+        moved = wait_for(browser, lambda b: 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
         browser.execute_script("window.answer()")
         back = wait_for(browser, lambda b: not b.execute_script(testing), 10)
         check("another service saved while Tester asks: the answer is not said, the button given back",
-              moved and back and "other.example" in browser.execute_script(said) and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
+              moved and back and browser.execute_script(said) == "", browser.execute_script(said))
         browser.execute_script("window.restore()")
         browser.execute_script(address_to, "https://hears.example/v1")
         wait_for(browser, lambda b: 'transcription_agreed = "hears.example"' in window.file.read_text(), 5)
@@ -1998,7 +2014,7 @@ def service_named(now: dt.datetime) -> None:
               len(one) == 1 and len(browser.execute_script(shown_of, agreements)) <= 1, [one, browser.execute_script(shown_of, agreements)])
         if one:
             press(browser, one[0])
-        kept = wait_for(browser, lambda b: "cet ordinateur transcrira" in b.execute_script(said), 5)
+        kept = wait_for(browser, lambda b: 'transcription_model = "vendor/scribe"' in window.file.read_text(), 5)
         check("nothing typed under « Avancé »: that « Enregistrer » saves the service chosen above, the model chosen in its list (#860)",
               kept and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
               (browser.execute_script(said), window.file.read_text()))
@@ -2323,6 +2339,7 @@ def transcription_guided(now: dt.datetime) -> None:
             # No agreement asked where none is owed: the address is this computer's (#859).
             agreement_shown = browser.execute_script("const a = document.getElementById('transcription-agreed'); return !!a && a.getClientRects().length > 0")
             check("the service on this computer: no agreement to send the sound asked (#859)", not agreement_shown, agreement_shown)
+            browser.execute_script(TOAST_WATCH)
             press(browser, "transcription-save")
             saved = wait_for(browser, lambda b: 'transcription_model = "openai/whisper-large-v3-turbo"' in window.file.read_text(), 5)
             text = window.file.read_text()
@@ -2330,11 +2347,10 @@ def transcription_guided(now: dt.datetime) -> None:
                   saved and 'engine = "service"' in text and f'transcription_provider = "{stand}"' in text and "transcription_agreed" not in text
                   and "sk-stand-in" not in text, text)
             host = stand.split("/")[2]
-            # The file is written a moment before the window draws its sentence (#930): the sentence awaited (#1408).
-            said_here = "return document.getElementById('transcription-said')?.textContent || ''"
-            here = wait_for(browser, lambda b: "cet ordinateur" in b.execute_script(said_here), 5)
-            told = browser.execute_script(said_here)
-            check("saved on this computer: said so, not as an address and a port (#775)", here and host not in told, told)
+            time.sleep(1)
+            told = browser.execute_script("return document.getElementById('transcription-said')?.textContent || ''")
+            check("saved on this computer: nothing said in place nor by the toast, never an address and a port (#1487, #775)",
+                  told == "" and toast_said(browser) == [] and host not in told, [told, toast_said(browser)])
             logged = [str(f) for f in (WORK / "state").rglob("*") if f.is_file() and "sk-stand-in" in f.read_text(errors="ignore")]
             check("the key never logged", logged == [], logged)
             # Drawn again: the service and its model said as chosen, no address shown.
@@ -12770,7 +12786,9 @@ def dates_mentioned(now: dt.datetime) -> None:
             if language.startswith("fr"):
                 browser.execute_script("document.querySelector('#meeting .card.minutes').scrollIntoView({block: 'start'})")
                 shot(browser, "cm-dates-offered-light")
-            press(browser, "dates-open")
+            # Opened with nothing focused, as a mouse click leaves it in WebKit: the focus back on « Agenda »
+            # once the .ics is saved is then the window's own, not the dialog's restoring what it found (#1487).
+            browser.execute_script("document.activeElement?.blur(); document.getElementById('dates-open').click()")
             wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("items"), 5)
             got = browser.execute_script(panel)
             check(f"{language}: each date in full, the action's words, its passage; the month's end not offered; nothing ticked; "
@@ -12796,17 +12814,40 @@ def dates_mentioned(now: dt.datetime) -> None:
             browser.execute_script(
                 "const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
                 " asked === 'dates_file_chosen' ? Promise.resolve(arguments[0]) : real.invoke(asked, ...rest)}", str(ics))
+            # Refused first: the dialog stays open, the refusal said in it, nothing said by the toast (#1487).
+            browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = {...real, invoke: (asked, ...rest) =>"
+                                   " asked === 'dates_ics' ? Promise.reject('REFUS') : real.invoke(asked, ...rest)}; window.restoreIcs = () => { window.__TAURI__.core = real; };")
+            browser.execute_script(TOAST_WATCH)
             press(browser, "dates-ics")
-            written = wait_for(browser, lambda b: ics.is_file() and b.execute_script("return document.getElementById('dates-saved').textContent") != "", 10)
+            refused = wait_for(browser, lambda b: b.execute_script("const e = document.getElementById('dates-said'); return !!e && !e.hidden && e.textContent.includes('REFUS')"), 5)
+            time.sleep(0.5)
+            kept = browser.execute_script("return [!!document.querySelector('#dates[open]'), document.getElementById('dates-said')?.textContent ?? null]")
+            check(f"{language}: the .ics refused: the dialog stays open, the refusal said in it, nothing said by the toast (#1487)",
+                  refused and kept[0] and toast_said(browser) == [], [kept, toast_said(browser)])
+            browser.execute_script("window.restoreIcs()")
+            browser.execute_script(TOAST_WATCH)
+            press(browser, "dates-ics")
+            done = {"fr": f"Enregistré dans {ics.name}.", "en": f"Saved in {ics.name}."}[language[:2]]
+            written = wait_for(browser, lambda b: ics.is_file() and toast_said(b)[:1] == [[done, None]], 10)
+            # Seen, not only shown: the toast on top at its own centre — never under a modal dialog's backdrop, inert.
+            seen = browser.execute_script("const t = document.getElementById('toast'); const r = t.getBoundingClientRect();"
+                                          " return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('#toast') && !t.closest('[inert]') && !document.querySelector('dialog[open]:modal')")
+            # Its work done, the dialog closed, the toast in the region announced, the focus back on what opened it.
+            after = browser.execute_script("return [!!document.getElementById('dates'), document.getElementById('toast').getAttribute('role'), document.activeElement?.id ?? null]")
+            seen = seen and after == [False, "status", "dates-open"]
+            in_place = browser.execute_script("const e = document.getElementById('dates-saved'); return e ? e.textContent : ''")
+            if language.startswith("fr"):
+                shot(browser, "i1487-dates-saved-light")
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
-            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row, said done",
+            check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; the dialog closed, « {done} » said by the toast and seen, nothing in place, the focus back on « Agenda » (#1487)",
                   written and args[1:5] == ["--format", "ics", "--lang", language[:2]]
                   and given.get("dates") == [{"id": "a1", "date": "2026-12-03", "what": "Envoyer le devis", "who": "Inès",
                                               "passage": "Inès, tu envoies le devis jeudi ?\nOui, jeudi."}]
-                  and ics.name in browser.execute_script("return document.getElementById('dates-saved').textContent"),
-                  [written, args, given.get("dates"), browser.execute_script("return document.getElementById('dates-saved').textContent")])
-            press(browser, "dates-close")
+                  and in_place == "" and seen,
+                  [written, seen, after, args, given.get("dates"), toast_said(browser), in_place])
+            if browser.find_elements(By.ID, "dates-close"):
+                press(browser, "dates-close")
             wait_for(browser, lambda b: b.execute_script("return !document.getElementById('dates')"), 5)
             # A meeting whose actions name no date: nothing offered.
             browser.execute_script(f"location.hash = '#/meeting/{none.name}'")
