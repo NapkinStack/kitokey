@@ -407,7 +407,8 @@ def nothing_private(browser, name: str) -> None:
 #    on a page, the element that has the focus only. The focus and [data-keys] are put back as they were;
 #  - glued: a label's words closer than 8 px (--sp-2) to its control on one line, or 4 px (--sp-1) above it;
 #  - gaps: in an open dialog, the vertical space between its visible rows, flagged under 12 px (--sp-3);
-#  - cards: sibling engine or option cards whose same parts do not sit at the same height (more than 1 px apart).
+#  - cards: sibling engine or option cards whose same parts do not sit at the same height (more than 1 px apart);
+#  - doubles: in an open dialog, a focused control drawing its own ring inside a box that rings it too (the audit's S4).
 # Not measured: a closed <details>' content outside its summary (WebKitGTK gives it boxes), what checkVisibility() calls
 # unrendered. The probe and its triage: the design audit of 2026-12-06 (§4, S1–S8).
 LAYOUT_AUDIT = r"""
@@ -449,7 +450,7 @@ const related = (a, b) => a.contains(b) || b.contains(a) || (a.tagName === 'LABE
   || (b.tagName === 'LABEL' && b.control === a);
 const layer = (e) => e.closest(LAYERED);
 const boxes = [...root.querySelectorAll(SEL)].map((e) => [e, shown(e)]).filter(([, r]) => r);
-const out = { root: dialog ? name(dialog) : 'page', boxes: boxes.length, overlaps: [], rings: [], clipped: [], glued: [], gaps: [], cards: [] };
+const out = { root: dialog ? name(dialog) : 'page', boxes: boxes.length, overlaps: [], rings: [], clipped: [], glued: [], gaps: [], cards: [], doubles: [] };
 const px = (n) => Math.round(n * 10) / 10;
 for (let i = 0; i < boxes.length; i++) {
   for (let j = i + 1; j < boxes.length; j++) {
@@ -469,6 +470,13 @@ document.documentElement.setAttribute('data-keys', '');
 for (const f of focusables) {
   if (f !== document.activeElement) f.focus({ preventScroll: true });
   const owner = f.matches('.engine-card input, .option-card input') ? f.closest('.engine-card, .option-card') : f;
+  // One ring per focus: a box around the control that rings it, and the control's own ring as well, is two.
+  const drawn = (e) => { const t = getComputedStyle(e); return t.outlineStyle !== 'none' && parseFloat(t.outlineWidth) > 0; };
+  if (drawn(f)) {
+    for (let up = f.parentElement; up && up !== dialog && up !== document.body; up = up.parentElement) {
+      if (drawn(up)) { out.doubles.push([name(up), name(f), 'two rings']); break; }
+    }
+  }
   const s = getComputedStyle(owner);
   // A window without the system's focus draws no :focus ring: the design system's (2 px + 2 px offset) assumed then.
   const assumed = s.outlineStyle === 'none' && !document.hasFocus();
@@ -553,11 +561,11 @@ def layout_audit(browser, name: str) -> None:
     found = browser.execute_script(LAYOUT_AUDIT)
     allowed = lambda item: any((layout_is(item[0], a) and layout_is(item[1], b)) or (layout_is(item[0], b) and layout_is(item[1], a))
                                for a, b in LAYOUT_ALLOWED)
-    faults = {kind: [item for item in found[kind] if kind in ("clipped", "cards") or not allowed(item)]
-              for kind in ("overlaps", "rings", "clipped", "glued", "gaps", "cards")}
+    faults = {kind: [item for item in found[kind] if kind in ("clipped", "cards", "doubles") or not allowed(item)]
+              for kind in ("overlaps", "rings", "clipped", "glued", "gaps", "cards", "doubles")}
     faults = {kind: items for kind, items in faults.items() if items}
-    check(f"{name}: nothing drawn over anything else — no overlap, no ring reaching a box or cut, no glued label,"
-          " a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
+    check(f"{name}: nothing drawn over anything else — no overlap, no ring reaching a box or cut, one ring per focus, no glued"
+          " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
 def shot(browser, name: str) -> None:
