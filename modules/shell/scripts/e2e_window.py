@@ -357,8 +357,12 @@ MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobr
 GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(21, 23, 28)"}
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
+# A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
+# what is hidden from a screen reader not at all.
 LINES = ("return [...document.querySelectorAll(arguments[0])].map((m) => [...m.childNodes]"
-         ".map((n) => n.tagName === 'SELECT' ? n.options[n.selectedIndex]?.textContent ?? '' : n.textContent).join(''))")
+         ".map((n) => n.nodeType !== 1 ? n.textContent : n.getAttribute('aria-hidden') === 'true' ? ''"
+         " : n.getAttribute('role') === 'img' ? n.getAttribute('aria-label') ?? ''"
+         " : n.tagName === 'SELECT' ? n.options[n.selectedIndex]?.textContent ?? '' : n.textContent).join(''))")
 
 
 # The page's one banner of refusals (D121 4b-2b): what it says, whether it is shown, its role, the design system's warning
@@ -8576,6 +8580,73 @@ def previous_summary_back(now: dt.datetime) -> None:
               gone and (trashed / "minutes-previous.md").is_file(), [meeting.exists(), sorted(p.name for p in trashed.iterdir()) if trashed.exists() else None])
 
 
+def meta_line_a_chip(now: dt.datetime) -> None:
+    """MC. D160, criterion 1: each card's line of provenance a chip — this computer's a laptop, a service's a cloud
+    and its host, with the model's name —, then the date, secondary and silent to a screen reader; the whole sentence the
+    chip's name and its tooltip. Nothing in the line to focus, no list nor menu: the model is chosen in Refaire's
+    dialog, D93's criterion 5 withdrawn (the decider, 2026-12-06). In French."""
+    print("MC. each card's line a chip: a laptop or a cloud and its host, the model's name, the date after it (D160)")
+    meetings = WORK / "meta-chips"
+    away, here = meetings / "2026-10-13_12-00", meetings / "2026-10-14_12-00"
+    for folder in (away, here):
+        session(folder, now - dt.timedelta(hours=3), 10, {"local.wav": 1000})
+    segment = '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n'
+    (away / "transcript.jsonl").write_text('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-small.bin","language":"fr","context":null}\n'
+                                           + segment + '{"type":"complete","duration":2.0,"made":"2026-10-13T12:15:00+02:00"}\n')
+    (away / "minutes.md").write_text("---\ncontract: minutes/v4\nmade: 2026-10-13T12:21:00+02:00\nprovider: openrouter.ai\nmodel: claude-sonnet\ncontext: null\n---\n\n"
+                                     "## Points saillants\n\nLoin.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    (here / "transcript.jsonl").write_text('{"type":"header","contract":"transcript/v1","engine":"api.groq.com","model":"whisper-large-v3","language":"fr","context":null}\n'
+                                           + segment + '{"type":"complete","duration":2.0}\n')
+    (here / "minutes.md").write_text("---\ncontract: minutes/v4\nmade: 2026-10-14T12:21:00+02:00\nprovider: local\nmodel: gemma3:1b\ncontext: null\n---\n\n"
+                                     "## Points saillants\n\nIci.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    # Each card's line: what in it can be focused, what is a list or a menu; its chip — its role, laptop or cloud, its
+    # icon, its words, its name, its tooltip —; its date — its words, in the line's secondary colour (the faint token
+    # is under AA in the dark theme, look.rs), silent —; and anything of D93's lists left.
+    meta = ("return [['#meeting .minutes .maker'], ['#meeting .made .maker']].map(([at]) => { const p = document.querySelector(at); if (!p) return null;"
+            " const c = p.querySelector('.model-chip'), d = p.querySelector('.when');"
+            " return [p.querySelectorAll('a[href], button, input, select, textarea, [tabindex]').length,"
+            " p.querySelectorAll('[role=menu], [role=listbox], [role=combobox]').length,"
+            " c && [c.getAttribute('role'), c.classList.contains('here') ? 'here' : c.classList.contains('service') ? 'service' : null,"
+            # Which glyph it draws, by its paths (#1531, ines's m4): the cloud's or the laptop's, never one for the other.
+            " (g => g && (['cloud', 'laptop'].find(k => ICONS[k].join('|') === [...g.querySelectorAll('path')].map(s => s.getAttribute('d')).join('|')) ?? 'other'))(c.querySelector('svg.glyph')),"
+            " c.textContent, c.getAttribute('aria-label'), c.title],"
+            " d && [d.textContent, getComputedStyle(d).color === getComputedStyle(p).color, d.getAttribute('aria-hidden')]]; })"
+            ".concat([!!document.querySelector('.page-redo, .page-model, #page-minutes-do, #page-transcription-do')])")
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1920, 900)
+        for folder, summary, heard in (
+            # Each card: laptop or cloud, the chip's words, the sentence's lead, its date's start (none: no date), its tail.
+            (away, ["service", "Claude Sonnet · openrouter.ai", "Compte rendu du ", "13 oct. à ", " · Claude Sonnet, via openrouter.ai"],
+             ["here", "Whisper small", "Transcrit le ", "13 oct. à ", " · Whisper small"]),
+            (here, ["here", "Gemma3 1b", "Compte rendu du ", "14 oct. à ", " · Gemma3 1b, sur cet ordinateur"],
+             ["service", "whisper-large-v3 · api.groq.com", "Rédigé par whisper-large-v3, via api.groq.com", "", ""]),
+        ):
+            browser.execute_script("location.hash = '#/'")
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{folder.name}")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                     and len(b.find_elements(By.CSS_SELECTOR, "#meeting .maker")) == 2, 15)
+            got = browser.execute_script(meta)
+            lines = lines_seen(browser, "#meeting .maker")
+
+            def chip(line, want):
+                """A card's line as D160 draws it: nothing to focus, a chip of `want`, the whole sentence its name and
+                tooltip; its date — the sentence's, after the lead — in the line's colour and silent, or none when the file says none."""
+                if not line or not line[2]:
+                    return False
+                where, words, lead, day, tail = want
+                role, drawn_where, glyph, drawn_words, name, tip = line[2]
+                date = name[len(lead):].split(" · ")[0] if day else None
+                return (line[:2] == [0, 0] and [role, drawn_where, glyph, drawn_words] == ["img", where, {"service": "cloud", "here": "laptop"}[where], words]
+                        and name == tip and name.startswith(lead + day) and name.endswith(tail)
+                        and (line[3] == [date, True, "true"] if day else line[3] is None))
+            check(f"{folder.name}: the summary's line a chip — {summary[1]} —, nothing in it to focus nor a list, the date secondary and silent,"
+                  " the whole sentence its name and tooltip (D160)", chip(got[0], summary), got[0])
+            check(f"{folder.name}: the transcript's — {heard[1]} — the same way (D160)",
+                  chip(got[1], heard), got[1])
+            check(f"{folder.name}: no list nor button of D93's on the page; each line heard whole (D160)",
+                  got[2] is False and any(line.startswith(summary[2] + summary[3]) and summary[4] in line for line in lines), [got[2], lines])
+
+
 def versions_kept(now: dt.datetime) -> None:
     """VE. D121, criterion 4 and criterion 3's going back (part 4a): « Refaire ▾ » offers « Versions » once a version
     is kept (D113); its dialog lists the current one and the kept one, each with its line of provenance — when, its
@@ -13219,22 +13290,15 @@ def actions_rows(now: dt.datetime) -> None:
         time.sleep(0.5)
         browser.execute_script("document.querySelector('#meeting .minutes').scrollIntoView({block: 'start'})")
         time.sleep(0.3)
-        # Who made each version, said once (#1231): « sur cet ordinateur » never both in the list and after it, and
-        # each list as wide as the name it shows — never as wide as its longest option.
-        # Each list in its own tab under 1400 px (D121 4b): read with its tab chosen.
+        # Who made each version, said once (#1231): « sur cet ordinateur » never twice in its chip's sentence (D160).
+        # Each chip in its own tab under 1400 px (D121 4b): read with its tab chosen.
         makers = []
         for tab in ("transcript", "minutes"):  # the summary last, as the shot below shows it
             show_tab(browser, tab)
             makers += browser.execute_script(
-              "const shown = (n) => n.nodeName === 'SELECT' ? (n.options[n.selectedIndex]?.textContent ?? '') : n.nodeType === 3 ? n.textContent"
-              " : [...n.childNodes].map(shown).join('');"
-              "const c = document.createElement('canvas').getContext('2d');"
-              "return [...document.querySelectorAll('#meeting .maker')].filter(p => p.querySelector('select.page-model') && p.getClientRects().length > 0).map(p => {"
-              " const s = p.querySelector('select.page-model'), st = getComputedStyle(s);"
-              " c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;"
-              " return [shown(p), Math.round(s.getBoundingClientRect().width - c.measureText(s.options[s.selectedIndex]?.textContent ?? '').width)]; })")
-        check("each version's maker said once — « sur cet ordinateur » not repeated after its list — and its list as wide as the name shown (#1231)",
-              len(makers) == 2 and all(said.count("sur cet ordinateur") <= 1 and 0 <= room <= 16 for said, room in makers), makers)
+              "return [...document.querySelectorAll('#meeting .maker .model-chip')].filter(c => c.getClientRects().length > 0).map(c => c.getAttribute('aria-label'))")
+        check("each version's maker said once — « sur cet ordinateur » never twice in its chip's sentence (#1231, D160)",
+              len(makers) == 2 and all(said and said.count("sur cet ordinateur") <= 1 for said in makers), makers)
         shot(browser, "d46-actions-rows")
         # In a structure (minutes/v5, D111): the actions are the section their id names — the fourth
         # here, never the second by place —, each section titled as the page names its id.
@@ -14090,14 +14154,11 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
             server.shutdown()
 
 def models_on_the_page(now: dt.datetime) -> None:
-    """BW. D93, criterion 5: on a meeting's page, each version's model is a list in its line itself — no redo
-    panel opened —, showing the model that made it; a model chosen there starts nothing and is kept as the
-    meeting's own, in its `models.json`; one button beside it starts the making and names it, gone again once
-    the version's own model is chosen back, and above it, while another is chosen, the model that made the
-    version shown. The line is drawn before Ollama answers, and its models read once a page's opening, not at
-    each drawing. A summary waiting for its model — the transcript whole, none written — offers its list beside
-    « Rédiger le compte rendu », which names it. A meeting said confidential is offered no service (D91)."""
-    print("BW. each version's model a choice in its own line: kept for the meeting, nothing started, the button beside it naming the making (D93)")
+    """BW. D93: a summary waiting for its model — the transcript whole, none written — offers its list beside
+    « Rédiger le compte rendu », which names it; a model chosen there starts nothing and is kept as the meeting's own,
+    in its `models.json`. A version made has no list nor button in its line any more: D160 withdrew D93's criterion 5
+    (the decider, 2026-12-06), its model chosen in Refaire's dialog (BD, which also holds D91's confidential meeting)."""
+    print("BW. a summary waiting: its model a choice beside « Rédiger le compte rendu »; a version's line none (D93, D160)")
     # Answered late once `late` is set, as BO's: within models_offered's 2 s, or its answer would hold none of Ollama's models.
     late = threading.Event()
 
@@ -14130,18 +14191,16 @@ def models_on_the_page(now: dt.datetime) -> None:
     named = (f'after = "nothing"\nreminder = false\nmodel = "{model}"\nminutes_provider = "{here}"\nminutes_model = "qwen3:14b"\n'
              'transcription_provider = "https://hears.example/v1"\ntranscription_model = "whisper-1"\n')
     meetings = WORK / "page-models"
-    made, waiting, secret = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00", "2026-10-18_14-00"))
+    made, waiting = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00"))
     heard = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-page-settings.bin","language":null,"context":null}\n'
              '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n'
              '{"type":"complete","duration":1.0,"made":"2026-10-18T12:30:00+02:00"}\n')
     written = ("---\ncontract: minutes/v1\nmade: 2026-10-18T12:40:00+02:00\nmodel: qwen3:14b\ncontext: null\n---\n\n"
                "## A\n\nLes minutes d'avant.\n\n## B\n\n## C\n")
-    for folder in (made, waiting, secret):
+    for folder in (made, waiting):
         session(folder, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (folder / "transcript.jsonl").write_text(heard)
-    for folder in (made, secret):
-        (folder / "minutes.md").write_text(written)
-    (secret / "confidential").write_bytes(b"")
+    (made / "minutes.md").write_text(written)
     (WORK / "summary-args").unlink(missing_ok=True)
     (WORK / "hearing-args").unlink(missing_ok=True)
     own = lambda folder: json.loads((folder / "models.json").read_text()) if (folder / "models.json").exists() else None
@@ -14154,126 +14213,19 @@ def models_on_the_page(now: dt.datetime) -> None:
              " go: b && b.getClientRects().length > 0 ? b.textContent : null, was: (() => { const w = document.getElementById(`page-${step}-was`);"
              " return w && w.getClientRects().length > 0 && b && w.getBoundingClientRect().bottom <= b.getBoundingClientRect().top ? w.textContent : null; })()} : null; };"
              " return {minutes: at('minutes'), transcription: at('transcription'), panel: document.querySelector('#meeting .redo') !== null}")
-    filled = lambda b: all(got and len(got["offered"]) > 1 for got in (b.execute_script(lists)["minutes"], b.execute_script(lists)["transcription"]))
     pick = lambda b, step, said: Select(b.find_element(By.ID, f"page-{step}-model")).select_by_visible_text(said)
     window = Window(meetings, "fr_FR.UTF-8", named, ollama=base)
     window.env.update(XDG_DATA_HOME=str(data))
     try:
         with window as browser:
-            # Side by side (under 1400 px the two lines are in two tabs, D121 4b): both lists read at once.
             browser.set_window_size(1920, 900)
-            # Ollama slow: the line is drawn at once, its model named, the list's other models after.
-            late.set()
+            # A version made: its line a chip, no list nor button of D93's to make it again (D160).
             browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
-            early = wait_for(browser, lambda b: any(line.endswith(" · Qwen3 14b") for line in b.execute_script(LINES, "#meeting .minutes .maker"))
-                             and len(b.execute_script(lists)["minutes"]["offered"]) == 1, 1)
-            check("Ollama slow: the line is drawn within a second, the version's model named in it, before the list's other models (D93)",
-                  early, (browser.execute_script(LINES, "#meeting .maker"), browser.execute_script(lists)))
-            shown = wait_for(browser, filled, 10)
-            late.clear()
-            check("Ollama answered: the list's other models come", shown, browser.execute_script(lists))
+            drawn = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == made.name
+                             and len(b.find_elements(By.CSS_SELECTOR, "#meeting .maker")) == 2, 10)
             got = browser.execute_script(lists)
-            lines = browser.execute_script(LINES, "#meeting .maker")
-            check("each version's line holds its model as a list, without opening Refaire…: the model that made it shown, named for a screen reader (D93)",
-                  shown and not got["panel"]
-                  and got["minutes"]["line"] and got["minutes"]["seen"] and got["minutes"]["shown"] == "Qwen3 14b" and got["minutes"]["label"] == "Modèle du compte rendu"
-                  and got["transcription"]["line"] and got["transcription"]["seen"] and got["transcription"]["shown"] == "Whisper page settings"
-                  and got["transcription"]["label"] == "Modèle de transcription"
-                  and any(line.startswith("Compte rendu du 18 oct. à ") and line.endswith(" · Qwen3 14b") for line in lines)
-                  and any(line.startswith("Transcrit le 18 oct. à ") and line.endswith(" · Whisper page settings") for line in lines), (got, lines))
-            # #1094: each list on its line quiet — no frame, no ground until hovered —, Lucide's chevron after it.
-            quiet = browser.execute_script(
-                "return [...document.querySelectorAll('#meeting .maker .page-model')].map(s => { const c = getComputedStyle(s), n = s.nextElementSibling;"
-                " return [c.borderTopColor, c.backgroundColor, !!n && n.matches('svg.glyph.chevron'), getComputedStyle(s.parentElement).fontFamily.includes('monospace')]; })")
-            check("each model list on its line is quiet, a chevron after it, the line in the text's face (#1094)",
-                  len(quiet) == 2 and all(q == ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", True, False] for q in quiet), quiet)
-            if not shown:
-                return
-            # Drawn again — refresh(), as a focus does —: the models already read are not asked again.
-            browser.execute_script("const real = window.__TAURI__.core; window.offeredAsked = 0; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => {"
-                                   " if (asked === 'models_offered') window.offeredAsked += 1; return real.invoke(asked, ...rest); } };"
-                                   " window.restoreCore = () => { window.__TAURI__.core = real; }; document.getElementById('page-minutes-model').dataset.before = 'yes';")
-            browser.execute_async_script("const done = arguments[arguments.length - 1]; refresh().then(() => refresh()).then(() => done(true), () => done(false))")
-            again = wait_for(browser, lambda b: b.execute_script("const s = document.getElementById('page-minutes-model'); return s !== null && !s.dataset.before") and filled(b), 5)
-            asked = browser.execute_script("window.restoreCore(); return window.offeredAsked")
-            check("the page drawn again twice: its lists filled at once, models_offered not asked again", again and asked == 0, (again, asked))
-            check("the lists offer D91's models: those here and the service Settings set; nothing to make yet, no button beside them",
-                  sorted(got["minutes"]["offered"]) == ["Mistral 7b", "Qwen3 14b"]
-                  and got["transcription"]["offered"] == ["Whisper page settings", "Whisper tiny page", "whisper-1, via hears.example"]
-                  and got["minutes"]["go"] is None and got["transcription"]["go"] is None, got)
-            pick(browser, "minutes", "Mistral 7b")
-            kept = wait_for(None, lambda _: own(made) == {"minutes": {"provider": here, "model": "mistral:7b"}}, 5)
-            time.sleep(1)
-            check("another model chosen on the page starts nothing: kept as the meeting's own, in its models.json (D93, D91)",
-                  kept and browser.execute_script(idle) and untouched() and not browser.execute_script(lists)["panel"], (own(made), untouched()))
-            go = wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] == "Refaire le compte rendu avec Mistral 7b", 3)
-            check("chosen: one button beside it names what it does — « Refaire le compte rendu avec Mistral 7b »",
-                  go and browser.execute_script(lists)["transcription"]["go"] is None, browser.execute_script(lists))
-            check("another model chosen: above the button, the page says the model that made the version shown — « Ce compte rendu a été fait avec Qwen3 14b. »",
-                  browser.execute_script(lists)["minutes"]["was"] == "Ce compte rendu a été fait avec Qwen3 14b.", browser.execute_script(lists))
-            pick(browser, "minutes", "Qwen3 14b")
-            back = wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] is None
-                            and own(made) == {"minutes": {"provider": here, "model": "qwen3:14b"}}, 5)
-            check("the version's own model chosen back: nothing to make, the button and the sentence above it gone, nothing started",
-                  back and browser.execute_script(lists)["minutes"]["was"] is None and browser.execute_script(idle) and untouched(),
-                  (browser.execute_script(lists), own(made)))
-            # Refused (the shell's refusal stood in for): said, the list put back; the very model refused,
-            # chosen again once the shell takes it, heard as a change and kept (#843, as #926 for the others).
-            refusal = ("const s = document.getElementById('page-minutes-model'); const w = s && s.closest('p').nextElementSibling;"
-                       " return w && !w.hidden ? w.textContent : ''")
-            browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
-                                   " asked === 'meeting_models_chosen' ? Promise.reject('refused 1') : real.invoke(asked, ...rest) };"
-                                   " window.restore = () => { window.__TAURI__.core = real; };")
-            pick(browser, "minutes", "Mistral 7b")
-            refused = wait_for(browser, lambda b: "refused 1" in b.execute_script(refusal), 5)
-            check("a model refused on the page: said, its list put back, nothing kept (D93)",
-                  refused and browser.execute_script(lists)["minutes"]["shown"] == "Qwen3 14b"
-                  and own(made) == {"minutes": {"provider": here, "model": "qwen3:14b"}}, (browser.execute_script(refusal), browser.execute_script(lists), own(made)))
-            browser.execute_script("window.restore()")
-            pick(browser, "minutes", "Mistral 7b")
-            again = wait_for(browser, lambda b: own(made) == {"minutes": {"provider": here, "model": "mistral:7b"}} and b.execute_script(refusal) == "", 5)
-            check("the model just refused, chosen again on the page: kept, nothing said (#843)",
-                  again, (browser.execute_script(refusal), own(made)))
-            pick(browser, "minutes", "Qwen3 14b")
-            wait_for(browser, lambda b: own(made) == {"minutes": {"provider": here, "model": "qwen3:14b"}}, 5)
-            pick(browser, "transcription", "Whisper tiny page")
-            heard_go = wait_for(browser, lambda b: b.execute_script(lists)["transcription"]["go"] == "Refaire la transcription avec Whisper tiny page"
-                                and own(made) == {"transcription": {"engine": "whisper", "model": "ggml-tiny-page.bin"},
-                                                  "minutes": {"provider": here, "model": "qwen3:14b"}}, 5)
-            check("the transcript's model chosen on its line: kept beside the summary's, nothing heard, its button naming it",
-                  heard_go and browser.execute_script(idle) and untouched(), (browser.execute_script(lists), own(made)))
-            check("the transcript's: above its button, « Cette transcription a été faite avec Whisper page settings. »",
-                  browser.execute_script(lists)["transcription"]["was"] == "Cette transcription a été faite avec Whisper page settings.", browser.execute_script(lists))
-            pick(browser, "transcription", "Whisper page settings")
-            gone = wait_for(browser, lambda b: b.execute_script(lists)["transcription"]["go"] is None and b.execute_script(lists)["transcription"]["was"] is None, 3)
-            check("the transcript's own model chosen back: its button and the sentence above it gone", gone, browser.execute_script(lists))
-            # At the window's narrowest: each list inside its card, its tab chosen, the page never wider than the window.
-            browser.set_window_size(420, 800)
-            time.sleep(1.5)
-            fits = []
-            for step, tab in (("minutes", "minutes"), ("transcription", "transcript")):
-                show_tab(browser, tab)
-                fits.append(browser.execute_script(
-                    "const s = document.getElementById(`page-${arguments[0]}-model`); if (!s || s.getClientRects().length === 0) return null;"
-                    " const r = s.getBoundingClientRect(), c = s.closest('.card').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right", step))
-            fits.append(browser.execute_script("return document.documentElement.scrollWidth <= innerWidth"))
-            check("at 420 px: each list inside its card, nothing wider than the window", fits == [True, True, True], fits)
-            browser.set_window_size(1920, 900)
-            time.sleep(1.5)
-            pick(browser, "minutes", "Mistral 7b")
-            if not wait_for(browser, lambda b: b.execute_script(lists)["minutes"]["go"] == "Refaire le compte rendu avec Mistral 7b", 3):
-                check("Mistral 7b chosen: « Refaire le compte rendu avec Mistral 7b » shown, to be pressed", False, browser.execute_script(lists))
-                return
-            press(browser, "page-minutes-do")
-            wrote = wait_for(None, lambda _: "mistral:7b" in ((WORK / "summary-args").read_text() if (WORK / "summary-args").exists() else ""), 15)
-            check("the button beside the list makes the summary again with the model chosen",
-                  wrote and "qwen3:14b" not in (WORK / "summary-args").read_text(), (WORK / "summary-args").read_text() if wrote else None)
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            redrawn = wait_for(browser, lambda b: (b.execute_script(lists)["minutes"] or {}).get("shown") == "Mistral 7b"
-                               and b.execute_script(lists)["minutes"]["go"] is None
-                               and any(line.endswith("Mistral 7b") for line in b.execute_script(LINES, "#meeting .minutes .maker")), 10)
-            check("made again: its line says the new version's model, nothing left to make", redrawn,
-                  (browser.execute_script(lists), browser.execute_script(LINES, "#meeting .maker")))
+            check("a version made: no list nor button in its line, its model chosen in Refaire's dialog (D160 withdrawing D93's criterion 5)",
+                  drawn and got["minutes"] is None and got["transcription"] is None and untouched(), got)
             # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
             (WORK / "summary-args").unlink(missing_ok=True)
             browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
@@ -14293,23 +14245,6 @@ def models_on_the_page(now: dt.datetime) -> None:
             check("« Rédiger le compte rendu avec Mistral 7b » makes it with that model", wrote,
                   (WORK / "summary-args").read_text() if (WORK / "summary-args").exists() else None)
             wait_for(browser, lambda b: b.execute_script(idle), 15)
-            # A meeting said confidential: its lists offer the models here alone — no service.
-            browser.execute_script(f"location.hash = '#/meeting/{secret.name}'")
-            shown = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == secret.name and filled(b), 10)
-            got = browser.execute_script(lists)
-            check("a meeting said confidential: the page's lists offer no service (D91)",
-                  shown and not any("via" in said for said in got["minutes"]["offered"] + got["transcription"]["offered"])
-                  and got["transcription"]["offered"] == ["Whisper page settings", "Whisper tiny page"], got)
-            # Said confidential while its page is open: the lists read again, the service gone — no reload,
-            # never the models read before it was (D91, the coordinator's « local only when confidential »).
-            browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
-            served = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == made.name
-                              and filled(b) and any("via" in said for said in b.execute_script(lists)["transcription"]["offered"]), 10)
-            ActionChains(browser).click(browser.find_element(By.ID, "confidential-switch")).perform()
-            local = wait_for(browser, lambda b: (made / "confidential").exists() and filled(b)
-                             and not any("via" in said for said in b.execute_script(lists)["transcription"]["offered"]), 10)
-            check("a page open, its meeting then said confidential: its lists offer the models here alone, the service gone (D91, D93)",
-                  served and local, ((made / "confidential").exists(), browser.execute_script(lists)))
     finally:
         tags.shutdown()
 
@@ -17741,9 +17676,7 @@ def store_shots(now: dt.datetime) -> None:
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
         " marked: [shown('#meeting .transcript .lines li').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent)),"
         " shown('#found a.found').map(l => [...l.querySelectorAll('mark')].map(m => m.textContent))],"
-        " writers: shown('#meeting .maker').filter(p => p.querySelector('select')).map(p => { const s = p.querySelector('select');"
-        " let after = s.options[s.selectedIndex]?.textContent ?? '';"
-        " for (let n = p.querySelector('select').nextSibling; n; n = n.nextSibling) after += n.textContent; return after; }),"
+        " writers: shown('#meeting .maker .model-chip').map(c => c.getAttribute('aria-label') ?? ''),"
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
         " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
@@ -18026,10 +17959,9 @@ def store_shots(now: dt.datetime) -> None:
     run = {shot: sorted(set(re.findall(r"127\.0\.0\.1(?::\d+)?|localhost:(?!11434\b)\d+", page["text"]))) for shot, page in shown.items()}
     check("no screenshot shows an address or a port only the run has (D103)", len(run) == 8 and not any(run.values()),
           {shot: said for shot, said in run.items() if said})
-    # Each step's line with a model to choose says where it ran, as the line without one does (#1090): its model
-    # chosen, then what follows it.
+    # Each step's line says where it ran (#1090): its chip's sentence, the model then « sur cet ordinateur » (D160).
     writers = {shot: page["writers"] for shot, page in shown.items() if shot.endswith("1-meeting.png")}
-    check("a meeting's step with its model a list says where it ran, its model chosen then: « Qwen3 8b, sur cet ordinateur » (#1090)",
+    check("a meeting's step says where it ran in its chip's sentence: « Qwen3 8b, sur cet ordinateur » (#1090, D160)",
           len(writers) == 2 and all(said and all(("sur cet ordinateur" if shot.startswith("fr") else "on this computer") in one for one in said)
                                     for shot, said in writers.items()), writers)
     # The minutes say a language model wrote them (Store Policies 11.16, #1092).
@@ -20781,6 +20713,7 @@ def main() -> int:
     redo_says_what_follows(now)
     previous_summary_back(now)
     versions_kept(now)
+    meta_line_a_chip(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)
