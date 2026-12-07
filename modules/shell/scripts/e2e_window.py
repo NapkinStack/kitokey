@@ -4460,12 +4460,21 @@ def cancelled_at_once(now: dt.datetime) -> None:
                 # Refused — its meeting gone meanwhile, the answer stood in for here —: said beside its
                 # line, and still said once the makings are read again; the making goes on (D92). The
                 # transcript's and the minutes' alike: one button, one note (#823).
+                # The page drawn again first, as when the transcript is written: its card is a new one,
+                # « Annuler » the same, and the refusal is said beside the card shown (#1502).
+                card = "transcript-state" if step == "hearing" else "minutes-state"
+                redrawn = browser.execute_script("const before = document.getElementById(arguments[0]); window.dispatchEvent(new Event('focus'));"
+                                                 " return new Promise((done) => setTimeout(() => done(document.getElementById(arguments[0]) !== before), 1500))", card)
                 browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
                                        " asked === 'making_cancelled' ? Promise.reject('the meeting is gone') : real.invoke(asked, ...rest) };"
                                        " window.restore = () => { window.__TAURI__.core = real; };")
                 press(browser, "making-cancel")
                 refusal = lambda b: b.execute_script("const n = document.querySelector('.note.warn[data-refused]'); return n ? n.textContent : ''")
                 said_now = wait_for(browser, lambda b: "Kitokey n’a pas pu annuler" in refusal(b), 3)
+                beside = browser.execute_script("const n = document.querySelector('.note.warn[data-refused]');"
+                                                " return !!n && n.isConnected && n.previousElementSibling === document.getElementById(arguments[0])", card)
+                check(f"{what}: the page drawn again, then « Annuler » refused: said beside the card shown, never a replaced one (#1502)",
+                      redrawn and said_now and beside, [redrawn, said_now, beside])
                 # The makings read again meanwhile: by the gesture itself, then by the page's own reading.
                 time.sleep(1.5)
                 kept = refusal(browser)
