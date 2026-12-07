@@ -12034,6 +12034,15 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                    browser.execute_script(results)])
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
+            # #1489: the same results drawn anew (a list redraw, the same words searched again) keep the focus on the
+            # result that held it, never the body: Entrée then still opens it. The old link marked, the new one waited for.
+            browser.execute_script(f"const a = document.querySelector('#found a.found[href=\"#/meeting/{summarised.name}\"]'); a.focus(); a.dataset.old = 'yes'")
+            browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
+            redrawn = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('#found a.found'); return !!a && !a.dataset.old"), 10)
+            got = [redrawn, browser.execute_script(focus_in, "#found"), browser.execute_script("return document.activeElement.getAttribute('href')")]
+            check(f"{short}, the same results drawn anew: the focus kept on the result that held it, never the body",
+                  redrawn and got[1][1] and got[2] == f"#/meeting/{summarised.name}", got)
+
             # D127 c2: the shell answers with what it read so far, then the rest — a double of `searched` gives the
             # answers in turn, the second held until let go. While incomplete « Recherche… » is said; each answer's
             # new results are appended, the ones drawn kept as they are (marked, the focus on one stays); the last
