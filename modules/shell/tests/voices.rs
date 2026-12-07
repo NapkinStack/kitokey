@@ -1,0 +1,188 @@
+//! D131: each line of a transcript says who spoke, named by the user (#1230's S2, `transcript/v1`'s « a voice given »,
+//! #1244, #1251). A name given to one line gives that line alone a voice of the person's own — a label starting with
+//! `#`, its `given` the instant —, the name kept in `speakers.json`'s `voices` (`session-audio/v3`); a name given to a
+//! voice names every line of that voice.
+
+use std::{fs, path::Path};
+
+use kitokey_shell::voices::{self, Refused};
+use serde_json::{Value, json};
+
+const HEADER: &str = r#"{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}"#;
+
+fn segment(speaker: &str, track: &str, start: f64, end: f64, text: &str) -> String {
+    json!({"type": "segment", "speaker": speaker, "track": track, "voice": null, "start": start, "end": end, "text": text}).to_string()
+}
+
+/// Four lines: one of « Vous », three of the call, and the `complete` line when `complete`.
+fn transcript(complete: bool) -> String {
+    let mut lines = vec![
+        HEADER.to_string(),
+        segment("me", "local", 0.0, 1.0, "On commence."),
+        segment("others", "remote", 1.5, 3.0, "Les tests passent."),
+        segment("others", "remote", 3.5, 5.0, "Je confirme pour la 2.4."),
+        segment("others", "remote", 5.5, 7.0, "Et la démo vendredi."),
+    ];
+    if complete {
+        lines.push(r#"{"type":"complete","duration":7.0}"#.to_string());
+    }
+    lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+fn meeting(contract: &str, complete: bool) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(
+        folder.path().join("session.json"),
+        format!(r#"{{"contract":"{contract}","started":"2026-11-30T14:05:00+01:00","stopped":"2026-11-30T14:35:00+01:00","tracks":{{}}}}"#),
+    )
+    .unwrap();
+    fs::write(folder.path().join("transcript.jsonl"), transcript(complete)).unwrap();
+    folder
+}
+
+fn lines(folder: &Path) -> Vec<Value> {
+    fs::read_to_string(folder.join("transcript.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn speakers(folder: &Path) -> Value {
+    fs::read(folder.join("speakers.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or(Value::Null)
+}
+
+const WHEN: &str = "2026-11-30T15:00:00+01:00";
+const LATER: &str = "2026-11-30T15:05:00+01:00";
+
+#[test]
+fn a_name_given_to_one_line_gives_that_line_alone_a_voice_of_the_person_s_own() {
+    let folder = meeting("session-audio/v3", true);
+    let before = lines(folder.path());
+    let label = voices::line_named(folder.path(), "remote", 3.5, "  Maya ", WHEN);
+    assert_eq!(label, Ok("#1".to_string()));
+    let after = lines(folder.path());
+    assert_eq!(after.len(), before.len(), "the lines in the same order, none added");
+    for (at, (was, now)) in before.iter().zip(&after).enumerate() {
+        if at == 3 {
+            let mut expected = was.clone();
+            expected["voice"] = json!("#1");
+            expected["given"] = json!(WHEN);
+            assert_eq!(now, &expected, "the line named: its voice and given alone");
+        } else {
+            assert_eq!(now, was, "line {at} as it was");
+        }
+    }
+    assert_eq!(speakers(folder.path()), json!({"voices": {"remote/#1": "Maya"}}));
+    // Written whole: nothing left beside.
+    let left: Vec<_> = fs::read_dir(folder.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left.len(), 3, "{left:?}");
+}
+
+#[test]
+fn the_same_name_on_another_line_of_the_track_is_the_same_voice_another_name_a_new_one() {
+    let folder = meeting("session-audio/v3", true);
+    assert_eq!(voices::line_named(folder.path(), "remote", 1.5, "Maya", WHEN), Ok("#1".to_string()));
+    assert_eq!(voices::line_named(folder.path(), "remote", 5.5, "Maya", WHEN), Ok("#1".to_string()));
+    assert_eq!(
+        voices::line_named(folder.path(), "remote", 3.5, "Karim", LATER),
+        Ok("#2".to_string())
+    );
+    let voices_of: Vec<Value> = lines(folder.path())
+        .iter()
+        .skip(1)
+        .take(4)
+        .map(|line| line["voice"].clone())
+        .collect();
+    assert_eq!(voices_of, vec![Value::Null, json!("#1"), json!("#2"), json!("#1")]);
+    assert_eq!(
+        speakers(folder.path()),
+        json!({"voices": {"remote/#1": "Maya", "remote/#2": "Karim"}})
+    );
+}
+
+#[test]
+fn a_name_given_to_a_voice_names_every_line_of_it_the_transcript_unchanged() {
+    let folder = meeting("session-audio/v3", true);
+    voices::line_named(folder.path(), "remote", 1.5, "Maya", WHEN).unwrap();
+    voices::line_named(folder.path(), "remote", 5.5, "Maya", WHEN).unwrap();
+    let before = fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap();
+    assert_eq!(voices::voice_named(folder.path(), "remote", 5.5, "Maya Durand", LATER), Ok(()));
+    assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), before);
+    assert_eq!(speakers(folder.path()), json!({"voices": {"remote/#1": "Maya Durand"}}));
+}
+
+#[test]
+fn a_name_given_to_a_voice_not_told_names_its_side_as_before() {
+    let folder = meeting("session-audio/v3", true);
+    fs::write(folder.path().join("speakers.json"), r#"{"me":"Sarah"}"#).unwrap();
+    let before = fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap();
+    assert_eq!(voices::voice_named(folder.path(), "remote", 3.5, "L’équipe produit", WHEN), Ok(()));
+    assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), before);
+    assert_eq!(speakers(folder.path()), json!({"me": "Sarah", "others": "L’équipe produit"}));
+}
+
+#[test]
+fn a_voice_a_producer_told_is_given_a_label_of_the_person_s_own_on_each_of_its_lines() {
+    let folder = meeting("session-audio/v3", true);
+    let told: String = transcript(true)
+        .lines()
+        .map(|line| {
+            let mut value: Value = serde_json::from_str(line).unwrap();
+            if value["track"] == "remote" && value["start"] != json!(3.5) {
+                value["voice"] = json!("2");
+            }
+            format!("{value}\n")
+        })
+        .collect();
+    fs::write(folder.path().join("transcript.jsonl"), told).unwrap();
+    assert_eq!(voices::voice_named(folder.path(), "remote", 1.5, "Maya", WHEN), Ok(()));
+    let after = lines(folder.path());
+    let given: Vec<(Value, Value)> = after
+        .iter()
+        .skip(1)
+        .take(4)
+        .map(|line| (line["voice"].clone(), line["given"].clone()))
+        .collect();
+    assert_eq!(
+        given,
+        vec![
+            (Value::Null, Value::Null),
+            (json!("#1"), json!(WHEN)),
+            (Value::Null, Value::Null),
+            (json!("#1"), json!(WHEN)),
+        ],
+        "the producer's label `2` never named: each of its lines given `#1`"
+    );
+    assert_eq!(speakers(folder.path()), json!({"voices": {"remote/#1": "Maya"}}));
+}
+
+#[test]
+fn a_name_is_refused_before_complete_on_no_line_blank_too_long_or_before_v3_nothing_written() {
+    let cases: [(&str, bool, &str, f64, &str, Refused); 5] = [
+        ("session-audio/v3", false, "remote", 3.5, "Maya", Refused::NotComplete),
+        ("session-audio/v3", true, "remote", 9.0, "Maya", Refused::NoSuchLine),
+        ("session-audio/v3", true, "remote", 3.5, "   ", Refused::Name),
+        ("session-audio/v3", true, "remote", 3.5, &"x".repeat(61), Refused::Name),
+        ("session-audio/v2", true, "remote", 3.5, "Maya", Refused::NotOffered),
+    ];
+    for (contract, complete, track, start, name, refused) in cases {
+        let folder = meeting(contract, complete);
+        let before = fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap();
+        assert_eq!(
+            voices::line_named(folder.path(), track, start, name, WHEN),
+            Err(refused.clone()),
+            "{contract} {name}"
+        );
+        assert_eq!(
+            voices::voice_named(folder.path(), track, start, name, WHEN),
+            Err(refused),
+            "{contract} {name}"
+        );
+        assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), before);
+        assert!(!folder.path().join("speakers.json").exists());
+    }
+}

@@ -1,0 +1,172 @@
+//! D131: each line of a transcript says who spoke, named by the user (#1230's S2). `transcript/v1`'s « a voice
+//! given » (#1244): once complete, the shell sets one segment's `voice` to a label of the person's own — starting with
+//! `#` — and its `given` to when, the file replaced whole; the label's name is kept in `speakers.json`'s `voices`
+//! (`session-audio/v3`). No voice's sound is ever measured.
+
+use std::path::Path;
+
+use serde_json::Value;
+
+use crate::{correction, speakers};
+
+/// The transcript's name, in the meeting's folder.
+pub const TRANSCRIPT: &str = "transcript.jsonl";
+
+/// Why a name is not given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// No `complete` line: the transcript is still made, or was stopped.
+    NotComplete,
+    /// No segment of that track starts there.
+    NoSuchLine,
+    /// A name the contract refuses: blank, over 60 characters, a line break.
+    Name,
+    /// A meeting before `session-audio/v3`, which holds no names.
+    NotOffered,
+    /// The file could not be read or written.
+    File(String),
+}
+
+fn file_error(error: impl ToString) -> Refused {
+    Refused::File(error.to_string())
+}
+
+/// A transcript as its lines, each kept as written, and each parsed.
+struct Lines {
+    raw: Vec<String>,
+    parsed: Vec<Option<Value>>,
+}
+
+impl Lines {
+    fn read(file: &Path) -> Result<Lines, Refused> {
+        let text = std::fs::read_to_string(file).map_err(file_error)?;
+        let raw: Vec<String> = text.split_inclusive('\n').map(str::to_string).collect();
+        let parsed = raw.iter().map(|line| serde_json::from_str(line.trim_end()).ok()).collect();
+        Ok(Lines { raw, parsed })
+    }
+
+    fn complete(&self) -> bool {
+        self.parsed.iter().flatten().any(|value| value["type"] == "complete")
+    }
+
+    /// Each segment, by its index among the lines.
+    fn segments(&self) -> impl Iterator<Item = (usize, &Value)> {
+        self.parsed
+            .iter()
+            .enumerate()
+            .filter_map(|(at, value)| value.as_ref().filter(|value| value["type"] == "segment").map(|value| (at, value)))
+    }
+
+    /// The segment of `track` that starts at `start`, to the hundredth: a segment is known by its speaker and start.
+    fn find(&self, track: &str, start: f64) -> Option<usize> {
+        let speaker = correction::speaker(track);
+        self.segments()
+            .find(|(_, value)| value["speaker"] == speaker && value["start"].as_f64().is_some_and(|at| (at - start).abs() < 0.005))
+            .map(|(at, _)| at)
+    }
+
+    /// Segment `at` given `voice` at `given`, its line written anew, every other field as it was.
+    fn set(&mut self, at: usize, voice: Value, given: &str) {
+        if let Some(value) = self.parsed[at].as_mut() {
+            value["voice"] = voice;
+            value["given"] = Value::String(given.to_string());
+            self.raw[at] = format!("{value}\n");
+        }
+    }
+
+    fn write(&self, file: &Path) -> Result<(), Refused> {
+        correction::replace(file, &self.raw.concat()).map_err(file_error)
+    }
+}
+
+/// A segment's track: its own, else its speaker's (`transcript/v1`).
+fn track_of(segment: &Value) -> &str {
+    segment["track"]
+        .as_str()
+        .unwrap_or(if segment["speaker"] == "me" { "local" } else { "remote" })
+}
+
+/// What every naming checks first, in this order: the meeting holds names, the name is one the contract allows, the
+/// transcript is complete and holds that line. Nothing is written before.
+fn ready(folder: &Path, track: &str, start: f64, name: &str) -> Result<(Lines, usize, String), Refused> {
+    if !speakers::offered(folder) {
+        return Err(Refused::NotOffered);
+    }
+    let name = name.trim();
+    if !speakers::allowed(name) {
+        return Err(Refused::Name);
+    }
+    let lines = Lines::read(&folder.join(TRANSCRIPT))?;
+    if !lines.complete() {
+        return Err(Refused::NotComplete);
+    }
+    let at = lines.find(track, start).ok_or(Refused::NoSuchLine)?;
+    Ok((lines, at, name.to_string()))
+}
+
+/// The person's label for `name` on `track`: the one already named so, else the next `#n` neither the names nor the
+/// transcript use.
+fn label_for(folder: &Path, lines: &Lines, track: &str, name: &str) -> String {
+    let names = speakers::voices(folder);
+    let prefix = format!("{track}/");
+    if let Some(key) = names
+        .iter()
+        .find(|(key, named)| key.starts_with(&prefix) && named.as_str() == name)
+        .map(|(key, _)| key)
+    {
+        return key[prefix.len()..].to_string();
+    }
+    let number = |label: &str| label.strip_prefix('#').and_then(|n| n.parse::<u32>().ok());
+    let in_names = names.keys().filter_map(|key| key.strip_prefix(&prefix)).filter_map(number);
+    let in_lines = lines
+        .segments()
+        .filter(|(_, segment)| track_of(segment) == track)
+        .filter_map(|(_, segment)| segment["voice"].as_str().and_then(number));
+    format!("#{}", in_names.chain(in_lines).max().unwrap_or(0) + 1)
+}
+
+/// The line of `track` starting at `start` given to `name`, it alone: a label of the person's own, `given` set to
+/// `when`, the name kept with it. The label is returned.
+pub fn line_named(folder: &Path, track: &str, start: f64, name: &str, when: &str) -> Result<String, Refused> {
+    let (mut lines, at, name) = ready(folder, track, start, name)?;
+    let label = label_for(folder, &lines, track, &name);
+    speakers::voice_written(folder, &format!("{track}/{label}"), &name).map_err(file_error)?;
+    lines.set(at, Value::String(label.clone()), when);
+    lines.write(&folder.join(TRANSCRIPT))?;
+    Ok(label)
+}
+
+/// The voice of the line of `track` starting at `start` named `name`, every line of it: a voice of the person's own,
+/// its name; a voice not told, its side's (#1205); a producer's label, a label of the person's own given first to each
+/// of its lines — a producer's label holds within one transcript only (`transcript/v1`).
+pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &str) -> Result<(), Refused> {
+    let (mut lines, at, name) = ready(folder, track, start, name)?;
+    let voice = lines.parsed[at]
+        .as_ref()
+        .and_then(|segment| segment["voice"].as_str().map(str::to_string));
+    match voice {
+        None => {
+            let mut sides = speakers::read(folder);
+            if track == "local" {
+                sides.me = Some(name);
+            } else {
+                sides.others = Some(name);
+            }
+            speakers::write(folder, &sides).map(|_| ()).map_err(file_error)
+        }
+        Some(label) if label.starts_with('#') => speakers::voice_written(folder, &format!("{track}/{label}"), &name).map_err(file_error),
+        Some(told) => {
+            let label = label_for(folder, &lines, track, &name);
+            speakers::voice_written(folder, &format!("{track}/{label}"), &name).map_err(file_error)?;
+            let same: Vec<usize> = lines
+                .segments()
+                .filter(|(_, segment)| track_of(segment) == track && segment["voice"].as_str() == Some(told.as_str()))
+                .map(|(at, _)| at)
+                .collect();
+            for at in same {
+                lines.set(at, Value::String(label.clone()), when);
+            }
+            lines.write(&folder.join(TRANSCRIPT))
+        }
+    }
+}
