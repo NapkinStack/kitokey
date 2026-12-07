@@ -493,10 +493,6 @@ pub struct Window {
     /// Shows: the sidebar, as a list label. When: on a meeting's row whose audio was deleted.
     /// At most: 18 characters. Placeholders: none.
     pub audio_freed: &'static str,
-    /// What a meeting's audio weighs, beside its length in its header (D89).
-    /// Shows: a meeting's page, as a status. When: header of a meeting, beside its duration: audio
-    /// size. At most: about 16 characters. Placeholders: {} the audio's size.
-    pub audio_weighs: &'static str,
     /// Shows: the sidebar, as a list label. When: on the row of the meeting being recorded.
     /// At most: 18 characters. Placeholders: none.
     pub recording: &'static str,
@@ -854,8 +850,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, that state. When: the model is being
     /// downloaded. At most: one line. Placeholders: none.
     pub model_coming: &'static str,
-    /// Shows: a meeting's page, as a button. When: download the transcription model. At most: about
-    /// 40 characters. Placeholders: {} the model's size, then {} its host.
+    /// Shows: Settings, as a button, its host in the caption under it (D145). When: download the
+    /// transcription model. At most: about 30 characters. Placeholders: {} the model's size.
     pub model_offer: &'static str,
     /// The short list of models to download (D37): its heading, the gesture, how far, and the
     /// model chosen that is not here yet, in the choice.
@@ -872,8 +868,9 @@ pub struct Window {
     /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
     /// 50 characters. Placeholders: {} its size.
     pub llm_offer: &'static str,
-    /// Shows: under that button, where it is fetched from (D126's welcome caption, #1461). When: the button
-    /// is offered. At most: one line. Placeholders: {} its host.
+    /// Shows: under that button, and under the transcription model's (D145), where it is fetched from
+    /// (D126's welcome caption, #1461). When: the button is offered. At most: one line. Placeholders:
+    /// {} its host.
     pub llm_from: &'static str,
     /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
     /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
@@ -1797,11 +1794,12 @@ pub struct Window {
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made, or
     /// Ollama did not answer. At most: one line in the card. Placeholders: none.
     pub minutes_try_again: &'static str,
-    /// Shows: a meeting's page, its transcript's card, as a button (#933). When: the model is missing; once
-    /// fetched, the transcript is made. At most: one line. Placeholders: {} the model's size, {} its host.
+    /// Shows: a meeting's page, its transcript's card, as a button (#933), its host in the caption under it
+    /// (D145). When: the model is missing; once fetched, the transcript is made. At most: one line.
+    /// Placeholders: {} the model's size.
     pub transcript_fetch_then: &'static str,
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: Ollama holds no model; once
-    /// fetched, the summary is made. At most: one line. Placeholders: {} the model, as Ollama names it.
+    /// fetched, the summary is made. At most: one line. Placeholders: none (D145: never the model's id).
     pub minutes_fetch_then: &'static str,
     /// Shows: the sidebar, as a list label. When: row: minutes being written. At most: 18
     /// characters. Placeholders: none.
@@ -2309,7 +2307,6 @@ pub fn window(language: Language) -> Window {
             transcript: "Transcript",
             audio: "Audio · {}",
             audio_freed: "Audio deleted",
-            audio_weighs: "audio {}",
             recording: "Recording",
             interrupted: "Interrupted",
             none: "No meeting yet.",
@@ -2432,7 +2429,7 @@ pub fn window(language: Language) -> Window {
             model_missing: "Not downloaded yet.",
             model_named_missing: "Not found on this computer. Put the file back or choose another model.",
             model_coming: "Downloading…",
-            model_offer: "Download the model ({}, {})",
+            model_offer: "Download ({})",
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
@@ -2757,8 +2754,8 @@ pub fn window(language: Language) -> Window {
             try_again: "Try again",
             transcript_try_again: "Try the transcript again",
             minutes_try_again: "Try the summary again",
-            transcript_fetch_then: "Download the model ({}, {}) and transcribe",
-            minutes_fetch_then: "Download {} and write the summary",
+            transcript_fetch_then: "Set up transcription ({}, once)",
+            minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
             chip_waiting: "Waiting",
             chip_awaiting: "Needs OK",
@@ -2941,7 +2938,6 @@ pub fn window(language: Language) -> Window {
             transcript: "Transcription",
             audio: "Audio · {}",
             audio_freed: "Audio supprimé",
-            audio_weighs: "audio {}",
             recording: "Enregistrement",
             interrupted: "Interrompu",
             none: "Aucune réunion pour l’instant.",
@@ -3067,7 +3063,7 @@ pub fn window(language: Language) -> Window {
             model_missing: "Pas encore téléchargé.",
             model_named_missing: "Introuvable sur cet ordinateur. Remettez le fichier à sa place ou choisissez un autre modèle.",
             model_coming: "Téléchargement en cours…",
-            model_offer: "Télécharger le modèle ({}, {})",
+            model_offer: "Télécharger ({})",
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
@@ -3410,8 +3406,8 @@ pub fn window(language: Language) -> Window {
             try_again: "Réessayer",
             transcript_try_again: "Réessayer la transcription",
             minutes_try_again: "Réessayer le compte rendu",
-            transcript_fetch_then: "Télécharger le modèle ({}, {}) et transcrire",
-            minutes_fetch_then: "Télécharger {} et rédiger le compte rendu",
+            transcript_fetch_then: "Préparer la transcription ({}, une seule fois)",
+            minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
             chip_waiting: "En attente",
             chip_awaiting: "Accord requis",

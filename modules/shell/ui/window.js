@@ -1152,7 +1152,7 @@ function paintState(said, shown, of) {
     }
   } else if (shown.kind === "model") {
     if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
-    else said.replaceChildren(element("span", "what", words.transcript_model_needed), modelFetch(shown.busy, words.transcript_fetch_then));
+    else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
     // as Settings offer it — once it is there, the minutes are made.
@@ -1170,7 +1170,7 @@ function paintState(said, shown, of) {
       again.addEventListener("click", () => askAgain(of, said, again));
       said.replaceChildren(element("span", "what", words.welcome_ollama_silent), again);
     } else {
-      const fetch_ = element("button", "open", fill(words.minutes_fetch_then, makings.ollama_recommended));
+      const fetch_ = element("button", "open", words.minutes_fetch_then);
       fetch_.type = "button";
       fetch_.id = "ollama-fetch";
       fetch_.disabled = shown.busy;
@@ -1201,11 +1201,12 @@ function paintState(said, shown, of) {
 
 // The tray's own fetch of the default model, offered where the window says it is missing (D36).
 // On a meeting's page it names what follows, the transcript (#933); in Settings, the download alone.
+// Drawn as its button and the caption that says its host (D145).
 function modelFetch(busy = false, said = words.model_offer) {
-  const fetch_ = element("button", "open", fill(said, size(makings.model_offer_bytes, words), makings.model_offer_host));
+  const fetch_ = element("button", "open", fill(said, size(makings.model_offer_bytes, words)));
   fetch_.type = "button";
   fetch_.id = "model-fetch";
-  // Fetched from Hugging Face: its mark before the words, which still name the host (#1238).
+  // Fetched from Hugging Face: its mark before the words (#1238), its host in the caption under it (D145).
   if (/(^|\.)huggingface\.co$/.test(makings.model_offer_host ?? "")) fetch_.prepend(brandMark("huggingface"));
   fetch_.disabled = busy;
   fetch_.addEventListener("click", async () => {
@@ -1216,7 +1217,11 @@ function modelFetch(busy = false, said = words.model_offer) {
     await readMakings();
     placeBack(place);
   });
-  return fetch_;
+  // Its host under the button, never in it, as `kitokey-llm`'s offer says it (D145, #1461).
+  const from = element("span", "says llm-from", fill(words.llm_from, makings.model_offer_host));
+  from.id = "model-fetch-from";
+  fetch_.setAttribute("aria-describedby", from.id);
+  return [fetch_, from];
 }
 
 // `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: how far and how long
@@ -1318,8 +1323,9 @@ function paintModel(state = document.getElementById("model-state")) {
   if (came) return refresh();
   state.querySelector(".says").textContent = { coming: words.model_coming, named: words.model_named_missing }[kind] ?? words.model_missing;
   state.querySelector("#model-fetch")?.remove();
+  state.querySelector("#model-fetch-from")?.remove();
   // Another model coming: offered, not yet clickable — one fetch at a time (D37).
-  if (kind.startsWith("needed")) state.append(modelFetch(busy));
+  if (kind.startsWith("needed")) state.append(...modelFetch(busy));
 }
 
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
@@ -4290,8 +4296,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   actions.append(share, moreActions(rarer, words));
   // The way back is the pane's, under 840 px alone (D61).
   top.append(actions);
-  // The meeting's header (D89, board 4): a bar of 56 px, its name, how long and how heavy beside
-  // it, its actions at their right.
+  // The meeting's header (D89, board 4): a bar of 56 px, its name, how long beside it — never how
+  // heavy, a file's size (D145) —, its actions at their right.
   const head = element("div", "meeting-head");
   const title = element("section", "meeting-title");
   const named = element("div", "named");
@@ -4300,7 +4306,6 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   named.append(meetingName(session, words));
   const lasts = element("span", "lasts");
   if (session.seconds !== null) lasts.append(element("span", "length", length(session.seconds)));
-  if (session.audio > 0) lasts.append(element("span", "weighs", fill(words.audio_weighs, size(session.audio, words))));
   const held = holdings(session, words, true);
   // While it records, said confidential (#1204, D60): the lock and its word first, beside « Enregistrement », as the
   // bar shows it; at rest, the page's own switch says it.
