@@ -60,6 +60,7 @@ not bounds.
 |---|---|---|
 | Transcribing a 30-minute meeting with the default model (`ggml-large-v3-turbo-q8_0`, 874 MB) | **8 min 46 s** with `--features vulkan` on the built-in graphics; **54 min 36 s** on the processor, its memory at most 1.67 GB | the graphics card makes it six times faster; with Vulkan, the model's memory is shared with the graphics and not counted in the process's |
 | Writing its minutes on the computer with the recommended model (`qwen3:8b`, 5,225 MB) through Ollama 0.40.16 | **about 8 min** with the built-in graphics, one retry included (482.5 s); Ollama's memory at most **10.7 GB** (on the processor) | the model sometimes answers without its sections and is asked again: #1221 |
+| Writing its minutes with Kitokey's own engine, no Ollama needed (`kitokey-llm`: llama.cpp b12774 with Vulkan; `Qwen3-8B-Q4_K_M.gguf`, 5,028 MB), on 2026-12-07 | **201 s and 326 s** with the built-in graphics, the minutes written at the first answer each time; the engine's graphics memory at most **10,899 MiB (10.64 GiB)**. Ollama, in the same session: 638 s and 269 s, 8,912 MiB (8.70 GiB) | within ADR-0020's 9 minutes; within its 11 GB read as 11 GiB, as the ADR gives its own figures in MiB (« 9,967 MiB »): 365 MiB to spare. Read as SI gigabytes, 10,899 MiB is 11.4 GB, above it. About 60 s to read the transcript, then 0.104 s for each word-piece written, and the answer is bounded at 4,096 of them: 8.1 min at most for one answer, whatever the run |
 | A meeting on disk | **about 2 GB free** while an hour records: two tracks of 1,037 MB an hour each (48 kHz, 24 bits, two channels). **About 0.2 GB kept** an hour once stopped, as FLAC without loss: 175 MB an hour, on 1.4 h of meetings | older meetings, recorded before FLAC, stay as WAV: #1215 |
 | The package | the rpm of `main` at 30128b0: 17.1 MB to download, 85.6 MB installed | — |
 
@@ -84,6 +85,22 @@ not measured:
 - The minutes' time is that of the same meeting: its 148 turns, the same sentences drawn from the same seed, given
   to `kitokey-summary` as a transcript (a request of 38,171 characters, against 39,011 from the transcribed
   audio). Ollama ran on the built-in graphics through Vulkan, every one of the model's 37 layers on it.
+- Kitokey's own engine, on 2026-12-07: `kitokey-summary` built from `main` at 76c3b04, on the same 148 turns (a request of
+  39,088 characters); `kitokey-llm` started as the window starts it (`-m <model> --host 127.0.0.1 --port 0`), its model's
+  SHA-256 checked against ADR-0010's list; two runs of it and two of Ollama 0.40.16 with `qwen3:8b`, taking turns, never
+  both at once, all on the built-in graphics. The graphics memory is the graphics card's memory in use (`mem_info_gtt_used` and
+  `mem_info_vram_used`, every half second), less what was in use before the engine started.
+- Ollama was installed during these runs, its server started with no model loaded: what was in use before each
+  `kitokey-llm` run (2,151 and 2,156 MiB) is the same as before each Ollama run (2,175 and 2,177 MiB).
+  `kitokey-llm` does not call it.
+- Why `kitokey-llm` takes 1,987 MiB more than Ollama: the room it keeps for the text. Its log, read on the processor:
+  the model 4,795 MiB, room for the model's whole window of 40,960 word-pieces 5,760 MiB, its working memory 152 MiB.
+  Ollama's log for these runs: the model 4,643 MiB, room for 24,576 word-pieces 3,456 MiB (the window `kitokey-summary`
+  asks of Ollama for this meeting), 256 MiB. The 2,304 MiB of room account for the
+  difference: 2,352 MiB between the two logs' totals, 1,987 MiB between the measures. The whole window is kept for the
+  longest meetings: this one of 30 minutes was read as 12,247 word-pieces, so about 90 minutes fit beside the answer's
+  4,096; serving one request at a time (`--parallel 1`) changes nothing, its four slots
+  sharing that room.
 - The disk figures come from the headers and sizes of the meetings on that laptop, with no content read.
 - The transcription's own README gives the same order on a real meeting of 5 minutes: 34 to 38 s with Vulkan,
   230 s on the processor.
