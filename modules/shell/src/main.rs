@@ -1918,6 +1918,9 @@ struct Opened {
     speakers: Option<SpeakersShown>,
     /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
     voices: std::collections::BTreeMap<String, String>,
+    /// The lines given a voice in the transcript a redo replaced that the one shown holds no line for (D131):
+    /// the page says how many, the earlier version keeping them.
+    voices_lost: usize,
     /// The last transcript a redo replaced, the same way (D113).
     previous_transcript: Option<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -2060,6 +2063,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         },
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
+        voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
         previous_transcript: match meeting::previous(&folder) {
             Read::Present(kept) => Some(Previous {
                 made: kept.made,
@@ -5514,6 +5518,16 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
                 keep_previous(&folder, previous, meeting::PREVIOUS)
             }) {
                 kept_beside = name.map(|name| (name, not_put_back));
+            }
+            // The voices a person gave the one replaced, carried to the new one by their stretch of the clock (D131,
+            // D113), before its summary reads it; the making's lock held, as a correction holds it. Those it holds
+            // no line for stay in the previous version, and its page says how many.
+            if written {
+                let _writing = shell.transcription.lock().unwrap();
+                match voices::carried(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)) {
+                    Ok(lost) => tracing::info!(lost = lost.len(), "shell.voices_carried"),
+                    Err(refused) => tracing::warn!(?refused, "shell.voices_not_carried"),
+                }
             }
         }
         if *shell.leaving.lock().unwrap() {
