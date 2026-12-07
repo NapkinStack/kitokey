@@ -1811,6 +1811,8 @@ def service_named(now: dt.datetime) -> None:
         time.sleep(1)
         check("the service saved: nothing said in place, the refusal before it gone, nothing said by the toast (#1487)",
               saved and browser.execute_script(said) == "" and toast_said(browser) == [], [browser.execute_script(said), toast_said(browser)])
+        browser.execute_script("document.getElementById('transcription-own-save').scrollIntoView({block: 'center'})")
+        shot(browser, "i1487-service-saved-light")
         # Saved, the model no longer needed: Settings are drawn anew at the next reading of the makings,
         # perhaps between finding the button and clicking it. Clicked in the page, as it is now.
         browser.execute_script("document.getElementById('transcription-test').click()")
@@ -12609,6 +12611,8 @@ def dates_mentioned(now: dt.datetime) -> None:
             after = browser.execute_script("return [!!document.getElementById('dates'), document.getElementById('toast').getAttribute('role'), document.activeElement?.id ?? null]")
             seen = seen and after == [False, "status", "dates-open"]
             in_place = browser.execute_script("const e = document.getElementById('dates-saved'); return e ? e.textContent : ''")
+            if language.startswith("fr"):
+                shot(browser, "i1487-dates-saved-light")
             given = json.loads((WORK / "export-input").read_text()) if (WORK / "export-input").is_file() else {}
             args = (WORK / "export-args").read_text().split() if (WORK / "export-args").is_file() else []
             check(f"{language}: saved as an .ics: kitokey-export asked for ics, the ticked date alone on its input, its id the action's row; the dialog closed, « {done} » said by the toast and seen, nothing in place, the focus back on « Agenda » (#1487)",
