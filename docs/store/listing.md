@@ -57,11 +57,11 @@ you to.
 show what is left. Once the trial is over, you buy Kitokey to record new meetings. Every meeting
 you made stays yours: you can still read it, play it, correct it and copy its minutes.
 
-**What it downloads, before you buy.** To write minutes on your computer, Kitokey uses Ollama, a free
-program you install from ollama.com: Kitokey never installs it. To transcribe on your computer, it downloads
-its speech model, Whisper large-v3-turbo (874 MB), from huggingface.co when you click to get it; Ollama
-downloads its model for the minutes, Qwen3 8b (about 5 GB), on your click too. Choose a service instead, and
-neither is needed.
+**What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
+Whisper large-v3-turbo (874 MB), from huggingface.co when you click to get it. To write minutes on your
+computer, it downloads its summary engine's model, Qwen3 8B (about 5 GB), from huggingface.co on your click
+too, and checks it before use. If Ollama runs on your computer, Kitokey uses it instead, and never installs it.
+Choose a service instead, and neither download is needed.
 
 **Features.**
 - Records your microphone and your computer's sound, in any call application
@@ -97,12 +97,12 @@ deux soient atteints. Les Réglages indiquent ce qu'il en reste. Une fois l'essa
 achetez Kitokey pour enregistrer de nouvelles réunions. Toutes vos réunions restent à vous : vous
 pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu.
 
-**Ce qu'il télécharge, avant l'achat.** Pour écrire le compte rendu sur votre ordinateur, Kitokey
-utilise Ollama, un programme gratuit que vous installez depuis ollama.com : Kitokey ne l'installe jamais.
-Pour transcrire sur votre ordinateur, il télécharge son modèle de parole, Whisper large-v3-turbo (874 Mo),
-depuis huggingface.co quand vous cliquez pour l'obtenir ; Ollama télécharge son modèle pour le compte rendu,
-Qwen3 8b (environ 5 Go), sur votre clic aussi. Choisissez plutôt un service, et ni l'un ni l'autre n'est
-nécessaire.
+**Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
+parole, Whisper large-v3-turbo (874 Mo), depuis huggingface.co quand vous cliquez pour l'obtenir. Pour écrire le
+compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, Qwen3 8B (environ 5 Go),
+depuis huggingface.co sur votre clic aussi, et le vérifie avant utilisation. Si Ollama fonctionne sur votre
+ordinateur, Kitokey l'utilise à la place, et ne l'installe jamais. Choisissez plutôt un service, et aucun de ces téléchargements
+n'est nécessaire.
 
 **Fonctionnalités.**
 - Enregistre votre micro et le son de votre ordinateur, dans toute application d'appel
@@ -157,8 +157,10 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 
 > Kitokey records a meeting from its window or its bar: « Start recording », then « Stop ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
-> huggingface.co). The minutes need Ollama, a separate free program Kitokey never installs: without it, the
-> transcript is made and the window says the minutes wait. The trial is Kitokey's own — 14 days and 10
+> huggingface.co). The minutes need a summary model, downloaded only on a click too (about 5 GB,
+> huggingface.co) and run on the computer by Kitokey's own engine; Ollama is used instead when it runs on the
+> computer, and Kitokey never installs it. Until one of them is here, the transcript is made and the window says the
+> minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
 
@@ -181,6 +183,6 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | Minutes copied in one click, to paste where you write | AJ `minutes_copied` (D45, D109) |
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
 | After the trial, every meeting still read, played, corrected and copied | AV `trial_over` (D83) |
-| Ollama never installed by Kitokey; the speech model downloaded on a click | V `ollama_pulled` (D37, on the user's click); `model::DEFAULT` (874 MB, `huggingface.co`) |
+| Ollama never installed by Kitokey; the speech model and the summary engine's model downloaded on a click | V `ollama_pulled` (D37, on the user's click); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (5,027,783,488 bytes, `huggingface.co`) |
 | The screenshots: four a language, at Microsoft's size | CH `store_shots` (D103) |
 
