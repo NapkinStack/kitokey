@@ -1830,7 +1830,12 @@ async function found(value, typed) {
     }
     // Replaced, here or by the shell, or an answer for other words: the newer search draws.
     if (asked !== searchAsked || result === null || result.typed !== value) return;
+    // The result that held the focus, given it back once drawn anew, as `show()` gives a row back; gone from the
+    // answer, the first result, or the field: never the body (#1489).
+    let held = null;
     if (drawn === null) {
+      const had = document.activeElement?.closest?.("#found a.found");
+      if (had) held = [had.closest(".found-group").getAttribute("aria-labelledby"), had.getAttribute("href")];
       drawn = new Map();
       box.replaceChildren();
       // A meeting is found by its name as its row says it too: an untitled one is named by its day, and the shell
@@ -1844,6 +1849,8 @@ async function found(value, typed) {
       }
     }
     foundMore(box, groups, drawn, result, typed);
+    if (held) ([...box.querySelectorAll(`.found-group[aria-labelledby="${held[0]}"] a.found`)].find((a) => a.getAttribute("href") === held[1])
+      ?? box.querySelector("a.found") ?? document.getElementById("find")).focus({ preventScroll: true });
     seeking.hidden = result.complete;
     // « Nothing found » once every meeting is read, never while it reads.
     none.hidden = !result.complete || drawn.size > 0;
