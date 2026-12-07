@@ -12218,6 +12218,66 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                    browser.execute_script(results)])
             browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
 
+            # #1489: the same results drawn anew (a list redraw, the same words searched again) keep the focus on the
+            # result that held it, never the body: Entrée then still opens it. The old link marked, the new one waited for.
+            browser.execute_script(f"const a = document.querySelector('#found a.found[href=\"#/meeting/{summarised.name}\"]'); a.focus(); a.dataset.old = 'yes'")
+            browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
+            redrawn = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('#found a.found'); return !!a && !a.dataset.old"), 10)
+            got = [redrawn, browser.execute_script(focus_in, "#found"), browser.execute_script("return document.activeElement.getAttribute('href')")]
+            check(f"{short}, the same results drawn anew: the focus kept on the result that held it, never the body",
+                  redrawn and got[1][1] and got[2] == f"#/meeting/{summarised.name}", got)
+            # The result that held the focus no longer in the answer (its meeting deleted, say): the focus on the first
+            # result, and none left, on the search field — never the body (#1489). A double of `searched` drops groups.
+            typed(browser, "budget")
+            wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 3, 10)
+            # Kept on that result, not the first: the transcript's, third of three (nora's m2 on #1491).
+            browser.execute_script("document.querySelectorAll('#found a.found').forEach((a) => { a.dataset.old = 'yes'; });"
+                                   f" document.querySelector('#found a.found[href=\"#/meeting/{heard.name}\"]').focus()")
+            browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
+            redrawn = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('#found a.found'); return !!a && !a.dataset.old"), 10)
+            got = [redrawn, browser.execute_script("return document.activeElement.getAttribute('href')")]
+            check(f"{short}, « budget » drawn anew, the focus on its third result: kept there, not moved to the first",
+                  redrawn and got[1] == f"#/meeting/{heard.name}", got)
+            browser.execute_script(
+                "const t = window.__tauri, core = t.core; window.__drop = ['transcripts']; window.__add = {};"
+                " const cut = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+                "   asked !== 'searched' ? core.invoke(asked, rest, options)"
+                "   : core.invoke(asked, rest, options).then((r) => { if (r) { for (const k of window.__drop) r[k] = [];"
+                "     for (const k in window.__add) r[k] = r[k].concat(window.__add[k]); } return r; }) });"
+                " Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: Object.assign({}, t, { core: cut }) });")
+            # The window adds the titles it reads in its own list, so « none left » takes words only a summary holds.
+            redrawn = lambda b: b.execute_script("return !document.querySelector('#found a.found[data-old]')")
+            gone = []
+            for drop, words_typed, focused in ((["transcripts"], None, heard.name), (["minutes"], "janvier", summarised.name)):
+                if words_typed:
+                    browser.execute_script("window.__drop = []")
+                    typed(browser, words_typed)
+                    wait_for(browser, lambda b: (r := b.execute_script(results)) is not None and len(r) == 1, 10)
+                browser.execute_script("window.__drop = arguments[0]; document.querySelectorAll('#found a.found').forEach((a) => { a.dataset.old = 'yes'; });", drop)
+                browser.execute_script(f"document.querySelector('#found a.found[href=\"#/meeting/{focused}\"]').focus()")
+                browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
+                wait_for(browser, redrawn, 10)
+                gone.append(browser.execute_script("const a = document.activeElement; return a.getAttribute('href') || a.id || a.tagName"))
+            check(f"{short}, the focused result gone from the answer: the focus on the first result, none left on the search field, never the body",
+                  gone == [f"#/meeting/{titled.name}", "find"], gone)
+            # A meeting found by its title and by its summary: the focus on its summary's result stays there, not on
+            # its title's, the same link a group above (nora's m4 on #1491). The double adds the summary's result.
+            browser.execute_script("window.__drop = []; window.__add = { minutes: [{ folder: arguments[0], passage: 'Le budget 2027 est voté.', start: null }] }",
+                                   str(titled))
+            typed(browser, "budget")
+            both = f"#found .found-group[aria-labelledby=\"found-minutes\"] a.found[href=\"#/meeting/{titled.name}\"]"
+            wait_for(browser, lambda b: b.execute_script("return !!document.querySelector(arguments[0])", both), 10)
+            browser.execute_script("document.querySelectorAll('#found a.found').forEach((a) => { a.dataset.old = 'yes'; });"
+                                   " document.querySelector(arguments[0]).focus()", both)
+            browser.execute_script("document.getElementById('find').dispatchEvent(new Event('input'))")
+            redrawn = wait_for(browser, lambda b: b.execute_script("const a = document.querySelector('#found a.found'); return !!a && !a.dataset.old"), 10)
+            got = [redrawn, browser.execute_script("const a = document.activeElement;"
+                                                   " return [a.closest('.found-group')?.getAttribute('aria-labelledby') ?? a.tagName, a.getAttribute('href')]")]
+            check(f"{short}, a meeting found by its title and its summary, the focus on its summary's result: kept there, not on its title's",
+                  redrawn and got[1] == ["found-minutes", f"#/meeting/{titled.name}"], got)
+            browser.execute_script("window.__add = {}")
+            browser.execute_script("Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: window.__tauri })")
+
             # D127 c2: the shell answers with what it read so far, then the rest — a double of `searched` gives the
             # answers in turn, the second held until let go. While incomplete « Recherche… » is said; each answer's
             # new results are appended, the ones drawn kept as they are (marked, the focus on one stays); the last
