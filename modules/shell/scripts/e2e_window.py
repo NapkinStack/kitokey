@@ -3044,9 +3044,17 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             before = {event: logged(event) for event in ("shell.terminated", "shell.llm_stopped")}
             for kitokey in instances():
                 os.kill(kitokey, signal.SIGTERM)
+            # At a logout the session's bus and display go together: the bus closing is what sends SIGTERM (GDBus's
+            # exit-on-close), the display lost ends the process at once (GDK's _exit), nothing of Kitokey's own run
+            # after. Kitokey killed as soon as it says it heard SIGTERM (the release run, 2026-12-07, D143).
+            until = time.monotonic() + 5
+            while logged("shell.terminated") == before["shell.terminated"] and time.monotonic() < until:
+                time.sleep(0.005)
+            for kitokey in instances():
+                os.kill(kitokey, signal.SIGKILL)
             wait_for(None, lambda _: not instances(), 5)
             ended = {event: logged(event) - count for event, count in before.items()}
-            print(f"    (Kitokey ended by SIGTERM; its log since: {ended})")
+            print(f"    (Kitokey ended by SIGTERM, killed once heard; its log since: {ended})")
     except WebDriverException:
         # The window's own end, Kitokey already gone.
         pass
