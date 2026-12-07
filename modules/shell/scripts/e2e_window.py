@@ -1833,32 +1833,40 @@ def service_named(now: dt.datetime) -> None:
         testing = "const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"
         check("drawn anew after it answered: the answer stays", browser.execute_script(said).startswith(hears), browser.execute_script(said))
         check("drawn anew after it answered: Tester can be asked again", not browser.execute_script(testing))
-        # Enregistrer while Tester asks: the sentence said, then the answer; the button given back.
-        browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
+        # Enregistrer while Tester asks: saved, nothing said (#1487), then the answer; the button given back. Each save
+        # counted as it reaches the shell: a save says nothing, so nothing else tells it done.
+        counted = ("const held = window.held; window.saves = 0; window.__TAURI__.core = { ...held, invoke: (asked, ...rest) =>"
+                   " { if (asked === 'transcription_saved') window.saves += 1; return held.invoke(asked, ...rest); } }")
+        browser.execute_script("window.answer = null; " + counted + "; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
         browser.execute_script("document.getElementById('transcription-own-save').click()")
-        saved_said = wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        check("Enregistrer while Tester asks: said, Tester still disabled", saved_said and browser.execute_script(testing), browser.execute_script(said))
+        saved_said = wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        time.sleep(0.5)
+        check("Enregistrer while Tester asks: saved, nothing said (#1487), Tester still disabled",
+              saved_said and browser.execute_script(said) == "" and browser.execute_script(testing), browser.execute_script(said))
         browser.execute_script("window.answer()")
         check("then Tester's answer is said, and it can be asked again", wait_for(browser, lambda b: b.execute_script(said).startswith(hears) and not b.execute_script(testing), 10), browser.execute_script(said))
         browser.execute_script("window.restore()")
-        # Enregistrer's own sentence: it outlives a redraw too.
-        browser.execute_script("document.getElementById('transcription-own-save').click()")
-        wait_for(browser, lambda b: "hears.example" in b.execute_script(said), 5)
-        kept_said = browser.execute_script(said)
-        browser.execute_script("window.__old = document.getElementById('transcription-said'); refresh()")
+        # Saved again, Tester's answer before it no longer said — not of a save it did not test —, nor said back when
+        # drawn anew (#1487).
+        browser.execute_script("window.saves = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'transcription_saved') window.saves += 1; return real.invoke(asked, ...rest); } }; window.restore = () => { window.__TAURI__.core = real; };"
+                               " document.getElementById('transcription-own-save').click()")
+        wait_for(browser, lambda b: b.execute_script("return window.saves") == 1, 5)
+        time.sleep(0.5)
+        browser.execute_script("window.restore(); window.__old = document.getElementById('transcription-said'); refresh()")
         wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
-        check("Enregistrer's sentence: it stays when drawn anew", browser.execute_script(said) == kept_said, browser.execute_script(said))
+        check("saved again: nothing said, nor when drawn anew (#1487)", browser.execute_script(said) == "", browser.execute_script(said))
         # Another address saved while Tester asks about the first: its answer is not said of the second.
         address_to = "const a = document.getElementById('transcription-provider'); a.value = arguments[0]; a.dispatchEvent(new Event('input')); document.getElementById('transcription-own-agreed').click(); document.getElementById('transcription-own-save').click()"
         browser.execute_script("window.answer = null; window.__TAURI__.core = window.held; document.getElementById('transcription-test').click()")
         wait_for(browser, lambda b: b.execute_script("return window.answer !== null"), 5)
         browser.execute_script(address_to, "https://other.example/v1")
-        moved = wait_for(browser, lambda b: "other.example" in b.execute_script(said) and 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
+        moved = wait_for(browser, lambda b: 'transcription_agreed = "other.example"' in window.file.read_text(), 5)
         browser.execute_script("window.answer()")
         back = wait_for(browser, lambda b: not b.execute_script(testing), 10)
         check("another service saved while Tester asks: the answer is not said, the button given back",
-              moved and back and "other.example" in browser.execute_script(said) and not browser.execute_script(said).startswith(hears), browser.execute_script(said))
+              moved and back and browser.execute_script(said) == "", browser.execute_script(said))
         browser.execute_script("window.restore()")
         browser.execute_script(address_to, "https://hears.example/v1")
         wait_for(browser, lambda b: 'transcription_agreed = "hears.example"' in window.file.read_text(), 5)
@@ -1994,7 +2002,7 @@ def service_named(now: dt.datetime) -> None:
               len(one) == 1 and len(browser.execute_script(shown_of, agreements)) <= 1, [one, browser.execute_script(shown_of, agreements)])
         if one:
             press(browser, one[0])
-        kept = wait_for(browser, lambda b: "cet ordinateur transcrira" in b.execute_script(said), 5)
+        kept = wait_for(browser, lambda b: 'transcription_model = "vendor/scribe"' in window.file.read_text(), 5)
         check("nothing typed under « Avancé »: that « Enregistrer » saves the service chosen above, the model chosen in its list (#860)",
               kept and 'transcription_model = "vendor/scribe"' in window.file.read_text() and f'transcription_provider = "{stand}"' in window.file.read_text(),
               (browser.execute_script(said), window.file.read_text()))
