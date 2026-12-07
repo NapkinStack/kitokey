@@ -17829,6 +17829,10 @@ def store_shots(now: dt.datetime) -> None:
     check("the listing names the four shots in their order, its captions without « — » (D137)",
           [name for _, name, _ in captions] == ["1-meeting.png", "2-recording.png", "3-list.png", "4-settings.png"]
           and not any("—" in said for *_, said in captions), captions)
+    # What buyers read, in each language: plain sentences, no « — » either (D124).
+    seen = listing.split("\n## English\n", 1)[-1].split("\n## Partner Center", 1)[0]
+    check("the listing's English and French text, as the Store shows it, without « — » (D124)",
+          "## Français" in seen and "—" not in seen, [line for line in seen.splitlines() if "—" in line])
     check("each at least 1366 × 768 and at most 50 MB, as Microsoft's page asks (D103)",
           bool(sizes) and all(w >= STORE_LEAST[0] and h >= STORE_LEAST[1] and 0 < size <= STORE_MOST for (w, h), size in sizes.values()),
           sizes)
