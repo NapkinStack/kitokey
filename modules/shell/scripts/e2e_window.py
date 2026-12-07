@@ -395,6 +395,40 @@ STARTED_HOME = Path.home()
 PRIVATE = sorted({str(STARTED_HOME), "/ " + " / ".join(STARTED_HOME.parts[1:]), "/home/", "/ home /", "/Users/", "/ Users /"})
 
 
+# D145: what Kitokey's face says — a button, a state, a card's name, place and chips — never a host, a port, a
+# domain or an engine's name; the source in a caption, the id behind « Détails », a select's options aside.
+FACE = ("const root = document.querySelector(arguments[0]); if (!root) return null;"
+        " const aside = 'details, .caption, .llm-from, .welcome-from, select';"
+        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .chip')]"
+        ".filter((e) => e.getClientRects().length && !e.closest(aside))"
+        ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"
+        " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
+# V9 (the framer, #1527): a help line names the program the person must open or install themselves.
+FACE_KEPT = ("Ouvrez Ollama, puis réessayez.", "Open Ollama, then try again.", "Installez Ollama (gratuit)", "Install Ollama (free)")
+
+
+def technical(said: str) -> list[str]:
+    """tests/words.rs's `technical`, on a drawn text: an address, a port, a domain, an engine's name."""
+    lower = said.lower()
+    found = []
+    if re.search(r"\d+\.\d+\.\d+\.\d+", lower):
+        found.append("address")
+    if re.search(r":\d{2,5}(?![\w])", lower):
+        found.append("port")
+    if re.search(r"\.(co|com|ai)(?![\w])", lower):
+        found.append("domain")
+    if any(name in lower for name in ("ollama", "qwen", "whisper", "mistral", "ggml", "gguf")):
+        found.append("engine")
+    return found
+
+
+def face_plain(browser, root: str, name: str) -> None:
+    """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
+    said = browser.execute_script(FACE, root)
+    wrong = [text for text in said or [] if technical(text) and not any(kept in text for kept in FACE_KEPT)]
+    check(f"{name}: no host, port, domain or engine's name in a button, a state or a card (D145)", said is not None and not wrong, wrong or said)
+
+
 def nothing_private(browser, name: str) -> None:
     """Before a screenshot: the window's words hold no folder of the machine's."""
     text = browser.execute_script("return document.body.innerText")
@@ -1443,8 +1477,11 @@ def model_offered(now: dt.datetime) -> None:
         browser.find_element(By.ID, "settings-link").click()
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
-        check("Settings offer the missing model, with its size and host", offered and label == f"Télécharger le modèle (300 ko, {host})", label)
+        caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
+        check("Settings offer the missing model, its size in the button, its host in the caption under it (D145)",
+              offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
+        face_plain(browser, "#model-state", "Settings, the model offered")
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -1471,10 +1508,11 @@ def model_offered(now: dt.datetime) -> None:
         waits = "return document.getElementById('transcript-state')?.innerText || ''"
         offered = wait_for(browser, lambda b: "En attente du modèle de transcription" in b.execute_script(waits) and b.find_elements(By.CSS_SELECTOR, "#transcript-state #model-fetch"))
         check("a meeting waiting for the model offers it on its page", offered, browser.execute_script(waits))
+        face_plain(browser, "#transcript-state", "a meeting waiting for the model")
         # #933: the offer names what follows it, the transcript (as D113's Refaire… names what it starts).
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
-        check("on a meeting's page, the model's offer names what follows: « … et transcrire » (#933)",
-              fetch_said == f"Télécharger le modèle (300 ko, {host}) et transcrire", fetch_said)
+        check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
+              fetch_said == "Préparer la transcription (300 ko, une seule fois)", fetch_said)
         # Said once (#775): what it waits for, never « Pas encore de transcription » beside it.
         nones = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .none')].filter(e => e.offsetParent !== null).map(e => e.textContent)")
         check("a transcript waiting for its model says that alone, not also that there is none (#775)", nones == [], nones)
@@ -7479,10 +7517,11 @@ def settings_narrow_without_model(now: dt.datetime) -> None:
                 "return [...document.querySelectorAll('#settings code.tag')].filter(t => t.offsetParent).map(t => [t.textContent, t.getClientRects().length,"
                 " Math.round(t.getBoundingClientRect().height / (parseFloat(getComputedStyle(t).lineHeight) || 16))])")
             check(f"{short}, 420 px: each tag one line, never broken inside its word (#1235)", tags and all(rects == 1 and rows == 1 for _, rects, rows in tags), tags)
-            # A model fetched from Hugging Face says so by its mark too (#1238), the host still in its words.
-            hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent] : null")
-            check(f"{short}: the model's download shows Hugging Face's mark, its host in its words (#1238)",
-                  hf and hf[0] == "brands/huggingface.svg" and "huggingface.co" in hf[1], hf)
+            # A model fetched from Hugging Face says so by its mark too (#1238); its host in the caption under it, never in its words (D145).
+            hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent,"
+                                        " document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null] : null")
+            check(f"{short}: the model's download shows Hugging Face's mark, its host in the caption, not in its words (#1238, D145)",
+                  hf and hf[0] == "brands/huggingface.svg" and "huggingface.co" not in hf[1] and hf[2] and "huggingface.co" in hf[2], hf)
             shot(browser, f"868-settings-420-{short}")
             # « Avancé » as a person reaches it: scrolled to, then clicked where it shows.
             toggle = browser.find_element(By.ID, "general-advanced")
@@ -9542,10 +9581,12 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             check(f"{short}: each name begins with its visible words, the count in it (WCAG 2.5.3)",
                   bool(got) and all(b["name"].startswith(b["words"]) and b["count"] in b["name"] for b in got), [b["name"] for b in got])
             # At the window's own width, its four actions too (« Agenda » among them): the bar on the name's line, at its
-            # right, as main() checks it (D89) — going under the name only where it does not fit (the audit of #1301).
+            # right, as main() checks it (D89) — going under the name only where it does not fit (the audit of #1301). « On the
+            # name's line »: the bar's box crosses the name's, whatever the header's height (D145 took « audio 1 ko » away from
+            # under the name, and the bar, centred on a shorter header, sat 24 px above the name's top, its line still).
             beside = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
-                " return [innerWidth, Math.abs(h.getBoundingClientRect().top - o.getBoundingClientRect().top) < 24 && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
+                " return [innerWidth, o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check(f"{short}: at the window's 1100 px, its four actions on the name's line, at its right (D89, D121)", beside[1] is True, beside)
             # A button that opens a menu of choices says so (v5): « Partager » a chevron after its words; « Plus » is its own
             # icon and has none (the coordinator's audit of #1301).
@@ -16551,8 +16592,9 @@ def confidential_kept(now: dt.datetime) -> None:
         press(browser, "minutes-again")
         empty = wait_for(browser, lambda b: "Il manque le moteur de rédaction" in b.execute_script(state), 10)
         offered = browser.find_elements(By.ID, "ollama-fetch")
-        check("holding no model: said, its recommended model offered", empty and offered and offered[0].text == "Télécharger qwen3:8b et rédiger le compte rendu",
+        check("holding no model: said, the engine offered by its role, never its id (D145)", empty and offered and offered[0].text == "Télécharger le moteur de rédaction et rédiger le compte rendu",
               browser.execute_script(state))
+        face_plain(browser, "#minutes-state", "a confidential meeting's summary waiting for its engine")
         seen(browser, "d60-6-ollama-empty-light")
         press(browser, "ollama-fetch")
         written = wait_for(browser, lambda b: front(waiting / "wait", "model") == "qwen3:8b", 15)
@@ -18811,7 +18853,7 @@ def main() -> int:
         meetings = WORK / "meetings"
         session(meetings / "m", now - dt.timedelta(hours=3), 16, {})
         # Its sound plays (D121 criterion 5: no player's card otherwise), both tracks, each 3998 bytes (659 frames and its
-        # header), as the 4000 bytes it had: the header still weighs it « audio 8 ko » (D89).
+        # header); the header says how long, never how heavy (D145).
         playable(meetings / "m", ("local", "remote"), 659)
         lines = [
             {"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0", "language": "fr", "context": None},
@@ -18953,7 +18995,7 @@ def main() -> int:
             # D89: the meeting's header — its title at 18 px, its actions on its right; each card's actions icons, each with its tooltip and its name.
             head = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
-                " return [parseFloat(getComputedStyle(h).fontSize), Math.abs(h.getBoundingClientRect().top - o.getBoundingClientRect().top) < 24 && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
+                " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check("the meeting's title is 18 px, its bar of actions on the same line, at its right (D89, D121)", head == [18, True], head)
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
@@ -18970,10 +19012,10 @@ def main() -> int:
                 " beside || under, [...b.querySelectorAll('.chip')].filter(c => !c.hidden).map(c => c.textContent), height, most, lines, beside]")
             # D89's 56 px when the date is the title. A title — the user's or Kitokey's (D127, criterion 3) — has the date's
             # line above it and may wrap: the bar then grows by that line, the title's further lines (measured) and, when
-            # they no longer fit beside its last line, the line of its length and weight — just under the title, at its
+            # they no longer fit beside its last line, the line of its length — just under the title, at its
             # left, nothing between (the coordinator's rule for #1418: 60fb99ff's layout, no CSS change).
-            check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length and weight's —, those beside the title's last line or just under it, no chip at rest (D89, D127, board 4)",
-                  bar[:5] == [True, True, ["16 min", "audio 8 ko"], True, []], bar)
+            check("the header: a bar of 56 px over its divider — grown only by the date's line, a wrapped title's lines and its length's —, that beside the title's last line or just under it, no file size, no chip at rest (D89, D127, D145, board 4)",
+                  bar[:5] == [True, True, ["16 min"], True, []], bar)
             # D160, criterion 1: one way to redo — each card's header exactly one « Refaire… », an icon button of 32 px with
             # its name and tooltip; the header's bar none.
             on_cards = browser.execute_script(
