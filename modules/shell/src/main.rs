@@ -700,8 +700,9 @@ fn main() {
     app.run(|app, event| {
         match event {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
-            // No engine left behind (D143).
-            RunEvent::Exit => app.state::<Shell>().llm.stop(),
+            // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
+            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            RunEvent::Exit => app.state::<Shell>().llm.stop_within(Duration::from_millis(500)),
             _ => {}
         }
     });

@@ -889,6 +889,21 @@ def instances() -> list[int]:
     return found
 
 
+def living(pid: int) -> bool:
+    """Whether a process still has a thread that is not a zombie: one whose main thread has ended lives
+    on as long as another of its threads does, its leader a zombie meanwhile (#1493)."""
+    try:
+        tasks = list(Path(f"/proc/{pid}/task").iterdir())
+    except OSError:
+        return False
+    for task in tasks:
+        try:
+            if (task / "stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X"):
+                return True
+        except (OSError, IndexError):
+            pass
+    return False
+
 def single_instance_held() -> bool:
     """Whether a Kitokey still holds its single-instance name on this session's bus
     (`com.napkinstack.Kitokey.SingleInstance…`, tauri-plugin-single-instance): a start made meanwhile
@@ -3105,22 +3120,25 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     deaf.chmod(0o755)
     window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(deaf))
-    heard = None
+    heard, signalled = None, []
     try:
         with window as browser:
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", starting.name)
             wait_for(None, lambda _: read(deaf_pid).strip().isdigit(), 10)
             count = logged("shell.terminated")
             sent = time.monotonic()
-            for kitokey in instances():
+            # The pids read before SIGTERM: a Kitokey whose main thread has ended while another thread
+            # lives on no longer shows its program in /proc, and instances() misses it (#1493).
+            signalled = instances()
+            for kitokey in signalled:
                 os.kill(kitokey, signal.SIGTERM)
             while logged("shell.terminated") == count and time.monotonic() < sent + 5:
                 time.sleep(0.01)
             heard = time.monotonic() - sent if logged("shell.terminated") > count else None
-            wait_for(None, lambda _: not instances(), 3)
+            wait_for(None, lambda _: not [pid for pid in signalled if living(pid)], 3)
     except WebDriverException:
         pass
-    left = instances()
+    left = [pid for pid in signalled if living(pid)] if heard is not None else instances()
     check("SIGTERM while kitokey-llm is still starting: Kitokey says it heard it within 1.5 s and leaves, never held for the engine (#1493)",
           heard is not None and heard < 1.5 and not left, [heard, left])
     for pid in left + ([int(read(deaf_pid))] if read(deaf_pid).strip().isdigit() else []):
