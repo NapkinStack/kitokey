@@ -12584,6 +12584,15 @@ def keys_keep_place(now: dt.datetime) -> None:
             typed = browser.execute_script("return [document.getElementById('find').value, location.hash, !!document.querySelector('dialog[open]')]")
             check("K3: « ? », J and K typed in the search stay text", typed == ["?jk", hash_, False], typed)
             browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
+            # K4: no row focused since the page was drawn, Tab from the search enters the list on the meeting shown,
+            # not on the first row (WAI-ARIA APG, roving tabindex: the stop is the current item; Apple Mail's).
+            browser.execute_script("document.getElementById('find').focus()")
+            browser.execute_script("location.hash = arguments[0]", rows[2])
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#groups .session[aria-current=\"page\"]')?.getAttribute('href')") == rows[2], 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            entered = browser.execute_script(focused)
+            check("K4: the meeting shown the third, Tab from the search: the focus on its row, not the first", entered == f"a:{rows[2]}", entered)
     check("K4: the meeting's title as many Tabs from the search with 7 meetings as with 30 (the list one stop)",
           counted[7] is not None and counted[7] == counted[30], counted)
 
@@ -12911,9 +12920,24 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 " const top = Object.assign({}, t, { core: failing }); try { window.__TAURI__ = top; } catch (x) {}"
                 " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
             shown_rows = "return [...document.querySelectorAll('#groups .session')].filter(r => r.getClientRects().length > 0).map(r => decodeURIComponent(r.getAttribute('href').split('/').pop()))"
+            # D147: the list's one Tab stop put on a row the filter will hide (its row focused once, as ↑ ↓ leave it).
+            typed(browser, "")
+            wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4, 10)
+            browser.execute_script("[...document.querySelectorAll('#groups .session')].find(r => !r.getAttribute('href').endsWith('/' + encodeURIComponent(arguments[0]))).focus()", titled.name)
             typed(browser, "budget")
             by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
             check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            # D147: the row left is the list's one stop, Tab from the search reaches it; never a list Tab skips whole
+            # (WCAG 2.2 SC 2.1.1; WAI-ARIA APG, roving tabindex: the stop is always a row that can be reached).
+            stops = ("return [...document.querySelectorAll('#groups .session')].filter(r => r.tabIndex === 0)"
+                     ".map(r => [decodeURIComponent(r.getAttribute('href').split('/').pop()), r.getClientRects().length > 0])")
+            browser.execute_script("document.getElementById('find').focus()")
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            got = [browser.execute_script(stops), browser.execute_script(
+                "const a = document.activeElement; return a.matches('#groups .session') && a.getClientRects().length > 0"
+                " ? decodeURIComponent(a.getAttribute('href').split('/').pop()) : a.id || a.tagName")]
+            check(f"{short}, the shell failing, the row that was the list's stop filtered out: the row left is the stop, Tab from the search on it",
+                  got == [[[titled.name, True]], titled.name], got)
             typed(browser, "")
             back_all = wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4 and b.execute_script(rows) == [False, 0, 0], 10)
             check(f"{short}, emptied after it: every row back, unmarked", back_all, [browser.execute_script(shown_rows), browser.execute_script(rows)])
