@@ -39,7 +39,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .day { font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session .on, .named .on { color: var(--soft); font-size: 13.5px; }
 /* A title Kitokey took from the summary (D127): its sparkles beside the date, and on the page its words. */
-.on .guessed { margin-inline-start: var(--sp-1); }
+.on .guessed { margin-inline-start: var(--sp-1); white-space: nowrap; }
 /* On the date's own line of text: its top the text's, never a line of its own to a reader of lines (D89's check). */
 .on .guessed .glyph { width: 1em; height: 1em; vertical-align: text-top; margin-inline-end: var(--sp-1); }
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
@@ -65,6 +65,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .menu-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); max-width: 36ch; white-space: normal; font-size: var(--fs-small); color: var(--color-private); }
 .menu-note .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); }
 /* D121: the meeting's bar of actions, each its words beside its icon; « Agenda »'s count after its words. */
+.bar-action { white-space: nowrap; }
 .bar-action .count { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
 .back { color: var(--soft); text-decoration: none; font-weight: 500; padding: 10px 4px; }
 /* The controls (D89): 32 px high on a 4 px grid, bordered with --edge. */
@@ -79,7 +80,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .top > .finding .search { width: 100%; }
 .made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .meeting-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-/* The meeting's header (D89): its title at 18 px, its actions at its right. */
+/* The meeting's header (D89): its title in the display face at 24 px, as v5's (D152), its actions at its right. */
 #meeting { padding-top: 0; }
 .meeting-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-height: 56px; margin: 0 -24px; padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .lasts { color: var(--soft); font-size: 13px; white-space: nowrap; }
@@ -87,7 +88,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .meeting-title { flex: 1 1 200px; min-width: 0; }
 /* The bar no wider than the page: its actions go to a second line rather than out of sight (420 px, « Agenda » shown). */
 .meeting-head .meeting-top { flex: 0 1 auto; max-width: 100%; }
-.meeting-title h1 { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
+.meeting-title h1 { margin: 0; font: 700 var(--fs-title-lg)/1.25 var(--font-display); overflow-wrap: anywhere; }
 .meeting-title h1 .rename { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; transition: background-color var(--d-instant) var(--ease-out), box-shadow var(--d-instant) var(--ease-out); }
 .meeting-title h1 .rename:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
 .meeting-title h1 .naming { display: block; box-sizing: border-box; width: calc(100% + 9px); margin: -3px 0 -3px -9px; padding: 2px 8px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; letter-spacing: inherit; }
@@ -98,6 +99,9 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
    one line, on one baseline, just after the name however short (board 4, D48). */
 .meeting-head .named { display: contents; }
 .meeting-head .named .on { flex: 1 1 100%; }
+/* D152 (the UX audit's M3): from 840 px the date and « Titre proposé par Kitokey » hold one line; the title keeps that
+   line's width, and the bar goes under it when both do not fit (D121). */
+@media (min-width: 840px) { .meeting-head .named .on { white-space: nowrap; } .meeting-head .meeting-title { min-width: min-content; } }
 .meeting-head .named h1 { min-width: 0; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
 .relief { width: 100%; height: 88px; }
@@ -155,7 +159,7 @@ button.who:hover { text-decoration: underline; }
 .minutes .body p { margin: 0 0 8px; }
 .minutes .body ul, .minutes .body ol { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 /* A line's time (D75): small and quiet, a link by its underline as much as by its colour. */
-.minutes .body time, .line-time { font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; }
+.minutes .body time, .line-time { font: 12.5px var(--font-text); color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .line-time { min-height: 24px; padding: 0 2px; border: 0; border-radius: var(--r-xs); background: transparent; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .line-time:hover { color: var(--ink); }
 .minutes .body table.actions { width: 100%; margin: 0 0 8px; border-collapse: collapse; }
@@ -163,7 +167,7 @@ button.who:hover { text-decoration: underline; }
 .minutes .body table.actions td { padding: 6px 16px 6px 0; vertical-align: baseline; border-top: 1px solid var(--line); }
 .minutes .body table.actions tr:first-child td { border-top: 0; }
 .minutes .body table.actions .who { width: 1%; color: var(--accent); font-weight: 600; white-space: nowrap; }
-.minutes .body table.actions .when { width: 1%; font: 13px ui-monospace, monospace; white-space: nowrap; padding-right: 0; text-align: right; }
+.minutes .body table.actions .when { width: 1%; font: 13px var(--font-text); white-space: nowrap; padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* A long name or date comes back to the line, between words, in a column of its own width. */
 .minutes .body table.actions .long { min-width: 14ch; white-space: normal; overflow-wrap: break-word; }
 .minutes .body table.actions .unsettled { color: var(--soft); font-weight: 400; }
@@ -219,13 +223,15 @@ select:hover, select:focus { border-color: var(--edge); }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 200px; }
 .keys { padding: 6px 10px; border-radius: var(--r-sm); background: var(--raised); font: 13.5px ui-monospace, monospace; }
-.folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px ui-monospace, monospace; transition: background-color var(--d-instant) var(--ease-out); }
+.folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover, .folder input:focus { border-color: var(--edge); background: var(--ground); color: var(--ink); }
 .field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
 .agreement { width: min(560px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+/* A ghost button as wide as its words, not the column's (#1544, v5 audit B2). */
+.agreement > .button { align-self: flex-start; }
 .agreement h1 { margin: 0; font-size: 22px; line-height: 1.25; }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
 .goes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -236,7 +242,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .goes .stays .sign { color: var(--ink); }
 .recipient { margin: 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--raised); display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
 .recipient dt { color: var(--soft); }
-.recipient dd { margin: 0; text-align: right; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.recipient dd { margin: 0; text-align: right; font-family: var(--font-text); overflow-wrap: anywhere; }
 .remember { display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -257,7 +263,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .sending h3 { margin: 0; font-size: 15px; }
 .sending > .disclose-advanced { align-self: flex-start; }
 .fields > .field.whole { flex-basis: 100%; }
-.tag { margin-left: 6px; font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; flex: none; }
+.tag { margin-left: 6px; font: 12.5px var(--font-text); color: var(--soft); white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
 .path { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--soft); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: text; }
 /* Its folders before its own cut in their middle by the page (#1232, `pathShown`): the name the user chose stays whole. */
 .path .drawn-path { display: flex; align-items: center; min-width: 0; }
@@ -281,8 +287,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .session:hover .chevron { transform: translateX(3px); color: var(--accent); }
 @media (max-width: 640px) { .session { grid-template-columns: 1fr auto; } .session .chevron { display: none; } }
 
-/* One meeting (D11's second board): where each step ran, the relief's span, makers in monospace. */
-.drawn .legend .range { margin-left: auto; font: 12.5px ui-monospace, monospace; color: var(--soft); }
+/* One meeting (D11's second board): where each step ran, the relief's span, its times in the text face, figures tabular (D152). */
+.drawn .legend .range { margin-left: auto; font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 /* The player (D26): the drawing is its control, a line marks where the playback is. */
 .drawn .drawing { position: relative; cursor: pointer; }
 /* Nothing drawn yet (#1134): the player's slider a bare track, as a scrubber; with no player, no track. */
@@ -306,7 +312,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
-.drawn .player .at { font-size: var(--fs-small); color: var(--soft); font-variant-numeric: tabular-nums; }
+.drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
 /* A line corrected by whoever listens (D62): its pencil quiet until the line is pointed or reached. */
@@ -341,14 +347,16 @@ select:hover, select:focus { border-color: var(--edge); }
 .freeable { display: flex; align-items: center; gap: 16px; padding: 14px 18px; cursor: pointer; }
 .freeable:has(input:checked) { border-color: var(--accent); }
 .freeable input { width: 20px; height: 20px; accent-color: var(--accent); }
-.freeable .length { font: 13px ui-monospace, monospace; color: var(--soft); }
-.freeable .weighs { margin-left: auto; font: 600 15px ui-monospace, monospace; }
+.freeable .length { font: 13px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
+.freeable .weighs { margin-left: auto; font: 600 15px var(--font-text); font-variant-numeric: tabular-nums; }
 .freeable.busy { cursor: default; opacity: 0.6; }
 .free-total { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 24px; background: var(--raised); }
 /* Arrêter in the small window: red, as the recording it stops. */
 [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
+/* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
+.models-row { display: flex; align-items: center; gap: var(--sp-2); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
@@ -364,7 +372,7 @@ body.small-window .frame { display: none; }
    « Confidentielle »'s chip (3:1 on the surface at least, tests/look.rs). */
 #small .bar-row .icon-button { width: 32px; min-height: 32px; }
 /* The row's buttons keep their 32 px: the meters give way where the row is full. */
-#small .bar-row button { flex: none; }
+#small .bar-row button { flex: none; white-space: nowrap; }
 /* No focus ring in the row until the keyboard is used (D125): `keyed`, set by a key, taken away by the pointer. */
 #small:not(.keyed) .bar-row button:focus-visible { outline: none; }
 #small .bar-lock[aria-pressed="true"] { color: var(--ok); }
@@ -437,7 +445,7 @@ body.small-window .frame { display: none; }
 #small .small-last .button.ghost { flex: none; font-size: 12px; line-height: 1.3; }
 #small-last-live { top: 0; left: 0; }
 .small-rest, .small-live { display: flex; flex-direction: column; gap: 12px; }
-#small .button.ghost { align-self: flex-start; height: auto; padding: 0; white-space: normal; text-align: start; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+#small .button.ghost { align-self: flex-start; height: auto; min-height: 0; padding: 0; white-space: normal; text-align: start; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
 /* The microphone's name, and its list under it, the bar growing to hold it (D74, D90). */
 .small-microphone { position: relative; }
 .small-microphone[hidden] { display: none; }
@@ -462,7 +470,7 @@ body.small-window .frame { display: none; }
 #small .bar-row .next-context .icon-button { position: absolute; top: 2px; right: 2px; width: 24px; min-height: 24px; }
 #small #small-context-kept { margin: 0; font-size: 12px; line-height: 1.3; }
 .small-check { display: flex; align-items: center; gap: 10px; }
-#small .small-check .button.secondary { flex: none; height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#small .small-check .button.secondary { flex: none; height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .small-check .says { min-width: 0; font-size: 12px; line-height: 1.3; }
 .disclose-advanced { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 /* D88's panel in the bar: in place of its row and options, as wide as it, the bar as tall as the panel. */

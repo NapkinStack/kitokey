@@ -1087,8 +1087,10 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
-    // A button of the family is 32 px high, as the design system draws it (D155).
-    assert_eq!(declared(STYLE, ".button", "height").as_deref(), Some("32px"));
+    // A button of the family is at least 32 px high, as the design system draws it (D155); a long label wraps
+    // in it, taller, rather than run out of its card (WCAG 2.2 SC 1.4.10, #1544).
+    assert_eq!(declared(STYLE, ".button", "min-height").as_deref(), Some("32px"));
+    assert_eq!(declared(STYLE, ".button", "height"), None);
     for (selector, _) in SMALLER {
         assert!(
             all.iter().any(|(found, _)| found == selector),
@@ -2127,4 +2129,20 @@ fn a_tab_is_underlined_the_chosen_one_in_the_accent() {
 fn a_making_is_the_design_systems_progress_card() {
     let window = without_css_comments(include_str!("../ui/window.css"));
     assert!(!window.contains(".card.making"), "a `.card.making` rule is left in window.css");
+}
+
+/// D152 (the UX audit's M2, D124's « monospace only for keys »): a date, a time, a length or a size is written in the
+/// text face, its figures tabular; the window keeps `monospace` for a key alone (`.keys`).
+#[test]
+fn monospace_is_for_keys_alone() {
+    let set: Vec<String> = rules(include_str!("../ui/window.css"))
+        .into_iter()
+        .filter(|(selector, body)| body.contains("monospace") && selector != ".keys")
+        .map(|(selector, _)| selector)
+        .collect();
+    assert_eq!(
+        set,
+        Vec::<String>::new(),
+        "rules of window.css setting monospace other than `.keys`"
+    );
 }
