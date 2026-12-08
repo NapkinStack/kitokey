@@ -422,6 +422,23 @@ def technical(said: str) -> list[str]:
     return found
 
 
+def empty_led(browser, name: str) -> None:
+    """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
+    action, « Enregistrer », the design system's `.button.primary`; the example a link; its card's words holding no
+    folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
+    led = browser.execute_script(
+        "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
+        " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
+        " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
+        " example: x ? [x.classList.contains('link'), x.classList.contains('button')] : null,"
+        " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
+    # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
+    path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not path
+          and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
+
+
 def tabs_underlined(browser, root: str, name: str) -> None:
     """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
     list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
@@ -1311,7 +1328,11 @@ def axe_violations(browser) -> list:
     # The page at rest: axe's color-contrast composes each colour with its ancestors' opacity, so a dialog still
     # fading in (D120's « pop », 320 ms) is measured below its contrast (#1345: 0.66 at 60 ms, a violation on its
     # destructive button). Every CSS animation and transition that ends is waited for; those that loop for ever
-    # (a recording's beat) are not, nor a paused one.
+    # (a recording's beat) are not, nor a paused one, nor one on an element drawn nowhere: WebKitGTK leaves the
+    # `finished` promise of a transition inside a closed <details> pending for ever, its time running past its end
+    # (D156: « Détails de la réunion »'s buttons, folded, their ground's 90 ms at 3049 ms, VE's axe timed out twice),
+    # and what is not rendered cannot change what axe measures. Told by `checkVisibility()` (CSSOM View), not by a box:
+    # WebKitGTK gives those folded buttons a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
@@ -1323,7 +1344,8 @@ def axe_violations(browser) -> list:
         "let t0 = 0; const sheet = document.styleSheets[document.styleSheets.length - 1]; let still = -1;"
         " const letGo = () => { if (still >= 0) sheet.deleteRule(still); void document.body.offsetWidth; for (const a of document.getAnimations())"
         " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
-        " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)"
+        " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity"
+        " && (!(a.effect?.target instanceof Element) || a.effect.target.checkVisibility()))"
         ".map((a) => a.finished.catch(() => null)))"
         f".then(() => {{ t0 = Math.round(document.timeline.currentTime); still = sheet.insertRule('*, *::before, *::after {{ animation: none !important; transition: none !important; }}', sheet.cssRules.length); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
         ".finally(letGo)"
@@ -2971,7 +2993,7 @@ def first_run_ready(now: dt.datetime) -> None:
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
             " document.getElementById('empty-example').textContent,"
-            " [...document.querySelectorAll('#sidebar .primary, #empty .primary')].filter((b) => b.offsetParent).length]")
+            " [...document.querySelectorAll('#empty .button.primary')].filter((b) => b.offsetParent).length]")
     # No disk path in a published shot (the decider, 2026-11-27): the bench's folder shown by its name alone.
     neutral = ("const f = document.getElementById('empty-folder');"
                " if (f) f.textContent = f.textContent.replace(/(dans|in) .*$/, '$1 Kitokey.')")
@@ -2996,8 +3018,9 @@ def first_run_ready(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
-            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
+            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the pane (D150)",
                   shown, browser.execute_script(pane))
+            empty_led(browser, f"{short}: (3) the first run's end")
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
@@ -8769,6 +8792,12 @@ def versions_kept(now: dt.datetime) -> None:
         shape = browser.execute_script(outline, "minutes")
         check("the kept summary unfolded keeps its outline under the panel's heading: its section titles h5, none at h2 beside « Versions »; its frame a region named by that heading, reached by Tab (WCAG 1.3.1, 2.1.1); the panel labelled by it",
               shape == [0, ["Points saillants", "Actions", "Points clés"], "region", True, 0, True], shape)
+        # A step's heading under the dialog's title (D156, the design audit's F7): `--fs-title-sm`, 16 px above it.
+        heading = browser.execute_script(
+            "const h = document.querySelector('dialog.versions-dialog[open] .versions-part h3'); if (!h) return null;"
+            " const c = getComputedStyle(h); return [h.textContent, c.fontSize, c.marginTop, getComputedStyle(document.getElementById('versions-title')).fontSize]")
+        check("« Versions »: a step's heading at --fs-title-sm (17 px), 16 px above it, under the dialog's 20 px title (D156)",
+              heading is not None and heading[1:] == ["17px", "16px", "20px"], heading)
         found = axe_violations(browser)
         check("fr, light: « Versions » open, the kept version unfolded, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
         # Dark too: the panel's border and soft text are its own (ines, #1462); the theme's roles put on the page, then taken off.
@@ -11844,6 +11873,9 @@ def renaming(now: dt.datetime) -> None:
         name(browser, "En direct", Keys.ENTER)
         check("while recording: named at once", wait_for(browser, lambda b: head(b) == "En direct", 5), head(browser))
         check("while recording: kept in its folder", (recording / "title.txt").read_text() == "En direct\n")
+        waiting = browser.execute_script("return [...document.querySelectorAll('#meeting .card > p.none')].map((p) => p.textContent).sort()")
+        check("while recording: its cards say what comes at the stop, never « Pas encore de … » (D150, the UX audit's m5)",
+              waiting == ["La transcription s’écrira à l’arrêt.", "Le compte rendu s’écrira à l’arrêt."], waiting)
         # While it records, Libérer de l'espace names it too, busy, its date beside.
         browser.execute_script("location.hash = '#/free'")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#free .freeable.busy"), 10)
@@ -14777,12 +14809,23 @@ def two_panes(now: dt.datetime) -> None:
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
         check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
-        # One primary action, the header's (#775): the pane's start is a secondary one, the folder a discreet line under it.
-        primaries = browser.execute_script("return [...document.querySelectorAll('button.primary')].filter(b => b.offsetParent !== null).map(b => b.id)")
+        # At most one primary action a region (#775, the coordinator for D150, 2026-12-08: GNOME HIG's one suggested action
+        # a view, the sidebar its own): the sidebar's « Démarrer », the pane's start (the UX audit's M5); the folder a
+        # discreet line under it.
+        regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"
+                   ".filter((b) => b.offsetParent !== null).map((b) => b.id)]))")
+        primaries = browser.execute_script(regions)
         under = browser.execute_script("const r = document.getElementById('empty-record').getBoundingClientRect(), f = document.getElementById('empty-folder');"
                                        " return f.offsetParent !== null && f.getBoundingClientRect().top >= r.bottom")
-        check("no meeting: one primary action, the header's; the folder said under the pane's, never in its sentence (#775)",
-              primaries == ["record"] and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        check("no meeting: one primary action a region, the sidebar's « Démarrer », the pane's start; the folder said under it, never in its sentence (#775, D150)",
+              primaries == {"sidebar": ["record"], "pane": ["empty-record"]} and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        # The same reading red with two in the pane: the example made primary a moment, read, put back.
+        browser.execute_script("document.getElementById('empty-example').classList.add('primary')")
+        doubled = browser.execute_script(regions)
+        browser.execute_script("document.getElementById('empty-example').classList.remove('primary')")
+        check("no meeting: two primary actions in the pane are read as two, which the check above refuses (#775, D150)",
+              doubled["pane"] == ["empty-record", "empty-example"] and doubled != {"sidebar": ["record"], "pane": ["empty-record"]}, doubled)
+        empty_led(browser, "no meeting")
         browser.set_window_size(420, 400)
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
         check("under 840 px too: the sidebar, then what to do", narrow and not browser.execute_script(
@@ -17030,8 +17073,8 @@ def nothing_silent(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: shown(b, "none"), 5)
         check("no meeting: what to do first, never only a path", said and text(browser, "none-do").startswith("Pour commencer, cliquez sur Démarrer un enregistrement") and shown(browser, "empty-record"))
-        check("no meeting: its folder said from the home, in French (#1304)",
-              text(browser, "empty-folder") == "Les réunions sont enregistrées dans Dossier personnel / silence-none.", text(browser, "empty-folder"))
+        check("no meeting: the pane says the meetings stay on this computer, no folder (D150, v5's p-empty)",
+              text(browser, "empty-folder") == "Vos réunions restent sur cet ordinateur.", text(browser, "empty-folder"))
         browser.execute_script("document.getElementById('empty').scrollIntoView()")
         for theme in ("light", "dark"):
             shot_themed(browser, f"d67-none-{theme}", theme)
@@ -18639,6 +18682,48 @@ def formats_redone(now: dt.datetime) -> None:
               chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
+def disclosures_alike(now: dt.datetime) -> None:
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
+    « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
+    print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
+    meetings = WORK / "disclosures"
+    meeting = meetings / "2026-10-18_12-00"
+    session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    # Each summary of the page shown: its first element's classes, how it is laid out (a list item draws the browser's
+    # marker), and where it is.
+    summaries = ("return [...document.querySelectorAll('details > summary')].filter((s) => s.getClientRects().length > 0)"
+                 ".map((s) => [s.closest('[id]')?.id ?? null, s.firstElementChild?.getAttribute('class') ?? null,"
+                 " s.firstElementChild?.tagName.toLowerCase() ?? null, getComputedStyle(s).display])")
+    # The space between each section and the next in the tab shown, by their boxes.
+    apart = ("const p = [...document.querySelectorAll('#settings [role=tabpanel]')].find((x) => !x.hidden); if (!p) return null;"
+             " const g = [...p.querySelectorAll('.group')].filter((x) => x.getClientRects().length > 0);"
+             " return [p.id, g.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - g[i].getBoundingClientRect().bottom))]")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(summaries), 10)
+        in_settings = browser.execute_script(summaries)
+        gaps = []
+        for key in ["recording", "listening", "sharing", "storage", "general"]:
+            browser.execute_script("document.querySelector(`#settings [role=tab][data-key=${arguments[0]}]`)?.click()", key)
+            wait_for(browser, lambda b: (b.execute_script(apart) or [""])[0] == f"settings-panel-{key}", 3)
+            gaps.append(browser.execute_script(apart))
+        check("Settings: each tab's sections 16 px apart, one from the next (D156, v5's p-settings)",
+              len(gaps) == 5 and all(g is not None for g in gaps) and any(g[1] for g in gaps)
+              and all(space == 16 for g in gaps for space in g[1]), gaps)
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
+        tab_for(browser, "meeting-details")
+        on_page = browser.execute_script(summaries)
+        seen = in_settings + on_page
+        check("every details > summary, an engine card's in Settings and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
+              bool(in_settings) and any(where == "meeting-details-summary" for where, *_ in on_page)
+              and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
+
+
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D122 in Settings: « Écoute et rédaction » draws each job's engine cards first, engineCards()'s
     own structure (CS reads it in its three scopes), « Auto » first and chosen when Settings name no
@@ -19385,10 +19470,12 @@ def main() -> int:
             said = not_saved()
             check("a folder that is not a whole path is said, and nothing changes", said.startswith("Non enregistré") and window.file.read_text() == text, said)
             browser.execute_script("location.hash = '#/'")
-            # Said from the home, as Settings says it (#1304): never the machine's path.
-            listed = wait_for(browser, lambda b: b.find_element(By.ID, "empty-folder").text
-                              == "Les réunions sont enregistrées dans Dossier personnel / elsewhere / Kitokey.", 5)
-            check("the list reads the folder chosen, said from the home", listed, browser.find_element(By.ID, "empty-folder").text)
+            # The pane names no folder (D150): a meeting put in the folder chosen is what the list shows.
+            session(elsewhere / "2026-10-20_09-00", now - dt.timedelta(days=1), 5, {"local.wav": 1000})
+            browser.execute_script("return refresh()")
+            hrefs = "return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))"
+            listed = wait_for(browser, lambda b: any(h.endswith("/2026-10-20_09-00") for h in b.execute_script(hrefs)), 5)
+            check("the list reads the folder chosen: a meeting put there is listed", listed, browser.execute_script(hrefs))
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "reminder"))
             # This computer's Ollama saved, and not answering (here, nothing listens on its port): said
@@ -20409,7 +20496,7 @@ def main() -> int:
         empty.mkdir()
         with Window(empty, "en_GB.UTF-8") as browser:
             said = [browser.find_element(By.ID, i).text for i in ("none", "empty-folder")]
-            check("an empty folder is said, from the home, on a line of its own (#775, #1304)", said == ["No meeting yet.", "Meetings are saved in Home folder / empty."], said)
+            check("an empty folder is said on a line of its own, the meetings staying on this computer, no path (#775, D150)", said == ["No meeting yet.", "Your meetings stay on this computer."], said)
             # Unreadable, said in English from the home too (#1304), then read again once given back.
             empty.chmod(0)
             try:
@@ -20779,6 +20866,7 @@ def main() -> int:
     formats_redone(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
+    disclosures_alike(now)
     bar_after_stop(now)
     summaries_to_a_folder(now)
     axe_first_surfaces(now)
