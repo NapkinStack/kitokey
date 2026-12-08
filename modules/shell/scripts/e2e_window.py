@@ -7445,8 +7445,7 @@ def waveform_drawn(now: dt.datetime) -> None:
              " return {width: w.getBoundingClientRect().width, count: cols.length, up: cols.map(c => h(c, 'up')), down: cols.map(c => h(c, 'down')),"
              " played: cols.filter(c => c.classList.contains('played')).length,"
              " opacity: cols.length ? [getComputedStyle(cols[0].querySelector('i')).opacity, getComputedStyle(cols[cols.length - 1].querySelector('i')).opacity] : [],"
-             " turns: document.querySelectorAll('#meeting .drawing .relief').length, height: document.querySelector('#meeting .drawing').getBoundingClientRect().height,"
-             " fade: getComputedStyle(w).animationName + ' ' + getComputedStyle(w).animationDuration}")
+             " turns: document.querySelectorAll('#meeting .drawing .relief').length, height: document.querySelector('#meeting .drawing').getBoundingClientRect().height}")
     with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
         browser.set_window_size(1100, 800)
 
@@ -7477,6 +7476,9 @@ def waveform_drawn(now: dt.datetime) -> None:
               " the waveform, never the turns in between (D158)",
               opened.get("kinds") == ["wave-waiting", "wave"] and opened.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
               [opened.get("kinds"), opened.get("waiting")])
+        # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
+        fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
+                                      " return w ? getComputedStyle(w).animationName + ' ' + getComputedStyle(w).animationDuration : null")
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
@@ -7491,7 +7493,7 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("the drawing keeps its height: the placeholder's before its data, the waveform's after, 88 px (D158)",
               opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
               [opened.get("height"), got.get("height")])
-        check("the waveform fades in over its placeholder, --d-base: 200 ms (D158)", got.get("fade") == "wave-arrives 0.2s", got.get("fade"))
+        check("the waveform fades in over its placeholder, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
         before = kept.stat().st_mtime_ns if kept.is_file() else None
@@ -17554,7 +17556,7 @@ def window_looks(now: dt.datetime) -> None:
         arrives = browser.execute_script("return getComputedStyle(document.querySelector('#meeting.arriving > *')).animationName")
         check("a page come after one left, less motion asked: it does not fade", arrives == "none", arrives)
         faded = browser.execute_script("const d = document.createElement('div'); d.className = 'drawn';"
-                                       " d.innerHTML = '<div class=\"drawing\"><div class=\"wave\"></div></div>'; document.body.append(d);"
+                                       " d.innerHTML = '<div class=\"drawing\"><div class=\"wave arrives\"></div></div>'; document.body.append(d);"
                                        " const n = getComputedStyle(d.querySelector('.wave')).animationName; d.remove(); return n")
         check("the waveform come after its placeholder, less motion asked: it does not fade (D158)", faded == "none", faded)
         browser.execute_script(WATCH_MOTION)

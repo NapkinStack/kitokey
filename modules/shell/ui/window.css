@@ -301,7 +301,8 @@ select:hover, select:focus { border-color: var(--edge); }
 /* A meeting's waveform per voice (#1201, #1179 B, ines's m1179b): yours above the line, the meeting's below, bars of
    4 px at most; what was played whole, what remains at 0.7 — still 3:1 on the card in both themes (WCAG 2.2 1.4.11),
    where the mock-up's 0.38 fell to 1.75:1. Its height that of the turns it replaces: nothing moves when it comes. */
-.drawn .wave { position: relative; display: flex; align-items: stretch; gap: 2px; height: 88px; padding: 8px 0; animation: wave-arrives var(--d-base) var(--ease-out); }
+.drawn .wave { position: relative; display: flex; align-items: stretch; gap: 2px; height: 88px; padding: 8px 0; }
+.drawn .wave.arrives { animation: wave-arrives var(--d-base) var(--ease-out); }
 @keyframes wave-arrives { from { opacity: 0; } }
 /* Its place before its data (D158): the waveform's height, 6 px bars at its pitch on --color-sunken, no spinner (NN/g:
    a read under a second needs none); the waveform fades in over it. */

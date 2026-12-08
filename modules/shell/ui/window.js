@@ -2312,6 +2312,9 @@ const clock = (seconds) => {
   return shown.map((part) => String(part).padStart(2, "0")).join(":");
 };
 
+// Each meeting's peaks once read, by its name and its audio's size (D158): `null` when no track reads.
+const peaksRead = new Map();
+
 // Who spoke, over the meeting: each track's segments, where they fall in it.
 function relief(segments, total, words) {
   // Each segment a bar on its side's lane, yours above, the others' below (#1077): a turn is a bar on one
@@ -4328,12 +4331,25 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   } else if (transcript.state === "present" && session.audio > 0) {
     // Its sound's own shape once the shell has read it (#1201); until then its place held at its height (D158), never
     // the turns first, which moved the page; who spoke, from the transcript, for good when no track reads.
-    const waiting = element("div", "wave-waiting");
-    waiting.setAttribute("aria-hidden", "true");
-    waiting.append(element("i"));
-    drawing.append(waiting);
-    const read = (peaks) => waiting.isConnected && waiting.replaceWith(peaks ? waveform(peaks, total) : relief(said, total, words));
-    window.__TAURI__.core.invoke("peaks_of", { name: nameOf(session) }).then(read, () => read(null));
+    // Read once for this page's life (ines, #1555): drawn again where it stands, its shape is there at once, no
+    // placeholder between and no fade again — the fade says the content arrived, not that the page was redrawn.
+    const known = `${nameOf(session)}\n${session.audio}`;
+    const shape = (peaks) => (peaks ? waveform(peaks, total) : relief(said, total, words));
+    if (peaksRead.has(known)) drawing.append(shape(peaksRead.get(known)));
+    else {
+      const waiting = element("div", "wave-waiting");
+      waiting.setAttribute("aria-hidden", "true");
+      waiting.append(element("i"));
+      drawing.append(waiting);
+      const read = (peaks) => {
+        if (peaks !== undefined) peaksRead.set(known, peaks);
+        if (!waiting.isConnected) return;
+        const drawn = shape(peaks ?? null);
+        drawn.classList.add("arrives");
+        waiting.replaceWith(drawn);
+      };
+      window.__TAURI__.core.invoke("peaks_of", { name: nameOf(session) }).then(read, () => read(undefined));
+    }
   } else if (transcript.state === "present") drawing.append(relief(said, total, words));
   else {
     // No transcript yet (#1116, the decider): one line says when who spoke will appear, no blank canvas. Outside the
