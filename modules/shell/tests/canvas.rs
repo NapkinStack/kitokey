@@ -146,7 +146,9 @@ fn the_page_carries_the_canvas_inline_before_any_stylesheet() {
 
 #[test]
 fn the_main_window_is_shown_once_its_ground_is_painted() {
-    let body = SHELL
+    // Checked out with CRLF on Windows: the function's end is read on `\n` alone.
+    let shell = SHELL.replace("\r\n", "\n");
+    let body = shell
         .split_once("fn build_full(")
         .and_then(|(_, rest)| rest.split_once("\n}\n"))
         .expect("build_full in main.rs")
