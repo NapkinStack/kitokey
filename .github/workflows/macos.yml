@@ -6,6 +6,9 @@ name: macOS
 #
 # Run on a pull request that changes a program or its package, on main, and on demand
 # (Actions → macOS → Run workflow). `check`: what compiles; `speech`: Apple's SpeechAnalyzer (D42).
+# `check` is one job that checks, one after the other, the modules the change touches: GitHub's
+# hosted macOS arm64 runners are short, and a job never given one fails the run (#1165: 26 of the
+# 200 runs on main, 2026-11-19 to 2026-12-08). One runner where the matrix asked for six.
 # The app a Mac opens is macos-app.yml's: built on main, and on a pull request that changes
 # install, which makes it — the macOS minutes spent where they say something (the decider,
 # 2026-10-26: "il faut le faire avec parcimonie lorsque c'est utile uniquement").
@@ -34,21 +37,57 @@ concurrency:
 
 jobs:
   check:
-    name: macOS — ${{ matrix.module }}
+    name: macOS — cargo check
     runs-on: macos-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [capture, summary, export, send, transcription, shell]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
-      - name: cargo check
-        working-directory: modules/${{ matrix.module }}
-        run: cargo check --locked --all-targets
+      # Compared with the pull request's base, or on main with the commit before the push; on demand,
+      # or with no commit to compare with, every module. A change to this file alone checks none.
+      - name: the modules this change touches
+        id: touched
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all="capture summary export send transcription shell"
+          case "$EVENT" in
+            pull_request) from=$BASE ;;
+            push) from=$BEFORE ;;
+            *) from= ;;
+          esac
+          if [ -z "$from" ] || ! git cat-file -e "$from^{commit}" 2>/dev/null; then
+            echo "No commit to compare with ($EVENT): every module"
+            modules=$all
+          else
+            files=$(git diff --name-only "$from" HEAD)
+            modules=
+            for m in $all; do
+              if printf '%s\n' "$files" | grep -q "^modules/$m/"; then modules="$modules $m"; fi
+            done
+          fi
+          modules=${modules# }
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "Modules to check: ${modules:-none}"
+
+      - name: cargo check, module by module
+        env:
+          MODULES: ${{ steps.touched.outputs.modules }}
+        run: |
+          failed=
+          for m in $MODULES; do
+            echo "::group::cargo check — $m"
+            (cd "modules/$m" && cargo check --locked --all-targets) || failed="$failed $m"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::cargo check failed on:$failed"; exit 1
+          fi
 
   # D42's second criterion: Apple's SpeechAnalyzer through kitokey-speech, heard on a French
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was
