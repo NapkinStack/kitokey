@@ -17812,7 +17812,7 @@ def store_shots(now: dt.datetime) -> None:
                 (folder / "confidential").write_bytes(b"")
             made = starts[index] + dt.timedelta(minutes=minutes + 4)
             (folder / "minutes.md").write_text(
-                f"---\ncontract: minutes/v2\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\ncontext: null\n"
+                f"---\ncontract: minutes/v3\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\ncontext: null\n"
                 f"title: {json.dumps(title, ensure_ascii=False)}\n---\n\n" + (store_minutes(meeting, segments) if segments else
                                                                                 re.sub(r" \[@\d+\]", "", said["minutes"])))
             if not segments:
@@ -19104,11 +19104,11 @@ def main() -> int:
             check("a search looks at what was said, not at who or when", none == ["Aucun résultat."], none)
             check("the folder can be opened from the meeting, in « Détails » (D121 4b)", browser.execute_script(
                 "const f = document.getElementById('open-folder'); return f && f.closest('#meeting-details') ? f.textContent : null") == "Ouvrir le dossier")
-            # D89: the meeting's header — its title at 18 px, its actions on its right; each card's actions icons, each with its tooltip and its name.
+            # D89: the meeting's header — its title at 24 px (D152), its actions on its right; each card's actions icons, each with its tooltip and its name.
             head = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
                 " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
-            check("the meeting's title is 18 px, its bar of actions on the same line, at its right (D89, D121)", head == [18, True], head)
+            check("the meeting's title is 24 px, its bar of actions on the same line, at its right (D89, D121, D152)", head == [24, True], head)
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
                 " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"

@@ -1751,5 +1751,9 @@ fn monospace_is_for_keys_alone() {
         .filter(|(selector, body)| body.contains("monospace") && selector != ".keys")
         .map(|(selector, _)| selector)
         .collect();
-    assert_eq!(set, Vec::<String>::new(), "rules of window.css setting monospace other than `.keys`");
+    assert_eq!(
+        set,
+        Vec::<String>::new(),
+        "rules of window.css setting monospace other than `.keys`"
+    );
 }
