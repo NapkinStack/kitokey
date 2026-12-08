@@ -4119,7 +4119,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
-            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
+            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"]
             check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
                   grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
@@ -4165,7 +4165,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
-            en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
+            en_tabs = ["Recording", "Listening and writing", "Sharing", "Storage and privacy", "General"]
             check("in English too: its five tabs, in order (D95, D123)",
                   grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
             check("the tray's menu speaks it at once, with no restart", wait_for(browser, lambda b: tray_labels() == english, 5), tray_labels())
@@ -5007,8 +5007,10 @@ def settings_tabbed(now: dt.datetime) -> None:
         drawn = wait_for(browser, lambda b: b.execute_script(listed) is not None, 10)
         at_first = browser.execute_script("return [history.length, location.hash]")
         seen = browser.execute_script(listed)
+        heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
+        check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
-              drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
+              drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
         # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
         # tab on the same line and none cut off; « Confidentialité »'s section keeps its full name as its heading.
@@ -10604,9 +10606,9 @@ def bar_opened(now: dt.datetime) -> None:
     try:
         for language, (short, said) in {
             "fr_FR.UTF-8": ("fr", {"check": "Vérifier le son", "advanced": "Avancé — modèles", "models": "Pour cette réunion uniquement\u202f; les Réglages ne changent pas.",
-                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Mic. Un changement s’appliquera au prochain enregistrement."}),
+                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Micro par défaut. Un changement s’appliquera au prochain enregistrement."}),
             "en_US.UTF-8": ("en", {"check": "Check the sound", "advanced": "Advanced — models", "models": "For this meeting only; Settings stay the same.",
-                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from Mic. Changes apply to the next recording."}),
+                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from the default microphone. Changes apply to the next recording."}),
         }.items():
             for theme in ("light", "dark"):
                 name = f"{short} {theme}"
@@ -12851,13 +12853,13 @@ def palette_used(now: dt.datetime) -> None:
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
         check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
-              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"))
               and not options(got, "Réunions"), got.get("groups"))
         # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
         named = browser.execute_script(
             "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
         check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
-              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général")),
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général")),
               named)
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")
@@ -16523,6 +16525,12 @@ def confidential_kept(now: dt.datetime) -> None:
         sections = wait_for(browser, lambda b: b.execute_script(sections_read), 10) and browser.execute_script(sections_read)
         check("a summary's section with nothing under it says « Rien de noté », never its title alone (#1234)",
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
+        # A section whose only words are « Rien », « Aucun », « None » or « Nothing » is said as one with nothing (D151, m2).
+        nothing = browser.execute_script(
+            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Rien de spécial à dire</p>';"
+            " sectionsSaid(b, words); return [...b.querySelectorAll('h2')].map((h) => h.nextElementSibling?.textContent ?? null)")
+        check("a section whose only words are « Rien », « Aucun » or « None » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
+              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
         check("its page says it, the switch on, nothing said to have left",
               shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
@@ -18463,9 +18471,12 @@ def formats_redone(now: dt.datetime) -> None:
         redo_open(browser, "minutes")
         listed = wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5) and browser.execute_script(offered)
         check("Refaire's dialog offers the built-in formats by their names, interview hidden, the person's own after; its default marked and chosen",
-              listed == [["general", "Général", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
+              listed == [["general", "Standard", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
                          ["client_call", "Appel client", False], ["project_review", "Revue de projet", False],
                          ["point_client", "Point client (par défaut)", True]], listed)
+        apart = browser.execute_script("const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
+                                       " return n && p ? Math.round(p.getBoundingClientRect().left - n.getBoundingClientRect().right) : null")
+        check("Refaire's « Format » apart from its select, 8 px at least (D151, the UX audit's m4)", apart is not None and apart >= 8, apart)
         shot(browser, "cz-redo-formats")
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
