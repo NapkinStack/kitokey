@@ -110,7 +110,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given a meeting with a transcript, audio and minutes in a named format, when it opens at 1100 px light, then from its first drawn frame until the page settles (800 ms without a DOM change), no anchor — the legend, `#play`, the tab list, `#minutes-ai`, the summary's first block, the redo control, `#share-open` — moves its top or left by more than 1 px, read at every frame; held by the e2e (`waveform_drawn`, `formats_redone`). Predicted red on main by the auditor's probe in Firefox: the legend and `#play` about 4.89 px, the summary about 25.41 px; confirmed red by the e2e in this deliverable's pull request"
-      - "Given the waveform's data not yet read, when the page is drawn, then its place holds a placeholder of the same height (6 px bars on `--color-sunken`) that fades into the waveform over `--d-base`, with no fade under `prefers-reduced-motion`, and no spinner; the check « the drawing keeps the turns' height » compares the height before and after; held by the e2e"
+      - "Given the waveform's data not yet read, when the page is drawn, then a meeting with turns holds the waveform's place with its turns, at its height, and the waveform fades into them over `--d-base`; a meeting whose transcript has no turn holds it with a placeholder of the same height (6 px bars on `--color-sunken`), no spinner, that fades into the waveform over `--d-base`; with no fade under `prefers-reduced-motion`; the check « the drawing keeps the turns' height » compares the height before and after; held by the e2e (amended on 2026-12-08, see D158 below)"
   - id: D159
     title: "Colour only for a state: a meeting's marks coloured from the existing roles — private, being made, failed, recording —, each with its own shape and words for a screen reader"
     module: shell
@@ -363,6 +363,15 @@ other 80 shots first; the criterion holds whatever they turn out to be. Covers t
 Two blocks arrive late and push the rest (audit F8). The existing check « nothing moves » read only the final height.
 Convention: Core Web Vitals' layout shift, and a placeholder of the final size for reads under a second (NN/g: no
 spinner under 1 s). Predicted figures as for D157.
+
+Amended on 2026-12-08, by the coordinator's choice on #1555 and the decider's approval of this change: criterion 2's
+placeholder holds the place only for a meeting whose transcript has no turn. When the meeting has turns, the turns hold
+the waveform's place before its data, at its height, and the waveform fades into them over `--d-base`. The fade, the
+height check and the reduced-motion rule are unchanged. Why: the turns are real content, already read, of the final
+size, and a skeleton stands for content not there yet (NN/g, « Skeleton Screens 101 »,
+https://www.nngroup.com/articles/skeleton-screens/); drawing one over them would hide them for the first read of the
+peaks, measured at 2.45 s (WAV) to 4.26 s (FLAC) for a 1 h meeting on two tracks (release build, 16 cores, warm disk
+cache). Computing the peaks once, when a meeting is recorded, goes to the next framing (#1564). Appetite and order unchanged.
 
 ### D159
 Today every mark of a meeting's row is the same grey, the padlock included. No new colour: the roles exist. WCAG 2.2
