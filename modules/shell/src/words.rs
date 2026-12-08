@@ -499,13 +499,12 @@ pub struct Window {
     /// Shows: the sidebar, as a list label. When: on the row of a recording that ended abnormally.
     /// At most: 18 characters. Placeholders: none.
     pub interrupted: &'static str,
-    /// No session in the folder (#775): said without its path, which `none_folder` says under the action.
+    /// No session in the folder (#775): said without its path; `none_folder` says, under the action, where they stay.
     /// Shows: the window with no meeting, as a heading. When: no meeting in the folder yet.
     /// At most: no limit. Placeholders: none.
     pub none: &'static str,
-    /// Shows: the empty pane, a discreet line under its action (#775). When: no meeting in the folder.
-    /// At most: no limit, a path wraps. Placeholders: `{}`, the folder's whole path as people say it, from their
-    /// home (« Dossier personnel / Kitokey ») or from the root (#1232).
+    /// Shows: the empty pane, a discreet line under its card (#775; D150, v5's p-empty: no path in the pane).
+    /// When: no meeting in the folder. At most: one line. Placeholders: none.
     pub none_folder: &'static str,
     /// The sidebar's search (D61): what its field says, and none of the meetings holding what is typed.
     /// No meeting yet: what to do.
@@ -513,7 +512,8 @@ pub struct Window {
     /// start. At most: no limit. Placeholders: none.
     pub none_do: &'static str,
     /// Shows: the window with no meeting, as an error. When: the meetings folder cannot be read.
-    /// At most: no limit. Placeholders: {} the folder, as `none_folder` says it.
+    /// At most: no limit. Placeholders: {} the folder's whole path as people say it, from their home
+    /// (« Dossier personnel / Kitokey ») or from the root (#1232).
     pub list_unread: &'static str,
     /// Shows: the window with no meeting, as a help line. When: under that error: what to do.
     /// At most: no limit. Placeholders: none.
@@ -2306,7 +2306,7 @@ pub fn window(language: Language) -> Window {
             recording: "Recording",
             interrupted: "Interrupted",
             none: "No meeting yet.",
-            none_folder: "Meetings are saved in {}.",
+            none_folder: "Your meetings stay on this computer.",
             none_do: "To begin, click Start recording, press the keyboard shortcut, or use the Kitokey icon.",
             list_unread: "Can’t read the meetings in {}.",
             list_unread_do: "Make sure the drive is connected and you have access to this folder, then try again.",
@@ -2937,7 +2937,7 @@ pub fn window(language: Language) -> Window {
             recording: "Enregistrement",
             interrupted: "Interrompu",
             none: "Aucune réunion pour l’instant.",
-            none_folder: "Les réunions sont enregistrées dans {}.",
+            none_folder: "Vos réunions restent sur cet ordinateur.",
             none_do: "Pour commencer, cliquez sur Démarrer un enregistrement, utilisez le raccourci clavier ou l’icône Kitokey.",
             list_unread: "Impossible de lire les réunions de {}.",
             list_unread_do: "Vérifiez que le disque est branché et que vous avez accès à ce dossier, puis réessayez.",
