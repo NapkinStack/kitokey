@@ -439,6 +439,29 @@ def empty_led(browser, name: str) -> None:
           and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
 
 
+def tabs_underlined(browser, root: str, name: str) -> None:
+    """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
+    list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
+    side border (WCAG 2.2 SC 1.4.11: the chosen state on a line of 3:1 at least, not on a band of 1.05:1)."""
+    read = ("const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
+            " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; l.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+            " const s = getComputedStyle(l), tabs = [...l.querySelectorAll('[role=tab]')];"
+            " const side = (t) => { const c = getComputedStyle(t); return [c.borderLeftStyle === 'none' || parseFloat(c.borderLeftWidth) === 0, c.borderRightStyle === 'none' || parseFloat(c.borderRightWidth) === 0]; };"
+            " const under = (t) => { const c = getComputedStyle(t); return c.borderBottomStyle === 'none' ? [0, null] : [parseFloat(c.borderBottomWidth), c.borderBottomColor]; };"
+            " return {shown: l.getClientRects().length > 0, list: [parseFloat(s.borderBottomWidth), s.borderBottomStyle, s.borderBottomColor === role('--color-divider'), s.backgroundColor, s.backgroundImage],"
+            " chosen: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => { const [w, c] = under(t); return [w, c === role('--color-accent')]; }),"
+            " sides: tabs.map(side).flat().every(Boolean)}")
+    was = browser.execute_script("return document.documentElement.getAttribute('data-theme')")
+    got = {}
+    for theme in ("light", "dark"):
+        browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+        got[theme] = browser.execute_script(read, root)
+    browser.execute_script("const r = document.documentElement; if (arguments[0] === null) r.removeAttribute('data-theme'); else r.setAttribute('data-theme', arguments[0])", was)
+    check(f"{name}: one tab component in both themes, its list a 1 px divider line and no ground, the chosen tab a 2 px accent line, no side border (D154, WCAG 1.4.11)",
+          all(g and g["shown"] and g["list"] == [1.0, "solid", True, "rgba(0, 0, 0, 0)", "none"] and g["chosen"] == [[2.0, True]] and g["sides"]
+              for g in got.values()), got)
+
+
 def face_plain(browser, root: str, name: str) -> None:
     """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
     said = browser.execute_script(FACE, root)
@@ -1239,6 +1262,29 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
                "   filled: f.getBoundingClientRect().width, width: g.getBoundingClientRect().width,"
                "   period: (() => { const stop = [...s.backgroundImage.matchAll(/(\\d+(?:\\.\\d+)?)(px|%)/g)].pop();"
                "     return stop ? Number(stop[1]) * (stop[2] === '%' ? f.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
+
+
+# Every button shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality): its ring as
+# the design system's, 2 px solid --color-accent, 2 px away (D155, the design audit's F3; WCAG 2.2 SC 2.4.7). Says
+# how many were focused and, for each other one, what it drew; the focus given back to nothing. A tab is the tab
+# component's, its ring inside its segment (components.css), which D154 redraws; a button in a closed disclosure is
+# not reached.
+RINGS = ("const root = document.querySelector(arguments[0]) ?? document, p = document.createElement('i');"
+         " p.style.color = 'var(--color-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();"
+         " const all = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.disabled"
+         "  && getComputedStyle(b).visibility !== 'hidden' && !b.matches('[role=tab]') && !(b.closest('details:not([open])') && !b.closest('summary')));"
+         " const off = all.map((b) => { b.focus({preventScroll: true}); const s = getComputedStyle(b);"
+         "  const got = [document.activeElement === b, b.matches(':focus-visible'), s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset];"
+         "  return got[0] && got[1] && got[2] === 'solid' && got[3] === '2px' && got[4] === accent && got[5] === '2px' ? null : [b.id || b.className, ...got]; })"
+         "  .filter(Boolean);"
+         " document.activeElement?.blur(); return {focused: all.length, accent, off}")
+
+
+def rings_off(browser, scope: str) -> dict:
+    """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
+    ActionChains(browser).send_keys(Keys.TAB).perform()
+    time.sleep(0.2)
+    return browser.execute_script(RINGS, scope)
 
 
 def contrast(one: list[float], other: list[float]) -> float:
@@ -2758,6 +2804,9 @@ def first_run_screens(now: dt.datetime) -> None:
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
+                rings = rings_off(browser, "#welcome")
+                check(f"{lang}: (1) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                      rings["focused"] > 0 and rings["off"] == [], rings)
                 drawn = browser.execute_script(PICTURE, "#first-choice")
                 check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                       drawn == picture(1), drawn)
@@ -5028,6 +5077,7 @@ def settings_tabbed(now: dt.datetime) -> None:
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
               drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
+        tabs_underlined(browser, "#settings", "Settings")
         # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
         # tab on the same line and none cut off; « Confidentialité »'s section keeps its full name as its heading.
         row = browser.execute_script(
@@ -12102,6 +12152,10 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             ring_back = browser.execute_script(ring)
             check(f"{theme}: Tab, then Shift+Tab back to ●: each focus ringed",
                   ring_tab[1] != "none" and ring_tab[2] != "0px" and ring_back[0] == "small-record" and ring_back[1] != "none" and ring_back[2] != "0px", [ring_tab, ring_back])
+            rings = rings_off(browser, "#small")
+            check(f"{theme}: at rest, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
+            browser.execute_script("document.getElementById('small-record').focus()")
             check(f"{theme}: at rest, the bar 48 high", wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), browser.execute_script("return innerHeight"))
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 10)
@@ -12119,6 +12173,9 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             # The focus on ■ from the keyboard: ringed. Given by a click: none.
             ring_key = browser.execute_script(ring)
             check(f"{theme}: ■ reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
+            rings = rings_off(browser, "#small")
+            check(f"{theme}: recording, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-lock")).click().perform()
             time.sleep(0.3)
             ring_click = browser.execute_script(ring)
@@ -14911,6 +14968,7 @@ def meeting_tabs(now: dt.datetime) -> None:
         check("1100 px: « Compte rendu » then « Transcription », a tablist named, each tab its panel, the summary's card in the first",
               bool(tabs) and tabs["shown"] and bool(tabs["named"]) and tabs["said"] == ["Compte rendu", "Transcription"]
               and tabs["panels"] == ["minutes", "transcript"], tabs)
+        tabs_underlined(browser, "#meeting", "1100 px: the meeting's tabs")
         check("the summary chosen, the only stop of Tab, its card shown, the transcript's not (WAI-ARIA APG, Tabs)",
               bool(tabs) and tabs["chosen"] == ["minutes"] and tabs["stops"] == ["minutes"]
               and shown(browser, "#meeting .minutes") and not shown(browser, "#meeting .transcript"), tabs)
@@ -17363,6 +17421,12 @@ def pages_seen(now: dt.datetime) -> None:
                         check(f"{theme}, {width} px: the meeting's name on two lines at most, its date on one, the bar beside or under them",
                               lines["name"] is not None and lines["name"] <= 2 and lines["date"] == 1, lines)
                     shot_themed(browser, f"d89-{page}-{width}-{theme}", theme)
+                    if width == 1920:
+                        if page == "meeting":
+                            open_details(browser)
+                        rings = rings_off(browser, shown)
+                        check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                              rings["focused"] > 0 and rings["off"] == [], rings)
 
 
 
