@@ -84,7 +84,7 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 10. Sync         merge the default branch in before the pull request: a conflict is
                  its author's to settle, here; a number taken in sequence is taken now
 11. Summarise    done / verified / assumed / not verified / risks
-12. Close        once merged and each criterion held, nstack deliver D<n> --held '#<pull request>' --session <this session>; its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
+12. Close        once merged and each criterion held, nstack deliver D<n> --held '#<pull request>' --session <this session> (--merged <commit>: a merge its title does not name); its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
 ```
 
 Steps 1 to 5 go in the pull request's description — its module, oracle and review budget —
@@ -246,5 +246,5 @@ Security and high-risk actions   ← always first
   > this kernel
 ```
 
-When a local instruction contradicts a security rule or one of the five laws: the higher
-rule wins, and the contradiction is **reported**, not silently resolved.
+When a local instruction contradicts a security rule or one of the five laws, the higher rule wins; when a context file's statement of fact contradicts the code, the code does, while a rule or a decision stands over the code. Either contradiction is **reported**, never silently resolved.
+A person's correction of an agent, on what a context file should have said, becomes a sentence of that file in the task's own pull request (`.nstack/handbook/04-ai-context.md` §7).

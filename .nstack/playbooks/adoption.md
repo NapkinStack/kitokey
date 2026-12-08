@@ -86,6 +86,9 @@ correct; a decider who asks gets a short, realistic example, never a longer expl
 - what is dead, superseded or not to be imported;
 - in which language the project writes — its documents, code and commit messages: the first
   line of `docs/project/rules/always.md`;
+- which agent tools the team uses — propose those whose files the study found (`CLAUDE.md`,
+  `.cursor/`, `GEMINI.md`…): the `agents` answer, `nstack config agents "<list>"`, which writes
+  an adapter only for a tool that does not read `AGENTS.md` by default (`04-ai-context.md` §3);
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
@@ -198,9 +201,9 @@ kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A sourc
 `AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
 code does not prove, goes through the interview like any other claim.
 
-Write each context file **from the interview and the study**, never from the template completed
-by your reading of the code: an agent pays for these files on every task, and a generated one
-tells it nothing it could not read.
+Write each context file as `.nstack/handbook/04-ai-context.md` §7 says, **from the interview
+and the study**, never from the template completed by your reading of the code: an agent pays
+for these files on every task, and a generated one tells it nothing it could not read.
 
 - **Every sentence cites its source** at its end: an answer or a claim of `adoption.md`, `(R2)`,
   `(C7)`, or `(R2, C7)`. A sentence with no source is not written. `adoption.md` stays as the
@@ -215,10 +218,10 @@ tells it nothing it could not read.
   question; an answer that differs from the decider's names a missing sentence. The result is in
   the test sheet.
 
-The pull request also appends a row to `docs/project/rules/always.md`, from
-`.nstack/forms/rules.md`: **a person's correction of an agent, on what a context file should
-have said, becomes a sentence of that file in the task's own pull request**, cited
-`(correction, @<handle>, <YYYY-MM-DD>)`. The pull request opens the `debt` issues, closes
+From its merge, the kernel's rule holds (§9): **a person's correction of an agent, on what a
+context file should have said, becomes a sentence of that file in the task's own pull
+request**, cited `(correction, @<handle>, <YYYY-MM-DD>)` — not a row of
+`docs/project/rules/always.md`: every project shares it. The pull request opens the `debt` issues, closes
 `adoption.md` with its decision, and deletes the locks: from its merge the modules change as
 product work. Once it is merged, tell the decider that the source can be archived; never delete
 it yourself. The next pull request is product work.
