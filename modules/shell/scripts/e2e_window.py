@@ -7334,7 +7334,8 @@ ARRIVAL_WATCH = r"""
 const anchors = arguments[0], name = arguments[1];
 const w = window.__arrival = { anchors, first: {}, shifts: [], kinds: [], height: {}, waiting: null, last: performance.now(), start: performance.now(), done: false, before: document.querySelector('#meeting .columns'), arrived: false };
 const scroller = () => document.getElementById('meeting')?.closest('.main, main, body') || document.scrollingElement;
-const mo = new MutationObserver(() => { w.last = performance.now(); });
+w.pages = []; w.seen = null;
+const mo = new MutationObserver(() => { w.last = performance.now(); const c = document.querySelector('#meeting .columns'); if (c && c !== w.seen) { w.seen = c; w.pages.push([Math.round(w.last - w.start), document.getElementById('meeting')?.dataset.name, document.querySelector('#meeting .drawing')?.firstElementChild?.getAttribute('class') ?? '']); } });
 mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
 const sunken = () => { const t = document.createElement('i'); t.style.color = 'var(--color-sunken)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
 const tick = () => {
@@ -7381,7 +7382,7 @@ requestAnimationFrame(tick);
 """
 ARRIVAL_SETTLED = 'return !!(window.__arrival && window.__arrival.done)'
 ARRIVAL_READ = ('const w = window.__arrival; return w ? { settled: !!w.settled, shifts: w.shifts, seen: Object.keys(w.first), arrived: w.arrived,'
-                ' missing: w.anchors.filter((a) => !w.first[a]), kinds: w.kinds, height: w.height, waiting: w.waiting } : null')
+                ' missing: w.anchors.filter((a) => !w.first[a]), kinds: w.kinds, height: w.height, waiting: w.waiting, pages: w.pages } : null')
 ANCHORS_MEETING = ['#meeting .drawn .legend', '#meeting #play', '#meeting .columns [role=tablist]', '#meeting #minutes-ai',
                    '#meeting .card.minutes .body > :first-child', '#meeting #minutes-redo', '#meeting #share-open']
 
@@ -7485,7 +7486,8 @@ def waveform_drawn(now: dt.datetime) -> None:
               and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
         check("before its data, the waveform's place holds who spoke, drawn from the transcript, then the waveform: no"
               " placeholder over real content (D158, NN/g Skeleton Screens 101)",
-              opened.get("kinds") == ["relief", "wave"] and opened.get("waiting") is None, [opened.get("kinds"), opened.get("waiting")])
+              opened.get("kinds") == ["relief", "wave arrives"] and opened.get("waiting") is None,
+              [opened.get("kinds"), opened.get("waiting"), opened.get("pages")])
         # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
         fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
                                       " return w ? getComputedStyle(w).animationName + ' ' + getComputedStyle(w).animationDuration : null")
@@ -7494,16 +7496,16 @@ def waveform_drawn(now: dt.datetime) -> None:
         bare = arrival(browser, unsaid.name)
         check("no turn to draw: the waveform's place holds a placeholder — 6 px bars on --color-sunken, no spinner —, then"
               " the waveform, its height 88 px throughout, no block moving (D158)",
-              bare.get("settled") and bare.get("shifts") == [] and bare.get("kinds") == ["wave-waiting", "wave"]
+              bare.get("settled") and bare.get("shifts") == [] and bare.get("kinds") == ["wave-waiting", "wave arrives"]
               and bare.get("waiting") == {"height": 6, "sunken": True, "spinner": 0}
               and bare.get("height", {}).get("first") == bare.get("height", {}).get("last") == 88,
-              [bare.get("kinds"), bare.get("waiting"), bare.get("height"), bare.get("shifts")])
+              [bare.get("kinds"), bare.get("waiting"), bare.get("height"), bare.get("shifts"), bare.get("pages")])
         # ines on #1555: its tracks play but give no peak — who spoke stays as it was drawn, never drawn again over itself.
         browser.execute_script("location.hash = '#/'")
         flat = arrival(browser, hollow.name)
         check("tracks that play but give no peak: who spoke stays, drawn once, no fade and no block moving (D158, ines on #1555)",
               flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["relief"],
-              [flat.get("kinds"), flat.get("shifts"), flat.get("settled")])
+              [flat.get("kinds"), flat.get("shifts"), flat.get("settled"), flat.get("pages")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
