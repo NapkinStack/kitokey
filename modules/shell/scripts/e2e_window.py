@@ -15218,8 +15218,12 @@ def meeting_details(now: dt.datetime) -> None:
         opened = wait_for(browser, lambda b: (b.execute_script(DETAILS) or {}).get("open") is True, 3)
         shown = browser.find_element(By.ID, "meeting-language").is_displayed()
         check("its summary clicked: open, the language shown", opened and shown, browser.execute_script(DETAILS))
+        # Its quarter turn is a transition: read once it has ended, never mid-turn — read at once it gave
+        # matrix(0.001837, 0.999998, …) (#1539's attest). No tolerance on the angle: the end, exactly.
+        QUARTER = "matrix(0, 1, -1, 0, 0, 0)"
+        wait_for(browser, lambda b: (b.execute_script(MARK) or {}).get("turned") == QUARTER, 2)
         turned = (browser.execute_script(MARK) or {}).get("turned")
-        check("open: its chevron turned a quarter", turned == "matrix(0, 1, -1, 0, 0, 0)", turned)
+        check("open: its chevron turned a quarter", turned == QUARTER, turned)
         # « Ouvrir le dossier » drawn as its neighbours (the v5 re-audit, 2026-11-30): its folder icon, its word, its own
         # width — no wider than its icon, its word, its gap, its padding and its border —, on their row.
         FOLDER = ("const b = document.getElementById('open-folder'), t = document.getElementById('context-toggle'), s = getComputedStyle(b);"
