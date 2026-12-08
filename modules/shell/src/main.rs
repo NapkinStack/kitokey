@@ -4221,7 +4221,7 @@ fn minutes_next(app: &AppHandle) {
         if let Some(ended) = ended.filter(|ended| shell.written_here.lock().unwrap().remove(ended))
             && matches!(
                 read_minutes(&ended, shell.language()),
-                Read::Present(minutes) if minutes.provider.as_deref().is_some_and(|provider| !providers::local(provider))
+                Read::Present(minutes) if minutes.provider.as_deref().is_some_and(|provider| provider != "local")
             )
         {
             shell.minutes_waiting.lock().unwrap().push_front(Queued {
