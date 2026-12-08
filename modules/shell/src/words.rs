@@ -493,23 +493,18 @@ pub struct Window {
     /// Shows: the sidebar, as a list label. When: on a meeting's row whose audio was deleted.
     /// At most: 18 characters. Placeholders: none.
     pub audio_freed: &'static str,
-    /// What a meeting's audio weighs, beside its length in its header (D89).
-    /// Shows: a meeting's page, as a status. When: header of a meeting, beside its duration: audio
-    /// size. At most: about 16 characters. Placeholders: {} the audio's size.
-    pub audio_weighs: &'static str,
     /// Shows: the sidebar, as a list label. When: on the row of the meeting being recorded.
     /// At most: 18 characters. Placeholders: none.
     pub recording: &'static str,
     /// Shows: the sidebar, as a list label. When: on the row of a recording that ended abnormally.
     /// At most: 18 characters. Placeholders: none.
     pub interrupted: &'static str,
-    /// No session in the folder (#775): said without its path, which `none_folder` says under the action.
+    /// No session in the folder (#775): said without its path; `none_folder` says, under the action, where they stay.
     /// Shows: the window with no meeting, as a heading. When: no meeting in the folder yet.
     /// At most: no limit. Placeholders: none.
     pub none: &'static str,
-    /// Shows: the empty pane, a discreet line under its action (#775). When: no meeting in the folder.
-    /// At most: no limit, a path wraps. Placeholders: `{}`, the folder's whole path as people say it, from their
-    /// home (« Dossier personnel / Kitokey ») or from the root (#1232).
+    /// Shows: the empty pane, a discreet line under its card (#775; D150, v5's p-empty: no path in the pane).
+    /// When: no meeting in the folder. At most: one line. Placeholders: none.
     pub none_folder: &'static str,
     /// The sidebar's search (D61): what its field says, and none of the meetings holding what is typed.
     /// No meeting yet: what to do.
@@ -517,7 +512,8 @@ pub struct Window {
     /// start. At most: no limit. Placeholders: none.
     pub none_do: &'static str,
     /// Shows: the window with no meeting, as an error. When: the meetings folder cannot be read.
-    /// At most: no limit. Placeholders: {} the folder, as `none_folder` says it.
+    /// At most: no limit. Placeholders: {} the folder's whole path as people say it, from their home
+    /// (« Dossier personnel / Kitokey ») or from the root (#1232).
     pub list_unread: &'static str,
     /// Shows: the window with no meeting, as a help line. When: under that error: what to do.
     /// At most: no limit. Placeholders: none.
@@ -670,8 +666,9 @@ pub struct Window {
     /// The dates the summary's actions name, its count beside it. Shows: a meeting's page, the bar of actions, a
     /// button. When: a date is found in the summary's actions. At most: about 12 characters. Placeholders: none.
     pub meeting_dates: &'static str,
-    /// The engines that make the meeting again, and its versions. Shows: a meeting's page, the bar of actions, a
-    /// button. When: always. At most: about 12 characters. Placeholders: none.
+    /// Makes a card's summary or transcript again, in a dialog (D160): the name and tooltip of an icon button.
+    /// Shows: a meeting's page, each card's header. When: the card holds its summary or transcript. At most: about
+    /// 12 characters, its ellipsis saying a dialog follows. Placeholders: none.
     pub meeting_redo: &'static str,
     /// The rarer actions: renaming, opening the folder, the trash; its name for a screen reader `more_actions`, which
     /// begins with it. Shows: a meeting's page, the bar of actions, a menu button. When: always. At most: about 8
@@ -793,6 +790,12 @@ pub struct Window {
     /// Shows: a meeting's page, as a status. When: minutes card, none yet. At most: no limit.
     /// Placeholders: none.
     pub no_minutes: &'static str,
+    /// Shows: a meeting's page, as a status (D150, the UX audit's m5). When: transcript card, the
+    /// meeting still recording. At most: no limit. Placeholders: none.
+    pub transcript_at_stop: &'static str,
+    /// Shows: a meeting's page, as a status (D150, the UX audit's m5). When: minutes card, the
+    /// meeting still recording. At most: no limit. Placeholders: none.
+    pub minutes_at_stop: &'static str,
     /// Shows: a meeting's page, as a help line. When: transcript still being written: what is shown
     /// is partial. At most: no limit. Placeholders: none.
     pub being_made: &'static str,
@@ -853,8 +856,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, that state. When: the model is being
     /// downloaded. At most: one line. Placeholders: none.
     pub model_coming: &'static str,
-    /// Shows: a meeting's page, as a button. When: download the transcription model. At most: about
-    /// 40 characters. Placeholders: {} the model's size, then {} its host.
+    /// Shows: Settings, as a button, its host in the caption under it (D145). When: download the
+    /// transcription model. At most: about 30 characters. Placeholders: {} the model's size.
     pub model_offer: &'static str,
     /// The short list of models to download (D37): its heading, the gesture, how far, and the
     /// model chosen that is not here yet, in the choice.
@@ -871,8 +874,9 @@ pub struct Window {
     /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
     /// 50 characters. Placeholders: {} its size.
     pub llm_offer: &'static str,
-    /// Shows: under that button, where it is fetched from (D126's welcome caption, #1461). When: the button
-    /// is offered. At most: one line. Placeholders: {} its host.
+    /// Shows: under that button, and under the transcription model's (D145), where it is fetched from
+    /// (D126's welcome caption, #1461). When: the button is offered. At most: one line. Placeholders:
+    /// {} its host.
     pub llm_from: &'static str,
     /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
     /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
@@ -1425,9 +1429,6 @@ pub struct Window {
     /// The first engine card in Settings and the first run (D122): Kitokey chooses. Shows: an engine
     /// card, as its name. When: no engine chosen. At most: 12 characters. Placeholders: none.
     pub engine_auto: &'static str,
-    /// What « Auto » takes today, under its name (D122). Shows: an engine card, as where it runs.
-    /// When: « Auto ». At most: about 50 characters. Placeholders: {} the engine's name.
-    pub engine_auto_is: &'static str,
     /// What « Auto » does, on its card (D122; the coordinator, 2026-11-26: never an online fallback).
     /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
     /// about 60 characters. Placeholders: none.
@@ -1447,6 +1448,17 @@ pub struct Window {
     /// The first run's third card (D122). Shows: an engine card, as its name. When: the first run.
     /// At most: about 20 characters. Placeholders: none.
     pub engine_online_kind: &'static str,
+    /// An engine Kitokey does not ship, on this computer, by its role (D145: never its name). Shows:
+    /// an engine card, as its name. When: Ollama's models. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_external: &'static str,
+    /// An online engine at an address no known service names, by its role (D145). Shows: an engine
+    /// card, as its name. When: the person's own server. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_yours: &'static str,
+    /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
+    /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
+    pub engine_apple: &'static str,
     /// What an online service does, on the first run's card (D122; V8: what leaves, what stays). Shows:
     /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
     /// none.
@@ -1664,16 +1676,6 @@ pub struct Window {
     /// Shows: a meeting's page, the summary's line of provenance, after who wrote it. When: the
     /// minutes name their format. At most: about 30 characters. Placeholders: {} the format's name.
     pub minutes_format: &'static str,
-    /// Shows: the summary's redo panel, its one button that starts, naming the making and its model
-    /// (D96): « Refaire le compte rendu avec Qwen3 14b ». When: a summary model is known, the meeting's,
-    /// the one chosen in « Avancé » or Settings'; else `redo_title`. At most: wraps inside the panel.
-    /// Placeholders: {} the model, as people say it.
-    pub redo_minutes_do: &'static str,
-    /// Shows: the transcript's redo panel, its one button that starts, naming its model (D96):
-    /// « Refaire la transcription avec Whisper Large V3 Turbo ». When: a transcription model is known;
-    /// else `redo_transcript_title`. At most: wraps inside the panel. Placeholders: {} the model, as
-    /// people say it.
-    pub redo_transcript_do: &'static str,
     /// Shows: the recording bar and Redo…, as a choice of a list; a meeting's page, after the model
     /// of minutes this computer wrote (#1080). When: appended to a local model's name. At most:
     /// about 20 characters. Placeholders: none.
@@ -1754,10 +1756,6 @@ pub struct Window {
     /// no summary yet (D93): « Faire le compte rendu avec Qwen3 14b ». When: a model is chosen there or
     /// named by Settings; else `make_minutes`. At most: no limit. Placeholders: {} the model, as people say it.
     pub make_minutes_with: &'static str,
-    /// Shows: a meeting's page, above the button that makes the summary again, the model that made the
-    /// one shown (D93). When: another model is chosen in its line. At most: no limit. Placeholders: {}
-    /// the model, as its line says it.
-    pub minutes_made_with: &'static str,
     /// Shows: a meeting's page, under the summary's line: a language model wrote it ([Store
     /// Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) 11.16, #1092).
     /// When: a summary is shown. At most: one line. Placeholders: none.
@@ -1765,10 +1763,6 @@ pub struct Window {
     /// Shows: under a summary's section title, in the soft colour (#1234). When: the section was made with
     /// nothing in it. At most: 20 characters. Placeholders: none.
     pub section_empty: &'static str,
-    /// Shows: a meeting's page, above the button that makes the transcript again, the model that made
-    /// the one shown (D93). When: another model is chosen in its line. At most: no limit.
-    /// Placeholders: {} the model, as its line says it.
-    pub transcript_made_with: &'static str,
     /// What is made in the background, said on the pages (D25): the minutes being written (by,
     /// for how long), waiting their turn ({} before), waiting for the user's agreement to send them
     /// ({} the host) with the way to give it, not written ({} the reason); on a list's row.
@@ -1796,11 +1790,12 @@ pub struct Window {
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made, or
     /// Ollama did not answer. At most: one line in the card. Placeholders: none.
     pub minutes_try_again: &'static str,
-    /// Shows: a meeting's page, its transcript's card, as a button (#933). When: the model is missing; once
-    /// fetched, the transcript is made. At most: one line. Placeholders: {} the model's size, {} its host.
+    /// Shows: a meeting's page, its transcript's card, as a button (#933), its host in the caption under it
+    /// (D145). When: the model is missing; once fetched, the transcript is made. At most: one line.
+    /// Placeholders: {} the model's size.
     pub transcript_fetch_then: &'static str,
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: Ollama holds no model; once
-    /// fetched, the summary is made. At most: one line. Placeholders: {} the model, as Ollama names it.
+    /// fetched, the summary is made. At most: one line. Placeholders: none (D145: never the model's id).
     pub minutes_fetch_then: &'static str,
     /// Shows: the sidebar, as a list label. When: row: minutes being written. At most: 18
     /// characters. Placeholders: none.
@@ -1859,6 +1854,10 @@ pub struct Window {
     /// meeting's page bar, after the step. When: both steps' speeds are known and more than thirty
     /// seconds are left. At most: « about 100 min ». Placeholders: {} the minutes, rounded.
     pub making_left: &'static str,
+    /// The step to come, under a meeting's page bar while its transcript is made and its summary will
+    /// follow (D153, the audit's mock §1). Shows: a meeting's page, the bar's caption. When: the
+    /// transcript is made and a summary is to follow it. At most: as written. Placeholders: none.
+    pub making_then_minutes: &'static str,
     /// Said on its page once the user cancelled its transcript, or its minutes: what was there stays.
     /// Shows: a meeting's page, where its transcript is. When: the user cancelled its transcript.
     /// At most: no limit. Placeholders: none.
@@ -2083,10 +2082,6 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), the summary's row. When: a service is chosen
     /// already. At most: one line. Placeholders: none.
     pub welcome_online_chosen: &'static str,
-    /// Ollama and its model ({} the model as people say it).
-    /// Shows: the first run's assistant (D58), the summary's row. When: Ollama writes it. At most:
-    /// one line. Placeholders: {} the model, as people say it.
-    pub welcome_ollama_by: &'static str,
     /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is on. At
     /// most: one line. Placeholders: none.
     pub welcome_reminder_on: &'static str,
@@ -2096,11 +2091,11 @@ pub struct Window {
     /// Shows: the first run's assistant and a meeting's page, as an error. When: Ollama not
     /// answering: minutes wait. At most: no limit. Placeholders: none.
     pub welcome_ollama_silent: &'static str,
-    /// Ollama answers without the model ({} the model).
+    /// Ollama answers without the summary's engine, said as such (D145).
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
-    /// without the summary's model. At most: no limit. Placeholders: {} the model.
+    /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
-    /// The model's download ({} its size), and where from ({} the host).
+    /// The gesture and its size, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
     /// here yet. At most: one line. Placeholders: {} its size.
     pub welcome_fetch: &'static str,
@@ -2308,11 +2303,10 @@ pub fn window(language: Language) -> Window {
             transcript: "Transcript",
             audio: "Audio · {}",
             audio_freed: "Audio deleted",
-            audio_weighs: "audio {}",
             recording: "Recording",
             interrupted: "Interrupted",
             none: "No meeting yet.",
-            none_folder: "Meetings are saved in {}.",
+            none_folder: "Your meetings stay on this computer.",
             none_do: "To begin, click Start recording, press the keyboard shortcut, or use the Kitokey icon.",
             list_unread: "Can’t read the meetings in {}.",
             list_unread_do: "Make sure the drive is connected and you have access to this folder, then try again.",
@@ -2373,7 +2367,7 @@ pub fn window(language: Language) -> Window {
             export_done: "Exported: “{}”.",
             share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
             meeting_dates: "Calendar",
-            meeting_redo: "Redo",
+            meeting_redo: "Redo…",
             meeting_more: "More",
             labelled: "{}:",
             minutes_title: "Summary",
@@ -2410,6 +2404,8 @@ pub fn window(language: Language) -> Window {
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
             no_minutes: "No summary yet.",
+            transcript_at_stop: "The transcript will be written when you stop.",
+            minutes_at_stop: "The summary will be written when you stop.",
             being_made: "Still transcribing — more is on its way.",
             unreadable: "This version of Kitokey can’t read this file.",
             unread: "{} unreadable line(s) skipped.",
@@ -2431,7 +2427,7 @@ pub fn window(language: Language) -> Window {
             model_missing: "Not downloaded yet.",
             model_named_missing: "Not found on this computer. Put the file back or choose another model.",
             model_coming: "Downloading…",
-            model_offer: "Download the model ({}, {})",
+            model_offer: "Download ({})",
             offered_title: "Models to download",
             offered_fetch: "Download",
             offered_far: "Downloading… {}%",
@@ -2441,16 +2437,16 @@ pub fn window(language: Language) -> Window {
             llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
-            offered_ollama_good: "For summaries, on this computer, with Ollama",
+            offered_ollama_good: "For summaries, on this computer, with an external engine",
             offered_llm_good: "For summaries, on this computer",
-            offered_needs_ollama: "Requires Ollama (free, at ollama.com)",
+            offered_needs_ollama: "Install Ollama (free)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
             speech_missing: "Apple’s model not downloaded yet",
-            speech_fetch: "Download Apple’s model (macOS fetches it from Apple)",
+            speech_fetch: "Set up transcription (macOS downloads it from Apple)",
             speech_fetching: "macOS is downloading Apple’s model…",
-            speech_failed: "Couldn’t download Apple’s model. Try again later; Whisper is still available.",
+            speech_failed: "Couldn’t download Apple’s transcription. Try again later; Kitokey’s own is still available.",
             service_option: "A service I name",
             service_address: "Service address",
             service_model: "Model",
@@ -2460,8 +2456,8 @@ pub fn window(language: Language) -> Window {
             service_test: "Test",
             service_tested: "It works: a test clip was transcribed with timestamps.",
             service_agree_first: "Not saved: first agree to send the audio to {}.",
-            service_address_bad: "Not saved: the address must start with https:// or http://, for example https://api.groq.com/openai/v1.",
-            service_model_named: "Not saved: enter the model name, for example whisper-large-v3.",
+            service_address_bad: "Not saved: the address must start with https or http.",
+            service_model_named: "Not saved: enter the name the service gives its engine.",
             installed: "installed, {}",
             keep_other: "Other duration…",
             keep_not_days: "“{}” isn’t a valid number of days (1 to 36,500)",
@@ -2641,13 +2637,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Transcription engine",
             engine_write: "Summary engine",
             engine_auto: "Auto",
-            engine_auto_is: "Today {}",
             engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
             engine_default: "Default",
             engine_here: "On this computer",
             engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
             engine_online_kind: "Online service",
+            engine_external: "External engine",
+            engine_yours: "Your server",
+            engine_apple: "Apple’s transcription",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_ready: "Ready",
@@ -2717,8 +2715,6 @@ pub fn window(language: Language) -> Window {
             format_default: "{} (default)",
             minutes_format: "{} format",
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
-            redo_minutes_do: "Write the summary again with {}",
-            redo_transcript_do: "Write the transcript again with {}",
             on_computer: "on this computer",
             redo_transcript_title: "Write the transcript again",
             redo_transcript_note: "The current transcript stays until the new one is finished, then goes to the trash. If something goes wrong, it’s kept.",
@@ -2744,10 +2740,8 @@ pub fn window(language: Language) -> Window {
             make_minutes: "Write summary",
             make_transcript: "Transcribe",
             make_minutes_with: "Write summary with {}",
-            minutes_made_with: "This summary was written with {}.",
             minutes_ai: "Written by AI: read it before you share it.",
             section_empty: "Nothing noted",
-            transcript_made_with: "This transcript was made with {}.",
             minutes_making: "Writing summary",
             minutes_waiting: "Queued · {} ahead",
             minutes_awaiting: "Waiting for your OK to send to {}",
@@ -2756,8 +2750,8 @@ pub fn window(language: Language) -> Window {
             try_again: "Try again",
             transcript_try_again: "Try the transcript again",
             minutes_try_again: "Try the summary again",
-            transcript_fetch_then: "Download the model ({}, {}) and transcribe",
-            minutes_fetch_then: "Download {} and write the summary",
+            transcript_fetch_then: "Set up transcription ({}, once)",
+            minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
             chip_waiting: "Waiting",
             chip_awaiting: "Needs OK",
@@ -2775,6 +2769,7 @@ pub fn window(language: Language) -> Window {
             making_cancel: "Cancel",
             making_cancel_failed: "Kitokey could not cancel: {}",
             making_left: "about {} min",
+            making_then_minutes: "Step 1 of 2, then the summary",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
             record_start: "Start recording",
@@ -2802,7 +2797,7 @@ pub fn window(language: Language) -> Window {
             shortcut_open: "Keyboard settings",
             test: "Test",
             test_sends: "The test sends a short sentence to {} — nothing from your meetings.",
-            test_sends_here: "The test sends a short sentence to Ollama, on this computer — nothing from your meetings.",
+            test_sends_here: "The test sends a short sentence to the engine on this computer, nothing from your meetings.",
             testing: "Testing…",
             test_answered: "It works: the model responds.",
             test_failed: "The model isn’t responding: {}",
@@ -2824,8 +2819,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Check the key",
             save: "Save",
             where_online: "Online — the transcript text is sent",
-            ollama_lacks: "Ollama has no model named {} on this computer. Pick one from the list or download it with Ollama.",
-            ollama_silent: "Ollama isn’t responding or has no models. Start Ollama, then download a model.",
+            ollama_lacks: "The external engine doesn’t have {} on this computer. Pick another from the list, or download it.",
+            ollama_silent: "The external engine isn’t responding, or has nothing to write with. Open Ollama, then try again.",
             welcome_title: "Let’s set up Kitokey with one question.",
             welcome_question: "Do your meetings cover confidential topics?",
             welcome_examples: "Clients, HR, health, legal, unpublished figures…",
@@ -2837,7 +2832,7 @@ pub fn window(language: Language) -> Window {
             welcome_next: "Next",
             welcome_back: "Back",
             welcome_writer: "Who writes the summary?",
-            welcome_here: ["This computer", "Nothing is sent. Requires Ollama (free); a bit slower."],
+            welcome_here: ["This computer", "Nothing is sent; a bit slower."],
             welcome_service: [
                 "An online service",
                 "Faster and more accurate. Only the meeting’s text is sent, never the audio. You’ll pick the service in Settings, and you’ll be asked before the first send.",
@@ -2851,12 +2846,11 @@ pub fn window(language: Language) -> Window {
             welcome_on_this_computer: "On this computer",
             welcome_online: "An online service (to choose)",
             welcome_online_chosen: "An online service",
-            welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Remind me to tell participants at the start",
             welcome_reminder_off: "Off (you can turn it on in Settings)",
-            welcome_ollama_silent: "Ollama isn’t responding on this computer, so the summary will wait. Ollama is free at ollama.com.",
-            welcome_ollama_lacks: "Ollama doesn’t have {} yet, so the summary will wait. Download it in one click in Settings.",
-            welcome_fetch: "Download the model ({})",
+            welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
+            welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
+            welcome_fetch: "Set up transcription ({}, once)",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -2923,7 +2917,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "the transcript to {}",
             confidential_left_summary: "the summary to “{}”",
             confidential_not_saved: "Couldn’t mark the meeting as confidential. Try again.",
-            confidential_ollama_empty: "Ollama has no model on this computer, so the summary will wait.",
+            confidential_ollama_empty: "The summary engine is missing, so the summary will wait.",
         },
         Language::French => Window {
             locale: "fr",
@@ -2940,11 +2934,10 @@ pub fn window(language: Language) -> Window {
             transcript: "Transcription",
             audio: "Audio · {}",
             audio_freed: "Audio supprimé",
-            audio_weighs: "audio {}",
             recording: "Enregistrement",
             interrupted: "Interrompu",
             none: "Aucune réunion pour l’instant.",
-            none_folder: "Les réunions sont enregistrées dans {}.",
+            none_folder: "Vos réunions restent sur cet ordinateur.",
             none_do: "Pour commencer, cliquez sur Démarrer un enregistrement, utilisez le raccourci clavier ou l’icône Kitokey.",
             list_unread: "Impossible de lire les réunions de {}.",
             list_unread_do: "Vérifiez que le disque est branché et que vous avez accès à ce dossier, puis réessayez.",
@@ -3005,7 +2998,7 @@ pub fn window(language: Language) -> Window {
             export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
             share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
             meeting_dates: "Agenda",
-            meeting_redo: "Refaire",
+            meeting_redo: "Refaire…",
             meeting_more: "Plus",
             labelled: "{}\u{a0}:",
             minutes_title: "Compte rendu",
@@ -3042,6 +3035,8 @@ pub fn window(language: Language) -> Window {
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",
             no_minutes: "Pas encore de compte rendu.",
+            transcript_at_stop: "La transcription s’écrira à l’arrêt.",
+            minutes_at_stop: "Le compte rendu s’écrira à l’arrêt.",
             being_made: "Transcription en cours\u{a0}: la suite arrive.",
             unreadable: "Cette version de Kitokey ne sait pas lire ce fichier.",
             unread: "{} ligne(s) illisible(s) ignorée(s).",
@@ -3066,7 +3061,7 @@ pub fn window(language: Language) -> Window {
             model_missing: "Pas encore téléchargé.",
             model_named_missing: "Introuvable sur cet ordinateur. Remettez le fichier à sa place ou choisissez un autre modèle.",
             model_coming: "Téléchargement en cours…",
-            model_offer: "Télécharger le modèle ({}, {})",
+            model_offer: "Télécharger ({})",
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
             offered_far: "Téléchargement… {}\u{202f}%",
@@ -3076,16 +3071,16 @@ pub fn window(language: Language) -> Window {
             llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
-            offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec Ollama",
+            offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec un moteur externe",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
-            offered_needs_ollama: "Nécessite Ollama (gratuit, sur ollama.com)",
+            offered_needs_ollama: "Installez Ollama (gratuit)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
             speech_missing: "modèle d’Apple pas encore téléchargé",
-            speech_fetch: "Télécharger le modèle d’Apple (macOS le télécharge depuis Apple)",
+            speech_fetch: "Préparer la transcription (macOS la télécharge depuis Apple)",
             speech_fetching: "macOS télécharge le modèle d’Apple…",
-            speech_failed: "Impossible de télécharger le modèle d’Apple. Réessayez plus tard\u{202f}; Whisper reste disponible.",
+            speech_failed: "Impossible de télécharger la transcription d’Apple. Réessayez plus tard\u{202f}; celle de Kitokey reste disponible.",
             service_option: "Un service que je choisis",
             service_address: "Adresse du service",
             service_model: "Modèle",
@@ -3095,8 +3090,8 @@ pub fn window(language: Language) -> Window {
             service_test: "Tester",
             service_tested: "Ça fonctionne\u{a0}: un extrait audio de test a été transcrit avec ses horodatages.",
             service_agree_first: "Non enregistré\u{a0}: cochez d’abord l’accord d’envoi du son à {}.",
-            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https:// ou http://, par exemple https://api.groq.com/openai/v1.",
-            service_model_named: "Non enregistré\u{a0}: indiquez le nom du modèle, par exemple whisper-large-v3.",
+            service_address_bad: "Non enregistré\u{a0}: l’adresse doit commencer par https ou http.",
+            service_model_named: "Non enregistré\u{a0}: indiquez le nom que le service donne à son moteur.",
             installed: "installé, {}",
             keep_other: "Autre durée…",
             keep_not_days: "«\u{a0}{}\u{a0}» n’est pas un nombre de jours valide (de 1 à 36 500)",
@@ -3284,13 +3279,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Moteur de transcription",
             engine_write: "Moteur de rédaction",
             engine_auto: "Auto",
-            engine_auto_is: "Aujourd’hui {}",
             engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
             engine_default: "Par défaut",
             engine_here: "Sur cet ordinateur",
             engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
+            engine_external: "Moteur externe",
+            engine_yours: "Votre serveur",
+            engine_apple: "Transcription d’Apple",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_ready: "Prêt",
@@ -3370,8 +3367,6 @@ pub fn window(language: Language) -> Window {
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
-            redo_minutes_do: "Refaire le compte rendu avec {}",
-            redo_transcript_do: "Refaire la transcription avec {}",
             on_computer: "sur cet ordinateur",
             redo_transcript_title: "Refaire la transcription",
             redo_transcript_note: "La transcription actuelle reste en place jusqu’à ce que la nouvelle soit terminée, puis va à la corbeille. En cas d’échec, elle est conservée.",
@@ -3397,10 +3392,8 @@ pub fn window(language: Language) -> Window {
             make_minutes: "Rédiger le compte rendu",
             make_transcript: "Transcrire",
             make_minutes_with: "Rédiger le compte rendu avec {}",
-            minutes_made_with: "Ce compte rendu a été fait avec {}.",
             minutes_ai: "Rédigé par une IA\u{a0}: relisez-le avant de le partager.",
             section_empty: "Rien de noté",
-            transcript_made_with: "Cette transcription a été faite avec {}.",
             minutes_making: "Rédaction du compte rendu",
             minutes_waiting: "En attente · {} avant",
             minutes_awaiting: "En attente de votre accord pour l’envoi à {}",
@@ -3409,8 +3402,8 @@ pub fn window(language: Language) -> Window {
             try_again: "Réessayer",
             transcript_try_again: "Réessayer la transcription",
             minutes_try_again: "Réessayer le compte rendu",
-            transcript_fetch_then: "Télécharger le modèle ({}, {}) et transcrire",
-            minutes_fetch_then: "Télécharger {} et rédiger le compte rendu",
+            transcript_fetch_then: "Préparer la transcription ({}, une seule fois)",
+            minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
             chip_waiting: "En attente",
             chip_awaiting: "Accord requis",
@@ -3428,6 +3421,7 @@ pub fn window(language: Language) -> Window {
             making_cancel: "Annuler",
             making_cancel_failed: "Kitokey n’a pas pu annuler\u{a0}: {}",
             making_left: "environ {}\u{a0}min",
+            making_then_minutes: "Étape 1 sur 2, puis le compte rendu",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
             record_start: "Démarrer un enregistrement",
@@ -3458,7 +3452,7 @@ pub fn window(language: Language) -> Window {
             shortcut_open: "Réglages du clavier",
             test: "Tester",
             test_sends: "Le test envoie une courte phrase à {}, rien de vos réunions.",
-            test_sends_here: "Le test envoie une courte phrase à Ollama, sur cet ordinateur — rien de vos réunions.",
+            test_sends_here: "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.",
             testing: "Test en cours…",
             test_answered: "Ça fonctionne\u{a0}: le modèle répond.",
             test_failed: "Le modèle ne répond pas\u{a0}: {}",
@@ -3480,8 +3474,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Vérifier la clé",
             save: "Enregistrer",
             where_online: "En ligne — le texte de la transcription est envoyé",
-            ollama_lacks: "Ollama n’a pas de modèle nommé {} sur cet ordinateur. Choisissez-en un dans la liste ou téléchargez-le avec Ollama.",
-            ollama_silent: "Ollama ne répond pas ou n’a aucun modèle. Lancez Ollama, puis téléchargez un modèle.",
+            ollama_lacks: "Le moteur externe n’a pas {} sur cet ordinateur. Choisissez-en un autre dans la liste, ou téléchargez-le.",
+            ollama_silent: "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
             welcome_title: "Configurons Kitokey en une question.",
             welcome_question: "Vos réunions abordent-elles des sujets confidentiels\u{202f}?",
             welcome_examples: "Clients, ressources humaines, santé, juridique, chiffres non publiés…",
@@ -3496,10 +3490,7 @@ pub fn window(language: Language) -> Window {
             welcome_next: "Suivant",
             welcome_back: "Retour",
             welcome_writer: "Qui rédige le compte rendu\u{202f}?",
-            welcome_here: [
-                "Cet ordinateur",
-                "Rien n’est envoyé. Nécessite Ollama (gratuit)\u{202f}; un peu plus lent.",
-            ],
+            welcome_here: ["Cet ordinateur", "Rien n’est envoyé\u{202f}; un peu plus lent."],
             welcome_service: [
                 "Un service en ligne",
                 "Plus rapide et plus précis. Seul le texte de la réunion est envoyé, jamais le son. Vous choisirez le service dans les Réglages\u{202f}; votre accord sera demandé avant le premier envoi.",
@@ -3513,12 +3504,11 @@ pub fn window(language: Language) -> Window {
             welcome_on_this_computer: "Sur cet ordinateur",
             welcome_online: "Un service en ligne, à choisir",
             welcome_online_chosen: "Un service en ligne",
-            welcome_ollama_by: "Ollama · {}",
             welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
-            welcome_ollama_silent: "Ollama ne répond pas sur cet ordinateur\u{a0}: le compte rendu attendra. Ollama est gratuit, sur ollama.com.",
-            welcome_ollama_lacks: "Ollama n’a pas encore {}\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Télécharger le modèle ({})",
+            welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
+            welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
+            welcome_fetch: "Préparer la transcription ({}, une seule fois)",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",
@@ -3585,7 +3575,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "la transcription à {}",
             confidential_left_summary: "le compte rendu à « {} »",
             confidential_not_saved: "Impossible de marquer la réunion comme confidentielle. Réessayez.",
-            confidential_ollama_empty: "Ollama n’a aucun modèle sur cet ordinateur\u{a0}: le compte rendu attendra.",
+            confidential_ollama_empty: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
         },
     }
 }
@@ -4110,14 +4100,14 @@ pub fn trouble(trouble: &Trouble, language: Language) -> Notice {
         (Trouble::NoModel(at), English) => {
             return said(
                 "Can’t transcribe: model missing",
-                format!("The recording is saved. Put the Whisper model at {at}, then choose “Transcribe last recording”."),
+                format!("The recording is saved. Put the transcription engine at {at}, then choose “Transcribe last recording”."),
             );
         }
         (Trouble::NoModel(at), French) => {
             return said(
                 "Transcription impossible\u{a0}: modèle manquant",
                 format!(
-                    "L’enregistrement est conservé. Placez le modèle Whisper ici\u{a0}: {at}, puis choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}»."
+                    "L’enregistrement est conservé. Placez le moteur de transcription ici\u{a0}: {at}, puis choisissez «\u{a0}Transcrire le dernier enregistrement\u{a0}»."
                 ),
             );
         }
@@ -4386,29 +4376,23 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
             ),
         ),
         // Shows: a notification, its title then its body. When: a confidential meeting's minutes
-        // wait for Ollama. At most: the title, 50 characters; the body, no limit. Placeholders: {}
-        // the model Kitokey's window fetches.
+        // wait for the engine on this computer. At most: the title, 50 characters; the body, no
+        // limit. Placeholders: none.
         (Minutes::OllamaWaits { silent: true }, English) => (
-            "The summary is waiting for Ollama",
-            "Confidential meeting: the summary must be written on this computer, but Ollama isn’t responding. Ollama is free at ollama.com.".to_string(),
+            "The summary is waiting for its engine",
+            "Confidential meeting: the summary must be written on this computer, but the engine here isn’t responding.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: true }, French) => (
-            "Le compte rendu attend Ollama",
-            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama ne répond pas. Ollama est gratuit, sur ollama.com.".to_string(),
+            "Le compte rendu attend son moteur",
+            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur ne répond pas.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: false }, English) => (
-            "The summary is waiting for Ollama",
-            format!(
-                "Confidential meeting: the summary must be written on this computer, but Ollama has no model. Download {} in one click in the Kitokey window.",
-                crate::providers::RECOMMENDED
-            ),
+            "The summary is waiting for its engine",
+            "Confidential meeting: the summary must be written on this computer, but its engine isn’t downloaded yet. Download it in one click in the Kitokey window.".to_string(),
         ),
         (Minutes::OllamaWaits { silent: false }, French) => (
-            "Le compte rendu attend Ollama",
-            format!(
-                "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais Ollama n’a aucun modèle. Téléchargez {} en un clic dans la fenêtre de Kitokey.",
-                crate::providers::RECOMMENDED
-            ),
+            "Le compte rendu attend son moteur",
+            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur n’est pas encore téléchargé. Téléchargez-le en un clic dans la fenêtre de Kitokey.".to_string(),
         ),
     };
     notice(title, body).expect("the minutes' end is always said")
@@ -4850,17 +4834,17 @@ pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
 
 /// Said when Ollama's pull of a model ended: there, offered first for the minutes — or not, and
 /// offered again (D37).
-pub fn pulled(outcome: &Result<(), String>, model: &str, language: Language) -> Notice {
+pub fn pulled(outcome: &Result<(), String>, language: Language) -> Notice {
     // Shows: a notification, its title then its body. When: Ollama's pull of a model ended.
-    // At most: the title, 50 characters; the body, no limit. Placeholders: {model} the model.
+    // At most: the title, 50 characters; the body, no limit. Placeholders: none.
     let (title, body) = match (outcome, language) {
         (Ok(()), Language::English) => (
             "Model ready",
-            format!("{model} is installed in Ollama and suggested first for summaries."),
+            "The summary engine is installed and suggested first for summaries.".into(),
         ),
         (Ok(()), Language::French) => (
             "Modèle prêt",
-            format!("{model} est installé dans Ollama et proposé en premier pour le compte rendu."),
+            "Le moteur de rédaction est installé et proposé en premier pour le compte rendu.".into(),
         ),
         (Err(_), Language::English) => ("Model download failed", "Nothing was changed. You can try again.".into()),
         (Err(_), Language::French) => (
