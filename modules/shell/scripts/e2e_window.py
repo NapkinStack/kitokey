@@ -429,7 +429,7 @@ def empty_led(browser, name: str) -> None:
     led = browser.execute_script(
         "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
         " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
-        " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
+        " return {primary: [...e.querySelectorAll('.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id),"
         " example: x ? [x.classList.contains('ghost'), x.classList.contains('button')] : null,"
         " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
     # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
@@ -9714,7 +9714,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
                   and items["items"][-1][1:] == [said["trash"], True] and browser.execute_script(focused) == items["items"][0][0], [more, items, browser.execute_script(focused)])
             found = axe_violations(browser)
             check(f"{short}, {theme}: the menu open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
-            rings = rings_in(browser, "[role=menu]", Keys.ARROW_DOWN)
+            rings = rings_in(browser, "[role=menu]:not([hidden])", Keys.ARROW_DOWN)
             check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             # Escape closes it, the focus back on « Plus ».
@@ -18149,8 +18149,8 @@ def trial_over(now: dt.datetime) -> None:
               and browser.find_element(By.ID, "buy").text == "Acheter Kitokey" and len([f for f in meetings.iterdir() if f.is_dir()]) == 10
               # Information, not a failure: the window's neutral note, never the red of an error; buying, its primary action.
               and browser.find_element(By.ID, "refused").get_attribute("class") == "note"
-              and browser.execute_script(PRIMARIES) == ["buy"] and "open" in browser.find_element(By.ID, "record").get_attribute("class"),
-              (text(browser, "refused"), asked.exists()))
+              and browser.execute_script(PRIMARIES) == ["buy"] and "secondary" in browser.find_element(By.ID, "record").get_attribute("class").split(),
+              (text(browser, "refused"), asked.exists(), browser.execute_script(PRIMARIES), browser.find_element(By.ID, "record").get_attribute("class")))
         shot(browser, "d83-trial-over-fr")
         time.sleep(0.6)
         check("from the tray: nothing recorded either, the refusal logged each time",
