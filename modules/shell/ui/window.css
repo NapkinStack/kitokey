@@ -304,8 +304,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .drawn .wave { position: relative; display: flex; align-items: stretch; gap: 2px; height: 88px; padding: 8px 0; }
 .drawn .wave.arrives { animation: wave-arrives var(--d-base) var(--ease-out); }
 @keyframes wave-arrives { from { opacity: 0; } }
-/* Its place before its data (D158): the waveform's height, 6 px bars at its pitch on --color-sunken, no spinner (NN/g:
-   a read under a second needs none); the waveform fades in over it. */
+/* Its place before its data when no turn is drawn (D158): the waveform's height, 6 px bars at its pitch on
+   --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
 .drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
 .wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
 .wave .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; row-gap: 2px; }
