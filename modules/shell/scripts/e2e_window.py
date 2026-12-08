@@ -19068,10 +19068,10 @@ def zoomed_with_keys(now: dt.datetime) -> None:
         # The French AZERTY keyboard, our users' default (ines, #1551): its digit row's 0 key says « à » unshifted, its
         # « - » is the 6 key, its « = » the key right of « ) ». WebDriver cannot type them, so they are sent as the
         # keyboard sends them; on macOS the platform's ⌘ stands for Ctrl.
-        azerty = lambda b, key, code: b.execute_script(
+        azerty = lambda b, key, code, alt=False: b.execute_script(
             "const mac = /Mac/.test(navigator.platform);"
-            "(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', "
-            "{key: arguments[0], code: arguments[1], ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true}))", key, code)
+            "return (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', "
+            "{key: arguments[0], code: arguments[1], ctrlKey: !mac, metaKey: mac, altKey: arguments[2], bubbles: true, cancelable: true}))", key, code, alt)
         azerty(browser, "=", "Equal")
         azerty(browser, "=", "Equal")
         grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
@@ -19085,6 +19085,18 @@ def zoomed_with_keys(now: dt.datetime) -> None:
         azerty(browser, "à", "Digit0")
         back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
         check("AZERTY, Ctrl à after Ctrl −: the page back to its size", back, inner(browser))
+        # Windows says AltGr as Ctrl and Alt: AltGr and the 0 key type « @ » on AZERTY, never a zoom (ines, #1551).
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, AltGr à (« @ », Ctrl and Alt on Windows): the page not zoomed, the key left to the field",
+              typed and abs(inner(browser) - 1100) <= 2, [typed, inner(browser)])
+        azerty(browser, "=", "Equal")
+        wait_for(browser, lambda b: inner(b) <= 950, 5)
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, zoomed, AltGr à: the zoom kept", typed and inner(browser) <= 950, [typed, inner(browser)])
+        azerty(browser, "à", "Digit0")
+        wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
 
 
 def main() -> int:
