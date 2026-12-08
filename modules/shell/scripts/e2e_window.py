@@ -15439,13 +15439,13 @@ def player_when_it_plays(now: dt.datetime) -> None:
         check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
         # « Écouter », an icon button of the design system's (D155, the design audit's F4): its width the same playing or not,
         # its name said by aria-label, an svg and no words in it; where the playback is read « m:ss / m:ss » in the text's
-        # face, its figures tabular (Spotify's, YouTube's player; no monospace).
+        # face (the design system's --font-text, as D152 sets it), its figures tabular (Spotify's, YouTube's player; no monospace).
         PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
-                " const s = getComputedStyle(t), body = getComputedStyle(document.body).fontFamily;"
+                " const s = getComputedStyle(t), text = getComputedStyle(document.documentElement).getPropertyValue('--font-text').trim();"
                 " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
                 " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
                 " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
-                " at: t.textContent, face: s.fontFamily === body && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+                " at: t.textContent, face: s.fontFamily.replace(/\s+/g, '') === text.replace(/\s+/g, '') && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
         rest = browser.execute_script(PLAY) or {}
         check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
               rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
