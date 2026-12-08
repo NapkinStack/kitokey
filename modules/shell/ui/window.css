@@ -104,6 +104,9 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
    one line, on one baseline, just after the name however short (board 4, D48). */
 .meeting-head .named { display: contents; }
 .meeting-head .named .on { flex: 1 1 100%; }
+/* D152 (the UX audit's M3): from 840 px the date and « Titre proposé par Kitokey » hold one line; the title keeps that
+   line's width, and the bar goes under it when both do not fit (D121). */
+@media (min-width: 840px) { .meeting-head .named .on { white-space: nowrap; } .meeting-head .meeting-title { min-width: min-content; } }
 .meeting-head .named h1 { min-width: 0; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
 .relief { width: 100%; height: 88px; }
