@@ -1291,7 +1291,8 @@ def axe_violations(browser) -> list:
     # (a recording's beat) are not, nor a paused one, nor one on an element drawn nowhere: WebKitGTK leaves the
     # `finished` promise of a transition inside a closed <details> pending for ever, its time running past its end
     # (D156: « Détails de la réunion »'s buttons, folded, their ground's 90 ms at 3049 ms, VE's axe timed out twice),
-    # and what has no box cannot change what axe measures.
+    # and what is not rendered cannot change what axe measures. Told by `checkVisibility()` (CSSOM View), not by a box:
+    # WebKitGTK gives those folded buttons a client rect all the same (D156's diag3: 1 rect, checkVisibility false).
     # #1357: what moved while axe ran, kept for the diagnosis below — each animation as its name, state, start and target.
     moving = ("document.getAnimations().map((a) => [a.animationName || a.transitionProperty || a.constructor.name, a.playState,"
               " Math.round(a.startTime ?? -1), a.effect?.target?.id || String(a.effect?.target?.className || a.effect?.target?.tagName || '')])")
@@ -1304,7 +1305,7 @@ def axe_violations(browser) -> list:
         " const letGo = () => { if (still >= 0) sheet.deleteRule(still); void document.body.offsetWidth; for (const a of document.getAnimations())"
         " if (a.effect?.getTiming().iterations !== Infinity) a.finish(); };"
         " return Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity"
-        " && (!(a.effect?.target instanceof Element) || a.effect.target.getClientRects().length > 0))"
+        " && (!(a.effect?.target instanceof Element) || a.effect.target.checkVisibility()))"
         ".map((a) => a.finished.catch(() => null)))"
         f".then(() => {{ t0 = Math.round(document.timeline.currentTime); still = sheet.insertRule('*, *::before, *::after {{ animation: none !important; transition: none !important; }}', sheet.cssRules.length); return axe.run(document, {{runOnly: {{type: 'tag', values: arguments[0]}}, resultTypes: ['violations', 'incomplete']}}); }})"
         ".finally(letGo)"
