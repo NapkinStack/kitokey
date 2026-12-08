@@ -277,7 +277,7 @@ to use (GitHub wording, transposable elsewhere):
 | Labels | Exceptions are visible and counted |
 | Protected environments | Deployment goes through an approval |
 | Dependency / security automation | CVEs do not depend on manual watching |
-| Branches up to date before merging (G22) — or a merge queue, where the forge offers one (organisation repositories) and the checks run on it | Two changes each green on its own base never turn main red together: what was checked is what lands. Updating a branch costs the cheap checks — attested, `nstack attest` on the updated head; a module's are kept while nothing they read moved. How to keep it cheap: `05-workflow.md`, *Up to date before merging* |
+| Branches up to date before merging (G22) — or a merge queue, where the forge offers one (organisation repositories): the workflows of the required checks run on each queue entry (`merge_group`), the tree judged again and the pull request's own jobs skipped as passed; a queue is for checks a CI runs, never for `nstack / local checks`, which nothing posts on an entry: `doctor` counts that pair a gap | Two changes each green on its own base never turn main red together: what was checked is what lands. Updating a branch costs the cheap checks — attested, `nstack attest` on the updated head; a module's are kept while nothing they read moved. How to keep it cheap: `05-workflow.md`, *Up to date before merging* |
 | A dedicated identity for agents | An agent never merges around the approval the project asks for |
 | Rulesets with an empty bypass list | Nobody, administrators included, merges around a rule |
 | Stale approvals dismissed on push | An approval covers the commits its approver read — where the plan has no ruleset, `pr-check` says each approval the head moved past (R1) |
@@ -336,13 +336,19 @@ decider who wants the record to gate a protected branch requires its name at the
 Where the answer is `attested`, requiring it is what keeps a pull request moving: the record
 holds the description's sheet, so it is made after its last edit, and notes start no run — the
 pull request's last run, from before the record, would stay red. The status is the record's own
-event: when the base branch's ruleset requires `nstack / local checks`, the pull request's run
+event: when the base branch's ruleset requires `nstack / local checks` — or, for a base no rule
+covers, such as the part below in a stack (`05-workflow.md` §4), the default branch's —, the pull request's run
 leaves A1 and A2 to it, and says so — and T4 too, for an automated row that waits only for the
 head's record: attest's own run keeps the row or fails it with the head's inputs digest. Posting it needs a token that may write commit statuses
 (an agent's App made by `nstack agent add` has it; an older App gets Commit statuses: write in
 its settings, accepted on its installation); without one, the record is said *not shown*, and
-the merge waits. A required name is matched by any check of that name: where every record is an
-agent's, the ruleset can pin the status's source to the agent's App.
+the merge waits. A required name is matched by any status of that name unless the ruleset names
+its source. The CI's five checks are required from GitHub Actions (`G4`): the token that posts the
+record's status may write any status, and without a source an agent's App could post `Module
+checks` green on its own head. `nstack / local checks` names one source at most: where one
+identity attests, pin its App; where several do, any source stays — the status is no stronger
+than the record, whose notes anyone with contents: write pushes — and `doctor` says
+so, as information.
 
 The record names who ran it, as git would sign a commit made in that checkout, and travels to the
 remote with the notes: it never publishes an address the project's history does not already show.
