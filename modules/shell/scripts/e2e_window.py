@@ -16663,6 +16663,18 @@ def confidential_kept(now: dt.datetime) -> None:
               again and front(meeting, "model") == "qwen3:8b" and counted["write"] == 1, (front(meeting, "provider"), counted))
         check("and the page says what had left, to which host", said, browser.execute_script(left))
         seen(browser, "d60-5-page-left-light")
+        # Turned off again, then « Refaire… » with a service's model other than Settings': written with
+        # the one chosen — nothing left of « written here » from its last end, even when it was said as
+        # that making ended, to send the choice back to Settings' (#1546's verifier).
+        press(browser, "confidential-switch")
+        wait_for(browser, lambda b: not (meeting / "confidential").exists(), 3)
+        browser.execute_script("return window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: arguments[1], model: arguments[2]})",
+                               meeting.name, "https://writes.example/v1", "gpt-4.1")
+        sent = wait_for(browser, lambda b: front(meeting, "provider") == "writes.example" and front(meeting, "model") == "gpt-4.1", 10)
+        check("turned off again after it was written here, « Refaire… » with a service's model: written by it, with that model",
+              sent and counted["write"] == 2, (front(meeting, "provider"), front(meeting, "model"), counted))
+        # This sequence's own request: the ones below count from the one before it.
+        counted["write"] -= 1
 
     # Turned on while a service hears it: ended, heard here, the minutes after it here too.
     heard = WORK / "confidential-heard"
@@ -16786,6 +16798,31 @@ def confidential_kept(now: dt.datetime) -> None:
             check("its end is no failure said", not browser.find_elements(By.ID, "minutes-again"))
     finally:
         (WORK / "slow-minutes").unlink()
+
+    # Turned on while its minutes are written here already: written once, never a second time (#1546's verifier).
+    by_hand = WORK / "confidential-local"
+    session(by_hand / "kept", now - dt.timedelta(hours=3), 3, {"local.wav": 1000, "transcript.jsonl": 0})
+    (by_hand / "kept" / "transcript.jsonl").write_text((asking / "asked" / "transcript.jsonl").read_text())
+    written_here = named.replace('minutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\n',
+                                 f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:8b"\n')
+    (WORK / "summary-args").unlink(missing_ok=True)
+    (WORK / "gate-minutes").touch()
+    try:
+        with window(by_hand, "fr_FR.UTF-8", written_here) as browser:
+            browser.execute_script("location.hash = '#/meeting/kept'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+            press(browser, "make-minutes")
+            started = wait_for(browser, lambda b: (WORK / "summary-args").exists(), 10)
+            press(browser, "confidential-switch")
+            marked = wait_for(browser, lambda b: (by_hand / "kept" / "confidential").exists(), 3)
+            (WORK / "summary-args").unlink(missing_ok=True)
+            (WORK / "gate-minutes").unlink()
+            here = wait_for(browser, lambda b: front(by_hand / "kept", "provider") == "local", 10)
+            again = wait_for(browser, lambda b: (WORK / "summary-args").exists(), 3)
+            check("turned on while its minutes are written here: written here once, not made a second time",
+                  started and marked and here and not again, (started, marked, front(by_hand / "kept", "provider"), again))
+    finally:
+        (WORK / "gate-minutes").unlink(missing_ok=True)
 
     # A service named to hear, the default Whisper model not there: said confidential, the meeting
     # waits for the model, offered as Settings offer it, and nothing is sent.
