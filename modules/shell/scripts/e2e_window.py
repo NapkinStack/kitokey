@@ -601,7 +601,8 @@ for (const label of root.querySelectorAll('label')) {
   const w = words.getBoundingClientRect(), c = control.getBoundingClientRect();
   const sameLine = Math.min(w.bottom, c.bottom) - Math.max(w.top, c.top) > 0;
   const gap = sameLine ? Math.max(c.left - w.right, w.left - c.right) : c.top - w.bottom;
-  if (gap < (sameLine ? 8 : 4)) out.glued.push([name(words), name(control), (sameLine ? 'beside ' : 'above ') + px(gap) + ' px']);
+  // Judged on the 0.1 px it is said in: WebKit lays out in 1/64 px, and a gap of --sp-2 can read 7.98 (#1533, green6).
+  if (px(gap) < (sameLine ? 8 : 4)) out.glued.push([name(words), name(control), (sameLine ? 'beside ' : 'above ') + px(gap) + ' px']);
 }
 // Gaps: an open dialog's rows.
 if (dialog) {
