@@ -226,21 +226,22 @@ fi
 # while the scenario says it hears the test sound —; ended by « stop », its input closed or a signal.
 if [ "$1" = listen ]; then
   printf '%s\n' "$*" > "$here/listen-args"
-  rm -f "$here/listen-ended" "$here/listen-told"
+  rm -f "$here/listen-ended" "$here/listen-told" "$here/listen-how"
   # A program named as capture is, so that its stream is Kitokey's own for the shell's watcher (D30):
   # a copy of pw-cat, told to record — its name no longer says it.
   mkdir -p "$here/own"; [ -x "$here/own/kitokey-capture" ] || cp "$(command -v pw-cat)" "$here/own/kitokey-capture"
   "$here/own/kitokey-capture" --record --target kitokey_e2e_check_mic "$here/listen.wav" & held=$!
   # Written whole, then renamed over: a scenario that sees the file reads its time, never an empty one (#891).
-  ended() { kill "$held" 2>/dev/null; wait "$held" 2>/dev/null; date +%s.%N > "$here/listen-ended.part"; mv "$here/listen-ended.part" "$here/listen-ended"; exit 0; }
-  trap ended TERM INT
+  # How it ended goes to listen-how, one line each time — told, eof or term —, for the check's got (#1550).
+  ended() { echo "$1" >> "$here/listen-how"; kill "$held" 2>/dev/null; wait "$held" 2>/dev/null; date +%s.%N > "$here/listen-ended.part"; mv "$here/listen-ended.part" "$here/listen-ended"; exit 0; }
+  trap 'ended term' TERM INT
   headset=false; [ -e "$here/listen-headset" ] && headset=true
   echo '{"event":"device","source":"me","device":"Kitokey e2e mic","headset":'$headset'}'
   echo '{"event":"device","source":"others","device":"Kitokey e2e output"}'
   while :; do
     read -t 0.1 line; got=$?
-    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended; fi
-    [ "$got" -gt 128 ] || ended
+    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
+    [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
     echo '{"event":"level","source":"me","level":0.4}'
     echo '{"event":"level","source":"others","level":'$loud'}'
@@ -6068,7 +6069,8 @@ def sound_checked(now: dt.datetime) -> None:
             check("the call gone, the test sound is offered again", freed and "check-call" not in dict(browser.execute_script(panel)["shown"]), browser.execute_script(panel))
             took = closed_within(window, browser, lambda b: press(b, "check-sound-close"))
             check("closed by ×: no stream of Kitokey's left within one second", took is not None and took <= 1.0, took)
-            check("capture was told « stop »", (WORK / "listen-told").is_file() and (WORK / "listen-told").read_text() == "stop\n")
+            said = {name: (WORK / name).read_text() if (WORK / name).is_file() else None for name in ("listen-how", "listen-told")}
+            check("capture was told « stop »", said["listen-told"] == "stop\n", said)
             # The streams go before the panel: it waits for capture's end, then leaves.
             gone_back = "return [document.getElementById('check-sound') === null, document.activeElement.id]"
             wait_for(browser, lambda b: b.execute_script(gone_back) == [True, "check-sound-open"], 3)
