@@ -7519,6 +7519,20 @@ def waveform_drawn(now: dt.datetime) -> None:
             for theme in ("light", "dark"):
                 shot_themed(browser, f"co-waveform-{width}-{theme}", theme)
         browser.set_window_size(1100, 800)
+        # ines on #1555: the page drawn again where it stands, its reading changed (its minutes come), keeps the
+        # waveform already read — no placeholder between, no fade again (D158: the fade is the content's arrival).
+        browser.execute_script("window.__waited = false; document.querySelector('#meeting .drawing .wave').__seen = true;"
+                               " new MutationObserver(() => { if (document.querySelector('#meeting .wave-waiting')) window.__waited = true; })"
+                               ".observe(document.getElementById('meeting'), { subtree: true, childList: true })")
+        (v3 / "minutes.md").write_text("---\ncontract: minutes/v1\nmade: 2026-11-21T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+                                       "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+        browser.execute_script("window.dispatchEvent(new Event('focus'))")
+        redrawn = wait_for(browser, lambda b: b.execute_script(
+            "const w = document.querySelector('#meeting .drawing .wave'); return !!w && !w.__seen && !!document.querySelector('#meeting .card.minutes')"), 10)
+        again = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
+                                       " return {waited: window.__waited, fade: w ? getComputedStyle(w).animationName : null}")
+        check("drawn again where it stands, its minutes come: the waveform already read stays, no placeholder between, no fade again (ines, #1555)",
+              redrawn and again == {"waited": False, "fade": "none"}, [redrawn, again])
         page(v1)
         waved = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
         check("a v1 session drawn too, and nothing written in its folder: version 1 names no derived/ (#1201)",
