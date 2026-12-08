@@ -1121,12 +1121,13 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// #1094: the focus ring is the one D69 drew, unchanged: 3 px of the accent, 2 px off.
+/// D155: a button's focus ring is the design system's, as `.button` draws it: `--ring-width` of the
+/// accent, 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7).
 #[test]
-fn the_focus_ring_is_unchanged() {
+fn a_buttons_focus_ring_is_the_design_systems() {
     assert_eq!(
         declared(STYLE, "button:focus-visible", "outline").as_deref(),
-        Some("3px solid var(--accent)")
+        Some("var(--ring-width) solid var(--color-accent)")
     );
     assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
 }
@@ -1311,7 +1312,7 @@ const ROLES: [&str; 26] = [
 
 /// Each pair a component draws, and its threshold (WCAG 2.2): words 4.5:1 (1.4.3); an edge, a voice's
 /// trace, a recording's dot, the focus ring 3:1 (1.4.11).
-const ROLE_PAIRS: [(&str, &str, f64); 37] = [
+const ROLE_PAIRS: [(&str, &str, f64); 39] = [
     ("--color-text", "--color-canvas", 4.5),
     ("--color-text", "--color-surface", 4.5),
     ("--color-text", "--color-raised", 4.5),
@@ -1347,6 +1348,10 @@ const ROLE_PAIRS: [(&str, &str, f64); 37] = [
     // A neutral chip on a chosen card, its ground the card's tint: edged so that it stands out (#1312's audit).
     ("--color-edge", "--color-tint", 3.0),
     ("--color-accent", "--color-canvas", 3.0),
+    // The chosen tab's 2 px line (D154), on the surface and over its list's divider: its state seen by more than a shade
+    // (WCAG 1.4.11; the accessibility review, ines, 2026-12-06).
+    ("--color-accent", "--color-surface", 3.0),
+    ("--color-accent", "--color-divider", 3.0),
     ("--color-record", "--color-surface", 3.0),
     ("--color-voice-you", "--color-surface", 3.0),
     ("--color-voice-others", "--color-surface", 3.0),
@@ -1687,29 +1692,39 @@ fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
     assert!(edged.ends_with("solid var(--color-edge)"), "{edged}");
 }
 
-/// D123's component, in the design system: tabs drawn as v5's segments (v5 l. 194-196, 712) — the list a sunken
-/// band, each tab its words in the soft text, the chosen one raised on the surface in the text's colour with e1;
-/// 32 px high as every control (D89); its focus ring the accent's, also when reached by an arrow (#1313).
+/// D154's one tab component, as v5 draws the meeting's tabs (the coordinator, 2026-12-06): the list a 1 px
+/// `--color-divider` line and no ground, each tab its words in the soft text, no side border, the chosen one in the
+/// text's colour on a 2 px `--color-accent` line — its state on a line of 3:1 at least (ROLE_PAIRS), no longer on a
+/// band of 1.05:1 (WCAG 1.4.11). 32 px high as every control (D89); its focus ring the accent's, also when reached by
+/// an arrow (#1313). Fluent's TabList, Primer's UnderlineNav and Otter's Summary/Transcript tabs underline.
 #[test]
-fn a_tab_is_a_segment_of_its_list_the_chosen_one_raised() {
-    assert_eq!(given(COMPONENTS, ".tabs", "background").as_deref(), Some("var(--color-sunken)"));
-    assert_eq!(given(COMPONENTS, ".tabs", "border-radius").as_deref(), Some("var(--r-sm)"));
+fn a_tab_is_underlined_the_chosen_one_in_the_accent() {
+    assert_eq!(
+        given(COMPONENTS, ".tabs", "border-bottom").as_deref(),
+        Some("1px solid var(--color-divider)")
+    );
+    assert_eq!(given(COMPONENTS, ".tabs", "background"), None, "a tab list has no ground");
     assert_eq!(given(COMPONENTS, ".tab", "color").as_deref(), Some("var(--color-text-soft)"));
     assert_eq!(given(COMPONENTS, ".tab", "height").as_deref(), Some("32px"));
+    assert_eq!(
+        given(COMPONENTS, ".tab", "border").as_deref(),
+        Some("0"),
+        "no tab has a side border"
+    );
+    assert_eq!(given(COMPONENTS, ".tab", "border-bottom").as_deref(), Some("2px solid transparent"));
     let chosen = rules(COMPONENTS)
         .into_iter()
         .find(|(selector, _)| selector == ".tab[aria-selected=\"true\"]")
         .map(|(_, body)| body)
         .unwrap_or_default();
-    // Its state seen by more than a shade: its surface is 1.12:1 on the band (light), its words 2.58:1 from the
-    // others' — under WCAG 1.4.11's 3:1 —, so it is edged in the edge role, 3:1 on the band (ROLE_PAIRS).
-    for (name, value) in [
-        ("background", "var(--color-surface)"),
-        ("color", "var(--color-text)"),
-        ("box-shadow", "var(--e1)"),
-        ("border-color", "var(--color-edge)"),
-    ] {
+    for (name, value) in [("border-bottom-color", "var(--color-accent)"), ("color", "var(--color-text)")] {
         assert!(chosen.contains(&format!("{name}: {value}")), "the chosen tab: {name}: {chosen}");
+    }
+    for raised in ["background", "box-shadow", "border-color"] {
+        assert!(
+            !chosen.contains(&format!("{raised}:")),
+            "the chosen tab is not raised: {raised}: {chosen}"
+        );
     }
     let ring = rules(COMPONENTS)
         .into_iter()
@@ -1717,8 +1732,6 @@ fn a_tab_is_a_segment_of_its_list_the_chosen_one_raised() {
         .map(|(_, body)| body)
         .unwrap_or_default();
     assert!(ring.contains("var(--color-accent)"), "a tab's focus ring: {ring}");
-    // Its words read on the band, the chosen one's on the surface (ROLE_PAIRS).
-    assert!(ROLE_PAIRS.contains(&("--color-text-soft", "--color-sunken", 4.5)));
 }
 
 /// D153: a meeting's making is drawn by the design system's progress card (`components.css`'s `.progress`, the
