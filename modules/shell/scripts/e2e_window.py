@@ -1224,6 +1224,29 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
                "     return stop ? Number(stop[1]) * (stop[2] === '%' ? f.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
 
 
+# Every button shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality): its ring as
+# the design system's, 2 px solid --color-accent, 2 px away (D155, the design audit's F3; WCAG 2.2 SC 2.4.7). Says
+# how many were focused and, for each other one, what it drew; the focus given back to nothing. A tab is the tab
+# component's, its ring inside its segment (components.css), which D154 redraws; a button in a closed disclosure is
+# not reached.
+RINGS = ("const root = document.querySelector(arguments[0]) ?? document, p = document.createElement('i');"
+         " p.style.color = 'var(--color-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();"
+         " const all = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.disabled"
+         "  && getComputedStyle(b).visibility !== 'hidden' && !b.matches('[role=tab]') && !(b.closest('details:not([open])') && !b.closest('summary')));"
+         " const off = all.map((b) => { b.focus({preventScroll: true}); const s = getComputedStyle(b);"
+         "  const got = [document.activeElement === b, b.matches(':focus-visible'), s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset];"
+         "  return got[0] && got[1] && got[2] === 'solid' && got[3] === '2px' && got[4] === accent && got[5] === '2px' ? null : [b.id || b.className, ...got]; })"
+         "  .filter(Boolean);"
+         " document.activeElement?.blur(); return {focused: all.length, accent, off}")
+
+
+def rings_off(browser, scope: str) -> dict:
+    """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
+    ActionChains(browser).send_keys(Keys.TAB).perform()
+    time.sleep(0.2)
+    return browser.execute_script(RINGS, scope)
+
+
 def contrast(one: list[float], other: list[float]) -> float:
     """WCAG 2.2's contrast ratio of two sRGB colours, 0–255 each."""
     def luminance(colour):
@@ -2741,6 +2764,9 @@ def first_run_screens(now: dt.datetime) -> None:
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
+                rings = rings_off(browser, "#welcome")
+                check(f"{lang}: (1) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                      rings["focused"] > 0 and rings["off"] == [], rings)
                 drawn = browser.execute_script(PICTURE, "#first-choice")
                 check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                       drawn == picture(1), drawn)
@@ -12081,6 +12107,10 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             ring_back = browser.execute_script(ring)
             check(f"{theme}: Tab, then Shift+Tab back to ●: each focus ringed",
                   ring_tab[1] != "none" and ring_tab[2] != "0px" and ring_back[0] == "small-record" and ring_back[1] != "none" and ring_back[2] != "0px", [ring_tab, ring_back])
+            rings = rings_off(browser, "#small")
+            check(f"{theme}: at rest, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
+            browser.execute_script("document.getElementById('small-record').focus()")
             check(f"{theme}: at rest, the bar 48 high", wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), browser.execute_script("return innerHeight"))
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 10)
@@ -12098,6 +12128,9 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             # The focus on ■ from the keyboard: ringed. Given by a click: none.
             ring_key = browser.execute_script(ring)
             check(f"{theme}: ■ reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
+            rings = rings_off(browser, "#small")
+            check(f"{theme}: recording, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-lock")).click().perform()
             time.sleep(0.3)
             ring_click = browser.execute_script(ring)
@@ -17331,6 +17364,12 @@ def pages_seen(now: dt.datetime) -> None:
                         check(f"{theme}, {width} px: the meeting's name on two lines at most, its date on one, the bar beside or under them",
                               lines["name"] is not None and lines["name"] <= 2 and lines["date"] == 1, lines)
                     shot_themed(browser, f"d89-{page}-{width}-{theme}", theme)
+                    if width == 1920:
+                        if page == "meeting":
+                            open_details(browser)
+                        rings = rings_off(browser, shown)
+                        check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                              rings["focused"] > 0 and rings["off"] == [], rings)
 
 
 
