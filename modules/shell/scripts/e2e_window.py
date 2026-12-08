@@ -16801,6 +16801,31 @@ def confidential_kept(now: dt.datetime) -> None:
     finally:
         (WORK / "slow-minutes").unlink()
 
+    # Turned on while its minutes are written here already: written once, never a second time (#1546's verifier).
+    by_hand = WORK / "confidential-local"
+    session(by_hand / "kept", now - dt.timedelta(hours=3), 3, {"local.wav": 1000, "transcript.jsonl": 0})
+    (by_hand / "kept" / "transcript.jsonl").write_text((asking / "asked" / "transcript.jsonl").read_text())
+    written_here = named.replace('minutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\n',
+                                 f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:8b"\n')
+    (WORK / "summary-args").unlink(missing_ok=True)
+    (WORK / "gate-minutes").touch()
+    try:
+        with window(by_hand, "fr_FR.UTF-8", written_here) as browser:
+            browser.execute_script("location.hash = '#/meeting/kept'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+            press(browser, "make-minutes")
+            started = wait_for(browser, lambda b: (WORK / "summary-args").exists(), 10)
+            press(browser, "confidential-switch")
+            marked = wait_for(browser, lambda b: (by_hand / "kept" / "confidential").exists(), 3)
+            (WORK / "summary-args").unlink(missing_ok=True)
+            (WORK / "gate-minutes").unlink()
+            here = wait_for(browser, lambda b: front(by_hand / "kept", "provider") == "local", 10)
+            again = wait_for(browser, lambda b: (WORK / "summary-args").exists(), 3)
+            check("turned on while its minutes are written here: written here once, not made a second time",
+                  started and marked and here and not again, (started, marked, front(by_hand / "kept", "provider"), again))
+    finally:
+        (WORK / "gate-minutes").unlink(missing_ok=True)
+
     # A service named to hear, the default Whisper model not there: said confidential, the meeting
     # waits for the model, offered as Settings offer it, and nothing is sent.
     unmodelled = WORK / "confidential-no-model"
