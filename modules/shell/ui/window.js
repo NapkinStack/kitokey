@@ -2329,6 +2329,8 @@ const clock = (seconds) => {
 
 // Each meeting's peaks once read, by its name and its audio's size (D158): `null` when no track reads.
 const peaksRead = new Map();
+// The formats offered, read with the meeting shown (D158): its minutes name theirs as they are drawn.
+let formatsRead = null;
 
 // Who spoke, over the meeting: each track's segments, where they fall in it.
 function relief(segments, total, words) {
@@ -3092,17 +3094,12 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const where = read.provider === "local" ? "here" : read.provider ? "service" : null;
   card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
-  if (read.structure) {
-    const named = element("p", "says", "");
+  // Read with the meeting (D158): drawn with its page, never shown later over the summary it would push down.
+  const format = read.structure ? formatsRead?.find((format) => format.structure === read.structure) : null;
+  if (format) {
+    const named = element("p", "says", fill(words.minutes_format, formatSaid(words, format)));
     named.id = "minutes-format";
-    named.hidden = true;
     card.append(named);
-    window.__TAURI__.core.invoke("formats_offered").then((formats) => {
-      const format = formats.find((format) => format.structure === read.structure);
-      if (!format) return named.remove();
-      named.textContent = fill(words.minutes_format, formatSaid(words, format));
-      named.hidden = false;
-    }, () => named.remove());
   }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).
   const written = element("p", "note", words.minutes_ai);
@@ -7622,9 +7619,12 @@ async function draw(mine, again) {
     seen = await window.__TAURI__.core.invoke("makings").catch(() => makings);
   }
   if (name) {
+    // The formats its minutes may name, read beside it (D158): their line drawn with the page.
+    const formats = window.__TAURI__.core.invoke("formats_offered").catch(() => null);
     // A meeting no longer there, or a name that is none, goes back to the list.
     try {
       opened = await window.__TAURI__.core.invoke("opened", { name });
+      formatsRead = await formats;
     } catch (why) {
       // A reading since then answers for its own address.
       if (mine !== drawing) return;
