@@ -382,7 +382,7 @@ nstack discover <idea-file>   # starts a discovery, for your agent
 nstack plan          # what needs a person first; then the discovery, the charter and the cycles (docs/project/), the decisions due at a closure, the project across its cycles, who holds what; --prune removes the empty start branches it names
 nstack claim D<n> --session <s> --person @<you>   # takes a deliverable before its first change; nstack unclaim gives it back
                                                   # --take-over: a stale hold, or your own from another agent's session or outside nstack agent run; your agent restarted renews without it
-nstack deliver D<n> --held '#<pr>' --session <s>   # records a merged deliverable delivered, and removes its empty start branch; --write-states at the closure
+nstack deliver D<n> --held '#<pr>' --session <s>   # (--merged <commit> for a merge whose message names it otherwise) records a merged deliverable delivered, and removes its empty start branch; --write-states at the closure
 nstack agent add <name> [--clone <dir>] · nstack agent run <name> -- <command>   # an agent's own App and clone; add is a person's
 nstack agent status  # who this agent is — its App, repository, clone, gh and hooks; for a person, this project's agents
 nstack board [--dry-run]   # the cycles shown on GitHub as milestones and issues — CI runs it on every merge; --dry-run previews a proposed cycle; by hand, Run workflow, never beside it
@@ -428,8 +428,16 @@ format, written where each tool looks: `.claude/skills/` for Claude Code, `.agen
 Codex and the other tools that read that layout. A tool that reads both may list a skill twice:
 the same bytes, so either one loads the same playbook.
 
+**Only the folders the team's tools read.** The `agents` answer names the agent tools the team
+uses, comma-separated — `claude-code, codex`, for example —, asked by `nstack init` (`--agents`) and
+changed by `nstack config agents "<list>"` in a pull request. `.claude/skills/` is written when
+`claude-code` is declared, `.agents/skills/` when any other tool is, and both while the answer is
+empty; a folder no declared tool reads loses the skills generated there, never a person's own.
+The same answer writes `.gemini/settings.json` for `gemini-cli` and `.aider.conf.yml` for `aider` —
+the two tools that do not read `AGENTS.md` by default — and removes them when the tool leaves it.
+
 ```bash
-nstack skills           # generates .claude/skills/ and .agents/skills/ from .nstack/playbooks/
+nstack skills           # generates the skills from .nstack/playbooks/, where the declared tools read them
 nstack skills --check   # checks they are in sync (runs in CI)
 ```
 
