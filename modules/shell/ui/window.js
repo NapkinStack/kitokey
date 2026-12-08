@@ -4080,6 +4080,26 @@ document.addEventListener("keydown", (event) => {
   player.playing() ? player.pause() : player.play();
 });
 
+// Ctrl + and Ctrl − zoom the full window by 20 %, Ctrl 0 brings it back (D146, WCAG 2.2
+// SC 1.4.4), ⌘ on macOS: what browsers do, whatever the keyboard. Tauri's own script asks for the key « 0 », which a
+// French AZERTY keyboard's 0 key never says unshifted (« à »): the 0 key is taken by its place, Digit0, as browsers
+// do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). Never with Alt:
+// Windows says AltGr as Ctrl and Alt, and AltGr with the 0 key types « @ » on AZERTY. On the window, before any
+// field's own keys, as a browser's zoom is. The bar never zooms.
+let zoomLevel = 1;
+const zoomBy = (event, change) => {
+  event.preventDefault();
+  zoomLevel = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomLevel + change) * 10) / 10));
+  window.__TAURI__.webview.getCurrentWebview().setZoom(zoomLevel);
+};
+const zoomed = () => window.__TAURI__.webview.getCurrentWebview().label === "main";
+window.addEventListener("keydown", (event) => {
+  if (!(/Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey) || event.altKey || !zoomed()) return;
+  if (event.key === "0" || event.code === "Digit0" || event.code === "Numpad0") zoomBy(event, 0);
+  else if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") zoomBy(event, 0.2);
+  else if (event.key === "-" || event.code === "NumpadSubtract") zoomBy(event, -0.2);
+}, true);
+
 // A meeting to the trash from its page (D100, D121): once it went, the list focuses `trashedFocus`.
 let trashedFocus = null;
 // The bar of actions of the meeting drawn (D121): `datesOffer` puts « Agenda (n) » in it, before « Plus ».

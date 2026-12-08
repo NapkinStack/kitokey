@@ -19065,6 +19065,87 @@ def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
         stop_from_small(browser)
 
 
+# Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.
+PAST_SIDES = """const width = document.documentElement.clientWidth, out = [];
+for (const e of document.querySelectorAll('#frame *')) {
+  if (e.tagName === 'OPTION' || !e.getClientRects().length) continue;
+  const r = e.getBoundingClientRect();
+  if (r.width > 0 && (r.left < -0.5 || r.right > width + 0.5)) out.push(`${e.id || e.className || e.tagName}: ${Math.round(r.left)}–${Math.round(r.right)} of ${width}`);
+}
+return out.slice(0, 12)"""
+
+
+def zoomed_with_keys(now: dt.datetime) -> None:
+    """ZK. The text grows with Ctrl + and Ctrl −, Ctrl 0 brings it back, the layout following (D146, WCAG 2.2 SC 1.4.4)."""
+    print("ZK. Ctrl + twice zooms the window by 40 %: the narrow layout, nothing past its sides on the list, a meeting and Settings; Ctrl 0 brings it back (D146)")
+    meetings = WORK / "zoomed"
+    folder = meetings / "2026-10-28_14-00"
+    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v2\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: \"Le budget de l'année\"\n---\n\n"
+        "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n\n## 3.\n\n- Rien\n")
+    zoom = lambda b, key: ActionChains(b).key_down(Keys.CONTROL).send_keys(key).key_up(Keys.CONTROL).perform()
+    inner = lambda b: b.execute_script("return innerWidth")
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
+        wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        at_rest = inner(browser)
+        zoom(browser, "+")
+        zoom(browser, "+")
+        grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
+        width = inner(browser)
+        check("Ctrl + pressed twice: the page zoomed by 40 % at least, its width 790 CSS px at most",
+              abs(at_rest - 1100) <= 2 and grown, [at_rest, width])
+        for page, hash_, shown in (("the list", "#/", "list"), ("a meeting", f"#/meeting/{folder.name}", "meeting"), ("Settings", "#/settings", "settings")):
+            browser.execute_script(f"location.hash = '{hash_}'")
+            wait_for(browser, lambda b: b.find_element(By.ID, shown).is_displayed(), 10)
+            time.sleep(0.5)
+            sides = browser.execute_script("const e = document.documentElement; return [innerWidth, e.scrollWidth, e.clientWidth]")
+            past = browser.execute_script(PAST_SIDES)
+            check(f"zoomed, {page}: no sideways scroll, nothing past the window's sides",
+                  sides[0] <= 790 and sides[1] <= sides[2] + 1 and past == [], [sides, past])
+            if shown == "meeting":
+                narrow = browser.execute_script("return getComputedStyle(document.querySelector('.sidebar')).display")
+                check("zoomed, a meeting: the narrow layout's rule applies (under 840 px the list gives the page its room)", narrow == "none", narrow)
+        zoom(browser, "0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("Ctrl 0: the page back to its size, its width 1100 CSS px", back, inner(browser))
+        # The French AZERTY keyboard, our users' default (ines, #1551): its digit row's 0 key says « à » unshifted, its
+        # « - » is the 6 key, its « = » the key right of « ) ». WebDriver cannot type them, so they are sent as the
+        # keyboard sends them; on macOS the platform's ⌘ stands for Ctrl.
+        azerty = lambda b, key, code, alt=False: b.execute_script(
+            "const mac = /Mac/.test(navigator.platform);"
+            "return (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', "
+            "{key: arguments[0], code: arguments[1], ctrlKey: !mac, metaKey: mac, altKey: arguments[2], bubbles: true, cancelable: true}))", key, code, alt)
+        azerty(browser, "=", "Equal")
+        azerty(browser, "=", "Equal")
+        grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
+        check("AZERTY, Ctrl = pressed twice: the page zoomed by 40 % at least", grown, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à (the 0 key): the page back to its size, its width 1100 CSS px", back, inner(browser))
+        azerty(browser, "-", "Digit6")
+        shrunk = wait_for(browser, lambda b: inner(b) >= 1300, 5)
+        check("AZERTY, Ctrl − (the 6 key): the page zoomed out by 20 %, its width 1375 CSS px", shrunk, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à after Ctrl −: the page back to its size", back, inner(browser))
+        # Windows says AltGr as Ctrl and Alt: AltGr and the 0 key type « @ » on AZERTY, never a zoom (ines, #1551).
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, AltGr à (« @ », Ctrl and Alt on Windows): the page not zoomed, the key left to the field",
+              typed and abs(inner(browser) - 1100) <= 2, [typed, inner(browser)])
+        azerty(browser, "=", "Equal")
+        wait_for(browser, lambda b: inner(b) <= 950, 5)
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, zoomed, AltGr à: the zoom kept", typed and inner(browser) <= 950, [typed, inner(browser)])
+        azerty(browser, "à", "Digit0")
+        wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+
+
 def main() -> int:
     now = dt.datetime.now().astimezone()
     began = time.monotonic()
@@ -20764,21 +20845,35 @@ def main() -> int:
             jumped = wait_for(browser, lambda b: abs(at(b) - 4.2) < 0.6
                               and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "4.2", 5)
             check("a click on a line plays from it, and marks it", jumped, at(browser))
+            # The sound's events from the seek to the pause, with their times, for the space bar's got (#716).
+            browser.execute_script("const a = document.querySelector('audio.track'); const t0 = performance.now(); window.__heard = [];"
+                                   "for (const e of ['seeking', 'seeked', 'waiting', 'playing', 'pause', 'ended']) a.addEventListener(e, () =>"
+                                   " window.__heard.push([Math.round(performance.now() - t0), e, +a.currentTime.toFixed(2), a.readyState]))")
             width = browser.execute_script("return document.querySelector('.drawing').getBoundingClientRect().width")
             ActionChains(browser).move_to_element_with_offset(browser.find_element(By.CSS_SELECTOR, ".drawing"), int(-width / 2 + width * 0.4), 0).click().perform()
             sought = wait_for(browser, lambda b: abs(at(b) - 2.4) < 0.6, 5)
             check("a click on who spoke moves the playback there", sought, at(browser))
             # Space for a meeting playing, its seek over — not one still under way (#710's verifier):
-            # the seek settled and the sound flowing again, then the pause it gives waited for.
-            settled = wait_for(browser, lambda b: b.execute_script(
-                "const a = document.querySelector('audio.track'); return !a.seeking && !a.paused && a.readyState >= 3"), 5)
+            # the seek settled and the sound flowing again, then the pause it gives waited for. Flowing
+            # is the time moving between two reads, not readyState: WebKitGTK may leave it under 3 while
+            # it plays on, and the track then ran to its end before the space bar was pressed (#716).
+            times = []
+
+            def flowing(b):
+                seeking, paused, now = b.execute_script(
+                    "const a = document.querySelector('audio.track'); return [a.seeking, a.paused, a.currentTime]")
+                times.append(now)
+                return not seeking and not paused and len(times) > 1 and times[-1] > times[-2]
+
+            settled = wait_for(browser, flowing, 5)
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
             paused = wait_for(browser, lambda b: b.execute_script(
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
                 " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text))
+            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text,
+                                                               browser.execute_script("return window.__heard")))
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
@@ -21027,6 +21122,7 @@ def main() -> int:
     meeting_renamed(now)
     trial_over(now)
     trial_left(now)
+    zoomed_with_keys(now)
     return 1 if FAILED else 0
 
 
