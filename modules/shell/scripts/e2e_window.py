@@ -424,18 +424,18 @@ def technical(said: str) -> list[str]:
 
 def empty_led(browser, name: str) -> None:
     """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
-    action, « Enregistrer », the design system's `.button.primary`; the example a link; its card's words holding no
+    action, « Enregistrer », the design system's `.button.primary`; the example a ghost button, D155 for D150's link (#1538); its card's words holding no
     folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
     led = browser.execute_script(
         "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
         " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
-        " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
-        " example: x ? [x.classList.contains('link'), x.classList.contains('button')] : null,"
+        " return {primary: [...e.querySelectorAll('.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id),"
+        " example: x ? [x.classList.contains('ghost'), x.classList.contains('button')] : null,"
         " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
     # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
     path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
-    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
-          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not path
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a ghost button (D155), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, True] and led["folder"] and not path
           and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
 
 
@@ -467,6 +467,23 @@ def face_plain(browser, root: str, name: str) -> None:
     said = browser.execute_script(FACE, root)
     wrong = [text for text in said or [] if technical(text) and not any(kept in text for kept in FACE_KEPT)]
     check(f"{name}: no host, port, domain or engine's name in a button, a state or a card (D145)", said is not None and not wrong, wrong or said)
+
+
+def buttons_fit(browser, root: str, name: str) -> None:
+    """WCAG 2.2 SC 1.4.10, reflow (#1544, the v5 audit's B1): at a narrow width, each button shown under `root` holds its
+    words — none runs out of its own box nor out of its card's — and the page scrolls no way but down."""
+    got = browser.execute_script(
+        "const root = document.querySelector(arguments[0]); if (!root) return null;"
+        " const out = [...root.querySelectorAll('.button')].filter(b => b.getClientRects().length && b.checkVisibility()).flatMap(b => {"
+        "  const box = b.getBoundingClientRect(), card = (b.closest('.card') || document.documentElement).getBoundingClientRect(), bad = [];"
+        "  if (b.scrollWidth > b.clientWidth + 1) bad.push('its words run out ' + b.scrollWidth + ' > ' + b.clientWidth);"
+        "  if (box.left < card.left - 0.5 || box.right > card.right + 0.5) bad.push('out of its card ' + Math.round(box.right) + ' > ' + Math.round(card.right));"
+        "  return bad.length ? [(b.id || b.textContent.trim()) + ': ' + bad.join(', ')] : []; });"
+        " const page = document.scrollingElement;"
+        " if (page.scrollWidth > page.clientWidth) out.push('the page scrolls sideways ' + page.scrollWidth + ' > ' + page.clientWidth);"
+        " return out;", root)
+    check(f"{name}: at {browser.get_window_size()['width']} px each button holds its words inside its card, the page never scrolls sideways (WCAG 2.2 SC 1.4.10)",
+          got == [], got)
 
 
 def nothing_private(browser, name: str) -> None:
@@ -1287,6 +1304,17 @@ def rings_off(browser, scope: str) -> dict:
     return browser.execute_script(RINGS, scope)
 
 
+def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
+    """rings_off in a dialog, a menu or a sheet (D155, every screen): after `key`, the focus given back where it was,
+    so that the scenario goes on as it would have."""
+    browser.execute_script("window.__ringsWas = document.activeElement")
+    ActionChains(browser).send_keys(key).perform()
+    time.sleep(0.2)
+    got = browser.execute_script(RINGS, scope)
+    browser.execute_script("window.__ringsWas?.focus({preventScroll: true}); delete window.__ringsWas")
+    return got
+
+
 def contrast(one: list[float], other: list[float]) -> float:
     """WCAG 2.2's contrast ratio of two sRGB colours, 0–255 each."""
     def luminance(colour):
@@ -1381,7 +1409,7 @@ def axe_diagnosis(browser, result: dict) -> None:
     print(f"    axe diagnosis: axe again 1 s later: {again}")
 
 # The sidebar's primary actions shown, by their ids: one at a time (D69).
-PRIMARIES = "return [...document.querySelectorAll('#sidebar .primary')].filter(b => b.offsetParent).map(b => b.id)"
+PRIMARIES = "return [...document.querySelectorAll('#sidebar .button.primary')].filter(b => b.offsetParent).map(b => b.id)"
 LESS_MOTION = "return matchMedia('(prefers-reduced-motion: reduce)').matches"
 # From here on, whatever starts to move, in the running page.
 WATCH_MOTION = ("window.__moved = []; for (const kind of ['animationstart', 'transitionrun'])"
@@ -1616,6 +1644,8 @@ def model_offered(now: dt.datetime) -> None:
             browser.set_window_size(width, 800)
             time.sleep(0.5)
             browser.execute_script("scrollTo(0, 0)")
+            if width == 420:
+                buttons_fit(browser, "body", "a meeting waiting for the model, its offer shown")
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d1116-untranscribed-{width}-{theme}", theme)
         browser.set_window_size(size["width"], size["height"])
@@ -3016,11 +3046,17 @@ def first_run_ready(now: dt.datetime) -> None:
             press(browser, "first-later")
             # Screen (2), the sound checked, then « Ça marche » (CV holds it).
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
+            rings = rings_in(browser, "#welcome")
+            check(f"{short}: (2) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
             check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the pane (D150)",
                   shown, browser.execute_script(pane))
             empty_led(browser, f"{short}: (3) the first run's end")
+            rings = rings_in(browser, "#empty")
+            check(f"{short}: (3) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
@@ -9783,6 +9819,9 @@ def meeting_actions_bar(now: dt.datetime) -> None:
                   and items["items"][-1][1:] == [said["trash"], True] and browser.execute_script(focused) == items["items"][0][0], [more, items, browser.execute_script(focused)])
             found = axe_violations(browser)
             check(f"{short}, {theme}: the menu open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
+            rings = rings_in(browser, "[role=menu]:not([hidden])", Keys.ARROW_DOWN)
+            check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             # Escape closes it, the focus back on « Plus ».
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             closed = wait_for(browser, lambda b: b.execute_script(menu) is None and b.execute_script(focused) == "more-open", 3)
@@ -9801,6 +9840,9 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             check(f"{short}, {theme}: the dialog open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
             # Shot for the eye against v5's screens: the bar under the dialog's scrim, the dialog asking.
             shot_themed(browser, f"ma-trash-asked-{short}-{theme}", theme)
+            rings = rings_in(browser, "dialog[open]")
+            check(f"{short}, {theme}: the dialog open, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                  rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             kept = wait_for(browser, lambda b: b.execute_script(dialog) is None and b.execute_script(focused) == "more-open", 3)
             check(f"{short}: Escape keeps the meeting, the focus back on « {said['more']} » (D121)", kept and dated.is_dir(), browser.execute_script(focused))
@@ -11121,6 +11163,8 @@ def context_before_start(now: dt.datetime) -> None:
         got = browser.execute_script(field)
         check("fr light: cleared by its ✕, nothing is kept, nothing said of it, the row 48 high and D92's one line alone under it, the focus in the field",
               cleared and got["value"] == "" and not got["kept_shown"] and not got["clear"] and browser.execute_script(focused) == "small-next-context", [kept(browser), got])
+        # A button of the small bar keeps its line and its height: the row's, and D92's « Ouvrir » (#1544, its attest at c3e752dc).
+        buttons_fit(browser, "#small", "fr light, the small bar at rest")
         # Emptied by the keyboard too.
         keys(browser, "Encore")
         wait_for(browser, lambda b: kept(b) == "Encore", 3)
@@ -12480,6 +12524,9 @@ def keys_taught(now: dt.datetime) -> None:
               all(tag == "BUTTON" and held for tag, held in went), went)
         for theme in ("light", "dark"):
             shot_themed(browser, f"cx-sheet-fr-{theme}", theme)
+        rings = rings_in(browser, "#keys-sheet")
+        check("the sheet: its button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+              rings["focused"] > 0 and rings["off"] == [], rings)
         chord(browser, Keys.ESCAPE)
         check("Échap closes the sheet", wait_for(browser, lambda b: b.execute_script(sheet) is None, 3), browser.execute_script(sheet))
         # Opened from a real element — the meeting's row, not the page —, Échap gives the focus back to it (APG modal
@@ -17371,7 +17418,7 @@ def window_looks(now: dt.datetime) -> None:
         check("the header shows the name alone, named Kitokey, in the ink, its dot at rest (D89)", brand == [1, "", "name", "img", "Kitokey", True, 18, True, True, True], brand)
         # A meeting's setting is one control, its list inside it: the setting is measured (board 4).
         tall = browser.execute_script(
-            "return [...document.querySelectorAll('.primary, .open, .icon-button, select, .search, .field input, .setting')]"
+            "return [...document.querySelectorAll('.button, .icon-button, select, .search, .field input, .setting')]"
             ".filter(e => e.offsetParent && !e.closest('#small') && !e.matches('.setting select')).map(e => [e.id || e.className, e.getBoundingClientRect().height]).filter(([, h]) => h !== 32)")
         check("every control shown is 32 px high (D89)", tall == [], tall)
         filled = browser.execute_script(
@@ -17395,17 +17442,17 @@ def window_looks(now: dt.datetime) -> None:
             " return s.borderTopColor !== token('--line') || s.borderBottomColor !== token('--edge'); }).map(e => e.id || e.className)]")
         check("fields rest on --line, their bottom edged with --edge (#1094)", edged == [True, []], edged)
         bare = browser.execute_script(
-            token + " const all = [...document.querySelectorAll('#settings .open')].filter(e => e.offsetParent);"
+            token + " const all = [...document.querySelectorAll('#settings .button.secondary')].filter(e => e.offsetParent);"
             " return [all.length > 0, all.filter(e => { const s = getComputedStyle(e);"
-            " return s.borderTopColor !== token('--line') || s.borderBottomColor !== token('--edge') || s.backgroundColor !== token(e.closest('.step') ? '--surface' : '--raised'); })"
+            " return s.borderTopColor !== token('--color-divider') || s.borderBottomColor !== token('--color-edge') || s.backgroundColor !== token('--color-surface'); })"
             ".map(e => e.id || e.className)]")
-        check("secondary buttons rest on --line, their bottom edged, on --raised or a step's surface (#1094)", bare == [True, []], bare)
-        hovered = next((e for e in browser.find_elements(By.CSS_SELECTOR, "#settings .open") if e.is_displayed()), None)
+        check("secondary buttons rest on the divider's line, their bottom edged, on the surface: the design system's (#1094, D155)", bare == [True, []], bare)
+        hovered = next((e for e in browser.find_elements(By.CSS_SELECTOR, "#settings .button.secondary") if e.is_displayed()), None)
         if hovered is not None:
             ActionChains(browser).move_to_element(hovered).perform()
             time.sleep(0.3)
-        answered = hovered is not None and browser.execute_script(token + " return getComputedStyle(arguments[0]).backgroundColor === token('--hover')", hovered)
-        check("a secondary button hovered takes --hover (#1094)", answered, hovered.get_attribute("id") or hovered.text if hovered is not None else None)
+        answered = hovered is not None and browser.execute_script(token + " return getComputedStyle(arguments[0]).backgroundColor === token('--color-hover')", hovered)
+        check("a secondary button hovered takes --color-hover (#1094, D155)", answered, hovered.get_attribute("id") or hovered.text if hovered is not None else None)
         ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, ".brand")).perform()
         browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
         wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10)
@@ -18319,8 +18366,8 @@ def trial_over(now: dt.datetime) -> None:
               and browser.find_element(By.ID, "buy").text == "Acheter Kitokey" and len([f for f in meetings.iterdir() if f.is_dir()]) == 10
               # Information, not a failure: the window's neutral note, never the red of an error; buying, its primary action.
               and browser.find_element(By.ID, "refused").get_attribute("class") == "note"
-              and browser.execute_script(PRIMARIES) == ["buy"] and "open" in browser.find_element(By.ID, "record").get_attribute("class"),
-              (text(browser, "refused"), asked.exists()))
+              and browser.execute_script(PRIMARIES) == ["buy"] and "secondary" in browser.find_element(By.ID, "record").get_attribute("class").split(),
+              (text(browser, "refused"), asked.exists(), browser.execute_script(PRIMARIES), browser.find_element(By.ID, "record").get_attribute("class")))
         shot(browser, "d83-trial-over-fr")
         time.sleep(0.6)
         check("from the tray: nothing recorded either, the refusal logged each time",
@@ -20066,6 +20113,19 @@ def main() -> int:
             (WORK / "summary-args").unlink()
             window.file.write_text(window.file.read_text().replace('minutes_agreed = "openrouter.ai"\n', ""))
             to_agree("agree-local-open")
+            # A ghost button is as wide as its words, never stretched by its column (#1544, the v5 audit's B2).
+            ghost = browser.execute_script(
+                "const b = document.getElementById('agree-local-open'); if (!b) return null; const words = document.createRange(); words.selectNodeContents(b);"
+                " const s = getComputedStyle(b), edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(s[k]), 0);"
+                " return {box: Math.round(b.getBoundingClientRect().width), words: Math.round(words.getBoundingClientRect().width + edges)}")
+            check("the agreement's « Rédiger plutôt… » is as wide as its words, never the card's width (#1544, v5 audit B2)",
+                  ghost is not None and ghost["box"] <= ghost["words"] + 1, ghost)
+            size = browser.get_window_size()
+            browser.set_window_size(420, 800)
+            time.sleep(0.5)
+            buttons_fit(browser, "#agree", "the agreement")
+            browser.set_window_size(size["width"], size["height"])
+            time.sleep(0.3)
             press(browser, "agree-local-open")
             Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
             browser.find_element(By.ID, "agree-local-write").click()
@@ -20804,21 +20864,35 @@ def main() -> int:
             jumped = wait_for(browser, lambda b: abs(at(b) - 4.2) < 0.6
                               and b.execute_script("return document.querySelector('.lines li.now')?.dataset.start") == "4.2", 5)
             check("a click on a line plays from it, and marks it", jumped, at(browser))
+            # The sound's events from the seek to the pause, with their times, for the space bar's got (#716).
+            browser.execute_script("const a = document.querySelector('audio.track'); const t0 = performance.now(); window.__heard = [];"
+                                   "for (const e of ['seeking', 'seeked', 'waiting', 'playing', 'pause', 'ended']) a.addEventListener(e, () =>"
+                                   " window.__heard.push([Math.round(performance.now() - t0), e, +a.currentTime.toFixed(2), a.readyState]))")
             width = browser.execute_script("return document.querySelector('.drawing').getBoundingClientRect().width")
             ActionChains(browser).move_to_element_with_offset(browser.find_element(By.CSS_SELECTOR, ".drawing"), int(-width / 2 + width * 0.4), 0).click().perform()
             sought = wait_for(browser, lambda b: abs(at(b) - 2.4) < 0.6, 5)
             check("a click on who spoke moves the playback there", sought, at(browser))
             # Space for a meeting playing, its seek over — not one still under way (#710's verifier):
-            # the seek settled and the sound flowing again, then the pause it gives waited for.
-            settled = wait_for(browser, lambda b: b.execute_script(
-                "const a = document.querySelector('audio.track'); return !a.seeking && !a.paused && a.readyState >= 3"), 5)
+            # the seek settled and the sound flowing again, then the pause it gives waited for. Flowing
+            # is the time moving between two reads, not readyState: WebKitGTK may leave it under 3 while
+            # it plays on, and the track then ran to its end before the space bar was pressed (#716).
+            times = []
+
+            def flowing(b):
+                seeking, paused, now = b.execute_script(
+                    "const a = document.querySelector('audio.track'); return [a.seeking, a.paused, a.currentTime]")
+                times.append(now)
+                return not seeking and not paused and len(times) > 1 and times[-1] > times[-2]
+
+            settled = wait_for(browser, flowing, 5)
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
             paused = wait_for(browser, lambda b: b.execute_script(
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
                 " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text))
+            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text,
+                                                               browser.execute_script("return window.__heard")))
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
