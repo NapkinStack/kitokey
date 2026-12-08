@@ -3075,15 +3075,15 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
   if (read.structure) {
-    // Its place kept while the formats are read (D158): never hidden then shown, which moved the minutes down.
-    const named = element("p", "says keeps-place", "\u00a0");
+    const named = element("p", "says", "");
     named.id = "minutes-format";
+    named.hidden = true;
     card.append(named);
     window.__TAURI__.core.invoke("formats_offered").then((formats) => {
       const format = formats.find((format) => format.structure === read.structure);
       if (!format) return named.remove();
       named.textContent = fill(words.minutes_format, formatSaid(words, format));
-      named.classList.remove("keeps-place");
+      named.hidden = false;
     }, () => named.remove());
   }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).

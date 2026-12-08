@@ -110,8 +110,6 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .named h1 { min-width: 0; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
 .relief { display: block; width: 100%; height: 88px; }
-/* A line read after the page is drawn keeps its place from the first frame (D158). */
-.keeps-place { visibility: hidden; }
 .relief rect { rx: 2px; }
 /* The word a search found (#1078). */
 mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px 0 var(--mark-edge); border-radius: var(--r-xs); }

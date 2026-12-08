@@ -7432,15 +7432,15 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("and nothing kept for it", not (unread / "derived").exists(), sorted(p.name for p in unread.iterdir()))
         # D158: opened from the list, which shows another meeting, its tracks read for the first time.
         browser.execute_script("location.hash = '#/'")
-        came = arrival(browser, v3.name)
+        opened = arrival(browser, v3.name)
         check("its page opened, 1100 px light: from its first drawn frame until it settles, no block moves more than 1 px —"
               " the legend, the player, the tabs, Partager (D158)",
-              came.get("settled") and came.get("arrived") and came.get("shifts") == []
-              and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(came.get("seen", [])), came)
+              opened.get("settled") and opened.get("arrived") and opened.get("shifts") == []
+              and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
         check("before its data, the waveform's place holds a placeholder — 6 px bars on --color-sunken, no spinner —, then"
               " the waveform, never the turns in between (D158)",
-              came.get("kinds") == ["wave-waiting", "wave"] and came.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
-              [came.get("kinds"), came.get("waiting")])
+              opened.get("kinds") == ["wave-waiting", "wave"] and opened.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
+              [opened.get("kinds"), opened.get("waiting")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
@@ -7453,8 +7453,8 @@ def waveform_drawn(now: dt.datetime) -> None:
               up and min(up[:half - 1]) >= 30 and max(up[half + 1:]) <= 2.5 and max(down[:half - 1]) <= 2.5 and min(down[half + 1:]) >= 30,
               [up[:3], up[-3:], down[:3], down[-3:]])
         check("the drawing keeps its height: the placeholder's before its data, the waveform's after, 88 px (D158)",
-              came.get("height", {}).get("first") == came.get("height", {}).get("last") == got.get("height") == 88,
-              [came.get("height"), got.get("height")])
+              opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
+              [opened.get("height"), got.get("height")])
         check("the waveform fades in over its placeholder, --d-base: 200 ms (D158)", got.get("fade") == "wave-arrives 0.2s", got.get("fade"))
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
