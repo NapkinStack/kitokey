@@ -16663,18 +16663,16 @@ def confidential_kept(now: dt.datetime) -> None:
               again and front(meeting, "model") == "qwen3:8b" and counted["write"] == 1, (front(meeting, "provider"), counted))
         check("and the page says what had left, to which host", said, browser.execute_script(left))
         seen(browser, "d60-5-page-left-light")
-        # Turned off again: the settings choose again — nothing left of « written here » from its last
-        # end, even when it was said as that making ended (#1546's verifier).
+        # Turned off again, then « Refaire… » with a service's model other than Settings': written with
+        # the one chosen — nothing left of « written here » from its last end, even when it was said as
+        # that making ended, to send the choice back to Settings' (#1546's verifier).
         press(browser, "confidential-switch")
         wait_for(browser, lambda b: not (meeting / "confidential").exists(), 3)
-        (meeting / "minutes.md").unlink()
-        browser.execute_script("location.hash = '#/'")
-        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
-        press(browser, "make-minutes")
-        sent = wait_for(browser, lambda b: front(meeting, "provider") == "writes.example", 10)
-        check("turned off again after it was written here: the service named writes them again",
-              sent and counted["write"] == 2, (front(meeting, "provider"), counted))
+        browser.execute_script("return window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: arguments[1], model: arguments[2]})",
+                               meeting.name, "https://writes.example/v1", "gpt-4.1")
+        sent = wait_for(browser, lambda b: front(meeting, "provider") == "writes.example" and front(meeting, "model") == "gpt-4.1", 10)
+        check("turned off again after it was written here, « Refaire… » with a service's model: written by it, with that model",
+              sent and counted["write"] == 2, (front(meeting, "provider"), front(meeting, "model"), counted))
         # This sequence's own request: the ones below count from the one before it.
         counted["write"] -= 1
 
