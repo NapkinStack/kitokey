@@ -963,7 +963,7 @@ const CONTROL_PARTS: [&str; 18] = [
 
 /// The heights a control keeps under 32 px, each with its reason: a box to tick, a switch's track
 /// inside its setting, a time in a line of text that is a link and no button.
-const SMALLER: [(&str, f64); 7] = [
+const SMALLER: [(&str, f64); 8] = [
     (".choice input, .row input[type=\"checkbox\"]", 20.0),
     // A card's radio, drawn by the design system at the window's box size (#1310): the card is its target.
     (".engine-card input, .option-card input", 20.0),
@@ -972,6 +972,8 @@ const SMALLER: [(&str, f64); 7] = [
     (".remember input", 20.0),
     (".freeable input", 20.0),
     (".line-time", 24.0),
+    // A toast's action, a link in its sentence: 24 px, WCAG 2.5.8's minimum target.
+    (".toast .button", 24.0),
     // The language's list inside its 32 px setting: no minimum of its own, read since #739.
     (".setting select", 0.0),
 ];
@@ -1264,41 +1266,49 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// D155: a button's focus ring is the design system's, as `.button` draws it: `--ring-width` of the
-/// accent, 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7).
+/// D155: a button's focus ring is the design system's, as `.button` draws it: 2 px of the accent,
+/// 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7). Its components read no `--ring-width`: the
+/// design system's tokens make none.
 #[test]
 fn a_buttons_focus_ring_is_the_design_systems() {
-    assert_eq!(
-        declared(STYLE, "button:focus-visible", "outline").as_deref(),
-        Some("var(--ring-width) solid var(--color-accent)")
-    );
+    let ring = declared(STYLE, ".button:focus-visible", "outline");
+    assert_eq!(ring.as_deref(), Some("2px solid var(--color-accent)"));
+    assert_eq!(declared(STYLE, "button:focus-visible", "outline"), ring);
     assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
 }
 
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
 const OLD_BUTTONS: [&str; 3] = ["open", "primary", "link"];
 
-/// The words of a class list as the code writes it: a string, a template's parts and what it puts in
-/// them, either side of a condition.
-fn class_words(expression: &Expression, into: &mut Vec<String>) {
+/// Each class list the code can write: a string, a template's parts and what it puts in them, and
+/// either side of a condition apart — `on ? "primary" : "button secondary"` is two lists, not one.
+fn class_words(expression: &Expression) -> Vec<Vec<String>> {
+    let words = |text: &str| text.split_whitespace().map(str::to_string).collect::<Vec<_>>();
     match expression {
-        Expression::StringLiteral(literal) => {
-            into.extend(literal.value.as_str().unwrap_or_default().split_whitespace().map(str::to_string));
-        }
+        Expression::StringLiteral(literal) => vec![words(literal.value.as_str().unwrap_or_default())],
         Expression::TemplateLiteral(template) => {
-            for part in &template.quasis {
-                into.extend(part.value.raw.as_str().split_whitespace().map(str::to_string));
-            }
+            let mut lists = vec![
+                template
+                    .quasis
+                    .iter()
+                    .flat_map(|part| words(part.value.raw.as_str()))
+                    .collect::<Vec<_>>(),
+            ];
             for inner in &template.expressions {
-                class_words(inner, into);
+                let sides = class_words(inner);
+                if sides.is_empty() {
+                    continue;
+                }
+                lists = lists
+                    .iter()
+                    .flat_map(|list| sides.iter().map(move |side| [list.clone(), side.clone()].concat()))
+                    .collect();
             }
+            lists
         }
-        Expression::ConditionalExpression(condition) => {
-            class_words(&condition.consequent, into);
-            class_words(&condition.alternate, into);
-        }
-        Expression::ParenthesizedExpression(inner) => class_words(&inner.expression, into),
-        _ => {}
+        Expression::ConditionalExpression(condition) => [class_words(&condition.consequent), class_words(&condition.alternate)].concat(),
+        Expression::ParenthesizedExpression(inner) => class_words(&inner.expression),
+        _ => Vec::new(),
     }
 }
 
@@ -1321,13 +1331,13 @@ impl<'a> Visit<'a> for ClassLists {
             _ => None,
         };
         if let Some(expression) = classes.and_then(|one| one.as_expression()) {
-            let mut words = Vec::new();
-            class_words(expression, &mut words);
-            // `classList` changes one class of a list that holds `button` already: a variant's name alone is one.
-            if !matches!(&call.callee, Expression::Identifier(_)) {
-                words.retain(|word| word != OLD_BUTTONS[1]);
+            for mut words in class_words(expression) {
+                // `classList` changes one class of a list that holds `button` already: a variant's name alone is one.
+                if !matches!(&call.callee, Expression::Identifier(_)) {
+                    words.retain(|word| word != OLD_BUTTONS[1]);
+                }
+                self.0.push((call.span.start, words));
             }
-            self.0.push((call.span.start, words));
         }
         walk::walk_call_expression(self, call);
     }
@@ -1336,18 +1346,18 @@ impl<'a> Visit<'a> for ClassLists {
         if let AssignmentTarget::StaticMemberExpression(member) = &assigned.left
             && member.property.name == "className"
         {
-            let mut words = Vec::new();
-            class_words(&assigned.right, &mut words);
-            self.0.push((assigned.span.start, words));
+            for words in class_words(&assigned.right) {
+                self.0.push((assigned.span.start, words));
+            }
         }
         walk::walk_assignment_expression(self, assigned);
     }
 
     fn visit_formal_parameter(&mut self, parameter: &oxc_ast::ast::FormalParameter<'a>) {
         if let Some(initializer) = &parameter.initializer {
-            let mut words = Vec::new();
-            class_words(initializer, &mut words);
-            self.0.push((parameter.span.start, words));
+            for words in class_words(initializer) {
+                self.0.push((parameter.span.start, words));
+            }
         }
         walk::walk_formal_parameter(self, parameter);
     }
