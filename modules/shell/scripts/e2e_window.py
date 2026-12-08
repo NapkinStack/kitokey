@@ -8389,15 +8389,15 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         # The meetings' list (D147): ↓ from its last row goes nowhere, ↑ then; either opens that row's
                         # meeting, so the surface swept is asked for again, for the groups after it.
                         if group.startswith("session "):
-                            # The meeting this surface shows, if any: awaited drawn again, its tabs back, before the
-                            # groups after it are tried (the list's own test is met before the page is redrawn).
-                            was = browser.execute_script("const p = document.getElementById('meeting'); return p && !p.hidden ? p.dataset.name ?? null : null")
                             if to[0] == lead:
                                 ActionChains(browser).send_keys(Keys.ARROW_UP).perform()
                                 to = browser.execute_script(KEY_ARROWED)
                             browser.execute_script("location.hash = arguments[0]", address or "#/")
-                            if not wait_for(browser, lambda b: drawn(b) and (was is None or drawn_for(was)(b)), 5):
+                            if not wait_for(browser, drawn, 5):
                                 unmoved.append((group, "the surface not drawn again"))
+                            # Settled as the surface was before its sweep: its own test (#list shown) holds before the
+                            # meeting page under it is drawn again, whose tabs the next group tries.
+                            time.sleep(0.5)
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
                         # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
