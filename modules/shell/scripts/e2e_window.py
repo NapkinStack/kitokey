@@ -15442,22 +15442,26 @@ def player_when_it_plays(now: dt.datetime) -> None:
         # face, its figures tabular (Spotify's, YouTube's player; no monospace).
         PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
                 " const s = getComputedStyle(t), body = getComputedStyle(document.body).fontFamily;"
-                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'),"
+                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
                 " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
                 " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
                 " at: t.textContent, face: s.fontFamily === body && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
         rest = browser.execute_script(PLAY) or {}
-        check("« Écouter » an icon button: its name « Écouter » by aria-label, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
-              rest.get("label") == "Écouter" and rest.get("icon") and rest.get("words") == 0
+        check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
+              rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
               and bool(re.fullmatch(r"0:00 / [1-9]?\d:\d\d", rest.get("at") or ""))
               and rest.get("face") and rest.get("tabular"), rest)
         press(browser, "play")
         playing = wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Pause", 5)
         moving = browser.execute_script(PLAY) or {}
-        check("pressed: « Pause » by aria-label, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
-              playing and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
+        check("pressed: « Pause » by aria-label and its tooltip, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
+              playing and moving.get("title") == "Pause" and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
               and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
               and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
+        # Past an hour, « h:mm:ss » (ines on #1556): read from the page's own clock, no sound an hour long needed.
+        clocks = browser.execute_script("return typeof playClock === 'function' ? [0, 65.9, 600, 3725].map((s) => playClock(s)) : null")
+        check("the player's clock: « 0:00 », « 1:05 », « 10:00 », and « 1:02:05 » past an hour (D155)",
+              clocks == ["0:00", "1:05", "10:00", "1:02:05"], clocks)
         press(browser, "play")
         wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Écouter", 5)
         # The button focused by the keyboard, as WebKit draws its ring (auditor-ba on #1532): shot in each theme.
