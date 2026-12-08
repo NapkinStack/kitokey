@@ -15445,7 +15445,7 @@ def player_when_it_plays(now: dt.datetime) -> None:
                 " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
                 " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
                 " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
-                " at: t.textContent, face: s.fontFamily.replace(/\s+/g, '') === text.replace(/\s+/g, '') && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+                " at: t.textContent, face: s.fontFamily.replace(/ /g, '') === text.replace(/ /g, '') && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
         rest = browser.execute_script(PLAY) or {}
         check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
               rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
