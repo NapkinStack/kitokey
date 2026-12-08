@@ -662,7 +662,7 @@ fn rules(style: &str) -> Vec<(String, String)> {
 const RECORDING: [&str; 6] = [
     ".brand.live #name-dot",
     ".chip.live",
-    ".act .primary.live",
+    ".act .button.primary.live",
     "#small .handle.live .dot",
     "#small .record",
     "#small .record .record-dot",
@@ -927,14 +927,11 @@ fn red_says_a_recording_and_nothing_else() {
 /// The controls of the window and Settings (D89): 32 px high; the small window's are D90's. A
 /// meeting's settings row and its « Plus d’actions » menu, board 4's. Each must be found, so that
 /// none leaves the scan below by a renamed rule.
-const CONTROLS: [&str; 11] = [
-    ".open, .search",
+const CONTROLS: [&str; 8] = [
+    ".search",
     "select",
     ".picks input",
     ".field input",
-    ".primary",
-    ".act .primary",
-    ".sidebar .act .primary",
     ".icon-button",
     ".folder input",
     ".setting",
@@ -943,20 +940,18 @@ const CONTROLS: [&str; 11] = [
 
 /// What makes a rule a control's: an element a user presses or types in, or a class or id the page
 /// gives one. A rule whose selector ends on one of them and sets a height sets 32 px.
-const CONTROL_PARTS: [&str; 20] = [
+const CONTROL_PARTS: [&str; 18] = [
     "input",
     "select",
     "textarea",
     "button",
-    ".open",
+    ".button",
     ".search",
-    ".primary",
     ".icon-button",
     ".edit",
     ".correcting",
     ".rename",
     ".naming",
-    ".link",
     ".path",
     ".line-time",
     ".disclose",
@@ -1090,6 +1085,8 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
+    // A button of the family is 32 px high, as the design system draws it (D155).
+    assert_eq!(declared(STYLE, ".button", "height").as_deref(), Some("32px"));
     for (selector, _) in SMALLER {
         assert!(
             all.iter().any(|(found, _)| found == selector),
@@ -1119,20 +1116,20 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
         ("max-block-size", "24px"),
     ] {
         let mutated = STYLE.replacen(
-            ".primary { min-height: 32px;",
-            &format!(".primary {{ min-height: 32px; {property}: {set};"),
+            ".search { min-height: 32px;",
+            &format!(".search {{ min-height: 32px; {property}: {set};"),
             1,
         );
         assert_ne!(mutated, STYLE);
         assert_eq!(
             controls_not_32(&mutated),
-            vec![format!(".primary: {}", set.trim_end_matches("px"))],
+            vec![format!(".search: {}", set.trim_end_matches("px"))],
             "{property}"
         );
     }
     assert!(
         names_a_control(".step select")
-            && names_a_control("#small .link:hover")
+            && names_a_control("#small .button.ghost:hover")
             && !names_a_control(".linked")
             && !names_a_control(".open-row span")
             && names_a_control("#record")
@@ -1156,16 +1153,7 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
 
 /// What a field, a list's choice or a switch is drawn with: never `--line`, which a ground hides
 /// (1.36:1); `--edge` instead.
-const FIELDS: [&str; 8] = [
-    "input",
-    "select",
-    "textarea",
-    ".open",
-    ".search",
-    ".choice",
-    ".context-text",
-    ".setting",
-];
+const FIELDS: [&str; 7] = ["input", "select", "textarea", ".search", ".choice", ".context-text", ".setting"];
 
 #[test]
 fn a_control_is_edged_and_a_line_only_divides() {
@@ -1208,17 +1196,17 @@ fn declared(style: &str, selector: &str, name: &str) -> Option<String> {
 }
 
 /// #1094: the window's controls in a hierarchy, after Fluent 2's appearances and GNOME's HIG — one
-/// primary filled; a secondary on the raised ground, on the line with its bottom edged as Windows 11's
+/// primary filled; a secondary on the surface (the design system's `.button.secondary`, D155), on its line with its bottom edged as Windows 11's
 /// controls are (a signifier at rest: ines' challenge of #1096, NN/g's weak signifiers), answering the
 /// pointer and the press; an icon button bare until hovered, pressed too.
 #[test]
 fn a_secondary_rests_on_the_line_its_bottom_edged_and_answers_the_pointer_and_the_press() {
     let missing: Vec<String> = [
-        (".open", "border-color", "var(--line)"),
-        (".open", "border-bottom-color", "var(--edge)"),
-        (".open", "background", "var(--raised)"),
-        (".open:hover", "background", "var(--hover)"),
-        (".open:active", "background", "var(--pressed)"),
+        (".button.secondary", "border-color", "var(--color-divider)"),
+        (".button.secondary", "border-bottom-color", "var(--color-edge)"),
+        (".button.secondary", "background", "var(--color-surface)"),
+        (".button.secondary:hover", "background", "var(--color-hover)"),
+        (".button.secondary:active", "background", "var(--color-pressed)"),
         (".icon-button:hover", "background", "var(--raised)"),
         (".icon-button:active", "background", "var(--pressed)"),
     ]
@@ -1315,8 +1303,8 @@ fn class_words(expression: &Expression, into: &mut Vec<String>) {
 }
 
 /// What the page gives as a class list, each with where it starts: the second argument of a call by
-/// name (`element("button", …)`, a helper's `(id, classes, …)`), what `classList` adds or toggles, and a
-/// parameter's default (`look = …`).
+/// name (`element("button", …)`, a helper's `(id, classes, …)`), what `classList` adds or toggles, what
+/// `className` is set to, and a parameter's default (`look = …`).
 #[derive(Default)]
 struct ClassLists(Vec<(u32, Vec<String>)>);
 
@@ -1335,9 +1323,24 @@ impl<'a> Visit<'a> for ClassLists {
         if let Some(expression) = classes.and_then(|one| one.as_expression()) {
             let mut words = Vec::new();
             class_words(expression, &mut words);
+            // `classList` changes one class of a list that holds `button` already: a variant's name alone is one.
+            if !matches!(&call.callee, Expression::Identifier(_)) {
+                words.retain(|word| word != OLD_BUTTONS[1]);
+            }
             self.0.push((call.span.start, words));
         }
         walk::walk_call_expression(self, call);
+    }
+
+    fn visit_assignment_expression(&mut self, assigned: &AssignmentExpression<'a>) {
+        if let AssignmentTarget::StaticMemberExpression(member) = &assigned.left
+            && member.property.name == "className"
+        {
+            let mut words = Vec::new();
+            class_words(&assigned.right, &mut words);
+            self.0.push((assigned.span.start, words));
+        }
+        walk::walk_assignment_expression(self, assigned);
     }
 
     fn visit_formal_parameter(&mut self, parameter: &oxc_ast::ast::FormalParameter<'a>) {
@@ -1388,7 +1391,18 @@ fn buttons_of_an_old_family(page: &str, html: &str) -> Vec<String> {
 /// `.button` with its variant, never one of the old `.open`, `.primary` or `.link`.
 #[test]
 fn every_button_is_the_design_systems() {
-    assert_eq!(buttons_of_an_old_family(PAGE, HTML), Vec::<String>::new());
+    // The window's script, and the two it loads: its first run's and its engines' cards'.
+    let scripts = [PAGE, include_str!("../ui/first-run.js"), include_str!("../ui/engines.js")];
+    let found: Vec<String> = scripts
+        .iter()
+        .zip(["window.js", "first-run.js", "engines.js"])
+        .flat_map(|(script, name)| {
+            buttons_of_an_old_family(script, if name == "window.js" { HTML } else { "" })
+                .into_iter()
+                .map(move |one| one.replacen("window.js", name, 1))
+        })
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
     // What the check sees, so that it cannot pass by seeing nothing.
     for (page, html) in [
         ("element(\"button\", \"open\", said);", ""),
@@ -1397,6 +1411,7 @@ fn every_button_is_the_design_systems() {
         ("button(\"welcome-skip\", \"link\", said);", ""),
         ("record.classList.toggle(\"open\", refused);", ""),
         ("function cancel(said, look = \"open\") {}", ""),
+        ("record.className = refused ? \"open\" : \"button primary\";", ""),
         ("", "<div><button type=\"button\" id=\"record\" class=\"primary\"></button></div>"),
         ("", "<a href=\"#\" class=\"open\">x</a>"),
     ] {
@@ -1407,6 +1422,7 @@ fn every_button_is_the_design_systems() {
         "element(\"button\", `button ${destructive ? \"destructive\" : \"primary\"}`);",
         "element(\"button\", \"lock-open settings-link\");",
         "details.toggleAttribute(\"open\");",
+        "record.classList.toggle(\"primary\", !refused);",
     ] {
         assert_eq!(buttons_of_an_old_family(page, ""), Vec::<String>::new(), "{page}");
     }
