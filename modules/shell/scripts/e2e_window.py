@@ -10770,6 +10770,12 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
+                    (taping / "mic-back").write_text("alsa_laptop")
+                    named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
+                    wait_for(browser, lambda b: b.execute_script("return document.getElementById('small-microphone-next').textContent") == named, 5)
+                    got = browser.execute_script("return document.getElementById('small-microphone-next').textContent")
+                    check(f"{name}: recording from a microphone the list names, the line says its description: « {named} »", got == named, got)
                     stop_from_small(browser)
                     wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed(), 8)
                     # Escape in the row folds the options too (board 5, #757): from « Plus d’options » itself,
@@ -16631,12 +16637,12 @@ def confidential_kept(now: dt.datetime) -> None:
         sections = wait_for(browser, lambda b: b.execute_script(sections_read), 10) and browser.execute_script(sections_read)
         check("a summary's section with nothing under it says « Rien de noté », never its title alone (#1234)",
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
-        # A section whose only words are « Rien », « Aucun », « None » or « Nothing » is said as one with nothing (D151, m2).
+        # A section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » is said as one with nothing (D151, m2).
         nothing = browser.execute_script(
-            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Nothing</p><h2>E</h2><p>Rien de spécial à dire</p>';"
+            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Nothing</p><h2>F</h2><p>N/A</p><h2>E</h2><p>Rien de spécial à dire</p>';"
             " sectionsSaid(b, words); return [...b.querySelectorAll('h2')].map((h) => h.nextElementSibling?.textContent ?? null)")
-        check("a section whose only words are « Rien », « Aucun », « None » or « Nothing » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
-              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
+        check("a section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
+              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
         check("its page says it, the switch on, nothing said to have left",
               shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
