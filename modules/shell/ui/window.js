@@ -4080,11 +4080,12 @@ document.addEventListener("keydown", (event) => {
   player.playing() ? player.pause() : player.play();
 });
 
-// Ctrl + and Ctrl − zoom the full window by 20 %, Ctrl 0 brings it back, Ctrl and the wheel too (D146, WCAG 2.2
+// Ctrl + and Ctrl − zoom the full window by 20 %, Ctrl 0 brings it back (D146, WCAG 2.2
 // SC 1.4.4), ⌘ on macOS: what browsers do, whatever the keyboard. Tauri's own script asks for the key « 0 », which a
 // French AZERTY keyboard's 0 key never says unshifted (« à »): the 0 key is taken by its place, Digit0, as browsers
-// do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). On the window,
-// before any field's own keys, as a browser's zoom is. The bar never zooms.
+// do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). Never with Alt:
+// Windows says AltGr as Ctrl and Alt, and AltGr with the 0 key types « @ » on AZERTY. On the window, before any
+// field's own keys, as a browser's zoom is. The bar never zooms.
 let zoomLevel = 1;
 const zoomBy = (event, change) => {
   event.preventDefault();
@@ -4093,14 +4094,11 @@ const zoomBy = (event, change) => {
 };
 const zoomed = () => window.__TAURI__.webview.getCurrentWebview().label === "main";
 window.addEventListener("keydown", (event) => {
-  if (!(/Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey) || !zoomed()) return;
+  if (!(/Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey) || event.altKey || !zoomed()) return;
   if (event.key === "0" || event.code === "Digit0" || event.code === "Numpad0") zoomBy(event, 0);
   else if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") zoomBy(event, 0.2);
   else if (event.key === "-" || event.code === "NumpadSubtract") zoomBy(event, -0.2);
 }, true);
-window.addEventListener("wheel", (event) => {
-  if (event.ctrlKey && event.deltaY && zoomed()) zoomBy(event, event.deltaY < 0 ? 0.2 : -0.2);
-}, { capture: true, passive: false });
 
 // A meeting to the trash from its page (D100, D121): once it went, the list focuses `trashedFocus`.
 let trashedFocus = null;
