@@ -19067,8 +19067,17 @@ def formats_redone(now: dt.datetime) -> None:
         browser.execute_script("location.reload()")
         wait_for(browser, lambda b: b.execute_script("return document.readyState === 'complete' && !!window.__TAURI__"
                                                      " && !document.querySelector('#meeting .columns')"), 10)
+        # Its formats read late, as a busy computer reads them (the attest at 5beba99a: 30 px, green in the runs before):
+        # 300 ms, past the first frame, whatever the machine.
+        browser.execute_script(
+            "const t = window.__TAURI__, core = t.core;"
+            " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+            "   asked === 'formats_offered' ? new Promise((r) => setTimeout(r, 300)).then(() => core.invoke(asked, rest, options))"
+            "   : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
         came = arrival(browser, meeting.name)
-        check("minutes in a named format opened, 1100 px light: from the first drawn frame until it settles, no block moves"
+        check("minutes in a named format opened, 1100 px light, its formats read 300 ms late: from the first drawn frame until it settles, no block moves"
               " more than 1 px — the summary, its line, Refaire, Partager (D158)",
               came.get("settled") and came.get("arrived") and came.get("shifts") == []
               and {ANCHORS_MEETING[i] for i in (2, 3, 4, 5, 6)} <= set(came.get("seen", [])), came)
