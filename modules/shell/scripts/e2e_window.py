@@ -12589,8 +12589,11 @@ def keys_keep_place(now: dt.datetime) -> None:
             chord(browser, Keys.ESCAPE)
             wait_for(browser, lambda b: b.execute_script("return location.hash") != rows[2], 5)
             back = wait_for(browser, lambda b: b.execute_script(focused) == f"a:{rows[2]}", 5)
-            check("K1: Entrée on a row, Tab into its page, Échap: the focus back on that row, never the page",
-                  opened and inside and back, [opened, inside, browser.execute_script(focused)])
+            # The row given the focus back is the list's one stop too (WAI-ARIA APG: the focused item of a roving
+            # group holds tabindex 0), so that Tab then Maj+Tab come back to it.
+            stop = browser.execute_script("return document.activeElement.tabIndex")
+            check("K1: Entrée on a row, Tab into its page, Échap: the focus back on that row, never the page, the row the list's Tab stop",
+                  opened and inside and back and stop == 0, [opened, inside, browser.execute_script(focused), stop])
             # From Settings: back on the ⚙ link that leads there.
             chord(browser, Keys.CONTROL, ",")
             wait_for(browser, lambda b: b.execute_script("return location.hash").startswith("#/settings"), 5)
@@ -12970,10 +12973,13 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 " const top = Object.assign({}, t, { core: failing }); try { window.__TAURI__ = top; } catch (x) {}"
                 " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
             shown_rows = "return [...document.querySelectorAll('#groups .session')].filter(r => r.getClientRects().length > 0).map(r => decodeURIComponent(r.getAttribute('href').split('/').pop()))"
-            # D147: the list's one Tab stop put on a row the filter will hide (its row focused once, as ↑ ↓ leave it).
+            # D147: the list's one Tab stop on a row the filter will hide: the meeting shown, which the words typed do
+            # not name (as one searches from a meeting for another), and its row focused once, as ↑ ↓ leave it.
             typed(browser, "")
             wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4, 10)
-            browser.execute_script("[...document.querySelectorAll('#groups .session')].find(r => !r.getAttribute('href').endsWith('/' + encodeURIComponent(arguments[0]))).focus()", titled.name)
+            browser.execute_script(f"location.hash = '#/meeting/{summarised.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#groups .session[aria-current=\"page\"]')?.getAttribute('href')") == f"#/meeting/{summarised.name}", 10)
+            browser.execute_script("document.querySelector('#groups .session[aria-current=\"page\"]').focus()")
             typed(browser, "budget")
             by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
             check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
