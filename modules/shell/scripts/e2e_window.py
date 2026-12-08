@@ -20871,8 +20871,9 @@ def main() -> int:
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
+            # A sound that ran to its end is paused too, and says « pause »: that is no space bar (#1568's mutant passed so).
             paused = wait_for(browser, lambda b: b.execute_script(
-                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
+                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
                 " && document.getElementById('play').textContent === 'Écouter'"), 5)
             got = (settled, browser.find_element(By.ID, "play").text, browser.execute_script("return window.__heard"))
             if settled:
