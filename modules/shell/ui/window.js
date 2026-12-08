@@ -3075,15 +3075,15 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
   if (read.structure) {
-    const named = element("p", "says", "");
+    // Its place kept while the formats are read (D158): never hidden then shown, which moved the minutes down.
+    const named = element("p", "says keeps-place", "\u00a0");
     named.id = "minutes-format";
-    named.hidden = true;
     card.append(named);
     window.__TAURI__.core.invoke("formats_offered").then((formats) => {
       const format = formats.find((format) => format.structure === read.structure);
       if (!format) return named.remove();
       named.textContent = fill(words.minutes_format, formatSaid(words, format));
-      named.hidden = false;
+      named.classList.remove("keeps-place");
     }, () => named.remove());
   }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).
@@ -4325,19 +4325,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const now = element("div", "live-now");
     now.append(time, pageLevels(nameOf(session), time, words));
     drawing.append(now);
-  } else if (transcript.state === "present") {
-    drawing.append(relief(said, total, words));
-    // Its sound's own shape once the shell has read it (#1201): who spoke, from the transcript, until then — and for
-    // good when no track reads.
-    if (session.audio > 0)
-      window.__TAURI__.core
-        .invoke("peaks_of", { name: nameOf(session) })
-        .then((peaks) => {
-          const turns = drawing.querySelector(".relief");
-          if (peaks && turns?.isConnected) turns.replaceWith(waveform(peaks, total));
-        })
-        .catch(() => {});
-  }
+  } else if (transcript.state === "present" && session.audio > 0) {
+    // Its sound's own shape once the shell has read it (#1201); until then its place held at its height (D158), never
+    // the turns first, which moved the page; who spoke, from the transcript, for good when no track reads.
+    const waiting = element("div", "wave-waiting");
+    waiting.setAttribute("aria-hidden", "true");
+    waiting.append(element("i"));
+    drawing.append(waiting);
+    const read = (peaks) => waiting.isConnected && waiting.replaceWith(peaks ? waveform(peaks, total) : relief(said, total, words));
+    window.__TAURI__.core.invoke("peaks_of", { name: nameOf(session) }).then(read, () => read(null));
+  } else if (transcript.state === "present") drawing.append(relief(said, total, words));
   else {
     // No transcript yet (#1116, the decider): one line says when who spoke will appear, no blank canvas. Outside the
     // drawing (#1134), which is the player's slider once the sound plays: a slider's children are presentational
