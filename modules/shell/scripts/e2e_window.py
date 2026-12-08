@@ -15577,6 +15577,17 @@ def transcript_corrected(now: dt.datetime) -> None:
         # Pasted with its line break and spaces around: one line, its ends trimmed.
         browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].click()
         wait_for(browser, lambda b: focused(b) == "correcting", 2)
+        # Drawn again while the field is open — the watcher after a save, the window come back —: the field stays, what is
+        # typed, its caret and the focus kept, nothing saved by it (#1403, as the name being typed is kept, D70).
+        keys(browser, Keys.HOME, "Donc ")
+        typed = browser.execute_script("const f = document.activeElement; return [f.value, f.selectionStart, f.selectionEnd]")
+        file_before = (heard / "transcript.jsonl").read_text()
+        browser.execute_script("return refresh()")
+        redrawn = browser.execute_script("const f = document.activeElement;"
+                                         " return f.classList.contains('correcting') ? [f.value, f.selectionStart, f.selectionEnd] : [f.tagName, f.className]")
+        check("drawn again while a line is corrected: its field stays, what is typed, the caret and the focus kept, nothing saved",
+              redrawn == typed and typed[1:] == [5, 5] and (heard / "transcript.jsonl").read_text() == file_before
+              and len(browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .correcting")) == 1, [typed, redrawn])
         browser.execute_script("const f = document.activeElement; f.select(); const d = new DataTransfer(); d.setData('text/plain', arguments[0]);"
                                "f.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true}))", "  Le budget de Jiri\nest validé.  ")
         keys(browser, Keys.ENTER)
