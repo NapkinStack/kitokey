@@ -12343,12 +12343,11 @@ def keys_taught(now: dt.datetime) -> None:
         to_body(browser)
         chord(browser, Keys.CONTROL, "f")
         check("Ctrl+F on a meeting: the focus in « Rechercher dans le texte »", browser.execute_script(focused)[0] == "search", browser.execute_script(focused))
-        # In a field, no shortcut is taken: what is typed is typed.
+        # In a field, no single key is taken: what is typed is typed. A Ctrl one acts from a field too (D147, keys_keep_place).
         for key in ("j", "?"):
             chord(browser, key)
-        chord(browser, Keys.CONTROL, "r")
-        typed = browser.execute_script("return [document.getElementById('search').value, location.hash, document.getElementById('record').classList.contains('live'), !!document.getElementById('keys-sheet')]")
-        check("in a field, J and « ? » are typed, Ctrl+R records nothing, the page stays", typed == ["j?", rows[0], False, False], typed)
+        typed = browser.execute_script("return [document.getElementById('search').value, location.hash, !!document.getElementById('keys-sheet')]")
+        check("in a field, J and « ? » are typed, the page stays", typed == ["j?", rows[0], False], typed)
         browser.execute_script("const f = document.getElementById('search'); f.value = ''; f.dispatchEvent(new Event('input'))")
         # Ctrl+, then Échap: Settings, and back where the user was.
         to_body(browser)
@@ -12449,6 +12448,121 @@ def keys_taught(now: dt.datetime) -> None:
         check("in English, « Share › Copy summary » ends on Ctrl+Shift+C, said to a screen reader as Control+Shift+C",
               {k: entry[k] for k in ("keys", "shown", "hidden", "aria")} == {"keys": "Ctrl+Shift+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C"},
               entry)
+
+
+def keys_keep_place(now: dt.datetime) -> None:
+    """D147. The keyboard never loses its place (audit 2026-12 UX, K1–K4): Échap back from a meeting puts the focus on
+    that meeting's row, from Settings on the ⚙ link, never on the page (WCAG 2.2 SC 2.4.3; WAI-ARIA APG); « ? » puts
+    it inside its sheet; Ctrl+, and Ctrl+K act from a text field, « ? », J and K typed there stay text (GNOME HIG: Ctrl
+    shortcuts are the window's, single keys are not); the list is one Tab stop, its rows reached by the arrows
+    (WAI-ARIA APG, roving tabindex), so that the meeting's title is as many Tabs away with 7 meetings as with 30."""
+    print("D147. The keyboard keeps its place: Échap back to the row left, « ? »'s focus in its sheet, Ctrl keys from a field, the list one Tab stop")
+    focused = ("const a = document.activeElement; return !a || a === document.body ? 'body'"
+               " : a.id || (a.tagName.toLowerCase() + ':' + (a.getAttribute('href') || ''))")
+
+    def chord(browser, *keys: str) -> None:
+        actions = ActionChains(browser)
+        for key in keys[:-1]:
+            actions.key_down(key)
+        actions.send_keys(keys[-1])
+        for key in reversed(keys[:-1]):
+            actions.key_up(key)
+        actions.perform()
+        time.sleep(0.3)
+
+    def meetings(count: int) -> Path:
+        folders = WORK / f"keep-place-{count}"
+        for at in range(count):
+            folder = folders / (now - dt.timedelta(days=at + 1)).strftime("%Y-%m-%d_10-00")
+            session(folder, now - dt.timedelta(days=at + 1), 10, {"local.wav": 1000})
+            (folder / "transcript.jsonl").write_text(
+                '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+                '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+        return folders
+
+    def tabs_to_title(browser) -> int | None:
+        """Tabs pressed from the sidebar's search until the meeting's title has the focus; None past 80."""
+        browser.execute_script("document.getElementById('find').focus()")
+        for count in range(1, 81):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            if browser.execute_script("return document.activeElement?.id") == "rename":
+                return count
+        return None
+
+    def tab_into(browser, page: str) -> bool:
+        for _ in range(40):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            if browser.execute_script("return !!document.activeElement?.closest(arguments[0])", page):
+                return True
+        return False
+
+    counted = {}
+    for count in (7, 30):
+        with Window(meetings(count), "fr_FR.UTF-8", "reminder = false\n") as browser:
+            browser.set_window_size(1100, 800)
+            wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == count, 10)
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+            counted[count] = tabs_to_title(browser)
+            if count == 30:
+                continue
+            rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
+            # K1: a meeting opened by Entrée on its row, the focus into its page, Échap: back on that row.
+            browser.execute_script("document.querySelector(`#groups .session[href=\"${arguments[0]}\"]`).focus()", rows[2])
+            chord(browser, Keys.ENTER)
+            opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == rows[2], 5)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+            inside = tab_into(browser, "#meeting")
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: b.execute_script("return location.hash") != rows[2], 5)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == f"a:{rows[2]}", 5)
+            check("K1: Entrée on a row, Tab into its page, Échap: the focus back on that row, never the page",
+                  opened and inside and back, [opened, inside, browser.execute_script(focused)])
+            # From Settings: back on the ⚙ link that leads there.
+            chord(browser, Keys.CONTROL, ",")
+            wait_for(browser, lambda b: b.execute_script("return location.hash").startswith("#/settings"), 5)
+            inside = tab_into(browser, "#settings")
+            chord(browser, Keys.ESCAPE)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == "settings-link", 5)
+            check("K1: from Settings, Échap: the focus on the ⚙ link", inside and back, [inside, browser.execute_script(focused)])
+            # K2: « ? » from a row: the focus inside the sheet; Échap: back on that row.
+            browser.execute_script("document.querySelector(`#groups .session[href=\"${arguments[0]}\"]`).focus()", rows[1])
+            chord(browser, "?")
+            shown = wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+            within = browser.execute_script("const d = document.querySelector('dialog[open]'); return !!d && d.contains(document.activeElement) && document.activeElement !== d")
+            chord(browser, Keys.ESCAPE)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == f"a:{rows[1]}", 3)
+            check("K2: « ? »: the focus inside its sheet; Échap: back on the row that had it", shown and within and back,
+                  [shown, within, browser.execute_script(focused)])
+            # K3: from the sidebar's search, Ctrl+, opens Settings and Ctrl+K the palette; « ? », J and K stay text.
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('settings').hidden"), 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            chord(browser, Keys.CONTROL, ",")
+            settings = wait_for(browser, lambda b: b.execute_script("return location.hash").startswith("#/settings"), 3)
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('settings').hidden"), 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            chord(browser, Keys.CONTROL, "k")
+            palette = wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('palette')?.open"), 3)
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: not b.execute_script("return !!document.getElementById('palette')"), 3)
+            browser.execute_script("document.getElementById('search').focus()")
+            chord(browser, Keys.CONTROL, "k")
+            from_page = wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('palette')?.open"), 3)
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: not b.execute_script("return !!document.getElementById('palette')"), 3)
+            check("K3: from the sidebar's search, Ctrl+, opens Settings and Ctrl+K the palette; from the meeting's search, Ctrl+K too",
+                  settings and palette and from_page, [settings, palette, from_page])
+            hash_ = browser.execute_script("return location.hash")
+            browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.focus()")
+            for key in ("?", "j", "k"):
+                chord(browser, key)
+            typed = browser.execute_script("return [document.getElementById('find').value, location.hash, !!document.querySelector('dialog[open]')]")
+            check("K3: « ? », J and K typed in the search stay text", typed == ["?jk", hash_, False], typed)
+            browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
+    check("K4: the meeting's title as many Tabs from the search with 7 meetings as with 30 (the list one stop)",
+          counted[7] is not None and counted[7] == counted[30], counted)
 
 
 def found_by_what_was_said(now: dt.datetime) -> None:
@@ -20897,6 +21011,7 @@ def main() -> int:
     actions_rows(now)
     dates_mentioned(now)
     keys_taught(now)
+    keys_keep_place(now)
     palette_used(now)
     words_folded(now)
     found_by_what_was_said(now)
