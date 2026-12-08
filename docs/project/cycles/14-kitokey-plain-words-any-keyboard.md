@@ -252,8 +252,9 @@ accessibility defect), D162 with D155's third part (same rules, same files, as t
 additions, D165 (it builds on D153's card), D164, D163 (its picture rhymes with D164's bars), D161's other criteria,
 and D166 last, once its measure is read.
 
-The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160. At the circuit breaker
-(2026-12-22) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160, and the same evening
+that every item of the design audit goes before the tag; the 2026-12-08 amendment puts D161 to D166 in that cycle, so
+the tag waits for them too. At the circuit breaker (2027-01-06) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
@@ -446,7 +447,8 @@ The decider was not convinced by « no mark at launch »; the auditor's counter-
 fill a real gap, and every leader shrinks that gap. The rule was fixed before the measure: if the cold start's median
 (window shown to `#list` drawn, release build) is under 300 ms, and also under 300 ms with the page cache evicted on
 2 cores, the mark would never show and D166 leaves the cycle; between 300 ms and 1 s it is built as proposed; over
-1 s, the slow start is filed apart as a performance finding. MEASURE_PLACEHOLDER Left out:
+1 s on any variant, D166 is built as proposed and the slow start is filed apart, an issue for the next framing
+(`audit-2026-12-design/coldstart/RUN-coldstart.md`, *How the result is read*). MEASURE_PLACEHOLDER Left out:
 a full-screen splash, a looping animation, the mark on any window but the first.
 
 ## Carried from cycle 13
