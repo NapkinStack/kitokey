@@ -19490,9 +19490,10 @@ def main() -> int:
                 if stop is None:
                     break
                 order.append(stop)
+            # The list is one stop however many meetings it holds (D147 K4, roving tabindex): ↑ ↓ J K move inside it.
             meetings_listed = len(browser.find_elements(By.CSS_SELECTOR, "#groups .session"))
-            check("Tab through the sidebar: fold, record, find, the meetings, freeing space, the recording bar, Réglages — exactly",
-                  order == ["fold", "record", "find", *["meeting"] * meetings_listed, "free-link", "small-link", "settings-link"], order)
+            check("Tab through the sidebar: fold, record, find, the list once (of several meetings), freeing space, the recording bar, Réglages — exactly",
+                  meetings_listed > 1 and order == ["fold", "record", "find", "meeting", "free-link", "small-link", "settings-link"], (meetings_listed, order))
             drawn = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map(s => [...s.querySelectorAll('.mark')].map(m => m.getAttribute('aria-label')))")
             check("a meeting with its minutes and transcript marks both, at its row's end (D89)", ["Compte rendu", "Transcription"] in drawn, drawn)
             shot(browser, "1-sessions-drawn")
