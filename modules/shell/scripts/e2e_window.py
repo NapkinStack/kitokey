@@ -17362,7 +17362,9 @@ def meeting_head_v5(browser, theme: str) -> None:
             " return {face: s.fontFamily.split(',')[0].replace(/[\"']/g, '').trim(), size: s.fontSize, guessed: !!on.querySelector('.guessed'),"
             " lines: new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size,"
             " mark: ((m) => { if (!m) return 0; const k = document.createRange(); k.selectNodeContents(m);"
-            " return new Set([...k.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size; })(on.querySelector('.guessed'))}")
+            " return new Set([...k.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size; })(on.querySelector('.guessed')),"
+            " over: ((t) => t ? Math.max(...[...r.getClientRects()].filter((b) => b.width > 0).map((b) => b.right)) - t.getBoundingClientRect().right : null)"
+            "(document.querySelector('#meeting .meeting-head .meeting-title'))}")
     got = {}
     for width in (1920, 1100, 840, 640, 420):
         browser.set_window_size(width, 1080)
@@ -17378,6 +17380,9 @@ def meeting_head_v5(browser, theme: str) -> None:
     check(f"{theme}: the meeting's title in Bricolage Grotesque at 24 px, its date and « Titre proposé par Kitokey » on one line at 1920, 1100 and 840 px (D152, the UX audit's M3)",
           all(got.get(w) and got[w]["face"] == "Bricolage Grotesque" and got[w]["size"] == "24px" and got[w]["guessed"] and got[w]["lines"] == 1
               for w in (1920, 1100, 840)), got)
+    check(f"{theme}: the date line within its title's box at 1920, 1100 and 840 px: the title keeps that line's width (D152; ines's mutant m4)",
+          all(got.get(w) and got[w]["over"] is not None and got[w]["over"] <= 0.5 for w in (1920, 1100, 840)),
+          {w: got.get(w) and got[w]["over"] for w in (1920, 1100, 840)})
     check(f"{theme}: « Titre proposé par Kitokey » on one line at 640 and 420 px with the fixture's date (regression only, D152)",
           all(got.get(w) and got[w]["mark"] == 1 for w in (640, 420)), {w: got.get(w) for w in (640, 420)})
 
