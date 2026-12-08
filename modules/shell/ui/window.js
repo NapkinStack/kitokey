@@ -3864,7 +3864,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
           pencil.hidden = false;
         };
         const keep = async () => {
-          if (done) return;
+          // Drawn again while open, it is a new field that holds what is typed (#1403): this one, gone, saves nothing.
+          if (done || "redrawn" in field.dataset) return;
           if (field.value === text.textContent) return leave(null);
           if (field.value.replace(/[\r\n]+/g, " ").trim() === "") {
             said_.textContent = words.correction_empty;
@@ -4371,6 +4372,13 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const namingRefused = document.getElementById("naming-said")?.textContent ?? "";
   const same = page.dataset.name === nameOf(session);
   const typing = same && naming ? { value: naming.value, caret: naming.selectionStart, end: naming.selectionEnd, focused: document.activeElement === naming } : null;
+  // And a line being corrected, found again by its pencil's id (D101): what is typed and its caret, the focus in it (#1403).
+  // Left, it is saved and closes; one being saved is drawn from the file.
+  const correcting = same ? document.querySelector("#meeting .lines .correcting") : null;
+  const correction = correcting && document.activeElement === correcting
+    ? { pencil: correcting.closest("li").querySelector(".edit").id, value: correcting.value, caret: correcting.selectionStart, end: correcting.selectionEnd }
+    : null;
+  if (correction) correcting.dataset.redrawn = "";
   page.dataset.name = nameOf(session);
   const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
@@ -4465,6 +4473,13 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     // Typed in, it takes the focus back; the user gone elsewhere, they are not brought back.
     nameField(button.parentElement, button, session, words, typing.value, namingRefused, typing.focused);
     if (typing.focused) document.getElementById("naming").setSelectionRange(typing.caret, typing.end);
+  }
+  const pencil = correction && document.getElementById(correction.pencil);
+  if (pencil && !pencil.hidden) {
+    pencil.click();
+    const field = pencil.parentElement.querySelector(".correcting");
+    field.value = correction.value;
+    field.setSelectionRange(correction.caret, correction.end);
   }
   cued(page, nameOf(session));
 }

@@ -134,7 +134,7 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 |---|---|---|
 | `K1` | In a framed project, delivery work with no accepted cycle | `.nstack/handbook/project.md`, *What CI checks* |
 | `K2` | Delivery work from the cycle's end date — its first day over: the circuit breaker | `.nstack/handbook/project.md`, *What CI checks* |
-| `K3` | Delivery work that names no ready or in-progress deliverable | `.nstack/handbook/project.md`, *What CI checks* |
+| `K3` | Delivery work that names no ready or in-progress deliverable; or whose title — and, on GitHub, its one commit's subject when it has one — would not name the deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)` (given as `PR_TITLE` or `--title`; with none, not checked) | `.nstack/handbook/project.md`, *What CI checks* |
 | `K4` | The out-of-cycle label with no justification | `.nstack/handbook/project.md`, *What CI checks* |
 | `K5` | Delivery work for a deliverable someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
 
@@ -162,6 +162,7 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 | `L8` | Off GitHub, `checks: forge`: no CI is shipped there, so nothing would run the checks | `INSTALL.md` |
 | `L9` | A `forge` answer the project's files were not written for — changed by hand; `nstack update --forge` changes it. A remote on another known forge is said, never a gap | `INSTALL.md` |
 | `L10` | On GitHub, a line of the code owners file naming an owner GitHub does not know — an organisation by its bare name, a deleted user, a team without access — read from GitHub's own validation of the default branch's file. Unread, it is said, never counted | `07-governance.md` §7 |
+| `L11` | An agent tool's way in that does not lead to `AGENTS.md`: the adapter of a declared tool that needs one — `.gemini/settings.json` for `gemini-cli`, `.aider.conf.yml` for `aider` — missing or not naming it; a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` at the root or in a module without an `@AGENTS.md` line, whatever the `agents` answer. An `agents` answer written as no comma-separated list — `null`, a YAML list — is a gap, the engine reading it as no tool declared. An unknown tool, or an adapter left for a tool no longer declared, is said, never a gap | `04-ai-context.md` §3 |
 
 ## G — the forge's settings
 
