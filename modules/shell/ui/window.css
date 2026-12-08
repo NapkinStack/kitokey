@@ -65,6 +65,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .menu-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); max-width: 36ch; white-space: normal; font-size: var(--fs-small); color: var(--color-private); }
 .menu-note .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); }
 /* D121: the meeting's bar of actions, each its words beside its icon; « Agenda »'s count after its words. */
+.bar-action { white-space: nowrap; }
 .bar-action .count { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
 .back { color: var(--soft); text-decoration: none; font-weight: 500; padding: 10px 4px; }
 /* The controls (D89): 32 px high on a 4 px grid, bordered with --edge. */
@@ -229,6 +230,8 @@ select:hover, select:focus { border-color: var(--edge); }
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
 .agreement { width: min(560px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+/* A ghost button as wide as its words, not the column's (#1544, v5 audit B2). */
+.agreement > .button { align-self: flex-start; }
 .agreement h1 { margin: 0; font-size: 22px; line-height: 1.25; }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
 .goes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

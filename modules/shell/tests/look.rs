@@ -1087,8 +1087,10 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
-    // A button of the family is 32 px high, as the design system draws it (D155).
-    assert_eq!(declared(STYLE, ".button", "height").as_deref(), Some("32px"));
+    // A button of the family is at least 32 px high, as the design system draws it (D155); a long label wraps
+    // in it, taller, rather than run out of its card (WCAG 2.2 SC 1.4.10, #1544).
+    assert_eq!(declared(STYLE, ".button", "min-height").as_deref(), Some("32px"));
+    assert_eq!(declared(STYLE, ".button", "height"), None);
     for (selector, _) in SMALLER {
         assert!(
             all.iter().any(|(found, _)| found == selector),

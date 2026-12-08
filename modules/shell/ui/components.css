@@ -2,14 +2,15 @@
    nor one of the window's older names (tests/look.rs). Their states are the platform's — :hover, :active,
    :focus-visible, [disabled] —; the gallery (#/gallery) shows each at rest by a class of the same name. */
 
-/* A button (D89: 32 px high). Primary: the one action a view is for; secondary on the surface; ghost, words
+/* A button (D89: at least 32 px high; a long label wraps inside its box, never past its card — WCAG 2.2 SC 1.4.10, #1544;
+   a row that needs one line keeps it: the bar, .check-actions, the sidebar's record). Primary: the one action a view is for; secondary on the surface; ghost, words
    alone; icon, a square with its name in `aria-label` and a tooltip; destructive, red, its action confirmed
    in a dialog whose « Annuler » is focused (PDR-0008). */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
-  height: 32px; padding: 0 var(--sp-3); border: 1px solid transparent; border-radius: var(--r-sm);
-  background: transparent; color: var(--color-text); font: 600 var(--fs-body) var(--font-text);
-  white-space: nowrap; cursor: pointer;
+  min-height: 32px; max-width: 100%; padding: var(--sp-1) var(--sp-3); border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--color-text); font: 600 var(--fs-body) var(--font-text); text-align: center;
+  cursor: pointer;
   transition: background-color var(--d-instant) var(--ease-out), transform var(--d-fast) var(--ease-out);
 }
 /* Pressed, it sinks by a pixel (v5); disabled, it does not. */
