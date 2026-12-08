@@ -1896,3 +1896,19 @@ fn a_making_is_the_design_systems_progress_card() {
     let window = without_css_comments(include_str!("../ui/window.css"));
     assert!(!window.contains(".card.making"), "a `.card.making` rule is left in window.css");
 }
+
+/// D152 (the UX audit's M2, D124's « monospace only for keys »): a date, a time, a length or a size is written in the
+/// text face, its figures tabular; the window keeps `monospace` for a key alone (`.keys`).
+#[test]
+fn monospace_is_for_keys_alone() {
+    let set: Vec<String> = rules(include_str!("../ui/window.css"))
+        .into_iter()
+        .filter(|(selector, body)| body.contains("monospace") && selector != ".keys")
+        .map(|(selector, _)| selector)
+        .collect();
+    assert_eq!(
+        set,
+        Vec::<String>::new(),
+        "rules of window.css setting monospace other than `.keys`"
+    );
+}
