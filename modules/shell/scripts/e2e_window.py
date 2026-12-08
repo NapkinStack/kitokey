@@ -13264,7 +13264,7 @@ def dates_mentioned(now: dt.datetime) -> None:
 
 def actions_rows(now: dt.datetime) -> None:
     """AK. A meeting's actions as rows: Qui · Quoi · Pour quand (D46)."""
-    print("AK. the minutes' actions as rows — who in its colour, by when in monospace, an item that does not split shown as written (D46)")
+    print("AK. the minutes' actions as rows — who in its colour, by when in the text face with tabular figures, an item that does not split shown as written (D46)")
     meetings = WORK / "acting"
     folder = meetings / "2026-10-28_14-00"
     session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
@@ -13301,10 +13301,10 @@ def actions_rows(now: dt.datetime) -> None:
             "const of = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; document.querySelector('#meeting').append(p);"
             " const c = getComputedStyle(p).color; p.remove(); return c; };"
             "const s = (q) => getComputedStyle(document.querySelector(q));"
-            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), s('#meeting table.actions td.when').fontFamily,"
+            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
-        check("who in its colour, by when in monospace, « non précisé » in the soft colour",
-              looks[0] and "monospace" in looks[1] and looks[2], looks)
+        check("who in its colour, by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
+              looks[0] and "monospace" not in looks[1][0] and "tabular-nums" in looks[1][1] and looks[2], looks)
         # Long names and dates come back to the line: nothing overflows the card, at 1100 nor at 640 px.
         wide = "const b = document.querySelector('#meeting .minutes .body'); return [b.scrollWidth, b.clientWidth]"
         held = browser.execute_script(wide)
@@ -17313,13 +17313,15 @@ def window_looks(now: dt.datetime) -> None:
 
 def meeting_head_v5(browser, theme: str) -> None:
     """D152 (the UX audit's M3, v5's header): the meeting's title in the display face at 24 px, and its date with
-    « Titre proposé par Kitokey » on one line from 840 px on; the window given back at 1920 px."""
+    « Titre proposé par Kitokey » on one line from 840 px on, the mark never cut in two below; the window given back at 1920 px."""
     read = ("const h = document.querySelector('#meeting .meeting-title h1'), on = document.querySelector('#meeting .meeting-head .on');"
             " if (!h || !on) return null; const s = getComputedStyle(h), r = document.createRange(); r.selectNodeContents(on);"
             " return {face: s.fontFamily.split(',')[0].replace(/[\"']/g, '').trim(), size: s.fontSize, guessed: !!on.querySelector('.guessed'),"
-            " lines: new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size}")
+            " lines: new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size,"
+            " mark: ((m) => { if (!m) return 0; const k = document.createRange(); k.selectNodeContents(m);"
+            " return new Set([...k.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size; })(on.querySelector('.guessed'))}")
     got = {}
-    for width in (1920, 1100, 840):
+    for width in (1920, 1100, 840, 640, 420):
         browser.set_window_size(width, 1080)
         if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
             browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), 1080)
@@ -17331,8 +17333,10 @@ def meeting_head_v5(browser, theme: str) -> None:
         browser.set_window_size(2 * 1920 - browser.execute_script("return innerWidth"), 1080)
         wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 5)
     check(f"{theme}: the meeting's title in Bricolage Grotesque at 24 px, its date and « Titre proposé par Kitokey » on one line at 1920, 1100 and 840 px (D152, the UX audit's M3)",
-          sorted(got) == [840, 1100, 1920] and all(g and g["face"] == "Bricolage Grotesque" and g["size"] == "24px" and g["guessed"] and g["lines"] == 1
-                                                    for g in got.values()), got)
+          all(got.get(w) and got[w]["face"] == "Bricolage Grotesque" and got[w]["size"] == "24px" and got[w]["guessed"] and got[w]["lines"] == 1
+              for w in (1920, 1100, 840)), got)
+    check(f"{theme}: « Titre proposé par Kitokey » never cut in two at 640 and 420 px, where the date may take two lines (D152)",
+          all(got.get(w) and got[w]["mark"] == 1 for w in (640, 420)), {w: got.get(w) for w in (640, 420)})
 
 
 def pages_seen(now: dt.datetime) -> None:
