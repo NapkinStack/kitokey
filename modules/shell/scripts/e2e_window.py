@@ -13309,7 +13309,7 @@ def actions_rows(now: dt.datetime) -> None:
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
         "- Relancer le fournisseur — Paul\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
-        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Rien\n")
+        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
@@ -13328,7 +13328,8 @@ def actions_rows(now: dt.datetime) -> None:
             "const th = [...document.querySelectorAll('#meeting table.actions thead th')];"
             "return [th.map(t => t.textContent), th.every(t => { const r = t.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; })]")
         check("no visible headers: Qui, Quoi, Pour quand their names for assistive technology", heads == [["Qui", "Quoi", "Pour quand"], True], heads)
-        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made.
+        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made —
+        # a section whose only item is « Rien » is one where nothing was made (D151), so the third holds a real item.
         empties = browser.execute_script("return document.querySelectorAll('#meeting .minutes .body .empty-section').length")
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
