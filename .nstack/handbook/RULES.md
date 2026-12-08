@@ -175,7 +175,7 @@ repository *unguarded*; `W1` does not run.
 | `G1` | A direct push to the default branch is possible | `07-governance.md` §7 |
 | `G2` | No approving review is required | `07-governance.md` §7 |
 | `G3` | No code owner review is required | `07-governance.md` §7 |
-| `G4` | A check of the list is not required | `07-governance.md` §8 |
+| `G4` | A check of the list is not required, or required from another source than GitHub Actions | `07-governance.md` §7 |
 | `G5` | No secret scanning, or no push protection | `08-quality.md` §6 |
 | `G6` | No private vulnerability reporting, on a public repository | `SECURITY.md` |
 | `G7` | Actions allowed beyond the list | `07-governance.md` §7 |
@@ -193,4 +193,4 @@ repository *unguarded*; `W1` does not run.
 | `G19` | A default branch other than `main`, which no workflow watches | `07-governance.md` §7 |
 | `G20` | A hold of a deliverable that can be force-pushed or deleted: the one way past its refusal | `project.md`, *Who holds a deliverable* |
 | `G21` | Where another agent approves, the one who pushed last approving what they pushed | `07-governance.md` §7 |
-| `G22` | A branch merged without being up to date with main: two changes green apart, red together | `07-governance.md` §7 |
+| `G22` | A branch merged without being up to date with main: two changes green apart, red together — or a merge queue whose entries the required checks' workflows never run on, or that waits on `nstack / local checks`, which nothing posts on an entry | `07-governance.md` §7 |
