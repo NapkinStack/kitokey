@@ -8202,8 +8202,10 @@ KEY_CONTROLS = (
     "const place = (p) => p.id ? `#${p.id}` : `${p.tagName}.${[...p.classList].join('.')}`;"
     "return [...document.querySelectorAll(arguments[0])].filter(shown).map((e) => {"
     " const m = e.type === 'radio' && e.name ? null : member(e);"
-    " const group = e.type === 'radio' && e.name ? `radio ${e.name}` : m ? `${m.getAttribute('role')} in ${place(m.parentElement)}` : null;"
-    " return [e.dataset.ce, e.id || `${e.tagName}.${e.className}`, e.tabIndex, group, m === e || e.type === 'radio']; })")
+    # The meetings' list (D147): one Tab stop, its rows reached by ↑ ↓ (roving tabindex), with no role of its own.
+    " const row = e.matches('#groups .session');"
+    " const group = e.type === 'radio' && e.name ? `radio ${e.name}` : row ? 'session in #groups' : m ? `${m.getAttribute('role')} in ${place(m.parentElement)}` : null;"
+    " return [e.dataset.ce, e.id || `${e.tagName}.${e.className}`, e.tabIndex, group, m === e || e.type === 'radio' || row]; })")
 # A group is named by what survives a redraw — its radios' name, or its members' role and their parent's
 # id or classes —: a radio chosen by an arrow can draw its section again (s106ce6). Its one Tab stop is
 # found in the page as it is then — the radio checked, or the member at tabIndex 0 — and focused; none,
@@ -8211,6 +8213,7 @@ KEY_CONTROLS = (
 KEY_LEAD = ("const [kind, name] = arguments;"
             "const lead = kind === 'radio' ? document.querySelector(`input[type=radio][name='${CSS.escape(name)}']:checked`)"
             " ?? document.querySelector(`input[type=radio][name='${CSS.escape(name)}']`)"
+            " : kind === 'session' ? document.querySelector('#groups .session[tabindex=\"0\"]')"
             " : [...document.querySelectorAll(`[role='${kind}']`)].find((m) => m.tabIndex === 0 && m.parentElement"
             " && (m.parentElement.id ? `#${m.parentElement.id}` : `${m.parentElement.tagName}.${[...m.parentElement.classList].join('.')}`) === name);"
             "if (!lead) return null; lead.focus(); lead.dataset.ce ??= 'late ' + String(++window.__ce); return lead.dataset.ce")
@@ -8218,7 +8221,8 @@ KEY_LEAD = ("const [kind, name] = arguments;"
 # mark and its group, named as above.
 KEY_ARROWED = ("const e = document.activeElement, m = e.closest('[role]'), p = m && m.parentElement;"
                "const place = (q) => q.id ? `#${q.id}` : `${q.tagName}.${[...q.classList].join('.')}`;"
-               "return [e.dataset.ce ?? null, e.type === 'radio' && e.name ? `radio ${e.name}` : p ? `${m.getAttribute('role')} in ${place(p)}` : null]")
+               "return [e.dataset.ce ?? null, e.type === 'radio' && e.name ? `radio ${e.name}` : e.matches('#groups .session') ? 'session in #groups'"
+               " : p ? `${m.getAttribute('role')} in ${place(p)}` : null]")
 # WCAG 2.5.8, measured as its words have it: each target shown is 24 by 24 CSS px — a hundredth of a
 # pixel left for the sub-pixel rounding —, or a circle of 24 px across, centred on its box, cuts no
 # other target and no other small target's circle. A target in a sentence is the criterion's own
@@ -8346,6 +8350,15 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         # A list of tabs is moved through by → (WAI-ARIA APG's Tabs, horizontal), any other group by ↓.
                         ActionChains(browser).send_keys(Keys.ARROW_RIGHT if group.startswith("tab ") else Keys.ARROW_DOWN).perform()
                         to = browser.execute_script(KEY_ARROWED)
+                        # The meetings' list (D147): ↓ from its last row goes nowhere, ↑ then; either opens that row's
+                        # meeting, so the surface swept is asked for again, for the groups after it.
+                        if group.startswith("session "):
+                            if to[0] == lead:
+                                ActionChains(browser).send_keys(Keys.ARROW_UP).perform()
+                                to = browser.execute_script(KEY_ARROWED)
+                            browser.execute_script("location.hash = arguments[0]", address or "#/")
+                            if not wait_for(browser, drawn, 5):
+                                unmoved.append((group, "the surface not drawn again"))
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
                         # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
@@ -13052,10 +13065,14 @@ def palette_used(now: dt.datetime) -> None:
         hint = browser.execute_script("const f = document.getElementById('find'); return [f.title, f.getAttribute('aria-keyshortcuts')]")
         check("the sidebar's « Rechercher » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
               hint == ["Rechercher une action ou une réunion (Ctrl+K)", None], hint)
-        # From a field, Ctrl+K is not taken (criterion 1): the sidebar's search keeps the keys.
+        # From a field, Ctrl+K opens the palette all the same (D147, superseding D128b's criterion 1: a Ctrl key is the
+        # window's, as VS Code's and Linear's); Échap closes it.
         browser.find_element(By.ID, "find").click()
         chord(browser, Keys.CONTROL, "k")
-        check("in a field, Ctrl+K opens nothing", browser.execute_script(seen) is None, browser.execute_script(seen))
+        from_field = wait_for(browser, lambda b: b.execute_script(seen) is not None, 3)
+        chord(browser, Keys.ESCAPE)
+        closed = wait_for(browser, lambda b: b.execute_script(seen) is None, 3)
+        check("in a field, Ctrl+K opens the palette; Échap closes it (D147)", from_field and closed, [from_field, closed])
         # Opened from a real element, the meeting's row, so that Échap has a place to give the focus back to.
         browser.execute_script("const r = document.querySelector('#groups .session'); r.dataset.paletteFrom = 'yes'; r.focus()")
         got = opened(browser)
@@ -14913,8 +14930,10 @@ def two_panes(now: dt.datetime) -> None:
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
                 "return [document.getElementById('sidebar').contains(e) ? 'side' : document.getElementById('pane').contains(e) ? 'pane' : 'other',"
                 " drawn && focused !== rest && document.activeElement === e, e.id || e.className || e.tagName]"))
-        places = [place for place, _, _ in stops]
         unseen = [name for _, seen_, name in stops if not seen_]
+        # One time round the page: the list one Tab stop (D147), 45 Tabs go round more than once.
+        stops = stops[:next((at for at in range(1, len(stops)) if stops[at][2] == stops[0][2]), len(stops))]
+        places = [place for place, _, _ in stops]
         # The pane's stops in one run: none of the sidebar's between them — past the last, the page starts again.
         last = len(places) - 1 - places[::-1].index("pane") if "pane" in places else 0
         check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Start recording", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
