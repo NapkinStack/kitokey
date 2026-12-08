@@ -19065,6 +19065,26 @@ def zoomed_with_keys(now: dt.datetime) -> None:
         zoom(browser, "0")
         back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
         check("Ctrl 0: the page back to its size, its width 1100 CSS px", back, inner(browser))
+        # The French AZERTY keyboard, our users' default (ines, #1551): its digit row's 0 key says « à » unshifted, its
+        # « - » is the 6 key, its « = » the key right of « ) ». WebDriver cannot type them, so they are sent as the
+        # keyboard sends them; on macOS the platform's ⌘ stands for Ctrl.
+        azerty = lambda b, key, code: b.execute_script(
+            "const mac = /Mac/.test(navigator.platform);"
+            "(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', "
+            "{key: arguments[0], code: arguments[1], ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true}))", key, code)
+        azerty(browser, "=", "Equal")
+        azerty(browser, "=", "Equal")
+        grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
+        check("AZERTY, Ctrl = pressed twice: the page zoomed by 40 % at least", grown, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à (the 0 key): the page back to its size, its width 1100 CSS px", back, inner(browser))
+        azerty(browser, "-", "Digit6")
+        shrunk = wait_for(browser, lambda b: inner(b) >= 1300, 5)
+        check("AZERTY, Ctrl − (the 6 key): the page zoomed out by 20 %, its width 1375 CSS px", shrunk, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à after Ctrl −: the page back to its size", back, inner(browser))
 
 
 def main() -> int:
