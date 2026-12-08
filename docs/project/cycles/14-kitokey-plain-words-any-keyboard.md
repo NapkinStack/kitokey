@@ -264,6 +264,13 @@ underline. `.seg` stays for a value among a few (D149's listening choice), its c
 Two button families live side by side today (`.open` and `.primary`, 32 uses, against `.button`, 15). Primer and the
 GNOME HIG keep one family and one suggested action per view. Merged before D137's Store shots are made again.
 
+Amended on 2026-12-08, by the decider's approval of this change: D155 supersedes D150's « the example is a link ». The
+example becomes `.button.ghost`, the family's tertiary variant, like every other `.link` today (« Passer », the local
+agreement, the announcement's copy, the bar's last meeting); D155's pull request moves D150's check to it. « Enregistrer »
+still leads as the view's one primary action, which is what D150's clause was for (audit M5). Leaders: Primer's
+invisible Button and the GNOME HIG's flat button for a tertiary action beside a suggested one. Keeping `.link` for the
+example alone would leave a second family for one element.
+
 ### D156
 Ten hardcoded durations and five radii off the scale (audit F6). The disclosure glyph and the sections' gap are done
 here unless D149 already does them. Left out: expressive motion.
