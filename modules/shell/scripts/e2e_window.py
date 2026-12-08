@@ -16585,10 +16585,10 @@ def confidential_kept(now: dt.datetime) -> None:
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
         # A section whose only words are « Rien », « Aucun », « None » or « Nothing » is said as one with nothing (D151, m2).
         nothing = browser.execute_script(
-            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Rien de spécial à dire</p>';"
+            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Nothing</p><h2>E</h2><p>Rien de spécial à dire</p>';"
             " sectionsSaid(b, words); return [...b.querySelectorAll('h2')].map((h) => h.nextElementSibling?.textContent ?? null)")
-        check("a section whose only words are « Rien », « Aucun » or « None » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
-              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
+        check("a section whose only words are « Rien », « Aucun », « None » or « Nothing » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
+              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
         check("its page says it, the switch on, nothing said to have left",
               shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
