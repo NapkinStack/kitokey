@@ -1796,10 +1796,11 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
 let searchWarmed = false;
 // D147: the list is one Tab stop (WAI-ARIA APG, roving tabindex; Apple Mail's, GNOME Files'), ↑ ↓ J K inside it:
 // the row focused, else the meeting shown, else the first. 30 meetings are as many Tabs away from the page as 7.
+// Only a row a filter left shown is the stop: a hidden one would leave the list out of Tab (WCAG 2.2 SC 2.1.1).
 function rowStop(to = document.activeElement?.closest?.("#groups .session")) {
   const rows = [...document.querySelectorAll("#groups .session")];
-  const stop = to ?? rows.find((row) => row.getAttribute("aria-current") === "page")
-    ?? document.querySelector("#groups li:not([hidden]) .session");
+  const shown = rows.filter((row) => !row.closest("li").hidden);
+  const stop = to ?? shown.find((row) => row.getAttribute("aria-current") === "page") ?? shown[0];
   for (const row of rows) row.tabIndex = row === stop ? 0 : -1;
 }
 document.getElementById("groups").addEventListener("focusin", (event) => {
@@ -1834,6 +1835,7 @@ function titleFiltered(typed) {
     section.hidden = !some;
     any ||= some;
   }
+  rowStop();
   return any;
 }
 
