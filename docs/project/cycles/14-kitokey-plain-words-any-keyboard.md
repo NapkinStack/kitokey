@@ -168,12 +168,11 @@ deliverables:
       - "Given a model to fetch, when its button is pressed, then the same box (± 1 px in x, y, width and height) becomes a `role=progressbar` whose `aria-valuenow` rises, with an `aria-label` naming the task and the bytes beside; at rest the button's label is at most 28 characters, the size in its `.says`; at 420 px nothing overflows its card; held by the e2e"
       - "Given a transcript being redone, when the engine reports a position, then D153's track is filled by it; when it does not, the first criterion applies; held by the e2e"
   - id: D166
-    title: "A cold start never shows an empty window: the canvas from the first frame, the Kitokey mark only while the list is not drawn after 300 ms"
+    title: "A cold start never flashes white: the window paints the canvas colour of its theme from its creation, before WebKit draws"
     module: shell
     state: ready
     acceptance:
-      - "Given the default store, when Kitokey starts, then `#boot` never becomes visible (opacity 0 throughout, recorded by a MutationObserver the test installs) before `#list` is drawn; held by the e2e"
-      - "Given a store seeded to answer in 900 ms, when Kitokey starts, then `#boot` is visible from 300 ± 50 ms until the list is drawn, then gone; its dot has exactly one animation, of 600 ms at most; under `prefers-reduced-motion: reduce`, `getAnimations()` on `#boot` and its dot is empty; `#boot` is `aria-hidden` and the app's root `aria-busy=true` until the list is drawn, then `false`; the list's first row has the same box at its first frame and 500 ms later (± 1 px); held by the e2e"
+      - "Given the main window's creation (its configuration or its builder) and `index.html`, when the shell's tests run, then the window's background is `--color-canvas` of the theme in force, light and dark, as `tokens.css` defines them, and `<html>` carries that colour inline before any stylesheet; held by a test of the shell comparing both with `tokens.css`. Which option of the module's Tauri version sets a window's background is the author's to confirm first; if none does, the author says so and stops (law 2)"
 ---
 
 # Cycle 14 — Kitokey in plain words, at any size, by any keyboard
@@ -208,12 +207,11 @@ focus ring (option A), the empty state's first direction (the meeting becomes a 
 §4b, the « already sent » chip as an icon alone, and the share glyph before « Partager »; the calling app's mark on a
 meeting's row goes to the next framing. At 11:25 the same day the decider asked that the app's messages have one
 fixed, drawn place (`d161/report.md`). This fourth amendment adds them: D159 gains three criteria, D161 to D166 are new.
-The auditor sizes them 18 to 26.5 author days (2026-12-08, from the code at main 3960691: D161's items 1, 2 and 4
-4–6, D162 2–3, D163 2–3, D164 3–5, D165 3.5–4.5, D166 1–1.5, D159's additions 2.5–3.5). At the ratio the earlier
+The auditor sizes them (2026-12-08, from the code at main 3960691: D161's items 1, 2 and 4
+4–6, D162 2–3, D163 2–3, D164 3–5, D165 3.5–4.5, D166 0.5–1, D159's additions 2.5–3.5), 17.5 to 26 in all. At the ratio the earlier
 amendments kept (about two days of cycle for three author days), the framer proposes that the appetite grow by
 15 days, the circuit breaker moving from 2026-12-22 to 2027-01-06; the appetite is the decider's, and their approval
-of this change is the gesture. D166 rests on a measure fixed in advance (its section): if the measure drops it, the
-appetite grows by 14 days.
+of this change is the gesture.
 
 | Audit item (§7) | Deliverable | Findings | Size |
 |---|---|---|---|
@@ -241,7 +239,7 @@ appetite grows by 14 days.
 | decider7 4, d158b §6 | D163 | the empty state | 2–3 d |
 | decider7 5, mocks §4b | D164 | the player | 3–5 d |
 | d158b §2–§4 | D165 | long waits | 3.5–4.5 d |
-| d158b §1, decider7 1 | D166 | the launch | 1–1.5 d |
+| d158b §1, decider7 1; coldstart | D166 | the launch: the canvas from the first frame | 0.5–1 d |
 
 Order: D144's sentence case, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
 then D160 (it moves the header and the redo dialog), then D144's hybrid bar and tooltip (it needs the bar D160 leaves), then D157 (its check then guards the rest), D146, D147, D154 and
@@ -250,7 +248,7 @@ D158, then D148, then D149–D152, D156 and D159.
 Amended on 2026-12-08 for D161–D166: D161's second criterion first (a failure said and erased in 5 s is an
 accessibility defect), D162 with D155's third part (same rules, same files, as the auditor advises), then D159's
 additions, D165 (it builds on D153's card), D164, D163 (its picture rhymes with D164's bars), D161's other criteria,
-and D166 last, once its measure is read.
+and D166, small, whenever a slot frees.
 
 The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160, and the same evening
 that every item of the design audit goes before the tag; the 2026-12-08 amendment puts D161 to D166 in that cycle, so
@@ -442,14 +440,22 @@ already held when they were chosen, so they are a deliverable of their own, D158
 a Lottie runtime, streamed minutes.
 
 ### D166
-The decider was not convinced by « no mark at launch »; the auditor's counter-study (`d158b/amend.md` §1: Apple HIG
-*Launching*, Windows' optional splash, Slack, Discord, Teams, GNOME) reads that on the desktop a mark is right only to
-fill a real gap, and every leader shrinks that gap. The rule was fixed before the measure: if the cold start's median
-(window shown to `#list` drawn, release build) is under 300 ms, and also under 300 ms with the page cache evicted on
-2 cores, the mark would never show and D166 leaves the cycle; between 300 ms and 1 s it is built as proposed; over
-1 s on any variant, D166 is built as proposed and the slow start is filed apart, an issue for the next framing
-(`audit-2026-12-design/coldstart/RUN-coldstart.md`, *How the result is read*). MEASURE_PLACEHOLDER Left out:
-a full-screen splash, a looping animation, the mark on any window but the first.
+The decider chose a Kitokey mark at launch only when the window is not ready after 300 ms (`d158b/amend.md` §1, from a
+counter-study of desktop launches: Apple HIG *Launching*, Windows' optional splash, Slack, Discord, Teams, GNOME). The
+rule was fixed before the measure (`audit-2026-12-design/coldstart/RUN-coldstart.md`). The measure (partial
+`i-aud-coldstart-3960`, main 39606911, 2026-12-08 15:18, 60 launches): from the process's start to the list drawn, the
+release build's medians are 333 ms with no meeting, 382 with 50, 493 with 500, 473 with the page cache evicted, 428 on
+2 cores and 421 with software rendering; none of the 60 passed 1 s. About 240 ms go before the webview's origin
+(WebKit's start, 318 to 329 evicted), then 89 to 251 ms from the origin to the list drawn (255 at most in 30 release
+launches). The mark lives in the page, so its 300 ms delay starts only at the webview's origin: in no launch would it
+have shown. The auditor corrected their own rule on that reading: code for a state nobody sees; NN/g's *Progress
+indicators* shows an indicator only past about 1 s. The decider's choice is therefore held without a mark: the case it
+waited for does not happen. What remains is the first frame: D166 paints the canvas colour from the window's creation,
+so a dark launch never shows a white frame before WebKit (`d158b` §1, the proposal's first step).
+Reserves, none of which turns the reading: the eviction is not proven (`fincore` read -1), software rendering is not
+confirmed (the renderer is masked), the machine's load outside the queue is unknown. Seen beside it, not a defect: the
+release build starts no faster than debug, since the cost is WebKit and drawing the rows; to watch at 500 meetings.
+Left out: the launch mark itself (*Later*), a full-screen splash, a looping animation.
 
 ## Carried from cycle 13
 
@@ -467,6 +473,7 @@ ids by a re-framing once given.
 | D148 | the decider | approve the pull request touching `.github/` (CODEOWNERS) |
 | D148 | the coordinator | after each merge touching `ui/` or `design-system/`, republish `modules/shell/design-system/project/` to Claude Design |
 | D146 | a person on a 200 % monitor | open a meeting, press Ctrl + twice: nothing cut (the e2e runs at scale 1 only) |
+| D166 | a person | record the screen through a launch in the dark theme: no frame of it is white |
 | D161 | a person with Orca | make a version current, Tab to the toast's « Annuler » and press it: Orca reads the toast, and it is still there |
 
 ## Out of scope
@@ -484,7 +491,8 @@ Partner Center and Apple validate the accounts. Follow GNOME's text size at star
 From the 2026-12-08 amendment: D161's one banner component and slot (`d161/report.md` §4 item 3, M), unless the
 decider grows the appetite for it; the calling app's mark on a meeting's row (Zoom, Meet, Teams), low gain by the
 decider's word, and it would need the app stored with the meeting, which is deliberately not logged today
-(main.rs:808): reopen it with that privacy question; a destination's brand mark on a sent meeting's row.
+(main.rs:808): reopen it with that privacy question; a destination's brand mark on a sent meeting's row; the launch mark (`d158b` §1), to reconsider if the same probe,
+run again, measures a start over 1 s.
 
 ## Open questions
 
@@ -493,7 +501,7 @@ coordinator republishes), the tag (it waits for D144–D152).
 
 **Not blocking:**
 - M6's card names (D145): « Auto, sur cet ordinateur » and names by role, *framer, to confirm*.
-- The appetite of the 2026-12-08 amendment: 15 days proposed (14 if D166's measure drops it), *framer, to confirm*.
+- The appetite of the 2026-12-08 amendment: 15 days proposed, *framer, to confirm*.
 
 ## Closure
 
