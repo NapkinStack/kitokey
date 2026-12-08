@@ -4119,7 +4119,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
-            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"]
+            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
             check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
                   grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
@@ -4165,7 +4165,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
-            en_tabs = ["Recording", "Listening and writing", "Sharing", "Storage and privacy", "General"]
+            en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
             check("in English too: its five tabs, in order (D95, D123)",
                   grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
             check("the tray's menu speaks it at once, with no restart", wait_for(browser, lambda b: tray_labels() == english, 5), tray_labels())
@@ -5010,7 +5010,7 @@ def settings_tabbed(now: dt.datetime) -> None:
         heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
         check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
-              drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"]
+              drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
         # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
         # tab on the same line and none cut off; « Confidentialité »'s section keeps its full name as its heading.
@@ -12853,13 +12853,13 @@ def palette_used(now: dt.datetime) -> None:
         got = typed(browser, "reglages")
         sections = options(got, "Actions")
         check("« reglages », accents aside: each tab of Settings, « Réglages » then its name",
-              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général"))
+              all(f"Réglages {name}" in sections for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"))
               and not options(got, "Réunions"), got.get("groups"))
         # A path's chevron is hidden from a screen reader: the option is named with its parts apart, as a path is read.
         named = browser.execute_script(
             "return [...document.querySelectorAll('#palette [role=option]')].map((o) => o.getAttribute('aria-label'))")
         check("each tab's option named « Réglages, » then its name, not « Réglages Général » run together",
-              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Stockage et confidentialité", "Général")),
+              all(f"Réglages, {name}" in named for name in ("Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général")),
               named)
         # The arrows move the active option, the focus staying in the field (APG); Entrée acts on it.
         got = typed(browser, "e")
