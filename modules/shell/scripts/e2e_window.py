@@ -12348,6 +12348,16 @@ def keys_taught(now: dt.datetime) -> None:
             chord(browser, key)
         typed = browser.execute_script("return [document.getElementById('search').value, location.hash, !!document.getElementById('keys-sheet')]")
         check("in a field, J and « ? » are typed, the page stays", typed == ["j?", rows[0], False], typed)
+        # Ctrl+R from that field: a recording starts, and Ctrl+R there again stops it (D147, K3: the Ctrl keys are the window's).
+        live_ = "return document.getElementById('record').classList.contains('live')"
+        chord(browser, Keys.CONTROL, "r")
+        started = wait_for(browser, lambda b: b.execute_script(live_), 10)
+        time.sleep(0.6)
+        browser.execute_script("document.getElementById('search').focus()")
+        chord(browser, Keys.CONTROL, "r")
+        ended = wait_for(browser, lambda b: not b.execute_script(live_), 10)
+        check("in a field, Ctrl+R records; Ctrl+R there again stops (D147)", started and ended,
+              [started, ended, browser.execute_script("return document.activeElement?.id")])
         browser.execute_script("const f = document.getElementById('search'); f.value = ''; f.dispatchEvent(new Event('input'))")
         # Ctrl+, then Échap: Settings, and back where the user was.
         to_body(browser)
