@@ -17313,7 +17313,7 @@ def window_looks(now: dt.datetime) -> None:
 
 def meeting_head_v5(browser, theme: str) -> None:
     """D152 (the UX audit's M3, v5's header): the meeting's title in the display face at 24 px, and its date with
-    « Titre proposé par Kitokey » on one line from 840 px on, the mark never cut in two below; the window given back at 1920 px."""
+    « Titre proposé par Kitokey » on one line from 840 px on; below, the mark on one line with the fixture's date (regression only); the window given back at 1920 px."""
     read = ("const h = document.querySelector('#meeting .meeting-title h1'), on = document.querySelector('#meeting .meeting-head .on');"
             " if (!h || !on) return null; const s = getComputedStyle(h), r = document.createRange(); r.selectNodeContents(on);"
             " return {face: s.fontFamily.split(',')[0].replace(/[\"']/g, '').trim(), size: s.fontSize, guessed: !!on.querySelector('.guessed'),"
@@ -17335,7 +17335,7 @@ def meeting_head_v5(browser, theme: str) -> None:
     check(f"{theme}: the meeting's title in Bricolage Grotesque at 24 px, its date and « Titre proposé par Kitokey » on one line at 1920, 1100 and 840 px (D152, the UX audit's M3)",
           all(got.get(w) and got[w]["face"] == "Bricolage Grotesque" and got[w]["size"] == "24px" and got[w]["guessed"] and got[w]["lines"] == 1
               for w in (1920, 1100, 840)), got)
-    check(f"{theme}: « Titre proposé par Kitokey » never cut in two at 640 and 420 px, where the date may take two lines (D152)",
+    check(f"{theme}: « Titre proposé par Kitokey » on one line at 640 and 420 px with the fixture's date (regression only, D152)",
           all(got.get(w) and got[w]["mark"] == 1 for w in (640, 420)), {w: got.get(w) for w in (640, 420)})
 
 
