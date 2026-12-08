@@ -469,6 +469,23 @@ def face_plain(browser, root: str, name: str) -> None:
     check(f"{name}: no host, port, domain or engine's name in a button, a state or a card (D145)", said is not None and not wrong, wrong or said)
 
 
+def buttons_fit(browser, root: str, name: str) -> None:
+    """WCAG 2.2 SC 1.4.10, reflow (#1544, the v5 audit's B1): at a narrow width, each button shown under `root` holds its
+    words — none runs out of its own box nor out of its card's — and the page scrolls no way but down."""
+    got = browser.execute_script(
+        "const root = document.querySelector(arguments[0]); if (!root) return null;"
+        " const out = [...root.querySelectorAll('.button')].filter(b => b.getClientRects().length && b.checkVisibility()).flatMap(b => {"
+        "  const box = b.getBoundingClientRect(), card = (b.closest('.card') || document.documentElement).getBoundingClientRect(), bad = [];"
+        "  if (b.scrollWidth > b.clientWidth + 1) bad.push('its words run out ' + b.scrollWidth + ' > ' + b.clientWidth);"
+        "  if (box.left < card.left - 0.5 || box.right > card.right + 0.5) bad.push('out of its card ' + Math.round(box.right) + ' > ' + Math.round(card.right));"
+        "  return bad.length ? [(b.id || b.textContent.trim()) + ': ' + bad.join(', ')] : []; });"
+        " const page = document.scrollingElement;"
+        " if (page.scrollWidth > page.clientWidth) out.push('the page scrolls sideways ' + page.scrollWidth + ' > ' + page.clientWidth);"
+        " return out;", root)
+    check(f"{name}: at {browser.get_window_size()['width']} px each button holds its words inside its card, the page never scrolls sideways (WCAG 2.2 SC 1.4.10)",
+          got == [], got)
+
+
 def nothing_private(browser, name: str) -> None:
     """Before a screenshot: the window's words hold no folder of the machine's."""
     text = browser.execute_script("return document.body.innerText")
@@ -1627,6 +1644,8 @@ def model_offered(now: dt.datetime) -> None:
             browser.set_window_size(width, 800)
             time.sleep(0.5)
             browser.execute_script("scrollTo(0, 0)")
+            if width == 420:
+                buttons_fit(browser, "body", "a meeting waiting for the model, its offer shown")
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d1116-untranscribed-{width}-{theme}", theme)
         browser.set_window_size(size["width"], size["height"])
@@ -19992,6 +20011,19 @@ def main() -> int:
             (WORK / "summary-args").unlink()
             window.file.write_text(window.file.read_text().replace('minutes_agreed = "openrouter.ai"\n', ""))
             to_agree("agree-local-open")
+            # A ghost button is as wide as its words, never stretched by its column (#1544, the v5 audit's B2).
+            ghost = browser.execute_script(
+                "const b = document.getElementById('agree-local-open'); if (!b) return null; const words = document.createRange(); words.selectNodeContents(b);"
+                " const s = getComputedStyle(b), edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(s[k]), 0);"
+                " return {box: Math.round(b.getBoundingClientRect().width), words: Math.round(words.getBoundingClientRect().width + edges)}")
+            check("the agreement's « Rédiger plutôt… » is as wide as its words, never the card's width (#1544, v5 audit B2)",
+                  ghost is not None and ghost["box"] <= ghost["words"] + 1, ghost)
+            size = browser.get_window_size()
+            browser.set_window_size(420, 800)
+            time.sleep(0.5)
+            buttons_fit(browser, "#agree", "the agreement")
+            browser.set_window_size(size["width"], size["height"])
+            time.sleep(0.3)
             press(browser, "agree-local-open")
             Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
             browser.find_element(By.ID, "agree-local-write").click()
