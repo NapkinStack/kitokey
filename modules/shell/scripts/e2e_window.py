@@ -15407,6 +15407,36 @@ def player_when_it_plays(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         got = shown(browser, playable.name)
         check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        # « Écouter », an icon button of the design system's (D155, the design audit's F4): its width the same playing or not,
+        # its name said by aria-label, an svg and no words in it; where the playback is read « m:ss / m:ss » in the text's
+        # face, its figures tabular (Spotify's, YouTube's player; no monospace).
+        PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
+                " const s = getComputedStyle(t), body = getComputedStyle(document.body).fontFamily;"
+                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'),"
+                " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
+                " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
+                " at: t.textContent, face: s.fontFamily === body && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+        rest = browser.execute_script(PLAY) or {}
+        check("« Écouter » an icon button: its name « Écouter » by aria-label, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
+              rest.get("label") == "Écouter" and rest.get("icon") and rest.get("words") == 0
+              and bool(re.fullmatch(r"0:00 / [1-9]?\d:\d\d", rest.get("at") or ""))
+              and rest.get("face") and rest.get("tabular"), rest)
+        press(browser, "play")
+        playing = wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Pause", 5)
+        moving = browser.execute_script(PLAY) or {}
+        check("pressed: « Pause » by aria-label, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
+              playing and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
+              and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
+              and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
+        press(browser, "play")
+        wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Écouter", 5)
+        # The button focused by the keyboard, as WebKit draws its ring (auditor-ba on #1532): shot in each theme.
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('play').focus({preventScroll: true})")
+        ringed = browser.execute_script("return document.getElementById('play').matches(':focus-visible')")
+        check("« Écouter » focused by the keyboard, its ring drawn (:focus-visible) for its shots (D155)", ringed, ringed)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d155-play-focused-{theme}", theme)
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
@@ -20636,16 +20666,16 @@ def main() -> int:
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
             paused = wait_for(browser, lambda b: b.execute_script(
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
-                " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text))
+                " && document.getElementById('play').getAttribute('aria-label') === 'Écouter'"), 5)
+            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").get_attribute("aria-label")))
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
             wait_for(browser, playing, 5)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "play")).click_and_hold().pause(0.3).release().perform()
             paused = wait_for(browser, lambda b: not playing(b), 3)
-            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").text == "Écouter",
-                  browser.find_element(By.ID, "play").text)
+            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter",
+                  browser.find_element(By.ID, "play").get_attribute("aria-label"))
             # By the keyboard alone: the drawing is a slider, a line plays from it on Enter.
             drawing = browser.find_element(By.CSS_SELECTOR, ".drawing")
             slider = lambda b: b.find_element(By.CSS_SELECTOR, ".drawing").get_attribute("aria-valuenow")
@@ -20700,12 +20730,12 @@ def main() -> int:
             check("drawn again, it plays on", count == 1 and playing(browser) and at(browser) > 2.5, (count, at(browser)))
             # From the start, through the end of the shorter track, to the end of the last.
             press(browser, "play")
-            wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             browser.find_element(By.CSS_SELECTOR, ".drawing").send_keys(Keys.HOME)
             press(browser, "play")
             past = wait_for(browser, lambda b: at(b) > 6.3, 12)
             check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
-            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             check("at the end of the last, the meeting stops", ended and not playing(browser))
             press(browser, "play")
             anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
