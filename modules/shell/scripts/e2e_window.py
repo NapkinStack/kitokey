@@ -431,9 +431,12 @@ def empty_led(browser, name: str) -> None:
         " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
         " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
         " example: x ? [x.classList.contains('link'), x.classList.contains('button')] : null,"
-        " folder: !!f && !c.contains(f) && e.contains(f), path: !!f && f.textContent !== '' && c.textContent.includes(f.textContent)}")
-    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, no folder in the card's words (D150)",
-          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not led["path"], led)
+        " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
+    # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
+    path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not path
+          and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
 
 
 def face_plain(browser, root: str, name: str) -> None:
@@ -17001,8 +17004,8 @@ def nothing_silent(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: shown(b, "none"), 5)
         check("no meeting: what to do first, never only a path", said and text(browser, "none-do").startswith("Pour commencer, cliquez sur Démarrer un enregistrement") and shown(browser, "empty-record"))
-        check("no meeting: its folder said from the home, in French (#1304)",
-              text(browser, "empty-folder") == "Les réunions sont enregistrées dans Dossier personnel / silence-none.", text(browser, "empty-folder"))
+        check("no meeting: the pane says the meetings stay on this computer, no folder (D150, v5's p-empty)",
+              text(browser, "empty-folder") == "Vos réunions restent sur cet ordinateur.", text(browser, "empty-folder"))
         browser.execute_script("document.getElementById('empty').scrollIntoView()")
         for theme in ("light", "dark"):
             shot_themed(browser, f"d67-none-{theme}", theme)
@@ -19314,10 +19317,12 @@ def main() -> int:
             said = not_saved()
             check("a folder that is not a whole path is said, and nothing changes", said.startswith("Non enregistré") and window.file.read_text() == text, said)
             browser.execute_script("location.hash = '#/'")
-            # Said from the home, as Settings says it (#1304): never the machine's path.
-            listed = wait_for(browser, lambda b: b.find_element(By.ID, "empty-folder").text
-                              == "Les réunions sont enregistrées dans Dossier personnel / elsewhere / Kitokey.", 5)
-            check("the list reads the folder chosen, said from the home", listed, browser.find_element(By.ID, "empty-folder").text)
+            # The pane names no folder (D150): a meeting put in the folder chosen is what the list shows.
+            session(elsewhere / "2026-10-20_09-00", now - dt.timedelta(days=1), 5, {"local.wav": 1000})
+            browser.execute_script("return refresh()")
+            hrefs = "return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))"
+            listed = wait_for(browser, lambda b: any(h.endswith("/2026-10-20_09-00") for h in b.execute_script(hrefs)), 5)
+            check("the list reads the folder chosen: a meeting put there is listed", listed, browser.execute_script(hrefs))
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "reminder"))
             # This computer's Ollama saved, and not answering (here, nothing listens on its port): said
@@ -20338,7 +20343,7 @@ def main() -> int:
         empty.mkdir()
         with Window(empty, "en_GB.UTF-8") as browser:
             said = [browser.find_element(By.ID, i).text for i in ("none", "empty-folder")]
-            check("an empty folder is said, from the home, on a line of its own (#775, #1304)", said == ["No meeting yet.", "Meetings are saved in Home folder / empty."], said)
+            check("an empty folder is said on a line of its own, the meetings staying on this computer, no path (#775, D150)", said == ["No meeting yet.", "Your meetings stay on this computer."], said)
             # Unreadable, said in English from the home too (#1304), then read again once given back.
             empty.chmod(0)
             try:
