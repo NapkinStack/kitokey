@@ -5079,6 +5079,8 @@ def settings_tabbed(now: dt.datetime) -> None:
         drawn = wait_for(browser, lambda b: b.execute_script(listed) is not None, 10)
         at_first = browser.execute_script("return [history.length, location.hash]")
         seen = browser.execute_script(listed)
+        heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
+        check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
               drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
@@ -10683,9 +10685,9 @@ def bar_opened(now: dt.datetime) -> None:
     try:
         for language, (short, said) in {
             "fr_FR.UTF-8": ("fr", {"check": "Vérifier le son", "advanced": "Avancé — modèles", "models": "Pour cette réunion uniquement\u202f; les Réglages ne changent pas.",
-                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Mic. Un changement s’appliquera au prochain enregistrement."}),
+                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Micro par défaut. Un changement s’appliquera au prochain enregistrement."}),
             "en_US.UTF-8": ("en", {"check": "Check the sound", "advanced": "Advanced — models", "models": "For this meeting only; Settings stay the same.",
-                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from Mic. Changes apply to the next recording."}),
+                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from the default microphone. Changes apply to the next recording."}),
         }.items():
             for theme in ("light", "dark"):
                 name = f"{short} {theme}"
@@ -10768,6 +10770,12 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
+                    (taping / "mic-back").write_text("alsa_laptop")
+                    named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
+                    wait_for(browser, lambda b: b.execute_script("return document.getElementById('small-microphone-next').textContent") == named, 5)
+                    got = browser.execute_script("return document.getElementById('small-microphone-next').textContent")
+                    check(f"{name}: recording from a microphone the list names, the line says its description: « {named} »", got == named, got)
                     stop_from_small(browser)
                     wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed(), 8)
                     # Escape in the row folds the options too (board 5, #757): from « Plus d’options » itself,
@@ -13307,7 +13315,7 @@ def actions_rows(now: dt.datetime) -> None:
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
         "- Relancer le fournisseur — Paul\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
-        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Rien\n")
+        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
@@ -13326,7 +13334,8 @@ def actions_rows(now: dt.datetime) -> None:
             "const th = [...document.querySelectorAll('#meeting table.actions thead th')];"
             "return [th.map(t => t.textContent), th.every(t => { const r = t.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; })]")
         check("no visible headers: Qui, Quoi, Pour quand their names for assistive technology", heads == [["Qui", "Quoi", "Pour quand"], True], heads)
-        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made.
+        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made —
+        # a section whose only item is « Rien » is one where nothing was made (D151), so the third holds a real item.
         empties = browser.execute_script("return document.querySelectorAll('#meeting .minutes .body .empty-section').length")
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
@@ -16628,6 +16637,12 @@ def confidential_kept(now: dt.datetime) -> None:
         sections = wait_for(browser, lambda b: b.execute_script(sections_read), 10) and browser.execute_script(sections_read)
         check("a summary's section with nothing under it says « Rien de noté », never its title alone (#1234)",
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
+        # A section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » is said as one with nothing (D151, m2).
+        nothing = browser.execute_script(
+            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Nothing</p><h2>F</h2><p>N/A</p><h2>E</h2><p>Rien de spécial à dire</p>';"
+            " sectionsSaid(b, words); return [...b.querySelectorAll('h2')].map((h) => h.nextElementSibling?.textContent ?? null)")
+        check("a section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
+              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
         check("its page says it, the switch on, nothing said to have left",
               shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
@@ -18615,9 +18630,12 @@ def formats_redone(now: dt.datetime) -> None:
         redo_open(browser, "minutes")
         listed = wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5) and browser.execute_script(offered)
         check("Refaire's dialog offers the built-in formats by their names, interview hidden, the person's own after; its default marked and chosen",
-              listed == [["general", "Général", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
+              listed == [["general", "Standard", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
                          ["client_call", "Appel client", False], ["project_review", "Revue de projet", False],
                          ["point_client", "Point client (par défaut)", True]], listed)
+        apart = browser.execute_script("const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
+                                       " return n && p ? Math.round(p.getBoundingClientRect().left - n.getBoundingClientRect().right) : null")
+        check("Refaire's « Format » apart from its select, 8 px at least (D151, the UX audit's m4)", apart is not None and apart >= 8, apart)
         shot(browser, "cz-redo-formats")
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
