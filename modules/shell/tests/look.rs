@@ -350,17 +350,172 @@ fn what_moves_moves_shortly_and_not_for_who_asked_it_not_to() {
             .unwrap_or_else(|| panic!("{selector}: {rule}"))
             .trim()
             .trim_end_matches(';');
-        // One name, one length, one ease: nothing repeating, nothing waiting.
+        // One name, one length, one ease: nothing repeating, nothing waiting. Its length a duration of the scale (D156).
         let parts: Vec<&str> = animation.split_whitespace().collect();
         assert_eq!(parts.len(), 3, "{selector}: {animation}");
-        let ms: u32 = parts[1]
-            .strip_suffix("ms")
-            .unwrap_or_else(|| panic!("{animation}"))
-            .parse()
-            .unwrap();
+        let token = parts[1]
+            .strip_prefix("var(")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("{selector}: {animation}"));
+        let ms: u32 = tokens(&style)
+            .into_iter()
+            .rfind(|(name, _)| name == token)
+            .and_then(|(_, value)| value.strip_suffix("ms").and_then(|ms| ms.parse().ok()))
+            .unwrap_or_else(|| panic!("{selector}: {token}"));
         assert!(ms <= 200, "{selector} {ms} ms");
     }
     assert!(style.contains("prefers-reduced-motion: reduce) { .small-rest, .small-live, .turned { animation: none; } }"));
+}
+
+/// D156 (design audit F6): the window's style outside its `@keyframes`, which say what moves and not for how long.
+fn without_keyframes(style: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = style;
+    while let Some(at) = rest.find("@keyframes") {
+        kept.push_str(&rest[..at]);
+        let mut depth = 0;
+        let mut end = rest.len();
+        for (i, c) in rest[at..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = at + i + 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        rest = &rest[end..];
+    }
+    kept + rest
+}
+
+/// A value with each `var(…)` it reads taken out: what is left is written in the rule itself.
+fn without_vars(value: &str) -> String {
+    let mut bare = value.to_string();
+    while let Some(at) = bare.find("var(") {
+        let end = bare[at..].find(')').map_or(bare.len(), |end| at + end + 1);
+        bare.replace_range(at..end, " ");
+    }
+    bare
+}
+
+const MOTION: [&str; 8] = [
+    "transition",
+    "transition-duration",
+    "transition-delay",
+    "transition-timing-function",
+    "animation",
+    "animation-duration",
+    "animation-delay",
+    "animation-timing-function",
+];
+const EASINGS: [&str; 9] = [
+    "ease",
+    "ease-in",
+    "ease-out",
+    "ease-in-out",
+    "linear",
+    "step-start",
+    "step-end",
+    "cubic-bezier",
+    "steps",
+];
+
+/// D156: a duration or an easing written in a rule rather than read from the scale (`--d-*`, `--ease-*`), and a
+/// radius that is not one of `--r-*` (0, no radius, is none).
+fn off_the_motion_and_radius_scales(style: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for (selector, body) in rules(&without_keyframes(&without_css_comments(style))) {
+        for (property, value) in body.split(';').filter_map(|one| one.split_once(':')) {
+            let property = property.trim();
+            let bare = without_vars(&value.trim().to_lowercase());
+            let words = bare
+                .split(|c: char| c.is_whitespace() || ",()/".contains(c))
+                .filter(|w| !w.is_empty());
+            if MOTION.contains(&property) {
+                for word in words {
+                    let number = word.trim_end_matches("ms").trim_end_matches('s');
+                    if (number != word && number.parse::<f64>().is_ok()) || EASINGS.contains(&word) {
+                        found.push(format!("{selector}: {property}: {word}"));
+                    }
+                }
+            } else if property.starts_with("border") && property.ends_with("radius") {
+                for word in words.filter(|word| *word != "0") {
+                    found.push(format!("{selector}: {property}: {word}"));
+                }
+            }
+        }
+    }
+    found
+}
+
+/// D156: a control whose ground answers the pointer and that has no `--d-instant` transition of that ground, on its
+/// own rule or on its last class's (`.step .open` moves as `.open` does).
+fn hovered_at_once(style: &str) -> Vec<String> {
+    let style = without_css_comments(style);
+    let mut found = Vec::new();
+    for (selectors, body) in rules(&style) {
+        let grounds = body
+            .split(';')
+            .filter_map(|one| one.split_once(':'))
+            .any(|(key, _)| ["background", "background-color"].contains(&key.trim()));
+        if !grounds {
+            continue;
+        }
+        for one in selectors.split(',').map(str::trim).filter(|one| one.ends_with(":hover")) {
+            let base = one.trim_end_matches(":hover");
+            let last = base.rsplit(' ').next().unwrap_or(base);
+            let moves = [base, last]
+                .iter()
+                .filter_map(|selector| declared(&style, selector, "transition"))
+                .any(|value| value.contains("background-color var(--d-instant)") || value.contains("background var(--d-instant)"));
+            if !moves {
+                found.push(base.to_string());
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn motion_and_radii_come_from_the_scales() {
+    let found = off_the_motion_and_radius_scales(OUTSIDE);
+    assert!(found.is_empty(), "{} values off the scales: {found:#?}", found.len());
+    let hovered = hovered_at_once(OUTSIDE);
+    assert!(
+        hovered.is_empty(),
+        "grounds that answer the pointer with no --d-instant transition: {hovered:#?}"
+    );
+    let style = without_css_comments(OUTSIDE).split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        style.contains("@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }"),
+        "less motion stops them all"
+    );
+}
+
+#[test]
+fn a_value_off_the_scales_is_found() {
+    let style = ".a { transition: opacity 120ms ease, transform var(--d-fast) var(--ease-out); border-radius: 10px var(--r-sm); }\n\
+                 .b { animation: beat var(--d-loop) var(--ease-in-out) infinite; border-radius: 0; border-top-left-radius: var(--r-md); }\n\
+                 @keyframes beat { from { opacity: 0; transition: none 1s; } }\n\
+                 .c { animation: x 1.2s; transition: background-color var(--d-instant) var(--ease-out); }\n\
+                 .c:hover, .d:hover { background: red; }\n.e .c:hover { background-color: red; }";
+    let found = off_the_motion_and_radius_scales(style);
+    assert_eq!(
+        found,
+        [
+            ".a: transition: 120ms",
+            ".a: transition: ease",
+            ".a: border-radius: 10px",
+            ".c: animation: 1.2s"
+        ],
+        "{found:?}"
+    );
+    assert_eq!(hovered_at_once(style), [".d"]);
 }
 
 /// Each pair of colours the theme uses (D89's first round of drawings, *Contrast, both themes*), read
@@ -1097,21 +1252,22 @@ fn a_field_rests_on_the_line_its_bottom_edged() {
     assert_eq!(missing, Vec::<String>::new());
 }
 
-/// #1094: a step's model on its line is a quiet list — no frame, no ground until hovered, a chevron
-/// after it (the language's setting's, board 4) — and the line reads in the text's face, not as a log.
+/// #1094: a summary waiting for its model offers it as a quiet list on its line — no frame, no ground
+/// until hovered, a chevron after it (the language's setting's, board 4) —; a version's line, a chip
+/// since D160, reads in the text's face, not as a log.
 #[test]
 fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     let maker = declared(STYLE, ".maker", "font").unwrap_or_default();
     assert!(!maker.contains("monospace"), ".maker is set in {maker}");
     for (name, value) in [("border-color", "transparent"), ("background", "transparent")] {
         assert_eq!(
-            declared(STYLE, ".maker .page-model", name).as_deref(),
+            declared(STYLE, ".make-with .page-model", name).as_deref(),
             Some(value),
-            ".maker .page-model {name}"
+            ".make-with .page-model {name}"
         );
     }
     assert_eq!(
-        declared(STYLE, ".maker .page-model:hover", "background").as_deref(),
+        declared(STYLE, ".make-with .page-model:hover", "background").as_deref(),
         Some("var(--raised)")
     );
     assert!(
@@ -1120,12 +1276,13 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// #1094: the focus ring is the one D69 drew, unchanged: 3 px of the accent, 2 px off.
+/// D155: a button's focus ring is the design system's, as `.button` draws it: `--ring-width` of the
+/// accent, 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7).
 #[test]
-fn the_focus_ring_is_unchanged() {
+fn a_buttons_focus_ring_is_the_design_systems() {
     assert_eq!(
         declared(STYLE, "button:focus-visible", "outline").as_deref(),
-        Some("3px solid var(--accent)")
+        Some("var(--ring-width) solid var(--color-accent)")
     );
     assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
 }
@@ -1310,7 +1467,7 @@ const ROLES: [&str; 26] = [
 
 /// Each pair a component draws, and its threshold (WCAG 2.2): words 4.5:1 (1.4.3); an edge, a voice's
 /// trace, a recording's dot, the focus ring 3:1 (1.4.11).
-const ROLE_PAIRS: [(&str, &str, f64); 37] = [
+const ROLE_PAIRS: [(&str, &str, f64); 39] = [
     ("--color-text", "--color-canvas", 4.5),
     ("--color-text", "--color-surface", 4.5),
     ("--color-text", "--color-raised", 4.5),
@@ -1346,6 +1503,10 @@ const ROLE_PAIRS: [(&str, &str, f64); 37] = [
     // A neutral chip on a chosen card, its ground the card's tint: edged so that it stands out (#1312's audit).
     ("--color-edge", "--color-tint", 3.0),
     ("--color-accent", "--color-canvas", 3.0),
+    // The chosen tab's 2 px line (D154), on the surface and over its list's divider: its state seen by more than a shade
+    // (WCAG 1.4.11; the accessibility review, ines, 2026-12-06).
+    ("--color-accent", "--color-surface", 3.0),
+    ("--color-accent", "--color-divider", 3.0),
     ("--color-record", "--color-surface", 3.0),
     ("--color-voice-you", "--color-surface", 3.0),
     ("--color-voice-others", "--color-surface", 3.0),
@@ -1686,29 +1847,39 @@ fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
     assert!(edged.ends_with("solid var(--color-edge)"), "{edged}");
 }
 
-/// D123's component, in the design system: tabs drawn as v5's segments (v5 l. 194-196, 712) — the list a sunken
-/// band, each tab its words in the soft text, the chosen one raised on the surface in the text's colour with e1;
-/// 32 px high as every control (D89); its focus ring the accent's, also when reached by an arrow (#1313).
+/// D154's one tab component, as v5 draws the meeting's tabs (the coordinator, 2026-12-06): the list a 1 px
+/// `--color-divider` line and no ground, each tab its words in the soft text, no side border, the chosen one in the
+/// text's colour on a 2 px `--color-accent` line — its state on a line of 3:1 at least (ROLE_PAIRS), no longer on a
+/// band of 1.05:1 (WCAG 1.4.11). 32 px high as every control (D89); its focus ring the accent's, also when reached by
+/// an arrow (#1313). Fluent's TabList, Primer's UnderlineNav and Otter's Summary/Transcript tabs underline.
 #[test]
-fn a_tab_is_a_segment_of_its_list_the_chosen_one_raised() {
-    assert_eq!(given(COMPONENTS, ".tabs", "background").as_deref(), Some("var(--color-sunken)"));
-    assert_eq!(given(COMPONENTS, ".tabs", "border-radius").as_deref(), Some("var(--r-sm)"));
+fn a_tab_is_underlined_the_chosen_one_in_the_accent() {
+    assert_eq!(
+        given(COMPONENTS, ".tabs", "border-bottom").as_deref(),
+        Some("1px solid var(--color-divider)")
+    );
+    assert_eq!(given(COMPONENTS, ".tabs", "background"), None, "a tab list has no ground");
     assert_eq!(given(COMPONENTS, ".tab", "color").as_deref(), Some("var(--color-text-soft)"));
     assert_eq!(given(COMPONENTS, ".tab", "height").as_deref(), Some("32px"));
+    assert_eq!(
+        given(COMPONENTS, ".tab", "border").as_deref(),
+        Some("0"),
+        "no tab has a side border"
+    );
+    assert_eq!(given(COMPONENTS, ".tab", "border-bottom").as_deref(), Some("2px solid transparent"));
     let chosen = rules(COMPONENTS)
         .into_iter()
         .find(|(selector, _)| selector == ".tab[aria-selected=\"true\"]")
         .map(|(_, body)| body)
         .unwrap_or_default();
-    // Its state seen by more than a shade: its surface is 1.12:1 on the band (light), its words 2.58:1 from the
-    // others' — under WCAG 1.4.11's 3:1 —, so it is edged in the edge role, 3:1 on the band (ROLE_PAIRS).
-    for (name, value) in [
-        ("background", "var(--color-surface)"),
-        ("color", "var(--color-text)"),
-        ("box-shadow", "var(--e1)"),
-        ("border-color", "var(--color-edge)"),
-    ] {
+    for (name, value) in [("border-bottom-color", "var(--color-accent)"), ("color", "var(--color-text)")] {
         assert!(chosen.contains(&format!("{name}: {value}")), "the chosen tab: {name}: {chosen}");
+    }
+    for raised in ["background", "box-shadow", "border-color"] {
+        assert!(
+            !chosen.contains(&format!("{raised}:")),
+            "the chosen tab is not raised: {raised}: {chosen}"
+        );
     }
     let ring = rules(COMPONENTS)
         .into_iter()
@@ -1716,6 +1887,28 @@ fn a_tab_is_a_segment_of_its_list_the_chosen_one_raised() {
         .map(|(_, body)| body)
         .unwrap_or_default();
     assert!(ring.contains("var(--color-accent)"), "a tab's focus ring: {ring}");
-    // Its words read on the band, the chosen one's on the surface (ROLE_PAIRS).
-    assert!(ROLE_PAIRS.contains(&("--color-text-soft", "--color-sunken", 4.5)));
+}
+
+/// D153: a meeting's making is drawn by the design system's progress card (`components.css`'s `.progress`, the
+/// audit's F1): the window keeps no rule of its own for the old card.
+#[test]
+fn a_making_is_the_design_systems_progress_card() {
+    let window = without_css_comments(include_str!("../ui/window.css"));
+    assert!(!window.contains(".card.making"), "a `.card.making` rule is left in window.css");
+}
+
+/// D152 (the UX audit's M2, D124's « monospace only for keys »): a date, a time, a length or a size is written in the
+/// text face, its figures tabular; the window keeps `monospace` for a key alone (`.keys`).
+#[test]
+fn monospace_is_for_keys_alone() {
+    let set: Vec<String> = rules(include_str!("../ui/window.css"))
+        .into_iter()
+        .filter(|(selector, body)| body.contains("monospace") && selector != ".keys")
+        .map(|(selector, _)| selector)
+        .collect();
+    assert_eq!(
+        set,
+        Vec::<String>::new(),
+        "rules of window.css setting monospace other than `.keys`"
+    );
 }
