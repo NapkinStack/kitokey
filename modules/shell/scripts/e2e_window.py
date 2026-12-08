@@ -19081,6 +19081,10 @@ def formats_redone(now: dt.datetime) -> None:
               " more than 1 px — the summary, its line, Refaire, Partager (D158)",
               came.get("settled") and came.get("arrived") and came.get("shifts") == []
               and {ANCHORS_MEETING[i] for i in (2, 3, 4, 5, 6)} <= set(came.get("seen", [])), came)
+        # Its formats read late, the line is still there, drawn with the page — never dropped (ines, #1555, mF2).
+        named = browser.execute_script("return document.getElementById('minutes-format')?.textContent ?? null")
+        check("minutes in a named format opened, their formats read 300 ms late: the format still named on its line (D130, D158)",
+              named == "Format « Point client »", named)
         redone(browser, "stand_up")
         given = args.read_text().split()
         check("another built-in chosen: --structure and its name, for that making", given[-2:] == ["--structure", "stand_up"], given)
