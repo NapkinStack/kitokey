@@ -773,6 +773,13 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
 }
 
 // A secondary action (D89): an icon, its tooltip and its name the same words.
+// D156: the one glyph a `details > summary` leads with, Lucide's chevron, turned a quarter when open (window.css).
+function disclosureGlyph() {
+  const glyph = icon("chevron-right");
+  glyph.classList.add("disclosure");
+  return glyph;
+}
+
 function iconButton(glyph, name, id) {
   const button = element("button", "icon-button");
   button.type = "button";
@@ -4386,7 +4393,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const summary = element("summary", "", words.meeting_details);
   summary.id = "meeting-details-summary";
   // Lucide's chevron before its words, turned a quarter when open (mock-up v5, `details.adv`).
-  summary.prepend(icon("chevron-right"));
+  summary.prepend(disclosureGlyph());
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
   // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its

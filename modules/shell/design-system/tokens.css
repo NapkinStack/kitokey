@@ -43,7 +43,9 @@
   --fs-caption: 12px; --fs-small: 13px; --fs-body: 15px; --fs-title-sm: 17px; --fs-title: 20px; --fs-title-lg: 24px;
   --d-instant: 90ms; --d-fast: 140ms; --d-base: 200ms; --d-slow: 320ms;
   --d-picture: 1.2s; /* the first run's pictures' motion, each a multiple of it (D126 3c, v5's illus) */
+  --d-loop: 1.2s; /* a motion that repeats while a state lasts: a beat, a bar travelling (D156) */
   --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.42, 0, .58, 1); /* a motion that repeats, back and forth: CSS's ease-in-out (D156) */
   --font-text: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif;
   --font-display: "Bricolage Grotesque", var(--font-text);
 }
