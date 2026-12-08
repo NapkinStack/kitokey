@@ -1783,6 +1783,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     }
     current.list.append(row(session, words));
   }
+  rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   sought();
   // The meetings' texts read for the search from the first list drawn (D127 c2), not only once its field is focused:
@@ -1793,6 +1794,19 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   }
 }
 let searchWarmed = false;
+// D147: the list is one Tab stop (WAI-ARIA APG, roving tabindex; Apple Mail's, GNOME Files'), ↑ ↓ J K inside it:
+// the row focused, else the meeting shown, else the first. 30 meetings are as many Tabs away from the page as 7.
+// Only a row a filter left shown is the stop: a hidden one would leave the list out of Tab (WCAG 2.2 SC 2.1.1).
+function rowStop(to = document.activeElement?.closest?.("#groups .session")) {
+  const rows = [...document.querySelectorAll("#groups .session")];
+  const shown = rows.filter((row) => !row.closest("li").hidden);
+  const stop = to ?? shown.find((row) => row.getAttribute("aria-current") === "page") ?? shown[0];
+  for (const row of rows) row.tabIndex = row === stop ? 0 : -1;
+}
+document.getElementById("groups").addEventListener("focusin", (event) => {
+  const row = event.target.closest?.(".session");
+  if (row) rowStop(row);
+});
 
 // The sidebar's search (D61, D127): the words typed go to the shell, whose answers replace the list (`found`). The
 // list's rows are never touched one by one while it answers: hiding 500 rows one at a time took WebKitGTK 1.9 s and
@@ -1821,6 +1835,7 @@ function titleFiltered(typed) {
     section.hidden = !some;
     any ||= some;
   }
+  rowStop();
   return any;
 }
 
@@ -7459,6 +7474,7 @@ async function refresh(again = false) {
       drawnAddress = location.hash;
       trashedFocused();
       cancelledFocused();
+      backFocused();
     }
     return drawn;
   } catch (why) {
@@ -7662,6 +7678,7 @@ async function draw(mine, again) {
     if (link.getAttribute("href") === shownAt) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  rowStop();
   // Drawn with what was read before it, never with a newer reading taken meanwhile.
   // The meeting shown beside the list, then reached at its own address — its row clicked, or
   // the small window's *Lire* —, read again and unchanged: the same page, not drawn again under
@@ -7734,8 +7751,22 @@ document.addEventListener("keydown", (event) => {
 // D128a: Kitokey by the keyboard. Ctrl+R records or stops, Ctrl+F reaches the page's search, Ctrl+, opens
 // Settings, Ctrl+Maj+C copies the summary, Échap goes back; J and K the next and the previous meeting, « ? »
 // the sheet that lists them — a single key each, turned off by Settings' « Raccourcis à une touche » (WCAG 2.2
-// SC 2.1.4). None is taken while a field, a dialog or a menu has the keys: what is typed is typed.
+// SC 2.1.4). None is taken while a dialog or a menu has the keys; a field keeps the single keys and Échap — what is
+// typed is typed —, the Ctrl ones are the window's from anywhere (D147, GNOME HIG; VS Code's, Slack's, Linear's).
 let singleKeys = true;
+// D147: the address Échap went back from. Drawn, its row — from Settings, the ⚙ link — takes the focus the page
+// left had, never the page itself (WCAG 2.2 SC 2.4.3; WAI-ARIA APG: back where the user came from).
+let backFrom = null;
+function backFocused() {
+  if (backFrom === null) return;
+  const from = backFrom;
+  backFrom = null;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const to = from.startsWith("#/settings")
+    ? document.getElementById("settings-link")
+    : document.querySelector(`#groups .session[href="${CSS.escape(from)}"]`);
+  if (to?.getClientRects().length) to.focus();
+}
 // The keys, in the sheet's order (words.keys_does says what each does): Maj and Échap in the user's language.
 const keysHeld = () => ["Ctrl+R", "Ctrl+F", "Ctrl+,", `Ctrl+${words.keys_named[0]}+C`, "Ctrl+B", "Ctrl+K", words.keys_named[1], "J", "K", "?"];
 function keysSheet() {
@@ -7977,8 +8008,8 @@ document.addEventListener("keydown", (event) => {
   const typing = event.target.closest?.("textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])");
   // A dialog, a menu open or a panel of the meeting's own keeps its keys (Échap above all).
   const held = document.querySelector("dialog[open], .menu:not([hidden]), #meeting .redo");
-  if (typing || held) return;
   const ctrl = event.ctrlKey || event.metaKey;
+  if ((typing && !ctrl) || held) return;
   const meeting = !document.getElementById("meeting").hidden;
   const press = (id) => document.getElementById(id)?.click();
   const acts = ctrl
@@ -8001,7 +8032,13 @@ document.addEventListener("keydown", (event) => {
     : event.shiftKey && event.key !== "?"
       ? undefined
       : event.key === "Escape"
-        ? location.hash.startsWith("#/settings") || meeting ? () => (history.length > 1 ? history.back() : (location.hash = "#/")) : undefined
+        ? location.hash.startsWith("#/settings") || meeting
+          ? () => {
+              backFrom = location.hash;
+              if (history.length > 1) history.back();
+              else location.hash = "#/";
+            }
+          : undefined
         : !singleKeys
           ? undefined
           : event.key === "?"
