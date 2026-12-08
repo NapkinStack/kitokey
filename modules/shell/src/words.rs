@@ -1423,9 +1423,6 @@ pub struct Window {
     /// The first engine card in Settings and the first run (D122): Kitokey chooses. Shows: an engine
     /// card, as its name. When: no engine chosen. At most: 12 characters. Placeholders: none.
     pub engine_auto: &'static str,
-    /// What « Auto » takes today, under its name (D122). Shows: an engine card, as where it runs.
-    /// When: « Auto ». At most: about 50 characters. Placeholders: {} the engine's name.
-    pub engine_auto_is: &'static str,
     /// What « Auto » does, on its card (D122; the coordinator, 2026-11-26: never an online fallback).
     /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
     /// about 60 characters. Placeholders: none.
@@ -1445,6 +1442,17 @@ pub struct Window {
     /// The first run's third card (D122). Shows: an engine card, as its name. When: the first run.
     /// At most: about 20 characters. Placeholders: none.
     pub engine_online_kind: &'static str,
+    /// An engine Kitokey does not ship, on this computer, by its role (D145: never its name). Shows:
+    /// an engine card, as its name. When: Ollama's models. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_external: &'static str,
+    /// An online engine at an address no known service names, by its role (D145). Shows: an engine
+    /// card, as its name. When: the person's own server. At most: about 20 characters.
+    /// Placeholders: none.
+    pub engine_yours: &'static str,
+    /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
+    /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
+    pub engine_apple: &'static str,
     /// What an online service does, on the first run's card (D122; V8: what leaves, what stays). Shows:
     /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
     /// none.
@@ -2081,7 +2089,7 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
     /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
-    /// The model's download ({} its size), and where from ({} the host).
+    /// The gesture and its size, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
     /// here yet. At most: one line. Placeholders: {} its size.
     pub welcome_fetch: &'static str,
@@ -2428,7 +2436,7 @@ pub fn window(language: Language) -> Window {
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
             speech_missing: "Apple’s model not downloaded yet",
-            speech_fetch: "Download Apple’s model (macOS fetches it from Apple)",
+            speech_fetch: "Set up transcription (macOS downloads it from Apple)",
             speech_fetching: "macOS is downloading Apple’s model…",
             speech_failed: "Couldn’t download Apple’s transcription. Try again later; Kitokey’s own is still available.",
             service_option: "A service I name",
@@ -2621,13 +2629,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Transcription engine",
             engine_write: "Summary engine",
             engine_auto: "Auto",
-            engine_auto_is: "Today {}",
             engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
             engine_default: "Default",
             engine_here: "On this computer",
             engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
             engine_online_kind: "Online service",
+            engine_external: "External engine",
+            engine_yours: "Your server",
+            engine_apple: "Apple’s transcription",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_ready: "Ready",
@@ -2832,7 +2842,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Off (you can turn it on in Settings)",
             welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
             welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Download the model ({})",
+            welcome_fetch: "Set up transcription ({}, once)",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -3058,7 +3068,7 @@ pub fn window(language: Language) -> Window {
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
             speech_missing: "modèle d’Apple pas encore téléchargé",
-            speech_fetch: "Télécharger le modèle d’Apple (macOS le télécharge depuis Apple)",
+            speech_fetch: "Préparer la transcription (macOS la télécharge depuis Apple)",
             speech_fetching: "macOS télécharge le modèle d’Apple…",
             speech_failed: "Impossible de télécharger la transcription d’Apple. Réessayez plus tard\u{202f}; celle de Kitokey reste disponible.",
             service_option: "Un service que je choisis",
@@ -3259,13 +3269,15 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Moteur de transcription",
             engine_write: "Moteur de rédaction",
             engine_auto: "Auto",
-            engine_auto_is: "Aujourd’hui {}",
             engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
             engine_default: "Par défaut",
             engine_here: "Sur cet ordinateur",
             engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
+            engine_external: "Moteur externe",
+            engine_yours: "Votre serveur",
+            engine_apple: "Transcription d’Apple",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_ready: "Prêt",
@@ -3486,7 +3498,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
             welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Télécharger le modèle ({})",
+            welcome_fetch: "Préparer la transcription ({}, une seule fois)",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",

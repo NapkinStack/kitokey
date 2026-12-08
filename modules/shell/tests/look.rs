@@ -1121,12 +1121,13 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// #1094: the focus ring is the one D69 drew, unchanged: 3 px of the accent, 2 px off.
+/// D155: a button's focus ring is the design system's, as `.button` draws it: `--ring-width` of the
+/// accent, 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7).
 #[test]
-fn the_focus_ring_is_unchanged() {
+fn a_buttons_focus_ring_is_the_design_systems() {
     assert_eq!(
         declared(STYLE, "button:focus-visible", "outline").as_deref(),
-        Some("3px solid var(--accent)")
+        Some("var(--ring-width) solid var(--color-accent)")
     );
     assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
 }
