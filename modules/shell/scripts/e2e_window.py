@@ -16648,6 +16648,20 @@ def confidential_kept(now: dt.datetime) -> None:
               again and front(meeting, "model") == "qwen3:8b" and counted["write"] == 1, (front(meeting, "provider"), counted))
         check("and the page says what had left, to which host", said, browser.execute_script(left))
         seen(browser, "d60-5-page-left-light")
+        # Turned off again: the settings choose again — nothing left of « written here » from its last
+        # end, even when it was said as that making ended (#1546's verifier).
+        press(browser, "confidential-switch")
+        wait_for(browser, lambda b: not (meeting / "confidential").exists(), 3)
+        (meeting / "minutes.md").unlink()
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+        press(browser, "make-minutes")
+        sent = wait_for(browser, lambda b: front(meeting, "provider") == "writes.example", 10)
+        check("turned off again after it was written here: the service named writes them again",
+              sent and counted["write"] == 2, (front(meeting, "provider"), counted))
+        # This sequence's own request: the ones below count from the one before it.
+        counted["write"] -= 1
 
     # Turned on while a service hears it: ended, heard here, the minutes after it here too.
     heard = WORK / "confidential-heard"
