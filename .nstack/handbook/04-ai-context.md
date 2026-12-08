@@ -70,6 +70,14 @@ during implementation is the symptom of a failed framing, not of a useful discov
 10. another module                      NEVER without an explicit crossing
 ```
 
+**Which tools read `AGENTS.md`.** Every file above named `AGENTS.md` reaches the agent only if its
+tool reads it. Codex, Cursor, GitHub Copilot, Windsurf, Cline, Kiro, Junie and Antigravity read it
+by default; Claude Code from v2.1.281, unless a `CLAUDE.md`, `.claude/CLAUDE.md` or
+`CLAUDE.local.md` is found first — that file then holds the line `@AGENTS.md`. Gemini CLI and
+Aider read it through an adapter, which the project writes only when the team declares them: the
+`agents` answer, changed with `nstack config agents "<list>"`. `nstack doctor` checks each way in
+(L11); the skills go only to the folders the declared tools read.
+
 Before exploring, an agent must be able to answer five questions. If one has no answer,
 the problem is the framing, not the context:
 
@@ -168,3 +176,31 @@ Asking for clarification on something findable in thirty seconds is an unjustifi
 coordination cost. Moving ahead on an undeclared assumption is worse. The right middle
 answer: **move ahead with an explicitly stated assumption**, and surface it in the
 closing summary.
+
+---
+
+## 7. Writing and keeping a context file
+
+A context file is what an agent reads on every task it is given: a module's `AGENTS.md`,
+the project's rules (`docs/project/rules/`). It pays for every sentence on every task, and a
+file generated from the code tells it nothing it could not read. It is written by the agent,
+from the decider's words, and kept current by the project's events, never regenerated.
+
+- **Every sentence cites its source**: an answer of the decider, a decision, an incident,
+  with its date. A sentence with no source is not written. A rule's source goes in its *Why*.
+- **Only what nothing else states**: what the code, a manifest or another file proves is
+  left out, so the file stays short.
+- **Read back**: before the pull request, the decider reads the text, not the diff, and
+  corrects it in their own words.
+- **Tested** when the file is first written: a fresh session given only the file answers
+  the questions it was written from; a different answer names a missing sentence.
+
+| Event | What changes, in that event's own pull request |
+|---|---|
+| A person's **correction** of an agent, on what a context file should have said (the kernel, §9) | The sentence is added to that file, cited `(correction, @<handle>, <YYYY-MM-DD>)` |
+| A **module is created** | Its `AGENTS.md`: what is specific to it, from the decider's answers recorded in its creation ADR |
+| A **decision is accepted** that changes how the work is done | Each file its record names under *Context files this changes* |
+| A context file **contradicts the code** | The agent reports it. A statement of fact gives way: the agent follows the code and the sentence is corrected. A rule or a decision stands: the code that departs from it is reported, and changed by its own task |
+
+No command does this: an engine cannot write the sentences, and a command runs when someone
+remembers it. Adoption writes the first files the same way (`.nstack/playbooks/adoption.md` §5).
