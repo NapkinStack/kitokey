@@ -11079,6 +11079,8 @@ def context_before_start(now: dt.datetime) -> None:
         got = browser.execute_script(field)
         check("fr light: cleared by its ✕, nothing is kept, nothing said of it, the row 48 high and D92's one line alone under it, the focus in the field",
               cleared and got["value"] == "" and not got["kept_shown"] and not got["clear"] and browser.execute_script(focused) == "small-next-context", [kept(browser), got])
+        # A button of the small bar keeps its line and its height: the row's, and D92's « Ouvrir » (#1544, its attest at c3e752dc).
+        buttons_fit(browser, "#small", "fr light, the small bar at rest")
         # Emptied by the keyboard too.
         keys(browser, "Encore")
         wait_for(browser, lambda b: kept(b) == "Encore", 3)

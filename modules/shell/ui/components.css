@@ -148,7 +148,7 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
 }
 .toast[hidden] { display: none; }
 /* Its action (D121 4a: « Annuler »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
-.toast .button { height: 24px; padding: 0; color: inherit; text-decoration: underline; }
+.toast .button { height: 24px; min-height: 24px; padding: 0; color: inherit; text-decoration: underline; }
 /* Over the focus at the foot, the toast says it at the top (WCAG 2.4.11). */
 .toast.high { top: var(--sp-8); bottom: auto; }
 .toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
