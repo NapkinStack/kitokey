@@ -306,7 +306,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
-.drawn .player .at { font: 12.5px ui-monospace, monospace; color: var(--soft); font-variant-numeric: tabular-nums; }
+.drawn .player .at { font-size: var(--fs-small); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
 /* A line corrected by whoever listens (D62): its pencil quiet until the line is pointed or reached. */
