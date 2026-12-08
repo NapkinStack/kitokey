@@ -7436,12 +7436,21 @@ def waveform_drawn(now: dt.datetime) -> None:
             + '{"type":"complete","duration":60.0}\n')
 
     meetings = WORK / "waveform"
-    v3, v1, unread, unsaid = (meetings / name for name in ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_12-00"))
+    v3, v1, unread, unsaid, hollow = (meetings / name for name in
+                                      ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_12-00", "2026-11-21_13-00"))
     meeting(v3, "v3", True)
     meeting(v1, "v1", True)
     meeting(unread, "v3", False)
     # D158: its tracks read, its transcript without a turn — no real content to hold the waveform's place.
     meeting(unsaid, "v3", True, said=False)
+    # D158 (ines on #1555): its tracks whole WAVs of no frame — playable, but no peak to read.
+    meeting(hollow, "v3", True)
+    for name in ("local.wav", "remote.wav"):
+        with wave.open(str(hollow / name), "wb") as made:
+            made.setnchannels(1)
+            made.setsampwidth(2)
+            made.setframerate(rate)
+            made.writeframes(b"")
     drawn = ("const w = document.querySelector('#meeting .drawing .wave'); if (!w) return null;"
              " const cols = [...w.querySelectorAll('.col')], h = (c, s) => c.querySelector('i.' + s).getBoundingClientRect().height;"
              " return {width: w.getBoundingClientRect().width, count: cols.length, up: cols.map(c => h(c, 'up')), down: cols.map(c => h(c, 'down')),"
@@ -7489,6 +7498,12 @@ def waveform_drawn(now: dt.datetime) -> None:
               and bare.get("waiting") == {"height": 6, "sunken": True, "spinner": 0}
               and bare.get("height", {}).get("first") == bare.get("height", {}).get("last") == 88,
               [bare.get("kinds"), bare.get("waiting"), bare.get("height"), bare.get("shifts")])
+        # ines on #1555: its tracks play but give no peak — who spoke stays as it was drawn, never drawn again over itself.
+        browser.execute_script("location.hash = '#/'")
+        flat = arrival(browser, hollow.name)
+        check("tracks that play but give no peak: who spoke stays, drawn once, no fade and no block moving (D158, ines on #1555)",
+              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["relief"],
+              [flat.get("kinds"), flat.get("shifts"), flat.get("settled")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
