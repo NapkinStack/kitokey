@@ -878,9 +878,6 @@ fn build_full(app: &AppHandle, page: &str) {
         .title("Kitokey")
         .inner_size(1100.0, 800.0)
         .min_inner_size(420.0, 400.0)
-        // Ctrl + and Ctrl − zoom the page by 20 %, Ctrl 0 brings it back (D146, WCAG 2.2 SC 1.4.4): a real zoom, the
-        // page's width in CSS px narrower, so that the layout's breakpoints follow — what the platform's own apps do.
-        .zoom_hotkeys_enabled(true)
         .build();
 }
 
