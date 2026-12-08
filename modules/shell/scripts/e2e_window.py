@@ -15637,7 +15637,9 @@ def transcript_corrected(now: dt.datetime) -> None:
         (WORK / "slow-hearing").touch()
         try:
             # A line being corrected when the transcript starts being made again: not opened anew by a redraw (#1403).
-            wait_for(browser, lambda b: b.execute_script(pencils) > 1, 10)
+            # The summary's tab was chosen above: the transcript's shown again, its second pencil drawn and shown.
+            show_tab(browser, "transcript")
+            wait_for(browser, lambda b: (p := b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1:2]) and p[0].is_displayed(), 10)
             browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].click()
             opened = wait_for(browser, lambda b: focused(b) == "correcting", 2)
             keys(browser, Keys.END, " après")
