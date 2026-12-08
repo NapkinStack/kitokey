@@ -1,10 +1,10 @@
 ---
-goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; nothing overlaps or jumps, colour marks only a state, a meeting is redone from its own card; no function lost"
+goal: "Before v1.0.0 is tagged, Kitokey speaks to the person in plain words — no host, port, model id or engine name on its face —, works at any text size and by the keyboard alone, and draws its screens — progress, tabs, buttons, motion — from the design system its code exports, the sync held by a check; nothing overlaps or jumps, colour marks only a state, a meeting is redone from its own card, each kind of message has one place and a long wait is shown where it happens; no function lost"
 status: accepted          # accepted on 2026-12-06 during cycle 13; started by cycle 13's early closure, 2026-12-07 (C5)
 accepted_on: 2026-12-06   # the decider's acceptance, relayed by the coordinator; their approval of this pull request is the gesture
-appetite_days: 15         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening); 2026-12-07: 1 more for D144's hybrid bar and tooltip
+appetite_days: 30         # the decider, 2026-12-06: 5 days for the UX audit's 9 items, 5 more for the design audit's D153–D156, 4 more for its D157–D160 (two amendments the same evening); 2026-12-07: 1 more for D144's hybrid bar and tooltip; 2026-12-08: 15 more for D159's additions and D161–D166 (proposed by the framer, the decider's approval of this change is the gesture)
 start: 2026-12-07         # cycle 13's early closure
-end: 2026-12-22           # start + appetite: the circuit breaker, where the cycle is re-planned
+end: 2027-01-06           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
   - id: D144
     title: "A hybrid action bar in sentence case, as the accepted v5 draws it: « Partager ▾ » and « Agenda (n) » an icon and words, « ⋯ » an icon alone named « Plus d'actions », each icon-only control a tooltip on hover and keyboard focus; the sidebar's groups in sentence case"
@@ -118,6 +118,9 @@ deliverables:
     acceptance:
       - "Given `ui/window.css`, when the shell's tests run, then the marks resolve to these roles — locked `--color-private`, being made `--color-accent`, failed or cut `--color-warning` with the triangle glyph, recording `--color-record` as a dot —, what is simply there stays `--color-text-soft`, and no other colour is set on a glyph outside that list; each role is at least 3:1 against the sidebar, the selected row and the canvas, light and dark (computed); held by `tests/look.rs`"
       - "Given a meeting's row and its page's header, when they are drawn, then every coloured mark keeps `role=\"img\"`, an `aria-label` and a title and has a shape of its own (WCAG 2.2 SC 1.4.1); the header's « Compte rendu », « Transcription » and audio size are icon chips whose words are their `aria-label` and title; the breathing and the pulse change opacity only, at a period of 1 s or more, and stop under `prefers-reduced-motion`; held by the e2e and axe (0 violations)"
+      - "Given a meeting whose minutes are being made, when its row is drawn, then the row says it by a progress ring, not words — its arc `--color-accent`, its track `--color-edge`, each at least 3:1 against the row's ground, the selected row included, light and dark (computed) —, named « Compte rendu en cours » with its share done when the listing carries one, in its `aria-label` and the design system's tooltip on hover and keyboard focus; the row's height is the same as with no ring (± 0 px); held by the e2e and `tests/look.rs`"
+      - "Given a meeting whose sound, transcript or summary left this computer before it was said confidential, when its page's header is drawn, then what left is a 24 px chip with the cloud glyph alone, focusable, today's `confidential_left` sentence its accessible name and the design system's tooltip shown on hover and on keyboard focus, staying while the pointer is on the chip or the tooltip, Escape hiding it without moving the focus, no native `title` (WAI-ARIA APG Tooltip; WCAG 2.2 SC 1.4.13); no sentence of it is left as a line of text under the bar; held by the e2e (the tooltip read after hover and after Tab) and axe (0 violations)"
+      - "Given a meeting's bar, when it is drawn, then « Partager » leads with Lucide's `share` glyph (a box and an arrow up, the shape of macOS's `square.and.arrow.up`) in place of `share-2`, its word kept; held by the e2e comparing the button's svg with the `share` entry of `ICONS`"
   - id: D160
     title: "One way to redo: each card carries its own « Refaire… », the header none; the model a plain chip; « Versions » a history icon when a version is kept"
     module: shell
@@ -125,6 +128,51 @@ deliverables:
     acceptance:
       - "Given a meeting with minutes and a transcript, when its page is drawn, then each card's header holds exactly one control named « Refaire… » (an icon button of 32 px with its `aria-label` and tooltip), the header bar holds none (`#redo-open` absent, `.page-redo` gone), and no element of a card's meta line is focusable or has the role menu, listbox or combobox; the meta line is a chip — a laptop icon for this computer, a cloud icon and the host for a service — with the model's name, then the date in `--color-text-faint`, the full sentence its `aria-label` and title; « Versions » is a history icon button in the card's header, only when a version is kept (D121 4a); held by the e2e, its selectors on `#redo-open`, `#redo-menu` and `#page-minutes-do` moved in the same pull request"
       - "Given a card's « Refaire… » pressed, when the redo dialog opens, then it is set to that card's step with its model and format choices inside, a confidential meeting is offered local models alone (as D91 and D93 required), choosing starts nothing until the button that names the making, and Escape puts the focus back on that card's « Refaire… »; held by the e2e"
+
+  - id: D161
+    title: "Each kind of message in one place: a success at the foot of the content pane, always there, that waits while it is read and can be closed; a failure never in a toast; a making that ends elsewhere said with « Ouvrir »"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given the list, a meeting at 1100 and 420 px and Settings, the sidebar open and folded, when a success is said, then the toast's box bottom is 12 px ± 1 above the content pane's bottom and its centre is the pane's centre ± 1 px, the same on every screen, and on every shot where it shows its box meets no visible control's box and not `document.activeElement`; `placeToast()`'s three places are gone, its predicate kept as the e2e's check; held by the e2e"
+      - "Given a toast said, when the pointer rests on it or the focus is in it, then it is still shown at 6 s; at rest it shows 5 s without an action and 10 s with one; its close button, named « Fermer », and Escape with the focus in it hide it; its action is reached by Tab and runs; `#toast` has `role=status` from the first paint; held by the e2e"
+      - "Given `ui/window.js`, when the shell's tests run, then every argument of `say(` is a key of a list of successes written in the test; given a version made current whose swap fails, then `#page-said` shows the failure and the toast stays hidden; held by the shell's tests (red on main today: `previous_failed` is said by `say`, window.js:2748 at 39606911) and the e2e"
+      - "Given Settings shown and the window focused, when a meeting's making ends, then the toast names that meeting with « Ouvrir », which opens `#/meeting/<it>`; with that meeting shown, no toast (its card says it); the desktop notification when no Kitokey window has the focus is unchanged; held by the e2e"
+  - id: D162
+    title: "The focus ring fitted to each control: outside a control that has a shape, inside on a tint for one that has none, a field by its border"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given every screen the e2e draws, light and dark, when each focusable element is reached by Tab, then its computed ring (outline width or box-shadow spread) is at least 2 px on its whole perimeter in `--color-accent` and at least 3:1 against the ground read under it; it sits outside at 2 px on a control with a shape of its own (a filled or bordered button, play, a chip) and inside, on `--color-tint`, on one without (a tab, a ghost or icon button, a sidebar row); a field shows its focus by its border turned 2 px `--color-accent`; held by the e2e's sweep"
+      - "Given the same sweep, when an element takes the focus, then no sticky element covers its box (`elementFromPoint` at its four corners) and no box moves between its unfocused and its focused state (± 0 px); held by the e2e"
+  - id: D163
+    title: "The empty pane says what Kitokey does in one picture: the two voices' bars become a page of minutes, a title, one sentence, two actions side by side"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given no meeting, when the empty pane is drawn at 1100 and 420 px, light and dark, then it shows the picture of direction 1 (the player's two-voice bars flowing into a minutes card marked with Kitokey's K) with `aria-hidden`, a title that is the region's heading, one sentence, the primary action and the example as a secondary button side by side, both reached by Tab, the primary first, and the shortcut below; at 420 px the actions wrap to two rows, none clipped; held by the e2e and axe (0 violations)"
+      - "Given the empty pane drawn, when its picture's motion has run once, then `getAnimations()` on the picture is empty; under `prefers-reduced-motion: reduce` it is empty from the first frame; held by the e2e"
+  - id: D164
+    title: "The player as v5 and the site draw it: two voices either side of a centre line, the part heard full, a ghost head on hover, every key a player has"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a playable meeting, when its player is drawn, light and dark, then its waveform is columns 3 px wide and 2 px apart, « Vous » above a centre line in `--color-voice-you` and « Les autres » below it in `--color-voice-others`, the part played at full opacity and the rest at 45 %, a 2 px playhead; the pointer over it shows a ghost head with its time; the play button is round, filled and 36 px, its box the same playing and paused; held by the e2e (computed styles and boxes read)"
+      - "Given the waveform focused, a `role=slider` with an `aria-valuetext` saying the time, when Space, ← or →, Shift with ← or →, PageUp or PageDown, Home and End are pressed, then it plays or pauses, seeks 5 s, 30 s, 30 s, to the start and to the end, and `aria-valuetext` says the new time; a click or a drag on it seeks there; held by the e2e"
+  - id: D165
+    title: "A long wait shown where it happens: the Kitokey mark in the progress card while minutes are written, a model's fetch measured in its own button"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given minutes being written on this computer, when the step lasts more than 1 s, then D153's progress card shows the Kitokey mark (48 × 48, `aria-hidden`) leading its task line from 1.0 to 1.5 s, and none when the minutes arrive under 1 s; the mark's box is the same from its first frame to its removal and nothing above the card moves; after 8 s, and from the start under `prefers-reduced-motion: reduce`, the mark's `getAnimations()` is empty; the card is `role=status`, `aria-busy` true then false at the end, its text names the task and the time left; « Annuler » is an icon button with its accessible name and the tooltip on hover and focus; held by the e2e"
+      - "Given a model to fetch, when its button is pressed, then the same box (± 1 px in x, y, width and height) becomes a `role=progressbar` whose `aria-valuenow` rises, with an `aria-label` naming the task and the bytes beside; at rest the button's label is at most 28 characters, the size in its `.says`; at 420 px nothing overflows its card; held by the e2e"
+      - "Given a transcript being redone, when the engine reports a position, then D153's track is filled by it; when it does not, the first criterion applies; held by the e2e"
+  - id: D166
+    title: "A cold start never flashes white: the window paints the canvas colour of its theme from its creation, before WebKit draws"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given the main window's creation (its configuration or its builder) and `index.html`, when the shell's tests run, then the window's background is `--color-canvas` of the theme in force, light and dark, as `tokens.css` defines them, and `<html>` carries that colour inline before any stylesheet; held by a test of the shell comparing both with `tokens.css`. Which option of the module's Tauri version sets a window's background is the author's to confirm first; if none does, the author says so and stops (law 2)"
 ---
 
 # Cycle 14 — Kitokey in plain words, at any size, by any keyboard
@@ -153,6 +201,18 @@ On 2026-12-07 the decider accepted, through the coordinator, the independent aud
 bar, one or two main actions in words and the rest as named icons, and an icon-only control needs a tooltip that the
 keyboard reaches too. D144 grows to that bar and that tooltip, from S to M; the appetite grows by 1 day.
 
+On 2026-12-08 at 14:45 the decider chose, on the auditor's validation page, among the design audit's revisions
+(`kitokey-team/audit-2026-12-design/d158b/amend.md`, `decider7/revisions.md`, mocks `mocks/mocks.html`): the fitted
+focus ring (option A), the empty state's first direction (the meeting becomes a page), the launch mark, the player of
+§4b, the « already sent » chip as an icon alone, and the share glyph before « Partager »; the calling app's mark on a
+meeting's row goes to the next framing. At 11:25 the same day the decider asked that the app's messages have one
+fixed, drawn place (`d161/report.md`). This fourth amendment adds them: D159 gains three criteria, D161 to D166 are new.
+The auditor sizes them (2026-12-08, from the code at main 3960691: D161's items 1, 2 and 4
+4–6, D162 2–3, D163 2–3, D164 3–5, D165 3.5–4.5, D166 0.5–1, D159's additions 2.5–3.5), 17.5 to 26 in all. At the ratio the earlier
+amendments kept (about two days of cycle for three author days), the framer proposes that the appetite grow by
+15 days, the circuit breaker moving from 2026-12-22 to 2027-01-06; the appetite is the decider's, and their approval
+of this change is the gesture.
+
 | Audit item (§7) | Deliverable | Findings | Size |
 |---|---|---|---|
 | 2 | D144 | B2, m1 (groups); icons-vs-words §1, §6 | M |
@@ -173,13 +233,26 @@ keyboard reaches too. D144 grows to that bar and that tooltip, from S to M; the 
 | design §6 | D158 | F8 | S |
 | design §6 | D159 | F9, the header's chips | S |
 | design §6 | D160 | F10, S6 | M |
+| d158b §5; decider7 3, 6 | D159 (amended) | the row's ring, the « already sent » chip, the share glyph | +2.5–3.5 d |
+| d161 §4 items 1, 2, 4 | D161 | d161 defects 1, 2, 3, 5 | 4–6 d |
+| decider7 7, mocks §2b | D162 | the focus ring's box | 2–3 d |
+| decider7 4, d158b §6 | D163 | the empty state | 2–3 d |
+| decider7 5, mocks §4b | D164 | the player | 3–5 d |
+| d158b §2–§4 | D165 | long waits | 3.5–4.5 d |
+| d158b §1, decider7 1; coldstart | D166 | the launch: the canvas from the first frame | 0.5–1 d |
 
 Order: D144's sentence case, D145 and D153 first, then D155 (it touches every screen, so before D137's Store shots are made again),
 then D160 (it moves the header and the redo dialog), then D144's hybrid bar and tooltip (it needs the bar D160 leaves), then D157 (its check then guards the rest), D146, D147, D154 and
 D158, then D148, then D149–D152, D156 and D159.
 
-The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160. At the circuit breaker
-(2026-12-22) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
+Amended on 2026-12-08 for D161–D166: D161's second criterion first (a failure said and erased in 5 s is an
+accessibility defect), D162 with D155's third part (same rules, same files, as the auditor advises), then D159's
+additions, D165 (it builds on D153's card), D164, D163 (its picture rhymes with D164's bars), D161's other criteria,
+and D166, small, whenever a slot frees.
+
+The decider decided on 2026-12-06 that the v1.0.0 tag waits for the whole cycle, D144 to D160, and the same evening
+that every item of the design audit goes before the tag; the 2026-12-08 amendment puts D161 to D166 in that cycle, so
+the tag waits for them too. At the circuit breaker (2027-01-06) the cycle is re-planned: what is not done is carried, and the tag still waits for it.
 
 ## Deliverables
 
@@ -301,12 +374,88 @@ SC 2.2.2 asks a way to pause moving content of more than 5 s; the operating syst
 that way, a reading kept here with its condition (opacity only, no flash, 1 s or slower, so SC 2.3.1 is far off).
 Accent stays for what can be pressed, the voices' blue and teal for who spoke.
 
+Amended on 2026-12-08, by the decider's choice of 14:45 and their approval of this change (`d158b/amend.md` §5,
+`decider7/revisions.md` items 3 and 6). A making shown in words on the row becomes a ring that fills, as Linear's status
+icons do (product knowledge, not re-captured); its share done is said only if the listing carries one (the auditor's
+sizing assumes it does, else M). The « already sent » line under the bar becomes a chip with the cloud glyph alone:
+its tooltip must open on keyboard focus too, so the chip is focusable and the native `title`, never shown on focus,
+is refused (APG Tooltip). « Partager » keeps its word, as every leader does (Google Docs, Notion, Granola, Otter,
+Fireflies), and gains the platform's share shape; today's `share-2` (three linked nodes, window.js:4229 at
+39606911) is Android's. The cloud glyph of the chip stays distinct from it: what left, not the act. D144's bar is
+otherwise unchanged. Left out: a destination's brand mark on the row (`d158b` §5, no destination stored there).
+
 ### D160
 The decider's screenshot of 19:49: « Refaire ▾ » in the header and a model menu in each card's line, a third control
 revealed. The decider decided on 2026-12-06 that D160 supersedes criterion 5 of D93 (cycle 10), their own of 2026-11-13,
 which put the model as a choice on the page itself: the model is chosen in the redo dialog, opened from the card. What
 D93 required beside it stays — a confidential meeting offered local models alone, nothing started by a choice. Leaders:
 Notion AI's meeting notes retry the summary from the notes block itself, in one place; Fireflies offers it in two, a menu by the meeting's title and a control above the summary, which is Kitokey's confusion today (audit §2, both sourced). Granola's and Otter's pages could not be read and are not cited.
+
+### D161
+The decider asked on 2026-12-08 that the app's messages have one fixed, drawn place. The auditor found five places
+for the toast's one component (`placeToast()`, window.js:1505 at 39606911), a failure said by the toast under a check
+mark and erased after 5 s (window.js:2748), an undo that lives 5 s with no pause and no close, three looks for one
+kind of persistent state, and a making that ends unsaid when its meeting is not the one shown (`d161/report.md` §2).
+Convention: the GNOME HIG puts a toast « towards the bottom of their parent window… horizontally centered », and
+AdwToast « always ha[s] a close button »; Apple's HIG: « Use an alert — not a notification — to display an error
+message »; WAI-ARIA APG Alert: « avoid designing alerts that disappear automatically » (sources in `d161/sources.md`,
+fetched 2026-12-08). Leaders: Gmail's and Nautilus' undo toast sits in one spot (product knowledge). The pane, not the
+window, centres it, so the sidebar does not push it off. Kept: items 1, 2 and 4 of the audit's §4. Left out: one banner
+component and slot for the three persistent states (item 3, M), to *Later* unless the decider grows the appetite for
+it; an activity list (item 5), one person and few tasks at a time. Inline notes beside their cause, modal
+confirmations and desktop notifications are right today and unchanged.
+
+### D162
+The decider found the 2 px ring set 2 px off a word with no shape of its own (a tab, a ghost button, a row) a floating
+frame (`decider7/revisions.md` item 7, mocks §2b). Option A, chosen: the ring follows a shape the control really has,
+Apple's family (the ring follows the control) and libadwaita's (the ring inside the widget). The tint is no indicator
+(1.12:1 against the surface); the 2 px accent ring is, 5.84 to 6.55:1 light and 7.03 to 8.76:1 dark (computed from
+`tokens.css`), so WCAG 2.2 SC 2.4.7, 2.4.11 and 2.4.13 hold. It supersedes D155's « 2 px offset » for the controls
+without a shape; the rest of D155 stands, and D162 can be delivered with D155's third part. Option B (a two-tone halo,
+Fluent 2, Radix) stays the fallback if a case of A fails in the WebKit e2e. Left out: an animated ring.
+
+### D163
+The decider refused the first picture and chose the first of two new directions (`decider7/revisions.md` item 4,
+mocks §10): the player's two-voice bars flow into a minutes card marked K, once, then rest (D126's convention). The
+pattern is AdwStatusPage's and ContentUnavailableView's: a picture, a title, a description, actions (`d158b/amend.md`
+§6). D150's « Enregistrer » stays the one primary action; the example moves from D155's ghost to a secondary button
+beside it, as the pattern draws two actions. The app only: kitokey.com's band is another project's.
+
+### D164
+The decider preferred the bars of the accepted v5 (`wave()`: 3 px columns, 2 px apart) and of the live site (« Vous »
+above a centre line, « Les autres » below), joined in mocks §4b (`decider7/revisions.md` item 5). `role="slider"` and
+the waveform exist (window.js:4027 and :2346 at 3960691, per the auditor); the upper size holds if the peaks are not
+kept per voice, which the author checks first. The keys are the media player's convention (YouTube, Apple Music, the
+APG slider). Left out: speed and skip-silence controls.
+
+### D165
+A wait over 10 s that cannot be measured shows the mark and the time left; one that can is measured where it was
+asked, in the button pressed (NN/g's thresholds; Apple HIG *Progress indicators*: « When possible, use a determinate
+progress indicator »; `d158b/amend.md` §2–§4). Leaders: Granola and Otter show a generic spinner and « Generating
+notes… » with no time left (product knowledge), the weakness avoided; the App Store and GNOME Software turn the
+button into its own progress. The mark's dot rests after about 7 s, so WCAG 2.2 SC 2.2.2 is not reached; the track and
+the time left carry the progress. The fetch's progress assumes the shell already emits it (else 1 day more). It also
+keeps a fetch button's label from wrapping at 420 px. The audit proposed these waits as an amendment of D158; D158 was
+already held when they were chosen, so they are a deliverable of their own, D158 unchanged. Left out: a looping logo,
+a Lottie runtime, streamed minutes.
+
+### D166
+The decider chose a Kitokey mark at launch only when the window is not ready after 300 ms (`d158b/amend.md` §1, from a
+counter-study of desktop launches: Apple HIG *Launching*, Windows' optional splash, Slack, Discord, Teams, GNOME). The
+rule was fixed before the measure (`audit-2026-12-design/coldstart/RUN-coldstart.md`). The measure (partial
+`i-aud-coldstart-3960`, main 39606911, 2026-12-08 15:18, 60 launches): from the process's start to the list drawn, the
+release build's medians are 333 ms with no meeting, 382 with 50, 493 with 500, 473 with the page cache evicted, 428 on
+2 cores and 421 with software rendering; none of the 60 passed 1 s. About 240 ms go before the webview's origin
+(WebKit's start, 318 to 329 evicted), then 89 to 251 ms from the origin to the list drawn (255 at most in 30 release
+launches). The mark lives in the page, so its 300 ms delay starts only at the webview's origin: in no launch would it
+have shown. The auditor corrected their own rule on that reading: code for a state nobody sees; NN/g's *Progress
+indicators* shows an indicator only past about 1 s. The decider's choice is therefore held without a mark: the case it
+waited for does not happen. What remains is the first frame: D166 paints the canvas colour from the window's creation,
+so a dark launch never shows a white frame before WebKit (`d158b` §1, the proposal's first step).
+Reserves, none of which turns the reading: the eviction is not proven (`fincore` read -1), software rendering is not
+confirmed (the renderer is masked), the machine's load outside the queue is unknown. Seen beside it, not a defect: the
+release build starts no faster than debug, since the cost is WebKit and drawing the rows; to watch at 500 meetings.
+Left out: the launch mark itself (*Later*), a full-screen splash, a looping animation.
 
 ## Carried from cycle 13
 
@@ -324,6 +473,8 @@ ids by a re-framing once given.
 | D148 | the decider | approve the pull request touching `.github/` (CODEOWNERS) |
 | D148 | the coordinator | after each merge touching `ui/` or `design-system/`, republish `modules/shell/design-system/project/` to Claude Design |
 | D146 | a person on a 200 % monitor | open a meeting, press Ctrl + twice: nothing cut (the e2e runs at scale 1 only) |
+| D166 | a person | record the screen through a launch in the dark theme: no frame of it is white |
+| D161 | a person with Orca | make a version current, Tab to the toast's « Annuler » and press it: Orca reads the toast, and it is still there |
 
 ## Out of scope
 
@@ -337,6 +488,11 @@ design audit, a new palette, new illustrations and a dark theme rework.
 D137's Store shots made again after D144, D145 and D155, before the next submission. D102, D134, D139 and D140, once
 Partner Center and Apple validate the accounts. Follow GNOME's text size at start; a zoom kept across restarts; high contrast; F9's contrasts computed and recorded in
 `look.rs`; a second keyboard probe for Refaire ▾, Partager ▾ and Settings' tab arrows (audit §8).
+From the 2026-12-08 amendment: D161's one banner component and slot (`d161/report.md` §4 item 3, M), unless the
+decider grows the appetite for it; the calling app's mark on a meeting's row (Zoom, Meet, Teams), low gain by the
+decider's word, and it would need the app stored with the meeting, which is deliberately not logged today
+(main.rs:808): reopen it with that privacy question; a destination's brand mark on a sent meeting's row; the launch mark (`d158b` §1), to reconsider if the same probe,
+run again, measures a start over 1 s.
 
 ## Open questions
 
@@ -345,6 +501,7 @@ coordinator republishes), the tag (it waits for D144–D152).
 
 **Not blocking:**
 - M6's card names (D145): « Auto, sur cet ordinateur » and names by role, *framer, to confirm*.
+- The appetite of the 2026-12-08 amendment: 15 days proposed, *framer, to confirm*.
 
 ## Closure
 
