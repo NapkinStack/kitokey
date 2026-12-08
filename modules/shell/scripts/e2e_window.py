@@ -422,6 +422,23 @@ def technical(said: str) -> list[str]:
     return found
 
 
+def empty_led(browser, name: str) -> None:
+    """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
+    action, « Enregistrer », the design system's `.button.primary`; the example a link; its card's words holding no
+    folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
+    led = browser.execute_script(
+        "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
+        " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
+        " return {primary: [...e.querySelectorAll('.button.primary')].map((b) => b.id),"
+        " example: x ? [x.classList.contains('link'), x.classList.contains('button')] : null,"
+        " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
+    # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
+    path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a link, under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+          led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, False] and led["folder"] and not path
+          and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
+
+
 def tabs_underlined(browser, root: str, name: str) -> None:
     """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
     list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
@@ -2971,7 +2988,7 @@ def first_run_ready(now: dt.datetime) -> None:
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
             " document.getElementById('empty-example').textContent,"
-            " [...document.querySelectorAll('#sidebar .primary, #empty .primary')].filter((b) => b.offsetParent).length]")
+            " [...document.querySelectorAll('#empty .button.primary')].filter((b) => b.offsetParent).length]")
     # No disk path in a published shot (the decider, 2026-11-27): the bench's folder shown by its name alone.
     neutral = ("const f = document.getElementById('empty-folder');"
                " if (f) f.textContent = f.textContent.replace(/(dans|in) .*$/, '$1 Kitokey.')")
@@ -2996,8 +3013,9 @@ def first_run_ready(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
-            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the window",
+            check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the pane (D150)",
                   shown, browser.execute_script(pane))
+            empty_led(browser, f"{short}: (3) the first run's end")
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
@@ -11844,6 +11862,9 @@ def renaming(now: dt.datetime) -> None:
         name(browser, "En direct", Keys.ENTER)
         check("while recording: named at once", wait_for(browser, lambda b: head(b) == "En direct", 5), head(browser))
         check("while recording: kept in its folder", (recording / "title.txt").read_text() == "En direct\n")
+        waiting = browser.execute_script("return [...document.querySelectorAll('#meeting .card > p.none')].map((p) => p.textContent).sort()")
+        check("while recording: its cards say what comes at the stop, never « Pas encore de … » (D150, the UX audit's m5)",
+              waiting == ["La transcription s’écrira à l’arrêt.", "Le compte rendu s’écrira à l’arrêt."], waiting)
         # While it records, Libérer de l'espace names it too, busy, its date beside.
         browser.execute_script("location.hash = '#/free'")
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#free .freeable.busy"), 10)
@@ -14777,12 +14798,23 @@ def two_panes(now: dt.datetime) -> None:
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
         check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
-        # One primary action, the header's (#775): the pane's start is a secondary one, the folder a discreet line under it.
-        primaries = browser.execute_script("return [...document.querySelectorAll('button.primary')].filter(b => b.offsetParent !== null).map(b => b.id)")
+        # At most one primary action a region (#775, the coordinator for D150, 2026-12-08: GNOME HIG's one suggested action
+        # a view, the sidebar its own): the sidebar's « Démarrer », the pane's start (the UX audit's M5); the folder a
+        # discreet line under it.
+        regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"
+                   ".filter((b) => b.offsetParent !== null).map((b) => b.id)]))")
+        primaries = browser.execute_script(regions)
         under = browser.execute_script("const r = document.getElementById('empty-record').getBoundingClientRect(), f = document.getElementById('empty-folder');"
                                        " return f.offsetParent !== null && f.getBoundingClientRect().top >= r.bottom")
-        check("no meeting: one primary action, the header's; the folder said under the pane's, never in its sentence (#775)",
-              primaries == ["record"] and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        check("no meeting: one primary action a region, the sidebar's « Démarrer », the pane's start; the folder said under it, never in its sentence (#775, D150)",
+              primaries == {"sidebar": ["record"], "pane": ["empty-record"]} and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        # The same reading red with two in the pane: the example made primary a moment, read, put back.
+        browser.execute_script("document.getElementById('empty-example').classList.add('primary')")
+        doubled = browser.execute_script(regions)
+        browser.execute_script("document.getElementById('empty-example').classList.remove('primary')")
+        check("no meeting: two primary actions in the pane are read as two, which the check above refuses (#775, D150)",
+              doubled["pane"] == ["empty-record", "empty-example"] and doubled != {"sidebar": ["record"], "pane": ["empty-record"]}, doubled)
+        empty_led(browser, "no meeting")
         browser.set_window_size(420, 400)
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
         check("under 840 px too: the sidebar, then what to do", narrow and not browser.execute_script(
@@ -17030,8 +17062,8 @@ def nothing_silent(now: dt.datetime) -> None:
         browser.execute_script("location.hash = '#/'")
         wait_for(browser, lambda b: shown(b, "none"), 5)
         check("no meeting: what to do first, never only a path", said and text(browser, "none-do").startswith("Pour commencer, cliquez sur Démarrer un enregistrement") and shown(browser, "empty-record"))
-        check("no meeting: its folder said from the home, in French (#1304)",
-              text(browser, "empty-folder") == "Les réunions sont enregistrées dans Dossier personnel / silence-none.", text(browser, "empty-folder"))
+        check("no meeting: the pane says the meetings stay on this computer, no folder (D150, v5's p-empty)",
+              text(browser, "empty-folder") == "Vos réunions restent sur cet ordinateur.", text(browser, "empty-folder"))
         browser.execute_script("document.getElementById('empty').scrollIntoView()")
         for theme in ("light", "dark"):
             shot_themed(browser, f"d67-none-{theme}", theme)
@@ -19349,10 +19381,12 @@ def main() -> int:
             said = not_saved()
             check("a folder that is not a whole path is said, and nothing changes", said.startswith("Non enregistré") and window.file.read_text() == text, said)
             browser.execute_script("location.hash = '#/'")
-            # Said from the home, as Settings says it (#1304): never the machine's path.
-            listed = wait_for(browser, lambda b: b.find_element(By.ID, "empty-folder").text
-                              == "Les réunions sont enregistrées dans Dossier personnel / elsewhere / Kitokey.", 5)
-            check("the list reads the folder chosen, said from the home", listed, browser.find_element(By.ID, "empty-folder").text)
+            # The pane names no folder (D150): a meeting put in the folder chosen is what the list shows.
+            session(elsewhere / "2026-10-20_09-00", now - dt.timedelta(days=1), 5, {"local.wav": 1000})
+            browser.execute_script("return refresh()")
+            hrefs = "return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))"
+            listed = wait_for(browser, lambda b: any(h.endswith("/2026-10-20_09-00") for h in b.execute_script(hrefs)), 5)
+            check("the list reads the folder chosen: a meeting put there is listed", listed, browser.execute_script(hrefs))
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "reminder"))
             # This computer's Ollama saved, and not answering (here, nothing listens on its port): said
@@ -20373,7 +20407,7 @@ def main() -> int:
         empty.mkdir()
         with Window(empty, "en_GB.UTF-8") as browser:
             said = [browser.find_element(By.ID, i).text for i in ("none", "empty-folder")]
-            check("an empty folder is said, from the home, on a line of its own (#775, #1304)", said == ["No meeting yet.", "Meetings are saved in Home folder / empty."], said)
+            check("an empty folder is said on a line of its own, the meetings staying on this computer, no path (#775, D150)", said == ["No meeting yet.", "Your meetings stay on this computer."], said)
             # Unreadable, said in English from the home too (#1304), then read again once given back.
             empty.chmod(0)
             try:

@@ -1733,7 +1733,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const ready = firstRunEnded && !unreadable && sessions.length === 0;
   document.getElementById("none").textContent = unreadable ? fill(words.list_unread, folderSaid(folder, words)) : ready ? words.ready_title : words.none;
   // Where Kitokey looks, said under the action, never in the sentence (#775): a path is no title.
-  document.getElementById("empty-folder").textContent = unreadable ? "" : fill(words.none_folder, folderSaid(folder, words));
+  document.getElementById("empty-folder").textContent = unreadable ? "" : words.none_folder;
   document.getElementById("empty-folder").hidden = unreadable;
   document.getElementById("none-do").textContent = unreadable ? words.list_unread_do : ready ? words.ready_says : words.none_do;
   // Ready, the first run's third screen: its picture before « Prêt » (D126 3c, `firstPicture`); else none. Drawn
@@ -3002,7 +3002,9 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   exported.hidden = true;
   card.append(exported);
   if (read.state !== "present") {
-    card.append(element("p", "none", read.state === "absent" ? words.no_minutes : words.unreadable));
+    // While it records, what comes at the stop, never « none yet » (D150).
+    const none = session.state === "recording" ? words.minutes_at_stop : words.no_minutes;
+    card.append(element("p", "none", read.state === "absent" ? none : words.unreadable));
     if (read.state === "absent" && transcript.state === "present" && transcript.complete) {
       const ask = offer(card, words.make_minutes, "make-minutes", "minutes_asked", session, words);
       // The model it will be made by, a choice beside it, which the button names (D93).
@@ -3684,7 +3686,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
   state.hidden = true;
   card.append(state);
   if (read.state !== "present") {
-    card.append(element("p", "none", read.state === "absent" ? words.no_transcript : words.unreadable));
+    const none = session.state === "recording" ? words.transcript_at_stop : words.no_transcript;
+    card.append(element("p", "none", read.state === "absent" ? none : words.unreadable));
     if (read.state === "absent" && session.audio > 0 && session.state !== "recording") {
       offer(card, words.make_transcript, "make-transcript", "transcript_asked", session, words);
     }
