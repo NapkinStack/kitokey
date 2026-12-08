@@ -100,8 +100,8 @@ async function showFirstRun(words) {
   });
   const actions = element("div", "welcome-actions");
   actions.append(
-    firstButton("first-later", "link", words.first_later, on),
-    firstButton("first-next", "primary with-icon", words.first_next, async () => {
+    firstButton("first-later", "button ghost", words.first_later, on),
+    firstButton("first-next", "button primary with-icon", words.first_next, async () => {
       const chosen = cards?.value() ?? "";
       // An online service: its key is asked where Settings ask it, nothing saved here. The first run ends all the
       // same: back from Settings, the window says ready (screen 3; lina, #1307).
@@ -193,13 +193,13 @@ function showFirstSound(words, offered, back) {
     // Heard as it reads, its parts joined by a comma rather than a dot a screen reader would say.
     bar.setAttribute("aria-valuetext", got.textContent.replace(" · ", ", "));
   };
-  const works = firstButton("first-works", "primary with-icon", words.first_works, () => end(() => {
+  const works = firstButton("first-works", "button primary with-icon", words.first_works, () => end(() => {
     firstRunEnded = true;
     location.hash = "#/";
   }));
   works.prepend(icon("check"));
   const actions = element("div", "welcome-actions");
-  actions.append(firstButton("first-back", "link with-icon", words.first_back, () => end(back)), works);
+  actions.append(firstButton("first-back", "button ghost with-icon", words.first_back, () => end(back)), works);
   actions.firstChild.prepend(icon("chevron-left"));
   made.append(actions);
   page.replaceChildren(made);

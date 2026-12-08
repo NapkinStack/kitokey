@@ -60,7 +60,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given the bar, the redo dialog, a summary section whose only text is « Rien », « Aucun », « None » or « Nothing », and Settings, when they are drawn, then the bar's placeholder is the page's sentence, the microphone is its description or « Micro par défaut », that section shows `section_empty`, the format is « Standard » with its label apart from its select, Settings has the title « Réglages » and the tab « Stockage et confidentialité »; held by the e2e and `tests/words.rs`"
+      - "Given the bar, the redo dialog, a summary section whose only text is « Rien », « Aucun », « None » or « Nothing », and Settings, when they are drawn, then the bar's field has the page's sentence as its accessible name and a placeholder that fits its width, the microphone is its description or « Micro par défaut », that section shows `section_empty`, the format is « Standard » with its label apart from its select, Settings has the title « Réglages », the tab « Confidentialité » and that tab's section heading « Stockage et confidentialité », its five tabs on one row at 1100 px; held by the e2e and `tests/words.rs`"
   - id: D152
     title: "A meeting's header and text as v5: the title in the display face, the meta about the meeting, dates and times in the text face, a timecode a link that plays from there"
     module: shell
@@ -236,6 +236,13 @@ D123 (b), #1397 open: it continues there, to v5's `p-settings-1440`.
 ### D150, D151, D152
 As the audit's M5/m5, m2–m4/m7 and M2/M3 say.
 
+D151 amended on 2026-12-08, by the decider's approval of this change, on the coordinator's and the verifier's reading
+of #1537: the page's sentence « De quoi parle la réunion ? Qui y participe ? » is the bar's field's accessible name,
+not its placeholder, since a placeholder is not a label (WCAG 2.2 SC 3.3.2) and that sentence needs about 75 px more
+than the 206 px the field has at 440 px, so it would be cut; widening the field breaks D125. The fourth tab is
+« Confidentialité », its section heading « Stockage et confidentialité »: the long name wrapped the five tabs onto two
+rows at 1100 px in French. Leaders: the GNOME HIG and Fluent keep tab names to one or two words.
+
 ### D153
 The design system's `.progress` already exists and is used only in its gallery; the page takes it (audit F1). The
 track's light `--color-sunken` (1.12:1 on the surface, 1.06:1 dark) does not have to reach 3:1 under WCAG 2.2 SC 1.4.11:
@@ -256,6 +263,13 @@ underline. `.seg` stays for a value among a few (D149's listening choice), its c
 ### D155
 Two button families live side by side today (`.open` and `.primary`, 32 uses, against `.button`, 15). Primer and the
 GNOME HIG keep one family and one suggested action per view. Merged before D137's Store shots are made again.
+
+Amended on 2026-12-08, by the decider's approval of this change: D155 supersedes D150's « the example is a link ». The
+example becomes `.button.ghost`, the family's tertiary variant, like every other `.link` today (« Passer », the local
+agreement, the announcement's copy, the bar's last meeting); D155's pull request moves D150's check to it. « Enregistrer »
+still leads as the view's one primary action, which is what D150's clause was for (audit M5). Leaders: Primer's
+invisible Button and the GNOME HIG's flat button for a tertiary action beside a suggested one. Keeping `.link` for the
+example alone would leave a second family for one element.
 
 ### D156
 Ten hardcoded durations and five radii off the scale (audit F6). The disclosure glyph and the sections' gap are done
