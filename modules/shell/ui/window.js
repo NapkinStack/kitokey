@@ -2978,6 +2978,17 @@ function sendPart(card, top, actions, session, words) {
   })();
 }
 
+// A section made with nothing under it says so (#1234): a title alone reads as a summary cut short. One whose only
+// words say there is nothing — « Rien », « Aucun », « None », « Nothing » — is said the same way (D151, m2).
+function sectionsSaid(body, words) {
+  const nothing = /^(rien|aucune?|none|nothing|n\/a)[.!]?$/i;
+  for (const title of body.querySelectorAll("h2")) {
+    const next = title.nextElementSibling;
+    if (next && next.tagName !== "H2" && nothing.test(next.textContent.trim()) && (!next.nextElementSibling || next.nextElementSibling.tagName === "H2")) next.remove();
+    if (!title.nextElementSibling || title.nextElementSibling.tagName === "H2") title.after(element("p", "empty-section", words.section_empty));
+  }
+}
+
 function minutesCard(read, words, session, transcript, onPage, previous, otherVersion = false) {
   const card = element("article", "card minutes");
   // Its title, and Refaire… beside it: the state below them never sits under a button.
@@ -3097,9 +3108,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   // The minutes as written, rendered by the shell: raw HTML in them is text there, a link its words.
   const body = element("div", "body");
   body.innerHTML = read.body;
-  // A section made with nothing under it says so (#1234): a title alone reads as a summary cut short.
-  for (const title of body.querySelectorAll("h2"))
-    if (!title.nextElementSibling || title.nextElementSibling.tagName === "H2") title.after(element("p", "empty-section", words.section_empty));
+  sectionsSaid(body, words);
   const mentioned = actionRows(body, words, read.actions);
   lineTimes(body, session, transcript, words);
   card.append(body);
@@ -5065,7 +5074,10 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     unfold(engineAdvanced[job]);
     step.replaceChildren(title, cards.box, toggle, panel, ...kept);
   };
-  const parts = [];
+  // The page's name, as the board heads every page (D151, the UX audit's m7).
+  const top = element("div", "page-top");
+  top.append(element("h1", "", words.settings));
+  const parts = [top];
   if (locked) {
     const unreadable = element("p", "card note warn", shown.unreadable);
     unreadable.id = "settings-unreadable";
@@ -6835,7 +6847,9 @@ function showSmall(words) {
       }
       return;
     }
-    const recorded = now.devices[0] ? fill(words.bar_microphone_recorded, now.devices[0]) : words.bar_microphone_next;
+    // The microphone by the name the list gives it, never the system's id; none chosen, the default (D151).
+    const device = now.devices[0], listed = known.list.find((one) => one.name === device) ?? (known.chosen?.name === device ? known.chosen : null);
+    const recorded = device ? fill(words.bar_microphone_recorded, listed?.description ?? words.microphone_default) : words.bar_microphone_next;
     if (micNext.textContent !== recorded) micNext.textContent = recorded;
     const whole = Math.floor(now.seconds);
     time.textContent = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60].map((n) => String(n).padStart(2, "0")).join(":");
