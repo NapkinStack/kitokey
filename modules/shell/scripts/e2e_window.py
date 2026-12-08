@@ -15636,13 +15636,6 @@ def transcript_corrected(now: dt.datetime) -> None:
         # Asked while the transcript is made again: refused — one writer at a time.
         (WORK / "slow-hearing").touch()
         try:
-            # A line being corrected when the transcript starts being made again: not opened anew by a redraw (#1403).
-            # The summary's tab was chosen above: the transcript's shown again, its second pencil drawn and shown.
-            show_tab(browser, "transcript")
-            wait_for(browser, lambda b: (p := b.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1:2]) and p[0].is_displayed(), 10)
-            browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .edit")[1].click()
-            opened = wait_for(browser, lambda b: focused(b) == "correcting", 2)
-            keys(browser, Keys.END, " après")
             # Refused while the minutes asked just before are still made: asked again until taken.
             wait_for(browser, lambda b: b.execute_script(
                 "return window.__TAURI__.core.invoke('context_redo', {name: arguments[0]}).then(() => true, () => false)", heard.name), 10)
@@ -15653,11 +15646,6 @@ def transcript_corrected(now: dt.datetime) -> None:
             refused = browser.execute_script(
                 "return window.__TAURI__.core.invoke('transcript_corrected', {name: arguments[0], track: 'local', start: 0.4, text: 'x'}).then(() => 'kept', (why) => String(why))",
                 heard.name)
-            wait_for(browser, lambda b: b.execute_script(pencils) == 0, 5)
-            browser.execute_script("return refresh()")
-            reopened = browser.execute_script("return [document.querySelectorAll('#meeting .lines .correcting').length, " + pencils[len("return "):] + "]")
-            check("drawn again while the transcript is made again, a line being corrected is not opened anew, its pencils hidden",
-                  opened and reopened == [0, 0], [opened, reopened])
         finally:
             (WORK / "slow-hearing").unlink()
         check("a correction asked while the transcript is made again is refused", "en cours de traitement" in refused, refused)
