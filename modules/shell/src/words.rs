@@ -1357,6 +1357,10 @@ pub struct Window {
     /// Shows: the recording bar, as a choice of a list. When: mic choice: automatic. At most: about
     /// 8 characters. Placeholders: none.
     pub microphone_auto: &'static str,
+    /// Shows: the recording bar's help line, in `bar_microphone_recorded` (D151, the UX audit's m3). When: the
+    /// microphone recorded is none chosen, or one whose name the list does not say. At most: about 25
+    /// characters. Placeholders: none.
+    pub microphone_default: &'static str,
     /// Shows: the recording bar, as a help line. When: under "Auto". At most: no limit.
     /// Placeholders: none.
     pub microphone_auto_says: &'static str,
@@ -2615,6 +2619,7 @@ pub fn window(language: Language) -> Window {
             small_microphone: "Microphone: {}",
             small_microphones: "Microphone for the next recording",
             microphone_auto: "Auto",
+            microphone_default: "the default microphone",
             microphone_auto_says: "The one your call uses, otherwise your computer’s.",
             microphone_absent: "Unplugged for now — Auto takes over.",
             microphones_unread: "Can’t list microphones right now. Auto still works — try again in a moment.",
@@ -2710,7 +2715,7 @@ pub fn window(language: Language) -> Window {
             free_busy: "in progress",
             free_done: "Done — moved to the trash.",
             redo_title: "Write the summary again",
-            format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -3257,6 +3262,7 @@ pub fn window(language: Language) -> Window {
             small_microphone: "Micro\u{a0}: {}",
             small_microphones: "Micro du prochain enregistrement",
             microphone_auto: "Auto",
+            microphone_default: "Micro par défaut",
             microphone_auto_says: "Celui de votre appel, sinon celui de l’ordinateur.",
             microphone_absent: "Débranché pour l’instant\u{a0}: Auto prend le relais.",
             microphones_unread: "Liste des micros indisponible pour l’instant. Auto fonctionne\u{202f}; réessayez dans un instant.",
@@ -3356,7 +3362,7 @@ pub fn window(language: Language) -> Window {
             free_done: "C’est fait\u{a0}: tout est dans la corbeille.",
             redo_title: "Refaire le compte rendu",
             format_names: [
-                "Général",
+                "Standard",
                 "Point individuel",
                 "Point d’équipe",
                 "Appel client",

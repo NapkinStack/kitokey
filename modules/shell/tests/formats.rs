@@ -274,10 +274,11 @@ sections = [{ title = "A", about = "x" }]
 fn a_name_a_built_in_format_or_another_has_is_taken_whatever_its_case_and_accents() {
     let mut formats = Formats::default();
     for taken in [
-        "Général",
-        "general",
-        "GÉNÉRAL",
+        "Standard",
+        "standard",
+        "STANDARD",
         "Entretien",
+        "ENTRETIEN",
         "entretien",
         "Interview",
         "One-to-one",

@@ -366,6 +366,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .primary:disabled, .open:disabled, [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
+/* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
+.models-row { display: flex; align-items: center; gap: var(--sp-2); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
