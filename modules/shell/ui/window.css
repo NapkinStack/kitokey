@@ -19,7 +19,7 @@ nav a {
   font-weight: 600; text-decoration: none;
 }
 nav a[aria-current="page"] { background: var(--raised); }
-a:focus-visible, button:focus-visible, .drawing:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .weight { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -649,7 +649,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .privpill.on .sw::after { transform: translateX(var(--sp-3)); background: var(--white); }
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
-.privpill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.privpill:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 /* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it says
    under it, at the right (D121 4b). */
 .meeting-private > p { margin: 0; }
