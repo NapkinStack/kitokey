@@ -7415,7 +7415,7 @@ def waveform_drawn(now: dt.datetime) -> None:
             made.setframerate(rate)
             made.writeframes(bytes(frames))
 
-    def meeting(folder: Path, form: str, readable: bool) -> None:
+    def meeting(folder: Path, form: str, readable: bool, said: bool = True) -> None:
         session(folder, now - dt.timedelta(days=1), 1, {}, form)
         names = ("me.wav", "others.wav") if form == "v1" else ("local.wav", "remote.wav")
         if readable:
@@ -7431,15 +7431,17 @@ def waveform_drawn(now: dt.datetime) -> None:
             (folder / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n{"track":"remote","sample":0,"at":0.0}\n')
         (folder / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
-            '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":30.0,"text":"Bonjour à tous."}\n'
-            '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":30.0,"end":60.0,"text":"Bonjour."}\n'
-            '{"type":"complete","duration":60.0}\n')
+            + ('{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":30.0,"text":"Bonjour à tous."}\n'
+               '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":30.0,"end":60.0,"text":"Bonjour."}\n' if said else '')
+            + '{"type":"complete","duration":60.0}\n')
 
     meetings = WORK / "waveform"
-    v3, v1, unread = (meetings / name for name in ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00"))
+    v3, v1, unread, unsaid = (meetings / name for name in ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_12-00"))
     meeting(v3, "v3", True)
     meeting(v1, "v1", True)
     meeting(unread, "v3", False)
+    # D158: its tracks read, its transcript without a turn — no real content to hold the waveform's place.
+    meeting(unsaid, "v3", True, said=False)
     drawn = ("const w = document.querySelector('#meeting .drawing .wave'); if (!w) return null;"
              " const cols = [...w.querySelectorAll('.col')], h = (c, s) => c.querySelector('i.' + s).getBoundingClientRect().height;"
              " return {width: w.getBoundingClientRect().width, count: cols.length, up: cols.map(c => h(c, 'up')), down: cols.map(c => h(c, 'down')),"
@@ -7472,13 +7474,21 @@ def waveform_drawn(now: dt.datetime) -> None:
               " the legend, the player, the tabs, Partager (D158)",
               opened.get("settled") and opened.get("arrived") and opened.get("shifts") == []
               and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
-        check("before its data, the waveform's place holds a placeholder — 6 px bars on --color-sunken, no spinner —, then"
-              " the waveform, never the turns in between (D158)",
-              opened.get("kinds") == ["wave-waiting", "wave"] and opened.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
-              [opened.get("kinds"), opened.get("waiting")])
+        check("before its data, the waveform's place holds who spoke, drawn from the transcript, then the waveform: no"
+              " placeholder over real content (D158, NN/g Skeleton Screens 101)",
+              opened.get("kinds") == ["relief", "wave"] and opened.get("waiting") is None, [opened.get("kinds"), opened.get("waiting")])
         # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
         fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
                                       " return w ? getComputedStyle(w).animationName + ' ' + getComputedStyle(w).animationDuration : null")
+        # D158: a meeting with no turn to draw — its tracks read, its transcript empty —, opened from the list.
+        browser.execute_script("location.hash = '#/'")
+        bare = arrival(browser, unsaid.name)
+        check("no turn to draw: the waveform's place holds a placeholder — 6 px bars on --color-sunken, no spinner —, then"
+              " the waveform, its height 88 px throughout, no block moving (D158)",
+              bare.get("settled") and bare.get("shifts") == [] and bare.get("kinds") == ["wave-waiting", "wave"]
+              and bare.get("waiting") == {"height": 6, "sunken": True, "spinner": 0}
+              and bare.get("height", {}).get("first") == bare.get("height", {}).get("last") == 88,
+              [bare.get("kinds"), bare.get("waiting"), bare.get("height"), bare.get("shifts")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
@@ -7490,10 +7500,10 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
               up and min(up[:half - 1]) >= 30 and max(up[half + 1:]) <= 2.5 and max(down[:half - 1]) <= 2.5 and min(down[half + 1:]) >= 30,
               [up[:3], up[-3:], down[:3], down[-3:]])
-        check("the drawing keeps its height: the placeholder's before its data, the waveform's after, 88 px (D158)",
+        check("the drawing keeps its height: the turns' before its data, the waveform's after, 88 px (D158)",
               opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
               [opened.get("height"), got.get("height")])
-        check("the waveform fades in over its placeholder, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
+        check("the waveform fades in over the turns it replaces, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
         before = kept.stat().st_mtime_ns if kept.is_file() else None
