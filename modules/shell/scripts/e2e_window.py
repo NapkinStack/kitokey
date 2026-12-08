@@ -5096,6 +5096,8 @@ def settings_tabbed(now: dt.datetime) -> None:
         drawn = wait_for(browser, lambda b: b.execute_script(listed) is not None, 10)
         at_first = browser.execute_script("return [history.length, location.hash]")
         seen = browser.execute_script(listed)
+        heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
+        check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
               drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
@@ -10706,9 +10708,9 @@ def bar_opened(now: dt.datetime) -> None:
     try:
         for language, (short, said) in {
             "fr_FR.UTF-8": ("fr", {"check": "Vérifier le son", "advanced": "Avancé — modèles", "models": "Pour cette réunion uniquement\u202f; les Réglages ne changent pas.",
-                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Mic. Un changement s’appliquera au prochain enregistrement."}),
+                                   "settings": ["Modèle de transcription", "Modèle du compte rendu"], "recorded": "Micro utilisé : Micro par défaut. Un changement s’appliquera au prochain enregistrement."}),
             "en_US.UTF-8": ("en", {"check": "Check the sound", "advanced": "Advanced — models", "models": "For this meeting only; Settings stay the same.",
-                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from Mic. Changes apply to the next recording."}),
+                                   "settings": ["Transcription model", "Summary model"], "recorded": "Recording from the default microphone. Changes apply to the next recording."}),
         }.items():
             for theme in ("light", "dark"):
                 name = f"{short} {theme}"
@@ -10791,6 +10793,12 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
+                    (taping / "mic-back").write_text("alsa_laptop")
+                    named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
+                    wait_for(browser, lambda b: b.execute_script("return document.getElementById('small-microphone-next').textContent") == named, 5)
+                    got = browser.execute_script("return document.getElementById('small-microphone-next').textContent")
+                    check(f"{name}: recording from a microphone the list names, the line says its description: « {named} »", got == named, got)
                     stop_from_small(browser)
                     wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed(), 8)
                     # Escape in the row folds the options too (board 5, #757): from « Plus d’options » itself,
@@ -13322,7 +13330,7 @@ def dates_mentioned(now: dt.datetime) -> None:
 
 def actions_rows(now: dt.datetime) -> None:
     """AK. A meeting's actions as rows: Qui · Quoi · Pour quand (D46)."""
-    print("AK. the minutes' actions as rows — who in its colour, by when in monospace, an item that does not split shown as written (D46)")
+    print("AK. the minutes' actions as rows — who in its colour, by when in the text face with tabular figures, an item that does not split shown as written (D46)")
     meetings = WORK / "acting"
     folder = meetings / "2026-10-28_14-00"
     session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
@@ -13333,7 +13341,7 @@ def actions_rows(now: dt.datetime) -> None:
         "---\ncontract: minutes/v1\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
         "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n- Réserver la salle — non précisé — non précisé\n"
         "- Relancer le fournisseur — Paul\n- Rappeler **Jiří** — Marc — 2026-11-04\n"
-        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Rien\n")
+        "- Valider le budget — Alexandre, Inès, Paul et le comité scientifique — avant la réunion du comité de pilotage de novembre\n\n## 3.\n\n- Le devis du traiteur est attendu\n")
     rows = ("return [...document.querySelectorAll('#meeting .minutes table.actions tbody tr')].map(r =>"
             " [...r.cells].map(c => [c.className, c.textContent]))")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
@@ -13352,17 +13360,18 @@ def actions_rows(now: dt.datetime) -> None:
             "const th = [...document.querySelectorAll('#meeting table.actions thead th')];"
             "return [th.map(t => t.textContent), th.every(t => { const r = t.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; })]")
         check("no visible headers: Qui, Quoi, Pour quand their names for assistive technology", heads == [["Qui", "Quoi", "Pour quand"], True], heads)
-        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made.
+        # A section with items says nothing of being empty (#1234): « Rien de noté » only where nothing was made —
+        # a section whose only item is « Rien » is one where nothing was made (D151), so the third holds a real item.
         empties = browser.execute_script("return document.querySelectorAll('#meeting .minutes .body .empty-section').length")
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
             "const of = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; document.querySelector('#meeting').append(p);"
             " const c = getComputedStyle(p).color; p.remove(); return c; };"
             "const s = (q) => getComputedStyle(document.querySelector(q));"
-            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), s('#meeting table.actions td.when').fontFamily,"
+            "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
-        check("who in its colour, by when in monospace, « non précisé » in the soft colour",
-              looks[0] and "monospace" in looks[1] and looks[2], looks)
+        check("who in its colour, by when in the text face with tabular figures, « non précisé » in the soft colour (D152)",
+              looks[0] and "monospace" not in looks[1][0] and "tabular-nums" in looks[1][1] and looks[2], looks)
         # Long names and dates come back to the line: nothing overflows the card, at 1100 nor at 640 px.
         wide = "const b = document.querySelector('#meeting .minutes .body'); return [b.scrollWidth, b.clientWidth]"
         held = browser.execute_script(wide)
@@ -16654,6 +16663,12 @@ def confidential_kept(now: dt.datetime) -> None:
         sections = wait_for(browser, lambda b: b.execute_script(sections_read), 10) and browser.execute_script(sections_read)
         check("a summary's section with nothing under it says « Rien de noté », never its title alone (#1234)",
               sections and len(sections) == 3 and all(said == "Rien de noté" for _, said in sections), sections)
+        # A section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » is said as one with nothing (D151, m2).
+        nothing = browser.execute_script(
+            "const b = document.createElement('div'); b.innerHTML = '<h2>A</h2><p>Rien</p><h2>B</h2><ul><li>Aucun.</li></ul><h2>C</h2><p>None</p><h2>D</h2><p>Nothing</p><h2>F</h2><p>N/A</p><h2>E</h2><p>Rien de spécial à dire</p>';"
+            " sectionsSaid(b, words); return [...b.querySelectorAll('h2')].map((h) => h.nextElementSibling?.textContent ?? null)")
+        check("a section whose only words are « Rien », « Aucun », « None », « Nothing » or « n/a » says « Rien de noté »; a sentence holding « Rien » is kept (D151, the UX audit's m2)",
+              nothing == ["Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de noté", "Rien de spécial à dire"], nothing)
         check("its page says it, the switch on, nothing said to have left",
               shown and read(browser, lambda b: switch(b, "confidential-switch").get_attribute("aria-pressed") == "true")
               and browser.execute_script(left) == "")
@@ -17384,6 +17399,39 @@ def window_looks(now: dt.datetime) -> None:
         check("the full window: nothing moved, nothing can", browser.execute_script(MOVING) == [], browser.execute_script(MOVING))
 
 
+def meeting_head_v5(browser, theme: str) -> None:
+    """D152 (the UX audit's M3, v5's header): the meeting's title in the display face at 24 px, and its date with
+    « Titre proposé par Kitokey » on one line from 840 px on; below, the mark on one line with the fixture's date (regression only); the window given back at 1920 px."""
+    read = ("const h = document.querySelector('#meeting .meeting-title h1'), on = document.querySelector('#meeting .meeting-head .on');"
+            " if (!h || !on) return null; const s = getComputedStyle(h), r = document.createRange(); r.selectNodeContents(on);"
+            " return {face: s.fontFamily.split(',')[0].replace(/[\"']/g, '').trim(), size: s.fontSize, guessed: !!on.querySelector('.guessed'),"
+            " lines: new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size,"
+            " mark: ((m) => { if (!m) return 0; const k = document.createRange(); k.selectNodeContents(m);"
+            " return new Set([...k.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top))).size; })(on.querySelector('.guessed')),"
+            " over: ((t) => t ? Math.max(...[...r.getClientRects()].filter((b) => b.width > 0).map((b) => b.right)) - t.getBoundingClientRect().right : null)"
+            "(document.querySelector('#meeting .meeting-head .meeting-title'))}")
+    got = {}
+    for width in (1920, 1100, 840, 640, 420):
+        browser.set_window_size(width, 1080)
+        if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
+            browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), 1080)
+            wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
+        time.sleep(0.3)
+        got[browser.execute_script("return innerWidth")] = browser.execute_script(read)
+    browser.set_window_size(1920, 1080)
+    if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 3):
+        browser.set_window_size(2 * 1920 - browser.execute_script("return innerWidth"), 1080)
+        wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 5)
+    check(f"{theme}: the meeting's title in Bricolage Grotesque at 24 px, its date and « Titre proposé par Kitokey » on one line at 1920, 1100 and 840 px (D152, the UX audit's M3)",
+          all(got.get(w) and got[w]["face"] == "Bricolage Grotesque" and got[w]["size"] == "24px" and got[w]["guessed"] and got[w]["lines"] == 1
+              for w in (1920, 1100, 840)), got)
+    check(f"{theme}: the date line within its title's box at 1920, 1100 and 840 px: the title keeps that line's width (D152; ines's mutant m4)",
+          all(got.get(w) and got[w]["over"] is not None and got[w]["over"] <= 0.5 for w in (1920, 1100, 840)),
+          {w: got.get(w) and got[w]["over"] for w in (1920, 1100, 840)})
+    check(f"{theme}: « Titre proposé par Kitokey » on one line at 640 and 420 px with the fixture's date (regression only, D152)",
+          all(got.get(w) and got[w]["mark"] == 1 for w in (640, 420)), {w: got.get(w) for w in (640, 420)})
+
+
 def pages_seen(now: dt.datetime) -> None:
     """AX. The window's pages in both themes, at 1920 and 420 CSS px, for the eye against D89's boards."""
     print("AX. the list, a meeting's page and Settings in the light and the dark theme the system asks, at 1920 and 420 CSS px (D89)")
@@ -17468,6 +17516,8 @@ def pages_seen(now: dt.datetime) -> None:
                         rings = rings_off(browser, shown)
                         check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
                               rings["focused"] > 0 and rings["off"] == [], rings)
+                        if page == "meeting":
+                            meeting_head_v5(browser, theme)
 
 
 
@@ -17859,7 +17909,7 @@ def store_shots(now: dt.datetime) -> None:
                 (folder / "confidential").write_bytes(b"")
             made = starts[index] + dt.timedelta(minutes=minutes + 4)
             (folder / "minutes.md").write_text(
-                f"---\ncontract: minutes/v2\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\ncontext: null\n"
+                f"---\ncontract: minutes/v3\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\ncontext: null\n"
                 f"title: {json.dumps(title, ensure_ascii=False)}\n---\n\n" + (store_minutes(meeting, segments) if segments else
                                                                                 re.sub(r" \[@\d+\]", "", said["minutes"])))
             if not segments:
@@ -17901,6 +17951,12 @@ def store_shots(now: dt.datetime) -> None:
                 # Its tracks read by the shell, its waveform drawn before the shot (#1201).
                 if shot_name == "1-meeting":
                     wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
+                    # D152 (the UX audit's M2): a summary's timecode a link that cues the player, never « [mm:ss] » written out.
+                    cited = browser.execute_script(
+                        "const m = document.querySelector('#meeting .minutes .body'); if (!m) return null;"
+                        " return {bracketed: m.textContent.match(/\\[\\d{1,2}:\\d{2}(:\\d{2})?\\]/g) ?? [], links: m.querySelectorAll('button.line-time').length}")
+                    check(f"{short}: the summary's timecodes are links, none written between « [ ] » (D152, the UX audit's M2)",
+                          cited is not None and cited["bracketed"] == [] and cited["links"] == len(re.findall(r"\[@\d+\]", kept[index]["minutes"])), cited)
                 browser.execute_script("document.activeElement.blur(); scrollTo(0, 0); document.documentElement.style.overflow = 'hidden'")
                 time.sleep(0.6)
                 nothing_private(browser, f"{short}/{shot_name}")
@@ -18600,9 +18656,12 @@ def formats_redone(now: dt.datetime) -> None:
         redo_open(browser, "minutes")
         listed = wait_for(browser, lambda b: len(b.execute_script(offered)) == 6, 5) and browser.execute_script(offered)
         check("Refaire's dialog offers the built-in formats by their names, interview hidden, the person's own after; its default marked and chosen",
-              listed == [["general", "Général", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
+              listed == [["general", "Standard", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
                          ["client_call", "Appel client", False], ["project_review", "Revue de projet", False],
                          ["point_client", "Point client (par défaut)", True]], listed)
+        apart = browser.execute_script("const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
+                                       " return n && p ? Math.round(p.getBoundingClientRect().left - n.getBoundingClientRect().right) : null")
+        check("Refaire's « Format » apart from its select, 8 px at least (D151, the UX audit's m4)", apart is not None and apart >= 8, apart)
         shot(browser, "cz-redo-formats")
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
@@ -19187,11 +19246,11 @@ def main() -> int:
             check("a search looks at what was said, not at who or when", none == ["Aucun résultat."], none)
             check("the folder can be opened from the meeting, in « Détails » (D121 4b)", browser.execute_script(
                 "const f = document.getElementById('open-folder'); return f && f.closest('#meeting-details') ? f.textContent : null") == "Ouvrir le dossier")
-            # D89: the meeting's header — its title at 18 px, its actions on its right; each card's actions icons, each with its tooltip and its name.
+            # D89: the meeting's header — its title at 24 px (D152), its actions on its right; each card's actions icons, each with its tooltip and its name.
             head = browser.execute_script(
                 "const h = document.querySelector('#meeting h1'), o = document.getElementById('meeting-actions');"
                 " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
-            check("the meeting's title is 18 px, its bar of actions on the same line, at its right (D89, D121)", head == [18, True], head)
+            check("the meeting's title is 24 px, its bar of actions on the same line, at its right (D89, D121, D152)", head == [24, True], head)
             bar = browser.execute_script(
                 "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
                 " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"
