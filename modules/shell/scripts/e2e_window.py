@@ -19603,6 +19603,9 @@ def main() -> int:
             json.dumps(lines[0]) + "\n" + json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 1.0, "end": 2.0, "text": "Une autre réunion."}) + "\n"
         )
         with Window(meetings, "fr_FR.UTF-8") as browser:
+            # The newest meeting's shape, read by `#/` beside the list (D61), kept before it is forgotten below (D158).
+            check("the meeting drawn beside the list has its shape read (D61, D158)",
+                  wait_for(browser, lambda b: b.execute_script("return peaksRead.size") > 0))
             # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
             # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
             # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
@@ -19611,7 +19614,10 @@ def main() -> int:
                 " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
                 "   asked === 'peaks_of' ? Promise.resolve(null) : core.invoke(asked, rest, options) });"
                 " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
-                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
+                # `#/` drew the newest meeting, this one, beside the list (D61) before the double, and its shape is read
+                # once for the page's life (D158): forgotten, so the meeting opened below reads it through the double.
+                " peaksRead.clear();")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.TAB, Keys.TAB)
             focused = browser.execute_script("return document.activeElement.id")
             check("Tab reaches the sidebar's gesture after the button that folds it (D61)", focused == "record", focused)
