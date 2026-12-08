@@ -19,7 +19,7 @@ nav a {
   font-weight: 600; text-decoration: none;
 }
 nav a[aria-current="page"] { background: var(--raised); }
-a:focus-visible, button:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
+a:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .weight { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -65,16 +65,11 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .menu-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); max-width: 36ch; white-space: normal; font-size: var(--fs-small); color: var(--color-private); }
 .menu-note .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); }
 /* D121: the meeting's bar of actions, each its words beside its icon; « Agenda »'s count after its words. */
+.bar-action { white-space: nowrap; }
 .bar-action .count { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
 .back { color: var(--soft); text-decoration: none; font-weight: 500; padding: 10px 4px; }
 /* The controls (D89): 32 px high on a 4 px grid, bordered with --edge. */
-.open, .search { min-height: 32px; border-radius: var(--r-sm); border: 1px solid; color: var(--ink); font: inherit; font-size: 14px; }
-/* A secondary action (#1094): on the raised ground, on the line, its bottom edged at 3:1 as Windows 11's
-   controls are — a signifier at rest —, a step darker under the pointer, another pressed; the one
-   primary of a view stays the filled accent. */
-.open { padding: 0 12px; font-weight: 600; cursor: pointer; border-color: var(--line); border-bottom-color: var(--edge); background: var(--raised); transition: background-color var(--d-instant) var(--ease-out); }
-.open:hover { background: var(--hover); }
-.open:active { background: var(--pressed); }
+.search { min-height: 32px; border-radius: var(--r-sm); border: 1px solid; color: var(--ink); font: inherit; font-size: 14px; }
 /* A field is drawn on the surface (board 2's after); a secondary button on the raised ground. */
 .search { padding: 0 12px; min-width: 200px; background: var(--surface); border-color: var(--line); border-bottom-color: var(--edge); }
 /* A field (#1094, Fluent 2's): on the line at rest, its bottom edge at 3:1; edged all round when reached. */
@@ -196,9 +191,7 @@ button.who:hover { text-decoration: underline; }
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); }
-.step select, .step .open, .step input { background: var(--surface); }
-.step .open:hover { background: var(--hover); }
-.step .open:active { background: var(--pressed); }
+.step select, .step input { background: var(--surface); }
 .status { margin: 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 8px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--soft); flex: none; }
 .status.here::before { background: var(--ok); }
@@ -237,6 +230,8 @@ select:hover, select:focus { border-color: var(--edge); }
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
 .agreement { width: min(560px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+/* A ghost button as wide as its words, not the column's (#1544, v5 audit B2). */
+.agreement > .button { align-self: flex-start; }
 .agreement h1 { margin: 0; font-size: 22px; line-height: 1.25; }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
 .goes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -251,13 +246,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .remember { display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.choices .primary { flex: 1 1 240px; }
-.choices .open { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.primary { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--accent); color: var(--surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform var(--d-fast) var(--ease-out), filter var(--d-instant) var(--ease-out); }
-.primary:hover { filter: brightness(1.08); }
-.primary:active { transform: translateY(1px); }
-.link { align-self: flex-start; padding: 6px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-.link:hover { text-decoration: underline; }
+.choices .button.primary { flex: 1 1 240px; }
+.choices .button.secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* The meetings by week (D11's first board): each week's title, then its meetings, a breath between weeks. */
 #groups, #found { display: flex; flex-direction: column; gap: 24px; }
@@ -286,12 +276,11 @@ select:hover, select:focus { border-color: var(--edge); }
 
 /* The sidebar's gesture and the list's rows (D11's first board). */
 .act { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-.act .primary { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; }
 .act .dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: currentColor; }
-.act .primary.live { background: var(--red); }
-.act .primary.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+.act .button.primary.live { background: var(--red); }
+.act .button.primary.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
 @keyframes beat { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .act .primary.live .dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .act .button.primary.live .dot { animation: none; } }
 .session { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px 22px; }
 .session .length { font-size: 13px; font-variant-numeric: tabular-nums; }
 .chevron { color: var(--soft); font-size: 22px; line-height: 1; transition: transform var(--d-fast) var(--ease-out); }
@@ -335,7 +324,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .corrected-since { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 8px; }
 .corrected-since .note { margin: 0; }
 .maker, .make-with { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
-.minutes > .primary, .transcript > .primary { align-self: flex-start; }
+.minutes > .button.primary, .transcript > .button.primary { align-self: flex-start; }
 /* A summary waiting for its model (D93): the model a quiet list in its line, its value and Lucide's chevron, a ground under
    the pointer (#1094), a long name cut at the card's width, said whole in its tooltip. */
 .make-with .page-model { min-height: 0; max-width: 100%; padding: 0 4px; border-radius: var(--r-sm); font: inherit; text-overflow: ellipsis; vertical-align: baseline; appearance: none; -webkit-appearance: none; border-color: transparent; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
@@ -363,7 +352,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .freeable.busy { cursor: default; opacity: 0.6; }
 .free-total { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 24px; background: var(--raised); }
 /* Arrêter in the small window: red, as the recording it stops. */
-.primary:disabled, .open:disabled, [aria-disabled="true"] { opacity: 0.45; cursor: default; }
+[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
 /* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
@@ -383,7 +372,7 @@ body.small-window .frame { display: none; }
    « Confidentielle »'s chip (3:1 on the surface at least, tests/look.rs). */
 #small .bar-row .icon-button { width: 32px; min-height: 32px; }
 /* The row's buttons keep their 32 px: the meters give way where the row is full. */
-#small .bar-row button { flex: none; }
+#small .bar-row button { flex: none; white-space: nowrap; }
 /* No focus ring in the row until the keyboard is used (D125): `keyed`, set by a key, taken away by the pointer. */
 #small:not(.keyed) .bar-row button:focus-visible { outline: none; }
 #small .bar-lock[aria-pressed="true"] { color: var(--ok); }
@@ -442,7 +431,7 @@ body.small-window .frame { display: none; }
 #small .check-says { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 1.3; color: var(--soft); }
 #small .small-announce { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 12px; line-height: 1.3; color: var(--soft); }
 #small .small-announce.gone { display: none; }
-#small .small-announce .link, #small .small-announce .says { font-size: 12px; line-height: 1.3; }
+#small .small-announce .button.ghost, #small .small-announce .says { font-size: 12px; line-height: 1.3; }
 #small #small-note { font-size: 12px; line-height: 1.25; }
 #small .bar-lines .small-said { margin: 0; }
 /* The toast in the bar (D120, criterion 4): a line of it, the bar growing to hold it, as its other lines. */
@@ -453,10 +442,10 @@ body.small-window .frame { display: none; }
 #small #small-last-said { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* A failure in two lines, then « Ouvrir » (D125): the rest its tooltip and its live region's. */
 #small .small-last.failed #small-last-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
-#small .small-last .link { flex: none; font-size: 12px; line-height: 1.3; }
+#small .small-last .button.ghost { flex: none; font-size: 12px; line-height: 1.3; }
 #small-last-live { top: 0; left: 0; }
 .small-rest, .small-live { display: flex; flex-direction: column; gap: 12px; }
-#small .link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+#small .button.ghost { align-self: flex-start; height: auto; min-height: 0; padding: 0; white-space: normal; text-align: start; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
 /* The microphone's name, and its list under it, the bar growing to hold it (D74, D90). */
 .small-microphone { position: relative; }
 .small-microphone[hidden] { display: none; }
@@ -481,7 +470,7 @@ body.small-window .frame { display: none; }
 #small .bar-row .next-context .icon-button { position: absolute; top: 2px; right: 2px; width: 24px; min-height: 24px; }
 #small #small-context-kept { margin: 0; font-size: 12px; line-height: 1.3; }
 .small-check { display: flex; align-items: center; gap: 10px; }
-#small .small-check .open { flex: none; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#small .small-check .button.secondary { flex: none; height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .small-check .says { min-width: 0; font-size: 12px; line-height: 1.3; }
 .disclose-advanced { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 /* D88's panel in the bar: in place of its row and options, as wide as it, the bar as tall as the panel. */
@@ -536,9 +525,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
-.welcome-actions .link { align-self: center; color: var(--soft); }
-.welcome-actions .primary { margin-left: auto; }
-.welcome-top .link { color: var(--soft); }
+.welcome-actions .button.ghost { align-self: center; color: var(--soft); }
+.welcome-actions .button.primary { margin-left: auto; }
+.welcome-top .button.ghost { color: var(--soft); }
 /* D126, the first run's screen (1) as mock-up v5 draws it: its card 760 px wide, its shadow, its steps, the page's
    two halos behind it; the engine cards three on a line, one a line in a narrow window. The assistant above unchanged. */
 #welcome:has(> .first-run) { position: relative; overflow: hidden; }
@@ -634,7 +623,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #context-said { color: var(--ink); font-weight: 500; }
 .context-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .context-changed .says { flex: 1 1 240px; color: var(--ink); }
-#small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; font-size: 14px; text-align: left; }
+#small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: 14px; text-align: left; }
 #small .disclose .chevron { color: var(--soft); font-size: 13px; }
 .small-context { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
 #small .context-text { resize: none; }
@@ -693,7 +682,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .side-top .brand { font-size: 16px; gap: 8px; }
 .side-top #fold { flex: none; }
 .sidebar .act { margin: 0; flex-direction: column; align-items: stretch; gap: 4px; }
-.sidebar .act .primary { justify-content: center; min-height: 32px; padding: 0 12px; white-space: nowrap; }
+.sidebar .act .button.primary { white-space: nowrap; }
 .sidebar .search { min-width: 0; width: 100%; }
 /* The search field, its icon in it (D89). */
 .finding { position: relative; }
@@ -821,10 +810,10 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .check-said.okay { color: var(--ok); font-weight: 600; font-size: 13px; }
 .check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 /* Both on one row at 440 px, as the board draws them: 13 px, 10 px aside; narrower, they wrap. */
-.check-actions button { font-size: 13px; padding: 0 10px; white-space: nowrap; }
+.check-actions button { white-space: nowrap; }
 .with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .check-actions .dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: currentColor; }
-.check-actions .open:disabled { border-style: dashed; border-color: var(--edge); color: var(--soft); cursor: default; }
+.check-actions .button.secondary:disabled { border-style: dashed; border-color: var(--edge); color: var(--soft); cursor: default; }
 .check-note { margin-top: 12px; margin-bottom: 16px; font-size: 12.5px; color: var(--soft); }
 /* « Dates mentionnées » with its count (#1239): the calendar and the number in one pill, the row's height. */
 .icon-button.counted { width: auto; grid-auto-flow: column; gap: 4px; padding: 0 8px; }

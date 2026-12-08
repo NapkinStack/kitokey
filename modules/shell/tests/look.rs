@@ -662,7 +662,7 @@ fn rules(style: &str) -> Vec<(String, String)> {
 const RECORDING: [&str; 6] = [
     ".brand.live #name-dot",
     ".chip.live",
-    ".act .primary.live",
+    ".act .button.primary.live",
     "#small .handle.live .dot",
     "#small .record",
     "#small .record .record-dot",
@@ -927,14 +927,11 @@ fn red_says_a_recording_and_nothing_else() {
 /// The controls of the window and Settings (D89): 32 px high; the small window's are D90's. A
 /// meeting's settings row and its « Plus d’actions » menu, board 4's. Each must be found, so that
 /// none leaves the scan below by a renamed rule.
-const CONTROLS: [&str; 11] = [
-    ".open, .search",
+const CONTROLS: [&str; 8] = [
+    ".search",
     "select",
     ".picks input",
     ".field input",
-    ".primary",
-    ".act .primary",
-    ".sidebar .act .primary",
     ".icon-button",
     ".folder input",
     ".setting",
@@ -943,20 +940,18 @@ const CONTROLS: [&str; 11] = [
 
 /// What makes a rule a control's: an element a user presses or types in, or a class or id the page
 /// gives one. A rule whose selector ends on one of them and sets a height sets 32 px.
-const CONTROL_PARTS: [&str; 20] = [
+const CONTROL_PARTS: [&str; 18] = [
     "input",
     "select",
     "textarea",
     "button",
-    ".open",
+    ".button",
     ".search",
-    ".primary",
     ".icon-button",
     ".edit",
     ".correcting",
     ".rename",
     ".naming",
-    ".link",
     ".path",
     ".line-time",
     ".disclose",
@@ -968,7 +963,7 @@ const CONTROL_PARTS: [&str; 20] = [
 
 /// The heights a control keeps under 32 px, each with its reason: a box to tick, a switch's track
 /// inside its setting, a time in a line of text that is a link and no button.
-const SMALLER: [(&str, f64); 7] = [
+const SMALLER: [(&str, f64); 8] = [
     (".choice input, .row input[type=\"checkbox\"]", 20.0),
     // A card's radio, drawn by the design system at the window's box size (#1310): the card is its target.
     (".engine-card input, .option-card input", 20.0),
@@ -977,6 +972,8 @@ const SMALLER: [(&str, f64); 7] = [
     (".remember input", 20.0),
     (".freeable input", 20.0),
     (".line-time", 24.0),
+    // A toast's action, a link in its sentence: 24 px, WCAG 2.5.8's minimum target.
+    (".toast .button", 24.0),
     // The language's list inside its 32 px setting: no minimum of its own, read since #739.
     (".setting select", 0.0),
 ];
@@ -1090,6 +1087,10 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
+    // A button of the family is at least 32 px high, as the design system draws it (D155); a long label wraps
+    // in it, taller, rather than run out of its card (WCAG 2.2 SC 1.4.10, #1544).
+    assert_eq!(declared(STYLE, ".button", "min-height").as_deref(), Some("32px"));
+    assert_eq!(declared(STYLE, ".button", "height"), None);
     for (selector, _) in SMALLER {
         assert!(
             all.iter().any(|(found, _)| found == selector),
@@ -1119,20 +1120,20 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
         ("max-block-size", "24px"),
     ] {
         let mutated = STYLE.replacen(
-            ".primary { min-height: 32px;",
-            &format!(".primary {{ min-height: 32px; {property}: {set};"),
+            ".search { min-height: 32px;",
+            &format!(".search {{ min-height: 32px; {property}: {set};"),
             1,
         );
         assert_ne!(mutated, STYLE);
         assert_eq!(
             controls_not_32(&mutated),
-            vec![format!(".primary: {}", set.trim_end_matches("px"))],
+            vec![format!(".search: {}", set.trim_end_matches("px"))],
             "{property}"
         );
     }
     assert!(
         names_a_control(".step select")
-            && names_a_control("#small .link:hover")
+            && names_a_control("#small .button.ghost:hover")
             && !names_a_control(".linked")
             && !names_a_control(".open-row span")
             && names_a_control("#record")
@@ -1156,16 +1157,7 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
 
 /// What a field, a list's choice or a switch is drawn with: never `--line`, which a ground hides
 /// (1.36:1); `--edge` instead.
-const FIELDS: [&str; 8] = [
-    "input",
-    "select",
-    "textarea",
-    ".open",
-    ".search",
-    ".choice",
-    ".context-text",
-    ".setting",
-];
+const FIELDS: [&str; 7] = ["input", "select", "textarea", ".search", ".choice", ".context-text", ".setting"];
 
 #[test]
 fn a_control_is_edged_and_a_line_only_divides() {
@@ -1208,17 +1200,17 @@ fn declared(style: &str, selector: &str, name: &str) -> Option<String> {
 }
 
 /// #1094: the window's controls in a hierarchy, after Fluent 2's appearances and GNOME's HIG — one
-/// primary filled; a secondary on the raised ground, on the line with its bottom edged as Windows 11's
+/// primary filled; a secondary on the surface (the design system's `.button.secondary`, D155), on its line with its bottom edged as Windows 11's
 /// controls are (a signifier at rest: ines' challenge of #1096, NN/g's weak signifiers), answering the
 /// pointer and the press; an icon button bare until hovered, pressed too.
 #[test]
 fn a_secondary_rests_on_the_line_its_bottom_edged_and_answers_the_pointer_and_the_press() {
     let missing: Vec<String> = [
-        (".open", "border-color", "var(--line)"),
-        (".open", "border-bottom-color", "var(--edge)"),
-        (".open", "background", "var(--raised)"),
-        (".open:hover", "background", "var(--hover)"),
-        (".open:active", "background", "var(--pressed)"),
+        (".button.secondary", "border-color", "var(--color-divider)"),
+        (".button.secondary", "border-bottom-color", "var(--color-edge)"),
+        (".button.secondary", "background", "var(--color-surface)"),
+        (".button.secondary:hover", "background", "var(--color-hover)"),
+        (".button.secondary:active", "background", "var(--color-pressed)"),
         (".icon-button:hover", "background", "var(--raised)"),
         (".icon-button:active", "background", "var(--pressed)"),
     ]
@@ -1276,15 +1268,257 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// D155: a button's focus ring is the design system's, as `.button` draws it: `--ring-width` of the
-/// accent, 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7).
+/// D155: a button's focus ring is the design system's, as `.button` draws it: 2 px of the accent,
+/// 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7). Its components read no `--ring-width`: the
+/// design system's tokens make none.
 #[test]
 fn a_buttons_focus_ring_is_the_design_systems() {
-    assert_eq!(
-        declared(STYLE, "button:focus-visible", "outline").as_deref(),
-        Some("var(--ring-width) solid var(--color-accent)")
-    );
+    let ring = declared(STYLE, ".button:focus-visible", "outline");
+    assert_eq!(ring.as_deref(), Some("2px solid var(--color-accent)"));
+    assert_eq!(declared(STYLE, "button:focus-visible", "outline"), ring);
     assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
+}
+
+/// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
+const OLD_BUTTONS: [&str; 3] = ["open", "primary", "link"];
+
+/// Each class list the code can write: a string, a template's parts and what it puts in them, and
+/// either side of a condition apart — `on ? "primary" : "button secondary"` is two lists, not one.
+fn class_words(expression: &Expression) -> Vec<Vec<String>> {
+    let words = |text: &str| text.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+    match expression {
+        Expression::StringLiteral(literal) => vec![words(literal.value.as_str().unwrap_or_default())],
+        Expression::TemplateLiteral(template) => {
+            let mut lists = vec![
+                template
+                    .quasis
+                    .iter()
+                    .flat_map(|part| words(part.value.raw.as_str()))
+                    .collect::<Vec<_>>(),
+            ];
+            for inner in &template.expressions {
+                let sides = class_words(inner);
+                if sides.is_empty() {
+                    continue;
+                }
+                lists = lists
+                    .iter()
+                    .flat_map(|list| sides.iter().map(move |side| [list.clone(), side.clone()].concat()))
+                    .collect();
+            }
+            lists
+        }
+        Expression::ConditionalExpression(condition) => [class_words(&condition.consequent), class_words(&condition.alternate)].concat(),
+        Expression::ParenthesizedExpression(inner) => class_words(&inner.expression),
+        _ => Vec::new(),
+    }
+}
+
+/// What the page gives as a class list, each with where it starts: the second argument of a call by
+/// name (`element("button", …)`, a helper's `(id, classes, …)`), what `classList` adds or toggles, what
+/// `className` is set to, and a parameter's default (`look = …`).
+#[derive(Default)]
+struct ClassLists(Vec<(u32, Vec<String>)>);
+
+impl<'a> Visit<'a> for ClassLists {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let classes = match &call.callee {
+            Expression::Identifier(_) => call.arguments.get(1),
+            Expression::StaticMemberExpression(member)
+                if matches!(member.property.name.as_str(), "add" | "toggle")
+                    && matches!(&member.object, Expression::StaticMemberExpression(owner) if owner.property.name == "classList") =>
+            {
+                call.arguments.first()
+            }
+            _ => None,
+        };
+        if let Some(expression) = classes.and_then(|one| one.as_expression()) {
+            for mut words in class_words(expression) {
+                // `classList` changes one class of a list that holds `button` already: a variant's name alone is one.
+                if !matches!(&call.callee, Expression::Identifier(_)) {
+                    words.retain(|word| word != OLD_BUTTONS[1]);
+                }
+                self.0.push((call.span.start, words));
+            }
+        }
+        walk::walk_call_expression(self, call);
+    }
+
+    fn visit_assignment_expression(&mut self, assigned: &AssignmentExpression<'a>) {
+        if let AssignmentTarget::StaticMemberExpression(member) = &assigned.left
+            && member.property.name == "className"
+        {
+            for words in class_words(&assigned.right) {
+                self.0.push((assigned.span.start, words));
+            }
+        }
+        walk::walk_assignment_expression(self, assigned);
+    }
+
+    fn visit_formal_parameter(&mut self, parameter: &oxc_ast::ast::FormalParameter<'a>) {
+        if let Some(initializer) = &parameter.initializer {
+            for words in class_words(initializer) {
+                self.0.push((parameter.span.start, words));
+            }
+        }
+        walk::walk_formal_parameter(self, parameter);
+    }
+}
+
+/// Whether a class list draws a button of an old family: `open` or `link`, or `primary` without `.button`.
+fn of_an_old_family(words: &[String]) -> bool {
+    let has = |name: &str| words.iter().any(|word| word == name);
+    has(OLD_BUTTONS[0]) || has(OLD_BUTTONS[2]) || (has(OLD_BUTTONS[1]) && !has("button"))
+}
+
+/// The buttons the page or its HTML would draw in an old family, each said with its line.
+fn buttons_of_an_old_family(page: &str, html: &str) -> Vec<String> {
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, page, SourceType::mjs()).parse();
+    assert!(parsed.diagnostics.is_empty(), "the page does not parse");
+    let mut lists = ClassLists::default();
+    lists.visit_program(&parsed.program);
+    let mut found: Vec<String> = lists
+        .0
+        .into_iter()
+        .filter(|(_, words)| of_an_old_family(words))
+        .map(|(start, words)| format!("window.js:{}: {}", page[..start as usize].lines().count().max(1), words.join(" ")))
+        .collect();
+    for (number, line) in html.lines().enumerate() {
+        for tag in line.split('<').filter(|tag| tag.starts_with("button") || tag.starts_with("a ")) {
+            let classes = tag
+                .split_once("class=\"")
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(classes, _)| classes);
+            let words: Vec<String> = classes.unwrap_or_default().split_whitespace().map(str::to_string).collect();
+            if of_an_old_family(&words) {
+                found.push(format!("index.html:{}: {}", number + 1, words.join(" ")));
+            }
+        }
+    }
+    found
+}
+
+/// D155, criterion 1 (Primer, GNOME's HIG: one family of buttons): the page makes every button a
+/// `.button` with its variant, never one of the old `.open`, `.primary` or `.link`.
+#[test]
+fn every_button_is_the_design_systems() {
+    // The window's script, and the two it loads: its first run's and its engines' cards'.
+    let scripts = [PAGE, include_str!("../ui/first-run.js"), include_str!("../ui/engines.js")];
+    let found: Vec<String> = scripts
+        .iter()
+        .zip(["window.js", "first-run.js", "engines.js"])
+        .flat_map(|(script, name)| {
+            buttons_of_an_old_family(script, if name == "window.js" { HTML } else { "" })
+                .into_iter()
+                .map(move |one| one.replacen("window.js", name, 1))
+        })
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
+    // What the check sees, so that it cannot pass by seeing nothing.
+    for (page, html) in [
+        ("element(\"button\", \"open\", said);", ""),
+        ("element(\"button\", `link ${x}`);", ""),
+        ("element(\"button\", on ? \"primary\" : \"button secondary\");", ""),
+        ("button(\"welcome-skip\", \"link\", said);", ""),
+        ("record.classList.toggle(\"open\", refused);", ""),
+        ("function cancel(said, look = \"open\") {}", ""),
+        ("record.className = refused ? \"open\" : \"button primary\";", ""),
+        ("", "<div><button type=\"button\" id=\"record\" class=\"primary\"></button></div>"),
+        ("", "<a href=\"#\" class=\"open\">x</a>"),
+    ] {
+        assert_eq!(buttons_of_an_old_family(page, html).len(), 1, "{page}{html}");
+    }
+    for page in [
+        "element(\"button\", \"button primary\", said);",
+        "element(\"button\", `button ${destructive ? \"destructive\" : \"primary\"}`);",
+        "element(\"button\", \"lock-open settings-link\");",
+        "details.toggleAttribute(\"open\");",
+        "record.classList.toggle(\"primary\", !refused);",
+    ] {
+        assert_eq!(buttons_of_an_old_family(page, ""), Vec::<String>::new(), "{page}");
+    }
+}
+
+/// Where a button keeps a look of its place, beside the family's (D155): each scope with its reason.
+const BUTTONS_OF_THEIR_PLACE: [(&str, &str); 4] = [
+    ("#small", "the bar's compact controls, 28 px and 12–13 px type (D90)"),
+    (".who", "a line's speaker, words in the transcript pressed to name the voice"),
+    (".at", "a line's time, words in the transcript that play from it"),
+    (".live", "the recording's state, the one use of the red (D89)"),
+];
+
+/// A selector's simple parts, pseudo-classes and attributes aside: `#small .bar .link:hover` gives
+/// `#small`, `.bar`, `.link`.
+fn simple_selectors(selector: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    for compound in selector.split([' ', '>', '+', '~']).filter(|one| !one.is_empty()) {
+        let compound = compound.split([':', '[']).next().unwrap_or_default();
+        let mut start = 0;
+        for (at, mark) in compound.char_indices().skip(1) {
+            if mark == '.' || mark == '#' {
+                parts.push(compound[start..at].to_string());
+                start = at;
+            }
+        }
+        if start < compound.len() {
+            parts.push(compound[start..].to_string());
+        }
+    }
+    parts
+}
+
+/// Whether a selector's last compound names a button: the element, or a class of a button family.
+fn names_a_button(selector: &str) -> bool {
+    let last = selector
+        .split([' ', '>', '+', '~'])
+        .rfind(|one| !one.is_empty())
+        .unwrap_or_default();
+    simple_selectors(last)
+        .iter()
+        .any(|one| one == "button" || one == ".button" || OLD_BUTTONS.iter().any(|old| one == &format!(".{old}")))
+}
+
+/// The window's rules that draw a button as the family does — its ground, type, corners or ring —
+/// outside the places that keep their own.
+fn buttons_drawn_outside_the_family(style: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for (selectors, body) in rules(style) {
+        let set: Vec<&str> = body
+            .split(';')
+            .filter_map(|one| one.split_once(':'))
+            .map(|(name, _)| name.trim())
+            .filter(|name| ["background", "background-color", "font", "font-size", "border-radius", "outline"].contains(name))
+            .collect();
+        for selector in selectors.split(',').map(str::trim) {
+            let simple = simple_selectors(selector);
+            let of_its_place = BUTTONS_OF_THEIR_PLACE
+                .iter()
+                .any(|(scope, _)| simple.iter().any(|one| one == scope));
+            if !set.is_empty() && names_a_button(selector) && !of_its_place {
+                found.push(format!("{selector}: {}", set.join(", ")));
+            }
+        }
+    }
+    found
+}
+
+/// D155, criterion 1: `.button` and its variants alone draw a button; the window lays it out.
+#[test]
+fn the_window_draws_no_button_of_its_own() {
+    assert_eq!(buttons_drawn_outside_the_family(OUTSIDE), Vec::<String>::new());
+    for (style, found) in [
+        (".open { background: var(--raised); }", 1),
+        (".x .primary:hover { font-size: 14px; }", 1),
+        ("button:focus-visible { outline: none; }", 1),
+        (".act .button.primary { border-radius: 0; }", 1),
+        (".open { padding: 0 12px; min-height: 32px; }", 0),
+        ("#small .link { font-size: 12px; }", 0),
+        (".open-row span { background: red; }", 0),
+        (".lock-open { background: red; }", 0),
+    ] {
+        assert_eq!(buttons_drawn_outside_the_family(style).len(), found, "{style}");
+    }
 }
 
 /// D120: `ui/tokens.css` alone holds a value. What the rest of the style writes out — a colour, or a
