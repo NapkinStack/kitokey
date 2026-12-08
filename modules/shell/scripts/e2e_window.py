@@ -226,21 +226,22 @@ fi
 # while the scenario says it hears the test sound —; ended by « stop », its input closed or a signal.
 if [ "$1" = listen ]; then
   printf '%s\n' "$*" > "$here/listen-args"
-  rm -f "$here/listen-ended" "$here/listen-told"
+  rm -f "$here/listen-ended" "$here/listen-told" "$here/listen-how"
   # A program named as capture is, so that its stream is Kitokey's own for the shell's watcher (D30):
   # a copy of pw-cat, told to record — its name no longer says it.
   mkdir -p "$here/own"; [ -x "$here/own/kitokey-capture" ] || cp "$(command -v pw-cat)" "$here/own/kitokey-capture"
   "$here/own/kitokey-capture" --record --target kitokey_e2e_check_mic "$here/listen.wav" & held=$!
   # Written whole, then renamed over: a scenario that sees the file reads its time, never an empty one (#891).
-  ended() { kill "$held" 2>/dev/null; wait "$held" 2>/dev/null; date +%s.%N > "$here/listen-ended.part"; mv "$here/listen-ended.part" "$here/listen-ended"; exit 0; }
-  trap ended TERM INT
+  # How it ended goes to listen-how, one line each time — told, eof or term —, for the check's got (#1550).
+  ended() { echo "$1" >> "$here/listen-how"; kill "$held" 2>/dev/null; wait "$held" 2>/dev/null; date +%s.%N > "$here/listen-ended.part"; mv "$here/listen-ended.part" "$here/listen-ended"; exit 0; }
+  trap 'ended term' TERM INT
   headset=false; [ -e "$here/listen-headset" ] && headset=true
   echo '{"event":"device","source":"me","device":"Kitokey e2e mic","headset":'$headset'}'
   echo '{"event":"device","source":"others","device":"Kitokey e2e output"}'
   while :; do
     read -t 0.1 line; got=$?
-    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended; fi
-    [ "$got" -gt 128 ] || ended
+    if [ "$got" = 0 ]; then echo "$line" > "$here/listen-told"; ended told; fi
+    [ "$got" -gt 128 ] || ended eof
     loud=0.05; [ -e "$here/listen-loud" ] && loud=0.8
     echo '{"event":"level","source":"me","level":0.4}'
     echo '{"event":"level","source":"others","level":'$loud'}'
@@ -6104,7 +6105,8 @@ def sound_checked(now: dt.datetime) -> None:
             check("the call gone, the test sound is offered again", freed and "check-call" not in dict(browser.execute_script(panel)["shown"]), browser.execute_script(panel))
             took = closed_within(window, browser, lambda b: press(b, "check-sound-close"))
             check("closed by ×: no stream of Kitokey's left within one second", took is not None and took <= 1.0, took)
-            check("capture was told « stop »", (WORK / "listen-told").is_file() and (WORK / "listen-told").read_text() == "stop\n")
+            said = {name: (WORK / name).read_text() if (WORK / name).is_file() else None for name in ("listen-how", "listen-told")}
+            check("capture was told « stop »", said["listen-told"] == "stop\n", said)
             # The streams go before the panel: it waits for capture's end, then leaves.
             gone_back = "return [document.getElementById('check-sound') === null, document.activeElement.id]"
             wait_for(browser, lambda b: b.execute_script(gone_back) == [True, "check-sound-open"], 3)
@@ -8367,8 +8369,10 @@ KEY_CONTROLS = (
     "const place = (p) => p.id ? `#${p.id}` : `${p.tagName}.${[...p.classList].join('.')}`;"
     "return [...document.querySelectorAll(arguments[0])].filter(shown).map((e) => {"
     " const m = e.type === 'radio' && e.name ? null : member(e);"
-    " const group = e.type === 'radio' && e.name ? `radio ${e.name}` : m ? `${m.getAttribute('role')} in ${place(m.parentElement)}` : null;"
-    " return [e.dataset.ce, e.id || `${e.tagName}.${e.className}`, e.tabIndex, group, m === e || e.type === 'radio']; })")
+    # The meetings' list (D147): one Tab stop, its rows reached by ↑ ↓ (roving tabindex), with no role of its own.
+    " const row = e.matches('#groups .session');"
+    " const group = e.type === 'radio' && e.name ? `radio ${e.name}` : row ? 'session in #groups' : m ? `${m.getAttribute('role')} in ${place(m.parentElement)}` : null;"
+    " return [e.dataset.ce, e.id || `${e.tagName}.${e.className}`, e.tabIndex, group, m === e || e.type === 'radio' || row]; })")
 # A group is named by what survives a redraw — its radios' name, or its members' role and their parent's
 # id or classes —: a radio chosen by an arrow can draw its section again (s106ce6). Its one Tab stop is
 # found in the page as it is then — the radio checked, or the member at tabIndex 0 — and focused; none,
@@ -8376,6 +8380,7 @@ KEY_CONTROLS = (
 KEY_LEAD = ("const [kind, name] = arguments;"
             "const lead = kind === 'radio' ? document.querySelector(`input[type=radio][name='${CSS.escape(name)}']:checked`)"
             " ?? document.querySelector(`input[type=radio][name='${CSS.escape(name)}']`)"
+            " : kind === 'session' ? document.querySelector('#groups .session[tabindex=\"0\"]')"
             " : [...document.querySelectorAll(`[role='${kind}']`)].find((m) => m.tabIndex === 0 && m.parentElement"
             " && (m.parentElement.id ? `#${m.parentElement.id}` : `${m.parentElement.tagName}.${[...m.parentElement.classList].join('.')}`) === name);"
             "if (!lead) return null; lead.focus(); lead.dataset.ce ??= 'late ' + String(++window.__ce); return lead.dataset.ce")
@@ -8383,7 +8388,8 @@ KEY_LEAD = ("const [kind, name] = arguments;"
 # mark and its group, named as above.
 KEY_ARROWED = ("const e = document.activeElement, m = e.closest('[role]'), p = m && m.parentElement;"
                "const place = (q) => q.id ? `#${q.id}` : `${q.tagName}.${[...q.classList].join('.')}`;"
-               "return [e.dataset.ce ?? null, e.type === 'radio' && e.name ? `radio ${e.name}` : p ? `${m.getAttribute('role')} in ${place(p)}` : null]")
+               "return [e.dataset.ce ?? null, e.type === 'radio' && e.name ? `radio ${e.name}` : e.matches('#groups .session') ? 'session in #groups'"
+               " : p ? `${m.getAttribute('role')} in ${place(p)}` : null]")
 # WCAG 2.5.8, measured as its words have it: each target shown is 24 by 24 CSS px — a hundredth of a
 # pixel left for the sub-pixel rounding —, or a circle of 24 px across, centred on its box, cuts no
 # other target and no other small target's circle. A target in a sentence is the criterion's own
@@ -8511,6 +8517,18 @@ def keys_first_surfaces(now: dt.datetime) -> None:
                         # A list of tabs is moved through by → (WAI-ARIA APG's Tabs, horizontal), any other group by ↓.
                         ActionChains(browser).send_keys(Keys.ARROW_RIGHT if group.startswith("tab ") else Keys.ARROW_DOWN).perform()
                         to = browser.execute_script(KEY_ARROWED)
+                        # The meetings' list (D147): ↓ from its last row goes nowhere, ↑ then; either opens that row's
+                        # meeting, so the surface swept is asked for again, for the groups after it.
+                        if group.startswith("session "):
+                            if to[0] == lead:
+                                ActionChains(browser).send_keys(Keys.ARROW_UP).perform()
+                                to = browser.execute_script(KEY_ARROWED)
+                            browser.execute_script("location.hash = arguments[0]", address or "#/")
+                            if not wait_for(browser, drawn, 5):
+                                unmoved.append((group, "the surface not drawn again"))
+                            # Settled as the surface was before its sweep: its own test (#list shown) holds before the
+                            # meeting page under it is drawn again, whose tabs the next group tries.
+                            time.sleep(0.5)
                         if not (to[0] != lead and to[1] == group):
                             unmoved.append((group, to))
                         # → chose the next tab, its panel in place of this surface's: ← chooses this one back, so that
@@ -12516,12 +12534,21 @@ def keys_taught(now: dt.datetime) -> None:
         to_body(browser)
         chord(browser, Keys.CONTROL, "f")
         check("Ctrl+F on a meeting: the focus in « Rechercher dans le texte »", browser.execute_script(focused)[0] == "search", browser.execute_script(focused))
-        # In a field, no shortcut is taken: what is typed is typed.
+        # In a field, no single key is taken: what is typed is typed. A Ctrl one acts from a field too (D147, keys_keep_place).
         for key in ("j", "?"):
             chord(browser, key)
+        typed = browser.execute_script("return [document.getElementById('search').value, location.hash, !!document.getElementById('keys-sheet')]")
+        check("in a field, J and « ? » are typed, the page stays", typed == ["j?", rows[0], False], typed)
+        # Ctrl+R from that field: a recording starts, and Ctrl+R there again stops it (D147, K3: the Ctrl keys are the window's).
+        live_ = "return document.getElementById('record').classList.contains('live')"
         chord(browser, Keys.CONTROL, "r")
-        typed = browser.execute_script("return [document.getElementById('search').value, location.hash, document.getElementById('record').classList.contains('live'), !!document.getElementById('keys-sheet')]")
-        check("in a field, J and « ? » are typed, Ctrl+R records nothing, the page stays", typed == ["j?", rows[0], False, False], typed)
+        started = wait_for(browser, lambda b: b.execute_script(live_), 10)
+        time.sleep(0.6)
+        browser.execute_script("document.getElementById('search').focus()")
+        chord(browser, Keys.CONTROL, "r")
+        ended = wait_for(browser, lambda b: not b.execute_script(live_), 10)
+        check("in a field, Ctrl+R records; Ctrl+R there again stops (D147)", started and ended,
+              [started, ended, browser.execute_script("return document.activeElement?.id")])
         browser.execute_script("const f = document.getElementById('search'); f.value = ''; f.dispatchEvent(new Event('input'))")
         # Ctrl+, then Échap: Settings, and back where the user was.
         to_body(browser)
@@ -12625,6 +12652,133 @@ def keys_taught(now: dt.datetime) -> None:
         check("in English, « Share › Copy summary » ends on Ctrl+Shift+C, said to a screen reader as Control+Shift+C",
               {k: entry[k] for k in ("keys", "shown", "hidden", "aria")} == {"keys": "Ctrl+Shift+C", "shown": True, "hidden": "true", "aria": "Control+Shift+C"},
               entry)
+
+
+def keys_keep_place(now: dt.datetime) -> None:
+    """D147. The keyboard never loses its place (audit 2026-12 UX, K1–K4): Échap back from a meeting puts the focus on
+    that meeting's row, from Settings on the ⚙ link, never on the page (WCAG 2.2 SC 2.4.3; WAI-ARIA APG); « ? » puts
+    it inside its sheet; Ctrl+, and Ctrl+K act from a text field, « ? », J and K typed there stay text (GNOME HIG: Ctrl
+    shortcuts are the window's, single keys are not); the list is one Tab stop, its rows reached by the arrows
+    (WAI-ARIA APG, roving tabindex), so that the meeting's title is as many Tabs away with 7 meetings as with 30."""
+    print("D147. The keyboard keeps its place: Échap back to the row left, « ? »'s focus in its sheet, Ctrl keys from a field, the list one Tab stop")
+    focused = ("const a = document.activeElement; return !a || a === document.body ? 'body'"
+               " : a.id || (a.tagName.toLowerCase() + ':' + (a.getAttribute('href') || ''))")
+
+    def chord(browser, *keys: str) -> None:
+        actions = ActionChains(browser)
+        for key in keys[:-1]:
+            actions.key_down(key)
+        actions.send_keys(keys[-1])
+        for key in reversed(keys[:-1]):
+            actions.key_up(key)
+        actions.perform()
+        time.sleep(0.3)
+
+    def meetings(count: int) -> Path:
+        folders = WORK / f"keep-place-{count}"
+        for at in range(count):
+            folder = folders / (now - dt.timedelta(days=at + 1)).strftime("%Y-%m-%d_10-00")
+            session(folder, now - dt.timedelta(days=at + 1), 10, {"local.wav": 1000})
+            (folder / "transcript.jsonl").write_text(
+                '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+                '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+        return folders
+
+    def tabs_to_title(browser) -> int | None:
+        """Tabs pressed from the sidebar's search until the meeting's title has the focus; None past 80."""
+        browser.execute_script("document.getElementById('find').focus()")
+        for count in range(1, 81):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            if browser.execute_script("return document.activeElement?.id") == "rename":
+                return count
+        return None
+
+    def tab_into(browser, page: str) -> bool:
+        for _ in range(40):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            if browser.execute_script("return !!document.activeElement?.closest(arguments[0])", page):
+                return True
+        return False
+
+    counted = {}
+    for count in (7, 30):
+        with Window(meetings(count), "fr_FR.UTF-8", "reminder = false\n") as browser:
+            browser.set_window_size(1100, 800)
+            wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, "#groups .session")) == count, 10)
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+            counted[count] = tabs_to_title(browser)
+            if count == 30:
+                continue
+            rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
+            # K1: a meeting opened by Entrée on its row, the focus into its page, Échap: back on that row.
+            browser.execute_script("document.querySelector(`#groups .session[href=\"${arguments[0]}\"]`).focus()", rows[2])
+            chord(browser, Keys.ENTER)
+            opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == rows[2], 5)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "rename"), 10)
+            inside = tab_into(browser, "#meeting")
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: b.execute_script("return location.hash") != rows[2], 5)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == f"a:{rows[2]}", 5)
+            # The row given the focus back is the list's one stop too (WAI-ARIA APG: the focused item of a roving
+            # group holds tabindex 0), so that Tab then Maj+Tab come back to it.
+            stop = browser.execute_script("return document.activeElement.tabIndex")
+            check("K1: Entrée on a row, Tab into its page, Échap: the focus back on that row, never the page, the row the list's Tab stop",
+                  opened and inside and back and stop == 0, [opened, inside, browser.execute_script(focused), stop])
+            # From Settings: back on the ⚙ link that leads there.
+            chord(browser, Keys.CONTROL, ",")
+            wait_for(browser, lambda b: b.execute_script("return location.hash").startswith("#/settings"), 5)
+            inside = tab_into(browser, "#settings")
+            chord(browser, Keys.ESCAPE)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == "settings-link", 5)
+            check("K1: from Settings, Échap: the focus on the ⚙ link", inside and back, [inside, browser.execute_script(focused)])
+            # K2: « ? » from a row: the focus inside the sheet; Échap: back on that row.
+            browser.execute_script("document.querySelector(`#groups .session[href=\"${arguments[0]}\"]`).focus()", rows[1])
+            chord(browser, "?")
+            shown = wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+            within = browser.execute_script("const d = document.querySelector('dialog[open]'); return !!d && d.contains(document.activeElement) && document.activeElement !== d")
+            chord(browser, Keys.ESCAPE)
+            back = wait_for(browser, lambda b: b.execute_script(focused) == f"a:{rows[1]}", 3)
+            check("K2: « ? »: the focus inside its sheet; Échap: back on the row that had it", shown and within and back,
+                  [shown, within, browser.execute_script(focused)])
+            # K3: from the sidebar's search, Ctrl+, opens Settings and Ctrl+K the palette; « ? », J and K stay text.
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('settings').hidden"), 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            chord(browser, Keys.CONTROL, ",")
+            settings = wait_for(browser, lambda b: b.execute_script("return location.hash").startswith("#/settings"), 3)
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('settings').hidden"), 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            chord(browser, Keys.CONTROL, "k")
+            palette = wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('palette')?.open"), 3)
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: not b.execute_script("return !!document.getElementById('palette')"), 3)
+            browser.execute_script("document.getElementById('search').focus()")
+            chord(browser, Keys.CONTROL, "k")
+            from_page = wait_for(browser, lambda b: b.execute_script("return !!document.getElementById('palette')?.open"), 3)
+            chord(browser, Keys.ESCAPE)
+            wait_for(browser, lambda b: not b.execute_script("return !!document.getElementById('palette')"), 3)
+            check("K3: from the sidebar's search, Ctrl+, opens Settings and Ctrl+K the palette; from the meeting's search, Ctrl+K too",
+                  settings and palette and from_page, [settings, palette, from_page])
+            hash_ = browser.execute_script("return location.hash")
+            browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.focus()")
+            for key in ("?", "j", "k"):
+                chord(browser, key)
+            typed = browser.execute_script("return [document.getElementById('find').value, location.hash, !!document.querySelector('dialog[open]')]")
+            check("K3: « ? », J and K typed in the search stay text", typed == ["?jk", hash_, False], typed)
+            browser.execute_script("const f = document.getElementById('find'); f.value = ''; f.dispatchEvent(new Event('input'))")
+            # K4: no row focused since the page was drawn, Tab from the search enters the list on the meeting shown,
+            # not on the first row (WAI-ARIA APG, roving tabindex: the stop is the current item; Apple Mail's).
+            browser.execute_script("document.getElementById('find').focus()")
+            browser.execute_script("location.hash = arguments[0]", rows[2])
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#groups .session[aria-current=\"page\"]')?.getAttribute('href')") == rows[2], 5)
+            browser.execute_script("document.getElementById('find').focus()")
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            entered = browser.execute_script(focused)
+            check("K4: the meeting shown the third, Tab from the search: the focus on its row, not the first", entered == f"a:{rows[2]}", entered)
+    check("K4: the meeting's title as many Tabs from the search with 7 meetings as with 30 (the list one stop)",
+          counted[7] is not None and counted[7] == counted[30], counted)
 
 
 def found_by_what_was_said(now: dt.datetime) -> None:
@@ -12950,9 +13104,27 @@ def found_by_what_was_said(now: dt.datetime) -> None:
                 " const top = Object.assign({}, t, { core: failing }); try { window.__TAURI__ = top; } catch (x) {}"
                 " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
             shown_rows = "return [...document.querySelectorAll('#groups .session')].filter(r => r.getClientRects().length > 0).map(r => decodeURIComponent(r.getAttribute('href').split('/').pop()))"
+            # D147: the list's one Tab stop on a row the filter will hide: the meeting shown, which the words typed do
+            # not name (as one searches from a meeting for another), and its row focused once, as ↑ ↓ leave it.
+            typed(browser, "")
+            wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4, 10)
+            browser.execute_script(f"location.hash = '#/meeting/{summarised.name}'")
+            wait_for(browser, lambda b: b.execute_script("return document.querySelector('#groups .session[aria-current=\"page\"]')?.getAttribute('href')") == f"#/meeting/{summarised.name}", 10)
+            browser.execute_script("document.querySelector('#groups .session[aria-current=\"page\"]').focus()")
             typed(browser, "budget")
             by_title = wait_for(browser, lambda b: b.execute_script(shown_rows) == [titled.name] and not b.execute_script(results), 10)
             check(f"{short}, the shell failing: the rows filtered by what their row says", by_title, [browser.execute_script(shown_rows), browser.execute_script(results)])
+            # D147: the row left is the list's one stop, Tab from the search reaches it; never a list Tab skips whole
+            # (WCAG 2.2 SC 2.1.1; WAI-ARIA APG, roving tabindex: the stop is always a row that can be reached).
+            stops = ("return [...document.querySelectorAll('#groups .session')].filter(r => r.tabIndex === 0)"
+                     ".map(r => [decodeURIComponent(r.getAttribute('href').split('/').pop()), r.getClientRects().length > 0])")
+            browser.execute_script("document.getElementById('find').focus()")
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            got = [browser.execute_script(stops), browser.execute_script(
+                "const a = document.activeElement; return a.matches('#groups .session') && a.getClientRects().length > 0"
+                " ? decodeURIComponent(a.getAttribute('href').split('/').pop()) : a.id || a.tagName")]
+            check(f"{short}, the shell failing, the row that was the list's stop filtered out: the row left is the stop, Tab from the search on it",
+                  got == [[[titled.name, True]], titled.name], got)
             typed(browser, "")
             back_all = wait_for(browser, lambda b: len(b.execute_script(shown_rows)) == 4 and b.execute_script(rows) == [False, 0, 0], 10)
             check(f"{short}, emptied after it: every row back, unmarked", back_all, [browser.execute_script(shown_rows), browser.execute_script(rows)])
@@ -13104,10 +13276,14 @@ def palette_used(now: dt.datetime) -> None:
         hint = browser.execute_script("const f = document.getElementById('find'); return [f.title, f.getAttribute('aria-keyshortcuts')]")
         check("the sidebar's « Rechercher » says Ctrl+K and the palette in its tooltip, not as its own aria-keyshortcuts",
               hint == ["Rechercher une action ou une réunion (Ctrl+K)", None], hint)
-        # From a field, Ctrl+K is not taken (criterion 1): the sidebar's search keeps the keys.
+        # From a field, Ctrl+K opens the palette all the same (D147, superseding D128b's criterion 1: a Ctrl key is the
+        # window's, as VS Code's and Linear's); Échap closes it.
         browser.find_element(By.ID, "find").click()
         chord(browser, Keys.CONTROL, "k")
-        check("in a field, Ctrl+K opens nothing", browser.execute_script(seen) is None, browser.execute_script(seen))
+        from_field = wait_for(browser, lambda b: b.execute_script(seen) is not None, 3)
+        chord(browser, Keys.ESCAPE)
+        closed = wait_for(browser, lambda b: b.execute_script(seen) is None, 3)
+        check("in a field, Ctrl+K opens the palette; Échap closes it (D147)", from_field and closed, [from_field, closed])
         # Opened from a real element, the meeting's row, so that Échap has a place to give the focus back to.
         browser.execute_script("const r = document.querySelector('#groups .session'); r.dataset.paletteFrom = 'yes'; r.focus()")
         got = opened(browser)
@@ -14965,8 +15141,10 @@ def two_panes(now: dt.datetime) -> None:
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
                 "return [document.getElementById('sidebar').contains(e) ? 'side' : document.getElementById('pane').contains(e) ? 'pane' : 'other',"
                 " drawn && focused !== rest && document.activeElement === e, e.id || e.className || e.tagName]"))
-        places = [place for place, _, _ in stops]
         unseen = [name for _, seen_, name in stops if not seen_]
+        # One time round the page: the list one Tab stop (D147), 45 Tabs go round more than once.
+        stops = stops[:next((at for at in range(1, len(stops)) if stops[at][2] == stops[0][2]), len(stops))]
+        places = [place for place, _, _ in stops]
         # The pane's stops in one run: none of the sidebar's between them — past the last, the page starts again.
         last = len(places) - 1 - places[::-1].index("pane") if "pane" in places else 0
         check("in English, the keyboard reaches the sidebar first, then the pane's stops in one run", english == ["Start recording", ["Hide sidebar", "Hide sidebar (Ctrl+B)"], ["Show sidebar", "Show sidebar (Ctrl+B)"],
@@ -19210,6 +19388,87 @@ def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
         stop_from_small(browser)
 
 
+# Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.
+PAST_SIDES = """const width = document.documentElement.clientWidth, out = [];
+for (const e of document.querySelectorAll('#frame *')) {
+  if (e.tagName === 'OPTION' || !e.getClientRects().length) continue;
+  const r = e.getBoundingClientRect();
+  if (r.width > 0 && (r.left < -0.5 || r.right > width + 0.5)) out.push(`${e.id || e.className || e.tagName}: ${Math.round(r.left)}–${Math.round(r.right)} of ${width}`);
+}
+return out.slice(0, 12)"""
+
+
+def zoomed_with_keys(now: dt.datetime) -> None:
+    """ZK. The text grows with Ctrl + and Ctrl −, Ctrl 0 brings it back, the layout following (D146, WCAG 2.2 SC 1.4.4)."""
+    print("ZK. Ctrl + twice zooms the window by 40 %: the narrow layout, nothing past its sides on the list, a meeting and Settings; Ctrl 0 brings it back (D146)")
+    meetings = WORK / "zoomed"
+    folder = meetings / "2026-10-28_14-00"
+    session(folder, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v2\nmade: 2026-10-28T15:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\ntitle: \"Le budget de l'année\"\n---\n\n"
+        "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Envoyer le devis — Inès — vendredi\n\n## 3.\n\n- Rien\n")
+    zoom = lambda b, key: ActionChains(b).key_down(Keys.CONTROL).send_keys(key).key_up(Keys.CONTROL).perform()
+    inner = lambda b: b.execute_script("return innerWidth")
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
+        wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        at_rest = inner(browser)
+        zoom(browser, "+")
+        zoom(browser, "+")
+        grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
+        width = inner(browser)
+        check("Ctrl + pressed twice: the page zoomed by 40 % at least, its width 790 CSS px at most",
+              abs(at_rest - 1100) <= 2 and grown, [at_rest, width])
+        for page, hash_, shown in (("the list", "#/", "list"), ("a meeting", f"#/meeting/{folder.name}", "meeting"), ("Settings", "#/settings", "settings")):
+            browser.execute_script(f"location.hash = '{hash_}'")
+            wait_for(browser, lambda b: b.find_element(By.ID, shown).is_displayed(), 10)
+            time.sleep(0.5)
+            sides = browser.execute_script("const e = document.documentElement; return [innerWidth, e.scrollWidth, e.clientWidth]")
+            past = browser.execute_script(PAST_SIDES)
+            check(f"zoomed, {page}: no sideways scroll, nothing past the window's sides",
+                  sides[0] <= 790 and sides[1] <= sides[2] + 1 and past == [], [sides, past])
+            if shown == "meeting":
+                narrow = browser.execute_script("return getComputedStyle(document.querySelector('.sidebar')).display")
+                check("zoomed, a meeting: the narrow layout's rule applies (under 840 px the list gives the page its room)", narrow == "none", narrow)
+        zoom(browser, "0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("Ctrl 0: the page back to its size, its width 1100 CSS px", back, inner(browser))
+        # The French AZERTY keyboard, our users' default (ines, #1551): its digit row's 0 key says « à » unshifted, its
+        # « - » is the 6 key, its « = » the key right of « ) ». WebDriver cannot type them, so they are sent as the
+        # keyboard sends them; on macOS the platform's ⌘ stands for Ctrl.
+        azerty = lambda b, key, code, alt=False: b.execute_script(
+            "const mac = /Mac/.test(navigator.platform);"
+            "return (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', "
+            "{key: arguments[0], code: arguments[1], ctrlKey: !mac, metaKey: mac, altKey: arguments[2], bubbles: true, cancelable: true}))", key, code, alt)
+        azerty(browser, "=", "Equal")
+        azerty(browser, "=", "Equal")
+        grown = wait_for(browser, lambda b: inner(b) <= 790, 5)
+        check("AZERTY, Ctrl = pressed twice: the page zoomed by 40 % at least", grown, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à (the 0 key): the page back to its size, its width 1100 CSS px", back, inner(browser))
+        azerty(browser, "-", "Digit6")
+        shrunk = wait_for(browser, lambda b: inner(b) >= 1300, 5)
+        check("AZERTY, Ctrl − (the 6 key): the page zoomed out by 20 %, its width 1375 CSS px", shrunk, inner(browser))
+        azerty(browser, "à", "Digit0")
+        back = wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+        check("AZERTY, Ctrl à after Ctrl −: the page back to its size", back, inner(browser))
+        # Windows says AltGr as Ctrl and Alt: AltGr and the 0 key type « @ » on AZERTY, never a zoom (ines, #1551).
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, AltGr à (« @ », Ctrl and Alt on Windows): the page not zoomed, the key left to the field",
+              typed and abs(inner(browser) - 1100) <= 2, [typed, inner(browser)])
+        azerty(browser, "=", "Equal")
+        wait_for(browser, lambda b: inner(b) <= 950, 5)
+        typed = azerty(browser, "@", "Digit0", True)
+        time.sleep(0.5)
+        check("AZERTY, zoomed, AltGr à: the zoom kept", typed and inner(browser) <= 950, [typed, inner(browser)])
+        azerty(browser, "à", "Digit0")
+        wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
+
+
 def main() -> int:
     now = dt.datetime.now().astimezone()
     began = time.monotonic()
@@ -19376,9 +19635,10 @@ def main() -> int:
                 if stop is None:
                     break
                 order.append(stop)
+            # The list is one stop however many meetings it holds (D147 K4, roving tabindex): ↑ ↓ J K move inside it.
             meetings_listed = len(browser.find_elements(By.CSS_SELECTOR, "#groups .session"))
-            check("Tab through the sidebar: fold, record, find, the meetings, freeing space, the recording bar, Réglages — exactly",
-                  order == ["fold", "record", "find", *["meeting"] * meetings_listed, "free-link", "small-link", "settings-link"], order)
+            check("Tab through the sidebar: fold, record, find, the list once (of several meetings), freeing space, the recording bar, Réglages — exactly",
+                  meetings_listed > 1 and order == ["fold", "record", "find", "meeting", "free-link", "small-link", "settings-link"], (meetings_listed, order))
             drawn = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map(s => [...s.querySelectorAll('.mark')].map(m => m.getAttribute('aria-label')))")
             check("a meeting with its minutes and transcript marks both, at its row's end (D89)", ["Compte rendu", "Transcription"] in drawn, drawn)
             shot(browser, "1-sessions-drawn")
@@ -21116,6 +21376,7 @@ def main() -> int:
     actions_rows(now)
     dates_mentioned(now)
     keys_taught(now)
+    keys_keep_place(now)
     palette_used(now)
     words_folded(now)
     found_by_what_was_said(now)
@@ -21186,6 +21447,7 @@ def main() -> int:
     meeting_renamed(now)
     trial_over(now)
     trial_left(now)
+    zoomed_with_keys(now)
     return 1 if FAILED else 0
 
 
