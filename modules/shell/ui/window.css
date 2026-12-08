@@ -2,8 +2,6 @@
 * { box-sizing: border-box; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
-/* A control brought into view keeps its focus ring inside the window (D157, S8; WCAG 2.4.11). */
-html { scroll-padding-block: var(--sp-3); }
 body {
   margin: 0; background: var(--ground); color: var(--ink);
   font: 15px/1.45 system-ui, sans-serif;
