@@ -209,3 +209,4 @@ fn ended(outcome: Outcome) -> Refused {
     }
     Refused(why, Some(line))
 }
+// TEMPORARY (#1165 proof run): reverted before merge.

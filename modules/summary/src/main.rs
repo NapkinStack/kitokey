@@ -263,3 +263,4 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     );
     Ok(())
 }
+// TEMPORARY (#1165 proof run): reverted before merge.
