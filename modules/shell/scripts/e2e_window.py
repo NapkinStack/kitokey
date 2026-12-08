@@ -7437,8 +7437,10 @@ def waveform_drawn(now: dt.datetime) -> None:
             + '{"type":"complete","duration":60.0}\n')
 
     meetings = WORK / "waveform"
+    # D158's two older than the others: `#/` shows the last meeting beside the list (D61), which would read its peaks
+    # before its arrival is watched.
     v3, v1, unread, unsaid, hollow = (meetings / name for name in
-                                      ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_12-00", "2026-11-21_13-00"))
+                                      ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_08-00", "2026-11-21_07-00"))
     meeting(v3, "v3", True)
     meeting(v1, "v1", True)
     meeting(unread, "v3", False)
