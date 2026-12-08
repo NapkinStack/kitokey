@@ -169,12 +169,15 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] At least 1 approving review
 - [ ] Code owner review required
 - [ ] Stale approvals dismissed when new commits are pushed
-- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`
+- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`, each from GitHub Actions
+      — the source each check names in the ruleset: with *any source*, whoever may write commit
+      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned
 - [ ] Bypass list empty: nobody merges around the rules, administrators included
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
 - [ ] The most recent push approved by someone other than its pusher (approval: agent)
-- [ ] Branches up to date before merging: the checks judged what will land, main included
+- [ ] Branches up to date before merging: the checks judged what will land, main included — or a merge
+      queue, whose entries the required checks' workflows run on (`merge_group`; `07-governance.md` §7)
 
 GitHub offers a check to require only once it has run: open a first pull request, then
 select them.
@@ -241,7 +244,11 @@ configuration, the one `nstack agent run` hands git, with `user.useConfigOnly`: 
 the agent makes commits as the App too, and a repository with no identity refuses the commit —
 git never makes one up from this machine's user and host name, which a push would publish. In
 the project's clone, the pre-push hook refuses a commit whose author or committer is not the
-agent's. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
+agent's, among what a push can carry and the remote does not hold: the ref pushed, the local
+branches, the tags — not a branch whose upstream is gone (merged and deleted on the forge, once a
+fetch pruned it), not a commit GitHub made (a merge, *Update branch*: public already), and, for
+nstack's own push (a hold's event, a record), its ref alone, a record a person made in this clone
+included. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
 writes it for an agent made before.
 
 **Your agent tool's configuration is still yours.** The tool you start — Claude Code, another —
@@ -286,7 +293,8 @@ asks the owner to approve its installation. What the App gets — set by the com
 by no check afterwards:
 
 - [ ] Permissions: Contents, Pull requests and Issues read and write; Commit statuses write,
-      for the attested record's status; Actions and Checks read; Workflows write only when
+      for the attested record's status — harmless to the CI's checks once each is required from
+      GitHub Actions, and not needed by an App that never attests; Actions and Checks read; Workflows write only when
       agents maintain CI (`--workflows`); never Administration
 - [ ] No webhook; private, unless `--mine`
 - [ ] Its private key stored outside any repository; in CI, the CI's secrets

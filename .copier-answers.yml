@@ -3,7 +3,7 @@
 # The project's answers below — checks, approval, hold_days, agent_sockets, the review budget — are the decider's:
 # `nstack config` lists them and lays a change on a branch, for a pull request a human approves;
 # nstack update keeps them (.nstack/handbook/07-governance.md §7).
-_commit: v0.37.0
+_commit: v0.38.0
 _src_path: https://github.com/NapkinStack/engineering-os.git
 agent_sockets: false
 agents: ''
