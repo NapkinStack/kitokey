@@ -17,3 +17,8 @@ pub fn dark(appearance: Appearance, system_dark: bool) -> bool {
         Appearance::System => system_dark,
     }
 }
+
+/// The window's ground: the canvas of the theme in force.
+pub fn ground(appearance: Appearance, system_dark: bool) -> (u8, u8, u8) {
+    canvas(dark(appearance, system_dark))
+}

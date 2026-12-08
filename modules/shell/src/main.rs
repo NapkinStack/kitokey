@@ -885,11 +885,26 @@ fn build_full(app: &AppHandle, page: &str) {
     else {
         return;
     };
-    let system_dark = window.theme().is_ok_and(|theme| theme == tauri::Theme::Dark);
-    let dark = canvas::dark(app.state::<Shell>().settings().appearance, system_dark);
-    let (red, green, blue) = canvas::canvas(dark);
+    let (red, green, blue) = canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()));
     let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
     let _ = window.show();
+}
+
+/// Whether the system is dark, as the window reads it (D166): light when it cannot be read.
+fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
+    matches!(theme, Ok(tauri::Theme::Dark))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_dark;
+
+    #[test]
+    fn the_system_is_dark_only_when_the_window_reads_it_dark() {
+        assert!(system_dark(Ok(tauri::Theme::Dark)));
+        assert!(!system_dark(Ok(tauri::Theme::Light)));
+        assert!(!system_dark(Err(tauri::Error::WindowNotFound)));
+    }
 }
 
 /// The first start (D58): the full window opens on the assistant — a first launch is the user's

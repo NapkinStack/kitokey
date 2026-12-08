@@ -90,6 +90,26 @@ fn the_theme_in_force_is_the_one_chosen_or_else_the_systems() {
 }
 
 #[test]
+fn the_ground_is_the_canvas_of_the_theme_in_force() {
+    let light = resolved(":root", "--color-canvas");
+    let dark = resolved(":root[data-theme=\"dark\"]", "--color-canvas");
+    for (appearance, system_dark, expected) in [
+        (Appearance::Light, false, &light),
+        (Appearance::Light, true, &light),
+        (Appearance::Dark, false, &dark),
+        (Appearance::Dark, true, &dark),
+        (Appearance::System, false, &light),
+        (Appearance::System, true, &dark),
+    ] {
+        assert_eq!(
+            &hex(canvas::ground(appearance, system_dark)),
+            expected,
+            "{appearance:?}, system dark {system_dark}"
+        );
+    }
+}
+
+#[test]
 fn the_page_carries_the_canvas_inline_before_any_stylesheet() {
     let head = HTML
         .split_once("<head>")
@@ -135,9 +155,8 @@ fn the_main_window_is_shown_once_its_ground_is_painted() {
     for step in [
         ".visible(false)",
         ".build()",
-        "canvas::dark(",
-        "canvas::canvas(",
-        ".set_background_color(",
+        "canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()))",
+        ".set_background_color(Some(tauri::window::Color(red, green, blue, 255)))",
         ".show()",
     ] {
         let at = body[from..]
