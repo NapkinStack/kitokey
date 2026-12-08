@@ -2652,9 +2652,9 @@ function fitToChoice(pick, frames = 10) {
 }
 
 // A version's line of provenance (D160): a chip — this computer's a laptop, a service's a cloud and its host — with the
-// model's name, then the date, faint. The whole sentence is the chip's name and tooltip, read as one (WCAG 1.1.1), the
-// date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog. `where`: "here",
-// "service", or null when the file does not say, no icon then claiming either.
+// model's name, then the date in the line's secondary colour. The whole sentence is the chip's name and tooltip, read
+// as one (WCAG 1.1.1), the date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog.
+// `where`: "here", "service", or null when the file does not say, no icon then claiming either.
 function metaLine(sentence, model, where, host, when) {
   const line = element("p", "maker");
   const chip = element("span", `model-chip${where ? ` ${where}` : ""}`);
