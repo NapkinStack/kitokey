@@ -70,6 +70,13 @@ during implementation is the symptom of a failed framing, not of a useful discov
 10. another module                      NEVER without an explicit crossing
 ```
 
+**What does not exist yet is skipped.** A project fresh from `nstack init` has no charter, no
+cycle, no rules file and no module: steps 2 to 5 load nothing. An unframed project (`project.md`,
+*Framed, or unframed*) may still hold a proposed charter or a discovery, and a framed one no rules
+file: load what is there. The absence is no gap to fill before working — the work goes on unframed.
+Discovery (`discovery.md`) or framing (`framing.md`) is loaded only when the task is one, by the
+kernel's table; `nstack plan` names the stage the project is in.
+
 **Which tools read `AGENTS.md`.** Every file above named `AGENTS.md` reaches the agent only if its
 tool reads it. Codex, Cursor, GitHub Copilot, Windsurf, Cline, Kiro, Junie and Antigravity read it
 by default; Claude Code from v2.1.281, unless a `CLAUDE.md`, `.claude/CLAUDE.md` or
@@ -92,6 +99,21 @@ and read a long output through what decides — the failures, the summary line. 
 read in full: nothing filters out the lines of the error being fixed. The tool that filters
 is the workstation's, or one the project names in its rules (`docs/project/rules/`); the
 framework requires none.
+
+**An agent-side tool is a dependency.** A hook, a proxy, a server an agent calls, a filter over
+what commands print: each sees everything the agent reads and runs. It is chosen as a dependency
+is — a row of `.nstack/tooling-profile.md` or a decision record, the decider's — and never
+installed by an agent; `tooling-review.md` proposes one to make agents cheaper only against a cost
+the project measured. A project-shared `.mcp.json` stays ignored (`.gitignore`) unless a decision
+record allows it, on three conditions: each server pinned — an exact version (`npx -y pkg@1.2.3`)
+or an image digest (`@sha256:…`), never `latest` nor a bare package name; no secret — a
+credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation
+path — commands and paths relative to the repository, as hygiene H1 then checks. That record's
+pull request removes the line from `.gitignore`, and the file is reviewed like code from then on.
+`nstack update` never adds the line back by itself: where the framework changed the lines next to
+it, the update stops on a conflict in `.gitignore` — keep the framework's new lines, without the
+`.mcp.json` line, which the side marked *after updating* (and a `||||||| last update` section,
+where git shows one) still holds.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
 changes — another deliverable, another module — it writes down what the next one needs,
@@ -131,7 +153,7 @@ Use several agents **only** when the benefit is clear:
 
 | Legitimate case | Why |
 |---|---|
-| Genuinely parallel work on distinct modules | The partitioning is already guaranteed by the boundaries |
+| Genuinely parallel work: distinct modules, or distinct held deliverables of one module | The boundaries, or the holds and one merge at a time, keep the writers apart |
 | Independent review | A context uncontaminated by the generation detects more |
 | An isolated investigation or spike | Avoids polluting the main task's context |
 | Comparing two approaches | Each reasoned without knowing the other |
@@ -145,8 +167,13 @@ the same decision formats. They **never** each invent their own conventions. Typ
 roles: Architect, Product, Software Engineer, QA, Security, UX/UI, DevOps/SRE, Reviewer,
 Researcher.
 
-**Boundary rule.** Two agents working in parallel work on two distinct modules. Two
-agents on the same module means a merge conflict and an impossible review.
+**Boundary rule: one writer per module's files at a time.** Two agents never write the same
+files at once. Parallel work is on distinct modules, or on distinct deliverables of one module,
+each held (`nstack claim`) on its own branch and merged one at a time, brought up to date at the
+last moment (G22). Two agents on the same deliverable, or on the same files, means a merge
+conflict and an impossible review. Where several agents work, one may pilot them: the
+**coordinator** names each author its deliverable, names each verifier, orders the merges and alone addresses the decider
+(`coordination.md`).
 
 ---
 
