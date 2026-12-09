@@ -16,6 +16,7 @@ An agent speaking to a person uses these words, and explains one the first time 
 | **Framer** | An agent that proposes the charter, a cycle and its deliverables; it never decides | The framing playbook | "The framer proposed three deliverables; the decider kept two." |
 | **Challenger** | Another agent session, or a person, that attacks a discovery before anyone builds on it | `challenger:` in a discovery | "The challenger found the market already had a free tool." |
 | **Author** | The agent that writes a change — one deliverable, in one module | A pull request's commits | "The author fixed the parser and its test." |
+| **Coordinator** | The agent that pilots the others where several work: it names each author its deliverable, which the author holds, names each change's verifier, orders the merges and is the only one to address the decider | The coordination playbook | "The coordinator gave D4 and D5 to two authors and merged D4 first." |
 | **Verifier** | A session or a person who is not the author and runs the change's test sheet | `Verifier:` in the sheet the verifier signs in a comment | "The verifier ran S2 again and saw it fail on the head." |
 | **Approver** | A human code owner who approves a pull request on the forge, on its evidence — or, where the project answers `approval: agent`, another agent under an identity of its own, for a `prototype` or `standard` module | The forge's *Approve* | "The approver read the sheet, then approved." |
 | **Owner** | The team or person a module, or the project's rules, belong to | `owner:` in a manifest; `CODEOWNERS` | "The billing module's owner is acme/billing." |
@@ -86,6 +87,7 @@ An agent speaking to a person uses these words, and explains one the first time 
 | **ADR · PDR** | A record of a technical decision (architecture) or a product decision, kept for whoever comes later | `docs/adr/`, `docs/pdr/` | "A PDR says why the export was dropped." |
 | **Kernel** | The short instructions every agent session reads first | `AGENTS.md` at the root | "The kernel says: never verify your own work." |
 | **Playbook** | Instructions an agent loads for one kind of task | `.nstack/playbooks/` | "The verification playbook." |
+| **Tooling review** | Proposing the tools a project needs — its product's, or its agents' against a measured cost — with "none" a valid answer; the decider chooses, a person installs | `.nstack/playbooks/tooling-review.md`, `.nstack/tooling-profile.md` | "The tooling review proposed a UI driver, or none." |
 | **Skill** | A playbook as the agent's tool loads it, generated from it | `.claude/skills/`, `.agents/skills/`, `nstack skills` | "The skills are regenerated, never edited." |
 | **Handbook** | The framework's manual, kept in the project | `.nstack/handbook/` | "07-governance.md says when the forge cannot guard." |
 | **Form** | A blank page to copy and fill — a charter, a cycle, an ADR | `.nstack/forms/` | "The cycle form, copied at framing." |

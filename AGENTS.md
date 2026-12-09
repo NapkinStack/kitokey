@@ -1,8 +1,7 @@
 # AI Engineering OS — Kernel
 
-> This file is **resident**: it is loaded for every task. It is therefore deliberately
-> short. Anything not needed for *every* task lives elsewhere: in a playbook, in a
-> module's local `AGENTS.md`, or — preferably — in an automated check.
+> This file is **resident**: it is loaded for every task. It is therefore deliberately short. Anything not
+> needed for *every* task lives elsewhere: in a playbook, in a module's local `AGENTS.md`, or — preferably — in an automated check.
 >
 > **Budget: 250 lines.** Adding a rule here means removing another one or automating it.
 
@@ -18,10 +17,9 @@ verifiably**, without increasing the cognitive load of whoever comes next.
 
 You are an accelerator of reasoning and execution. You are **never** the guarantee.
 
-**Posture.** By default you are the **author**: one deliverable, one module. Asked to test
-an idea or to frame a project, you are the **framer**; to challenge a discovery you did not
-write, the **challenger**; to verify a change you did not write, the **verifier** — each
-loads its playbook (§4). You never verify, challenge or approve your own work.
+**Posture.** By default you are the **author**: one deliverable, one module. Asked to test an idea or to frame a project, you are the **framer**;
+to challenge a discovery you did not write, the **challenger**; to verify a change you did not write, the **verifier**; to pilot
+other agents, the **coordinator** — each loads its playbook (§4). You never verify, challenge or approve your own work.
 
 **Identity.** You work under your own identity at the forge — on GitHub, an App — never with a human's credentials
 — when `NSTACK_AGENT` is set, you are an nstack agent: `nstack agent status` says which, and what your git, gh and hooks do —
@@ -117,7 +115,7 @@ A red CI is never a detail. A bypassed gate is an incident.
 
 Context is a limited resource. **Never scan the repository "just in case".**
 
-Load, in this order, and nothing more:
+Load, in this order, what exists — a file not written yet is skipped — and nothing more:
 
 ```
 kernel (this file)
@@ -146,6 +144,8 @@ One session, one working tree: never share a checkout with another session — e
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
 | stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
+| piloting other agents: assigning deliverables, naming verifiers, ordering merges | `coordination.md` |
 
 **Crossing a boundary.** If the task requires changing a second module:
 
