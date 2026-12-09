@@ -487,6 +487,38 @@ def buttons_fit(browser, root: str, name: str) -> None:
           got == [], got)
 
 
+def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
+    """D165 criterion 2: the button `at` (a CSS selector) read at rest, clicked, then read each 0.1 s while its fetch
+    comes — its role, name, value, box and the words beside it — until it is gone or `seconds` have passed."""
+    read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
+            " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
+            " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
+            " now: e.getAttribute('aria-valuenow'), box: [r.x, r.y, r.width, r.height], text: e.textContent.trim(),"
+            " says: says ? says.textContent : null}")
+    rest = browser.execute_script(read, at)
+    browser.execute_script("document.querySelector(arguments[0]).click()", at)
+    seen, start = [], time.monotonic()
+    while time.monotonic() < start + seconds:
+        got = browser.execute_script(read, at)
+        if got is None:
+            break
+        if got["role"] == "progressbar":
+            seen.append(dict(got, t=round(time.monotonic() - start, 2)))
+        time.sleep(0.1)
+    return {"rest": rest, "seen": seen}
+
+
+def measured_where_asked(got: dict, task: str, rising: bool = True) -> bool:
+    """D165 criterion 2: pressed, the button's box (± 1 px in x, y, width and height) became a progressbar named by its
+    task, its value rising, the bytes said beside it."""
+    rest, seen = got["rest"], got["seen"]
+    values = [int(s["now"]) for s in seen if s["now"] is not None]
+    return (bool(rest) and rest["tag"] == "button" and rest["role"] is None and bool(seen)
+            and all(s["label"] == task and abs(a - b) <= 1 for s in seen for a, b in zip(s["box"], rest["box"]))
+            and len(values) == len(seen) and values == sorted(values) and (not rising or len(set(values)) >= 2)
+            and all(s["says"] and re.match(r"\d[\d,.]* \S+ (sur|of) \d", s["says"]) for s in seen))
+
+
 def nothing_private(browser, name: str) -> None:
     """Before a screenshot: the window's words hold no folder of the machine's."""
     text = browser.execute_script("return document.body.innerText")
@@ -1576,8 +1608,8 @@ def model_offered(now: dt.datetime) -> None:
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
-        check("Settings offer the missing model, its size in the button, its host in the caption under it (D145)",
-              offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
+        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size and host in the caption under it (D145, D165)",
+              offered and label == "Télécharger" and caption == f"300 ko · depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
@@ -1588,9 +1620,11 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("in Settings too, the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
-        browser.find_element(By.ID, "model-fetch").click()
-        coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.ID, "model-fetch"), 3)
-        check("once clicked, it is said coming, and not offered again", coming, browser.execute_script(said))
+        measured = fetch_measured(browser, "#model-state #model-fetch")
+        check("pressed, the button's own box becomes its progress: a progressbar named by its task, its value rising, the bytes beside (D165)",
+              measured_where_asked(measured, "Téléchargement du modèle de transcription"), measured)
+        coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
+        check("once clicked, it is said coming, and not offered again", coming or measured["seen"], browser.execute_script(said))
         again = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not fetched.exists() and asked != [], asked)
         (served / "model.bin").write_bytes(right)
@@ -1611,7 +1645,15 @@ def model_offered(now: dt.datetime) -> None:
         # #933: the offer names what follows it, the transcript (as D113's Refaire… names what it starts).
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
-              fetch_said == "Préparer la transcription (300 ko, une seule fois)", fetch_said)
+              fetch_said == "Préparer la transcription", fetch_said)
+        # D165: its size and that it comes once beside it, never in its label; at 420 px it holds in its card.
+        beside = browser.execute_script("return document.querySelector('#transcript-state #model-fetch-from')?.textContent ?? null")
+        check("on a meeting's page, the size and « once » in the caption beside the offer, never in its label (D165)",
+              beside == f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation.", beside)
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#transcript-state", "a meeting waiting for the model, its offer (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         # Said once (#775): what it waits for, never « Pas encore de transcription » beside it.
         nones = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .none')].filter(e => e.offsetParent !== null).map(e => e.textContent)")
         check("a transcript waiting for its model says that alone, not also that there is none (#775)", nones == [], nones)
@@ -1667,9 +1709,11 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
-        browser.find_element(By.ID, "model-fetch").click()
-        coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.ID, "model-fetch"), 3)
-        check("while it comes, the meeting says so and offers it no more", coming, browser.execute_script(waits))
+        measured = fetch_measured(browser, "#transcript-state #model-fetch")
+        check("pressed on a meeting's page, the offer's own box becomes its progress, named by its task, the bytes beside (D165)",
+              measured_where_asked(measured, "Téléchargement du modèle de transcription"), measured)
+        coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
+        check("while it comes, the meeting says so and offers it no more", coming or measured["seen"], browser.execute_script(waits))
         made = wait_for(browser, lambda b: heard.exists(), 15)
         check("fetched from the meeting, its transcript is made", made and fetched.read_bytes() == right)
     # A model the user named, not on this computer: theirs, nothing offered.
@@ -1751,9 +1795,12 @@ def models_listed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(small_row) and "Télécharger" in b.execute_script(small_row))
         # Clickable once the fetch before it has let go — greyed until then, a click on it is none.
         wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button')?.disabled === false"), 10)
-        browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
+        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
+        # 100 ko come in a second: its value read once at least, rising or not (D165).
+        check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
+              measured_where_asked(measured, "Téléchargement du modèle de transcription", rising=False), measured)
         far = wait_for(browser, lambda b: "%" in b.execute_script(small_row), 5)
-        check("being downloaded, how far is said on its row", far, browser.execute_script(small_row))
+        check("being downloaded, how far is said on its row", far or measured["seen"], browser.execute_script(small_row))
         check("one fetch at a time: nothing else is offered meanwhile", browser.execute_script(offers) == 0, browser.execute_script(offers))
         again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(small_row) and "%" not in b.execute_script(small_row), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not (models / "ggml-small-q8_0.bin").exists())
@@ -1780,7 +1827,7 @@ def models_listed(now: dt.datetime) -> None:
               and "pas encore" in browser.execute_script("return document.getElementById('model').selectedOptions[0]?.text || ''"))
         # The turbo's row and D36's offer are the same fetch.
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
-        both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.ID, "model-fetch"), 5)
+        both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
         ready = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(turbo_row) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
@@ -3415,13 +3462,17 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
-              shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
-              and browser.execute_script(source).startswith("Depuis 127.0.0.1")
+        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it, not Ollama (D143, D165)",
+              shown and button(browser, "llm-fetch") == "Télécharger le moteur"
+              and re.match(r"\d[\d,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
               and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
               and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#minutes-state", "the summary card offering the engine (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
         refused = wait_for(browser, lambda b: "Libérez de l’espace" in b.execute_script(state), 10)
@@ -3476,19 +3527,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
     with started(f"{address} {len(body)} {sha}") as browser:
         offered(browser)
-        press(browser, "llm-fetch")
-        # Its first 2 s: how far alone, the speed not yet measured — the page reads every 1.5 s, so a reading falls in them.
-        early = wait_for(browser, lambda b: "Téléchargement… " in b.execute_script(state), 10)
-        # Counted in time, not in readings: a reading's own cost never stretches it past the third, at 3 s (lina, #1461).
-        end, first = time.monotonic() + 1.8, []
-        while time.monotonic() < end:
-            first.append(browser.execute_script(state))
-            time.sleep(0.1)
-        check("its first 2 s: « Téléchargement… n % », no time left until its speed is measured over 2 s (D143)",
-              early and not any("min restantes" in said for said in first), first)
-        far = re.compile(r"\d+\u202f% · environ \d+\u00a0min restantes")
-        timed = wait_for(browser, lambda b: far.search(b.execute_script(state)), 10)
-        check("while it comes: « n % · environ X min restantes », from its speed (D143)", timed, browser.execute_script(state))
+        # D165: the engine's button pressed becomes its progress, in its own box; the bytes beside, then the time left.
+        measured = fetch_measured(browser, "#llm-fetch", 5)
+        check("pressed, the engine's button becomes its progress in the same box, named by its task, its value rising, the bytes beside (D165)",
+              measured_where_asked(measured, "Téléchargement du moteur de rédaction"), measured)
+        # Its first 2 s: the bytes alone, the speed not yet measured (lina, #1461: counted in time, not in readings).
+        beside = [(s["t"], s["says"]) for s in measured["seen"]]
+        check("its first 2 s: « X sur Y » beside it, no time left until its speed is measured over 2 s (D143, D165)",
+              any(t < 1.8 for t, _ in beside) and not any("environ" in said for t, said in beside if t < 1.8), beside)
+        check("while it comes: « X sur Y · environ Z » beside it, from its speed (D143, D165)",
+              any(re.fullmatch(r"\d[\d,]* \S+ sur \d[\d,]* \S+ · environ \d+ (s|min)", said) for _, said in beside), beside)
         cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
         part = models / "Qwen3-8B-Q4_K_M.gguf.part"
         check("cut: said in place, Try again, what came kept and never the model (D143)",
