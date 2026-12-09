@@ -7327,6 +7327,76 @@ def confidential_sent(now: dt.datetime) -> None:
                   [browser.execute_script(asked), got[-1:] and got[-1]["input"].replace(secret, "…")])
 
 
+# D158, content arrives in place (the design audit's F8, its probe by the auditor): from the page newly drawn for the
+# meeting asked for — never the one still shown before it, a navigation and not a shift — until it settles (800 ms
+# without a DOM change), each block's top and left read at every frame, as Core Web Vitals' layout shift counts a move;
+# WebKitGTK has no `layout-shift` entry. With them, what the drawing holds frame by frame, its height first and last,
+# and its placeholder's bars as first seen.
+ARRIVAL_WATCH = r"""
+const anchors = arguments[0], name = arguments[1];
+const w = window.__arrival = { anchors, first: {}, shifts: [], kinds: [], height: {}, waiting: null, last: performance.now(), start: performance.now(), done: false, before: document.querySelector('#meeting .columns'), arrived: false };
+const scroller = () => document.getElementById('meeting')?.closest('.main, main, body') || document.scrollingElement;
+w.pages = []; w.seen = null;
+const mo = new MutationObserver(() => { w.last = performance.now(); const c = document.querySelector('#meeting .columns'); if (c && c !== w.seen) { w.seen = c; w.pages.push([Math.round(w.last - w.start), document.getElementById('meeting')?.dataset.name, document.querySelector('#meeting .drawing')?.firstElementChild?.getAttribute('class') ?? '']); } });
+mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+const sunken = () => { const t = document.createElement('i'); t.style.color = 'var(--color-sunken)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+const tick = () => {
+  const now = performance.now();
+  if (!w.arrived) {
+    const cols = document.querySelector('#meeting .columns');
+    w.arrived = !!cols && cols !== w.before && (!name || document.getElementById('meeting')?.dataset.name === name);
+    if (!w.arrived && now - w.start < 10000) { requestAnimationFrame(tick); return; }
+  }
+  const sy = scroller()?.scrollTop || 0;
+  for (const sel of anchors) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const at = { top: r.top + sy, left: r.left, t: Math.round(now - w.start) };
+    const f = w.first[sel];
+    if (!f) { w.first[sel] = at; continue; }
+    const dy = at.top - f.top, dx = at.left - f.left;
+    if (Math.abs(dy) > 1 || Math.abs(dx) > 1) {
+      const seen = w.shifts.find((s) => s.anchor === sel);
+      if (!seen) w.shifts.push({ anchor: sel, dy: +dy.toFixed(2), dx: +dx.toFixed(2), at_ms: at.t, first_ms: f.t });
+      else if (Math.abs(dy) > Math.abs(seen.dy) || Math.abs(dx) > Math.abs(seen.dx)) Object.assign(seen, { dy: +dy.toFixed(2), dx: +dx.toFixed(2), at_ms: at.t });
+    }
+  }
+  const drawing = document.querySelector('#meeting .drawing');
+  if (drawing) {
+    const kind = drawing.firstElementChild?.getAttribute('class') ?? '';
+    if (w.kinds[w.kinds.length - 1] !== kind) w.kinds.push(kind);
+    const h = +drawing.getBoundingClientRect().height.toFixed(2);
+    if (w.height.first === undefined) w.height.first = h;
+    w.height.last = h;
+    const bars = drawing.querySelector('.wave-waiting i');
+    if (bars && !w.waiting) {
+      const c = getComputedStyle(bars);
+      w.waiting = { height: Math.round(bars.getBoundingClientRect().height), sunken: c.backgroundImage.includes(sunken()), spinner: drawing.querySelectorAll('[role=progressbar], .spinner').length };
+    }
+  }
+  const quiet = now - w.last >= 800 && now - w.start >= 1500;
+  if (quiet || now - w.start >= 10000) { w.done = true; w.settled = quiet; mo.disconnect(); return; }
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+"""
+ARRIVAL_SETTLED = 'return !!(window.__arrival && window.__arrival.done)'
+ARRIVAL_READ = ('const w = window.__arrival; return w ? { settled: !!w.settled, shifts: w.shifts, seen: Object.keys(w.first), arrived: w.arrived,'
+                ' missing: w.anchors.filter((a) => !w.first[a]), kinds: w.kinds, height: w.height, waiting: w.waiting, pages: w.pages } : null')
+ANCHORS_MEETING = ['#meeting .drawn .legend', '#meeting #play', '#meeting .columns [role=tablist]', '#meeting #minutes-ai',
+                   '#meeting .card.minutes .body > :first-child', '#meeting #minutes-redo', '#meeting #share-open']
+
+
+def arrival(browser, name: str) -> dict:
+    """D158: the meeting `name` opened from the page shown, watched from its first drawn frame until it settles."""
+    browser.execute_script(ARRIVAL_WATCH, ANCHORS_MEETING, name)
+    browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
+    wait_for(browser, lambda b: b.execute_script(ARRIVAL_SETTLED), 15)
+    return browser.execute_script(ARRIVAL_READ) or {}
+
+
 def waveform_drawn(now: dt.datetime) -> None:
     """CO. #1201 (#1179 B, the decider's « forme d'onde par voix »): a meeting's player drawn as each voice's
     loudness — yours above the line, the meeting's below —, read by the shell from its tracks and kept in the
@@ -7348,7 +7418,7 @@ def waveform_drawn(now: dt.datetime) -> None:
             made.setframerate(rate)
             made.writeframes(bytes(frames))
 
-    def meeting(folder: Path, form: str, readable: bool) -> None:
+    def meeting(folder: Path, form: str, readable: bool, said: bool = True) -> None:
         session(folder, now - dt.timedelta(days=1), 1, {}, form)
         names = ("me.wav", "others.wav") if form == "v1" else ("local.wav", "remote.wav")
         if readable:
@@ -7364,15 +7434,28 @@ def waveform_drawn(now: dt.datetime) -> None:
             (folder / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n{"track":"remote","sample":0,"at":0.0}\n')
         (folder / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
-            '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":30.0,"text":"Bonjour à tous."}\n'
-            '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":30.0,"end":60.0,"text":"Bonjour."}\n'
-            '{"type":"complete","duration":60.0}\n')
+            + ('{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":30.0,"text":"Bonjour à tous."}\n'
+               '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":30.0,"end":60.0,"text":"Bonjour."}\n' if said else '')
+            + '{"type":"complete","duration":60.0}\n')
 
     meetings = WORK / "waveform"
-    v3, v1, unread = (meetings / name for name in ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00"))
+    # D158's two older than the others: `#/` shows the last meeting beside the list (D61), which would read its peaks
+    # before its arrival is watched.
+    v3, v1, unread, unsaid, hollow = (meetings / name for name in
+                                      ("2026-11-21_09-00", "2026-11-21_10-00", "2026-11-21_11-00", "2026-11-21_08-00", "2026-11-21_07-00"))
     meeting(v3, "v3", True)
     meeting(v1, "v1", True)
     meeting(unread, "v3", False)
+    # D158: its tracks read, its transcript without a turn — no real content to hold the waveform's place.
+    meeting(unsaid, "v3", True, said=False)
+    # D158 (ines on #1555): its tracks whole WAVs of no frame — playable, but no peak to read.
+    meeting(hollow, "v3", True)
+    for name in ("local.wav", "remote.wav"):
+        with wave.open(str(hollow / name), "wb") as made:
+            made.setnchannels(1)
+            made.setsampwidth(2)
+            made.setframerate(rate)
+            made.writeframes(b"")
     drawn = ("const w = document.querySelector('#meeting .drawing .wave'); if (!w) return null;"
              " const cols = [...w.querySelectorAll('.col')], h = (c, s) => c.querySelector('i.' + s).getBoundingClientRect().height;"
              " return {width: w.getBoundingClientRect().width, count: cols.length, up: cols.map(c => h(c, 'up')), down: cols.map(c => h(c, 'down')),"
@@ -7398,6 +7481,35 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("no track that reads: no player's card, no waveform, and said not playable (D121 criterion 5)",
               turns and not turns[0] and turns[1] == 0 and "ne peut pas être lu" in turns[2], turns)
         check("and nothing kept for it", not (unread / "derived").exists(), sorted(p.name for p in unread.iterdir()))
+        # D158: opened from the list, which shows another meeting, its tracks read for the first time.
+        browser.execute_script("location.hash = '#/'")
+        opened = arrival(browser, v3.name)
+        check("its page opened, 1100 px light: from its first drawn frame until it settles, no block moves more than 1 px —"
+              " the legend, the player, the tabs, Partager (D158)",
+              opened.get("settled") and opened.get("arrived") and opened.get("shifts") == []
+              and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
+        check("before its data, the waveform's place holds who spoke, drawn from the transcript, then the waveform: no"
+              " placeholder over real content (D158, NN/g Skeleton Screens 101)",
+              opened.get("kinds") == ["relief", "wave arrives"] and opened.get("waiting") is None,
+              [opened.get("kinds"), opened.get("waiting"), opened.get("pages")])
+        # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
+        fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
+                                      " return w ? getComputedStyle(w).animationName + ' ' + getComputedStyle(w).animationDuration : null")
+        # D158: a meeting with no turn to draw — its tracks read, its transcript empty —, opened from the list.
+        browser.execute_script("location.hash = '#/'")
+        bare = arrival(browser, unsaid.name)
+        check("no turn to draw: the waveform's place holds a placeholder — 6 px bars on --color-sunken, no spinner —, then"
+              " the waveform, its height 88 px throughout, no block moving (D158)",
+              bare.get("settled") and bare.get("shifts") == [] and bare.get("kinds") == ["wave-waiting", "wave arrives"]
+              and bare.get("waiting") == {"height": 6, "sunken": True, "spinner": 0}
+              and bare.get("height", {}).get("first") == bare.get("height", {}).get("last") == 88,
+              [bare.get("kinds"), bare.get("waiting"), bare.get("height"), bare.get("shifts"), bare.get("pages")])
+        # ines on #1555: its tracks play but give no peak — who spoke stays as it was drawn, never drawn again over itself.
+        browser.execute_script("location.hash = '#/'")
+        flat = arrival(browser, hollow.name)
+        check("tracks that play but give no peak: who spoke stays, drawn once, no fade and no block moving (D158, ines on #1555)",
+              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["relief"],
+              [flat.get("kinds"), flat.get("shifts"), flat.get("settled"), flat.get("pages")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
@@ -7409,7 +7521,10 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
               up and min(up[:half - 1]) >= 30 and max(up[half + 1:]) <= 2.5 and max(down[:half - 1]) <= 2.5 and min(down[half + 1:]) >= 30,
               [up[:3], up[-3:], down[:3], down[-3:]])
-        check("the drawing keeps the turns' height: nothing on the page moves when it comes", got.get("height") == 88, got.get("height"))
+        check("the drawing keeps its height: the turns' before its data, the waveform's after, 88 px (D158)",
+              opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
+              [opened.get("height"), got.get("height")])
+        check("the waveform fades in over the turns it replaces, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
         before = kept.stat().st_mtime_ns if kept.is_file() else None
@@ -7437,6 +7552,20 @@ def waveform_drawn(now: dt.datetime) -> None:
             for theme in ("light", "dark"):
                 shot_themed(browser, f"co-waveform-{width}-{theme}", theme)
         browser.set_window_size(1100, 800)
+        # ines on #1555: the page drawn again where it stands, its reading changed (its minutes come), keeps the
+        # waveform already read — no placeholder between, no fade again (D158: the fade is the content's arrival).
+        browser.execute_script("window.__waited = false; document.querySelector('#meeting .drawing .wave').__seen = true;"
+                               " new MutationObserver(() => { if (document.querySelector('#meeting .wave-waiting')) window.__waited = true; })"
+                               ".observe(document.getElementById('meeting'), { subtree: true, childList: true })")
+        (v3 / "minutes.md").write_text("---\ncontract: minutes/v1\nmade: 2026-11-21T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+                                       "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+        browser.execute_script("window.dispatchEvent(new Event('focus'))")
+        redrawn = wait_for(browser, lambda b: b.execute_script(
+            "const w = document.querySelector('#meeting .drawing .wave'); return !!w && !w.__seen && !!document.querySelector('#meeting .card.minutes')"), 10)
+        again = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
+                                       " return {waited: window.__waited, fade: w ? getComputedStyle(w).animationName : null}")
+        check("drawn again where it stands, its minutes come: the waveform already read stays, no placeholder between, no fade again (ines, #1555)",
+              redrawn and again == {"waited": False, "fade": "none"}, [redrawn, again])
         page(v1)
         waved = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
         check("a v1 session drawn too, and nothing written in its folder: version 1 names no derived/ (#1201)",
@@ -17633,6 +17762,10 @@ def window_looks(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#meeting.arriving > *"), 5)
         arrives = browser.execute_script("return getComputedStyle(document.querySelector('#meeting.arriving > *')).animationName")
         check("a page come after one left, less motion asked: it does not fade", arrives == "none", arrives)
+        faded = browser.execute_script("const d = document.createElement('div'); d.className = 'drawn';"
+                                       " d.innerHTML = '<div class=\"drawing\"><div class=\"wave arrives\"></div></div>'; document.body.append(d);"
+                                       " const n = getComputedStyle(d.querySelector('.wave')).animationName; d.remove(); return n")
+        check("the waveform come after its placeholder, less motion asked: it does not fade (D158)", faded == "none", faded)
         browser.execute_script(WATCH_MOTION)
         browser.execute_script("const real = window.__TAURI__.core, name = arguments[0]; window.__TAURI__.core = { ...real, invoke: async (asked, ...rest) => { const answer = await real.invoke(asked, ...rest); return asked === 'makings' ? { ...answer, minutes: { name, model: 'm', provider: 'p' } } : answer; } }; window.restore = () => { window.__TAURI__.core = real; };", made.name)
         wait_for(browser, lambda b: b.execute_script("return [...document.querySelectorAll('.chip.making')].some(c => !c.hidden)"), 8)
@@ -18927,6 +19060,31 @@ def formats_redone(now: dt.datetime) -> None:
         check("the summary written in it names its format on its line",
               named, browser.execute_script("return document.getElementById('minutes-format')?.textContent"))
         shot(browser, "cz-minutes-format")
+        # D158: opened fresh — the window reloaded on another page, nothing of the meeting kept —, no block of its minutes
+        # moves while their format is read.
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        browser.execute_script("location.reload()")
+        wait_for(browser, lambda b: b.execute_script("return document.readyState === 'complete' && !!window.__TAURI__"
+                                                     " && !document.querySelector('#meeting .columns')"), 10)
+        # Its formats read late, as a busy computer reads them (the attest at 5beba99a: 30 px, green in the runs before):
+        # 300 ms, past the first frame, whatever the machine.
+        browser.execute_script(
+            "const t = window.__TAURI__, core = t.core;"
+            " const late = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
+            "   asked === 'formats_offered' ? new Promise((r) => setTimeout(r, 300)).then(() => core.invoke(asked, rest, options))"
+            "   : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: late }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+        came = arrival(browser, meeting.name)
+        check("minutes in a named format opened, 1100 px light, its formats read 300 ms late: from the first drawn frame until it settles, no block moves"
+              " more than 1 px — the summary, its line, Refaire, Partager (D158)",
+              came.get("settled") and came.get("arrived") and came.get("shifts") == []
+              and {ANCHORS_MEETING[i] for i in (2, 3, 4, 5, 6)} <= set(came.get("seen", [])), came)
+        # Its formats read late, the line is still there, drawn with the page — never dropped (ines, #1555, mF2).
+        named = browser.execute_script("return document.getElementById('minutes-format')?.textContent ?? null")
+        check("minutes in a named format opened, their formats read 300 ms late: the format still named on its line (D130, D158)",
+              named == "Format « Point client »", named)
         redone(browser, "stand_up")
         given = args.read_text().split()
         check("another built-in chosen: --structure and its name, for that making", given[-2:] == ["--structure", "stand_up"], given)
@@ -19458,6 +19616,9 @@ def main() -> int:
             json.dumps(lines[0]) + "\n" + json.dumps({"type": "segment", "speaker": "me", "track": "local", "voice": None, "start": 1.0, "end": 2.0, "text": "Une autre réunion."}) + "\n"
         )
         with Window(meetings, "fr_FR.UTF-8") as browser:
+            # The newest meeting's shape, read by `#/` beside the list (D61), kept before it is forgotten below (D158).
+            check("the meeting drawn beside the list has its shape read (D61, D158)",
+                  wait_for(browser, lambda b: b.execute_script("return peaksRead.size") > 0))
             # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
             # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
             # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
@@ -19466,7 +19627,10 @@ def main() -> int:
                 " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"
                 "   asked === 'peaks_of' ? Promise.resolve(null) : core.invoke(asked, rest, options) });"
                 " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
-                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });")
+                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
+                # `#/` drew the newest meeting, this one, beside the list (D61) before the double, and its shape is read
+                # once for the page's life (D158): forgotten, so the meeting opened below reads it through the double.
+                " peaksRead.clear();")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.TAB, Keys.TAB)
             focused = browser.execute_script("return document.activeElement.id")
             check("Tab reaches the sidebar's gesture after the button that folds it (D61)", focused == "record", focused)
