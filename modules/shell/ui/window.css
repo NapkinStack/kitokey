@@ -497,6 +497,14 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .llm-from { color: var(--soft); font-size: var(--fs-small); }
 .making-state .llm-from { flex-basis: 100%; }
 #offered .llm-from { display: block; margin-top: var(--sp-1); }
+/* A model's fetch measured in the button pressed (D165): its label, unseen, holds the box; the share done fills its
+   foot in the accent, 3:1 on the surface (WCAG 2.2 SC 1.4.11), and is said in its middle; never pressed again. */
+.button.measured { position: relative; overflow: hidden; cursor: default; }
+.button.measured:active { transform: none; }
+.button.measured > .label { display: inherit; align-items: inherit; gap: inherit; visibility: hidden; }
+.button.measured > .share { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.button.measured::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--share, 0%); background: var(--color-accent); }
+#offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —

@@ -1622,7 +1622,7 @@ def model_offered(now: dt.datetime) -> None:
         check("in Settings too, the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
         measured = fetch_measured(browser, "#model-state #model-fetch")
         check("pressed, the button's own box becomes its progress: a progressbar named by its task, its value rising, the bytes beside (D165)",
-              measured_where_asked(measured, "Téléchargement du modèle de transcription"), measured)
+              measured_where_asked(measured, "Préparation de la transcription"), measured)
         coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
         check("once clicked, it is said coming, and not offered again", coming or measured["seen"], browser.execute_script(said))
         again = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 15)
@@ -1711,7 +1711,7 @@ def model_offered(now: dt.datetime) -> None:
         check("the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
         measured = fetch_measured(browser, "#transcript-state #model-fetch")
         check("pressed on a meeting's page, the offer's own box becomes its progress, named by its task, the bytes beside (D165)",
-              measured_where_asked(measured, "Téléchargement du modèle de transcription"), measured)
+              measured_where_asked(measured, "Préparation de la transcription"), measured)
         coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
         check("while it comes, the meeting says so and offers it no more", coming or measured["seen"], browser.execute_script(waits))
         made = wait_for(browser, lambda b: heard.exists(), 15)
@@ -1798,7 +1798,7 @@ def models_listed(now: dt.datetime) -> None:
         measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
         # 100 ko come in a second: its value read once at least, rising or not (D165).
         check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
-              measured_where_asked(measured, "Téléchargement du modèle de transcription", rising=False), measured)
+              measured_where_asked(measured, "Préparation de la transcription", rising=False), measured)
         far = wait_for(browser, lambda b: "%" in b.execute_script(small_row), 5)
         check("being downloaded, how far is said on its row", far or measured["seen"], browser.execute_script(small_row))
         check("one fetch at a time: nothing else is offered meanwhile", browser.execute_script(offers) == 0, browser.execute_script(offers))
