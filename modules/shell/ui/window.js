@@ -1219,7 +1219,7 @@ let fetchSpeed = null;
 function measure(bar, says, coming) {
   const share = Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
   bar.setAttribute("aria-valuenow", String(share));
-  bar.style.setProperty("--share", `${share}%`);
+  bar.querySelector(".done").style.width = `${share}%`;
   bar.querySelector(".share").textContent = fill(words.fetch_share, share);
   const now = Date.now();
   if (fetchSpeed?.file !== coming.file || coming.held < fetchSpeed.held) fetchSpeed = { file: coming.file, at: now, held: coming.held };
@@ -1242,7 +1242,7 @@ function measured(button, says, task, coming) {
   if (says.id) bar.setAttribute("aria-describedby", says.id);
   const label = element("span", "label");
   label.append(...button.childNodes);
-  bar.append(label, element("span", "share"));
+  bar.append(label, element("span", "share"), element("i", "done"));
   measure(bar, says, coming);
   return bar;
 }

@@ -30,6 +30,13 @@
 button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .button[disabled] { opacity: .45; cursor: not-allowed; }
 .button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* A model's fetch measured in the button pressed (D165): its label, unseen, holds the box; the share done fills its
+   foot, 4 px, in the accent, 3:1 on the surface (WCAG 2.2 SC 1.4.11), and is said in its middle; never pressed again. */
+.button.measured { position: relative; overflow: hidden; cursor: default; }
+.button.measured:active { transform: none; }
+.button.measured > .label { display: inherit; align-items: inherit; gap: inherit; visibility: hidden; }
+.button.measured > .share { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.button.measured > .done { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--color-accent); }
 
 /* A banner: what holds for the whole page — information, « Confidentielle », a warning —, its icon, its
    words, an action at its end. Never red: red is a recording's or a deletion's. Always with its tone: the
