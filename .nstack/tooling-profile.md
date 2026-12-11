@@ -15,7 +15,7 @@
 | Git, issue and pull request interaction | Traceability, small batches | | |
 | Agent identity | Changes arrive under the agent's own name, behind the approval the project asks for | `nstack agent add` (one GitHub App per agent, a clone of its own), `nstack agent run` | NapkinStack foundation |
 | UI inspection and screenshots | UX validation beyond "it compiles" | | |
-| Driving a browser or an emulator | Explored scenarios of a test sheet, with their evidence | | |
+| Driving a browser, an emulator or a desktop interface | Explored scenarios of a test sheet, with their evidence | | |
 | Security analysis | Integrated automated checks | gitleaks (hook and CI), GitHub push protection; zizmor and actionlint for the workflows | NapkinStack foundation |
 | Pre-commit checks | Immediate feedback, the same configuration as CI | pre-commit | NapkinStack foundation |
 | Format validation | Loadable YAML with no traps, conforming GitHub files | check-yaml, yamllint, check-jsonschema | NapkinStack foundation |
@@ -32,6 +32,10 @@
 The project · security · confidentiality · reliability · cost · maturity · integration ·
 and above all **the ability to be automated**. A tool useful only interactively can never
 become a guarantee.
+
+For an agent-side tool — a hook, a proxy, a server, a filter — two more: its effect measured by
+someone other than its vendor, or said to be unmeasured; and which of the declared agent tools
+(the `agents` answer) it works with.
 
 > Never add a tool because it is popular. The Prior Art Gate applies to tools too
 > (`.nstack/handbook/06-decisions.md`).
