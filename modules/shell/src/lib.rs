@@ -4,6 +4,7 @@
 
 pub mod autostart;
 pub mod cancel;
+pub mod canvas;
 pub mod confidential;
 pub mod context;
 pub mod correction;

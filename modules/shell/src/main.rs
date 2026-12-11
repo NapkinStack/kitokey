@@ -28,7 +28,7 @@ use kitokey_shell::cancel::Cancel;
 #[cfg(target_os = "linux")]
 use kitokey_shell::microphone;
 use kitokey_shell::{
-    autostart,
+    autostart, canvas,
     confidential::{self, Left, Wait, What},
     context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
@@ -874,11 +874,37 @@ fn show_full(app: &AppHandle) {
 
 /// The full window made, on one of its pages.
 fn build_full(app: &AppHandle, page: &str) {
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
+    // Made hidden, its ground painted the canvas of the theme in force, then shown (D166): a cold
+    // start never shows a white frame before WebKit draws.
+    let Ok(window) = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
         .title("Kitokey")
         .inner_size(1100.0, 800.0)
         .min_inner_size(420.0, 400.0)
-        .build();
+        .visible(false)
+        .build()
+    else {
+        return;
+    };
+    let (red, green, blue) = canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()));
+    let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
+    let _ = window.show();
+}
+
+/// Whether the system is dark, as the window reads it (D166): light when it cannot be read.
+fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
+    matches!(theme, Ok(tauri::Theme::Dark))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_dark;
+
+    #[test]
+    fn the_system_is_dark_only_when_the_window_reads_it_dark() {
+        assert!(system_dark(Ok(tauri::Theme::Dark)));
+        assert!(!system_dark(Ok(tauri::Theme::Light)));
+        assert!(!system_dark(Err(tauri::Error::WindowNotFound)));
+    }
 }
 
 /// The first start (D58): the full window opens on the assistant — a first launch is the user's
