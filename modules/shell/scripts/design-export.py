@@ -366,6 +366,18 @@ def change(sha: str, date: str) -> dict:
     return {"at": date, "via": f"local · {sha}", "note": note}
 
 
+def migrated() -> str:
+    """The screens' raw values (D148): the surfaces of `ui/window.css` already migrated, as `tests/look-migrated.txt`
+    names them, and how to list the values still written outside `tokens.css`."""
+    surfaces = [line.split("\t") for line in (HERE / "tests" / "look-migrated.txt").read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")]
+    listed = "".join(f"- {name} (`{prefixes.strip()}`)\n" for name, prefixes in surfaces)
+    return ("\n## The screens' raw values\n\n"
+            "`ui/window.css` still writes values outside `tokens.css`; `tests/look-outside-tokens.txt` counts them, a ratchet "
+            "that only goes down, and `cargo test --test look only_the_tokens_hold_a_value -- --nocapture` in modules/shell "
+            "lists each one. These surfaces are migrated: they write none, and `tests/look.rs` fails on one.\n\n" + listed)
+
+
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -384,7 +396,8 @@ def export(out: Path) -> None:
     shutil.copyfile(UI / "tokens.css", out / "tokens.css")
     write(out / "tokens.json", json.dumps(dtcg(read), indent=2, ensure_ascii=False) + "\n")
     write(out / "README.md", f"# design-system/\n\nKitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `{sha}`. "
-          "`tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.\n")
+          "`tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.\n"
+          + migrated())
     write(project / "tokens.json", json.dumps(project_tokens(read, f"{branch}@{sha}"), indent=2, ensure_ascii=False) + "\n")
     write(project / "README.md", BOOK.format(sha=sha, date=date))
     (project / "fonts").mkdir(parents=True, exist_ok=True)

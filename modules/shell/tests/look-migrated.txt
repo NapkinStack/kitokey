@@ -1,0 +1,8 @@
+# D148: the surfaces of ui/window.css already migrated, each a name, a tab, the first letters of its selectors'
+# classes or ids, comma-separated. A rule whose selector names one of them writes no value outside tokens.css:
+# tests/look.rs fails on one. Add a surface once its count is 0; never remove one.
+the command palette	.palette
+the first run's steps	.first-
+the versions dialog	.versions-
+the share menu	#share-
+the voices' panel	.voice-

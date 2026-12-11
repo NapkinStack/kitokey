@@ -1640,6 +1640,87 @@ fn a_value_outside_the_tokens_is_counted() {
     assert_eq!(found.len(), 6, "{found:?}");
 }
 
+/// D148: the surfaces already migrated, `tests/look-migrated.txt`: on them the ratchet is at 0, for good. The
+/// export's README names them (`scripts/design-export.py`).
+const MIGRATED: &str = include_str!("look-migrated.txt");
+
+fn migrated() -> Vec<(&'static str, Vec<&'static str>)> {
+    MIGRATED
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let (name, prefixes) = line.split_once('\t').expect("look-migrated.txt: a name, a tab, its prefixes");
+            (name, prefixes.split(',').map(str::trim).collect())
+        })
+        .collect()
+}
+
+/// The classes and ids a selector names, `.x` and `#x`.
+fn named(selector: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    for (at, c) in selector.char_indices() {
+        if c == '.' || c == '#' {
+            let rest = &selector[at + 1..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                .unwrap_or(rest.len());
+            if rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                found.push(&selector[at..at + 1 + end]);
+            }
+        }
+    }
+    found
+}
+
+/// `.palette` names `.palette` and `.palette-list`, not `.paletted`; `.first-` names each `.first-…`.
+fn of_surface(name: &str, prefix: &str) -> bool {
+    name == prefix || (name.starts_with(prefix) && (prefix.ends_with('-') || name[prefix.len()..].starts_with('-')))
+}
+
+/// Each value outside tokens.css written on a migrated surface, with the surface it is on.
+fn outside_on_migrated(style: &str, surfaces: &[(&str, Vec<&str>)]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (selector, body) in rules(style) {
+        let names = named(&selector);
+        let Some((surface, _)) = surfaces
+            .iter()
+            .find(|(_, prefixes)| names.iter().any(|n| prefixes.iter().any(|p| of_surface(n, p))))
+        else {
+            continue;
+        };
+        for one in outside_the_tokens(&format!("{selector} {{{body}}}")) {
+            found.push(format!("{surface}: {one}"));
+        }
+    }
+    found
+}
+
+#[test]
+fn a_migrated_surface_writes_no_value_outside_the_tokens() {
+    let surfaces = migrated();
+    assert!(!surfaces.is_empty(), "look-migrated.txt names no surface");
+    let found = outside_on_migrated(OUTSIDE, &surfaces);
+    assert!(
+        found.is_empty(),
+        "a surface already migrated writes a value outside tokens.css: read it from a token of ui/tokens.css\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn a_value_on_a_migrated_surface_is_refused() {
+    let surfaces = vec![("the palette", vec![".palette"]), ("the share menu", vec!["#share-"])];
+    let style = ".palette-list { padding: 13px; }\n\
+                 #frame .palette { color: #fff; }\n\
+                 #share-menu:hover { gap: var(--sp-2); }\n\
+                 .paletted { margin: 3px; }\n\
+                 .other { font-size: 13px; }";
+    let found = outside_on_migrated(style, &surfaces);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].starts_with("the palette: .palette-list: padding: 13px"), "{found:?}");
+    assert!(found[1].starts_with("the palette: #frame .palette: color: #fff"), "{found:?}");
+}
+
 /// D120 changes nothing drawn: each of the window's older names is the value it had before `tokens.css`
 /// (main at 7603231), light, then dark — the system's, and Settings' as `themes()` reads the same list.
 const BEFORE: [(&str, &str, &str); 15] = [
