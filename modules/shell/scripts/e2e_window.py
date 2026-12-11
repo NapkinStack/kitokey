@@ -11015,6 +11015,11 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # D157, S7: the line 8 px (--sp-2) under the microphone's name, its 4 px ring clear of it — the
+                    # audit sees a ring only when it overlaps, and one that merely touches the line passes it.
+                    under = browser.execute_script("return Math.round((document.getElementById('small-microphone-next').getBoundingClientRect().top"
+                                                   " - document.getElementById('small-microphone').getBoundingClientRect().bottom) * 10) / 10")
+                    check(f"{name}: recording, the microphone recorded 8 px under its name, its ring clear of it (D157, S7)", under == 8, under)
                     # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
                     (taping / "mic-back").write_text("alsa_laptop")
                     named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
