@@ -497,6 +497,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .llm-from { color: var(--soft); font-size: var(--fs-small); }
 .making-state .llm-from { flex-basis: 100%; }
 #offered .llm-from { display: block; margin-top: var(--sp-1); }
+/* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
+   the fetch is measured in moves with no word around it. */
+#model-state { flex-wrap: wrap; }
+#model-state > .llm-from { flex-basis: 100%; text-align: end; }
 #offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }

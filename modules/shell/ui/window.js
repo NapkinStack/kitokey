@@ -1162,8 +1162,10 @@ function paintState(said, shown, of) {
       cancelledFrom = null;
     }
   } else if (shown.kind === "model") {
-    // Coming: its offer measured in its own box (D165).
-    if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming), ...(makings.model_fetching ? modelFetch(false, words.transcript_fetch_then, makings.model_fetching) : []));
+    // Coming: its offer measured in its own box (D165) — what it waits for said as before, so nothing before the
+    // box moves; the progress says it comes. Fetched from elsewhere, no box: said coming in words.
+    if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
+    else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
     else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
@@ -1174,7 +1176,8 @@ function paintState(said, shown, of) {
       // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
       const held = said.contains(document.activeElement);
       said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
-      if (held) said.querySelector("button")?.focus();
+      // Become its progress, the focus on it (D101, D165): never left to the page's start.
+      if (held) said.querySelector("button, .measured")?.focus();
     } else if (shown.silent) {
       const again = element("button", "button secondary", of.try_again);
       again.type = "button";
@@ -1338,7 +1341,7 @@ function paintOffered(list = document.getElementById("offered")) {
     else if (llm) {
       const held = state.contains(document.activeElement);
       state.replaceChildren(...llmDrawn(llm, "offered-llm"));
-      if (held) state.querySelector("button")?.focus();
+      if (held) state.querySelector("button, .measured")?.focus();
     }
     else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
     else {
