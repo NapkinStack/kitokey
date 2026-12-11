@@ -3464,7 +3464,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
         check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it, not Ollama (D143, D165)",
               shown and button(browser, "llm-fetch") == "Télécharger le moteur"
-              and re.match(r"\d[\d,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
+              and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
               and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
               and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
@@ -3544,8 +3544,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
-        # Read once the button is gone — what says it coming, or the minutes written, in its place: until then it holds the focus.
-        gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
+        # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
+        gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
         after_again = browser.execute_script(focused)
         check("Réessayer pressed, what says it coming in its place: the focus not left to the page's start (WCAG 2.4.3, D101)",
               gone and after_again != "body", [gone, after_again])
