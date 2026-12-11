@@ -1240,7 +1240,7 @@ function measured(button, says, task, coming) {
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
   if (says.id) bar.setAttribute("aria-describedby", says.id);
-  const label = element("span", "label");
+  const label = element("span", "held");
   label.append(...button.childNodes);
   bar.append(label, element("span", "share"), element("i", "done"));
   measure(bar, says, coming);
