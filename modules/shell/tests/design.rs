@@ -44,6 +44,26 @@ fn the_export_is_the_codes_own() {
     }
 }
 
+/// D148: every file of `design-system/` is the one the export makes from the code now, its stamp (the commit, the
+/// date, the branch) alone excepted; a file changed by hand, or left stale by a change of the script or of `ui/`, is
+/// named. Held in CI by « Module checks », which runs the shell's tests: CI makes the export again and holds no
+/// secret. Unix only: Windows' runners do not promise a `python3`, and the export is the same file on each system.
+#[cfg(unix)]
+#[test]
+fn the_export_is_made_again_the_same() {
+    let made = std::process::Command::new("python3")
+        .args(["-I", "scripts/design-export.py", "--check"])
+        .current_dir(here())
+        .output()
+        .expect("python3 runs the export");
+    assert!(
+        made.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&made.stdout),
+        String::from_utf8_lossy(&made.stderr)
+    );
+}
+
 /// The CSS's declarations, light then dark: `:root`'s, then Settings' dark laid over them.
 fn css_themes(css: &str) -> [BTreeMap<String, String>; 2] {
     let mut bare = String::new();

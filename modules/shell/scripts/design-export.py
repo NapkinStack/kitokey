@@ -14,6 +14,11 @@ It writes:
 
 Made again after any change of tokens.css or components.css: `tests/design.rs` fails until it is. The commit
 named is the one the export is made from (`HEAD`), its date the date written: the same code, the same files.
+
+    python3 scripts/design-export.py --check
+
+makes the export in a folder of its own and compares it with `design-system/`, file by file, the stamp alone
+excepted (the commit, its date, the branch, `lastChange`): it names each file that differs and fails (D148).
 """
 
 import json
@@ -21,12 +26,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 UI = HERE / "ui"
 OUT = HERE / "design-system"
-PROJECT = OUT / "project"
 FONT = "bricolage-latin-600-700.woff2"
 
 # What each role says (PDR-0008), for the page and the W3C file.
@@ -365,38 +371,87 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def main() -> None:
+def export(out: Path) -> None:
+    project = out / "project"
     css = (UI / "tokens.css").read_text(encoding="utf-8")
     sha = git("rev-parse", "HEAD")
     date = git("show", "-s", "--format=%cI", "HEAD")
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
     read = tokens(css)
-    if PROJECT.exists():
-        shutil.rmtree(PROJECT)
-    OUT.mkdir(exist_ok=True)
-    shutil.copyfile(UI / "tokens.css", OUT / "tokens.css")
-    write(OUT / "tokens.json", json.dumps(dtcg(read), indent=2, ensure_ascii=False) + "\n")
-    write(OUT / "README.md", f"# design-system/\n\nKitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `{sha}`. "
+    if project.exists():
+        shutil.rmtree(project)
+    out.mkdir(exist_ok=True)
+    shutil.copyfile(UI / "tokens.css", out / "tokens.css")
+    write(out / "tokens.json", json.dumps(dtcg(read), indent=2, ensure_ascii=False) + "\n")
+    write(out / "README.md", f"# design-system/\n\nKitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `{sha}`. "
           "`tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.\n")
-    write(PROJECT / "tokens.json", json.dumps(project_tokens(read, f"{branch}@{sha}"), indent=2, ensure_ascii=False) + "\n")
-    write(PROJECT / "README.md", BOOK.format(sha=sha, date=date))
-    (PROJECT / "fonts").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(UI / FONT, PROJECT / "fonts" / FONT)
-    shutil.copyfile(UI / "BRICOLAGE-OFL.txt", PROJECT / "fonts" / "BRICOLAGE-OFL.txt")
-    (PROJECT / "components").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(UI / "components.css", PROJECT / "components" / "bundle.css")
+    write(project / "tokens.json", json.dumps(project_tokens(read, f"{branch}@{sha}"), indent=2, ensure_ascii=False) + "\n")
+    write(project / "README.md", BOOK.format(sha=sha, date=date))
+    (project / "fonts").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(UI / FONT, project / "fonts" / FONT)
+    shutil.copyfile(UI / "BRICOLAGE-OFL.txt", project / "fonts" / "BRICOLAGE-OFL.txt")
+    (project / "components").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(UI / "components.css", project / "components" / "bundle.css")
     for name, (group, height, about, markup) in COMPONENTS.items():
-        write(PROJECT / "components" / name / "README.md", f"# {name}\n\n{about}")
-        write(PROJECT / "components" / name / "preview.html", f'<!-- @dsCard group="{group}" height={height} -->\n{markup}\n')
-    write(PROJECT / "components" / "Cover" / "preview.html", COVER)
+        write(project / "components" / name / "README.md", f"# {name}\n\n{about}")
+        write(project / "components" / name / "preview.html", f'<!-- @dsCard group="{group}" height={height} -->\n{markup}\n')
+    write(project / "components" / "Cover" / "preview.html", COVER)
     index = {
         "v": 3, "layout": "files", "editing": "code", "createdOnFiles": {"v": 1, "at": date},
         "title": "Kitokey", "namespace": "Kitokey", "libraries": [], "sections": {}, "groups": [], "assetGroups": {},
         "blobs": {}, "docs": {"readme": "project/README.md", "sections": []},
         "lastChange": change(sha, date),
     }
-    write(PROJECT / "design-system.json", json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+    write(project / "design-system.json", json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+
+
+def unstamped(path: Path, data: bytes) -> bytes:
+    """A file of the export without its stamp: the commit, its date and the branch it was made on (D148)."""
+    if path.suffix not in (".md", ".json", ".html", ".css", ".txt"):
+        return data
+    text = data.decode("utf-8").replace("\r\n", "\n")
+    if path.name == "design-system.json":
+        index = json.loads(text)
+        index.pop("lastChange", None)
+        index.pop("createdOnFiles", None)
+        text = json.dumps(index, indent=2, ensure_ascii=False)
+    elif path.as_posix() == "project/tokens.json":
+        listed = json.loads(text)
+        listed.get("meta", {}).pop("ref", None)
+        text = json.dumps(listed, indent=2, ensure_ascii=False)
+    elif path.name == "README.md" and path.parent.name in ("", "project"):
+        text = re.sub(r"\b[0-9a-f]{40}\b", "<commit>", text)
+        text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", "<date>", text)
+    return text.encode("utf-8")
+
+
+def files(root: Path) -> dict[Path, bytes]:
+    return {path.relative_to(root): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def check() -> int:
+    """The export made again beside the one kept: each file that differs, is missing or is one too many, named."""
+    with tempfile.TemporaryDirectory() as folder:
+        made = Path(folder) / "design-system"
+        export(made)
+        new, kept = files(made), files(OUT)
+    differ = sorted(
+        str(path) for path in new.keys() | kept.keys()
+        if path not in new or path not in kept or unstamped(path, new[path]) != unstamped(path, kept[path])
+    )
+    if not differ:
+        print("design-system/ is what the code makes")
+        return 0
+    print(f"design-system/ is not what the code makes (D148), {len(differ)} {'files differ' if len(differ) > 1 else 'file differs'}:")
+    for path in differ:
+        print(f"  design-system/{path}")
+    print("Make it again in modules/shell: python3 scripts/design-export.py, then commit design-system/")
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--check"]:
+        sys.exit(check())
+    if sys.argv[1:]:
+        sys.exit("design-export.py takes no argument but --check")
+    export(OUT)
