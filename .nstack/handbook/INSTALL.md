@@ -158,6 +158,46 @@ that carries it. `nstack doctor` says when the pinned commit is on no branch any
 **A private project stays private.** The framework's repository is public: what is reported
 there describes the defect, never the project — no name, no domain, no content.
 
+**Reporting it, when you do not fix it yourself.** One issue per friction, on the framework's
+repository, in its Request form's words. `nstack feedback` builds it, and sends it at once or
+keeps it until a person does, as the project says:
+
+```bash
+nstack feedback draft --title "<what is wrong, one line>" --body-file report.md   # the agent, or you
+nstack feedback list                                                              # what waits
+nstack feedback send                                                              # what waits, sent
+```
+
+`report.md` holds `## Who asks, and what they cannot do today`, `## Evidence` (command, output,
+`file:line`, version), `## What happens if nothing is done`, and optionally `## Proposal`, sent
+labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
+framework's issues that may already say it — a comment there may serve better — and refuses an
+address, a path in a home folder, a secret, or this project's names until they are said
+generically (`nstack feedback check <draft>` after an edit). A person's drafts wait in
+`~/.config/nstack/feedback/drafts` (`%APPDATA%\nstack\feedback` on Windows, `NSTACK_FEEDBACK_HOME`
+to move it), an agent's in its own folder, `~/.config/nstack/agents/<name>/cache/feedback/drafts`;
+`nstack feedback list` shows both. How a draft leaves is the project's `upstream_feedback`, the
+decider's word (`nstack config upstream_feedback <value>`):
+
+- `auto` — at once, as a program sends its own diagnosis: `draft` sends it with the GitHub CLI of
+  whoever drafted it — under `nstack agent run`, the agent's App, so the issue's author is the
+  agent; in your own session, you. Where the forge refuses it, the draft waits; where no GitHub
+  CLI is logged in, an agent's draft waits, and a person at their terminal gets the form
+  pre-filled in their browser, the draft listed until they submit it and delete it. What waits,
+  the agent tells you and `nstack doctor` says (L12); you send it with `nstack feedback send` in
+  your own terminal, which shows each draft and sends it after your yes — without a GitHub CLI,
+  the issue form opens pre-filled for you to submit.
+- `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
+  shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
+  pre-filled in their browser and the draft stays listed until they submit it and delete it.
+  Refused in an agent's session and where there is no terminal — an agent's tool runs commands
+  without one: a guard against a slip, not a wall; `!` in an agent's session runs as the agent.
+- `off` — nothing is drafted or sent.
+
+A draft sent is kept in a `sent` folder beside the drafts.
+The maintainers answer on the issue — taken, reframed or declined — and close it when a version
+publishes the fix; your project confirms it on that version.
+
 ## To do once on GitHub — otherwise nothing is guaranteed
 
 Workflows **inform**; it is the rulesets that **block**. Without this step the whole
@@ -169,12 +209,15 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] At least 1 approving review
 - [ ] Code owner review required
 - [ ] Stale approvals dismissed when new commits are pushed
-- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`
+- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`, each from GitHub Actions
+      — the source each check names in the ruleset: with *any source*, whoever may write commit
+      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned
 - [ ] Bypass list empty: nobody merges around the rules, administrators included
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
 - [ ] The most recent push approved by someone other than its pusher (approval: agent)
-- [ ] Branches up to date before merging: the checks judged what will land, main included
+- [ ] Branches up to date before merging: the checks judged what will land, main included — or a merge
+      queue, whose entries the required checks' workflows run on (`merge_group`; `07-governance.md` §7)
 
 GitHub offers a check to require only once it has run: open a first pull request, then
 select them.
@@ -229,19 +272,50 @@ nstack agent run scout -- claude         # then, every time: your agent, in its 
 
 It makes the App from a manifest, keeps its key in a folder of the agent's own
 (`~/.config/nstack/agents/scout/`, readable by you alone; on Windows under `%APPDATA%`, as your account's permissions there allow), and clones the project beside this one,
-`<project>-scout`, configured to commit and push as the App, with tokens minted per call for
-this repository alone and valid one hour. `nstack agent run` starts the agent there without
+`<project>-scout`, configured to commit and push as the App, with tokens minted per call and
+valid one hour. `nstack agent run` starts the agent there without
 your tokens, your SSH agent or your git configuration — and refuses to start it while your
 `~/.netrc` holds a login for the forge, which git would hand over whatever its configuration. It is not a sandbox: an agent that
 looks for your files can still read them — a container or a system user of its own closes that.
 It says so as it starts, in a few lines on the error output — the agent's own output is untouched.
+
+**Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
+command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is
+the agent's, and the forge records the agent. A gesture the method gives you — an approval, a merge
+where the project says so, a forge setting — is made in your own terminal, outside the agent's
+session. The agent's `gh` says so on `pr merge` and `pr review`, in one line on the error output,
+and refuses neither: an agent may merge or review where the project lets it.
+
+**Which repositories the agent reaches.** Its tokens reach every repository the App is installed
+on: the project's alone, as `nstack agent add` installs it ("Only select repositories"). For an
+agent that must also read or change a sibling repository of the same owner, add that repository
+to the App's installation on the forge (*Configure* beside the App, in the owner's settings,
+under GitHub Apps), then run it as before. To
+hold one run to fewer, name them — the agent's own repository is always kept:
+
+```bash
+nstack agent run scout --repo site -- claude              # a run whose tokens name the project and acme/site alone
+nstack agent run scout --repo site --repo docs -- claude  # repeat it for several
+```
+
+`--repo` guards against a mistake; it is not a boundary an agent that wants to cannot step over:
+the installation is, and the person sets it on the forge. A repository of another owner is
+another installation, so another agent: `nstack agent add` there. `nstack agent status` says
+whether a run is narrowed, and to which repositories. Before the agent starts, a run checks once
+that the forge mints its tokens — the App still installed, each repository named in its
+installation — and otherwise fails with the gesture that fixes it; with the forge unreachable it
+starts, and says it checked nothing.
 
 **The agent commits as the App, in any repository.** Its identity is written in its own git
 configuration, the one `nstack agent run` hands git, with `user.useConfigOnly`: a second clone
 the agent makes commits as the App too, and a repository with no identity refuses the commit —
 git never makes one up from this machine's user and host name, which a push would publish. In
 the project's clone, the pre-push hook refuses a commit whose author or committer is not the
-agent's. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
+agent's, among what a push can carry and the remote does not hold: the ref pushed, the local
+branches, the tags — not a branch whose upstream is gone (merged and deleted on the forge, once a
+fetch pruned it), not a commit GitHub made (a merge, *Update branch*: public already), and, for
+nstack's own push (a hold's event, a record), its ref alone, a record a person made in this clone
+included. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
 writes it for an agent made before.
 
 **Your agent tool's configuration is still yours.** The tool you start — Claude Code, another —
@@ -286,7 +360,8 @@ asks the owner to approve its installation. What the App gets — set by the com
 by no check afterwards:
 
 - [ ] Permissions: Contents, Pull requests and Issues read and write; Commit statuses write,
-      for the attested record's status; Actions and Checks read; Workflows write only when
+      for the attested record's status — harmless to the CI's checks once each is required from
+      GitHub Actions, and not needed by an App that never attests; Actions and Checks read; Workflows write only when
       agents maintain CI (`--workflows`); never Administration
 - [ ] No webhook; private, unless `--mine`
 - [ ] Its private key stored outside any repository; in CI, the CI's secrets
@@ -375,6 +450,9 @@ It never reads your `gh` login by itself; to have it read with that login, for o
 
 ## The commands
 
+What each command is for, when to use it, and an example: `nstack <command> --help`, or
+[`commands.md`](commands.md), generated from it. The lines below are the everyday ones.
+
 ```bash
 nstack --help        # lists the commands
 nstack fitness       # manifests + boundaries + skills + plan + hygiene — before every commit
@@ -402,7 +480,9 @@ nstack release [module]   # a module's artefacts into dist/<module>, when comman
 nstack pr-check --body-file <file> [--labels a,b]   # test sheet and cycle, as CI reads them from the pull request
                                                     # with a token and one open pull request at the head, its own labels are read
 nstack attest --body-file <file> [--labels a,b]     # the CI's checks run here, recorded on the commit; labels as pr-check takes them
-                                                    # module checks kept while what they read is unchanged, 7 days at most (--again runs them)
+                                                    # module checks kept while what they read is unchanged, by the same person, 7 days at most (--again runs them)
+                                                    # again on the same commit, the steps reading only the tree are kept too: a re-read runs the sheet's and the messages' checks
+                                                    # the record is a git note in your identity: none set (user.name, user.email), nothing runs
 nstack attest --void <commit> --reason "<why>"     # a record known unsound: never kept from again, the head attested again
                                                     # --accept-identity: a first record under an identity the history does not show yet
 nstack pr-scope --base <base>   # one pull request = one module, within the review budget, as CI reads it

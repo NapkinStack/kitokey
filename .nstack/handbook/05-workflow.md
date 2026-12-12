@@ -143,9 +143,36 @@ started: two branches that each took "the next one" on the same morning meet on 
 line. It narrows the window and does not close it: a pull request merged while yours waits
 can still conflict with it, and the branch is brought current again by its author.
 
-**Splitting a change into pull requests that sit on one another.** Each is opened on the
-branch of the one before, and each carries its own sheet when the module asks for one. Three
-things the forge and the sheet do then, to know before the first merge:
+**Splitting a change into pull requests that sit on one another — a stack.** A deliverable too
+large for one review budget is split into parts, each opened on the branch of the part below,
+the bottom one on the default branch. nstack needs no stack tool and ships none: GitHub's stacked
+pull requests, a CLI such as gh-stack, Graphite or Git Town, and Gerrit's relation chains all
+make the same shape, and plain git does too. What holds for each part:
+
+- **its own review.** A part is measured against the part below — the budget, the one module,
+  its authors and its sheet — as the forge's run reads it, its base being that branch. Each
+  part names the deliverable (`D<n> (1/3) — …`), carries its own sheet when the module asks for
+  one, and is signed on its own (T2): its verifier wrote none of its commits, nor the merge that
+  brought the part below in — an agent's merge names its session;
+- **its own record**, where the checks are attested: a record belongs to a head, and each part
+  has one. While the part below is open, attest a part against it — `nstack attest --base
+  origin/<the part below> --body-file <its description>` —; against the default branch, which is
+  the default, the run measures every part beneath it with it, and its P2 warns of a budget the
+  part alone does not exceed. Once the part below has merged, the part's base is the default
+  branch again. On GitHub, the run of a part whose base no rule covers reads the default
+  branch's rules to know whether the record's status is required, as its landing will
+  (`07-governance.md` §7);
+- **one turn for the stack**: it takes the default branch in once, when its turn to land comes —
+  the bottom part by a merge of the default branch, each part above by a merge of the part below
+  (*Up to date before merging*, below) —, and the moved heads are attested from the bottom up.
+  The other pull requests wait untouched meanwhile;
+- **landed from the bottom**: in one gesture where the forge lands a stack (GitHub's stacked pull
+  requests, a Gerrit chain), and only then does the one update hold for the whole stack. Part by
+  part, as below, each part that follows is moved onto the default branch after the merge
+  beneath it — a `rebase --onto` after a squash —, so it is updated and attested once more.
+  Once every part is merged, `nstack deliver D<n>` reads each part's merge (`project.md`).
+
+Three things the forge and the sheet do when a stack lands part by part, to know before the first merge:
 
 - merging the first **and deleting its branch** closes the next one, which was opened on it:
   merge without deleting, point the next at the default branch, then delete;
@@ -181,6 +208,83 @@ lands. Three habits keep that from costing the team:
   checks run again — where they are attested, `nstack attest` on the updated head, whose status
   the ruleset waits for, and which keeps a module's checks while nothing they read moved (§7) —
   and it merges.
+
+**Many pull requests ready on one slow module.** The habits above assume one merge waits at a
+time. Where two or more pull requests are ready on a module whose checks take long, or more than
+one person or agent lands, each merge sends every other one back to an update and a full run,
+unless somebody holds the order. Hold it then, by hand, where the whole team reads it: a comment
+on each pull request, or a line in the team's tracker when there is no forge — never a file on the
+default branch, whose every line would move it and send the entry whose turn it is back to an
+update. With no forge and no tracker, the lander's own list is the order, and each merge's message
+says what it landed.
+
+- **One lander.** The person or agent who lands says so there; nobody else updates a waiting pull
+  request. Another takes over by saying so in the same place.
+- **First ready, first landed.** A pull request enters the order when it is reviewed — not yet
+  approved where stale approvals are dismissed (G13) —, its sheet signed and its checks green —
+  the CI's run or its author's `nstack attest` on its head, the run its review read:
+  its author writes *ready to land*, or the lander writes it on the author's word, and the date of
+  that word is its place; two at once enter in the order their authors gave. From then on the
+  author pushes nothing to it: a push sends it back, and it enters again, last, once done.
+- **One turn at a time.** The lander writes *turn taken* on the first entry, brings the default
+  branch into it, and it alone is attested, re-signed and merged; the others wait untouched — no
+  update, no attest, no re-sign. Two entries may hold turns side by side only when neither
+  changes what the other's checks read: the modules they run, those they consume from or
+  assemble, and every path outside the modules (§7, the inputs).
+- **A turn is bounded**: a turn whose *turn taken* is two hours old — by the comment's date, or
+  the tracker line's —, with no push, attest or signature on its pull request since, passes to the next entry; the lander writes whose turn
+  lapsed. The lapsed entry keeps its place and takes the next free turn. A turn holds no work, so
+  no one's word is needed to pass it.
+- **A red landing attest leaves the order**: the lander writes why, the author fixes it, and the
+  pull request enters again, last. Except when the failure is the default branch's own — the same
+  check red on its tip, nothing of the entry's in it —: the entry keeps its turn, the fix lands
+  first, alone, by its own pull request, and the turn goes on; leaving the order would send every
+  entry after it round the same failure.
+- **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
+  checks as it lands.
+
+**Verify at the turn, once.** The verifier may make the first full verification at any head. At
+the turn, the head the forge will merge is verified, so that its evidence is not spent twice:
+
+1. the default branch is merged in and the head pushed — by its author when the lander cannot
+   push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
+2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
+   update moved what they read — a module's manifest is one of them —, and are kept when it did
+   not and the same person attests: a lander attesting another's head runs them once — its line
+   says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
+   the signature names the earlier head;
+3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
+   again: the rows follow §7's rules for a new commit, with the landing head as the head, and
+   mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
+4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
+   re-read: on the same head, base and engine, by the same person, every step that reads only the tree is kept from
+   the landing attest, and only what reads the description, the sheet or the forge runs: seconds;
+5. where stale approvals are dismissed (G13), the approval, which reads only what the update
+   brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
+   (`git merge --squash`, then one commit: the title the pull request would have, its author
+   kept as `--author`), whose message names the attested head: the record stays in the notes
+   under that id once the branch is gone, and nothing else then points to it. The attest's
+   `--body-file` is the description the review read, handed over by its author. Where the project
+   asks for a human approval, that person's word is the merge's condition — nothing at the forge
+   records it, so the merge's message names who gave it, and without a name the entry waits.
+
+```mermaid
+flowchart LR
+    W["Ready to land,<br/>untouched"] --> T["Turn taken:<br/>default branch merged in"]
+    T --> A["Landing attest"]
+    A --> S["Re-signed on<br/>its record"]
+    S --> R["Attest again:<br/>the sheet read"]
+    R --> M["Approval where G13,<br/>merge"]
+    M --> N["Next entry's turn"]
+    A -.->|red| F["Leaves the order:<br/>the author fixes it"]
+    F -.-> W
+    P["Author's push"] -.-> W
+    style A fill:#065f46,color:#fff
+    style F fill:#7c2d12,color:#fff
+```
+
+**Legend** — green: the one full run a merge costs · red: a landing attest that failed · dotted:
+back to the end of the order.
 
 **Once merged, a branch is gone.** A merged branch is history, not a place to work: left
 there, it is one more name to read past, and one day somebody builds on it. The forge
@@ -506,6 +610,7 @@ never verifies its own work, and never approves it.
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
 | **Author** | An agent | Deliver one deliverable, in one module, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
+| **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |
 | **Approver** | A human code owner — or, on `approval: agent`, another agent for a `prototype` or `standard` module | Decide the merge on the evidence | Approve without the sheet where one is required; approve what it pushed | The approval |
 | **Decider** | The human who owns the project | Validate the charter, the cycle and its appetite; accept a change of scope; choose at the circuit breaker | Extend a cycle silently | Decisions recorded in `docs/project/` |
