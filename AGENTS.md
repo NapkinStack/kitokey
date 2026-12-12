@@ -38,7 +38,7 @@ force-push a branch `nstack/hold/…` (`.nstack/handbook/project.md`, *Who holds
 cycle plans is held the same way, `nstack claim '#<n>'`, and unclaimed once its work is merged.
 
 **Words.** Facing a person, use the framework's words as `.nstack/handbook/glossary.md` defines
-them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it.
+them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it. **Commands.** `nstack <command> --help` says what a command is for, when to use it, and an example — `.nstack/handbook/commands.md` the same where nstack cannot run: read it before a command you have not used. A friction with nstack itself, not with this project: `nstack feedback draft` — sent at once where the project says so, else tell your person it waits.
 
 ---
 
@@ -143,7 +143,7 @@ One session, one working tree: never share a checkout with another session — e
 | logs, metrics, alerts, retries, timeouts, rollback, a deployment, a call to another system | `operations.md` |
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
-| stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a work boundary — a pull request merged or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
 | a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
 | piloting other agents: assigning deliverables, naming verifiers, ordering merges | `coordination.md` |
 
