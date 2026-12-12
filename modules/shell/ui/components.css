@@ -69,25 +69,36 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
 .dialog h2 { margin: 0 0 var(--sp-3); font: 700 var(--fs-title) var(--font-display); }
 .dialog p { margin: 0; color: var(--color-text-soft); }
 .dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-6); }
+/* One rhythm for every dialog (D157, the design audit's S1–S2): its rows --sp-4 apart, its actions --sp-6 after the
+   last; no screen spaces its own. */
+.dialog[open] { display: grid; gap: var(--sp-4); }
+.dialog[open] > h2 { margin: 0; }
+.dialog[open] > .actions { margin-top: var(--sp-2); }
 
 /* The engine card (D122's markup, sam's `engineCards()`): a group per job, each card a native radio in its
    label — name, where it runs, its state, a sentence —, its details folded under it. */
 .engine-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); margin: 0; padding: 0; border: 0; }
 .engine-cards > legend { margin-bottom: var(--sp-2); padding: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+/* Each part on a row the cards of one line share (D157, S3): a card spans five rows — its name, where it runs, its
+   state, its sentence, « Détails » — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
+   no card's lines down. */
 .engine-card {
-  display: grid; gap: var(--sp-2); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
+  display: grid; grid-row: span 5; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
   background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text);
 }
 .engine-card:hover { border-color: var(--color-edge); }
 .engine-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
 .engine-card:has(input:focus-visible), [data-keys] .engine-card:has(input:focus) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.engine-card label { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
+.engine-card label { display: grid; grid-row: 1 / span 4; grid-template-columns: auto 1fr auto; grid-template-rows: subgrid; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
+.engine-card label > * { grid-row: 1; }
 .engine-card input { margin: 0; align-self: center; accent-color: var(--color-accent); }
 .engine-card .name { font-weight: 600; }
+.engine-card .where { grid-row: 2; }
+.engine-card .facts { grid-row: 4; }
 .engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
-.engine-card .state { grid-column: 2 / -1; justify-self: start; }
-.engine-card details { font-size: var(--fs-small); color: var(--color-text-soft); }
+.engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
+.engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
 .engine-card details summary { cursor: pointer; }
 .engine-card .detail { margin: var(--sp-1) 0 0; color: var(--color-text-soft); }
 
@@ -125,6 +136,8 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
   appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
   border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
 }
+/* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
+.engine-card input:focus, .option-card input:focus { outline: none; }
 .engine-card input:checked, .option-card input:checked {
   border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
 }
