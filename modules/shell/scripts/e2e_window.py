@@ -543,6 +543,178 @@ def nothing_private(browser, name: str) -> None:
     check(f"{name}: no folder of the machine's in the window's words", not found, found)
 
 
+# D157: nothing drawn over anything else. After every `shot()`, the page as drawn is measured with getBoundingClientRect,
+# the approach of Galen Framework's « near / inside / no overlap » layout specs (axe has no such rule):
+#  - overlaps: two visible boxes (controls, labels, chips, headings, paragraphs) that intersect, neither inside the
+#    other nor a label and its own control, both on the same layer (a menu, a toast, a tooltip over the page is meant);
+#  - rings: in an open dialog, each focusable focused in turn under the keyboard's [data-keys], its outline box
+#    (width + offset, on the card that draws it) against the boxes around it, and against an ancestor that clips it;
+#    on a page, the element that has the focus only. The focus and [data-keys] are put back as they were;
+#  - glued: a label's words closer than 8 px (--sp-2) to its control on one line, or 4 px (--sp-1) above it;
+#  - gaps: in an open dialog, the vertical space between its visible rows, flagged under 12 px (--sp-3);
+#  - cards: sibling engine or option cards whose same parts do not sit at the same height (more than 1 px apart);
+#  - doubles: in an open dialog, a focused control drawing its own ring inside a box that rings it too (the audit's S4).
+# Not measured: a closed <details>' content outside its summary (WebKitGTK gives it boxes), what checkVisibility() calls
+# unrendered. The probe and its triage: the design audit of 2026-12-06 (§4, S1–S8).
+LAYOUT_AUDIT = r"""
+const dialog = document.querySelector('dialog[open]');
+const root = dialog || document.body;
+const LAYERED = '.menu, .toast, [role=tooltip], .tip, dialog[open], [role=menu], [role=listbox]';
+const SEL = 'button, a[href], input:not([type=hidden]), select, textarea, label, [role=tab], [role=radio], [role=slider],'
+  + ' summary, .chip, h1, h2, h3, h4, p';
+const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase()
+    + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : ''))
+  + ' «' + (e.getAttribute('aria-label') || e.textContent || e.value || '').trim().replace(/\s+/g, ' ').slice(0, 32) + '»';
+const meet = (a, b) => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+  right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+const empty = (r) => r.right - r.left < 1 || r.bottom - r.top < 1;
+const clipOf = (e) => {
+  let r = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible') r = meet(r, p.getBoundingClientRect());
+  }
+  return r;
+};
+const shown = (e) => {
+  // Folded away: a closed <details>' content (WebKitGTK 2.54 gives it boxes; the 9f5f1af run flagged 61 such overlaps),
+  // or what the engine says is not rendered (checkVisibility, WebKit ≥ 2.44).
+  const fold = e.closest('details:not([open])');
+  if (fold && !e.closest('summary')) return null;
+  if (e.checkVisibility && !e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return null;
+  const s = getComputedStyle(e);
+  if (s.visibility === 'hidden' || Number(s.opacity) === 0 || s.display === 'contents') return null;
+  const own = e.getBoundingClientRect();
+  if (own.width < 1 || own.height < 1) return null;
+  const seen = meet(own, clipOf(e));
+  return empty(seen) ? null : seen;
+};
+const cuts = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5
+  && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+const related = (a, b) => a.contains(b) || b.contains(a) || (a.tagName === 'LABEL' && a.control === b)
+  || (b.tagName === 'LABEL' && b.control === a);
+const layer = (e) => e.closest(LAYERED);
+const boxes = [...root.querySelectorAll(SEL)].map((e) => [e, shown(e)]).filter(([, r]) => r);
+const out = { root: dialog ? name(dialog) : 'page', boxes: boxes.length, overlaps: [], rings: [], clipped: [], glued: [], gaps: [], cards: [], doubles: [] };
+const px = (n) => Math.round(n * 10) / 10;
+for (let i = 0; i < boxes.length; i++) {
+  for (let j = i + 1; j < boxes.length; j++) {
+    const [a, ra] = boxes[i], [b, rb] = boxes[j];
+    if (related(a, b) || layer(a) !== layer(b)) continue;
+    if (cuts(ra, rb)) out.overlaps.push([name(a), name(b), px(Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)) + 'x'
+      + px(Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top))]);
+  }
+}
+// Rings: focus each focusable of the dialog (or the page's focused element), read the outline its owner draws.
+const keyed = document.documentElement.hasAttribute('data-keys');
+const back = document.activeElement;
+const focusables = dialog
+  ? [...dialog.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter((e) => shown(e) && !e.disabled)
+  : (back && back !== document.body && shown(back) ? [back] : []);
+document.documentElement.setAttribute('data-keys', '');
+for (const f of focusables) {
+  if (f !== document.activeElement) f.focus({ preventScroll: true });
+  const owner = f.matches('.engine-card input, .option-card input') ? f.closest('.engine-card, .option-card') : f;
+  // One ring per focus: a box around the control that rings it, and the control's own ring as well, is two.
+  const drawn = (e) => { const t = getComputedStyle(e); return t.outlineStyle !== 'none' && parseFloat(t.outlineWidth) > 0; };
+  if (drawn(f)) {
+    for (let up = f.parentElement; up && up !== dialog && up !== document.body; up = up.parentElement) {
+      if (drawn(up)) { out.doubles.push([name(up), name(f), 'two rings']); break; }
+    }
+  }
+  const s = getComputedStyle(owner);
+  // A window without the system's focus draws no :focus ring: the design system's (2 px + 2 px offset) assumed then.
+  const assumed = s.outlineStyle === 'none' && !document.hasFocus();
+  if (s.outlineStyle === 'none' && !assumed) continue;
+  const reach = assumed ? 4 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+  if (!(reach > 0)) continue;
+  const o = owner.getBoundingClientRect();
+  const ring = { left: o.left - reach, top: o.top - reach, right: o.right + reach, bottom: o.bottom + reach };
+  const clip = clipOf(owner);
+  if (ring.left < clip.left - 0.5 || ring.top < clip.top - 0.5 || ring.right > clip.right + 0.5 || ring.bottom > clip.bottom + 0.5)
+    out.clipped.push([name(owner), 'ring ' + px(reach) + ' px cut by its scroll or overflow box']);
+  for (const [b, rb] of boxes) {
+    if (owner.contains(b) || b.contains(owner) || related(f, b) || layer(b) !== layer(owner)) continue;
+    if (cuts(ring, rb)) out.rings.push([name(owner), name(b), 'ring ' + px(reach) + ' px' + (assumed ? ' (assumed)' : '')]);
+  }
+}
+if (back && back.focus) back.focus({ preventScroll: true });
+if (!keyed) document.documentElement.removeAttribute('data-keys');
+// Glued: a label's own words against its control.
+for (const label of root.querySelectorAll('label')) {
+  const control = label.control;
+  if (!control || !shown(label) || !shown(control)) continue;
+  const words = label.contains(control)
+    ? [...label.children].find((c) => !c.contains(control) && c.textContent.trim() && shown(c))
+    : label;
+  if (!words || words.closest('.engine-card, .option-card')) continue;
+  const w = words.getBoundingClientRect(), c = control.getBoundingClientRect();
+  const sameLine = Math.min(w.bottom, c.bottom) - Math.max(w.top, c.top) > 0;
+  const gap = sameLine ? Math.max(c.left - w.right, w.left - c.right) : c.top - w.bottom;
+  // Judged on the whole pixel a screen at 1x draws, said to 0.1 px: WebKit lays out in 1/64 px, and a gap of --sp-2
+  // read 7.98 (#1533, green6), then 7.9 once main moved (green8b) — both drawn as 8.
+  if (Math.round(gap) < (sameLine ? 8 : 4)) out.glued.push([name(words), name(control), (sameLine ? 'beside ' : 'above ') + px(gap) + ' px']);
+}
+// Gaps: an open dialog's rows.
+if (dialog) {
+  const rows = [...dialog.children].filter((e) => shown(e));
+  for (let i = 1; i < rows.length; i++) {
+    const gap = rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
+    out.gaps.push([name(rows[i - 1]), name(rows[i]), px(gap)]);
+  }
+  out.gaps = out.gaps.filter(([, , g]) => g < 12);
+}
+// Cards: the same part at the same height across siblings.
+for (const group of root.querySelectorAll('.engine-cards, .option-cards')) {
+  const cards = [...group.querySelectorAll('.engine-card, .option-card')].filter((c) => shown(c));
+  const rows = new Map();
+  for (const c of cards) {
+    const top = c.getBoundingClientRect().top;
+    for (const part of c.querySelectorAll('.name, .title, .where, .facts, .state, .says, details')) {
+      if (!shown(part)) continue;
+      const key = part.matches('details') ? 'details' : part.className.split(' ')[0];
+      if (!rows.has(key)) rows.set(key, []);
+      rows.get(key).push([name(c), px(part.getBoundingClientRect().top - top)]);
+    }
+  }
+  for (const [key, at] of rows) {
+    const tops = at.map(([, t]) => t);
+    const sameRow = new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size === 1;
+    if (sameRow && tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 1) out.cards.push([key, at]);
+  }
+}
+return out;
+"""
+
+
+# What is meant to touch, each with its reason (D157; the coordinator's or the decider's word for any other entry): an
+# item whose two boxes are these is not a fault. A selector is an id (« #x ») or a class (« .x ») of the box's element.
+LAYOUT_ALLOWED = [
+    # The palette's field and its list are one surface, the list drawn flush under the field (D128b).
+    ("#palette-list", ".palette-field"),
+    # The small bar's context field holds its clear button inset, as a search field does.
+    ("#small-context-clear", "#small-next-context"),
+]
+
+
+def layout_is(said: str, selector: str) -> bool:
+    """Whether a box LAYOUT_AUDIT names (« tag.class.class «words» » or « #id «words» ») is the selector's."""
+    box = said.split(" «")[0]
+    return box == selector if selector.startswith("#") else selector[1:] in box.split(".")[1:]
+
+
+def layout_audit(browser, name: str) -> None:
+    """D157: the shot's layout measured (LAYOUT_AUDIT), one check per shot naming each fault, LAYOUT_ALLOWED's pairs left out."""
+    found = browser.execute_script(LAYOUT_AUDIT)
+    allowed = lambda item: any((layout_is(item[0], a) and layout_is(item[1], b)) or (layout_is(item[0], b) and layout_is(item[1], a))
+                               for a, b in LAYOUT_ALLOWED)
+    faults = {kind: [item for item in found[kind] if kind in ("clipped", "cards", "doubles") or not allowed(item)]
+              for kind in ("overlaps", "rings", "clipped", "glued", "gaps", "cards", "doubles")}
+    faults = {kind: items for kind, items in faults.items() if items}
+    check(f"{name}: nothing drawn over anything else — no overlap, no ring reaching a box or cut, one ring per focus, no glued"
+          " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
+
+
 def shot(browser, name: str) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
@@ -552,6 +724,7 @@ def shot(browser, name: str) -> None:
         nothing_private(browser, name)
         Path(folder).mkdir(parents=True, exist_ok=True)
         browser.save_screenshot(str(Path(folder) / f"{name}.png"))
+        layout_audit(browser, name)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
@@ -2924,12 +3097,21 @@ def first_run_screens(now: dt.datetime) -> None:
                 twice = browser.execute_script("return [...document.querySelectorAll('#welcome .engine-card')].map((c) => [c.querySelector('.name').textContent, c.querySelector('.where')?.textContent ?? null])")
                 check(f"{lang}: (1) no card says twice where it runs: its line of place never its name again",
                       len(twice) == 3 and all(name != where for name, where in twice), twice)
-                # Each card's lines packed under its name, as v5 stacks them: never spread over the tallest card's height.
-                spread = browser.execute_script(
-                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const lines = [...c.querySelectorAll('label > .name, label > .where, label > .state, label > .facts, details > summary')].map((e) => e.getBoundingClientRect());"
-                    " return Math.round(Math.max(...lines.slice(1).map((r, i) => r.top - lines[i].bottom))); })")
-                check(f"{lang}: (1) each card's lines packed under its name, 8 px apart at most, whatever the other cards' height",
-                      len(spread) == 3 and all(gap <= 8 for gap in spread), spread)
+                # Each card's lines in order under its name, none over another, and the same part at the same height on the
+                # three cards (± 1 px): D157's aligned rows (accepted 2026-12-06) govern the packing this check held since
+                # D126 (#1307, 2026-11-27); a part a card lacks leaves its row empty.
+                parts = browser.execute_script(
+                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const top = c.getBoundingClientRect().top;"
+                    " return ['label > .name', 'label > .where', 'label > .state', 'label > .facts', 'details > summary'].map((s) => c.querySelector(s))"
+                    ".filter(Boolean).map((e) => { const r = e.getBoundingClientRect(); return [e.matches('summary') ? 'summary' : e.className.split(' ')[0], r.top - top, r.bottom - top]; }); })")
+                ordered = all(all(later[1] >= earlier[2] - 0.5 for earlier, later in zip(card, card[1:])) for card in parts)
+                tops: dict[str, list[float]] = {}
+                for card in parts:
+                    for part, top, _ in card:
+                        tops.setdefault(part, []).append(top)
+                aligned = all(max(at) - min(at) <= 1 for at in tops.values())
+                check(f"{lang}: (1) each card's lines in order under its name, none over another, the same part at the same height on the three cards (D157)",
+                      len(parts) == 3 and ordered and aligned, parts)
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
@@ -8427,9 +8609,12 @@ KEY_MARK = ("window.__ce ??= 0; for (const e of document.querySelectorAll(argume
 # s106ce5): the stop is read at each frame until it shows, for a second at most — waited for as its
 # event, bounded (tests.md §5); a stop a header keeps covering still fails. What was seen goes with it:
 # its box, the window's height, what was on top at its centre.
+# A radio's ring is read on the box that draws it — `.choice`, an engine or option card, a kind's tile (D157, S4: one
+# ring per focus, the radio drawing none of its own) —, its focus and its rest compared there; any other control, a
+# card's « Détails » too, on itself.
 KEY_STOP = (
     "const done = arguments[arguments.length - 1];"
-    "const e = document.activeElement, n = e.closest('.choice') ?? e;"
+    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
     "if (e !== document.body && !e.dataset.ce) e.dataset.ce = 'late ' + String(++window.__ce);"
     "const mine = (h) => !!h && (h === e || n.contains(h) || h.contains(e) || [...(e.labels ?? [])].some((l) => l.contains(h)));"
     "const bounds = () => { const r = n.getBoundingClientRect(); return [r, Math.max(r.left, 0) + 1, Math.min(r.right, innerWidth) - 1,"
@@ -11179,6 +11364,11 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # D157, S7: the line 8 px (--sp-2) under the microphone's name, its 4 px ring clear of it — the
+                    # audit sees a ring only when it overlaps, and one that merely touches the line passes it.
+                    under = browser.execute_script("return Math.round((document.getElementById('small-microphone-next').getBoundingClientRect().top"
+                                                   " - document.getElementById('small-microphone').getBoundingClientRect().bottom) * 10) / 10")
+                    check(f"{name}: recording, the microphone recorded 8 px under its name, its ring clear of it (D157, S7)", under == 8, under)
                     # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
                     (taping / "mic-back").write_text("alsa_laptop")
                     named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
@@ -15352,10 +15542,11 @@ def two_panes(now: dt.datetime) -> None:
         stops = []
         for _ in range(45):
             ActionChains(browser).send_keys(Keys.TAB).perform()
-            # Seen: its outline or its shadow — or its `.choice`'s, for a radio — differs from the same
+            # Seen: its outline or its shadow — or, for a radio, the box that rings it (D157, S4: `.choice`, an engine or option
+            # card, a kind's tile) — differs from the same
             # element's at rest, measured blurred; an outline at rest, or a shadow it always has, is no focus.
             stops.append(browser.execute_script(
-                "const e = document.activeElement, n = e.closest('.choice') ?? e;"
+                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
                 "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
                 "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true});"
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
@@ -20425,7 +20616,24 @@ def main() -> int:
             Select(before).select_by_visible_text("Mistral 7b")
             time.sleep(1)
             unsaid = browser.find_element(By.ID, "minutes-unsaved")
+            # The driver scrolls the list flush to the window's edge before its click focuses it (767.8–799.8 of 800,
+            # no scroll box: probe-s8 at 937a7a3): a place no person's gesture leaves it. The shot has it in the middle;
+            # the keyboard's own way is the check below.
+            browser.execute_script("document.getElementById('minutes').scrollIntoView({block: 'center'})")
             shot(browser, "8-minutes-unsaved")
+            # D157, S8: reached by Tab from just under the window's edge, the list comes into view with its ring whole
+            # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
+            ring_whole = ("const e = document.getElementById('minutes'), r = e.getBoundingClientRect(), s = getComputedStyle(e);"
+                          " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
+                          " return [document.activeElement.id, Math.round(r.top - reach), Math.round(r.bottom + reach), innerHeight]")
+            browser.execute_script("const e = document.getElementById('minutes'); e.blur();"
+                                   " scrollBy(0, e.getBoundingClientRect().bottom - innerHeight - 6);"
+                                   " document.getElementById('minutes-here').focus({preventScroll: true})")
+            browser.switch_to.active_element.send_keys(Keys.TAB)
+            time.sleep(0.5)
+            got = browser.execute_script(ring_whole)
+            check("by Tab from under the window's edge, the model's list comes into view with its ring whole (D157, S8)",
+                  got[0] == "minutes" and got[1] >= 0 and got[2] <= got[3], got)
             check(
                 "a model chosen in the list is not saved by itself; who still writes them is said",
                 "minutes_" not in window.file.read_text() and unsaid.is_displayed() and unsaid.text == "Non enregistré : aucun compte rendu ne sera rédigé d’ici là.",  # U+00A0 read as a space
@@ -21432,11 +21640,18 @@ def main() -> int:
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
+            # A sound that ran to its end is paused too, and says « pause »: that is no space bar (#1568's mutant passed so).
             paused = wait_for(browser, lambda b: b.execute_script(
-                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
+                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
                 " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text,
-                                                               browser.execute_script("return window.__heard")))
+            got = (settled, browser.find_element(By.ID, "play").text, browser.execute_script("return window.__heard"))
+            if settled:
+                check("the space bar pauses", paused, got)
+            else:
+                # Quarantined 2026-12-08, to look at again by 2026-12-22 (#1567, tests.md): the sound may stall after its
+                # seek (currentTime still while « playing »), and the space bar then had no flowing sound to pause — 6
+                # in 380 runs. Said, never a failure; the space bar is still judged on every run where the sound flowed.
+                print(f"  QUAR  the space bar pauses — the sound did not flow again after its seek (#1567)\n        got: {got}")
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
