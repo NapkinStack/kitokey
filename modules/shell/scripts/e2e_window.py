@@ -4566,10 +4566,11 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
             # unfolds it, Tab reaches its switch; each stop's focus seen.
             browser.execute_script("document.querySelector('#settings input, #settings select, #settings button').focus()")
-            # The focus seen, measured: its ring drawn — an outline or a shadow —, on the element or on the
-            # choice that holds it; `:focus-visible` alone is true under `outline: none` (WCAG 2.4.7).
+            # The focus seen, measured: its ring drawn — an outline or a shadow, or a field's border turned 2 px (D162) —,
+            # on the element or on the choice that holds it; `:focus-visible` alone is true under `outline: none` (WCAG 2.4.7).
             stop = ("const ring = (n) => { if (!n) return false; const s = getComputedStyle(n);"
-                    " return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'; };"
+                    " return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'"
+                    " || (n.matches('input, select, textarea') && parseFloat(s.borderTopWidth) >= 2); };"
                     "const e = document.activeElement;"
                     "return [e.id || e.className || e.tagName, e.matches(':focus-visible') && (ring(e) || ring(e.closest('.choice')))]")
             stops = []
@@ -8682,9 +8683,13 @@ KEY_STOP = (
     "const [r, x0, x1, y0, y1] = bounds(), shows = showing();"
     "const top = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);"
     "const seen = shows || [[r.top, r.bottom].map(Math.round), innerHeight, top ? top.id || `${top.tagName}.${top.className}` : null];"
-    "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
+    "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow,"
+    " s.borderTopWidth, s.borderTopColor].join('|'); };"
     "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true, preventScroll: true});"
-    "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
+    # A field shows its focus by its border turned 2 px accent (D162's field family): a system select has no other mark,
+    # WebKitGTK reading no inset shadow on it.
+    "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'"
+    " || (n.matches('input, select, textarea') && parseFloat(s.borderTopWidth) >= 2);"
     "done([e === document.body ? 'body' : e.dataset.ce, e.id || `${e.tagName}.${e.className}`,"
     " drawn && focused !== rest && document.activeElement === e, seen]); };"
     "settle();")
