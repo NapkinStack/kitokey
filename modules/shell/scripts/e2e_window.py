@@ -16345,6 +16345,87 @@ def marks_coloured(now: dt.datetime) -> None:
         shot(browser, "d159-marks-page")
 
 
+# D159 3: the ring on a row whose minutes are being made. Read in `arguments[0]` (the row): the row's height, the
+# making's chip — its words shown, role, name —, the ring's arc and track strokes, the colours under them, its tooltip.
+RING_READ = (
+    "const row = document.querySelector(arguments[0]); if (!row) return null;"
+    " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+    " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
+    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; row.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const chip = row.querySelector('.chip.making:not([hidden])'); const ring = chip?.querySelector('svg.ring');"
+    " const stroke = (s) => s ? rgba(getComputedStyle(s).stroke) : null; const tip = chip?.querySelector('.tooltip');"
+    " return {height: row.getBoundingClientRect().height, chip: !!chip, words: chip ? chip.innerText.trim() : null,"
+    "  role: chip?.getAttribute('role'), label: chip?.getAttribute('aria-label'), title: chip?.getAttribute('title'),"
+    "  arc: stroke(ring?.querySelector('.arc')), track: stroke(ring?.querySelector('.track')), behind: chip ? behind(chip) : [],"
+    "  accent: role('--color-accent'), edge: role('--color-edge'),"
+    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible'} : null}")
+
+
+def ring_on_row(now: dt.datetime) -> None:
+    """D159 3. A row whose minutes are being made says it by a ring, not words, named and tipped, its height kept."""
+    print("D159 3. the row's ring: arc --color-accent, track --color-edge, 3:1 each, ± 0 px, « Compte rendu en cours » named and tipped")
+    meetings = WORK / "ring"
+    made, other = "2026-10-20_10-00", "2026-10-21_10-00"
+    for day, name in enumerate((made, other)):
+        session(meetings / name, now - dt.timedelta(days=2 - day), 20, {"local.wav": 1000})
+        (meetings / name / "transcript.jsonl").write_text("")
+    row = f'.sidebar a.session[href="#/meeting/{made}"]'
+    # Minutes being made for it, laid over the shell's own answer: no model writes them here.
+    stub = ("const [made] = arguments; const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+            " ? real.invoke(asked, ...rest).then((m) => ({ ...m, minutes: { name: made, model: 'm', host: '', seconds: 30 } })) : real.invoke(asked, ...rest) };"
+            " return refresh();")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{other}'")
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 2, 10)
+        bare = (browser.execute_script(RING_READ, row) or {}).get("height")
+        browser.execute_script(stub, made)
+        drawn = wait_for(browser, lambda b: (b.execute_script(RING_READ, row) or {}).get("chip"), 10)
+        reads = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            for selected in (False, True):
+                browser.execute_script("for (const a of document.querySelectorAll('.sidebar a.session')) a.toggleAttribute('aria-current', false);"
+                                       " if (arguments[1]) document.querySelector(arguments[0]).setAttribute('aria-current', 'page')", row, selected)
+                reads[(theme, selected)] = browser.execute_script(RING_READ, row)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        first = reads.get(("light", False)) or {}
+        check("being made, the row says it by a ring, no words: an image named « Compte rendu en cours » (D159 3)",
+              drawn and first.get("words") == "" and first.get("role") == "img" and first.get("label") == "Compte rendu en cours"
+              and first.get("arc") is not None and first.get("track") is not None and not first.get("title"),
+              {k: first.get(k) for k in ("words", "role", "label", "title", "arc", "track")})
+        same = lambda a, b: a is not None and b is not None and all(abs(x - y) <= 1 for x, y in zip(a[:3], b[:3]))
+        wrong, faint = [], []
+        for (theme, selected), got in reads.items():
+            read = got or {}
+            if not same(read.get("arc"), read.get("accent")) or not same(read.get("track"), read.get("edge")):
+                wrong.append([theme, selected, read.get("arc"), read.get("accent"), read.get("track"), read.get("edge")])
+            ground = composed(read.get("behind") or [[255, 255, 255, 1]])
+            ratios = [round(contrast(read[part][:3], ground), 2) if read.get(part) else 0 for part in ("arc", "track")]
+            if min(ratios) < 3:
+                faint.append([theme, selected, ratios])
+        check("its arc --color-accent and its track --color-edge, light and dark, on the row and the selected row (D159 3)", drawn and not wrong, wrong[:4])
+        check("each at least 3:1 against the row's ground, the selected row included (WCAG 2.2 SC 1.4.11)", drawn and not faint, faint[:4])
+        check("the row's height the same as with no ring (± 0 px)", bare is not None and first.get("height") == bare, [bare, first.get("height")])
+        # The design system's tooltip: on hover, and on the row reached by the keyboard.
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, f"{row} .chip.making")).perform()
+        hovered = wait_for(browser, lambda b: ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown"), 3)
+        tip = (browser.execute_script(RING_READ, row) or {}).get("tip")
+        ActionChains(browser).move_by_offset(600, 300).perform()
+        # A key pressed first, so that WebKit takes the focus given next as the keyboard's (:focus-visible).
+        browser.execute_script("document.activeElement.blur()")
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.querySelector(arguments[0]).focus()", row)
+        focused = wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches(arguments[0] + ':focus-visible')", row)
+                           and ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown"), 3)
+        check("its tooltip « Compte rendu en cours », on hover and on the row's keyboard focus (D159 3)",
+              hovered and focused and (tip or {}).get("text") == "Compte rendu en cours", [hovered, focused, tip])
+        check("a row with a ring: axe finds no violation", not axe_violations(browser))
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d159-ring-row-{theme}", theme)
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -22057,6 +22138,7 @@ def main() -> int:
     versions_kept(now)
     meta_line_a_chip(now)
     marks_coloured(now)
+    ring_on_row(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)

@@ -2179,3 +2179,22 @@ fn each_mark_is_the_colour_of_its_role() {
         .collect();
     assert_eq!(wrong, Vec::<String>::new());
 }
+
+/// D159 3: the ring on a row whose minutes are being made, its arc the accent and its track the edge. The e2e's
+/// `ring_on_row` measures them computed and their contrast; this keeps the rules from drifting.
+#[test]
+fn the_rows_ring_is_the_accent_on_the_edge() {
+    let rules = rules(include_str!("../ui/window.css"));
+    let stroke = |selector: &str| {
+        rules
+            .iter()
+            .filter(|(written, _)| written == selector)
+            .flat_map(|(_, body)| body.split(';').filter_map(|one| one.split_once(':')))
+            .rfind(|(key, _)| key.trim() == "stroke")
+            .map(|(_, value)| value.trim().to_string())
+    };
+    assert_eq!(
+        [stroke(".ring .arc"), stroke(".ring .track")],
+        [Some("var(--color-accent)".to_string()), Some("var(--color-edge)".to_string())]
+    );
+}
