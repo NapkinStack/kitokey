@@ -14430,11 +14430,6 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
                                and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
             check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
-            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
-            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
-                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
-                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
-                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             press(browser, "minutes-redo")
             reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
             # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
@@ -14443,6 +14438,13 @@ def redo_from_the_bar(now: dt.datetime) -> None:
                                              " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
             check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
                   bool(reopened) and reopened.get("checked") not in (None, "") and "Mistral" in (focused or ""), [reopened, focused])
+            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
+            # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
+            # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
+            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
+                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
+                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             time.sleep(3.5)  # two of the header's readings (1.5 s)
             under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
             keys(Keys.ESCAPE)
