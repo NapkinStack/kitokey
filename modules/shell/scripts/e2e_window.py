@@ -7362,8 +7362,8 @@ def summary_sent(now: dt.datetime) -> None:
               browser.execute_script(offered) and browser.execute_script(
                   "return !!document.getElementById('send-open').closest('.minutes-actions')"), browser.execute_script(offered))
         # Several destinations: « Envoyer… » names none of them (#1239, marc) — the panel does; a name only when there is one.
-        several = browser.execute_script("const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), b.title] : null")
-        check("six destinations: « Envoyer… » keeps its name and tooltip, naming none of them (#1239)", several == ["Envoyer…", "Envoyer…"], several)
+        several = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+        check("six destinations: « Envoyer… » keeps its name and tooltip, naming none of them (#1239)", several == ["Envoyer…", "Envoyer…", False], several)
         # By keyboard alone: the button reached and pressed by Enter, the panel's first destination focused.
         browser.execute_script("document.getElementById('send-open').focus()")
         ActionChains(browser).send_keys(Keys.ENTER).perform()
@@ -7529,8 +7529,8 @@ def confidential_sent(now: dt.datetime) -> None:
             check(f"{short}: a confidential meeting with a summary offers « Envoyer… » (D119)", shown, browser.execute_script(offered))
             # One destination: « Envoyer… » says where in its name and tooltip (#1239), its panel as before.
             where = {"fr": "Envoyer à «\xa0#équipe\xa0»…", "en": "Send to “#équipe”…"}[short]
-            named_send = browser.execute_script("const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), b.title] : null")
-            check(f"{short}: one destination, « Envoyer… » names it: « {where} » (#1239)", named_send == [where, where], named_send)
+            named_send = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+            check(f"{short}: one destination, « Envoyer… » names it: « {where} » (#1239)", named_send == [where, where, False], named_send)
 
             def choose():
                 # By keyboard alone: « Envoyer… » reached and pressed by Enter, the destination by Enter. Absent, it
@@ -10204,7 +10204,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
     print("MA. a meeting's page: one bar of actions in words, « Plus » a menu, « Mettre à la corbeille » asked in a dialog (D121)")
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     bar = ("const b = document.getElementById('meeting-actions'); if (!b) return null;"
-           " return [...b.querySelectorAll(':scope > button, :scope > .more > button')].filter((e) => !e.hidden).map((e) => ({id: e.id,"
+           " return [...b.querySelectorAll(':scope > button, :scope > .tipped > button, :scope > .more > button, :scope > .more > .tipped > button')].filter((e) => !e.hidden).map((e) => ({id: e.id,"
            " words: e.querySelector('.words')?.textContent.trim() ?? '', count: e.querySelector('.count')?.textContent.trim() ?? '',"
            " name: (e.getAttribute('aria-labelledby') ? e.getAttribute('aria-labelledby').split(/\\s+/).map((i) => document.getElementById(i)?.textContent.trim() ?? '').join(' ') : null)"
            "  ?? e.getAttribute('aria-label') ?? e.textContent.trim(), icon: !!e.querySelector('svg'), popup: e.getAttribute('aria-haspopup'),"
@@ -10386,7 +10386,7 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
              " .filter((e) => e.getClientRects().length && !e.closest('[hidden], [role=menu], .tooltip, dialog') && e.querySelector('svg') && !worded(e))"
              " .map((e, at) => { const h = e.parentElement?.classList.contains('tipped') ? e.parentElement : null, t = h?.querySelector(':scope > .tooltip');"
              "  if (!e.id) e.dataset.tipAt = at;"
-             "  return {id: e.id, at, name: name(e), title: e.hasAttribute('title'), tip: t && t.getAttribute('role') === 'tooltip' ? t.textContent.trim() : null,"
+             "  const said = (x) => { const c = x.cloneNode(true); c.querySelectorAll('[aria-hidden=true]').forEach((h) => h.remove()); return c.textContent.trim(); };  return {id: e.id, at, name: name(e), title: e.hasAttribute('title'), tip: t && t.getAttribute('role') === 'tooltip' ? said(t) : null,"
              "   shown: !!t && getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0', focused: document.activeElement === e}; })")
     pick = lambda c: (By.ID, c["id"]) if c["id"] else (By.CSS_SELECTOR, f"[data-tip-at='{c['at']}']")
     seen = lambda b, c: next((x for x in b.execute_script(ICONS) if (x["id"] or x["at"]) == (c["id"] or c["at"])), {})
@@ -12999,9 +12999,9 @@ def keys_taught(now: dt.datetime) -> None:
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
         browser.execute_script("location.hash = arguments[0]", rows[0])
         wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes"), 10)
-        copy = browser.execute_script("const c = document.getElementById('copy-minutes'); return [c.title, c.getAttribute('aria-keyshortcuts')]")
+        copy = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const c = document.getElementById('copy-minutes'); return [tip(c) ?? '', c.getAttribute('aria-keyshortcuts'), c.hasAttribute('title')]")
         check("« Copier le compte rendu » says Ctrl+Maj+C in its tooltip and to a screen reader",
-              "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C", copy)
+              "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C" and copy[2] is False, copy)
         # And in its menu entry, « Partager › Copier le compte rendu », as D128's first criterion asks: the keys at the
         # entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone.
         press(browser, "share-open")
@@ -16312,7 +16312,7 @@ def player_when_it_plays(now: dt.datetime) -> None:
         PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
                 " const s = getComputedStyle(t), probe = document.createElement('span'); probe.style.fontFamily = 'var(--font-text)'; t.parentNode.append(probe);"
                 " const text = getComputedStyle(probe).fontFamily; probe.remove();"
-                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
+                " const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.hasAttribute('title') ? 'native' : tip(b),"
                 " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
                 " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
                 " at: t.textContent, family: s.fontFamily, face: s.fontFamily === text && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
@@ -20371,20 +20371,20 @@ def main() -> int:
                 " const named = [...c.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === 'Refaire…');"
                 " const b = named[0], r = b?.getBoundingClientRect();"
                 " return {count: named.length, top: !!b && !!b.closest('.top') && b.closest('.card') === c, icon: !!b?.querySelector('svg'), words: b?.textContent.trim() ?? null,"
-                " tip: b?.title ?? null, size: r && r.width ? [Math.round(r.width), Math.round(r.height)] : null}; })")
+                " tip: b?.hasAttribute('title') ? 'native' : ((e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; })(b), size: r && r.width ? [Math.round(r.width), Math.round(r.height)] : null}; })")
             bar_redo = browser.execute_script("const b = document.getElementById('meeting-actions');"
                                               " return [!!document.getElementById('redo-open'), [...(b?.querySelectorAll('button') ?? [])].filter((e) => /^Refaire/.test(e.getAttribute('aria-label') ?? e.textContent.trim())).length]")
             check("each card's header exactly one « Refaire… », an icon button named and its tooltip, 32 px where shown; the bar none (D160)",
                   all(c and c["count"] == 1 and c["top"] and c["icon"] and c["words"] == "" and c["tip"] == "Refaire…" for c in on_cards)
                   and any(c["size"] == [32, 32] for c in on_cards) and bar_redo == [False, 0], [on_cards, bar_redo])
             actions = browser.execute_script(
-                "return ['copy-minutes', 'copy-transcript'].map(id => document.getElementById(id)).map(e => [e.id, e.textContent.trim(), e.getAttribute('aria-label'), e.title,"
+                "const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; return ['copy-minutes', 'copy-transcript'].map(id => document.getElementById(id)).map(e => [e.id, e.textContent.trim(), e.getAttribute('aria-label'), e.hasAttribute('title') ? 'native' : tip(e),"
                 " e.classList.contains('icon-button') && e.querySelectorAll('svg.glyph').length === 1])")
             searched = browser.execute_script("return !!document.getElementById('search').previousElementSibling?.matches('svg.glyph')")
             check("the transcript's search holds its icon, as the sidebar's (D89)", searched)
             # Its tooltip also says its shortcut (D128a, as CX checks); its name stays the action alone.
             check("each secondary action of a card: an icon button, its tooltip and its name (D89, D128a)", actions == [
-                ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu (Ctrl+Maj+C)", True],
+                ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu Ctrl+Maj+C", True],
                 ["copy-transcript", "", "Copier la transcription", "Copier la transcription", True]], actions)
             # D89, board 4: the meeting's settings in one row of 32 px controls, in « Détails » (D121 4b); the context opened from it.
             open_details(browser)

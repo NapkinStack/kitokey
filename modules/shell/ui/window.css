@@ -648,19 +648,11 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .small-context { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
 #small .context-text { resize: none; }
 
-/* A meeting said confidential (D121 4b, mock-up v5): a toggle pill at the end of the header's bar, its lock before its
-   word, violet when on (PDR-0008). */
+/* A meeting said confidential (D121 4b; D144, criterion 2): a toggle at the end of the header's bar — on, a chip, its lock
+   before its word, violet (PDR-0008); off, an icon button, its open lock alone, its word kept as its name. */
 .lock { color: var(--soft); }
 .privpill { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--sp-8); padding: 0 var(--sp-3); border: 1px solid var(--color-divider);
   border-radius: var(--r-pill); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
-/* Its little switch (v5's `.sw`), drawn only: the button's aria-pressed says the state, its knob slides when on (when motion is
-   reduced, the rule for every element below stops it). */
-.privpill .sw { position: relative; flex: none; box-sizing: border-box; width: var(--sp-8); height: var(--sp-5); border: 1.5px solid var(--color-edge);
-  border-radius: var(--r-pill); transition: background var(--d-fast); }
-.privpill .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-pill);
-  background: var(--color-edge); transition: transform var(--d-fast) var(--ease-out); }
-.privpill.on .sw { background: var(--color-private); border-color: var(--color-private); }
-.privpill.on .sw::after { transform: translateX(var(--sp-3)); background: var(--white); }
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
 .privpill:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
@@ -668,18 +660,17 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
    under it, at the right (D121 4b). */
 .meeting-private > p { margin: 0; }
 .meeting-head .meeting-private { display: contents; }
-.meeting-head .meeting-private > .privpill { order: 1; }
-.meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
+.meeting-head .meeting-private > .private-tip { order: 1; }
+.meeting-head .meeting-private > :not(.private-tip) { order: 2; flex: 1 1 100%; text-align: end; }
 .meeting-head > .note { order: 2; }
-/* Under 1400 px, the threshold of the meeting's tabs: an icon button of 32 px, its lock alone — open or shut, violet
-   when on —, its word kept as its name and first in its tooltip (a toolbar's control folded to its icon, GNOME HIG,
-   Material). Whole, the name would keep 186 px at 1100 (1072 − 370 − 192 − 32 at 1400); with its switch, 288, where
-   the name and its length go to two lines (the header 66 px, D89's 56 lost). */
-@media (max-width: 1399px) {
-  .privpill { justify-content: center; width: var(--sp-8); padding: 0; }
-  .privpill .sw { display: none; }
-  .privpill .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
+/* Off, at every width: an icon button of 32 px, its open lock alone, its word kept as its name — rendered, clipped, never
+   display:none, which would take it out of the name (AccName) — and in its tooltip (GNOME HIG, Material). */
+.privpill:not(.on) { justify-content: center; width: var(--sp-8); padding: 0; }
+.privpill:not(.on) .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.privpill.on { white-space: nowrap; }
+/* In a tooltip (D144, criterion 3): a shortcut after the name, as a menu entry shows it; what a control means under its name. */
+.tooltip .tip-keys { font: inherit; opacity: 0.8; }
+.tooltip .tip-says { display: block; width: max-content; max-width: 32ch; white-space: normal; }
 /* Every native disclosure (D156, the design audit's F5): no marker of the browser's, the one glyph before its words,
    Lucide's chevron turned a quarter when open — as mock-up v5's `details.adv`. */
 details > summary { list-style: none; display: flex; align-items: center; gap: var(--sp-1); cursor: pointer; }

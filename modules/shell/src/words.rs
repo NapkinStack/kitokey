@@ -637,9 +637,9 @@ pub struct Window {
     /// system's package manager (Linux) (D123, PDR-0001, PDR-0004). When: Settings' « Général » shown, on that
     /// system; none on macOS. At most: one line each. Placeholders: none.
     pub about_updates: [&'static str; 2],
-    /// The menu of a meeting's rarer actions (D89), and a setting's name before its value.
-    /// Shows: a meeting's page, as a name for a screen reader. When: icon button (tooltip) of the
-    /// menu of rarer actions. At most: no limit. Placeholders: none.
+    /// The menu of a meeting's rarer actions (D89): renaming, the trash; « ⋯ » an icon button (D144), this its name and
+    /// its tooltip. Shows: a meeting's page, the bar of actions. When: always. At most: about 20 characters, a tooltip's
+    /// line. Placeholders: none.
     pub more_actions: &'static str,
     /// D121, a meeting's bar of actions: each its words beside its icon. « Partager »: the summary's sends, its copy
     /// and its files. Shows: a meeting's page, the bar of actions, a button. When: always. At most: about 12
@@ -670,10 +670,6 @@ pub struct Window {
     /// Shows: a meeting's page, each card's header. When: the card holds its summary or transcript. At most: about
     /// 12 characters, its ellipsis saying a dialog follows. Placeholders: none.
     pub meeting_redo: &'static str,
-    /// The rarer actions: renaming, opening the folder, the trash; its name for a screen reader `more_actions`, which
-    /// begins with it. Shows: a meeting's page, the bar of actions, a menu button. When: always. At most: about 8
-    /// characters. Placeholders: none.
-    pub meeting_more: &'static str,
     /// Shows: the window, as a format. When: a setting's name before its value: "{}:". At most: no
     /// limit. Placeholders: {} a setting's name.
     pub labelled: &'static str,
@@ -2379,7 +2375,6 @@ pub fn window(language: Language) -> Window {
             share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
             meeting_dates: "Calendar",
             meeting_redo: "Redo…",
-            meeting_more: "More",
             labelled: "{}:",
             minutes_title: "Summary",
             transcript_title: "Transcript",
@@ -3013,7 +3008,6 @@ pub fn window(language: Language) -> Window {
             share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
             meeting_dates: "Agenda",
             meeting_redo: "Refaire…",
-            meeting_more: "Plus",
             labelled: "{}\u{a0}:",
             minutes_title: "Compte rendu",
             transcript_title: "Transcription",

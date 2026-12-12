@@ -694,9 +694,16 @@ function actionButton(glyph, label, id, name) {
 // on its first item, ↑ on its last; ↑ ↓ Home End move in it; Escape closes it, the focus back on its button; Tab or
 // a click elsewhere closes it; an item chosen closes it, the focus back on the button before the item acts. An item
 // marked destructive comes last, after a separator, as the platforms' menus put a deletion.
-function moreActions(items, words, { id = "more-open", menuId = "more-menu", glyph = "ellipsis", label = words.meeting_more, name = words.more_actions, chevron = false } = {}) {
+// With no words (D144, criterion 2: « ⋯ »), an icon button of the bar, named « Plus d'actions » by its tooltip.
+function moreActions(items, words, { id = "more-open", menuId = "more-menu", glyph = "ellipsis", label = null, name = words.more_actions, chevron = false } = {}) {
   const more = element("div", "more");
-  const button = actionButton(glyph, label, id, name);
+  const button = label ? actionButton(glyph, label, id, name) : element("button", "button secondary icon bar-action");
+  if (!label) {
+    button.type = "button";
+    button.id = id;
+    button.setAttribute("aria-label", name);
+    button.append(icon(glyph));
+  }
   // A button that opens a menu says it with a chevron after its words (v5, « Partager ▾ »), as the platforms' menu buttons do.
   if (chevron) button.append(icon("chevron-down"));
   button.setAttribute("aria-haspopup", "menu");
@@ -771,7 +778,7 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
     }
     menu.append(entry);
   }
-  more.append(button, menu);
+  more.append(label ? button : tipped(button, name), menu);
   return more;
 }
 
@@ -785,12 +792,20 @@ function disclosureGlyph() {
 
 // An icon button's name in its tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): the button named by the
 // tooltip's words — `aria-labelledby`, as GitHub Primer's label tooltip, so that the name is never said twice —, shown on
-// hover and on the keyboard's focus at once (components.css); Escape hides it, the focus kept. Returned wrapped.
-function tipped(button, name) {
+// hover and on the keyboard's focus at once (components.css); Escape hides it, the focus kept. Returned wrapped. No
+// native title beside it (D144, criterion 3): the platform's own would show a second tooltip, late, never by the keyboard.
+// A shortcut shown after the name, as a menu entry shows it (D128), hidden from the name: aria-keyshortcuts says it.
+function tipped(button, name, keys) {
   const holder = element("span", "tipped");
   const tip = element("span", "tooltip", name);
   tip.id = `${button.id}-tip`;
   tip.setAttribute("role", "tooltip");
+  if (keys) {
+    const kbd = element("kbd", "tip-keys", keys);
+    kbd.setAttribute("aria-hidden", "true");
+    tip.append(" ", kbd);
+  }
+  button.removeAttribute("title");
   button.setAttribute("aria-labelledby", tip.id);
   const wake = () => holder.classList.remove("hushed");
   button.addEventListener("blur", wake);
@@ -973,8 +988,6 @@ function confidentialCard(session, confidential, words) {
   const card = element("button", "privpill");
   card.type = "button";
   card.id = "confidential-switch";
-  // Its name first in its tooltip, its word hidden under 1400 px as a control folded to its icon (GNOME HIG, Material).
-  card.title = `${words.confidential_chip}. ${words.confidential_says}`;
   // What it means, read with it by a screen reader as the tooltip shows it to the pointer; outside the button, which
   // would make it part of its name.
   const described = element("span", "unseen", words.confidential_says);
@@ -1012,13 +1025,18 @@ function confidentialCard(session, confidential, words) {
     waiting(card, false);
     readMakings();
   });
-  // Its little switch after its word (mock-up v5), drawn only: the button's aria-pressed says the state.
-  const sw = element("span", "sw");
-  sw.setAttribute("aria-hidden", "true");
-  card.append(element("span", "name", words.confidential_chip), sw);
+  // D144, criterion 2: on, a chip, its padlock and its word; off, its padlock alone, its word kept as its name (window.css).
+  card.append(element("span", "name", words.confidential_chip));
   paint(confidential);
   confidentialShown = { name, paint };
-  return [card, left, described];
+  // Its name in the design system's tooltip, what it means after it, shown only: a screen reader hears it as the
+  // description (D144, criterion 3; no native title).
+  const held = tipped(card, words.confidential_chip);
+  held.classList.add("private-tip");
+  const means = element("span", "tip-says", words.confidential_says);
+  means.setAttribute("aria-hidden", "true");
+  held.querySelector(":scope > .tooltip").append(means);
+  return [held, left, described];
 }
 
 // A session's folder name: what the window calls it, and the only date it says when its start
@@ -3082,7 +3100,7 @@ function sendPart(card, top, actions, session, words) {
     const open = iconButton("send", sendName(), "send-open");
     open.setAttribute("aria-expanded", "false");
     open.setAttribute("aria-controls", "send-panel");
-    actions.prepend(open);
+    actions.prepend(tipped(open, sendName()));
     const close = () => {
       document.getElementById("send-panel")?.remove();
       open.setAttribute("aria-expanded", "false");
@@ -3099,8 +3117,8 @@ function sendPart(card, top, actions, session, words) {
         const result = await window.__TAURI__.core.invoke("summary_sent", { name, destination, confirmed });
         said.textContent = outcome(result, destination);
         offered = result.sending.destinations;
-        open.title = sendName();
-        open.setAttribute("aria-label", open.title);
+        open.setAttribute("aria-label", sendName());
+        document.getElementById("send-open-tip").textContent = sendName();
         secret = result.sending.confidential;
         if (confidentialShown?.name === name) confidentialShown.paint(result.confidential);
         listSends(result.sending);
@@ -3227,7 +3245,6 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   // rich text and as Markdown together, so that a document or a chat keeps its headings and lists, and
   // a plain field takes the Markdown (D109). Without ClipboardItem, the Markdown alone, as before.
   const copy = iconButton("copy", words.copy_minutes, "copy-minutes");
-  copy.title = `${words.copy_minutes} (${keysHeld()[3]})`;
   copy.setAttribute("aria-keyshortcuts", "Control+Shift+C");
   const copied = element("span", "says copied");
   copied.id = "minutes-copied";
@@ -3251,7 +3268,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     }
   });
   const actions = element("span", "minutes-actions");
-  actions.append(copied, copy);
+  actions.append(copied, tipped(copy, words.copy_minutes, keysHeld()[3]));
   top.append(actions);
   sendPart(card, top, actions, session, words);
   // When they were made first, then who wrote them, the model as people say it (D93); what is not
@@ -3361,7 +3378,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
   const title = element("h2", "", words.dates_open);
   title.id = "dates-title";
   const close = iconButton("x", words.check_close, "dates-close");
-  head.append(title, close);
+  head.append(title, tipped(close, words.check_close));
   const day = element("input");
   day.type = "date";
   day.id = "dates-day";
@@ -3868,7 +3885,7 @@ function speakersButton(card, names, read, words, session) {
     open.setAttribute("aria-expanded", "true");
     me.focus();
   });
-  return open;
+  return tipped(open, words.speakers_open);
 }
 
 function transcriptCard(read, words, session, previous, speakers, voices, voicesLost) {
@@ -3922,7 +3939,7 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
       copied.textContent = words.transcript_not_copied;
     }
   });
-  top.append(finding, copied, copy);
+  top.append(finding, copied, tipped(copy, words.copy_transcript));
   // Nommer les intervenants… (#1205), once complete: the two sides' names in two labelled fields, as Otter and
   // Zoom rename a speaker from the transcript; kept with the meeting, every line following at once.
   if (names && read.complete) top.append(speakersButton(card, names, read, words, session));
@@ -4026,7 +4043,6 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
       pencil.id = `correct-${segment.track}-${segment.start}`;
       pencil.dataset.name = nameOf(session);
       pencil.setAttribute("aria-label", fill(words.correct_line, clock(segment.start)));
-      pencil.title = pencil.getAttribute("aria-label");
       pencil.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
       // Its own keys: Enter on it opens the field, never plays the line it sits in.
       pencil.addEventListener("keydown", (event) => event.stopPropagation());
@@ -4086,7 +4102,7 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
         pencil.hidden = true;
         field.focus();
       });
-      line.append(pencil);
+      line.append(tipped(pencil, pencil.getAttribute("aria-label")));
     }
     lines.append(line);
   }
@@ -4204,6 +4220,9 @@ function playerBar(session, listened, total, words, drawing) {
   const toggle = element("button", "button secondary icon", "");
   toggle.type = "button";
   toggle.id = "play";
+  // Its name in the design system's tooltip, said anew as it plays or pauses (D144 3).
+  const toggleHeld = tipped(toggle, words.play);
+  const toggleTip = toggleHeld.querySelector(":scope > .tooltip");
   const at = element("span", "at", "");
   at.id = "played";
   // A track the window could not play, said where a screen reader hears it.
@@ -4224,7 +4243,7 @@ function playerBar(session, listened, total, words, drawing) {
     const said = shown.playing() ? words.pause : words.play;
     if (toggle.getAttribute("aria-label") !== said) {
       toggle.setAttribute("aria-label", said);
-      toggle.title = said;
+      toggleTip.firstChild.textContent = said;
       toggle.replaceChildren(icon(shown.playing() ? "pause" : "play"));
     }
     at.textContent = `${playClock(time)} / ${playClock(span())}`;
@@ -4259,7 +4278,7 @@ function playerBar(session, listened, total, words, drawing) {
     shown.seek(to);
   });
   paint(shown.time());
-  bar.append(toggle, at, says);
+  bar.append(toggleHeld, at, says);
   return bar;
 }
 
@@ -4464,16 +4483,17 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const copy = card.querySelector(step === "minutes" ? "#copy-minutes" : "#copy-transcript");
     if (!copy) return card;
     const own = kept.filter((part) => part.step === step);
+    // Each its name in the design system's tooltip (D144 3), before the copy's own.
     const tools = [];
     if (own.length) {
       const versions = iconButton("history", words.versions, `${step}-versions`);
       versions.addEventListener("click", () => versionsDialog(session, words, own, speakers));
-      tools.push(versions);
+      tools.push(tipped(versions, words.versions));
     }
     const again = iconButton("rotate-ccw", words.meeting_redo, `${step}-redo`);
     again.addEventListener("click", redo);
-    tools.push(again);
-    copy.before(...tools);
+    tools.push(tipped(again, words.meeting_redo));
+    (copy.closest(".tipped") ?? copy).before(...tools);
     return card;
   };
   // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
