@@ -5603,25 +5603,7 @@ def toasts_said(now: dt.datetime) -> None:
         check("the minutes' Enregistrer: written, nothing said by the toast, the page not moved (#1472)",
               written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
               (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
-        # A window full of controls, no band free (the coordinator, #1329): the toast keeps the foot, or the top when
-        # the focus is at the foot — never over the focus, never in a band of its own over a control.
-        wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
-        browser.execute_script(
-            "const f = document.createElement('div'); f.id = 'probe-full'; f.style.cssText = 'position:fixed;inset:0;display:grid;grid-template-columns:repeat(4,1fr);z-index:1';"
-            " for (let i = 0; i < 120; i++) { const b = document.createElement('button'); b.textContent = i; b.id = 'probe-' + i; f.append(b); } document.body.append(f);")
-        placed = ("const t = document.getElementById('toast'), r = t.getBoundingClientRect(), f = document.activeElement.getBoundingClientRect();"
-                  " return [t.classList.contains('high'), t.style.top, !t.hidden && r.top >= 0 && r.bottom <= innerHeight,"
-                  " r.left < f.right && f.left < r.right && r.top < f.bottom && f.top < r.bottom]")
-        full = []
-        # The focus in the middle, then on the button where the toast says it at the foot.
-        at_foot = browser.execute_script("const t = document.getElementById('toast'); t.classList.remove('high'); t.style.top = t.style.bottom = ''; t.hidden = false; t.textContent = 'x'; const r = t.getBoundingClientRect();"
-                                         " t.hidden = true; t.textContent = ''; return document.elementFromPoint(innerWidth / 2, r.top + r.height / 2)?.id ?? ''")
-        for where in ("probe-58", at_foot):
-            browser.execute_script("document.getElementById(arguments[0])?.focus(); say('Enregistré')", where)
-            full.append(browser.execute_script(placed))
-        browser.execute_script("document.getElementById('probe-full').remove()")
-        check("a window full of controls: the toast at the foot, at the top when the focus is at the foot, never over the focus (D120)",
-              at_foot.startswith("probe-") and full == [[False, "", True, False], [True, "", True, False]], (at_foot, full))
+        # Where the toast stands, and that it is never over a control nor the focus: DT (D161), one place, no other.
 
 # D161, criterion 1: where the toast stands — its box against the content pane's visible box (the window's when no
 # pane shows): its foot 12 px above the pane's visible foot, its centre the pane's; and what its box meets: a visible
@@ -9356,7 +9338,8 @@ def versions_kept(now: dt.datetime) -> None:
     rows = ("const d = document.querySelector('dialog.versions-dialog[open]'); return d ? [...d.querySelectorAll('.version')]"
             ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.title').textContent, r.querySelector('.provenance').textContent,"
             " [...r.querySelectorAll('button')].map((b) => b.textContent.trim())]) : null")
-    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button')].map((b) => b.textContent.trim())] : null"
+    # Its buttons with a word: « Fermer », an icon button named by its aria-label (D161), is DT's.
+    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button:not(.icon-button)')].map((b) => b.textContent.trim())] : null"
     # The kept version of a step unfolded by its « Voir » (part 4b-2c): the button's state, then its panel — shown, its
     # heading, its line, its text, what in it can be typed into, its buttons — and the summary on the page behind.
     seen = ("const b = document.getElementById(`${arguments[0]}-seen`); const p = b && document.getElementById(b.getAttribute('aria-controls'));"

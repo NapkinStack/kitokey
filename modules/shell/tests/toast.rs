@@ -13,6 +13,9 @@ const SUCCESSES: &[&str] = &[
     // The diagnostic copied, nothing in it: the copy succeeded, there was nothing to copy.
     "diagnostic_empty",
     "version_back_said",
+    // A making ended while another screen was shown (criterion 4).
+    "minutes_ready_here",
+    "transcript_ready_here",
 ];
 
 /// The text of each call `say(…)`'s arguments, the function's own definition left out.
