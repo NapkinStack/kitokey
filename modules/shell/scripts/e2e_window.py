@@ -16133,9 +16133,14 @@ def player_drawn(now: dt.datetime) -> None:
     record["tracks"] = {"local": {"device": "Mic"}}
     (playable / "session.json").write_text(json.dumps(record))
     # Each voice's loudness, laid over the shell's: a silent file has none to draw.
-    stub = ("const real = window.__TAURI__.core; const ramp = (k) => Array.from({length: 400}, (_, i) => 0.2 + 0.8 * Math.abs(Math.sin(i / k)));"
-            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'peaks_of'"
-            " ? Promise.resolve({ local: ramp(7), remote: ramp(11), seconds: 80 }) : real.invoke(asked, ...rest) };")
+    # Assigning `__TAURI__.core.invoke` is lost without a word (#1395): the whole global is doubled, as #1400's, and the
+    # peaks read for the page's life forgotten so this meeting's are read through the double (D158).
+    stub = ("const t = window.__TAURI__, core = t.core; const ramp = (k) => Array.from({length: 400}, (_, i) => 0.2 + 0.8 * Math.abs(Math.sin(i / k)));"
+            " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => asked === 'peaks_of'"
+            "   ? Promise.resolve({ local: ramp(7), remote: ramp(11), seconds: 80 }) : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
+            " peaksRead.clear();")
     READ = (
         "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
         " if (!w || !s || !b) return null; const cols = [...w.querySelectorAll('.col')]; if (cols.length < 3) return null;"
@@ -16165,7 +16170,8 @@ def player_drawn(now: dt.datetime) -> None:
         for theme in ("light", "dark"):
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
             read = browser.execute_script(READ) or {}
-            themed.append([theme, read.get("you") == read.get("wantYou"), read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
+            themed.append([theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
+                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         check("« Vous » --color-voice-you, « Les autres » --color-voice-others, light and dark (D164 1)",
               all(you and others for _, you, others, _ in themed), themed)
@@ -16441,6 +16447,9 @@ def marks_coloured(now: dt.datetime) -> None:
         live = [[m["shape"], m["role"], m["label"], m["title"]] for m in (header or {}).get("marks", []) if kind_of(m) == "live"]
         check("the header while it records: the recording's dot, an image named by its words; no word chip of minutes, transcript or audio (D159 2)",
               bool(header) and not worded and live and all(shape == "dot" and role == "img" and label and title == label for shape, role, label, title in live), [live, worded])
+        moving = [move for m in (header or {}).get("marks", []) if kind_of(m) == "live" for move in m["moves"]]
+        check("the header's dot beats as the row's: by its opacity alone, at 1 s or slower (D159 2, SC 2.2.2, 2.3.1)",
+              bool(moving) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in moving), moving[:4])
         # At rest, the page's lock is its switch's (D121 4b): --color-private on its ground, 3:1 at least.
         browser.execute_script(f"location.hash = '#/meeting/{held}'")
         PILL = ("const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
@@ -16459,8 +16468,27 @@ def marks_coloured(now: dt.datetime) -> None:
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         check("on the page, the lock --color-private at 3:1 at least on its ground, light and dark (D159 1)",
               len(heads) == 2 and all(ok and ratio >= 3 for _, ok, ratio in heads), heads)
+        # Said confidential while it records: the header's lock is still the switch's, beside the dot (D159 2).
+        (meetings / recorded / "confidential").write_bytes(b"")
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'; refresh()")
+        both = wait_for(browser, lambda b: b.execute_script(PILL) and any(kind_of(m) == "live" for m in (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks", [])), 10)
+        read = browser.execute_script(PILL) or {}
+        check("said confidential while it records: the dot and the switch's lock, --color-private at 3:1 at least (D159 2)",
+              both and all(abs(a - b) <= 1 for a, b in zip(read["colour"][:3], read["want"][:3])) and contrast(read["colour"][:3], composed(read["behind"])) >= 3, read)
         check("the list and the page: axe finds no violation (D159 2)", not axe_violations(browser))
         shot(browser, "d159-marks-page")
+    # Less motion asked: the dot drawn and still, on the row and in the header (SC 2.3.3, the design system's rule).
+    with asking_less_motion(Window(meetings, "fr_FR.UTF-8", "reminder = false\n")) as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 6, 10)
+        browser.execute_script(stub, recorded, failed, waiting)
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
+        row = f'.sidebar a.session[href="#/meeting/{recorded}"]'
+        dots = lambda b: [m for where in (row, "#meeting") for m in (b.execute_script(MARKS_READ, where) or {}).get("marks", []) if kind_of(m) == "live"]
+        seen = wait_for(browser, lambda b: len(dots(b)) == 2, 10)
+        still = [[m["shape"], m["moves"]] for m in dots(browser)]
+        check("less motion asked: the recording's dot drawn on the row and in the header, never beating (D159 2, SC 2.3.3)",
+              seen and browser.execute_script(LESS_MOTION) and all(shape == "dot" and not moves for shape, moves in still), still)
 
 
 # D159 3: the ring on a row whose minutes are being made. Read in `arguments[0]` (the row): the row's height, the
