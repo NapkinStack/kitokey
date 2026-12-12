@@ -164,14 +164,19 @@ keeps it until a person does, as the project says:
 
 ```bash
 nstack feedback draft --title "<what is wrong, one line>" --body-file report.md   # the agent, or you
+nstack feedback draft --on 627 --body-file comment.md                             # a comment instead
 nstack feedback list                                                              # what waits
 nstack feedback send                                                              # what waits, sent
+nstack feedback drop <draft>                                                      # withdrawn, unsent
 ```
 
 `report.md` holds `## Who asks, and what they cannot do today`, `## Evidence` (command, output,
 `file:line`, version), `## What happens if nothing is done`, and optionally `## Proposal`, sent
 labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
-framework's issues that may already say it — a comment there may serve better — and refuses an
+framework's issues that may already say it — a comment there may serve better: `--on <issue>`
+drafts one instead, `## What is new` and `## Evidence`, refused when that issue is closed, absent or
+a pull request, written with a note when the forge does not answer, and `nstack feedback drop
+<draft>` withdraws the report it replaces — and refuses an
 address, a path in a home folder, a secret, or this project's names until they are said
 generically (`nstack feedback check <draft>` after an edit). A person's drafts wait in
 `~/.config/nstack/feedback/drafts` (`%APPDATA%\nstack\feedback` on Windows, `NSTACK_FEEDBACK_HOME`
@@ -183,13 +188,14 @@ decider's word (`nstack config upstream_feedback <value>`):
   whoever drafted it — under `nstack agent run`, the agent's App, so the issue's author is the
   agent; in your own session, you. Where the forge refuses it, the draft waits; where no GitHub
   CLI is logged in, an agent's draft waits, and a person at their terminal gets the form
-  pre-filled in their browser, the draft listed until they submit it and delete it. What waits,
+  pre-filled in their browser, the draft listed until they submit it and drop it. What waits,
   the agent tells you and `nstack doctor` says (L12); you send it with `nstack feedback send` in
   your own terminal, which shows each draft and sends it after your yes — without a GitHub CLI,
-  the issue form opens pre-filled for you to submit.
+  the issue form opens pre-filled for you to submit, or for a comment its issue's page, to paste it.
 - `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
   shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
-  pre-filled in their browser and the draft stays listed until they submit it and delete it.
+  pre-filled in their browser and the draft stays listed until they submit it and drop it
+  (`nstack feedback drop <draft>`); a comment opens the issue's page, to paste it there.
   Refused in an agent's session and where there is no terminal — an agent's tool runs commands
   without one: a guard against a slip, not a wall; `!` in an agent's session runs as the agent.
 - `off` — nothing is drafted or sent.
@@ -278,6 +284,22 @@ your tokens, your SSH agent or your git configuration — and refuses to start i
 `~/.netrc` holds a login for the forge, which git would hand over whatever its configuration. It is not a sandbox: an agent that
 looks for your files can still read them — a container or a system user of its own closes that.
 It says so as it starts, in a few lines on the error output — the agent's own output is untouched.
+The repository is the project's, from its answers; in a repository `nstack init` did not make, it
+is read from `origin` when that URL is on the forge's host (https, ssh or `git@host:owner/name`;
+an SSH host alias from `~/.ssh/config` is not resolved) — `nstack agent status` reads it the same
+way.
+
+Run `nstack agent add` from an installed engine (`uv tool install`, above, or `uv run nstack …` in a
+synced checkout of its sources). The agent's `gh`, its git credential helper and its hooks call the
+engine back by the interpreter that ran `add`. `uvx` keeps that interpreter in uv's cache, which
+`uv cache clean` removes and `--no-cache` removes at exit, and `pipx run` keeps it in pipx's cache:
+`add` refuses both, wherever pipx keeps its cache, and says how to install. If an interpreter they
+call is gone anyway, or cannot run, `gh` and `git push` print one line naming the repair, and
+`nstack agent status` lists them under *engine gone*. A commit's hooks fall back to the
+`pre-commit` on `PATH`; with none there, pre-commit's own "not found" is what a commit prints, and
+`agent status` names the repair. The repair: `uv tool install "napkinstack==<version>"
+--with-executables-from pre-commit`, then `nstack agent add <name>` again. The App and the clone
+are kept, and those files are rewritten.
 
 **Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
 command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is
@@ -347,7 +369,12 @@ sandbox, by the person in a terminal of their own, outside the agent's session, 
 an agent tool's sandbox protects — whatever the tool: a read-only mount, Landlock, Seatbelt. Each
 first tries what this session can write, refuses before it changes anything, names the paths, and
 is run outside the sandbox the same way; a file its own mode closes is
-opened with `chmod u+w`, one another program holds is freed by closing that program. Unix sockets — audio, display, the session bus — stay closed unless the
+opened with `chmod u+w`, one another program holds is freed by closing that program. In the
+agent's clone, a sparse checkout, each commits the skills it regenerates and the removal of those
+whose playbook is gone, or that no declared tool reads, then leaves `.claude/skills/` out of the
+working tree again (git 2.37 or later); where a person finishes that commit by hand, its Action
+says `git add --all --sparse`, then `git sparse-checkout reapply`; `nstack skills` run alone there
+stages that removal and says the same two steps, the reapply after `git update-index -q --refresh`. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
 Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's

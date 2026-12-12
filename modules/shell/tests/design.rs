@@ -44,6 +44,56 @@ fn the_export_is_the_codes_own() {
     }
 }
 
+/// D148: every file of `design-system/` is the one the export makes from the code now, its stamp (the commit, the
+/// date, the branch) alone excepted; a file changed by hand, or left stale by a change of the script or of `ui/`, is
+/// named. Held in CI by « Module checks », which runs the shell's tests: CI makes the export again and holds no
+/// secret. Unix only: Windows' runners do not promise a `python3`, and the export is the same file on each system.
+#[cfg(unix)]
+#[test]
+fn the_export_is_made_again_the_same() {
+    let made = std::process::Command::new("python3")
+        .args(["-I", "scripts/design-export.py", "--check"])
+        .current_dir(here())
+        .output()
+        .expect("python3 runs the export");
+    assert!(
+        made.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&made.stdout),
+        String::from_utf8_lossy(&made.stderr)
+    );
+}
+
+/// D148: the stamp's date is masked in either form git writes it, `+01:00` or `Z`: GitHub's merge commit, which CI
+/// checks out on a pull request, is dated in UTC, and git writes it `2026-12-12T09:28:01Z` (run 48957562316, #1573).
+#[cfg(unix)]
+#[test]
+fn the_stamp_is_masked_at_a_commit_dated_in_utc() {
+    let masked = std::process::Command::new("python3")
+        .args([
+            "-I",
+            "-c",
+            "import importlib.util, sys\n\
+             from pathlib import Path\n\
+             spec = importlib.util.spec_from_file_location('export', 'scripts/design-export.py')\n\
+             export = importlib.util.module_from_spec(spec); spec.loader.exec_module(export)\n\
+             book = 'Made at commit `{}` on {}.'\n\
+             sha = 'a' * 40\n\
+             here, ci = (export.unstamped(Path('project/README.md'), book.format(sha, date).encode())\n\
+                         for date in ('2026-12-12T10:24:52+01:00', '2026-12-12T09:28:01Z'))\n\
+             sys.exit(0 if here == ci else f'{here!r} != {ci!r}')",
+        ])
+        .current_dir(here())
+        .output()
+        .expect("python3 reads the export's script");
+    assert!(
+        masked.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&masked.stdout),
+        String::from_utf8_lossy(&masked.stderr)
+    );
+}
+
 /// The CSS's declarations, light then dark: `:root`'s, then Settings' dark laid over them.
 fn css_themes(css: &str) -> [BTreeMap<String, String>; 2] {
     let mut bare = String::new();

@@ -678,13 +678,14 @@ function galleryEngines(words) {
   ];
 }
 
-// A button of a meeting's bar (D121): its words beside its icon, never an icon alone; a name for a screen reader
+// A button of a meeting's bar (D121): its words beside its icon, in sentence case at the body's size (D144), never
+// window.css's `.label` eyebrow; never an icon alone; a name for a screen reader
 // only where it says more, and then beginning with the words shown (WCAG 2.5.3).
 function actionButton(glyph, label, id, name) {
   const button = element("button", "button secondary bar-action");
   button.type = "button";
   button.id = id;
-  button.append(icon(glyph), element("span", "label", label));
+  button.append(icon(glyph), element("span", "words", label));
   if (name) button.setAttribute("aria-label", name);
   return button;
 }
@@ -2842,9 +2843,9 @@ function fitToChoice(pick, frames = 10) {
 }
 
 // A version's line of provenance (D160): a chip — this computer's a laptop, a service's a cloud and its host — with the
-// model's name, then the date, faint. The whole sentence is the chip's name and tooltip, read as one (WCAG 1.1.1), the
-// date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog. `where`: "here",
-// "service", or null when the file does not say, no icon then claiming either.
+// model's name, then the date in the line's secondary colour. The whole sentence is the chip's name and tooltip, read
+// as one (WCAG 1.1.1), the date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog.
+// `where`: "here", "service", or null when the file does not say, no icon then claiming either.
 function metaLine(sentence, model, where, host, when) {
   const line = element("p", "maker");
   const chip = element("span", `model-chip${where ? ` ${where}` : ""}`);
