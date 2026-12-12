@@ -64,6 +64,26 @@ fn the_export_is_made_again_the_same() {
     );
 }
 
+/// #1580: under `GITHUB_ACTIONS=true` without `GITHUB_ACTOR` — CI reproduced on a workstation, a runner that sets the
+/// one alone —, `--check` gives its verdict, never a `KeyError`: the export names nobody when nobody is named.
+#[cfg(unix)]
+#[test]
+fn the_check_runs_as_in_ci_without_an_actor() {
+    let made = std::process::Command::new("python3")
+        .args(["-I", "scripts/design-export.py", "--check"])
+        .env("GITHUB_ACTIONS", "true")
+        .env_remove("GITHUB_ACTOR")
+        .current_dir(here())
+        .output()
+        .expect("python3 runs the export");
+    assert!(
+        made.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&made.stdout),
+        String::from_utf8_lossy(&made.stderr)
+    );
+}
+
 /// D148: the stamp's date is masked in either form git writes it, `+01:00` or `Z`: GitHub's merge commit, which CI
 /// checks out on a pull request, is dated in UTC, and git writes it `2026-12-12T09:28:01Z` (run 48957562316, #1573).
 #[cfg(unix)]
