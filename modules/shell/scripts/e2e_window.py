@@ -18534,6 +18534,7 @@ def store_shots(now: dt.datetime) -> None:
         "const shown = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);"
         "return {freed: shown('.chip.gone, #no-player').length,"
         " folder: document.getElementById('sessions-shown-path')?.textContent ?? null, text: document.body.innerText,"
+        " played: document.getElementById('played')?.innerText ?? '',"
         " lanes: [...document.querySelectorAll('#meeting svg.relief rect')].map(r => [r.getAttribute('class'), +r.getAttribute('x'), +r.getAttribute('width'), +r.getAttribute('y')]),"
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
@@ -18837,8 +18838,11 @@ def store_shots(now: dt.datetime) -> None:
     ai = {shot: ("Rédigé par une IA\u00a0: relisez-le avant de le partager." if shot.startswith("fr") else "Written by AI: read it before you share it.") in page["text"]
           for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("a meeting's minutes say an AI wrote them (#1092)", len(ai) == 2 and all(ai.values()), ai)
-    # A time as each language writes it (#1075): US English no zero before the hour, French two digits.
-    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b", page["text"]) for shot, page in shown.items()}
+    # A time as each language writes it (#1075): US English no zero before the hour, French two digits. A time of
+    # day, never the player's place in the sound, which says « 0:00 / 21:56 » as a player does (D155, the audit's F4).
+    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b",
+                               page["text"].replace(page["played"], "") if page["played"] else page["text"])
+              for shot, page in shown.items()}
     check("times written as each language does: « 2:30 PM », « 09:30 » (#1075)", len(clocks) == 8 and not any(clocks.values()),
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
