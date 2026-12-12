@@ -16155,6 +16155,41 @@ def player_when_it_plays(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         got = shown(browser, playable.name)
         check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        # « Écouter », an icon button of the design system's (D155, the design audit's F4): its width the same playing or not,
+        # its name said by aria-label, an svg and no words in it; where the playback is read « m:ss / m:ss » in the text's
+        # face (the design system's --font-text, as D152 sets it), its figures tabular (Spotify's, YouTube's player; no monospace).
+        PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
+                " const s = getComputedStyle(t), probe = document.createElement('span'); probe.style.fontFamily = 'var(--font-text)'; t.parentNode.append(probe);"
+                " const text = getComputedStyle(probe).fontFamily; probe.remove();"
+                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
+                " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
+                " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
+                " at: t.textContent, family: s.fontFamily, face: s.fontFamily === text && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+        rest = browser.execute_script(PLAY) or {}
+        check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
+              rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
+              and bool(re.fullmatch(r"0:00 / [1-9]?\d:\d\d", rest.get("at") or ""))
+              and rest.get("face") and rest.get("tabular"), rest)
+        press(browser, "play")
+        playing = wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Pause", 5)
+        moving = browser.execute_script(PLAY) or {}
+        check("pressed: « Pause » by aria-label and its tooltip, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
+              playing and moving.get("title") == "Pause" and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
+              and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
+              and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
+        # Past an hour, « h:mm:ss » (ines on #1556): read from the page's own clock, no sound an hour long needed.
+        clocks = browser.execute_script("return typeof playClock === 'function' ? [0, 65.9, 600, 3725].map((s) => playClock(s)) : null")
+        check("the player's clock: « 0:00 », « 1:05 », « 10:00 », and « 1:02:05 » past an hour (D155)",
+              clocks == ["0:00", "1:05", "10:00", "1:02:05"], clocks)
+        press(browser, "play")
+        wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Écouter", 5)
+        # The button focused by the keyboard, as WebKit draws its ring (auditor-ba on #1532): shot in each theme.
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('play').focus({preventScroll: true})")
+        ringed = browser.execute_script("return document.getElementById('play').matches(':focus-visible')")
+        check("« Écouter » focused by the keyboard, its ring drawn (:focus-visible) for its shots (D155)", ringed, ringed)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d155-play-focused-{theme}", theme)
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
@@ -18624,6 +18659,7 @@ def store_shots(now: dt.datetime) -> None:
         "const shown = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);"
         "return {freed: shown('.chip.gone, #no-player').length,"
         " folder: document.getElementById('sessions-shown-path')?.textContent ?? null, text: document.body.innerText,"
+        " played: document.getElementById('played')?.innerText ?? '',"
         " lanes: [...document.querySelectorAll('#meeting svg.relief rect')].map(r => [r.getAttribute('class'), +r.getAttribute('x'), +r.getAttribute('width'), +r.getAttribute('y')]),"
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
@@ -18927,8 +18963,11 @@ def store_shots(now: dt.datetime) -> None:
     ai = {shot: ("Rédigé par une IA\u00a0: relisez-le avant de le partager." if shot.startswith("fr") else "Written by AI: read it before you share it.") in page["text"]
           for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("a meeting's minutes say an AI wrote them (#1092)", len(ai) == 2 and all(ai.values()), ai)
-    # A time as each language writes it (#1075): US English no zero before the hour, French two digits.
-    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b", page["text"]) for shot, page in shown.items()}
+    # A time as each language writes it (#1075): US English no zero before the hour, French two digits. A time of
+    # day, never the player's place in the sound, which says « 0:00 / 21:56 » as a player does (D155, the audit's F4).
+    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b",
+                               page["text"].replace(page["played"], "") if page["played"] else page["text"])
+              for shot, page in shown.items()}
     check("times written as each language does: « 2:30 PM », « 09:30 » (#1075)", len(clocks) == 8 and not any(clocks.values()),
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
@@ -21643,8 +21682,8 @@ def main() -> int:
             # A sound that ran to its end is paused too, and says « pause »: that is no space bar (#1568's mutant passed so).
             paused = wait_for(browser, lambda b: b.execute_script(
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
-                " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            got = (settled, browser.find_element(By.ID, "play").text, browser.execute_script("return window.__heard"))
+                " && document.getElementById('play').getAttribute('aria-label') === 'Écouter'"), 5)
+            got = (settled, browser.find_element(By.ID, "play").get_attribute("aria-label"), browser.execute_script("return window.__heard"))
             if settled:
                 check("the space bar pauses", paused, got)
             else:
@@ -21658,8 +21697,8 @@ def main() -> int:
             wait_for(browser, playing, 5)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "play")).click_and_hold().pause(0.3).release().perform()
             paused = wait_for(browser, lambda b: not playing(b), 3)
-            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").text == "Écouter",
-                  browser.find_element(By.ID, "play").text)
+            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter",
+                  browser.find_element(By.ID, "play").get_attribute("aria-label"))
             # By the keyboard alone: the drawing is a slider, a line plays from it on Enter.
             drawing = browser.find_element(By.CSS_SELECTOR, ".drawing")
             slider = lambda b: b.find_element(By.CSS_SELECTOR, ".drawing").get_attribute("aria-valuenow")
@@ -21714,12 +21753,12 @@ def main() -> int:
             check("drawn again, it plays on", count == 1 and playing(browser) and at(browser) > 2.5, (count, at(browser)))
             # From the start, through the end of the shorter track, to the end of the last.
             press(browser, "play")
-            wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             browser.find_element(By.CSS_SELECTOR, ".drawing").send_keys(Keys.HOME)
             press(browser, "play")
             past = wait_for(browser, lambda b: at(b) > 6.3, 12)
             check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
-            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             check("at the end of the last, the meeting stops", ended and not playing(browser))
             press(browser, "play")
             anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)

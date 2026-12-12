@@ -96,6 +96,8 @@ function lock() {
 const ICONS = {
   calendar: ["M8 2v4", "M16 2v4", ["rect", { width: 18, height: 18, x: 3, y: 4, rx: 2 }], "M3 10h18"],
   check: ["M20 6 9 17l-5-5"],
+  play: [["polygon", { points: "6 3 20 12 6 21 6 3" }]],
+  pause: [["rect", { x: 14, y: 4, width: 4, height: 16, rx: 1 }], ["rect", { x: 6, y: 4, width: 4, height: 16, rx: 1 }]],
   plus: ["M5 12h14", "M12 5v14"],
   "chevron-left": ["m15 18-6-6 6-6"],
   "chevron-down": ["m6 9 6 6 6-6"],
@@ -2489,6 +2491,13 @@ const clock = (seconds) => {
   return shown.map((part) => String(part).padStart(2, "0")).join(":");
 };
 
+// Where a player is, as a player says it (D155, the design audit's F4): « m:ss », the hours first past one, « h:mm:ss ».
+const playClock = (seconds) => {
+  const whole = Math.floor(seconds);
+  const [hours, rest] = [Math.floor(whole / 3600), whole % 3600];
+  const [m, ss] = [Math.floor(rest / 60), String(rest % 60).padStart(2, "0")];
+  return hours > 0 ? `${hours}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
 // Each meeting's peaks once read, by its name and its audio's size (D158): `null` when no track reads.
 const peaksRead = new Map();
 // The formats offered, read with the meeting shown (D158): its minutes name theirs as they are drawn.
@@ -4189,7 +4198,9 @@ function playerBar(session, listened, total, words, drawing) {
   }
   const shown = listen(nameOf(session), listened);
   const bar = element("div", "player");
-  const toggle = element("button", "button secondary", "");
+  // An icon button of the design system's (D155, the design audit's F4): its width the same playing or not, its
+  // name said by aria-label and by its tooltip, as a player's play button is (Spotify, YouTube).
+  const toggle = element("button", "button secondary icon", "");
   toggle.type = "button";
   toggle.id = "play";
   const at = element("span", "at", "");
@@ -4210,8 +4221,12 @@ function playerBar(session, listened, total, words, drawing) {
     // Written only when it changes: playing, this runs ten times a second, and a press on words
     // written again under the pointer is no click in WebKitGTK.
     const said = shown.playing() ? words.pause : words.play;
-    if (toggle.textContent !== said) toggle.textContent = said;
-    at.textContent = clock(time);
+    if (toggle.getAttribute("aria-label") !== said) {
+      toggle.setAttribute("aria-label", said);
+      toggle.title = said;
+      toggle.replaceChildren(icon(shown.playing() ? "pause" : "play"));
+    }
+    at.textContent = `${playClock(time)} / ${playClock(span())}`;
     head.style.left = `${Math.min(100, (time / total) * 100)}%`;
     drawing.querySelector(".wave")?.played(time);
     drawing.setAttribute("aria-valuemax", String(Number(span().toFixed(1))));
