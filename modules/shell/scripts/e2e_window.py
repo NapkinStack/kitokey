@@ -20396,7 +20396,24 @@ def main() -> int:
             Select(before).select_by_visible_text("Mistral 7b")
             time.sleep(1)
             unsaid = browser.find_element(By.ID, "minutes-unsaved")
+            # The driver scrolls the list flush to the window's edge before its click focuses it (767.8–799.8 of 800,
+            # no scroll box: probe-s8 at 937a7a3): a place no person's gesture leaves it. The shot has it in the middle;
+            # the keyboard's own way is the check below.
+            browser.execute_script("document.getElementById('minutes').scrollIntoView({block: 'center'})")
             shot(browser, "8-minutes-unsaved")
+            # D157, S8: reached by Tab from just under the window's edge, the list comes into view with its ring whole
+            # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
+            ring_whole = ("const e = document.getElementById('minutes'), r = e.getBoundingClientRect(), s = getComputedStyle(e);"
+                          " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
+                          " return [document.activeElement.id, Math.round(r.top - reach), Math.round(r.bottom + reach), innerHeight]")
+            browser.execute_script("const e = document.getElementById('minutes'); e.blur();"
+                                   " scrollBy(0, e.getBoundingClientRect().bottom - innerHeight - 6);"
+                                   " document.getElementById('minutes-here').focus({preventScroll: true})")
+            browser.switch_to.active_element.send_keys(Keys.TAB)
+            time.sleep(0.5)
+            got = browser.execute_script(ring_whole)
+            check("by Tab from under the window's edge, the model's list comes into view with its ring whole (D157, S8)",
+                  got[0] == "minutes" and got[1] >= 0 and got[2] <= got[3], got)
             check(
                 "a model chosen in the list is not saved by itself; who still writes them is said",
                 "minutes_" not in window.file.read_text() and unsaid.is_displayed() and unsaid.text == "Non enregistré : aucun compte rendu ne sera rédigé d’ici là.",  # U+00A0 read as a space
