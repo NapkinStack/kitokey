@@ -34,6 +34,8 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
    foot, 4 px, in the accent, 3:1 on the surface (WCAG 2.2 SC 1.4.11), and is said in its middle; never pressed again. */
 .button.measured { position: relative; overflow: hidden; cursor: default; }
 .button.measured:active { transform: none; }
+/* Not a control: no hover nor pressed shade on it (ines on #1572). */
+.button.measured:hover, .button.measured:active { background: var(--color-surface); }
 .button.measured > .held { display: inherit; align-items: inherit; gap: inherit; visibility: hidden; }
 .button.measured > .share { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
 .button.measured > .done { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--color-accent); }

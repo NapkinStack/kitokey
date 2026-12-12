@@ -1145,6 +1145,9 @@ function paintState(said, shown, of) {
     return measuredAgain(said, makings?.model_fetching);
   }
   said.dataset.key = key;
+  return keepingFocus(said, () => drawState(said, shown, of, offered));
+}
+function drawState(said, shown, of, offered) {
   if (shown === null) return said.replaceChildren();
   // Being made: said by the page's one bar across both steps, not by its card (D92, `paintBar`).
   if (shown.kind === "making") {
@@ -1219,6 +1222,14 @@ function paintState(said, shown, of) {
 // holds the box; the share done fills its foot and is said in it; the bytes beside, in its caption, then the time
 // left once its speed is measured over 2 s (D143). Focusable by script alone: the focus that pressed it stays (D101).
 let fetchSpeed = null;
+// Its progress drawn, or gone, under the focus: the focus on what takes its place — the same id, else the nearest
+// control left —, never the page's start (WCAG 2.2 SC 2.4.3, D101; ines on #1572).
+function keepingFocus(root, draw) {
+  const place = root?.contains(document.activeElement) ? placeOf() : null;
+  const drawn = draw();
+  if (place) placeBack(place);
+  return drawn;
+}
 function measure(bar, says, coming) {
   const share = Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
   bar.setAttribute("aria-valuenow", String(share));
@@ -1231,8 +1242,8 @@ function measure(bar, says, coming) {
   says.textContent = rate > 0 && coming.held < coming.bytes
     ? fill(words.first_got_left, size(coming.held, words), size(coming.bytes, words), length((coming.bytes - coming.held) / rate))
     : fill(words.first_got, size(coming.held, words), size(coming.bytes, words));
-  // Heard as it reads, its parts joined by a comma (#1325's first progress).
-  bar.setAttribute("aria-valuetext", `${fill(words.fetch_share, share)}, ${says.textContent.replace(" · ", ", ")}`);
+  // Heard as its share alone: the bytes are its description, the caption, said once (ines on #1572).
+  bar.setAttribute("aria-valuetext", fill(words.fetch_share, share));
 }
 function measured(button, says, task, coming) {
   const bar = element("div", `${button.className} measured`);
@@ -1337,31 +1348,37 @@ function paintOffered(list = document.getElementById("offered")) {
     // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
     if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
-    if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
-    else if (llm) {
-      const held = state.contains(document.activeElement);
-      state.replaceChildren(...llmDrawn(llm, "offered-llm"));
-      if (held) state.querySelector("button, .measured")?.focus();
-    }
-    else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
-    else {
-      const fetch_ = element("button", "button secondary", words.offered_fetch);
-      fetch_.type = "button";
-      fetch_.disabled = kind === "busy";
-      fetch_.addEventListener("click", async () => {
-        waiting(fetch_, true);
-        const { invoke } = window.__TAURI__.core;
-        const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
-        await asked.catch(() => {});
-        readMakings();
-      });
-      // Coming: measured in its own box, the bytes beside (D165).
-      if (far !== null) {
-        const says = element("span", "says");
-        says.id = `${item.dataset.offered}-far`;
-        state.replaceChildren(measured(fetch_, says, words.fetching_hearing, coming), says);
-      } else state.replaceChildren(fetch_);
-    }
+    keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
+  }
+}
+function drawOffered(item, state, kind, llm, far, coming) {
+  const absent = item.dataset.by === "absent";
+  if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+  else if (llm) {
+    const held = state.contains(document.activeElement);
+    state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+    if (held) state.querySelector("button, .measured")?.focus();
+  }
+  else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
+  else {
+    const fetch_ = element("button", "button secondary", words.offered_fetch);
+    fetch_.type = "button";
+    // Its id, its progress's too: the focus that pressed it found again on each drawing (D101, ines on #1572).
+    fetch_.id = `fetch-${item.dataset.offered}`;
+    fetch_.disabled = kind === "busy";
+    fetch_.addEventListener("click", async () => {
+      waiting(fetch_, true);
+      const { invoke } = window.__TAURI__.core;
+      const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
+      await asked.catch(() => {});
+      readMakings();
+    });
+    // Coming: measured in its own box, the bytes beside (D165).
+    if (far !== null) {
+      const says = element("span", "says");
+      says.id = `${item.dataset.offered}-far`;
+      state.replaceChildren(measured(fetch_, says, words.fetching_hearing, coming), says);
+    } else state.replaceChildren(fetch_);
   }
 }
 
@@ -1377,12 +1394,14 @@ function paintModel(state = document.getElementById("model-state")) {
   state.dataset.kind = kind;
   if (came) return refresh();
   state.querySelector(".says").textContent = { coming: words.model_coming, named: words.model_named_missing }[kind] ?? words.model_missing;
-  state.querySelector("#model-fetch")?.remove();
-  state.querySelector("#model-fetch-from")?.remove();
-  // Another model coming: offered, not yet clickable — one fetch at a time (D37).
-  if (kind.startsWith("needed")) state.append(...modelFetch(busy));
-  // Coming: its button measured in its own box (D165).
-  else if (kind === "coming" && makings.model_fetching) state.append(...modelFetch(false, words.model_offer, makings.model_fetching));
+  keepingFocus(state, () => {
+    state.querySelector("#model-fetch")?.remove();
+    state.querySelector("#model-fetch-from")?.remove();
+    // Another model coming: offered, not yet clickable — one fetch at a time (D37).
+    if (kind.startsWith("needed")) state.append(...modelFetch(busy));
+    // Coming: its button measured in its own box (D165).
+    else if (kind === "coming" && makings.model_fetching) state.append(...modelFetch(false, words.model_offer, makings.model_fetching));
+  });
 }
 
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
