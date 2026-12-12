@@ -84,6 +84,35 @@ fn the_check_runs_as_in_ci_without_an_actor() {
     );
 }
 
+/// #1580: in CI the stamp names who started the run, `GITHUB_ACTOR`; with none named, it names nobody.
+#[cfg(unix)]
+#[test]
+fn the_stamp_names_the_ci_actor_when_there_is_one() {
+    let stamped = std::process::Command::new("python3")
+        .args([
+            "-I",
+            "-c",
+            "import importlib.util, os, sys\n\
+             spec = importlib.util.spec_from_file_location('export', 'scripts/design-export.py')\n\
+             export = importlib.util.module_from_spec(spec); spec.loader.exec_module(export)\n\
+             os.environ['GITHUB_ACTIONS'] = 'true'\n\
+             os.environ['GITHUB_ACTOR'] = 'octo'\n\
+             named = export.change('a' * 40, 'now').get('by')\n\
+             del os.environ['GITHUB_ACTOR']\n\
+             nobody = 'by' in export.change('a' * 40, 'now')\n\
+             sys.exit(0 if (named, nobody) == ('octo', False) else f'by: {named!r}, by without an actor: {nobody}')",
+        ])
+        .current_dir(here())
+        .output()
+        .expect("python3 reads the export's script");
+    assert!(
+        stamped.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&stamped.stdout),
+        String::from_utf8_lossy(&stamped.stderr)
+    );
+}
+
 /// D148: the stamp's date is masked in either form git writes it, `+01:00` or `Z`: GitHub's merge commit, which CI
 /// checks out on a pull request, is dated in UTC, and git writes it `2026-12-12T09:28:01Z` (run 48957562316, #1573).
 #[cfg(unix)]
