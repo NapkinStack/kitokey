@@ -1504,27 +1504,82 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
                "     return stop ? Number(stop[1]) * (stop[2] === '%' ? f.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
 
 
-# Every button shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality): its ring as
-# the design system's, 2 px solid --color-accent, 2 px away (D155, the design audit's F3; WCAG 2.2 SC 2.4.7). Says
-# how many were focused and, for each other one, what it drew; the focus given back to nothing. A tab is the tab
-# component's, its ring inside its segment (components.css), which D154 redraws; a button in a closed disclosure is
-# not reached.
-RINGS = ("const root = document.querySelector(arguments[0]) ?? document, p = document.createElement('i');"
-         " p.style.color = 'var(--color-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();"
-         " const all = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.disabled"
-         "  && getComputedStyle(b).visibility !== 'hidden' && !b.matches('[role=tab]') && !(b.closest('details:not([open])') && !b.closest('summary')));"
-         " const off = all.map((b) => { b.focus({preventScroll: true}); const s = getComputedStyle(b);"
-         "  const got = [document.activeElement === b, b.matches(':focus-visible'), s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset];"
-         "  return got[0] && got[1] && got[2] === 'solid' && got[3] === '2px' && got[4] === accent && got[5] === '2px' ? null : [b.id || b.className, ...got]; })"
-         "  .filter(Boolean);"
-         " document.activeElement?.blur(); return {focused: all.length, accent, off}")
+# The focus ring fitted to each control (D162, option A; the decider's revisions, item 7): every control a person reaches
+# by Tab belongs to exactly one family, named here by selector, never guessed from its look. OUTSIDE, a control with a
+# shape of its own (a filled or bordered button, play, a chip, a card that holds its radio): its ring 2 px
+# --color-accent, 2 px out, following its radius. INSIDE, one without (a ghost or icon button, a tab, a row, a link):
+# its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
+# The same lists as the rules of components.css; a control in none, or in two, is a fault of its own. A menu's items,
+# reached by the arrows (tabindex -1, WAI-ARIA APG's roving focus), are among them.
+RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, #small .record, #small .stop, button.setting,"
+                " .setting select, input[type=checkbox], input[type=radio], .drawing")
+RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
+               " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
+# PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
+# deliberate exception to INSIDE's, a whole panel never tinted (a tinted one is a fault: ines's mP1) —, at 3:1 against
+# the page's ground under it.
+RING_PANEL = "[role=tabpanel]"
+RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
+# What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
+# a setting's select its pill.
+RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .setting"
+
+# Every control shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality), in the
+# page's current theme: its family's ring (WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13), at least 3:1 against the ground under it
+# (the first opaque ancestor out, the tint in, the field's own ground), no sticky element over its four corners, its box
+# the same focused or not (± 0 px). Says how many were focused and, for each other one, what it drew; the focus given
+# back to nothing and each pane's scroll as it was. A control in a closed disclosure is not reached.
+RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
+         " const probe = (v) => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+         " const accent = probe('var(--color-accent)'), tint = probe('var(--color-tint)');"
+         " const rgba = (c) => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length < 3 ? null : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };"
+         " const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };"
+         " const ratio = (a, b) => { const [x, y] = [lum(rgba(a)), lum(rgba(b))].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };"
+         " const ground = (e) => { for (let a = e; a; a = a.parentElement) { const c = rgba(getComputedStyle(a).backgroundColor); if (c && c[3] >= 1) return getComputedStyle(a).backgroundColor; }"
+         "  return getComputedStyle(document.documentElement).backgroundColor; };"
+         " const scrolled = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth).map((e) => [e, e.scrollTop, e.scrollLeft]);"
+         " const [wx, wy] = [scrollX, scrollY];"
+         " const all = [...root.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex], [role=tab], [role=slider]')].filter((b) => (b.tabIndex >= 0 || b.matches('[role=menuitem]'))"
+         "  && b.getClientRects().length && !b.disabled && b.type !== 'hidden' && getComputedStyle(b).visibility !== 'hidden'"
+         "  && !(b.closest('details:not([open])') && !b.closest('details:not([open]) > summary')));"
+         " const box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };"
+         " const off = all.map((b) => {"
+         "  const name = b.id || b.getAttribute('aria-label') || b.className || b.tagName.toLowerCase();"
+         "  const kin = [['outside', OUT], ['inside', IN], ['panel', PANEL], ['field', FIELD]].filter(([, sel]) => b.matches(sel)).map(([k]) => k);"
+         "  if (kin.length !== 1) return [name, 'family', kin, b.tagName.toLowerCase(), b.className];"
+         "  const family = kin[0], h = (b.matches('input[type=radio], .setting select') && b.closest(HOLDER)) || b;"
+         "  b.focus(); document.activeElement?.blur(); const rest = box(h); b.focus(); const s = getComputedStyle(h), at = box(h);"
+         "  s.outlineColor; for (const a of h.getAnimations?.() ?? []) a.finish();"
+         "  const faults = [];"
+         "  if (!(document.activeElement === b && b.matches(':focus-visible'))) faults.push(['not focused by the keyboard', document.activeElement?.id]);"
+         "  if (rest.some((v, i) => Math.abs(v - at[i]) > 0.01)) faults.push(['box moved', rest, at]);"
+         "  const corners = [[at[0] + 1, at[1] + 1], [at[0] + at[2] - 1, at[1] + 1], [at[0] + 1, at[1] + at[3] - 1], [at[0] + at[2] - 1, at[1] + at[3] - 1]];"
+         "  const covered = corners.map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => !(e && (h.contains(e) || e.contains(h))));"
+         "  if (covered.length) faults.push(['covered', covered.map((e) => e ? (e.id || e.className || e.tagName) : null)]);"
+         "  if (family === 'field') {"
+         "   const sides = ['Top', 'Right', 'Bottom', 'Left'].map((k) => [s['border' + k + 'Width'], s['border' + k + 'Color']]);"
+         "   const inset = /inset/.test(s.boxShadow) && rgba(s.boxShadow) && s.boxShadow.startsWith(accent) ? parseFloat((s.boxShadow.match(/(-?[\\d.]+)px/g) || [])[3] ?? 0) : 0;"
+         "   const ring = sides.every(([w, c]) => c === accent) ? parseFloat(sides[0][0]) + inset : 0;"
+         "   const under = rgba(s.backgroundColor)?.[3] >= 1 ? s.backgroundColor : ground(h.parentElement);"
+         "   if (ring !== 2 || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || ratio(accent, under) < 3)"
+         "    faults.push(['field', sides, s.boxShadow, s.outlineStyle, s.outlineWidth, ratio(accent, under)]);"
+         "  } else {"
+         "   const way = family === 'outside' ? '2px' : '-2px',"
+         "    under = family === 'outside' ? ground(h.parentElement) : family === 'panel' ? ground(h) : s.backgroundColor;"
+         "   if (!(s.outlineStyle === 'solid' && s.outlineWidth === '2px' && s.outlineColor === accent && s.outlineOffset === way)"
+         "    || (family === 'inside' && s.backgroundColor !== tint) || (family === 'panel' && s.backgroundColor === tint) || ratio(accent, under) < 3)"
+         "    faults.push([family, s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.backgroundColor, ratio(accent, under)]);"
+         "  }"
+         "  return faults.length ? [name, family, ...faults] : null; }).filter(Boolean);"
+         " document.activeElement?.blur(); for (const [e, t, l] of scrolled) { e.scrollTop = t; e.scrollLeft = l; } scrollTo(wx, wy);"
+         " return {focused: all.length, accent, tint, off}")
 
 
 def rings_off(browser, scope: str) -> dict:
     """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
     ActionChains(browser).send_keys(Keys.TAB).perform()
     time.sleep(0.2)
-    return browser.execute_script(RINGS, scope)
+    return browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
 
 
 def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
@@ -1533,7 +1588,7 @@ def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
     browser.execute_script("window.__ringsWas = document.activeElement")
     ActionChains(browser).send_keys(key).perform()
     time.sleep(0.2)
-    got = browser.execute_script(RINGS, scope)
+    got = browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
     browser.execute_script("window.__ringsWas?.focus({preventScroll: true}); delete window.__ringsWas")
     return got
 
@@ -3116,7 +3171,7 @@ def first_run_screens(now: dt.datetime) -> None:
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
                 rings = rings_off(browser, "#welcome")
-                check(f"{lang}: (1) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                check(f"{lang}: (1) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                       rings["focused"] > 0 and rings["off"] == [], rings)
                 drawn = browser.execute_script(PICTURE, "#first-choice")
                 check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
@@ -3323,7 +3378,7 @@ def first_run_ready(now: dt.datetime) -> None:
             # Screen (2), the sound checked, then « Ça marche » (CV holds it).
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
             rings = rings_in(browser, "#welcome")
-            check(f"{short}: (2) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}: (2) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
@@ -3331,7 +3386,7 @@ def first_run_ready(now: dt.datetime) -> None:
                   shown, browser.execute_script(pane))
             empty_led(browser, f"{short}: (3) the first run's end")
             rings = rings_in(browser, "#empty")
-            check(f"{short}: (3) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}: (3) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
@@ -10287,7 +10342,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             found = axe_violations(browser)
             check(f"{short}, {theme}: the menu open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
             rings = rings_in(browser, "[role=menu]:not([hidden])", Keys.ARROW_DOWN)
-            check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             # Escape closes it, the focus back on « Plus ».
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
@@ -10308,7 +10363,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             # Shot for the eye against v5's screens: the bar under the dialog's scrim, the dialog asking.
             shot_themed(browser, f"ma-trash-asked-{short}-{theme}", theme)
             rings = rings_in(browser, "dialog[open]")
-            check(f"{short}, {theme}: the dialog open, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}, {theme}: the dialog open, every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             kept = wait_for(browser, lambda b: b.execute_script(dialog) is None and b.execute_script(focused) == "more-open", 3)
@@ -12773,7 +12828,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             check(f"{theme}: Tab, then Shift+Tab back to ●: each focus ringed",
                   ring_tab[1] != "none" and ring_tab[2] != "0px" and ring_back[0] == "small-record" and ring_back[1] != "none" and ring_back[2] != "0px", [ring_tab, ring_back])
             rings = rings_off(browser, "#small")
-            check(f"{theme}: at rest, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{theme}: at rest, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             browser.execute_script("document.getElementById('small-record').focus()")
             check(f"{theme}: at rest, the bar 48 high", wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), browser.execute_script("return innerHeight"))
@@ -12794,7 +12849,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             ring_key = browser.execute_script(ring)
             check(f"{theme}: ■ reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
             rings = rings_off(browser, "#small")
-            check(f"{theme}: recording, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{theme}: recording, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-lock")).click().perform()
             time.sleep(0.3)
@@ -13007,7 +13062,7 @@ def keys_taught(now: dt.datetime) -> None:
         for theme in ("light", "dark"):
             shot_themed(browser, f"cx-sheet-fr-{theme}", theme)
         rings = rings_in(browser, "#keys-sheet")
-        check("the sheet: its button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+        check("the sheet: every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
               rings["focused"] > 0 and rings["off"] == [], rings)
         chord(browser, Keys.ESCAPE)
         check("Échap closes the sheet", wait_for(browser, lambda b: b.execute_script(sheet) is None, 3), browser.execute_script(sheet))
@@ -18372,7 +18427,7 @@ def pages_seen(now: dt.datetime) -> None:
                         if page == "meeting":
                             open_details(browser)
                         rings = rings_off(browser, shown)
-                        check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                        check(f"{theme}: {page}, every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                               rings["focused"] > 0 and rings["off"] == [], rings)
                         if page == "meeting":
                             meeting_head_v5(browser, theme)
