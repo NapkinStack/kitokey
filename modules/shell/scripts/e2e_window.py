@@ -1510,12 +1510,14 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
 # --color-accent, 2 px out, following its radius. INSIDE, one without (a ghost or icon button, a tab, a row, a link):
 # its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
 # The same lists as the rules of components.css; a control in none, or in two, is a fault of its own.
-RING_OUTSIDE = ".button.primary, .button.secondary, .button.destructive, .chip, .privpill, input[type=checkbox], input[type=radio], .drawing"
-RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive), button:not(.button, .chip, .privpill),"
-               " a[href]:not(.button, .chip, .privpill), summary, [role=tab]:not(button)")
-RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea"
-# What holds a radio's ring: the card, row or tile it sits in (D157, one ring per focus).
-RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile"
+RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .chip, .privpill, #small .record, #small .stop, button.setting,"
+                " .setting select, input[type=checkbox], input[type=radio], .drawing")
+RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
+               " button:not(.button, .chip, .privpill, .record, .stop, .setting), a[href]:not(.button, .chip, .privpill), summary, [role=tab]:not(button)")
+RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
+# What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
+# a setting's select its pill.
+RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .setting"
 
 # Every control shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality), in the
 # page's current theme: its family's ring (WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13), at least 3:1 against the ground under it
@@ -1540,7 +1542,7 @@ RINGS = ("const [scope, OUT, IN, FIELD, HOLDER] = arguments, root = document.que
          "  const name = b.id || b.getAttribute('aria-label') || b.className || b.tagName.toLowerCase();"
          "  const kin = [['outside', OUT], ['inside', IN], ['field', FIELD]].filter(([, sel]) => b.matches(sel)).map(([k]) => k);"
          "  if (kin.length !== 1) return [name, 'family', kin, b.tagName.toLowerCase(), b.className];"
-         "  const family = kin[0], h = (b.matches('input[type=radio]') && b.closest(HOLDER)) || b;"
+         "  const family = kin[0], h = (b.matches('input[type=radio], .setting select') && b.closest(HOLDER)) || b;"
          "  b.focus(); document.activeElement?.blur(); const rest = box(h); b.focus(); const s = getComputedStyle(h), at = box(h);"
          "  const faults = [];"
          "  if (!(document.activeElement === b && b.matches(':focus-visible'))) faults.push(['not focused by the keyboard', document.activeElement?.id]);"
