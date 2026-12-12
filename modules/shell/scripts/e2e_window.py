@@ -16089,6 +16089,135 @@ def player_when_it_plays(now: dt.datetime) -> None:
             shot_themed(browser, f"d121-player-420-{theme}", theme)
 
 
+# D159: a meeting's marks, each state coloured by its role and drawn with its own shape. Read in `arguments[0]` (a row
+# or the page's header): every mark and chip, its computed colour, the colours behind it up to the first opaque one,
+# its glyph's shape (the glyph's markup against the `ICONS` entry it should be, or its element names), its name, and
+# the animations on it and under it. The roles are read on the same element, so the theme in force is the one compared.
+MARKS_READ = (
+    "const root = document.querySelector(arguments[0]); if (!root) return null;"
+    " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; root.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
+    " const shape = (s) => !s ? null : Object.entries(ICONS).find(([n]) => icon(n).innerHTML === s.innerHTML)?.[0] ?? [...s.children].map((c) => c.tagName).join(',');"
+    " const roles = Object.fromEntries(['--color-private', '--color-accent', '--color-warning', '--color-record', '--color-text-soft'].map((r) => [r, role(r)]));"
+    " const moves = (e) => [e, ...e.querySelectorAll('*')].flatMap((x) => x.getAnimations()).map((a) => {"
+    "   const k = a.effect?.getKeyframes() ?? []; return [[...new Set(k.flatMap((f) => Object.keys(f)).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)))].sort(),"
+    "   a.effect?.getTiming().duration, a.effect?.getTiming().iterations]; });"
+    " return {roles, marks: [...root.querySelectorAll('.marks > .mark, .holds > .chip')].filter((m) => m.getClientRects().length > 0).map((m) => ({"
+    "   kind: m.className, colour: rgba(getComputedStyle(m).color), behind: behind(m), role: m.getAttribute('role'), label: m.getAttribute('aria-label'),"
+    "   title: m.title, words: m.innerText.trim(), shape: shape(m.querySelector('svg')), moves: moves(m)}))}")
+
+
+def composed(colours: list[list[float]]) -> list[float]:
+    """The colour seen behind a mark: its grounds from the nearest out, each laid over the next, the last opaque."""
+    seen = [255.0, 255.0, 255.0]
+    for colour in reversed(colours):
+        alpha = colour[3]
+        seen = [colour[at] * alpha + seen[at] * (1 - alpha) for at in range(3)]
+    return seen
+
+
+def marks_coloured(now: dt.datetime) -> None:
+    """D159. A meeting's marks coloured by the state they say, from the existing roles, each with a shape of its own."""
+    print("D159. a meeting's marks: locked --color-private, being made --color-accent, failed or cut --color-warning with a"
+          " triangle, recording --color-record as a dot, the rest --color-text-soft; 3:1 on what is under them (WCAG 1.4.11, 1.4.1)")
+    meetings = WORK / "marks"
+    held, recorded, cut, failed, waiting, freed = (f"2026-10-2{day}_10-00" for day in range(6))
+    for day, name in enumerate((held, recorded, cut, failed, waiting, freed)):
+        session(meetings / name, now - dt.timedelta(days=6 - day), None if name == cut else 20, {} if name == freed else {"local.wav": 1000})
+    (meetings / held / "confidential").write_bytes(b"")
+    (meetings / held / "minutes.md").write_text("## Décisions\n\n- Rien de plus.\n")
+    (meetings / held / "transcript.jsonl").write_text("")
+    roles = {"locked": "--color-private", "made": "--color-text-soft", "heard": "--color-text-soft", "live": "--color-record",
+             "cut": "--color-warning", "failed": "--color-warning", "making": "--color-accent", "gone": "--color-text-soft"}
+    # What the shell cannot be made to say here without a real recording or a real failure: the meeting recording now,
+    # a transcript that failed, a summary waiting its turn, each laid over the shell's own answer.
+    stub = ("const [recorded, failed, waiting] = arguments; const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'listed'"
+            " ? real.invoke(asked, ...rest).then((l) => ({ ...l, sessions: l.sessions.map((s) => nameOf(s) === recorded ? { ...s, state: 'recording' } : s) }))"
+            " : asked === 'makings' ? real.invoke(asked, ...rest).then((m) => ({ ...m, transcripts_failed: { ...m.transcripts_failed, [failed]: 'cut' },"
+            " minutes_waiting: [...m.minutes_waiting, waiting] })) : real.invoke(asked, ...rest) }; return refresh();")
+
+    def kind_of(mark: dict) -> str:
+        classes = mark["kind"].split()
+        return next((k for k in ("failed", "locked", "made", "heard", "live", "cut", "making", "gone") if k in classes), "")
+
+    def read_rows(browser) -> dict:
+        got = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            for name in (held, recorded, cut, failed, waiting, freed):
+                row = f'.sidebar a.session[href="#/meeting/{name}"]'
+                for selected in (False, True):
+                    browser.execute_script("for (const a of document.querySelectorAll('.sidebar a.session')) a.toggleAttribute('aria-current', false);"
+                                           " if (arguments[1]) document.querySelector(arguments[0]).setAttribute('aria-current', 'page')", row, selected)
+                    got[(theme, name, selected)] = browser.execute_script(MARKS_READ, row)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        return got
+
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 6, 10)
+        browser.execute_script(stub, recorded, failed, waiting)
+        drawn = wait_for(browser, lambda b: b.execute_script(
+            "return !!document.querySelector('.sidebar a.session[href=\"#/meeting/' + arguments[0] + '\"] .chip.making.failed:not([hidden])')"), failed, 10)
+        rows = read_rows(browser) if drawn else {}
+        # Each mark the colour of its role, in both themes, on the row and on the selected row.
+        wrong, faint, unnamed, shapes = [], [], [], {}
+        for (theme, name, selected), read in rows.items():
+            for mark in (read or {}).get("marks", []):
+                kind = kind_of(mark)
+                want = read["roles"][roles[kind]] if kind in roles else None
+                if want is None or mark["colour"] is None or any(abs(a - b) > 1 for a, b in zip(mark["colour"][:3], want[:3])):
+                    wrong.append([theme, name, selected, mark["kind"], mark["colour"], roles.get(kind)])
+                ratio = contrast(mark["colour"][:3], composed(mark["behind"])) if mark["colour"] else 0
+                if ratio < 3:
+                    faint.append([theme, name, selected, mark["kind"], round(ratio, 2)])
+                if roles.get(kind) not in (None, "--color-text-soft"):
+                    if mark["role"] != "img" or not mark["label"] or mark["title"] != mark["label"]:
+                        unnamed.append([name, mark["kind"], mark["role"], mark["label"], mark["title"]])
+                    shapes.setdefault(roles[kind], set()).add(mark["shape"])
+        seen_kinds = {kind_of(m) for read in rows.values() for m in (read or {}).get("marks", [])}
+        check("every state shown on the rows: locked, made, heard, recording, cut, failed, being made, freed",
+              drawn and seen_kinds >= set(roles), sorted(seen_kinds))
+        check("each mark the colour of its role, light and dark, on a row and on the selected row (D159 1)", drawn and not wrong, wrong[:6])
+        check("each mark at least 3:1 against what is under it: the sidebar, the selected row, its chip (WCAG 2.2 SC 1.4.11)", drawn and not faint, faint[:6])
+        check("each coloured mark an image named by its aria-label, its title the same (D159 2, SC 1.1.1)", drawn and not unnamed, unnamed[:6])
+        own = {role_: sorted(str(s) for s in found) for role_, found in shapes.items()}
+        check("each coloured state a shape of its own: the lock, the triangle, a dot for recording (WCAG 2.2 SC 1.4.1)",
+              own.get("--color-private") == ["lock"] and own.get("--color-warning") == ["triangle-alert"]
+              and own.get("--color-record") == ["CIRCLE"], own)
+        # The recording's dot beats as long as the recording, by its opacity alone, 1 s or slower (SC 2.2.2, 2.3.1).
+        live = [m for read in rows.values() for m in (read or {}).get("marks", []) if kind_of(m) == "live"]
+        beats = [move for m in live for move in m["moves"]]
+        check("the recording's dot beats by its opacity alone, at 1 s or slower, for as long as it records (D159 2)",
+              bool(live) and bool(beats) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in beats), beats[:4])
+        # The page's header: « Compte rendu », « Transcription » and the audio's size as icon chips, their words their name.
+        browser.execute_script(f"location.hash = '#/meeting/{held}'")
+        header = wait_for(browser, lambda b: b.execute_script(MARKS_READ, "#meeting"), 10) and browser.execute_script(MARKS_READ, "#meeting")
+        said = browser.execute_script("return [words.minutes, words.transcript, fill(words.audio, size(1000, words))]")
+        chips = {m["label"]: m for m in (header or {}).get("marks", []) if kind_of(m) in ("", "made", "heard")}
+        iconic = [[label, m["words"], m["title"], m["shape"]] for label, m in chips.items()]
+        check("the header's « Compte rendu », « Transcription » and audio size are icon chips, their words their aria-label and title (D159 2)",
+              header and all(word in chips for word in said)
+              and all(not m["words"] and m["title"] == label and m["shape"] for label, m in chips.items()), iconic)
+        heads = []
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            read = browser.execute_script(MARKS_READ, "#meeting")
+            for mark in (read or {}).get("marks", []):
+                kind = kind_of(mark)
+                if kind == "locked":
+                    want = read["roles"]["--color-private"]
+                    heads.append([theme, mark["colour"] is not None and all(abs(a - b) <= 1 for a, b in zip(mark["colour"][:3], want[:3])),
+                                  round(contrast(mark["colour"][:3], composed(mark["behind"])), 2) if mark["colour"] else 0])
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("on the page, the lock --color-private at 3:1 at least on its canvas, light and dark (D159 1)",
+              len(heads) == 2 and all(ok and ratio >= 3 for _, ok, ratio in heads), heads)
+        check("the list and the page: axe finds no violation (D159 2)", not axe_violations(browser))
+        shot(browser, "d159-marks-page")
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -21800,6 +21929,7 @@ def main() -> int:
     previous_summary_back(now)
     versions_kept(now)
     meta_line_a_chip(now)
+    marks_coloured(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)

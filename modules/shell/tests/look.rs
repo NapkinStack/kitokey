@@ -2146,3 +2146,35 @@ fn monospace_is_for_keys_alone() {
         "rules of window.css setting monospace other than `.keys`"
     );
 }
+
+/// D159: a meeting's marks coloured by the state they say, from the existing roles alone. The map from each mark's
+/// rule to its role; the e2e's `marks_coloured` measures the colours computed, their contrast on what is under them
+/// and each state's shape. This only keeps the map from drifting: a rule renamed or given another colour.
+const MARK_ROLES: [(&str, &str); 7] = [
+    (".marks", "--color-text-soft"),
+    (".marks .mark.locked", "--color-private"),
+    (".chip.live", "--color-record"),
+    (".chip.cut", "--color-warning"),
+    (".chip.making", "--color-accent"),
+    (".chip.making.failed", "--color-warning"),
+    (".chip.gone", "--color-text-soft"),
+];
+
+#[test]
+fn each_mark_is_the_colour_of_its_role() {
+    let rules = rules(include_str!("../ui/window.css"));
+    let wrong: Vec<String> = MARK_ROLES
+        .iter()
+        .filter(|(selector, role)| {
+            let colour = rules
+                .iter()
+                .filter(|(written, _)| written == selector)
+                .flat_map(|(_, body)| body.split(';').filter_map(|one| one.split_once(':')))
+                .rfind(|(key, _)| key.trim() == "color")
+                .map(|(_, value)| value.trim().to_string());
+            colour.as_deref() != Some(&format!("var({role})"))
+        })
+        .map(|(selector, role)| format!("{selector} is not var({role})"))
+        .collect();
+    assert_eq!(wrong, Vec::<String>::new());
+}
