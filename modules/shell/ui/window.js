@@ -1021,8 +1021,14 @@ function confidentialCard(session, confidential, words) {
   const described = element("span", "unseen", words.confidential_says);
   described.id = "confidential-described";
   card.setAttribute("aria-describedby", described.id);
-  const left = element("p", "left");
-  left.id = "confidential-left";
+  // What had left (D159 4): a chip of 24 px, the cloud alone, its sentence its name in the design system's tooltip (APG
+  // Tooltip, WCAG 2.2 SC 1.4.13); focusable, so that the keyboard reads it too, and no native title, never shown on focus.
+  const cloud = element("button", "button ghost icon");
+  cloud.type = "button";
+  cloud.id = "confidential-left";
+  cloud.append(icon("cloud"));
+  const left = tipped(cloud, "");
+  const leftTip = left.querySelector(":scope > .tooltip");
   const paint = (shown) => {
     card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
@@ -1030,8 +1036,8 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    left.textContent = leftSaid(words, shown.left);
-    left.hidden = left.textContent === "";
+    leftTip.textContent = leftSaid(words, shown.left);
+    left.hidden = leftTip.textContent === "";
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";

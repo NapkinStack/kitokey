@@ -7472,8 +7472,9 @@ def summary_sent(now: dt.datetime) -> None:
         check("renamed, the meeting keeps its sends", len(browser.execute_script(listed)) == 2, browser.execute_script(listed))
         # Marked confidential after: the switch says where the summary already went; no send offered.
         browser.find_element(By.ID, "confidential-switch").click()
-        wait_for(browser, lambda b: "#équipe" in b.find_element(By.ID, "confidential-left").text, 10)
-        left = browser.find_element(By.ID, "confidential-left").text
+        tip = "return document.getElementById('confidential-left-tip')?.textContent ?? ''"
+        wait_for(browser, lambda b: "#équipe" in b.execute_script(tip), 10)
+        left = browser.execute_script(tip)
         check("marked confidential after a send: the switch says where the summary already went (PDR-0007 §4)",
               "le compte rendu à « #équipe »" in left.replace("\xa0", " "), left)
         check("and still offers « Envoyer… », its sends asked again (D119; CN)", wait_for(browser, lambda b: b.execute_script(offered), 5), browser.execute_script(offered))
@@ -7587,9 +7588,9 @@ def confidential_sent(now: dt.datetime) -> None:
                 check(f"fr: send {round_}: confirmed, kitokey-send started once more, `confirmed_confidential: true` on its input, the address there alone",
                       on == "send-confirm" and len(got) == round_ and json.loads(got[-1]["input"]).get("confirmed_confidential") is True
                       and all(secret not in arg for arg in got[-1]["args"]) and said.startswith("Envoyé à « #équipe »"), [on, got[-1:] and got[-1]["input"].replace(secret, "…"), said])
-            left = wait_for(browser, lambda b: "#équipe" in (b.execute_script("return document.getElementById('confidential-left')?.textContent ?? ''")), 10)
+            left = wait_for(browser, lambda b: "#équipe" in (b.execute_script("return document.getElementById('confidential-left-tip')?.textContent ?? ''")), 10)
             check("fr: the switch says where its summary went (PDR-0007 §4)", left,
-                  browser.execute_script("return document.getElementById('confidential-left')?.textContent ?? null"))
+                  browser.execute_script("return document.getElementById('confidential-left-tip')?.textContent ?? null"))
             # Not confidential: sent as before — no question, no such field on the input.
             page(open_one)
             wait_for(browser, lambda b: b.execute_script(offered), 10)
@@ -17641,7 +17642,7 @@ def confidential_kept(now: dt.datetime) -> None:
     names = lambda folder: sorted(p.name for p in folder.iterdir())
     switch = lambda b, id_: b.find_element(By.ID, id_)
     focused = lambda b: b.execute_script("return document.activeElement.id")
-    left = "return document.getElementById('confidential-left')?.hidden ? '' : (document.getElementById('confidential-left')?.innerText || '')"
+    left = "const t = document.getElementById('confidential-left-tip'); return !t || t.parentElement.hidden ? '' : t.textContent"
 
     def seen(browser, name: str) -> None:
         """A screenshot in the theme its name says."""
