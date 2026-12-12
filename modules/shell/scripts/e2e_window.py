@@ -16126,8 +16126,8 @@ def player_drawn(now: dt.datetime) -> None:
           " --color-voice-others, played 100 %, the rest 45 %; a ghost head; play round 36 px; the media player's keys")
     meetings = WORK / "player-drawn"
     playable = meetings / "2026-10-22_10-00"
+    # 80 s of sound, the meeting as long: long enough for 30 s seeks to land inside it, its end the sound's.
     session(playable, now - dt.timedelta(days=1), 2, {})
-    # 80 s of sound: long enough for 30 s seeks to land inside it.
     with wave.open(str(playable / "local.wav"), "wb") as made:
         made.setnchannels(1)
         made.setsampwidth(2)
@@ -16142,6 +16142,7 @@ def player_drawn(now: dt.datetime) -> None:
         '{"type":"complete","duration":80.0}\n')
     record = json.loads((playable / "session.json").read_text())
     record["tracks"] = {"local": {"device": "Mic"}}
+    record["stopped"] = (dt.datetime.fromisoformat(record["started"]) + dt.timedelta(seconds=80)).isoformat(timespec="seconds")
     (playable / "session.json").write_text(json.dumps(record))
     # Each voice's loudness, laid over the shell's: a silent file has none to draw.
     # Assigning `__TAURI__.core.invoke` is lost without a word (#1395): the whole global is doubled, as #1400's, and the
@@ -16205,13 +16206,15 @@ def player_drawn(now: dt.datetime) -> None:
             (chain.key_down(held).send_keys(key).key_up(held) if held else chain.send_keys(key)).perform()
             landed = wait_for(browser, lambda b, want=want: abs((b.execute_script(READ) or {}).get("now", -9) - want) <= 0.25, 5)
             read = browser.execute_script(READ) or {}
-            if not landed or not read.get("text", "").startswith(clock_said(want)):
+            # Said as the time it landed on: the end is the sound's last frame, a tenth before it.
+            if not landed or not read.get("text", "").startswith(clock_said(read.get("now", -9))):
                 wrong.append([("shift+" if held else "") + repr(key), want, read.get("now"), read.get("text")])
         check("← → 5 s, Shift with ← → and PageUp PageDown 30 s, Home and End, bound at 0 and at the end; aria-valuetext the new time (D164 2)",
               drawn and not wrong, wrong)
         rest = browser.execute_script(READ) or {}
         ActionChains(browser).send_keys(Keys.SPACE).perform()
-        playing = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("playing"), 5)
+        # Read once something is played: at its first frame, no column is yet.
+        playing = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("playing") and (b.execute_script(READ) or {}).get("now", 0) >= 0.5, 5)
         moving = browser.execute_script(READ) or {}
         ActionChains(browser).send_keys(Keys.SPACE).perform()
         paused = wait_for(browser, lambda b: not (b.execute_script(READ) or {}).get("playing"), 5)
