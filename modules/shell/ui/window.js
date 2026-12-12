@@ -902,6 +902,21 @@ function iconChip(said, glyph) {
   return held;
 }
 
+// A row's ring while its minutes are written (D159 3): a track in the edge's colour, an arc in the accent's.
+function makingRing() {
+  const ns = "http://www.w3.org/2000/svg";
+  const ring = document.createElementNS(ns, "svg");
+  ring.setAttribute("viewBox", "0 0 16 16");
+  ring.setAttribute("aria-hidden", "true");
+  ring.classList.add("ring");
+  for (const part of ["track", "arc"]) {
+    const circle = document.createElementNS(ns, "circle");
+    for (const [key, value] of Object.entries({ cx: 8, cy: 8, r: 6, class: part })) circle.setAttribute(key, String(value));
+    ring.append(circle);
+  }
+  return ring;
+}
+
 // The recording's dot (D159): a disc of its own, beating while it records.
 function recordDot() {
   const svg = icon("dot");
@@ -1511,6 +1526,25 @@ function paintMakings() {
     chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
     if (state === null) continue;
     if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
+    // On a row, minutes being written: a ring, not words (D159 3), as Linear's status icons; its name in its label
+    // and the design system's tooltip. No share in the listing: the ring turns, it does not fill. Drawn once, so
+    // that the header's reads do not start its turn over.
+    const ringed = minutes?.kind === "making" && chip_.closest("#meeting") === null;
+    chip_.classList.toggle("tipped", ringed);
+    if (ringed) {
+      // Among the row's marks, on its first line: the row keeps its height (± 0 px).
+      const marks_ = chip_.closest(".session")?.querySelector(".marks");
+      if (marks_ && chip_.parentElement !== marks_) marks_.append(chip_);
+      if (!chip_.querySelector(":scope > .ring")) {
+        chip_.replaceChildren(makingRing(), element("span", "tooltip", words.ring_making));
+        chip_.setAttribute("role", "img");
+        chip_.setAttribute("aria-label", words.ring_making);
+        chip_.removeAttribute("title");
+      }
+      continue;
+    }
+    // Back among the row's states once the ring is gone.
+    if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
     chip_.textContent = minutes

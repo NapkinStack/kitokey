@@ -1811,6 +1811,9 @@ pub struct Window {
     /// Shows: the sidebar, as a list label. When: row: minutes being written. At most: 18
     /// characters. Placeholders: none.
     pub chip_making: &'static str,
+    /// Shows: the sidebar, a row's ring, as its accessible name and tooltip (D159 3). When: row: minutes being
+    /// written. At most: 24 characters. Placeholders: none.
+    pub ring_making: &'static str,
     /// Shows: the sidebar, as a list label. When: row: queued. At most: 18 characters.
     /// Placeholders: none.
     pub chip_waiting: &'static str,
@@ -2767,6 +2770,7 @@ pub fn window(language: Language) -> Window {
             transcript_fetch_then: "Set up transcription",
             minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
+            ring_making: "Summary in progress",
             chip_waiting: "Waiting",
             chip_awaiting: "Needs OK",
             chip_transcribing: "Transcript…",
@@ -3422,6 +3426,7 @@ pub fn window(language: Language) -> Window {
             transcript_fetch_then: "Préparer la transcription",
             minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
+            ring_making: "Compte rendu en cours",
             chip_waiting: "En attente",
             chip_awaiting: "Accord requis",
             chip_transcribing: "Transcription…",

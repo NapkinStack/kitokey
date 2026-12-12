@@ -734,6 +734,16 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* Lighter than a control's glyph (#1094): a mark says what is there, it is not a button. */
 .marks .glyph { stroke-width: 1.75; }
 .sidebar .holds:not(:has(> :not([hidden]))) { display: none; }
+/* Minutes being written, a ring among the marks (D159 3): its track the edge, its arc the accent, a quarter turning at
+   1.2 s, still under reduced motion. Its name in the design system's tooltip, on hover and on the row's keyboard focus. */
+.marks > .chip.making { display: inline-flex; padding: 0; background: none; }
+.ring { width: 1em; height: 1em; }
+.ring circle { fill: none; stroke-width: 2.5; }
+.ring .track { stroke: var(--color-edge); }
+.ring .arc { stroke: var(--color-accent); stroke-dasharray: 9.42 28.27; stroke-linecap: round; transform-origin: 8px 8px; animation: ring-turn var(--d-loop) var(--ease-in-out) infinite; }
+@keyframes ring-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring .arc { animation: none; } }
+.sidebar .session:focus-visible .tipped:not(.hushed) > .tooltip { visibility: visible; }
 .sidebar .session .when { flex: 1 1 auto; }
 .sidebar .session .day, .sidebar .found .passage { font-size: 14px; }
 .sidebar .session .on, .sidebar .found .of, .sidebar .found .at { font-size: 12px; }
