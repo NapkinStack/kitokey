@@ -16391,6 +16391,8 @@ def marks_coloured(now: dt.datetime) -> None:
     stub = ("const [recorded, failed, waiting] = arguments; const real = window.__TAURI__.core;"
             " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'listed'"
             " ? real.invoke(asked, ...rest).then((l) => ({ ...l, sessions: l.sessions.map((s) => nameOf(s) === recorded ? { ...s, state: 'recording' } : s) }))"
+            # The page reads its meeting by `opened`, not from the list: the same meeting recording there too.
+            " : asked === 'opened' ? real.invoke(asked, ...rest).then((o) => nameOf(o.session) === recorded ? { ...o, session: { ...o.session, state: 'recording' } } : o)"
             " : asked === 'makings' ? real.invoke(asked, ...rest).then((m) => ({ ...m, transcripts_failed: { ...m.transcripts_failed, [failed]: 'cut' },"
             " minutes_waiting: [...m.minutes_waiting, waiting] })) : real.invoke(asked, ...rest) }; return refresh();")
 
