@@ -743,7 +743,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .foot nav { display: flex; align-items: center; gap: 4px; margin: 0 -4px; }
 .foot nav #settings-link { margin-left: auto; }
 .foot nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
-.pane { flex: 1; min-width: 0; container: pane / inline-size; }
+.pane { flex: 1; align-self: stretch; min-width: 0; container: pane / inline-size; }
 /* « Enregistré » laid over its own line, never in its flow (D101): over the description it hides the
    while, right-aligned at its end — or on the name's line —, the line's box holding it. */
 .pane > .back { display: none; }
@@ -760,7 +760,13 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 @media (min-width: 840px) {
   body.folded .sidebar { display: none; }
   body.folded .pane > #unfold { display: inline-grid; }
+  /* The toast centred on the pane, beside the sidebar (D161). */
+  body:not(.folded) > .toast { left: 280px; max-width: calc(100vw - 280px - 32px); }
 }
+/* The toast's lane kept free (D161): while it shows, the page ends above it, and a control reached by the keyboard is
+   scrolled above it, never under it (WCAG 2.4.11, technique C43). */
+html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
+body:has(> #toast:not([hidden])) .pane { padding-bottom: 64px; }
 .empty { padding: 28px 24px; }
 .small-said { margin: 8px 0 0; padding: 0; }
 .empty .card { max-width: 480px; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

@@ -178,19 +178,26 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
 .tipped:hover > .tooltip, .tipped:has(> :focus-visible) > .tooltip, [data-keys] .tipped:has(> :focus) > .tooltip { visibility: visible; }
 .tipped.hushed > .tooltip, [data-keys] .tipped.hushed:has(> :focus) > .tooltip { visibility: hidden; }
 
-/* A toast: an action's outcome, said once at the window's foot and gone after 5 s (`role=status`); in the text's
-   colour on the surface's, so that it stands out in both themes. It pops in, unless the system asks for less motion. */
+/* A toast: an action's outcome, said at the content pane's foot, 12 px above it, centred on the pane (D161; GNOME HIG),
+   the pane beside the sidebar set by window.css; 5 s, 10 s with an action, waiting while read (`role=status`). In the
+   text's colour on the surface's, so that it stands out in both themes. It pops in, unless the system asks for less motion. */
 .toast {
-  position: fixed; left: 0; right: 0; bottom: calc(var(--sp-8) * 2 + var(--sp-2)); z-index: 50; width: max-content; max-width: calc(100vw - 32px); margin: 0 auto;
-  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md);
+  position: fixed; left: 0; right: 0; bottom: var(--sp-3); z-index: 50; width: max-content;
+  max-width: calc(100vw - 32px); margin: 0 auto;
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--r-md);
   background: var(--color-text); color: var(--color-surface); box-shadow: var(--e2); font: var(--fs-body) var(--font-text);
   animation: pop var(--d-base) var(--ease-out);
 }
 .toast[hidden] { display: none; }
-/* Its action (D121 4a: « Annuler »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
+/* Its action (D121 4a: « Annuler »; D161: « Ouvrir »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
 .toast .button { height: 24px; min-height: 24px; padding: 0; color: inherit; text-decoration: underline; }
-/* Over the focus at the foot, the toast says it at the top (WCAG 2.4.11). */
-.toast.high { top: var(--sp-8); bottom: auto; }
+/* Its « Fermer » (D161, AdwToast): an icon button in the toast's own colours. */
+.toast-close {
+  display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; flex: none; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: inherit; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out);
+}
+.toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
+.toast-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Tabs (D123's component, D154's look): one component for the meeting's page and Settings, as v5 draws the meeting's

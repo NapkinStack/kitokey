@@ -1658,63 +1658,73 @@ async function askAgain(of, said, again) {
   readMakings();
 }
 
-// D120, criterion 4: an action that succeeds is said by the window's one toast (`#toast`, a status,
-// components.css's `.toast`), for 5 s, never in place: the copies, the diagnostic, the announcement,
-// « Enregistré » in Settings. A failure stays said in place, beside its cause. The host is there from the
-// start, so that a screen reader hears its first words; the small window gives it a line of its bar.
+// D120, criterion 4: an action that succeeds is said by the window's one toast (`#toast`, a status from the first
+// paint, components.css's `.toast`), never in place: the copies, the diagnostic, a version made current, a making
+// ended elsewhere. A failure is never the toast's: it stays said in place, beside its cause, or in the page's banner.
+// D161: one place, the content pane's foot, centred on it (GNOME HIG: « towards the bottom of their parent window…
+// horizontally centered »); 5 s at rest, 10 s with an action; waiting while the pointer rests on it or the focus is in
+// it (WCAG 2.2.1); closed by its « Fermer » or Escape (AdwToast « always ha[s] a close button »). The small window
+// gives it a line of its bar.
 let toastFor = null;
-// Where the toast says it: never over the focus (WCAG 2.2 SC 2.4.11), nor over a control for its five seconds
-// (#1329's audit). At the window's foot when it is free; else at its top (`.high`); else, in a dense page, the
-// first band free of controls going up from the foot — over words only; else at the top if the focus is at the foot.
-// A tab panel is focusable by WAI-ARIA APG's pattern (D123) but holds the controls: it is none itself.
-function placeToast() {
-  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]):not([role=tabpanel])')]
-    .filter((c) => !toast.contains(c) && c.getClientRects().length);
-  const over = (c, t) => {
-    const r = c.getBoundingClientRect();
-    return t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom;
-  };
-  const focused = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-  const free = (t) => !(focused && over(focused, t)) && !controls.some((c) => over(c, t));
-  const foot = toast.getBoundingClientRect();
-  if (free(foot)) return;
-  toast.classList.add("high");
-  if (free(toast.getBoundingClientRect())) return;
-  toast.classList.remove("high");
-  for (let top = foot.top - 4; top >= 8; top -= 4) {
-    if (free({ left: foot.left, right: foot.right, top, bottom: top + foot.height })) {
-      toast.style.top = `${top}px`;
-      toast.style.bottom = "auto";
-      return;
-    }
-  }
-  if (focused && over(focused, foot)) toast.classList.add("high");
+let toastLeft = 0;
+let toastSince = 0;
+// Where the focus came from into the toast: given back to it when the toast goes from under the focus.
+let toastFrom = null;
+
+function toastGone() {
+  clearTimeout(toastFor);
+  toastFor = null;
+  const had = toast.contains(document.activeElement);
+  toast.hidden = true;
+  toast.replaceChildren();
+  if (had && toastFrom?.isConnected) toastFrom.focus();
+  toastFrom = null;
 }
 
-// With an action — « Annuler » after a version made current (D121 4a) —, its button last, as GNOME's and Material's
-// toasts; pressed, the toast goes and the action runs. Never the only way back: « Versions » swaps them again.
+function toastHeld() {
+  return toast.matches(":hover") || toast.contains(document.activeElement);
+}
+
+// Its time runs only while nobody reads it: paused under the pointer or the focus, resumed where it stopped.
+function toastRuns() {
+  if (toast.hidden || toastHeld()) return;
+  clearTimeout(toastFor);
+  toastSince = performance.now();
+  toastFor = setTimeout(toastGone, toastLeft);
+}
+
+function toastWaits() {
+  if (toastFor === null) return;
+  clearTimeout(toastFor);
+  toastFor = null;
+  toastLeft = Math.max(0, toastLeft - (performance.now() - toastSince));
+}
+
+// With an action — « Annuler » after a version made current (D121 4a), « Ouvrir » —, its button after the words, as
+// GNOME's and Material's toasts; pressed, the toast goes and the action runs. « Fermer » last, an icon button.
 function say(text, action = null) {
   clearTimeout(toastFor);
+  toastFor = null;
   toast.replaceChildren(icon("check"), element("span", "", text));
   if (action) {
-    const undo = element("button", "button ghost", action.label);
-    undo.type = "button";
-    undo.addEventListener("click", () => {
-      clearTimeout(toastFor);
-      toast.hidden = true;
-      toast.replaceChildren();
+    const act = element("button", "button ghost", action.label);
+    act.type = "button";
+    act.addEventListener("click", () => {
+      toastGone();
       action.act();
     });
-    toast.append(undo);
+    toast.append(act);
   }
-  toast.classList.remove("high");
-  toast.style.top = toast.style.bottom = "";
+  const close = element("button", "toast-close");
+  close.type = "button";
+  close.setAttribute("aria-label", words.toast_close);
+  close.title = words.toast_close;
+  close.append(icon("x"));
+  close.addEventListener("click", toastGone);
+  toast.append(close);
   toast.hidden = false;
-  if (!document.body.classList.contains("small-window")) placeToast();
-  toastFor = setTimeout(() => {
-    toast.hidden = true;
-    toast.replaceChildren();
-  }, 5000);
+  toastLeft = action ? 10000 : 5000;
+  toastRuns();
 }
 
 // Each reading of the makings numbered: an answer a later reading has overtaken is dropped — the
@@ -1725,6 +1735,7 @@ async function readMakings() {
   const asked = ++makingsAsked;
   const read = await window.__TAURI__.core.invoke("makings").catch(() => null);
   if (asked !== makingsAsked) return;
+  const before = makings;
   makings = read;
   // Only the meeting shown: its page hidden, the last one opened is no longer in front.
   const opened = document.getElementById("meeting").hidden ? null : document.getElementById("minutes-state")?.dataset.name;
@@ -1746,6 +1757,26 @@ async function readMakings() {
     refresh();
   }
   paintMakings();
+  saidMadeHere(before, read, opened);
+}
+
+// D161, criterion 4: a making that ends while this window has the focus — the desktop's notification is then not
+// sent (main.rs, `tell_made`) — and its meeting is not the one shown, said by the toast naming the meeting, with
+// « Ouvrir ». Its own page says it by its card. A failure stays its page's and its row's. A transcript its minutes
+// follow is said once, when they are written.
+const meetingSaid = new Map();
+
+function saidMadeHere(before, now, opened) {
+  if (!before || !now || !document.hasFocus() || words === null) return;
+  const more = (counts, name) => (now[counts]?.[name] ?? 0) > (before[counts]?.[name] ?? 0) && name !== opened;
+  const open = (name) => ({ label: words.toast_open, act: () => { location.hash = `#/meeting/${encodeURIComponent(name)}`; } });
+  for (const name of Object.keys(now.made ?? {})) {
+    if (more("made", name)) say(fill(words.minutes_ready_here, meetingSaid.get(name) ?? name), open(name));
+  }
+  for (const name of Object.keys(now.transcripts_made ?? {})) {
+    const following = now.minutes?.name === name || now.minutes_waiting?.includes(name) || now.between?.includes(name);
+    if (more("transcripts_made", name) && !following) say(fill(words.transcript_ready_here, meetingSaid.get(name) ?? name), open(name));
+  }
 }
 
 // What a meeting holds, at a row's end (boards 2 and 4): an icon each, its word its name and tooltip.
@@ -1781,6 +1812,7 @@ function row(session, words) {
   title.className = "day";
   // Named by its minutes (D48): the name whole in its tooltip, the date beneath it.
   title.textContent = session.title ?? heading(session, words);
+  meetingSaid.set(nameOf(session), title.textContent);
   if (session.title) title.title = session.title;
   if (session.title) when.append(guessedOn(session, words, false));
   else when.append(title);
@@ -2204,12 +2236,21 @@ const element = (tag, className, text) => {
   if (text !== undefined) made.textContent = text;
   return made;
 };
-// The window's one toast (`say`, D120 criterion 4), made once `element` is.
-const toast = element("div", "toast");
-toast.id = "toast";
-toast.setAttribute("role", "status");
-toast.hidden = true;
-document.body.append(toast);
+// The window's one toast (`say`, D120 criterion 4; D161), in index.html from the first paint.
+const toast = document.getElementById("toast");
+toast.addEventListener("pointerenter", toastWaits);
+toast.addEventListener("pointerleave", () => setTimeout(toastRuns));
+toast.addEventListener("focusin", (event) => {
+  if (!toast.contains(event.relatedTarget)) toastFrom = event.relatedTarget;
+  toastWaits();
+});
+toast.addEventListener("focusout", () => setTimeout(toastRuns));
+toast.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  event.preventDefault();
+  toastGone();
+});
 
 // A meeting's context (D59): the field, its count, and the script it is written in. Never more
 // than the shell takes, counted as it counts: in characters, not in UTF-16's units.
@@ -2937,7 +2978,7 @@ function versionsDialog(session, words, kept, names) {
             close();
             await refresh();
             refocus();
-            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => say(fill(words.previous_failed, why))) });
+            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
           });
           return made;
         };
