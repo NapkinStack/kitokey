@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kitokey</title>
+<!-- The canvas before any stylesheet (D166): a cold start never shows a white frame; tokens.css's own values. -->
+<style>
+html { background-color: #F6F7FB; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background-color: #0F1115; } }
+html[data-theme="dark"] { background-color: #0F1115; }
+</style>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="window.css">
 <link rel="stylesheet" href="components.css">

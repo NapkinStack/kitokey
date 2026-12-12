@@ -1,6 +1,6 @@
 ---
 name: pause-and-resume
-description: 'The project''s rules for ending and resuming a session: work committed and pushed before stopping, nothing left running, holds kept, a short resume note in .nstack/local/, when to restart a long session, and a restart that reads the note, renews its holds, runs nstack plan once and checks the session''s settings. Load this playbook when you are touching: stopping, restarting, handing work over, or resuming a session.'
+description: 'The project''s rules for ending and resuming a session: work committed and pushed before stopping, nothing left running, holds kept, a short resume note in .nstack/local/, when to restart a long session, and a restart that reads the note, renews its holds, runs nstack plan once and checks the session''s settings. Load this playbook when you are touching: a work boundary — a pull request merged or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a session.'
 ---
 
 <!-- GENERATED from .nstack/playbooks/pause-and-resume.md by nstack skills - DO NOT EDIT.
@@ -8,8 +8,9 @@ description: 'The project''s rules for ending and resuming a session: work commi
 
 # Playbook — Pause and resume
 
-> **Trigger.** Load this playbook when you are touching: stopping, restarting, handing work over,
-> or resuming a session.
+> **Trigger.** Load this playbook when you are touching: a work boundary — a pull request merged
+> or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a
+> session.
 >
 > **This project's own rules** on the subject, when it has any: `docs/project/rules/pause-and-resume.md`
 > — read them with this playbook. They add to it or tighten it.
@@ -57,6 +58,16 @@ task:
   past the cache's life the whole context is paid again at the next turn, so a large context
   that waits costs most, and the restart loses nothing the wait would not;
 - or when the person asks.
+
+**Tell your person.** A session cannot restart itself: the person, or a coordinator, opens the
+next one. At a boundary past the budget, or at any boundary when none is written, say it in one
+sentence — the boundary reached, what a restart buys (less paid per turn, a sharper reading), and
+the gesture: you write the note and stop, they open a new session and say "resume from the note". If they go on, go on: it is their
+call. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
+in the session, with what the tool's window is; the decider's word writes it, "none" included.
+Your tool may show how full its context is (a status line, `/status`, `/context`); a reminder
+that reads it is an agent-side tool, added by a tooling review against a measured cost
+(`tooling-review.md`), never one that stops a session.
 
 A session cut on a token count alone, mid-task, loses what it had
 excluded: its successor tries the same lead again. Near the tool's own limit, with no boundary
@@ -115,7 +126,7 @@ give the hold back (`nstack unclaim`) for them to claim. Never hand over a clone
    (`.nstack/handbook/project.md`, *Who holds a deliverable*).
 3. **`nstack plan`, once**: what changed while you were away — merges, holds, what turned stale.
    Where it disagrees with the note, the repository is right; the note was the past.
-4. **Check the session before the first gesture.** `nstack agent status` says who it runs as;
+4. **Check the session before the first gesture.** Where `NSTACK_AGENT` is set, `nstack agent status` says who it runs as (unset, you run as your person: skip it);
    your tool's own status command says the model and effort it runs with —
    and they are the ones the person set — for an agent, in its own settings file
    (`.nstack/handbook/INSTALL.md`); `nstack plan` shows your holds under this session.

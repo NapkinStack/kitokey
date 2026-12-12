@@ -26,7 +26,14 @@ URL read anonymously — and what it is read at: the commit, or with no history 
 tree's hash (`sha256sum` of each file, sorted, hashed). It refuses a git source with
 uncommitted changes. A later change to the source is read again before stage 4, never mixed in.
 The study finds whether users consume the source's root; when they do, the project made here
-only holds stages 1 to 3, and its `adoption.md` moves to the source's branch at stage 4.
+only holds stages 1 to 3, and its `adoption.md` is copied onto the source's branch at stage 4.
+
+**Labels and token.** On GitHub, the framework's labels (G11) are created by the decider's
+`nstack settings --apply`, under their own login to the forge's CLI or a token in `GH_TOKEN` (or
+`GITHUB_TOKEN`); `nstack adopt start` does not create them. `nstack doctor` reads the repository
+with a token in `GH_TOKEN` (or `GITHUB_TOKEN`) that may read its settings. Tell the decider both
+gestures, for the repository that will hold the project: the new one, once it has its remote — or,
+for a root its users consume, the source's own, at stage 4. With no forge, neither applies.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -93,6 +100,10 @@ correct; a decider who asks gets a short, realistic example, never a longer expl
 - which agent tools the team uses — propose those whose files the study found (`CLAUDE.md`,
   `.cursor/`, `GEMINI.md`…): the `agents` answer, `nstack config agents "<list>"`, which writes
   an adapter only for a tool that does not read `AGENTS.md` by default (`04-ai-context.md` §3);
+- which agent-side tools the project already runs — the hooks, servers and output filters the
+  study found: each a row of `.nstack/tooling-profile.md` with the decider's word, written by
+  stage 5's pull request; then the tools the product needs and no row fills, `tooling-review.md`'s
+  product scope;
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
@@ -100,7 +111,9 @@ Record each answer as `R1`, `R2`… with the numbers it settles, and write the a
 their *Settled by*. The decider's words are your material, not the record: **rewrite** each
 answer as an expert would, in the project's language, and when you changed its sense, read your
 version back for the decider to **confirm** before it is written. A question the decider cannot
-answer now stays open, and blocks only the claims it settles.
+answer now stays open, and blocks only the claims it settles — until the go: an assumption
+nobody can settle is then answered "not known" by the decider, recorded as an `R`, its risk a
+debt of the proposal.
 
 ## 3. Proposal
 
@@ -112,7 +125,9 @@ Write section 3:
   covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out
   in the engine's module folders (`modules`, `services`, `apps`, `packages`, `contracts`,
   `platform`, stage 1): it moves nothing, and the engine may give such a folder a role a move
-  would change. A file outside the folder that the build reads stays
+  would change. On the route below, code that moving would change for its users, or whose path
+  something reads — a hook, the forge's dependency updates, a test fixture — stays too: the cut
+  names each such folder and why. A file outside the folder that the build reads stays
   where the build expects it, and the cut says so; so does an entry users consume at the root
   (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
@@ -139,7 +154,9 @@ than it says. Each objection cites its line.
 
 The decider decides: **go**, **clarify** (a new round on the open questions), or **stop**.
 Record `decision`, `decided_on`, and `decider`: one person's GitHub handle. `nstack adopt
-import` refuses anything short of a dated go by one named person.
+import` refuses anything short of a dated go by one named person. A go settles every assumption
+of section 1, each by the answer that settled it: `nstack plan` and `adopt import` refuse one left
+open (rule C7, `.nstack/handbook/RULES.md`).
 
 ## 4. Import
 
@@ -181,13 +198,26 @@ own repository, which the decider merges by pull request. Stage 4's `adopt impor
 are `main`'s own ancestors, and git follows an unchanged moved file as a rename. No verb does it
 yet; record each step in section 4, with `adoption.md` copied onto the branch.
 
-1. On the branch, unless the cut keeps the source's layout (then nothing moves), move the code
+1. On the branch, unless the cut keeps a folder where it is (stage 3), move the code
    into `modules/<name>/` with `git mv`, so its history follows
    and every tag stays on its commit, its content unchanged. Lay the framework's files beside
-   it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
-   decider's call, never overwritten.
-2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code.
-3. Equivalence, with the branch as the source: a user's project at the oldest version the
+   it, rendered by `nstack init` in a scratch folder and copied. A file both have is the
+   decider's call, never overwritten blind: propose each in one table — the file, its kind, what
+   of the source's it keeps and where — for the decider to confirm or correct line by line. By
+   default, a **seat** keeps the source's (`.nstack/handbook/00-overview.md` §5, *Method and
+   seat*); a **method** file takes the generated one and keeps of the source's only the lines it
+   needs to work — a CI step, an ignore, an owner, a dependency ecosystem — and drops one that
+   contradicts the method; what else it said is study material for the context pull request
+   (stage 5), through the interview, cited. A check of the source that guards such a file follows
+   the decision, its content changed as the table says — the decider's word is the asking this
+   stage requires for more than an argument —, recorded in section 4.
+2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code
+   but the folders the cut keeps where they are.
+3. Write what `adopt import` would have: each module's description — `MANIFEST.yaml`, its
+   `responsibility` the proposal's sentence and its verbs, `AGENTS.md`, `README.md`, `tests/` — and
+   the cut drawn in `modules/README.md`. `nstack fitness`
+   is green on the branch before its pull request.
+4. Equivalence, with the branch as the source: a user's project at the oldest version the
    decider still supports (named in the proposal; the study says which versions move together,
    such as an engine and its template)
    updates across it; a project created from it equals that updated one; what users install from
@@ -199,8 +229,9 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
 ## 5. Context
 
 One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
-the responsibility and the module map written at import leave out, the project's rules
-(`docs/project/rules/`), and the charter or the front page's sentence. The method files — the
+the responsibility and the module map written at stage 4 leave out, the project's rules
+(`docs/project/rules/`), the tooling profile's rows the interview recorded, and the charter or
+the front page's sentence. The method files — the
 kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A source's own
 `AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
 code does not prove, goes through the interview like any other claim. So is an intent file the
@@ -213,16 +244,25 @@ for these files on every task, and a generated one tells it nothing it could not
 
 - **Every sentence cites its source** at its end: an answer or a claim of `adoption.md`, `(R2)`,
   `(C7)`, or `(R2, C7)`. A sentence with no source is not written. `adoption.md` stays as the
-  record these ids point to. A rule's source goes in its *Why* column, not in brackets.
+  record these ids point to. A rule's source goes in its *Why* column, not in brackets. An answer
+  you settled from another without asking is not an `R`: show it at the read-back, where the
+  decider's word makes it one.
 - **Only what nothing else states.** A claim the code proves — a framework, a command a
   manifest declares, a folder's layout — or a sentence another file of the project holds is left
-  out, so the file stays short. Every answer that names a user, an invariant or a cost lands in one.
+  out, so the file stays short: check each sentence against the files `04-ai-context.md` §7
+  names. Every answer that names a
+  user, an invariant or a cost lands in one. A module has one criticality: a context file may
+  explain why a part of it costs less to change, never lower its rigour.
+- **What the adoption makes false.** Re-read the source's own documents the study cites: a
+  statement the adoption contradicts — no `modules/` folder, no project rules — is corrected in
+  this pull request, cited.
 - **Read-back.** Before the pull request, show the decider the files' text, not the diff: a few
   minutes. The decider corrects in their own words; you rewrite each correction as in stage 2,
   read it back, and record it as a new answer it then cites (`R6`).
 - **Test.** The verifier, in a fresh session given only these files, answers each interview
-  question; an answer that differs from the decider's names a missing sentence. The result is in
-  the test sheet.
+  question a future task needs; an answer that differs from the decider's names a missing
+  sentence. A question about the adoption itself — what was imported, what was left — is
+  `adoption.md`'s, not theirs. The result is in the test sheet.
 
 From its merge, the kernel's rule holds (§9): **a person's correction of an agent, on what a
 context file should have said, becomes a sentence of that file in the task's own pull
