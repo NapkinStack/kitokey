@@ -488,15 +488,16 @@ def buttons_fit(browser, root: str, name: str) -> None:
 
 
 def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
-    """D165 criterion 2: the button `at` (a CSS selector) read at rest, clicked, then read each 0.1 s while its fetch
-    comes — its role, name, value, box and the words beside it — until it is gone or `seconds` have passed."""
+    """D165 criterion 2: the button `at` (a CSS selector) read at rest, reached and pressed, then read each 0.1 s while its
+    fetch comes — its role, name, value, box, the words beside it and whether it holds the focus — until it is gone or
+    `seconds` have passed."""
     read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
             " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
             " now: e.getAttribute('aria-valuenow'), box: [r.x, r.y, r.width, r.height], text: e.textContent.trim(),"
-            " says: says ? says.textContent : null}")
+            " says: says ? says.textContent : null, focused: document.activeElement === e}")
     rest = browser.execute_script(read, at)
-    browser.execute_script("document.querySelector(arguments[0]).click()", at)
+    browser.execute_script("const e = document.querySelector(arguments[0]); e.focus(); e.click()", at)
     seen, start = [], time.monotonic()
     while time.monotonic() < start + seconds:
         got = browser.execute_script(read, at)
@@ -510,13 +511,15 @@ def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
 
 def measured_where_asked(got: dict, task: str, rising: bool = True) -> bool:
     """D165 criterion 2: pressed, the button's box (± 1 px in x, y, width and height) became a progressbar named by its
-    task, its value rising, the bytes said beside it."""
+    task, its value rising, the bytes said beside it; the focus that pressed it on it, never on the page's start
+    (WCAG 2.2 SC 2.4.3, D101; ines on #1572)."""
     rest, seen = got["rest"], got["seen"]
     values = [int(s["now"]) for s in seen if s["now"] is not None]
     return (bool(rest) and rest["tag"] == "button" and rest["role"] is None and bool(seen)
             and all(s["label"] == task and abs(a - b) <= 1 for s in seen for a, b in zip(s["box"], rest["box"]))
             and len(values) == len(seen) and values == sorted(values) and (not rising or len(set(values)) >= 2)
-            and all(s["says"] and re.match(r"\d[\d,.]* \S+ (sur|of) \d", s["says"]) for s in seen))
+            and all(s["says"] and re.match(r"\d[\d,.]* \S+ (sur|of) \d", s["says"]) for s in seen)
+            and all(s["focused"] for s in seen))
 
 
 def nothing_private(browser, name: str) -> None:
@@ -1613,6 +1616,11 @@ def model_offered(now: dt.datetime) -> None:
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
+        # D165: the caption now under the button; at 420 px it holds in its card (ines on #1572).
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#model-state", "Settings, the model offered (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -1627,6 +1635,10 @@ def model_offered(now: dt.datetime) -> None:
         check("once clicked, it is said coming, and not offered again", coming or measured["seen"], browser.execute_script(said))
         again = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not fetched.exists() and asked != [], asked)
+        # Its progress gone under the focus, the focus on what takes its place, the offer again (WCAG 2.4.3, D101; ines on #1572).
+        held = browser.execute_script("const a = document.activeElement; return [a.id, a.tagName.toLowerCase()]")
+        check("in Settings, its fetch refused: the focus that was on its progress on the offer again, never on the page's start (D101, D165)",
+              held == ["model-fetch", "button"], held)
         (served / "model.bin").write_bytes(right)
         press(browser, "model-fetch")
         ready = wait_for(browser, lambda b: "Prêt" in b.execute_script(said), 15)
@@ -1716,6 +1728,10 @@ def model_offered(now: dt.datetime) -> None:
         check("while it comes, the meeting says so and offers it no more", coming or measured["seen"], browser.execute_script(waits))
         made = wait_for(browser, lambda b: heard.exists(), 15)
         check("fetched from the meeting, its transcript is made", made and fetched.read_bytes() == right)
+        # Its progress gone under the focus, the transcript being made: the focus left in the page, never on its start (ines on #1572).
+        held = browser.execute_script("const a = document.activeElement; return !a || a === document.body ? 'body' : [a.id, !!a.closest('#meeting')]")
+        check("on a meeting's page, its fetch done: the focus that was on its progress kept in the page, never on its start (WCAG 2.4.3, D101, D165)",
+              held != "body" and held[1], held)
     # A model the user named, not on this computer: theirs, nothing offered.
     named = Window(meetings, "fr_FR.UTF-8", f'model = "{WORK / "mine.bin"}"\n')
     named.env.update(XDG_DATA_HOME=str(WORK / "data-named"), KITOKEY_MODEL_PUBLISHED=window.env["KITOKEY_MODEL_PUBLISHED"])
@@ -1804,6 +1820,9 @@ def models_listed(now: dt.datetime) -> None:
         check("one fetch at a time: nothing else is offered meanwhile", browser.execute_script(offers) == 0, browser.execute_script(offers))
         again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(small_row) and "%" not in b.execute_script(small_row), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not (models / "ggml-small-q8_0.bin").exists())
+        held = browser.execute_script("const a = document.activeElement; return [a.tagName.toLowerCase(), !!a.closest('[data-offered=\"ggml-small-q8_0.bin\"]')]")
+        check("in Settings' list, its fetch refused: the focus that was on its progress on the row's offer again, never on the page's start (D101, D165)",
+              held == ["button", True], held)
         (served / "small.bin").write_bytes(small)
         notified = WORK / "notified-small"
         monitor = subprocess.Popen(
@@ -3546,9 +3565,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         press(browser, "llm-fetch")
         # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
         gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
-        after_again = browser.execute_script(focused)
-        check("Réessayer pressed, what says it coming in its place: the focus not left to the page's start (WCAG 2.4.3, D101)",
-              gone and after_again != "body", [gone, after_again])
+        after_again = browser.execute_script("const a = document.activeElement; return [a.id, a.getAttribute('role')]")
+        check("Réessayer pressed, its progress in its place holds the focus, never the page's start (WCAG 2.4.3, D101, D165)",
+              gone and after_again == ["llm-fetch", "progressbar"], [gone, after_again])
         written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
         check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
               written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,
