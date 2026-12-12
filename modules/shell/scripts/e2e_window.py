@@ -16583,6 +16583,23 @@ def ring_on_row(now: dt.datetime) -> None:
                            and ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown"), 3)
         check("its tooltip « Compte rendu en cours », on hover and on the row's keyboard focus (D159 3)",
               hovered and focused and (tip or {}).get("text") == "Compte rendu en cours", [hovered, focused, tip])
+        # Escape hides it, and it comes back: on the next hover once the focus has left, and once the pointer has left
+        # and come back (WCAG 2.2 SC 1.4.13 Dismissible, not lost; ines F1 on #1584).
+        shown_ = lambda b: ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown")
+        chip = browser.find_element(By.CSS_SELECTOR, f"{row} .chip.making")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        hushed = not shown_(browser)
+        browser.execute_script("document.activeElement.blur()")
+        ActionChains(browser).move_to_element(chip).perform()
+        after_blur = wait_for(browser, shown_, 3)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        hushed_hover = not shown_(browser)
+        ActionChains(browser).move_by_offset(600, 300).perform()
+        ActionChains(browser).move_to_element(chip).perform()
+        after_leave = wait_for(browser, shown_, 3)
+        check("Escape hides its tooltip; it shows again on the next hover, after the focus left and after the pointer left (SC 1.4.13)",
+              hushed and after_blur and hushed_hover and after_leave, [hushed, after_blur, hushed_hover, after_leave])
+        ActionChains(browser).move_by_offset(600, 300).perform()
         check("a row with a ring: axe finds no violation", not axe_violations(browser))
         # Shot at rest: the row's focus ring is D162's, not this ring's.
         browser.execute_script("document.activeElement.blur()")
