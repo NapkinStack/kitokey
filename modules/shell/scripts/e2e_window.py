@@ -16134,6 +16134,12 @@ def player_drawn(now: dt.datetime) -> None:
         made.setframerate(16000)
         made.writeframes(bytes(2 * 16000 * 80))
     (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    # Its transcript there: before one, the drawing is a bare track and no waveform is read (#1116, D158).
+    (playable / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":40.0,"text":"Bonjour à tous."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":40.0,"end":80.0,"text":"Bonjour."}\n'
+        '{"type":"complete","duration":80.0}\n')
     record = json.loads((playable / "session.json").read_text())
     record["tracks"] = {"local": {"device": "Mic"}}
     (playable / "session.json").write_text(json.dumps(record))
