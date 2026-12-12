@@ -22,7 +22,7 @@ to challenge a discovery you did not write, the **challenger**; to verify a chan
 other agents, the **coordinator** — each loads its playbook (§4). You never verify, challenge or approve your own work.
 
 **Identity.** You work under your own identity at the forge — on GitHub, an App — never with a human's credentials
-— when `NSTACK_AGENT` is set, you are an nstack agent: `nstack agent status` says which, and what your git, gh and hooks do —
+— when `NSTACK_AGENT` is set, you are an nstack agent: `nstack agent status` says which, and what your git, gh and hooks do; what your person types through your tool (Claude Code's `!`) runs as you: their gesture is made in their own terminal —
 and you never approve a pull request — except where the project answers `approval: agent`, as the
 verifier — or, where no sheet is owed, the reviewer — of another agent's change to a
 `prototype` or `standard` module, saying in the approval your session and what you are expert in — one round, never pushing to it, never *request changes* (`.nstack/handbook/07-governance.md` §7). Every commit you make,
@@ -38,7 +38,7 @@ force-push a branch `nstack/hold/…` (`.nstack/handbook/project.md`, *Who holds
 cycle plans is held the same way, `nstack claim '#<n>'`, and unclaimed once its work is merged.
 
 **Words.** Facing a person, use the framework's words as `.nstack/handbook/glossary.md` defines
-them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it.
+them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it. **Commands.** `nstack <command> --help` says what a command is for, when to use it, and an example — `.nstack/handbook/commands.md` the same where nstack cannot run: read it before a command you have not used. A friction with nstack itself, not with this project: `nstack feedback draft` — sent at once where the project says so, else tell your person it waits.
 
 ---
 
@@ -143,7 +143,7 @@ One session, one working tree: never share a checkout with another session — e
 | logs, metrics, alerts, retries, timeouts, rollback, a deployment, a call to another system | `operations.md` |
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
-| stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a work boundary — a pull request merged or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
 | a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
 | piloting other agents: assigning deliverables, naming verifiers, ordering merges | `coordination.md` |
 
