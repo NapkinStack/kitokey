@@ -11,11 +11,17 @@ name: Pull request
 # and an attested record, pushed as notes, is no event that could replace it (D218, #394): its
 # event is its own status, `nstack / local checks`, when a ruleset requires it (D221, #399).
 #
-# The description is untrusted input: it reaches nstack through env:, never a script.
+# The title is read too: K3 checks it names the deliverable as the squash leaves it on main (#666).
+#
+# The description and the title are untrusted input: they reach nstack through env:, never a script.
 
+# merge_group: a merge queue waits on every required check, this one included. A group has no
+# description: the pull request was judged before it entered the queue, so the job is skipped there,
+# which counts as passed.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  merge_group:
 
 permissions:
   contents: read        # the head, and the attested record in the remote's notes (A1, A2)
@@ -24,12 +30,13 @@ permissions:
 # Each event's run reads the description and the head as they were at that event: a later event
 # of the same pull request cancels the earlier run, so the verdict shown is the last one's.
 concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   description:
     name: Test sheet and cycle
+    if: github.event_name == 'pull_request'
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +52,7 @@ jobs:
       - name: Test sheet and cycle
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}

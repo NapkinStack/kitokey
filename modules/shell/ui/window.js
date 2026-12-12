@@ -206,7 +206,7 @@ function destinationForm(words, locked, prefix, added) {
   address.setAttribute("aria-describedby", `${prefix}-address-said`);
   const addressSaid = element("p", "says", words.destination_address_said);
   addressSaid.id = `${prefix}-address-said`;
-  const add = element("button", "open", words.destination_add);
+  const add = element("button", "button secondary", words.destination_add);
   add.type = "button";
   add.id = `${prefix}-add`;
   add.disabled = locked;
@@ -1093,7 +1093,7 @@ function refusalNote(of, text) {
 }
 
 // « Annuler » (D92): what is made of the meeting ends within two seconds, or leaves the line.
-function cancelButton(said, id, look = "open") {
+function cancelButton(said, id, look = "button secondary") {
   const cancel = element("button", look, words.making_cancel);
   cancel.type = "button";
   if (id) cancel.id = id;
@@ -1142,9 +1142,13 @@ function paintState(said, shown, of) {
   if (said.dataset.key === key && said.childElementCount > 0) {
     const time = said.querySelector(".by");
     if (time) time.textContent = `${by} · ${minutes}`;
-    return;
+    // A fetch measured in its button (D165): its value moved in place.
+    return measuredAgain(said, makings?.model_fetching);
   }
   said.dataset.key = key;
+  return keepingFocus(said, () => drawState(said, shown, of, offered));
+}
+function drawState(said, shown, of, offered) {
   if (shown === null) return said.replaceChildren();
   // Being made: said by the page's one bar across both steps, not by its card (D92, `paintBar`).
   if (shown.kind === "making") {
@@ -1162,7 +1166,10 @@ function paintState(said, shown, of) {
       cancelledFrom = null;
     }
   } else if (shown.kind === "model") {
-    if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
+    // Coming: its offer measured in its own box (D165) — what it waits for said as before, so nothing before the
+    // box moves; the progress says it comes. Fetched from elsewhere, no box: said coming in words.
+    if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
+    else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
     else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
   } else if (shown.kind === "ollama") {
     // Silent: said where to get it, and tried again on a click; holding none: its model offered,
@@ -1173,15 +1180,16 @@ function paintState(said, shown, of) {
       // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
       const held = said.contains(document.activeElement);
       said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
-      if (held) said.querySelector("button")?.focus();
+      // Become its progress, the focus on it (D101, D165): never left to the page's start.
+      if (held) said.querySelector("button, .measured")?.focus();
     } else if (shown.silent) {
-      const again = element("button", "open", of.try_again);
+      const again = element("button", "button secondary", of.try_again);
       again.type = "button";
       again.id = of.again;
       again.addEventListener("click", () => askAgain(of, said, again));
       said.replaceChildren(element("span", "what", words.welcome_ollama_silent), again);
     } else {
-      const fetch_ = element("button", "open", words.minutes_fetch_then);
+      const fetch_ = element("button", "button secondary", words.minutes_fetch_then);
       fetch_.type = "button";
       fetch_.id = "ollama-fetch";
       fetch_.disabled = shown.busy;
@@ -1193,12 +1201,12 @@ function paintState(said, shown, of) {
       said.replaceChildren(element("span", "what", words.confidential_ollama_empty), fetch_);
     }
   } else if (shown.kind === "awaiting") {
-    const agree = element("a", "open", words.agree_open);
+    const agree = element("a", "button secondary", words.agree_open);
     agree.id = "minutes-agree";
     agree.href = `#/agree/${said.dataset.name}`;
     said.replaceChildren(element("span", "what", fill(words.minutes_awaiting, shown.host)), agree);
   } else {
-    const again = element("button", "open", of.try_again);
+    const again = element("button", "button secondary", of.try_again);
     again.type = "button";
     again.id = of.again;
     again.addEventListener("click", () => askAgain(of, said, again));
@@ -1210,11 +1218,64 @@ function paintState(said, shown, of) {
   }
 }
 
+// A model's fetch measured where it was asked (D165): the button's own box becomes its progress, as the App Store's
+// and GNOME Software's do (Apple HIG: « When possible, use a determinate progress indicator »). Its label, unseen,
+// holds the box; the share done fills its foot and is said in it; the bytes beside, in its caption, then the time
+// left once its speed is measured over 2 s (D143). Focusable by script alone: the focus that pressed it stays (D101).
+let fetchSpeed = null;
+// A model's fetch — its button or its progress — drawn, or gone, under the focus: the focus on what takes its place —
+// the same id, else the nearest control left —, never the page's start (WCAG 2.2 SC 2.4.3, D101; ines on #1572).
+// Only a fetch's: any other state of a card keeps its own way.
+function keepingFocus(root, draw) {
+  const at = document.activeElement;
+  const fetch_ = at && root?.contains(at) && (at.matches(".measured") || at.id === "model-fetch" || at.id.startsWith("fetch-"));
+  const place = fetch_ ? placeOf() : null;
+  const drawn = draw();
+  if (place) placeBack(place);
+  return drawn;
+}
+function measure(bar, says, coming) {
+  const share = Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
+  bar.setAttribute("aria-valuenow", String(share));
+  bar.querySelector(".done").style.width = `${share}%`;
+  bar.querySelector(".share").textContent = fill(words.fetch_share, share);
+  const now = Date.now();
+  if (fetchSpeed?.file !== coming.file || coming.held < fetchSpeed.held) fetchSpeed = { file: coming.file, at: now, held: coming.held };
+  const seconds = (now - fetchSpeed.at) / 1000;
+  const rate = seconds >= 2 ? (coming.held - fetchSpeed.held) / seconds : 0;
+  says.textContent = rate > 0 && coming.held < coming.bytes
+    ? fill(words.first_got_left, size(coming.held, words), size(coming.bytes, words), length((coming.bytes - coming.held) / rate))
+    : fill(words.first_got, size(coming.held, words), size(coming.bytes, words));
+  // Heard as its share alone: the bytes are its description, the caption, said once (ines on #1572).
+  bar.setAttribute("aria-valuetext", fill(words.fetch_share, share));
+}
+function measured(button, says, task, coming) {
+  const bar = element("div", `${button.className} measured`);
+  bar.id = button.id;
+  bar.tabIndex = -1;
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", task);
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  if (says.id) bar.setAttribute("aria-describedby", says.id);
+  const label = element("span", "held");
+  label.append(...button.childNodes);
+  bar.append(label, element("span", "share"), element("i", "done"));
+  measure(bar, says, coming);
+  return bar;
+}
+// Drawn again while its fetch comes: the same progress, its value moved — never a new one under the focus.
+function measuredAgain(root, coming) {
+  const bar = root?.querySelector(".measured");
+  const says = bar && document.getElementById(bar.getAttribute("aria-describedby") ?? "");
+  if (bar && says && coming) measure(bar, says, coming);
+}
+
 // The tray's own fetch of the default model, offered where the window says it is missing (D36).
 // On a meeting's page it names what follows, the transcript (#933); in Settings, the download alone.
-// Drawn as its button and the caption that says its host (D145).
-function modelFetch(busy = false, said = words.model_offer) {
-  const fetch_ = element("button", "open", fill(said, size(makings.model_offer_bytes, words)));
+// Drawn as its button and the caption that says its size and host (D145, D165); coming, as its progress.
+function modelFetch(busy = false, said = words.model_offer, coming = null) {
+  const fetch_ = element("button", "button secondary", said);
   fetch_.type = "button";
   fetch_.id = "model-fetch";
   // Fetched from Hugging Face: its mark before the words (#1238), its host in the caption under it (D145).
@@ -1228,40 +1289,30 @@ function modelFetch(busy = false, said = words.model_offer) {
     await readMakings();
     placeBack(place);
   });
-  // Its host under the button, never in it, as `kitokey-llm`'s offer says it (D145, #1461).
-  const from = element("span", "says llm-from", fill(words.llm_from, makings.model_offer_host));
+  // Its size and host under the button, never in it, as `kitokey-llm`'s offer says it (D145, #1461, D165).
+  const bytes = size(makings.model_offer_bytes, words);
+  const from = element("span", "says llm-from", said === words.model_offer ? fill(words.llm_from, bytes, makings.model_offer_host) : fill(words.fetch_once_from, bytes, makings.model_offer_host));
   from.id = "model-fetch-from";
   fetch_.setAttribute("aria-describedby", from.id);
-  return [fetch_, from];
+  return [coming ? measured(fetch_, from, words.fetching_hearing, coming) : fetch_, from];
 }
 
-// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: how far and how long
-// while it comes — its speed measured from the first reading of this fetch —, or why it failed.
-let llmSpeed = null;
+// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: measured in its button while it
+// comes (D165), or why it failed.
 function llmShown() {
   const offer = makings?.llm_offer;
   const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
-  if (!coming) llmSpeed = null;
   if (!offer) return null;
-  if (coming) {
-    const far = Math.floor((100 * coming.held) / Math.max(coming.bytes, 1));
-    const now = Date.now();
-    if (llmSpeed === null || coming.held < llmSpeed.held) llmSpeed = { at: now, held: coming.held };
-    const seconds = (now - llmSpeed.at) / 1000;
-    const rate = seconds >= 2 ? (coming.held - llmSpeed.held) / seconds : 0;
-    const left = rate > 0 ? Math.max(1, Math.ceil((coming.bytes - coming.held) / rate / 60)) : null;
-    return { state: "far", said: left === null ? fill(words.offered_far, far) : fill(words.llm_far, far, left) };
-  }
+  if (coming) return { state: "far" };
   const busy = makings.model_fetching !== null;
   return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
 }
 
 // What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
 function llmDrawn(shown, id) {
-  if (shown.state === "far") return [element("span", "says", shown.said)];
   const offer = makings.llm_offer;
-  const label = shown.state === "failed" ? words.try_again : fill(words.llm_offer, size(offer.bytes, words));
-  const fetch_ = element("button", "open", label);
+  const label = shown.state === "failed" ? words.try_again : words.llm_offer;
+  const fetch_ = element("button", "button secondary", label);
   fetch_.type = "button";
   fetch_.id = id;
   fetch_.disabled = shown.busy;
@@ -1274,10 +1325,11 @@ function llmDrawn(shown, id) {
     placeBack(place);
   });
   if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
-  // Its host under the button, never in it, as the welcome says it (D126, #1461).
-  const from = element("span", "says llm-from", fill(words.llm_from, offer.host));
+  // Its size and host under the button, never in it, as the welcome says it (D126, #1461, D165).
+  const from = element("span", "says llm-from", fill(words.llm_from, size(offer.bytes, words), offer.host));
   from.id = `${id}-from`;
   fetch_.setAttribute("aria-describedby", from.id);
+  if (shown.state === "far") return [measured(fetch_, from, words.fetching_writing, makings.model_fetching), from];
   return [fetch_, from];
 }
 
@@ -1291,33 +1343,46 @@ function paintOffered(list = document.getElementById("offered")) {
     // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
     const llm = absent ? llmShown() : null;
     const here = item.dataset.here === "true" || (absent && makings.llm_here);
-    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? `far ${far}` : absent ? "absent" : coming ? "busy" : "offered";
-    if (item.dataset.kind === kind) continue;
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? "far" : absent ? "absent" : coming ? "busy" : "offered";
+    if (item.dataset.kind === kind) {
+      measuredAgain(item.querySelector(".state"), coming);
+      continue;
+    }
     item.dataset.kind = kind;
     // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
     if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
-    if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
-    else if (llm) {
-      const held = state.contains(document.activeElement);
-      state.replaceChildren(...llmDrawn(llm, "offered-llm"));
-      if (held) state.querySelector("button")?.focus();
-    }
-    else if (far !== null) state.replaceChildren(element("span", "says", fill(words.offered_far, far)));
-    else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
-    else {
-      const fetch_ = element("button", "open", words.offered_fetch);
-      fetch_.type = "button";
-      fetch_.disabled = kind === "busy";
-      fetch_.addEventListener("click", async () => {
-        waiting(fetch_, true);
-        const { invoke } = window.__TAURI__.core;
-        const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
-        await asked.catch(() => {});
-        readMakings();
-      });
-      state.replaceChildren(fetch_);
-    }
+    keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
+  }
+}
+function drawOffered(item, state, kind, llm, far, coming) {
+  const absent = item.dataset.by === "absent";
+  if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+  else if (llm) {
+    const held = state.contains(document.activeElement);
+    state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+    if (held) state.querySelector("button, .measured")?.focus();
+  }
+  else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
+  else {
+    const fetch_ = element("button", "button secondary", words.offered_fetch);
+    fetch_.type = "button";
+    // Its id, its progress's too: the focus that pressed it found again on each drawing (D101, ines on #1572).
+    fetch_.id = `fetch-${item.dataset.offered}`;
+    fetch_.disabled = kind === "busy";
+    fetch_.addEventListener("click", async () => {
+      waiting(fetch_, true);
+      const { invoke } = window.__TAURI__.core;
+      const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
+      await asked.catch(() => {});
+      readMakings();
+    });
+    // Coming: measured in its own box, the bytes beside (D165).
+    if (far !== null) {
+      const says = element("span", "says");
+      says.id = `${item.dataset.offered}-far`;
+      state.replaceChildren(measured(fetch_, says, words.fetching_hearing, coming), says);
+    } else state.replaceChildren(fetch_);
   }
 }
 
@@ -1326,17 +1391,21 @@ function paintModel(state = document.getElementById("model-state")) {
   if (!state?.dataset.missing || makings === null) return;
   const busy = makings.model_fetching !== null && !makings.model_coming;
   const kind = makings.model_coming ? "coming" : makings.model_needed ? (busy ? "needed busy" : "needed") : "named";
-  if (state.dataset.kind === kind) return;
+  if (state.dataset.kind === kind) return measuredAgain(state, makings.model_fetching);
   // Offered or coming, and now neither: the default model came — the page drawn as it now is,
   // once: the drawing paints the makings again, this card still in it.
   const came = kind === "named" && state.dataset.kind;
   state.dataset.kind = kind;
   if (came) return refresh();
   state.querySelector(".says").textContent = { coming: words.model_coming, named: words.model_named_missing }[kind] ?? words.model_missing;
-  state.querySelector("#model-fetch")?.remove();
-  state.querySelector("#model-fetch-from")?.remove();
-  // Another model coming: offered, not yet clickable — one fetch at a time (D37).
-  if (kind.startsWith("needed")) state.append(...modelFetch(busy));
+  keepingFocus(state, () => {
+    state.querySelector("#model-fetch")?.remove();
+    state.querySelector("#model-fetch-from")?.remove();
+    // Another model coming: offered, not yet clickable — one fetch at a time (D37).
+    if (kind.startsWith("needed")) state.append(...modelFetch(busy));
+    // Coming: its button measured in its own box (D165).
+    else if (kind === "coming" && makings.model_fetching) state.append(...modelFetch(false, words.model_offer, makings.model_fetching));
+  });
 }
 
 // The model being fetched when the page was last painted: once it ends, Settings are drawn again.
@@ -1672,7 +1741,7 @@ function paintRecord(recording, stopping) {
 function paintRefused(refused) {
   const record = document.getElementById("record");
   record.classList.toggle("primary", !refused);
-  record.classList.toggle("open", refused);
+  record.classList.toggle("secondary", refused);
   const said = document.getElementById("refused");
   said.textContent = words.trial_over;
   said.hidden = !refused;
@@ -1784,6 +1853,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
     }
     current.list.append(row(session, words));
   }
+  rowStop();
   if (focused) groups.querySelector(`.session[href="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   sought();
   // The meetings' texts read for the search from the first list drawn (D127 c2), not only once its field is focused:
@@ -1794,6 +1864,19 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   }
 }
 let searchWarmed = false;
+// D147: the list is one Tab stop (WAI-ARIA APG, roving tabindex; Apple Mail's, GNOME Files'), ↑ ↓ J K inside it:
+// the row focused, else the meeting shown, else the first. 30 meetings are as many Tabs away from the page as 7.
+// Only a row a filter left shown is the stop: a hidden one would leave the list out of Tab (WCAG 2.2 SC 2.1.1).
+function rowStop(to = document.activeElement?.closest?.("#groups .session")) {
+  const rows = [...document.querySelectorAll("#groups .session")];
+  const shown = rows.filter((row) => !row.closest("li").hidden);
+  const stop = to ?? shown.find((row) => row.getAttribute("aria-current") === "page") ?? shown[0];
+  for (const row of rows) row.tabIndex = row === stop ? 0 : -1;
+}
+document.getElementById("groups").addEventListener("focusin", (event) => {
+  const row = event.target.closest?.(".session");
+  if (row) rowStop(row);
+});
 
 // The sidebar's search (D61, D127): the words typed go to the shell, whose answers replace the list (`found`). The
 // list's rows are never touched one by one while it answers: hiding 500 rows one at a time took WebKitGTK 1.9 s and
@@ -1822,6 +1905,7 @@ function titleFiltered(typed) {
     section.hidden = !some;
     any ||= some;
   }
+  rowStop();
   return any;
 }
 
@@ -2095,7 +2179,7 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
   changed.id = "context-changed";
   // It names what it starts (D113): the transcript, and the summary when one follows it — the meeting
   // has one, or Settings make it —, as the shell says each time it reads the context.
-  const redo = element("button", "open");
+  const redo = element("button", "button secondary");
   const naming = (shown) => (redo.textContent = words.context_redo[shown.minutes_after ? 1 : 0]);
   naming(context);
   redo.type = "button";
@@ -2313,6 +2397,11 @@ const clock = (seconds) => {
   return shown.map((part) => String(part).padStart(2, "0")).join(":");
 };
 
+// Each meeting's peaks once read, by its name and its audio's size (D158): `null` when no track reads.
+const peaksRead = new Map();
+// The formats offered, read with the meeting shown (D158): its minutes name theirs as they are drawn.
+let formatsRead = null;
+
 // Who spoke, over the meeting: each track's segments, where they fall in it.
 function relief(segments, total, words) {
   // Each segment a bar on its side's lane, yours above, the others' below (#1077): a turn is a bar on one
@@ -2403,7 +2492,7 @@ function via(provider) {
 
 // What a meeting lacks, offered on its page and made on the user's word: once asked, said so.
 function offer(card, label, id, command, session, words) {
-  const button = element("button", "primary", label);
+  const button = element("button", "button primary", label);
   button.type = "button";
   button.id = id;
   button.addEventListener("click", async () => {
@@ -2954,7 +3043,7 @@ function sendPart(card, top, actions, session, words) {
             notice.id = "send-notice";
             firstSaid.push(notice);
           }
-          const confirm = element("button", "primary", words.send_confirm);
+          const confirm = element("button", "button primary", words.send_confirm);
           confirm.type = "button";
           confirm.id = "send-confirm";
           // Its name read with what is asked, what leaves, where, and that it cannot be taken back.
@@ -2984,6 +3073,17 @@ function sendPart(card, top, actions, session, words) {
       panel.querySelector("button")?.focus();
     });
   })();
+}
+
+// A section made with nothing under it says so (#1234): a title alone reads as a summary cut short. One whose only
+// words say there is nothing — « Rien », « Aucun », « None », « Nothing » — is said the same way (D151, m2).
+function sectionsSaid(body, words) {
+  const nothing = /^(rien|aucune?|none|nothing|n\/a)[.!]?$/i;
+  for (const title of body.querySelectorAll("h2")) {
+    const next = title.nextElementSibling;
+    if (next && next.tagName !== "H2" && nothing.test(next.textContent.trim()) && (!next.nextElementSibling || next.nextElementSibling.tagName === "H2")) next.remove();
+    if (!title.nextElementSibling || title.nextElementSibling.tagName === "H2") title.after(element("p", "empty-section", words.section_empty));
+  }
 }
 
 function minutesCard(read, words, session, transcript, onPage, previous, otherVersion = false) {
@@ -3064,17 +3164,12 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const where = read.provider === "local" ? "here" : read.provider ? "service" : null;
   card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
-  if (read.structure) {
-    const named = element("p", "says", "");
+  // Read with the meeting (D158): drawn with its page, never shown later over the summary it would push down.
+  const format = read.structure ? formatsRead?.find((format) => format.structure === read.structure) : null;
+  if (format) {
+    const named = element("p", "says", fill(words.minutes_format, formatSaid(words, format)));
     named.id = "minutes-format";
-    named.hidden = true;
     card.append(named);
-    window.__TAURI__.core.invoke("formats_offered").then((formats) => {
-      const format = formats.find((format) => format.structure === read.structure);
-      if (!format) return named.remove();
-      named.textContent = fill(words.minutes_format, formatSaid(words, format));
-      named.hidden = false;
-    }, () => named.remove());
   }
   // A language model wrote them, said where they are read (Store Policies 11.16, #1092).
   const written = element("p", "note", words.minutes_ai);
@@ -3091,7 +3186,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   if (corrected > (Date.parse(read.made ?? "") || 0)) {
     const since = element("div", "corrected-since");
     since.id = "corrected-since";
-    const again = element("button", "open", words.redo_corrections);
+    const again = element("button", "button secondary", words.redo_corrections);
     again.type = "button";
     again.id = "redo-corrections";
     again.addEventListener("click", async () => {
@@ -3107,9 +3202,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   // The minutes as written, rendered by the shell: raw HTML in them is text there, a link its words.
   const body = element("div", "body");
   body.innerHTML = read.body;
-  // A section made with nothing under it says so (#1234): a title alone reads as a summary cut short.
-  for (const title of body.querySelectorAll("h2"))
-    if (!title.nextElementSibling || title.nextElementSibling.tagName === "H2") title.after(element("p", "empty-section", words.section_empty));
+  sectionsSaid(body, words);
   const mentioned = actionRows(body, words, read.actions);
   lineTimes(body, session, transcript, words);
   card.append(body);
@@ -3174,11 +3267,11 @@ function datesPanel(mentioned, session, transcript, words, back) {
   dayLabel.htmlFor = "dates-day";
   const list = element("ul", "dates-list");
   list.id = "dates-list";
-  const google = element("button", "primary", words.dates_google);
+  const google = element("button", "button primary", words.dates_google);
   google.type = "button";
   google.id = "dates-google";
   google.disabled = true;
-  const ics = element("button", "open", words.dates_ics);
+  const ics = element("button", "button secondary", words.dates_ics);
   ics.type = "button";
   ics.id = "dates-ics";
   ics.disabled = true;
@@ -3262,7 +3355,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
     if (confidentialPressed() !== true) return toGoogle(false);
     const ask = element("p", "note send-confidential", words.dates_confidential_ask);
     ask.id = "dates-confidential";
-    const yes = element("button", "primary", words.bar_last_open);
+    const yes = element("button", "button primary", words.bar_last_open);
     yes.type = "button";
     yes.id = "dates-confirm";
     yes.setAttribute("aria-describedby", ask.id);
@@ -3546,7 +3639,7 @@ function whoPanel(card, read, segment, who, words, session, names) {
   said.id = "voice-said";
   said.setAttribute("role", "alert");
   said.hidden = true;
-  const save = element("button", "primary", words.speakers_save);
+  const save = element("button", "button primary", words.speakers_save);
   save.type = "submit";
   save.id = "voice-save";
   const cancel = element("button", "", words.speakers_cancel);
@@ -3633,7 +3726,7 @@ function speakersButton(card, names, read, words, session) {
     said.id = "speakers-said";
     said.setAttribute("role", "alert");
     said.hidden = true;
-    const save = element("button", "primary", words.speakers_save);
+    const save = element("button", "button primary", words.speakers_save);
     save.type = "submit";
     save.id = "speakers-save";
     const cancel = element("button", "", words.speakers_cancel);
@@ -3856,7 +3949,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
           pencil.hidden = false;
         };
         const keep = async () => {
-          if (done) return;
+          // Drawn again while open, it is a new field that holds what is typed (#1403): this one, gone, saves nothing.
+          if (done || "redrawn" in field.dataset) return;
           if (field.value === text.textContent) return leave(null);
           if (field.value.replace(/[\r\n]+/g, " ").trim() === "") {
             said_.textContent = words.correction_empty;
@@ -4003,7 +4097,7 @@ function playerBar(session, listened, total, words, drawing) {
   }
   const shown = listen(nameOf(session), listened);
   const bar = element("div", "player");
-  const toggle = element("button", "open", "");
+  const toggle = element("button", "button secondary", "");
   toggle.type = "button";
   toggle.id = "play";
   const at = element("span", "at", "");
@@ -4070,6 +4164,26 @@ document.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   player.playing() ? player.pause() : player.play();
 });
+
+// Ctrl + and Ctrl − zoom the full window by 20 %, Ctrl 0 brings it back (D146, WCAG 2.2
+// SC 1.4.4), ⌘ on macOS: what browsers do, whatever the keyboard. Tauri's own script asks for the key « 0 », which a
+// French AZERTY keyboard's 0 key never says unshifted (« à »): the 0 key is taken by its place, Digit0, as browsers
+// do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). Never with Alt:
+// Windows says AltGr as Ctrl and Alt, and AltGr with the 0 key types « @ » on AZERTY. On the window, before any
+// field's own keys, as a browser's zoom is. The bar never zooms.
+let zoomLevel = 1;
+const zoomBy = (event, change) => {
+  event.preventDefault();
+  zoomLevel = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomLevel + change) * 10) / 10));
+  window.__TAURI__.webview.getCurrentWebview().setZoom(zoomLevel);
+};
+const zoomed = () => window.__TAURI__.webview.getCurrentWebview().label === "main";
+window.addEventListener("keydown", (event) => {
+  if (!(/Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey) || event.altKey || !zoomed()) return;
+  if (event.key === "0" || event.code === "Digit0" || event.code === "Numpad0") zoomBy(event, 0);
+  else if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") zoomBy(event, 0.2);
+  else if (event.key === "-" || event.code === "NumpadSubtract") zoomBy(event, -0.2);
+}, true);
 
 // A meeting to the trash from its page (D100, D121): once it went, the list focuses `trashedFocus`.
 let trashedFocus = null;
@@ -4316,19 +4430,33 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const now = element("div", "live-now");
     now.append(time, pageLevels(nameOf(session), time, words));
     drawing.append(now);
-  } else if (transcript.state === "present") {
-    drawing.append(relief(said, total, words));
-    // Its sound's own shape once the shell has read it (#1201): who spoke, from the transcript, until then — and for
-    // good when no track reads.
-    if (session.audio > 0)
-      window.__TAURI__.core
-        .invoke("peaks_of", { name: nameOf(session) })
-        .then((peaks) => {
-          const turns = drawing.querySelector(".relief");
-          if (peaks && turns?.isConnected) turns.replaceWith(waveform(peaks, total));
-        })
-        .catch(() => {});
-  }
+  } else if (transcript.state === "present" && session.audio > 0) {
+    // Its sound's own shape once the shell has read it (#1201); until then who spoke, from the transcript, holds its
+    // place at its height (D158): real content, never a placeholder over it (NN/g, Skeleton Screens 101) — the
+    // placeholder only where no turn is drawn. Who spoke stays for good when no track reads.
+    // Read once for this page's life (ines, #1555): drawn again where it stands, its shape is there at once, no
+    // fade again — the fade says the content arrived, not that the page was redrawn.
+    const known = `${nameOf(session)}\n${session.audio}`;
+    const shape = (peaks) => (peaks ? waveform(peaks, total) : relief(said, total, words));
+    const turns = said.some((segment) => segment.track === "local" || segment.track === "remote");
+    if (peaksRead.has(known)) drawing.append(shape(peaksRead.get(known)));
+    else {
+      const waiting = turns ? relief(said, total, words) : element("div", "wave-waiting");
+      if (!turns) {
+        waiting.setAttribute("aria-hidden", "true");
+        waiting.append(element("i"));
+      }
+      drawing.append(waiting);
+      const read = (peaks) => {
+        if (peaks !== undefined) peaksRead.set(known, peaks);
+        if (!waiting.isConnected || (!peaks && turns)) return;
+        const drawn = shape(peaks ?? null);
+        drawn.classList.add("arrives");
+        waiting.replaceWith(drawn);
+      };
+      window.__TAURI__.core.invoke("peaks_of", { name: nameOf(session) }).then(read, () => read(undefined));
+    }
+  } else if (transcript.state === "present") drawing.append(relief(said, total, words));
   else {
     // No transcript yet (#1116, the decider): one line says when who spoke will appear, no blank canvas. Outside the
     // drawing (#1134), which is the player's slider once the sound plays: a slider's children are presentational
@@ -4363,6 +4491,13 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const namingRefused = document.getElementById("naming-said")?.textContent ?? "";
   const same = page.dataset.name === nameOf(session);
   const typing = same && naming ? { value: naming.value, caret: naming.selectionStart, end: naming.selectionEnd, focused: document.activeElement === naming } : null;
+  // And a line being corrected, found again by its pencil's id (D101): what is typed and its caret, the focus in it (#1403).
+  // Left, it is saved and closes; one being saved is drawn from the file.
+  const correcting = same ? document.querySelector("#meeting .lines .correcting") : null;
+  const correction = correcting && document.activeElement === correcting
+    ? { pencil: correcting.closest("li").querySelector(".edit").id, value: correcting.value, caret: correcting.selectionStart, end: correcting.selectionEnd }
+    : null;
+  if (correction) correcting.dataset.redrawn = "";
   page.dataset.name = nameOf(session);
   const [secret, left, secretDescribed] = confidentialCard(session, confidential, words);
   const [spoken, spokenSaid] = languageRow(
@@ -4457,6 +4592,13 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     // Typed in, it takes the focus back; the user gone elsewhere, they are not brought back.
     nameField(button.parentElement, button, session, words, typing.value, namingRefused, typing.focused);
     if (typing.focused) document.getElementById("naming").setSelectionRange(typing.caret, typing.end);
+  }
+  const pencil = correction && document.getElementById(correction.pencil);
+  if (pencil && !pencil.hidden) {
+    pencil.click();
+    const field = pencil.parentElement.querySelector(".correcting");
+    field.value = correction.value;
+    field.setSelectionRange(correction.caret, correction.end);
   }
   cued(page, nameOf(session));
 }
@@ -4635,7 +4777,7 @@ function guidedOption(pick, value, text) {
 }
 
 function guidedButton(id, text, primary, locked) {
-  const one = element("button", primary ? "primary" : "open", text);
+  const one = element("button", primary ? "button primary" : "button secondary", text);
   one.type = "button";
   one.id = id;
   one.disabled = locked;
@@ -4917,7 +5059,7 @@ function minutesRow(minutes, words, locked) {
   // One test at a time, the page drawn again meanwhile or not.
   if (minutes.provider && minutes.model) {
     const test = element("div", "row");
-    const button = element("button", "open", words.test);
+    const button = element("button", "button secondary", words.test);
     button.type = "button";
     button.id = "minutes-test";
     button.disabled = locked || testing;
@@ -5076,7 +5218,10 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     unfold(engineAdvanced[job]);
     step.replaceChildren(title, cards.box, toggle, panel, ...kept);
   };
-  const parts = [];
+  // The page's name, as the board heads every page (D151, the UX audit's m7).
+  const top = element("div", "page-top");
+  top.append(element("h1", "", words.settings));
+  const parts = [top];
   if (locked) {
     const unreadable = element("p", "card note warn", shown.unreadable);
     unreadable.id = "settings-unreadable";
@@ -5128,7 +5273,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
       const row = element("li", "row");
       const rowSaid = element("span", "said");
       rowSaid.append(element("span", "name", destination.name), element("span", "says", `${words.destination_kinds[kinds[destination.kind]]} · ${destination.shown}`));
-      const forget = element("button", "open", words.destination_forget);
+      const forget = element("button", "button secondary", words.destination_forget);
       forget.type = "button";
       forget.id = `destination-forget-${index}`;
       forget.disabled = locked;
@@ -5175,7 +5320,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const redo = element("div", "row");
   const redoSaid = element("span", "said");
   redoSaid.append(element("span", "name", words.welcome_again[0]), element("span", "says", words.welcome_again[1]));
-  const redoButton = element("button", "open", words.welcome_again[0]);
+  const redoButton = element("button", "button secondary", words.welcome_again[0]);
   redoButton.type = "button";
   redoButton.id = "welcome-again";
   redoButton.disabled = locked;
@@ -5218,7 +5363,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   speech.id = "speech";
   const speechSaid = element("p", "says");
   speechSaid.setAttribute("role", "status");
-  const fetchApple = element("button", "open", words.speech_fetch);
+  const fetchApple = element("button", "button secondary", words.speech_fetch);
   fetchApple.type = "button";
   fetchApple.id = "speech-fetch";
   fetchApple.hidden = true;
@@ -5400,7 +5545,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const serviceKeyId = () => `service:${servicePick.value}`;
   saveService.addEventListener("click", () => saveHearing(hearing().address, serviceModels.value, keyed.typed(serviceKeyId()), serviceKeyId(), agreeBox, null, serviceModels));
   ownSave.addEventListener("click", () => saveHearing(ownAddress(), ownModel(), keyed.typed(keyNow()), keyNow(), ownAgreeBox, address, serviceModel));
-  const testService = element("button", "open", words.service_test);
+  const testService = element("button", "button secondary", words.service_test);
   testService.type = "button";
   testService.id = "transcription-test";
   testService.disabled = locked;
@@ -5540,7 +5685,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const refreshed = element("p", "says");
   refreshed.id = "offered-refreshed";
   refreshed.setAttribute("role", "status");
-  const refresh_ = element("button", "open", fill(words.offered_refresh, shown.registry_host));
+  const refresh_ = element("button", "button secondary", fill(words.offered_refresh, shown.registry_host));
   refresh_.type = "button";
   refresh_.id = "offered-refresh";
   refresh_.addEventListener("click", async () => {
@@ -5714,7 +5859,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   path.addEventListener("keydown", (event) => {
     if (event.key === "Enter") path.blur();
   });
-  const choose = element("button", "open", words.choose);
+  const choose = element("button", "button secondary", words.choose);
   choose.type = "button";
   choose.id = "choose-sessions";
   choose.disabled = locked;
@@ -5756,7 +5901,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   exportPath.addEventListener("keydown", (event) => {
     if (event.key === "Enter") exportPath.blur();
   });
-  const exportChoose = element("button", "open", words.choose);
+  const exportChoose = element("button", "button secondary", words.choose);
   exportChoose.type = "button";
   exportChoose.id = "choose-export";
   exportChoose.disabled = locked;
@@ -5764,7 +5909,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     const chosen = await window.__TAURI__.core.invoke("choose_folder");
     if (chosen !== null) save({ export: chosen });
   });
-  const exportStop = element("button", "open", words.export_stop);
+  const exportStop = element("button", "button secondary", words.export_stop);
   exportStop.type = "button";
   exportStop.id = "export-stop";
   exportStop.disabled = locked;
@@ -5779,7 +5924,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   granted.id = "shortcut";
   keys.append(keysSaid, granted);
   if (shown.shortcut_settings) {
-    const open = element("button", "open", words.shortcut_open);
+    const open = element("button", "button secondary", words.shortcut_open);
     open.type = "button";
     open.id = "shortcut-settings";
     open.addEventListener("click", () =>
@@ -5834,7 +5979,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const check = element("div", "row");
   const checkSaid = element("span", "said");
   checkSaid.append(element("span", "name", words.check_sound), element("span", "says", words.check_sound_says));
-  const checkButton = element("button", "open with-icon");
+  const checkButton = element("button", "button secondary with-icon");
   checkButton.type = "button";
   checkButton.id = "check-sound-open";
   checkButton.append(icon("audio-lines"), element("span", "", words.check_sound));
@@ -5895,7 +6040,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     const logsSaid = element("span", "said");
     logsSaid.setAttribute("role", "status");
     logsSaid.append(element("span", "name", words.logs[0]), element("span", "says", words.logs[1]));
-    const openLogs = element("button", "open", words.open_logs);
+    const openLogs = element("button", "button secondary", words.open_logs);
     openLogs.type = "button";
     openLogs.id = "open-logs";
     openLogs.addEventListener("click", () =>
@@ -6026,17 +6171,17 @@ function showAgreement(name, agreement, words, session) {
     }
   };
   const choices = element("div", "choices");
-  const send = element("button", "primary", words.agree_send);
+  const send = element("button", "button primary", words.agree_send);
   send.type = "button";
   send.id = "agree-send";
   send.addEventListener("click", () => act("agreed", { host: agreement.host, remember: tick.checked }));
-  const not = element("a", "open", words.agree_not);
+  const not = element("a", "button secondary", words.agree_not);
   not.href = "#/";
   not.id = "agree-not";
   choices.append(send, not);
   card.append(goes, to, remember, choices, failed);
   if (agreement.ollama.length > 0) {
-    const instead = element("button", "link", words.agree_local);
+    const instead = element("button", "button ghost", words.agree_local);
     instead.type = "button";
     instead.id = "agree-local-open";
     const here = element("div", "choices");
@@ -6048,7 +6193,7 @@ function showAgreement(name, agreement, words, session) {
       option.value = model;
       pick.append(option);
     }
-    const write = element("button", "open", words.agree_local_write);
+    const write = element("button", "button secondary", words.agree_local_write);
     write.type = "button";
     write.id = "agree-local-write";
     write.addEventListener("click", () => act("local_instead", { model: pick.value }));
@@ -6110,11 +6255,11 @@ async function checkSound(words, back, lost) {
   const failed = said("info", "check-failed", "info");
   failed.lastChild.textContent = words.check_failed;
   for (const line of [heard, missed, failed]) line.setAttribute("role", "status");
-  const play = element("button", "open with-icon");
+  const play = element("button", "button secondary with-icon");
   play.type = "button";
   play.id = "check-play";
   play.append(icon("volume-2"), element("span", "", words.check_play));
-  const record = element("button", "primary with-icon");
+  const record = element("button", "button primary with-icon");
   record.type = "button";
   record.id = "check-record";
   record.append(element("span", "dot"), element("span", "", words.record_start));
@@ -6399,7 +6544,7 @@ function showSmall(words) {
   // opens, never watched: a device arriving opens nothing.
   const microphone = element("div", "small-microphone");
   microphone.hidden = true;
-  const pick = element("button", "open disclose");
+  const pick = element("button", "button secondary disclose");
   pick.type = "button";
   pick.id = "small-microphone";
   pick.setAttribute("aria-expanded", "false");
@@ -6540,7 +6685,7 @@ function showSmall(words) {
   // « Vérifier le son » (D88), at rest alone: D88's panel in the bar, in place of the options. Never
   // while recording — capture does not listen then, and the row's meters say each side.
   const check = element("div", "small-check");
-  const checkButton = element("button", "open with-icon");
+  const checkButton = element("button", "button secondary with-icon");
   checkButton.type = "button";
   checkButton.id = "small-check";
   checkButton.append(icon("audio-lines"), element("span", "", words.check_sound));
@@ -6580,7 +6725,7 @@ function showSmall(words) {
   announce.id = "small-announce";
   // Not offered before the first reading gives its sentence: a click would copy nothing.
   announce.hidden = true;
-  const announced = element("button", "link", words.copy_announcement);
+  const announced = element("button", "button ghost", words.copy_announcement);
   announced.type = "button";
   announced.id = "small-announce-copy";
   const said_copied = element("span", "says copied");
@@ -6698,7 +6843,7 @@ function showSmall(words) {
   lastLine.hidden = true;
   const lastSaid = element("span");
   lastSaid.id = "small-last-said";
-  const lastOpen = element("button", "link", words.bar_last_open);
+  const lastOpen = element("button", "button ghost", words.bar_last_open);
   lastOpen.type = "button";
   lastOpen.id = "small-last-open";
   lastOpen.hidden = true;
@@ -6846,7 +6991,9 @@ function showSmall(words) {
       }
       return;
     }
-    const recorded = now.devices[0] ? fill(words.bar_microphone_recorded, now.devices[0]) : words.bar_microphone_next;
+    // The microphone by the name the list gives it, never the system's id; none chosen, the default (D151).
+    const device = now.devices[0], listed = known.list.find((one) => one.name === device) ?? (known.chosen?.name === device ? known.chosen : null);
+    const recorded = device ? fill(words.bar_microphone_recorded, listed?.description ?? words.microphone_default) : words.bar_microphone_next;
     if (micNext.textContent !== recorded) micNext.textContent = recorded;
     const whole = Math.floor(now.seconds);
     time.textContent = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60].map((n) => String(n).padStart(2, "0")).join(":");
@@ -6936,7 +7083,7 @@ function showFree(listing, busy, words) {
     }
     parts.push(ways);
     const head = element("div", "row");
-    const older = element("button", "open", words.free_older);
+    const older = element("button", "button secondary", words.free_older);
     older.type = "button";
     older.id = "free-older";
     older.addEventListener("click", () => {
@@ -6986,7 +7133,7 @@ function showFree(listing, busy, words) {
     named.append(element("strong", "", size(freed, words)), element("span", "", chosen.length === 1 ? words.free_one : fill(words.free_total, chosen.length)));
     sum.append(named, element("p", "says", words.free_note));
     if (!whole) sum.append(element("p", "says", words.free_audio_note));
-    const go = element("button", "open", whole ? words.free_do_whole : words.free_do_audio);
+    const go = element("button", "button secondary", whole ? words.free_do_whole : words.free_do_audio);
     go.type = "button";
     go.id = "free-do";
     go.disabled = chosen.length === 0;
@@ -7113,13 +7260,13 @@ async function showWelcome(again, words) {
     const actions = element("div", "welcome-actions");
     actions.append(
       again
-        ? button("welcome-skip", "link", words.welcome_cancel, () => done("#/settings"))
-        : button("welcome-skip", "link", words.welcome_skip, async () => {
+        ? button("welcome-skip", "button ghost", words.welcome_cancel, () => done("#/settings"))
+        : button("welcome-skip", "button ghost", words.welcome_skip, async () => {
           state.private = "often";
           if (await save()) done();
         }),
       // Nothing chosen is the most discreet: private.
-      button("welcome-next", "primary", words.welcome_next, () => go(state.private === "rarely" ? "writer" : "summary")),
+      button("welcome-next", "button primary", words.welcome_next, () => go(state.private === "rarely" ? "writer" : "summary")),
     );
     radios.setAttribute("aria-describedby", "welcome-examples");
     made.append(element("p", "says welcome-eyebrow", words.welcome_title), heading(words.welcome_question), examples, radios, actions, said);
@@ -7131,7 +7278,7 @@ async function showWelcome(again, words) {
     const title = heading(words.welcome_writer);
     const radios = group("writer", "welcome-heading", [["here", words.welcome_here], ["service", words.welcome_service]], state.writer);
     const actions = element("div", "welcome-actions");
-    actions.append(button("welcome-back", "link", words.welcome_back, () => go("question")), button("welcome-next", "primary", words.welcome_next, () => go("summary")));
+    actions.append(button("welcome-back", "button ghost", words.welcome_back, () => go("question")), button("welcome-next", "button primary", words.welcome_next, () => go("summary")));
     made.append(title, radios, actions, said);
     return made;
   };
@@ -7139,7 +7286,7 @@ async function showWelcome(again, words) {
   const summary = async () => {
     const status = await speech;
     const [made, top] = card("welcome-summary");
-    top.append(button("welcome-back", "link", words.welcome_back, () => go(state.private === "rarely" ? "writer" : "question")));
+    top.append(button("welcome-back", "button ghost", words.welcome_back, () => go(state.private === "rarely" ? "writer" : "question")));
     const online = connected();
     const [name, line] = online ? words.welcome_connected : words.welcome_private;
     const mode = element("div", `welcome-mode ${online ? "connected" : "private"}`);
@@ -7173,7 +7320,7 @@ async function showWelcome(again, words) {
     // The minutes wait for Ollama: said, with where it comes from — Kitokey never installs it.
     if (!online && !minutes.ollama_answers) {
       // Asked again on a click, as a meeting's page does: Ollama started meanwhile, the summary said anew (#781).
-      const again = button("welcome-ollama-again", "open", words.try_again, async () => {
+      const again = button("welcome-ollama-again", "button secondary", words.try_again, async () => {
         waiting(again, true);
         // Read at the click, as the pages read it, not the `invoke` the welcome took at its start.
         minutes = await window.__TAURI__.core.invoke("minutes_shown").catch((why) => {
@@ -7189,20 +7336,20 @@ async function showWelcome(again, words) {
     const actions = element("div", "welcome-actions");
     // The model still to fetch: « Plus tard » says the meetings will wait for it (#781).
     const waits = (engine === "speechanalyzer" && status?.offered && !status.installed) || (engine === "whisper" && fetchable);
-    const later = button("welcome-later", "link", waits ? words.welcome_later_waits : words.welcome_later, async () => {
+    const later = button("welcome-later", "button ghost", waits ? words.welcome_later_waits : words.welcome_later, async () => {
       if (await save()) done();
     });
     let primary;
     let from = null;
     if (online) {
-      primary = button("welcome-go", "primary", words.welcome_choose, async () => {
+      primary = button("welcome-go", "button primary", words.welcome_choose, async () => {
         if (!(await save())) return;
         focusMinutes = true;
         done("#/settings/listening");
       });
     } else if (engine === "speechanalyzer" && status?.offered && !status.installed) {
       // Apple's model, fetched by macOS on this click, as Settings fetch it (D42).
-      primary = button("welcome-go", "primary", words.speech_fetch, async () => {
+      primary = button("welcome-go", "button primary", words.speech_fetch, async () => {
         if (!(await save())) return;
         invoke("speech_installed").catch((why) => pageFailed(why));
         done();
@@ -7210,7 +7357,7 @@ async function showWelcome(again, words) {
     } else if (engine === "whisper" && fetchable) {
       // The tray's own fetch, its size and host shown first (D36); how far is said where Settings
       // and the tray say it.
-      primary = button("welcome-go", "primary", fill(words.welcome_fetch, size(fetchable.bytes, words)), async () => {
+      primary = button("welcome-go", "button primary", fill(words.welcome_fetch, size(fetchable.bytes, words)), async () => {
         if (!(await save())) return;
         await invoke("model_fetch").catch(() => {});
         done();
@@ -7218,7 +7365,7 @@ async function showWelcome(again, words) {
       from = element("p", "says welcome-from", fill(words.welcome_fetch_from, fetchable.host));
       from.id = "welcome-host";
     } else {
-      primary = button("welcome-go", "primary", words.welcome_done, async () => {
+      primary = button("welcome-go", "button primary", words.welcome_done, async () => {
         if (await save()) done();
       });
     }
@@ -7368,7 +7515,9 @@ function placeOf() {
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
   const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id) : [];
-  place.before = controls.slice(0, Math.max(controls.indexOf(control), 0)).slice(-3).reverse().map((one) => one.id);
+  // By the page's order, not the list's: a control focusable by script alone — a fetch's progress (D165) — is in no list.
+  place.before = controls.filter((one) => one !== control && one.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
+    .slice(-3).reverse().map((one) => one.id);
   return place;
 }
 // Drawn again at the same address: the focus back on the same control — or, removed, on the first one
@@ -7411,6 +7560,7 @@ async function refresh(again = false) {
       drawnAddress = location.hash;
       trashedFocused();
       cancelledFocused();
+      backFocused();
     }
     return drawn;
   } catch (why) {
@@ -7541,9 +7691,12 @@ async function draw(mine, again) {
     seen = await window.__TAURI__.core.invoke("makings").catch(() => makings);
   }
   if (name) {
+    // The formats its minutes may name, read beside it (D158): their line drawn with the page.
+    const formats = window.__TAURI__.core.invoke("formats_offered").catch(() => null);
     // A meeting no longer there, or a name that is none, goes back to the list.
     try {
       opened = await window.__TAURI__.core.invoke("opened", { name });
+      formatsRead = await formats;
     } catch (why) {
       // A reading since then answers for its own address.
       if (mine !== drawing) return;
@@ -7575,7 +7728,7 @@ async function draw(mine, again) {
     banner.id = "settings-banner";
     const said = element("p", "", sentence);
     said.id = "settings-banner-said";
-    const link = element("a", "link", words.settings);
+    const link = element("a", "button ghost", words.settings);
     link.id = "settings-banner-link";
     link.href = "#/settings";
     banner.append(said, link);
@@ -7614,6 +7767,7 @@ async function draw(mine, again) {
     if (link.getAttribute("href") === shownAt) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  rowStop();
   // Drawn with what was read before it, never with a newer reading taken meanwhile.
   // The meeting shown beside the list, then reached at its own address — its row clicked, or
   // the small window's *Lire* —, read again and unchanged: the same page, not drawn again under
@@ -7686,8 +7840,22 @@ document.addEventListener("keydown", (event) => {
 // D128a: Kitokey by the keyboard. Ctrl+R records or stops, Ctrl+F reaches the page's search, Ctrl+, opens
 // Settings, Ctrl+Maj+C copies the summary, Échap goes back; J and K the next and the previous meeting, « ? »
 // the sheet that lists them — a single key each, turned off by Settings' « Raccourcis à une touche » (WCAG 2.2
-// SC 2.1.4). None is taken while a field, a dialog or a menu has the keys: what is typed is typed.
+// SC 2.1.4). None is taken while a dialog or a menu has the keys; a field keeps the single keys and Échap — what is
+// typed is typed —, the Ctrl ones are the window's from anywhere (D147, GNOME HIG; VS Code's, Slack's, Linear's).
 let singleKeys = true;
+// D147: the address Échap went back from. Drawn, its row — from Settings, the ⚙ link — takes the focus the page
+// left had, never the page itself (WCAG 2.2 SC 2.4.3; WAI-ARIA APG: back where the user came from).
+let backFrom = null;
+function backFocused() {
+  if (backFrom === null) return;
+  const from = backFrom;
+  backFrom = null;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const to = from.startsWith("#/settings")
+    ? document.getElementById("settings-link")
+    : document.querySelector(`#groups .session[href="${CSS.escape(from)}"]`);
+  if (to?.getClientRects().length) to.focus();
+}
 // The keys, in the sheet's order (words.keys_does says what each does): Maj and Échap in the user's language.
 const keysHeld = () => ["Ctrl+R", "Ctrl+F", "Ctrl+,", `Ctrl+${words.keys_named[0]}+C`, "Ctrl+B", "Ctrl+K", words.keys_named[1], "J", "K", "?"];
 function keysSheet() {
@@ -7929,8 +8097,8 @@ document.addEventListener("keydown", (event) => {
   const typing = event.target.closest?.("textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])");
   // A dialog, a menu open or a panel of the meeting's own keeps its keys (Échap above all).
   const held = document.querySelector("dialog[open], .menu:not([hidden]), #meeting .redo");
-  if (typing || held) return;
   const ctrl = event.ctrlKey || event.metaKey;
+  if ((typing && !ctrl) || held) return;
   const meeting = !document.getElementById("meeting").hidden;
   const press = (id) => document.getElementById(id)?.click();
   const acts = ctrl
@@ -7953,7 +8121,13 @@ document.addEventListener("keydown", (event) => {
     : event.shiftKey && event.key !== "?"
       ? undefined
       : event.key === "Escape"
-        ? location.hash.startsWith("#/settings") || meeting ? () => (history.length > 1 ? history.back() : (location.hash = "#/")) : undefined
+        ? location.hash.startsWith("#/settings") || meeting
+          ? () => {
+              backFrom = location.hash;
+              if (history.length > 1) history.back();
+              else location.hash = "#/";
+            }
+          : undefined
         : !singleKeys
           ? undefined
           : event.key === "?"

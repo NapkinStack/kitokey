@@ -2,6 +2,9 @@
 * { box-sizing: border-box; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
+/* A control brought into view keeps its focus ring inside the window (D157, S8; WCAG 2.4.11): the room is the
+   focused control's own — a scroll margin or padding on every control kept WebKitGTK's driver from bringing one into view. */
+:focus-visible { scroll-margin-block: var(--sp-3); }
 body {
   margin: 0; background: var(--ground); color: var(--ink);
   font: 15px/1.45 system-ui, sans-serif;
@@ -19,7 +22,7 @@ nav a {
   font-weight: 600; text-decoration: none;
 }
 nav a[aria-current="page"] { background: var(--raised); }
-a:focus-visible, button:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
+a:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .weight { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -37,7 +40,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .day { font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session .on, .named .on { color: var(--soft); font-size: 13.5px; }
 /* A title Kitokey took from the summary (D127): its sparkles beside the date, and on the page its words. */
-.on .guessed { margin-inline-start: var(--sp-1); }
+.on .guessed { margin-inline-start: var(--sp-1); white-space: nowrap; }
 /* On the date's own line of text: its top the text's, never a line of its own to a reader of lines (D89's check). */
 .on .guessed .glyph { width: 1em; height: 1em; vertical-align: text-top; margin-inline-end: var(--sp-1); }
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
@@ -63,16 +66,11 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .menu-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); max-width: 36ch; white-space: normal; font-size: var(--fs-small); color: var(--color-private); }
 .menu-note .glyph { flex: none; width: var(--sp-4); height: var(--sp-4); }
 /* D121: the meeting's bar of actions, each its words beside its icon; « Agenda »'s count after its words. */
+.bar-action { white-space: nowrap; }
 .bar-action .count { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
 .back { color: var(--soft); text-decoration: none; font-weight: 500; padding: 10px 4px; }
 /* The controls (D89): 32 px high on a 4 px grid, bordered with --edge. */
-.open, .search { min-height: 32px; border-radius: var(--r-sm); border: 1px solid; color: var(--ink); font: inherit; font-size: 14px; }
-/* A secondary action (#1094): on the raised ground, on the line, its bottom edged at 3:1 as Windows 11's
-   controls are — a signifier at rest —, a step darker under the pointer, another pressed; the one
-   primary of a view stays the filled accent. */
-.open { padding: 0 12px; font-weight: 600; cursor: pointer; border-color: var(--line); border-bottom-color: var(--edge); background: var(--raised); transition: background-color var(--d-instant) var(--ease-out); }
-.open:hover { background: var(--hover); }
-.open:active { background: var(--pressed); }
+.search { min-height: 32px; border-radius: var(--r-sm); border: 1px solid; color: var(--ink); font: inherit; font-size: 14px; }
 /* A field is drawn on the surface (board 2's after); a secondary button on the raised ground. */
 .search { padding: 0 12px; min-width: 200px; background: var(--surface); border-color: var(--line); border-bottom-color: var(--edge); }
 /* A field (#1094, Fluent 2's): on the line at rest, its bottom edge at 3:1; edged all round when reached. */
@@ -83,7 +81,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .top > .finding .search { width: 100%; }
 .made { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .meeting-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-/* The meeting's header (D89): its title at 18 px, its actions at its right. */
+/* The meeting's header (D89): its title in the display face at 24 px, as v5's (D152), its actions at its right. */
 #meeting { padding-top: 0; }
 .meeting-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-height: 56px; margin: 0 -24px; padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .lasts { color: var(--soft); font-size: 13px; white-space: nowrap; }
@@ -91,7 +89,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .meeting-title { flex: 1 1 200px; min-width: 0; }
 /* The bar no wider than the page: its actions go to a second line rather than out of sight (420 px, « Agenda » shown). */
 .meeting-head .meeting-top { flex: 0 1 auto; max-width: 100%; }
-.meeting-title h1 { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
+.meeting-title h1 { margin: 0; font: 700 var(--fs-title-lg)/1.25 var(--font-display); overflow-wrap: anywhere; }
 .meeting-title h1 .rename { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; transition: background-color var(--d-instant) var(--ease-out), box-shadow var(--d-instant) var(--ease-out); }
 .meeting-title h1 .rename:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
 .meeting-title h1 .naming { display: block; box-sizing: border-box; width: calc(100% + 9px); margin: -3px 0 -3px -9px; padding: 2px 8px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; letter-spacing: inherit; }
@@ -102,9 +100,12 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
    one line, on one baseline, just after the name however short (board 4, D48). */
 .meeting-head .named { display: contents; }
 .meeting-head .named .on { flex: 1 1 100%; }
+/* D152 (the UX audit's M3): from 840 px the date and « Titre proposé par Kitokey » hold one line; the title keeps that
+   line's width, and the bar goes under it when both do not fit (D121). */
+@media (min-width: 840px) { .meeting-head .named .on { white-space: nowrap; } .meeting-head .meeting-title { min-width: min-content; } }
 .meeting-head .named h1 { min-width: 0; }
 .drawn { padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 8px; }
-.relief { width: 100%; height: 88px; }
+.relief { display: block; width: 100%; height: 88px; }
 .relief rect { rx: 2px; }
 /* The word a search found (#1078). */
 mark { background: var(--mark); color: var(--mark-ink); box-shadow: inset 0 -2px 0 var(--mark-edge); border-radius: var(--r-xs); }
@@ -159,7 +160,7 @@ button.who:hover { text-decoration: underline; }
 .minutes .body p { margin: 0 0 8px; }
 .minutes .body ul, .minutes .body ol { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 /* A line's time (D75): small and quiet, a link by its underline as much as by its colour. */
-.minutes .body time, .line-time { font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; }
+.minutes .body time, .line-time { font: 12.5px var(--font-text); color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .line-time { min-height: 24px; padding: 0 2px; border: 0; border-radius: var(--r-xs); background: transparent; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .line-time:hover { color: var(--ink); }
 .minutes .body table.actions { width: 100%; margin: 0 0 8px; border-collapse: collapse; }
@@ -167,7 +168,7 @@ button.who:hover { text-decoration: underline; }
 .minutes .body table.actions td { padding: 6px 16px 6px 0; vertical-align: baseline; border-top: 1px solid var(--line); }
 .minutes .body table.actions tr:first-child td { border-top: 0; }
 .minutes .body table.actions .who { width: 1%; color: var(--accent); font-weight: 600; white-space: nowrap; }
-.minutes .body table.actions .when { width: 1%; font: 13px ui-monospace, monospace; white-space: nowrap; padding-right: 0; text-align: right; }
+.minutes .body table.actions .when { width: 1%; font: 13px var(--font-text); white-space: nowrap; padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* A long name or date comes back to the line, between words, in a column of its own width. */
 .minutes .body table.actions .long { min-width: 14ch; white-space: normal; overflow-wrap: break-word; }
 .minutes .body table.actions .unsettled { color: var(--soft); font-weight: 400; }
@@ -191,9 +192,10 @@ button.who:hover { text-decoration: underline; }
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); }
-.step select, .step .open, .step input { background: var(--surface); }
-.step .open:hover { background: var(--hover); }
-.step .open:active { background: var(--pressed); }
+/* « Avancé »'s panel holds what the step held (D122b-1): drawn in the step's own rhythm, so the model's note is not
+   glued under its list's ring (D157). */
+.step > .engine-advanced { display: flex; flex-direction: column; gap: inherit; }
+.step select, .step input { background: var(--surface); }
 .status { margin: 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 8px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--soft); flex: none; }
 .status.here::before { background: var(--ok); }
@@ -225,13 +227,15 @@ select:hover, select:focus { border-color: var(--edge); }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 200px; }
 .keys { padding: 6px 10px; border-radius: var(--r-sm); background: var(--raised); font: 13.5px ui-monospace, monospace; }
-.folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px ui-monospace, monospace; transition: background-color var(--d-instant) var(--ease-out); }
+.folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover, .folder input:focus { border-color: var(--edge); background: var(--ground); color: var(--ink); }
 .field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
 .agreement { width: min(560px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+/* A ghost button as wide as its words, not the column's (#1544, v5 audit B2). */
+.agreement > .button { align-self: flex-start; }
 .agreement h1 { margin: 0; font-size: 22px; line-height: 1.25; }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
 .goes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -242,17 +246,12 @@ select:hover, select:focus { border-color: var(--edge); }
 .goes .stays .sign { color: var(--ink); }
 .recipient { margin: 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--raised); display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
 .recipient dt { color: var(--soft); }
-.recipient dd { margin: 0; text-align: right; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.recipient dd { margin: 0; text-align: right; font-family: var(--font-text); overflow-wrap: anywhere; }
 .remember { display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.choices .primary { flex: 1 1 240px; }
-.choices .open { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.primary { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--accent); color: var(--surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform var(--d-fast) var(--ease-out), filter var(--d-instant) var(--ease-out); }
-.primary:hover { filter: brightness(1.08); }
-.primary:active { transform: translateY(1px); }
-.link { align-self: flex-start; padding: 6px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-.link:hover { text-decoration: underline; }
+.choices .button.primary { flex: 1 1 240px; }
+.choices .button.secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* The meetings by week (D11's first board): each week's title, then its meetings, a breath between weeks. */
 #groups, #found { display: flex; flex-direction: column; gap: 24px; }
@@ -268,7 +267,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .sending h3 { margin: 0; font-size: 15px; }
 .sending > .disclose-advanced { align-self: flex-start; }
 .fields > .field.whole { flex-basis: 100%; }
-.tag { margin-left: 6px; font: 12.5px ui-monospace, monospace; color: var(--soft); white-space: nowrap; flex: none; }
+.tag { margin-left: 6px; font: 12.5px var(--font-text); color: var(--soft); white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
 .path { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--soft); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: text; }
 /* Its folders before its own cut in their middle by the page (#1232, `pathShown`): the name the user chose stays whole. */
 .path .drawn-path { display: flex; align-items: center; min-width: 0; }
@@ -281,20 +280,19 @@ select:hover, select:focus { border-color: var(--edge); }
 
 /* The sidebar's gesture and the list's rows (D11's first board). */
 .act { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-.act .primary { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; }
 .act .dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: currentColor; }
-.act .primary.live { background: var(--red); }
-.act .primary.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+.act .button.primary.live { background: var(--red); }
+.act .button.primary.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
 @keyframes beat { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .act .primary.live .dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .act .button.primary.live .dot { animation: none; } }
 .session { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px 22px; }
 .session .length { font-size: 13px; font-variant-numeric: tabular-nums; }
 .chevron { color: var(--soft); font-size: 22px; line-height: 1; transition: transform var(--d-fast) var(--ease-out); }
 .session:hover .chevron { transform: translateX(3px); color: var(--accent); }
 @media (max-width: 640px) { .session { grid-template-columns: 1fr auto; } .session .chevron { display: none; } }
 
-/* One meeting (D11's second board): where each step ran, the relief's span, makers in monospace. */
-.drawn .legend .range { margin-left: auto; font: 12.5px ui-monospace, monospace; color: var(--soft); }
+/* One meeting (D11's second board): where each step ran, the relief's span, its times in the text face, figures tabular (D152). */
+.drawn .legend .range { margin-left: auto; font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 /* The player (D26): the drawing is its control, a line marks where the playback is. */
 .drawn .drawing { position: relative; cursor: pointer; }
 /* Nothing drawn yet (#1134): the player's slider a bare track, as a scrubber; with no player, no track. */
@@ -308,6 +306,12 @@ select:hover, select:focus { border-color: var(--edge); }
    4 px at most; what was played whole, what remains at 0.7 — still 3:1 on the card in both themes (WCAG 2.2 1.4.11),
    where the mock-up's 0.38 fell to 1.75:1. Its height that of the turns it replaces: nothing moves when it comes. */
 .drawn .wave { position: relative; display: flex; align-items: stretch; gap: 2px; height: 88px; padding: 8px 0; }
+.drawn .wave.arrives { animation: wave-arrives var(--d-base) var(--ease-out); }
+@keyframes wave-arrives { from { opacity: 0; } }
+/* Its place before its data when no turn is drawn (D158): the waveform's height, 6 px bars at its pitch on
+   --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
+.drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
+.wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
 .wave .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; row-gap: 2px; }
 .wave .col i { width: 100%; max-width: 4px; border-radius: var(--r-pill); opacity: 0.7; }
 .wave .col i.up { align-self: end; background: var(--accent); }
@@ -318,7 +322,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
-.drawn .player .at { font: 12.5px ui-monospace, monospace; color: var(--soft); font-variant-numeric: tabular-nums; }
+.drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
 /* A line corrected by whoever listens (D62): its pencil quiet until the line is pointed or reached. */
@@ -330,7 +334,7 @@ select:hover, select:focus { border-color: var(--edge); }
 .corrected-since { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 8px; }
 .corrected-since .note { margin: 0; }
 .maker, .make-with { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
-.minutes > .primary, .transcript > .primary { align-self: flex-start; }
+.minutes > .button.primary, .transcript > .button.primary { align-self: flex-start; }
 /* A summary waiting for its model (D93): the model a quiet list in its line, its value and Lucide's chevron, a ground under
    the pointer (#1094), a long name cut at the card's width, said whole in its tooltip. */
 .make-with .page-model { min-height: 0; max-width: 100%; padding: 0 4px; border-radius: var(--r-sm); font: inherit; text-overflow: ellipsis; vertical-align: baseline; appearance: none; -webkit-appearance: none; border-color: transparent; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
@@ -353,14 +357,16 @@ select:hover, select:focus { border-color: var(--edge); }
 .freeable { display: flex; align-items: center; gap: 16px; padding: 14px 18px; cursor: pointer; }
 .freeable:has(input:checked) { border-color: var(--accent); }
 .freeable input { width: 20px; height: 20px; accent-color: var(--accent); }
-.freeable .length { font: 13px ui-monospace, monospace; color: var(--soft); }
-.freeable .weighs { margin-left: auto; font: 600 15px ui-monospace, monospace; }
+.freeable .length { font: 13px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
+.freeable .weighs { margin-left: auto; font: 600 15px var(--font-text); font-variant-numeric: tabular-nums; }
 .freeable.busy { cursor: default; opacity: 0.6; }
 .free-total { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 24px; background: var(--raised); }
 /* Arrêter in the small window: red, as the recording it stops. */
-.primary:disabled, .open:disabled, [aria-disabled="true"] { opacity: 0.45; cursor: default; }
+[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
+/* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
+.models-row { display: flex; align-items: center; gap: var(--sp-2); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
@@ -376,7 +382,7 @@ body.small-window .frame { display: none; }
    « Confidentielle »'s chip (3:1 on the surface at least, tests/look.rs). */
 #small .bar-row .icon-button { width: 32px; min-height: 32px; }
 /* The row's buttons keep their 32 px: the meters give way where the row is full. */
-#small .bar-row button { flex: none; }
+#small .bar-row button { flex: none; white-space: nowrap; }
 /* No focus ring in the row until the keyboard is used (D125): `keyed`, set by a key, taken away by the pointer. */
 #small:not(.keyed) .bar-row button:focus-visible { outline: none; }
 #small .bar-lock[aria-pressed="true"] { color: var(--ok); }
@@ -435,7 +441,7 @@ body.small-window .frame { display: none; }
 #small .check-says { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 1.3; color: var(--soft); }
 #small .small-announce { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 12px; line-height: 1.3; color: var(--soft); }
 #small .small-announce.gone { display: none; }
-#small .small-announce .link, #small .small-announce .says { font-size: 12px; line-height: 1.3; }
+#small .small-announce .button.ghost, #small .small-announce .says { font-size: 12px; line-height: 1.3; }
 #small #small-note { font-size: 12px; line-height: 1.25; }
 #small .bar-lines .small-said { margin: 0; }
 /* The toast in the bar (D120, criterion 4): a line of it, the bar growing to hold it, as its other lines. */
@@ -446,10 +452,10 @@ body.small-window .frame { display: none; }
 #small #small-last-said { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* A failure in two lines, then « Ouvrir » (D125): the rest its tooltip and its live region's. */
 #small .small-last.failed #small-last-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
-#small .small-last .link { flex: none; font-size: 12px; line-height: 1.3; }
+#small .small-last .button.ghost { flex: none; font-size: 12px; line-height: 1.3; }
 #small-last-live { top: 0; left: 0; }
 .small-rest, .small-live { display: flex; flex-direction: column; gap: 12px; }
-#small .link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+#small .button.ghost { align-self: flex-start; height: auto; min-height: 0; padding: 0; white-space: normal; text-align: start; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
 /* The microphone's name, and its list under it, the bar growing to hold it (D74, D90). */
 .small-microphone { position: relative; }
 .small-microphone[hidden] { display: none; }
@@ -460,9 +466,9 @@ body.small-window .frame { display: none; }
 .small-microphones .choice { flex: none; padding: 6px 10px; gap: 10px; }
 .small-microphones .said { min-width: 0; }
 .small-microphones .name, .small-microphones .says { display: block; overflow-wrap: anywhere; }
-/* The bar opened (D90, board 6): recording, the microphone recorded under its name; at rest « Vérifier le
+/* The bar opened (D90, board 6): recording, the microphone recorded 8 px under its name, clear of its ring (D157, S7); at rest « Vérifier le
    son » and its line; « Avancé » under a divider, closed, its chevron before its word. */
-#small #small-microphone-next { margin: -8px 0 0; font-size: 12px; line-height: 1.3; }
+#small #small-microphone-next { margin: -4px 0 0; font-size: 12px; line-height: 1.3; }
 #small #small-microphone-next[hidden] { display: none; }
 /* The context before the start, in the row at rest (D91, board 5): the room the row leaves, 28 px high, its
    ✕ inside it; under the row while one is kept, that it waits for the next recording. */
@@ -474,7 +480,7 @@ body.small-window .frame { display: none; }
 #small .bar-row .next-context .icon-button { position: absolute; top: 2px; right: 2px; width: 24px; min-height: 24px; }
 #small #small-context-kept { margin: 0; font-size: 12px; line-height: 1.3; }
 .small-check { display: flex; align-items: center; gap: 10px; }
-#small .small-check .open { flex: none; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#small .small-check .button.secondary { flex: none; height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .small-check .says { min-width: 0; font-size: 12px; line-height: 1.3; }
 .disclose-advanced { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 /* D88's panel in the bar: in place of its row and options, as wide as it, the bar as tall as the panel. */
@@ -495,6 +501,14 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .llm-from { color: var(--soft); font-size: var(--fs-small); }
 .making-state .llm-from { flex-basis: 100%; }
 #offered .llm-from { display: block; margin-top: var(--sp-1); }
+/* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
+   the fetch is measured in moves with no word around it. */
+#model-state { flex-wrap: wrap; }
+#model-state > .llm-from { flex-basis: 100%; text-align: end; }
+/* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
+   row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
+#offered > .row { align-items: flex-start; }
+#offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
@@ -528,10 +542,12 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome .choice:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
+.choice input:focus { outline: none; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
-.welcome-actions .link { align-self: center; color: var(--soft); }
-.welcome-actions .primary { margin-left: auto; }
-.welcome-top .link { color: var(--soft); }
+.welcome-actions .button.ghost { align-self: center; color: var(--soft); }
+.welcome-actions .button.primary { margin-left: auto; }
+.welcome-top .button.ghost { color: var(--soft); }
 /* D126, the first run's screen (1) as mock-up v5 draws it: its card 760 px wide, its shadow, its steps, the page's
    two halos behind it; the engine cards three on a line, one a line in a narrow window. The assistant above unchanged. */
 #welcome:has(> .first-run) { position: relative; overflow: hidden; }
@@ -627,7 +643,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #context-said { color: var(--ink); font-weight: 500; }
 .context-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .context-changed .says { flex: 1 1 240px; color: var(--ink); }
-#small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; font-size: 14px; text-align: left; }
+#small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: 14px; text-align: left; }
 #small .disclose .chevron { color: var(--soft); font-size: 13px; }
 .small-context { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
 #small .context-text { resize: none; }
@@ -686,7 +702,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .side-top .brand { font-size: 16px; gap: 8px; }
 .side-top #fold { flex: none; }
 .sidebar .act { margin: 0; flex-direction: column; align-items: stretch; gap: 4px; }
-.sidebar .act .primary { justify-content: center; min-height: 32px; padding: 0 12px; white-space: nowrap; }
+.sidebar .act .button.primary { white-space: nowrap; }
 .sidebar .search { min-width: 0; width: 100%; }
 /* The search field, its icon in it (D89). */
 .finding { position: relative; }
@@ -814,10 +830,10 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .check-said.okay { color: var(--ok); font-weight: 600; font-size: 13px; }
 .check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 /* Both on one row at 440 px, as the board draws them: 13 px, 10 px aside; narrower, they wrap. */
-.check-actions button { font-size: 13px; padding: 0 10px; white-space: nowrap; }
+.check-actions button { white-space: nowrap; }
 .with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .check-actions .dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: currentColor; }
-.check-actions .open:disabled { border-style: dashed; border-color: var(--edge); color: var(--soft); cursor: default; }
+.check-actions .button.secondary:disabled { border-style: dashed; border-color: var(--edge); color: var(--soft); cursor: default; }
 .check-note { margin-top: 12px; margin-bottom: 16px; font-size: 12.5px; color: var(--soft); }
 /* « Dates mentionnées » with its count (#1239): the calendar and the number in one pill, the row's height. */
 .icon-button.counted { width: auto; grid-auto-flow: column; gap: 4px; padding: 0 8px; }
@@ -834,6 +850,8 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .kinds .tile { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: var(--r-sm); cursor: pointer; }
 .kinds .tile:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .kinds .tile:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the tile's, the radio drawing none of its own. */
+.kinds .tile input:focus-visible { outline: none; }
 .kinds .tile input { margin: 0; accent-color: var(--accent); }
 .kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
 #destinations li > .brand-mark, #destinations li > .glyph { align-self: center; margin-right: 8px; }
@@ -843,8 +861,6 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */
 .minutes .body .empty-section { color: var(--soft); }
-/* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
-.dialog.sheet > .says { margin-bottom: var(--sp-3); }
 /* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
    leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
 #share-menu { left: 0; right: auto; }
@@ -860,6 +876,8 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
    the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
 .palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+/* One surface, its field over its list: not a dialog's rows (D157). */
+.dialog.palette[open] { display: block; }
 .palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
 .palette-field:focus { outline: none; }
 .palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }

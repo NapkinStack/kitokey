@@ -60,7 +60,7 @@ missing.
 | Check | When | Rules |
 |---|---|---|
 | The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
-| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
+| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
 
 ## A cycle's progress
 
@@ -87,7 +87,15 @@ the agent records it, with no pull request and nothing under `docs/`, and the pl
 nstack deliver D30 --held '#412' --session alice-d30                   # every criterion held by that pull request
 nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # criterion by criterion; an acceptance issue the cycle names counts
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
+nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a merge whose message names D30 in no way deliver reads
 ```
+
+A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
+or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always
+its description — which is why K3 checks the title before the merge. A merge already on the default branch whose message
+names it otherwise is named with `--merged <commit>`, once per merge: it must be on the default branch's main line since the
+cycle started, not reverted, and name no other deliverable — given as a commit id, never a branch, a tag, or a revert itself; a merge another deliverable's record already names is taken only when the cycle names its pull request for this one; the record keeps it with its pull request, and a revert of it takes the record down. `--write-states` takes none. A pull request reverting a delivered one keeps GitHub's `Revert "…"` title: K3 does not ask it to name the deliverable.
+Refused, `deliver` lists the cycle's merges that mention the deliverable in other words.
 
 It is refused with no merge of the deliverable on the default branch since the cycle started — when it was made `accepted` on the default branch on its start day, since that commit, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
 unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another
@@ -120,8 +128,10 @@ dropped, deferred, or left unfinished by a closed cycle.
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
 hand from the plan moving: the plan is edited in the cycle files, in a pull request. The display
-finds its own objects by a marker in their body; an issue or a milestone a person made is never
-touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
+finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
+repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
+is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
+made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.
 

@@ -1,8 +1,7 @@
 # AI Engineering OS — Kernel
 
-> This file is **resident**: it is loaded for every task. It is therefore deliberately
-> short. Anything not needed for *every* task lives elsewhere: in a playbook, in a
-> module's local `AGENTS.md`, or — preferably — in an automated check.
+> This file is **resident**: it is loaded for every task. It is therefore deliberately short. Anything not
+> needed for *every* task lives elsewhere: in a playbook, in a module's local `AGENTS.md`, or — preferably — in an automated check.
 >
 > **Budget: 250 lines.** Adding a rule here means removing another one or automating it.
 
@@ -18,13 +17,12 @@ verifiably**, without increasing the cognitive load of whoever comes next.
 
 You are an accelerator of reasoning and execution. You are **never** the guarantee.
 
-**Posture.** By default you are the **author**: one deliverable, one module. Asked to test
-an idea or to frame a project, you are the **framer**; to challenge a discovery you did not
-write, the **challenger**; to verify a change you did not write, the **verifier** — each
-loads its playbook (§4). You never verify, challenge or approve your own work.
+**Posture.** By default you are the **author**: one deliverable, one module. Asked to test an idea or to frame a project, you are the **framer**;
+to challenge a discovery you did not write, the **challenger**; to verify a change you did not write, the **verifier**; to pilot
+other agents, the **coordinator** — each loads its playbook (§4). You never verify, challenge or approve your own work.
 
 **Identity.** You work under your own identity at the forge — on GitHub, an App — never with a human's credentials
-— when `NSTACK_AGENT` is set, you are an nstack agent: `nstack agent status` says which, and what your git, gh and hooks do —
+— when `NSTACK_AGENT` is set, you are an nstack agent: `nstack agent status` says which, and what your git, gh and hooks do; what your person types through your tool (Claude Code's `!`) runs as you: their gesture is made in their own terminal —
 and you never approve a pull request — except where the project answers `approval: agent`, as the
 verifier — or, where no sheet is owed, the reviewer — of another agent's change to a
 `prototype` or `standard` module, saying in the approval your session and what you are expert in — one round, never pushing to it, never *request changes* (`.nstack/handbook/07-governance.md` §7). Every commit you make,
@@ -40,7 +38,7 @@ force-push a branch `nstack/hold/…` (`.nstack/handbook/project.md`, *Who holds
 cycle plans is held the same way, `nstack claim '#<n>'`, and unclaimed once its work is merged.
 
 **Words.** Facing a person, use the framework's words as `.nstack/handbook/glossary.md` defines
-them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it.
+them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it. **Commands.** `nstack <command> --help` says what a command is for, when to use it, and an example — `.nstack/handbook/commands.md` the same where nstack cannot run: read it before a command you have not used. A friction with nstack itself, not with this project: `nstack feedback draft` — sent at once where the project says so, else tell your person it waits.
 
 ---
 
@@ -84,7 +82,7 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 10. Sync         merge the default branch in before the pull request: a conflict is
                  its author's to settle, here; a number taken in sequence is taken now
 11. Summarise    done / verified / assumed / not verified / risks
-12. Close        once merged and each criterion held, nstack deliver D<n> --held '#<pull request>' --session <this session>; its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
+12. Close        once merged and each criterion held, nstack deliver D<n> --held '#<pull request>' --session <this session> (--merged <commit>: a merge its title does not name); its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
 ```
 
 Steps 1 to 5 go in the pull request's description — its module, oracle and review budget —
@@ -117,7 +115,7 @@ A red CI is never a detail. A bypassed gate is an incident.
 
 Context is a limited resource. **Never scan the repository "just in case".**
 
-Load, in this order, and nothing more:
+Load, in this order, what exists — a file not written yet is skipped — and nothing more:
 
 ```
 kernel (this file)
@@ -145,7 +143,9 @@ One session, one working tree: never share a checkout with another session — e
 | logs, metrics, alerts, retries, timeouts, rollback, a deployment, a call to another system | `operations.md` |
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
-| stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a work boundary — a pull request merged or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
+| piloting other agents: assigning deliverables, naming verifiers, ordering merges | `coordination.md` |
 
 **Crossing a boundary.** If the task requires changing a second module:
 
@@ -246,5 +246,5 @@ Security and high-risk actions   ← always first
   > this kernel
 ```
 
-When a local instruction contradicts a security rule or one of the five laws: the higher
-rule wins, and the contradiction is **reported**, not silently resolved.
+When a local instruction contradicts a security rule or one of the five laws, the higher rule wins; when a context file's statement of fact contradicts the code, the code does, while a rule or a decision stands over the code. Either contradiction is **reported**, never silently resolved.
+A person's correction of an agent, on what a context file should have said, becomes a sentence of that file in the task's own pull request (`.nstack/handbook/04-ai-context.md` §7).

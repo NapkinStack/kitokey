@@ -28,7 +28,7 @@ use kitokey_shell::cancel::Cancel;
 #[cfg(target_os = "linux")]
 use kitokey_shell::microphone;
 use kitokey_shell::{
-    autostart,
+    autostart, canvas,
     confidential::{self, Left, Wait, What},
     context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
@@ -874,11 +874,37 @@ fn show_full(app: &AppHandle) {
 
 /// The full window made, on one of its pages.
 fn build_full(app: &AppHandle, page: &str) {
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
+    // Made hidden, its ground painted the canvas of the theme in force, then shown (D166): a cold
+    // start never shows a white frame before WebKit draws.
+    let Ok(window) = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
         .title("Kitokey")
         .inner_size(1100.0, 800.0)
         .min_inner_size(420.0, 400.0)
-        .build();
+        .visible(false)
+        .build()
+    else {
+        return;
+    };
+    let (red, green, blue) = canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()));
+    let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
+    let _ = window.show();
+}
+
+/// Whether the system is dark, as the window reads it (D166): light when it cannot be read.
+fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
+    matches!(theme, Ok(tauri::Theme::Dark))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_dark;
+
+    #[test]
+    fn the_system_is_dark_only_when_the_window_reads_it_dark() {
+        assert!(system_dark(Ok(tauri::Theme::Dark)));
+        assert!(!system_dark(Ok(tauri::Theme::Light)));
+        assert!(!system_dark(Err(tauri::Error::WindowNotFound)));
+    }
 }
 
 /// The first start (D58): the full window opens on the assistant — a first launch is the user's
@@ -2405,12 +2431,19 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
         transcription.end();
     }
     drop(running);
-    // The minutes a service is writing: ended, made again here first in line.
-    let writing = shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path());
+    // The minutes a service is writing: ended, made again here first in line. Still being
+    // written, said so under the lock their end frees them under: that end reads it (#1545).
+    let writing = {
+        let being = shell.writing_minutes.lock().unwrap();
+        let writing = being.as_deref() == Some(folder.as_path());
+        if writing {
+            shell.written_here.lock().unwrap().insert(folder.clone());
+        }
+        writing
+    };
     let written_elsewhere = shell.minutes_host.lock().unwrap().clone().filter(|_| writing);
     if let Some(host) = &written_elsewhere {
         confidential::add(&mut left, What::Transcript, host);
-        shell.written_here.lock().unwrap().insert(folder.clone());
         tracing::info!(host = %host, "shell.confidential_ended");
         if let Some(making) = shell.minuting.lock().unwrap().as_ref() {
             making.end();
@@ -4206,8 +4239,24 @@ fn minutes_next(app: &AppHandle) {
     {
         // Freed with its token, under the one lock: « Annuler » after this finds none.
         let mut writing = shell.writing_minutes.lock().unwrap();
-        writing.take();
+        let ended = writing.take();
         shell.minutes_token.lock().unwrap().take();
+        // Said confidential while it was written, and a service wrote the minutes there: written
+        // again here, next (D60). Decided under the lock `confidential_set` reads it under: after
+        // this, that one finds it freed and writes them again itself (#1545).
+        if let Some(ended) = ended.filter(|ended| shell.written_here.lock().unwrap().remove(ended))
+            && matches!(
+                read_minutes(&ended, shell.language()),
+                Read::Present(minutes) if minutes.provider.as_deref().is_some_and(|provider| provider != "local")
+            )
+        {
+            shell.minutes_waiting.lock().unwrap().push_front(Queued {
+                folder: ended,
+                agreed: None,
+                chosen: None,
+                cancel: Cancel::default(),
+            });
+        }
     }
     if *shell.leaving.lock().unwrap() {
         return;
@@ -4855,15 +4904,8 @@ fn write_minutes_from(
         if ended_here {
             return minutes_ended_here(&app, &folder);
         }
-        // Written all the same, said confidential as it ended: written again here, next.
-        if shell.written_here.lock().unwrap().remove(&folder) {
-            shell.minutes_waiting.lock().unwrap().push_front(Queued {
-                folder: folder.clone(),
-                agreed: None,
-                chosen: None,
-                cancel: Cancel::default(),
-            });
-        }
+        // Written all the same, said confidential as it ended: written again here, next — decided
+        // as it is freed (`minutes_next`).
         if matches!(made, summarising::Made::Written(_)) {
             export_written(&shell, &folder);
         }

@@ -856,8 +856,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, that state. When: the model is being
     /// downloaded. At most: one line. Placeholders: none.
     pub model_coming: &'static str,
-    /// Shows: Settings, as a button, its host in the caption under it (D145). When: download the
-    /// transcription model. At most: about 30 characters. Placeholders: {} the model's size.
+    /// Shows: Settings, as a button, its size and host in the caption under it (D145, D165). When: download
+    /// the transcription model. At most: 28 characters (D165). Placeholders: none.
     pub model_offer: &'static str,
     /// The short list of models to download (D37): its heading, the gesture, how far, and the
     /// model chosen that is not here yet, in the choice.
@@ -867,20 +867,27 @@ pub struct Window {
     /// Shows: Settings, « Modèles », models to download, a model's button. When: it is not on this
     /// computer. At most: one line. Placeholders: none.
     pub offered_fetch: &'static str,
-    /// Shows: Settings, « Modèles », models to download, in place of that button. When: the model
-    /// is being downloaded. At most: one line. Placeholders: {} how far, in percent.
-    pub offered_far: &'static str,
-    /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143).
-    /// When: Ollama does not answer and `kitokey-llm`'s summary engine can be fetched. At most: about
-    /// 50 characters. Placeholders: {} its size.
+    /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143), its
+    /// size in the caption under it (D165). When: Ollama does not answer and `kitokey-llm`'s summary engine
+    /// can be fetched. At most: 28 characters (D165). Placeholders: none.
     pub llm_offer: &'static str,
-    /// Shows: under that button, and under the transcription model's (D145), where it is fetched from
-    /// (D126's welcome caption, #1461). When: the button is offered. At most: one line. Placeholders:
-    /// {} its host.
+    /// Shows: under that button, and under the transcription model's in Settings (D145), its size and
+    /// where it is fetched from (D126's welcome caption, #1461, D165). When: the button is offered. At most:
+    /// one line. Placeholders: {} its size, {} its host.
     pub llm_from: &'static str,
-    /// Shows: in place of that button (D143). When: the summary engine is being downloaded, its speed
-    /// measured. At most: one line. Placeholders: {} how far, in percent, then {} the minutes left.
-    pub llm_far: &'static str,
+    /// Shows: under a meeting's offer of the transcription model (#933), its size, that it comes once, and
+    /// where from (D165). When: the button is offered. At most: one line. Placeholders: {} its size, {} its
+    /// host.
+    pub fetch_once_from: &'static str,
+    /// Shows: in the box of a model's button pressed, become its progress (D165). When: the model is being
+    /// downloaded. At most: 5 characters. Placeholders: {} how far, in percent.
+    pub fetch_share: &'static str,
+    /// Shows: the name of that progress, for a screen reader (D165). When: the transcription model is being
+    /// downloaded. At most: one line. Placeholders: none.
+    pub fetching_hearing: &'static str,
+    /// Shows: the name of that progress, for a screen reader (D165). When: the summary engine is being
+    /// downloaded. At most: one line. Placeholders: none.
+    pub fetching_writing: &'static str,
     /// Shows: a confidential meeting's summary card, before the button that fetches the summary
     /// engine (D143). When: Ollama does not answer, and the engine can be fetched. At most: one line.
     /// Placeholders: none.
@@ -1357,6 +1364,10 @@ pub struct Window {
     /// Shows: the recording bar, as a choice of a list. When: mic choice: automatic. At most: about
     /// 8 characters. Placeholders: none.
     pub microphone_auto: &'static str,
+    /// Shows: the recording bar's help line, in `bar_microphone_recorded` (D151, the UX audit's m3). When: the
+    /// microphone recorded is none chosen, or one whose name the list does not say. At most: about 25
+    /// characters. Placeholders: none.
+    pub microphone_default: &'static str,
     /// Shows: the recording bar, as a help line. When: under "Auto". At most: no limit.
     /// Placeholders: none.
     pub microphone_auto_says: &'static str,
@@ -1790,9 +1801,9 @@ pub struct Window {
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made, or
     /// Ollama did not answer. At most: one line in the card. Placeholders: none.
     pub minutes_try_again: &'static str,
-    /// Shows: a meeting's page, its transcript's card, as a button (#933), its host in the caption under it
-    /// (D145). When: the model is missing; once fetched, the transcript is made. At most: one line.
-    /// Placeholders: {} the model's size.
+    /// Shows: a meeting's page, its transcript's card, as a button (#933), its size and host in the caption
+    /// under it (D145, D165). When: the model is missing; once fetched, the transcript is made. At most: 28
+    /// characters (D165). Placeholders: none.
     pub transcript_fetch_then: &'static str,
     /// Shows: a meeting's page, its summary's card, as a button (#933). When: Ollama holds no model; once
     /// fetched, the summary is made. At most: one line. Placeholders: none (D145: never the model's id).
@@ -2427,13 +2438,15 @@ pub fn window(language: Language) -> Window {
             model_missing: "Not downloaded yet.",
             model_named_missing: "Not found on this computer. Put the file back or choose another model.",
             model_coming: "Downloading…",
-            model_offer: "Download ({})",
+            model_offer: "Download",
             offered_title: "Models to download",
             offered_fetch: "Download",
-            offered_far: "Downloading… {}%",
-            llm_offer: "Download the summary engine ({})",
-            llm_from: "From {}, verified before use.",
-            llm_far: "{}% · about {} min left",
+            llm_offer: "Download the engine",
+            llm_from: "{} · from {}, verified before use.",
+            fetch_once_from: "{}, once · from {}, verified before use.",
+            fetch_share: "{}%",
+            fetching_hearing: "Setting up transcription",
+            fetching_writing: "Downloading the summary engine",
             llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} — not downloaded yet",
             offered_ollama_size: "about 5 GB",
@@ -2615,6 +2628,7 @@ pub fn window(language: Language) -> Window {
             small_microphone: "Microphone: {}",
             small_microphones: "Microphone for the next recording",
             microphone_auto: "Auto",
+            microphone_default: "the default microphone",
             microphone_auto_says: "The one your call uses, otherwise your computer’s.",
             microphone_absent: "Unplugged for now — Auto takes over.",
             microphones_unread: "Can’t list microphones right now. Auto still works — try again in a moment.",
@@ -2710,7 +2724,7 @@ pub fn window(language: Language) -> Window {
             free_busy: "in progress",
             free_done: "Done — moved to the trash.",
             redo_title: "Write the summary again",
-            format_names: ["General", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -2750,7 +2764,7 @@ pub fn window(language: Language) -> Window {
             try_again: "Try again",
             transcript_try_again: "Try the transcript again",
             minutes_try_again: "Try the summary again",
-            transcript_fetch_then: "Set up transcription ({}, once)",
+            transcript_fetch_then: "Set up transcription",
             minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
             chip_waiting: "Waiting",
@@ -3061,13 +3075,15 @@ pub fn window(language: Language) -> Window {
             model_missing: "Pas encore téléchargé.",
             model_named_missing: "Introuvable sur cet ordinateur. Remettez le fichier à sa place ou choisissez un autre modèle.",
             model_coming: "Téléchargement en cours…",
-            model_offer: "Télécharger ({})",
+            model_offer: "Télécharger",
             offered_title: "Modèles à télécharger",
             offered_fetch: "Télécharger",
-            offered_far: "Téléchargement… {}\u{202f}%",
-            llm_offer: "Télécharger le moteur de rédaction ({})",
-            llm_from: "Depuis {}, vérifié avant utilisation.",
-            llm_far: "{}\u{202f}% · environ {}\u{a0}min restantes",
+            llm_offer: "Télécharger le moteur",
+            llm_from: "{} · depuis {}, vérifié avant utilisation.",
+            fetch_once_from: "{}, une seule fois · depuis {}, vérifié avant utilisation.",
+            fetch_share: "{}\u{202f}%",
+            fetching_hearing: "Préparation de la transcription",
+            fetching_writing: "Téléchargement du moteur de rédaction",
             llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} — pas encore téléchargé",
             offered_ollama_size: "environ 5 Go",
@@ -3257,6 +3273,7 @@ pub fn window(language: Language) -> Window {
             small_microphone: "Micro\u{a0}: {}",
             small_microphones: "Micro du prochain enregistrement",
             microphone_auto: "Auto",
+            microphone_default: "Micro par défaut",
             microphone_auto_says: "Celui de votre appel, sinon celui de l’ordinateur.",
             microphone_absent: "Débranché pour l’instant\u{a0}: Auto prend le relais.",
             microphones_unread: "Liste des micros indisponible pour l’instant. Auto fonctionne\u{202f}; réessayez dans un instant.",
@@ -3356,7 +3373,7 @@ pub fn window(language: Language) -> Window {
             free_done: "C’est fait\u{a0}: tout est dans la corbeille.",
             redo_title: "Refaire le compte rendu",
             format_names: [
-                "Général",
+                "Standard",
                 "Point individuel",
                 "Point d’équipe",
                 "Appel client",
@@ -3402,7 +3419,7 @@ pub fn window(language: Language) -> Window {
             try_again: "Réessayer",
             transcript_try_again: "Réessayer la transcription",
             minutes_try_again: "Réessayer le compte rendu",
-            transcript_fetch_then: "Préparer la transcription ({}, une seule fois)",
+            transcript_fetch_then: "Préparer la transcription",
             minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
             chip_waiting: "En attente",

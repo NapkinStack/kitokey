@@ -42,6 +42,15 @@ problem, what the product does — and ask the decider to correct it. Record the
 the front matter. Until the decider confirms the paragraph, mark it *unconfirmed*: the round
 cannot be decided while it is.
 
+When the team already states its intent in a file — an `intent/<change>.md` from Anthropic's
+AI-native SDLC playbook (*Capture intent*: problem, outcome, users, constraints, open questions)
+or a product's `INTENT.md` —, it is an **input**, like the idea file: kept unchanged in
+`docs/project/inputs/`, cited where the discovery uses it (`inputs/<file>`, its heading), and
+never rewritten — it may be the idea file itself: `nstack discover intent/<change>.md`. You
+never generate one: the discovery and, after it, the charter are where the
+intent is written; a second copy beside them drifts from the first day. What it leaves open
+becomes your questions; what it settles, you do not ask again.
+
 Ask, once, **in which language the project writes** — its documents, its code, its commit
 messages. The idea file may be in one language and the framework's forms in another; nobody
 notices until half the documents are in each. The answer is the project's first rule: one
@@ -90,6 +99,11 @@ if the idea is right. If this stage changes the users or the model, revisit stag
   decider; if it does not, that is a finding.
 - **No-gos** — what the product deliberately will not do: the decider's, and any the framer
   proposes, marked *proposed*.
+- **The tools the product needs** — what this product's nature asks of the project before its
+  first test sheet: a way to drive its interface, a browser, contract tests… `tooling-review.md`,
+  product scope: the candidates with their sources, and "none". The decider's answers are recorded
+  here; the pull request that records a **go** writes the chosen ones as rows of
+  `.nstack/tooling-profile.md`.
 
 ## 5. Challenge — in another session
 
@@ -120,7 +134,7 @@ hypothesis. The decider chooses:
 
 | Decision | What follows |
 |---|---|
-| **go** | The pull request that records the decision writes the front page's sentence (`README.md`) — what the product does, for whom, as the decider confirmed it — and nothing else of that page. The framing then writes the charter from this document (`framing.md`); the tests the decider keeps become spike deliverables of the first cycle |
+| **go** | The pull request that records the decision writes the front page's sentence (`README.md`) — what the product does, for whom, as the decider confirmed it — and nothing else of that page; and the product tools the decider chose in section 4, as rows of `.nstack/tooling-profile.md`. The framing then writes the charter from this document (`framing.md`); the tests the decider keeps become spike deliverables of the first cycle |
 | **clarify** | A new round on the open questions, and on the cheap tests the decider picks before any charter; `round` goes up, section 5 is kept under its round, and the changed sections are challenged again |
 | **kill** | The document stays, with its reasons — the cheapest outcome of all |
 
