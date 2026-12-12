@@ -2699,7 +2699,8 @@ def ollama_pulled(now: dt.datetime) -> None:
                 browser.execute_script(pull)
                 far = wait_for(browser, lambda b: "%" in b.execute_script(row), 5)
                 check(f"{way}: how far is said while Ollama fetches it, nothing else offered meanwhile", far and browser.execute_script(offers) == 0, browser.execute_script(row))
-                again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(row), 15)
+                # Offered again: its own button back, pressable — the progress keeps the button's words, unseen, in its box (D165).
+                again = wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === false"), 15)
                 check(f"{way}: said, and offered again", again and "Échec du téléchargement du modèle" in notified.read_text(), notified.read_text()[-300:])
             browser.execute_script(pull)
             here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(row), 20)
@@ -10544,7 +10545,8 @@ def focus_kept(now: dt.datetime) -> None:
             browser.execute_script("window.__disabledFocused = []")
             before = browser.execute_script(where)
             keys(browser, Keys.ENTER)
-            gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "model-fetch"), 3)
+            # The button gone: its progress keeps its id, the focus found again on it (D165).
+            gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
             time.sleep(0.5)
             after = browser.execute_script(where)
             inside = browser.execute_script("const a = document.activeElement; return !!a && a !== document.body && !!a.closest('#settings')")
