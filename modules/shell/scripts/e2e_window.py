@@ -16322,7 +16322,8 @@ def marks_coloured(now: dt.datetime) -> None:
               bool(live) and bool(beats) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in beats), beats[:4])
         # The page's header: « Compte rendu », « Transcription » and the audio's size as icon chips, their words their name.
         browser.execute_script(f"location.hash = '#/meeting/{held}'")
-        header = wait_for(browser, lambda b: b.execute_script(MARKS_READ, "#meeting"), 10) and browser.execute_script(MARKS_READ, "#meeting")
+        # Its page drawn: its header's chips shown, not the page left hidden before the hash is read.
+        header = wait_for(browser, lambda b: (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks"), 10) and browser.execute_script(MARKS_READ, "#meeting")
         said = browser.execute_script("return [words.minutes, words.transcript, fill(words.audio, size(1000, words))]")
         chips = {m["label"]: m for m in (header or {}).get("marks", []) if kind_of(m) in ("", "made", "heard")}
         iconic = [[label, m["words"], m["title"], m["shape"]] for label, m in chips.items()]
@@ -16423,6 +16424,8 @@ def ring_on_row(now: dt.datetime) -> None:
         check("its tooltip « Compte rendu en cours », on hover and on the row's keyboard focus (D159 3)",
               hovered and focused and (tip or {}).get("text") == "Compte rendu en cours", [hovered, focused, tip])
         check("a row with a ring: axe finds no violation", not axe_violations(browser))
+        # Shot at rest: the row's focus ring is D162's, not this ring's.
+        browser.execute_script("document.activeElement.blur()")
         for theme in ("light", "dark"):
             shot_themed(browser, f"d159-ring-row-{theme}", theme)
 
