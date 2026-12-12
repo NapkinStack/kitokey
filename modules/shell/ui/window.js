@@ -1222,10 +1222,13 @@ function drawState(said, shown, of, offered) {
 // holds the box; the share done fills its foot and is said in it; the bytes beside, in its caption, then the time
 // left once its speed is measured over 2 s (D143). Focusable by script alone: the focus that pressed it stays (D101).
 let fetchSpeed = null;
-// Its progress drawn, or gone, under the focus: the focus on what takes its place — the same id, else the nearest
-// control left —, never the page's start (WCAG 2.2 SC 2.4.3, D101; ines on #1572).
+// A model's fetch — its button or its progress — drawn, or gone, under the focus: the focus on what takes its place —
+// the same id, else the nearest control left —, never the page's start (WCAG 2.2 SC 2.4.3, D101; ines on #1572).
+// Only a fetch's: any other state of a card keeps its own way.
 function keepingFocus(root, draw) {
-  const place = root?.contains(document.activeElement) ? placeOf() : null;
+  const at = document.activeElement;
+  const fetch_ = at && root?.contains(at) && (at.matches(".measured") || at.id === "model-fetch" || at.id.startsWith("fetch-"));
+  const place = fetch_ ? placeOf() : null;
   const drawn = draw();
   if (place) placeBack(place);
   return drawn;
