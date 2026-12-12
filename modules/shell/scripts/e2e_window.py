@@ -10103,6 +10103,11 @@ def channel_added_from_page(now: dt.datetime) -> None:
             if not shut:
                 continue
             time.sleep(0.3)
+            # D159 5: « Partager » leads with the platform's share shape, Lucide's `share` (a box, an arrow up: macOS's
+            # `square.and.arrow.up`), not Android's three linked nodes (`share-2`); its word kept.
+            led = browser.execute_script("const b = document.getElementById('share-open'), g = b?.querySelector('svg');"
+                                         " return b && [!!ICONS.share && g?.innerHTML === icon('share').innerHTML, b.textContent.includes(words.meeting_share)]")
+            check(f"{short}: « Partager » leads with Lucide's share glyph, a box and an arrow up, its word kept (D159 5)", led == [True, True], led)
             press(browser, "share-open")
             items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
             check(f"{short}: no channel, « Partager » offers « {words['add']} », never a send to nowhere (D121)",
