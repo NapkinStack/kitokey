@@ -362,7 +362,9 @@ def change(sha: str, date: str) -> dict:
     published file names no person."""
     note = "Exported from ui/tokens.css and ui/components.css by scripts/design-export.py."
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        return {"by": os.environ["GITHUB_ACTOR"], "at": date, "via": f"CI · NapkinStack/kitokey@{sha}", "note": note}
+        # GitHub always names the actor; a runner, or CI reproduced on a workstation, may not (#1580): nobody then.
+        by = {"by": actor} if (actor := os.environ.get("GITHUB_ACTOR")) else {}
+        return {**by, "at": date, "via": f"CI · NapkinStack/kitokey@{sha}", "note": note}
     return {"at": date, "via": f"local · {sha}", "note": note}
 
 
