@@ -1660,9 +1660,8 @@ fn named(selector: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut negated = 0;
     for (at, c) in selector.char_indices() {
-        if selector[at..].starts_with(":not(") {
-            negated += 1;
-        } else if c == '(' && negated > 0 && !selector[..at].ends_with(":not") {
+        // A `:not(` opens one level; any other `(` inside one (`:nth-child(2)`) opens one more, closed by its `)`.
+        if selector[at..].starts_with(":not(") || (c == '(' && negated > 0 && !selector[..at].ends_with(":not")) {
             negated += 1;
         } else if c == ')' && negated > 0 {
             negated -= 1;
