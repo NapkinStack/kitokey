@@ -1516,7 +1516,8 @@ RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privp
 RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
                " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
 # PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
-# deliberate exception to INSIDE's, a whole panel never tinted —, at 3:1 against the page's ground under it.
+# deliberate exception to INSIDE's, a whole panel never tinted (a tinted one is a fault: ines's mP1) —, at 3:1 against
+# the page's ground under it.
 RING_PANEL = "[role=tabpanel]"
 RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
 # What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
@@ -1566,7 +1567,7 @@ RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = docum
          "   const way = family === 'outside' ? '2px' : '-2px',"
          "    under = family === 'outside' ? ground(h.parentElement) : family === 'panel' ? ground(h) : s.backgroundColor;"
          "   if (!(s.outlineStyle === 'solid' && s.outlineWidth === '2px' && s.outlineColor === accent && s.outlineOffset === way)"
-         "    || (family === 'inside' && s.backgroundColor !== tint) || ratio(accent, under) < 3)"
+         "    || (family === 'inside' && s.backgroundColor !== tint) || (family === 'panel' && s.backgroundColor === tint) || ratio(accent, under) < 3)"
          "    faults.push([family, s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.backgroundColor, ratio(accent, under)]);"
          "  }"
          "  return faults.length ? [name, family, ...faults] : null; }).filter(Boolean);"
