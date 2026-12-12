@@ -1655,11 +1655,18 @@ fn migrated() -> Vec<(&'static str, Vec<&'static str>)> {
         .collect()
 }
 
-/// The classes and ids a selector names, `.x` and `#x`.
+/// The classes and ids a selector names, `.x` and `#x`; not those inside a `:not(…)`, which it does not name.
 fn named(selector: &str) -> Vec<&str> {
     let mut found = Vec::new();
+    let mut negated = 0;
     for (at, c) in selector.char_indices() {
-        if c == '.' || c == '#' {
+        if selector[at..].starts_with(":not(") {
+            negated += 1;
+        } else if c == '(' && negated > 0 && !selector[..at].ends_with(":not") {
+            negated += 1;
+        } else if c == ')' && negated > 0 {
+            negated -= 1;
+        } else if negated == 0 && (c == '.' || c == '#') {
             let rest = &selector[at + 1..];
             let end = rest
                 .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
@@ -1714,6 +1721,8 @@ fn a_value_on_a_migrated_surface_is_refused() {
                  #frame .palette { color: #fff; }\n\
                  #share-menu:hover { gap: var(--sp-2); }\n\
                  .paletted { margin: 3px; }\n\
+                 .field:not(.palette-field) { padding: 5px; }\n\
+                 .row:not(:nth-child(2) .palette) { padding: 6px; }\n\
                  .other { font-size: 13px; }";
     let found = outside_on_migrated(style, &surfaces);
     assert_eq!(found.len(), 2, "{found:?}");
