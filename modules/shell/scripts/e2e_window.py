@@ -7472,8 +7472,9 @@ def summary_sent(now: dt.datetime) -> None:
         check("renamed, the meeting keeps its sends", len(browser.execute_script(listed)) == 2, browser.execute_script(listed))
         # Marked confidential after: the switch says where the summary already went; no send offered.
         browser.find_element(By.ID, "confidential-switch").click()
-        wait_for(browser, lambda b: "#équipe" in b.find_element(By.ID, "confidential-left").text, 10)
-        left = browser.find_element(By.ID, "confidential-left").text
+        tip = "return document.getElementById('confidential-left-tip')?.textContent ?? ''"
+        wait_for(browser, lambda b: "#équipe" in b.execute_script(tip), 10)
+        left = browser.execute_script(tip)
         check("marked confidential after a send: the switch says where the summary already went (PDR-0007 §4)",
               "le compte rendu à « #équipe »" in left.replace("\xa0", " "), left)
         check("and still offers « Envoyer… », its sends asked again (D119; CN)", wait_for(browser, lambda b: b.execute_script(offered), 5), browser.execute_script(offered))
@@ -7587,9 +7588,9 @@ def confidential_sent(now: dt.datetime) -> None:
                 check(f"fr: send {round_}: confirmed, kitokey-send started once more, `confirmed_confidential: true` on its input, the address there alone",
                       on == "send-confirm" and len(got) == round_ and json.loads(got[-1]["input"]).get("confirmed_confidential") is True
                       and all(secret not in arg for arg in got[-1]["args"]) and said.startswith("Envoyé à « #équipe »"), [on, got[-1:] and got[-1]["input"].replace(secret, "…"), said])
-            left = wait_for(browser, lambda b: "#équipe" in (b.execute_script("return document.getElementById('confidential-left')?.textContent ?? ''")), 10)
+            left = wait_for(browser, lambda b: "#équipe" in (b.execute_script("return document.getElementById('confidential-left-tip')?.textContent ?? ''")), 10)
             check("fr: the switch says where its summary went (PDR-0007 §4)", left,
-                  browser.execute_script("return document.getElementById('confidential-left')?.textContent ?? null"))
+                  browser.execute_script("return document.getElementById('confidential-left-tip')?.textContent ?? null"))
             # Not confidential: sent as before — no question, no such field on the input.
             page(open_one)
             wait_for(browser, lambda b: b.execute_script(offered), 10)
@@ -7791,7 +7792,7 @@ def waveform_drawn(now: dt.datetime) -> None:
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
         got = browser.execute_script(drawn) or {}
         check("its tracks read: the waveform takes the turns' place, its bars grouped to its width (#1201)",
-              came and got.get("turns") == 0 and got["count"] == min(600, int((got["width"] + 2) // 6)) and got["count"] > 50, {k: got.get(k) for k in ("turns", "count", "width")})
+              came and got.get("turns") == 0 and got["count"] == min(600, int((got["width"] + 2) // 5)) and got["count"] > 50, {k: got.get(k) for k in ("turns", "count", "width")})
         half = got.get("count", 0) // 2
         up, down = got.get("up", []), got.get("down", [])
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
@@ -7812,8 +7813,8 @@ def waveform_drawn(now: dt.datetime) -> None:
         ActionChains(browser).send_keys(Keys.PAGE_UP).perform()
         wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("played", 0) > 0, 5)
         middle = browser.execute_script(drawn)
-        check("what was played drawn whole, what remains at 0.7: at 0 none, at 30 s half of it (#1201)",
-              start["played"] == 0 and abs(middle["played"] - middle["count"] / 2) <= 1 and middle["opacity"] == ["1", "0.7"],
+        check("what was played drawn whole, what remains at 45 % (D164): at 0 none, at 30 s half of it (#1201)",
+              start["played"] == 0 and abs(middle["played"] - middle["count"] / 2) <= 1 and middle["opacity"] == ["1", "0.45"],
               [start["played"], middle["played"], middle["count"], middle["opacity"]])
         # The pointer over a quarter of it is told 00:15.
         box = browser.execute_script("const r = document.querySelector('#meeting .drawing .wave').getBoundingClientRect(); return [r.width, r.height]")
@@ -10102,6 +10103,11 @@ def channel_added_from_page(now: dt.datetime) -> None:
             if not shut:
                 continue
             time.sleep(0.3)
+            # D159 5: « Partager » leads with the platform's share shape, Lucide's `share` (a box, an arrow up: macOS's
+            # `square.and.arrow.up`), not Android's three linked nodes (`share-2`); its word kept.
+            led = browser.execute_script("const b = document.getElementById('share-open'), g = b?.querySelector('svg');"
+                                         " return b && [!!ICONS.share && g?.innerHTML === icon('share').innerHTML, b.textContent.includes(words.meeting_share)]")
+            check(f"{short}: « Partager » leads with Lucide's share glyph, a box and an arrow up, its word kept (D159 5)", led == [True, True], led)
             press(browser, "share-open")
             items = wait_for(browser, lambda b: b.execute_script(menu), 3) and browser.execute_script(menu)
             check(f"{short}: no channel, « Partager » offers « {words['add']} », never a send to nowhere (D121)",
@@ -16143,6 +16149,132 @@ def page_said_once(now: dt.datetime) -> None:
         browser.execute_script("window.restore()")
 
 
+def player_drawn(now: dt.datetime) -> None:
+    """D164. The player as v5 and the site draw it: two voices either side of a centre line, the part heard full, a ghost
+    head on hover, a round play button, every key a player has."""
+    print("D164. the waveform 3 px columns 2 px apart, « Vous » above in --color-voice-you, « Les autres » below in"
+          " --color-voice-others, played 100 %, the rest 45 %; a ghost head; play round 36 px; the media player's keys")
+    meetings = WORK / "player-drawn"
+    playable = meetings / "2026-10-22_10-00"
+    # 80 s of sound, the meeting as long: long enough for 30 s seeks to land inside it, its end the sound's.
+    session(playable, now - dt.timedelta(days=1), 2, {})
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(16000)
+        made.writeframes(bytes(2 * 16000 * 80))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    # Its transcript there: before one, the drawing is a bare track and no waveform is read (#1116, D158).
+    (playable / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.0,"end":40.0,"text":"Bonjour à tous."}\n'
+        '{"type":"segment","speaker":"others","track":"remote","voice":null,"start":40.0,"end":80.0,"text":"Bonjour."}\n'
+        '{"type":"complete","duration":80.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    record["stopped"] = (dt.datetime.fromisoformat(record["started"]) + dt.timedelta(seconds=80)).isoformat(timespec="seconds")
+    (playable / "session.json").write_text(json.dumps(record))
+    # Each voice's loudness, laid over the shell's: a silent file has none to draw.
+    # Assigning `__TAURI__.core.invoke` is lost without a word (#1395): the whole global is doubled, as #1400's, and the
+    # peaks read for the page's life forgotten so this meeting's are read through the double (D158).
+    stub = ("const t = window.__TAURI__, core = t.core; const ramp = (k) => Array.from({length: 400}, (_, i) => 0.2 + 0.8 * Math.abs(Math.sin(i / k)));"
+            " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => asked === 'peaks_of'"
+            "   ? Promise.resolve({ local: ramp(7), remote: ramp(11), seconds: 80 }) : core.invoke(asked, rest, options) });"
+            " const top = Object.assign({}, t, { core: held }); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
+            " peaksRead.clear();")
+    READ = (
+        "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
+        " if (!w || !s || !b) return null; const cols = [...w.querySelectorAll('.col')]; if (cols.length < 3) return null;"
+        " const role = (r) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${r})`; w.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };"
+        " const box = (e) => e.getBoundingClientRect(); const [a, c] = [box(cols[0].querySelector('.up')), box(cols[1].querySelector('.up'))];"
+        " const up = cols[0].querySelector('.up'), down = cols[0].querySelector('.down');"
+        " const played = cols.find((x) => x.classList.contains('played')), rest = cols.findLast((x) => !x.classList.contains('played'));"
+        " const g = w.querySelector('.ghost'), t = w.querySelector('.tip'), head = m.querySelector('.playhead'), bb = box(b), bs = getComputedStyle(b);"
+        " return {width: Math.round(a.width * 10) / 10, gap: Math.round((c.left - a.right) * 10) / 10,"
+        "  above: box(up).bottom <= box(down).top, you: getComputedStyle(up).backgroundColor, others: getComputedStyle(down).backgroundColor,"
+        "  wantYou: role('--color-voice-you'), wantOthers: role('--color-voice-others'), accent: role('--color-accent'),"
+        "  played: played ? getComputedStyle(played.querySelector('i')).opacity : null, rest: rest ? getComputedStyle(rest.querySelector('i')).opacity : null,"
+        "  head: head ? Math.round(box(head).width) : null,"
+        "  ghost: g && g.getClientRects().length ? Math.round(box(g).left + box(g).width / 2 - box(w).left) : null, tip: t && !t.hidden ? t.textContent : null,"
+        "  play: [Math.round(bb.width), Math.round(bb.height)], round: parseFloat(bs.borderTopLeftRadius) >= bb.width / 2 - 0.5, fill: bs.backgroundColor,"
+        "  now: Number(s.getAttribute('aria-valuenow')), max: Number(s.getAttribute('aria-valuemax')), text: s.getAttribute('aria-valuetext'),"
+        "  playing: b.getAttribute('aria-label') === words.pause, focused: document.activeElement === s}")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(stub)
+        browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
+        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("max", 0) >= 79, 15)
+        got = browser.execute_script(READ) or {}
+        check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
+              drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
+        themed = []
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            read = browser.execute_script(READ) or {}
+            themed.append([theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
+                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("« Vous » --color-voice-you, « Les autres » --color-voice-others, light and dark (D164 1)",
+              all(you and others for _, you, others, _ in themed), themed)
+        slider = browser.find_element(By.CSS_SELECTOR, "#meeting [role=slider]")
+        box = slider.rect
+        ActionChains(browser).move_to_element_with_offset(slider, 0, 0).perform()
+        hovered = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("ghost") is not None, 3)
+        over = browser.execute_script(READ) or {}
+        check("the pointer over it: a ghost head where it is, its time in a tip (D164 1)",
+              hovered and abs(over["ghost"] - box["width"] / 2) <= 3 and bool(re.fullmatch(r"\d?\d:\d\d", over.get("tip") or "")), over)
+        # The keys, from the start: each step's time read in aria-valuenow, said in aria-valuetext.
+        browser.execute_script("arguments[0].focus()", slider)
+        end = got.get("max", 80)
+        steps = [(Keys.ARROW_RIGHT, None, 5), (Keys.ARROW_RIGHT, Keys.SHIFT, 35), (Keys.PAGE_UP, None, 65), (Keys.ARROW_LEFT, Keys.SHIFT, 35),
+                 (Keys.PAGE_DOWN, None, 5), (Keys.ARROW_LEFT, None, 0), (Keys.ARROW_LEFT, Keys.SHIFT, 0), (Keys.END, None, end),
+                 (Keys.ARROW_RIGHT, Keys.SHIFT, end), (Keys.HOME, None, 0)]
+        wrong = []
+        for key, held, want in steps:
+            chain = ActionChains(browser)
+            (chain.key_down(held).send_keys(key).key_up(held) if held else chain.send_keys(key)).perform()
+            landed = wait_for(browser, lambda b, want=want: abs((b.execute_script(READ) or {}).get("now", -9) - want) <= 0.25, 5)
+            read = browser.execute_script(READ) or {}
+            # Said as the time it landed on: the end is the sound's last frame, a tenth before it.
+            if not landed or not read.get("text", "").startswith(clock_said(read.get("now", -9))):
+                wrong.append([("shift+" if held else "") + repr(key), want, read.get("now"), read.get("text")])
+        check("← → 5 s, Shift with ← → and PageUp PageDown 30 s, Home and End, bound at 0 and at the end; aria-valuetext the new time (D164 2)",
+              drawn and not wrong, wrong)
+        rest = browser.execute_script(READ) or {}
+        ActionChains(browser).send_keys(Keys.SPACE).perform()
+        # Read once something is played: at its first frame, no column is yet.
+        playing = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("playing") and (b.execute_script(READ) or {}).get("now", 0) >= 0.5, 5)
+        moving = browser.execute_script(READ) or {}
+        ActionChains(browser).send_keys(Keys.SPACE).perform()
+        paused = wait_for(browser, lambda b: not (b.execute_script(READ) or {}).get("playing"), 5)
+        check("Space on the waveform plays and pauses it, the focus kept (D164 2)", playing and paused and moving.get("focused"), [playing, paused, moving.get("focused")])
+        check("play round, filled with the accent, 36 px, its box the same playing and paused; a 2 px playhead (D164 1)",
+              rest.get("play") == [36, 36] and moving.get("play") == [36, 36] and rest.get("round") and rest.get("fill") == rest.get("accent")
+              and rest.get("head") == 2, [rest.get("play"), moving.get("play"), rest.get("round"), rest.get("fill"), rest.get("accent"), rest.get("head")])
+        check("the part played at full opacity, the rest at 45 % (D164 1)", moving.get("played") == "1" and moving.get("rest") == "0.45", [moving.get("played"), moving.get("rest")])
+        # A click seeks there; a drag, where it is let go.
+        ActionChains(browser).move_to_element_with_offset(slider, round(box["width"] / 4), 0).click().perform()
+        clicked = wait_for(browser, lambda b: abs((b.execute_script(READ) or {}).get("now", -99) - 0.75 * 80) <= 2, 5)
+        at_click = (browser.execute_script(READ) or {}).get("now")
+        ActionChains(browser).move_to_element_with_offset(slider, -round(box["width"] / 4), 0).click_and_hold() \
+            .move_by_offset(round(box["width"] / 8), 0).move_by_offset(-round(box["width"] / 8), 0).move_by_offset(-round(box["width"] / 8), 0).perform()
+        dragging = wait_for(browser, lambda b: abs((b.execute_script(READ) or {}).get("now", -99) - 0.125 * 80) <= 2, 5)
+        ActionChains(browser).release().perform()
+        dropped = (browser.execute_script(READ) or {}).get("now")
+        check("a click seeks where it is; a drag follows the pointer and seeks where it is let go (D164 2)",
+              clicked and dragging and abs((dropped or -99) - 0.125 * 80) <= 2, [at_click, dragging, dropped])
+        check("the player: axe finds no violation", not axe_violations(browser))
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d164-player-{theme}", theme)
+
+
+def clock_said(seconds: float) -> str:
+    """The start of the slider's aria-valuetext at a time: the page's `clock`, « mm:ss » under an hour."""
+    whole = int(seconds + 0.05)
+    return f"{whole // 60:02d}:{whole % 60:02d}"
+
+
 def player_when_it_plays(now: dt.datetime) -> None:
     """DM. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
     says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
@@ -16244,6 +16376,297 @@ def player_when_it_plays(now: dt.datetime) -> None:
               and first["play"] <= first["height"] and first["tabs"] <= first["height"], first)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-player-420-{theme}", theme)
+
+
+# D159: a meeting's marks, each state coloured by its role and drawn with its own shape. Read in `arguments[0]` (a row
+# or the page's header): every mark and chip, its computed colour, the colours behind it up to the first opaque one,
+# its glyph's shape (the glyph's markup against the `ICONS` entry it should be, or its element names), its name, and
+# the animations on it and under it. The roles are read on the same element, so the theme in force is the one compared.
+MARKS_READ = (
+    "const root = document.querySelector(arguments[0]); if (!root) return null;"
+    " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; root.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
+    " const shape = (s) => !s ? null : Object.entries(ICONS).find(([n]) => icon(n).innerHTML === s.innerHTML)?.[0] ?? [...s.children].map((c) => c.tagName).join(',');"
+    " const roles = Object.fromEntries(['--color-private', '--color-accent', '--color-warning', '--color-record', '--color-text-soft'].map((r) => [r, role(r)]));"
+    " const moves = (e) => [e, ...e.querySelectorAll('*')].flatMap((x) => x.getAnimations()).map((a) => {"
+    "   const k = a.effect?.getKeyframes() ?? []; return [[...new Set(k.flatMap((f) => Object.keys(f)).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)))].sort(),"
+    "   a.effect?.getTiming().duration, a.effect?.getTiming().iterations]; });"
+    " return {roles, marks: [...root.querySelectorAll('.marks > .mark, .holds > .chip')].filter((m) => m.getClientRects().length > 0).map((m) => ({"
+    "   kind: m.className, colour: rgba(getComputedStyle(m).color), behind: behind(m), role: m.getAttribute('role'), label: m.getAttribute('aria-label'),"
+    "   title: m.title, words: m.innerText.trim(), shape: shape(m.querySelector('svg')), moves: moves(m)}))}")
+
+
+def composed(colours: list[list[float]]) -> list[float]:
+    """The colour seen behind a mark: its grounds from the nearest out, each laid over the next, the last opaque."""
+    seen = [255.0, 255.0, 255.0]
+    for colour in reversed(colours):
+        alpha = colour[3]
+        seen = [colour[at] * alpha + seen[at] * (1 - alpha) for at in range(3)]
+    return seen
+
+
+def marks_coloured(now: dt.datetime) -> None:
+    """D159. A meeting's marks coloured by the state they say, from the existing roles, each with a shape of its own."""
+    print("D159. a meeting's marks: locked --color-private, being made --color-accent, failed or cut --color-warning with a"
+          " triangle, recording --color-record as a dot, the rest --color-text-soft; 3:1 on what is under them (WCAG 1.4.11, 1.4.1)")
+    meetings = WORK / "marks"
+    held, recorded, cut, failed, waiting, freed = (f"2026-10-2{day}_10-00" for day in range(6))
+    for day, name in enumerate((held, recorded, cut, failed, waiting, freed)):
+        session(meetings / name, now - dt.timedelta(days=6 - day), None if name == cut else 20, {} if name == freed else {"local.wav": 1000})
+    (meetings / held / "confidential").write_bytes(b"")
+    (meetings / held / "minutes.md").write_text("## Décisions\n\n- Rien de plus.\n")
+    (meetings / held / "transcript.jsonl").write_text("")
+    roles = {"locked": "--color-private", "made": "--color-text-soft", "heard": "--color-text-soft", "live": "--color-record",
+             "cut": "--color-warning", "failed": "--color-warning", "making": "--color-accent", "gone": "--color-text-soft"}
+    # What the shell cannot be made to say here without a real recording or a real failure: the meeting recording now,
+    # a transcript that failed, a summary waiting its turn, each laid over the shell's own answer.
+    stub = ("const [recorded, failed, waiting] = arguments; const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'listed'"
+            " ? real.invoke(asked, ...rest).then((l) => ({ ...l, sessions: l.sessions.map((s) => nameOf(s) === recorded ? { ...s, state: 'recording' } : s) }))"
+            # The page reads its meeting by `opened`, not from the list: the same meeting recording there too.
+            " : asked === 'opened' ? real.invoke(asked, ...rest).then((o) => nameOf(o.session) === recorded ? { ...o, session: { ...o.session, state: 'recording' } } : o)"
+            " : asked === 'makings' ? real.invoke(asked, ...rest).then((m) => ({ ...m, transcripts_failed: { ...m.transcripts_failed, [failed]: 'cut' },"
+            " minutes_waiting: [...m.minutes_waiting, waiting] })) : real.invoke(asked, ...rest) }; return refresh();")
+
+    def kind_of(mark: dict) -> str:
+        classes = mark["kind"].split()
+        return next((k for k in ("failed", "locked", "made", "heard", "live", "cut", "making", "gone") if k in classes), "")
+
+    def read_rows(browser) -> dict:
+        got = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            for name in (held, recorded, cut, failed, waiting, freed):
+                row = f'.sidebar a.session[href="#/meeting/{name}"]'
+                for selected in (False, True):
+                    browser.execute_script("for (const a of document.querySelectorAll('.sidebar a.session')) a.toggleAttribute('aria-current', false);"
+                                           " if (arguments[1]) document.querySelector(arguments[0]).setAttribute('aria-current', 'page')", row, selected)
+                    got[(theme, name, selected)] = browser.execute_script(MARKS_READ, row)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        return got
+
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 6, 10)
+        browser.execute_script(stub, recorded, failed, waiting)
+        drawn = wait_for(browser, lambda b: b.execute_script(
+            "return !!document.querySelector('.sidebar a.session[href=\"#/meeting/' + arguments[0] + '\"] .chip.making.failed:not([hidden])')", failed), 10)
+        rows = read_rows(browser) if drawn else {}
+        # Each mark the colour of its role, in both themes, on the row and on the selected row.
+        wrong, faint, unnamed, shapes = [], [], [], {}
+        for (theme, name, selected), read in rows.items():
+            for mark in (read or {}).get("marks", []):
+                kind = kind_of(mark)
+                want = read["roles"][roles[kind]] if kind in roles else None
+                if want is None or mark["colour"] is None or any(abs(a - b) > 1 for a, b in zip(mark["colour"][:3], want[:3])):
+                    wrong.append([theme, name, selected, mark["kind"], mark["colour"], roles.get(kind)])
+                ratio = contrast(mark["colour"][:3], composed(mark["behind"])) if mark["colour"] else 0
+                if ratio < 3:
+                    faint.append([theme, name, selected, mark["kind"], round(ratio, 2)])
+                if roles.get(kind) not in (None, "--color-text-soft"):
+                    if mark["role"] != "img" or not mark["label"] or mark["title"] != mark["label"]:
+                        unnamed.append([name, mark["kind"], mark["role"], mark["label"], mark["title"]])
+                    shapes.setdefault(roles[kind], set()).add(mark["shape"])
+        seen_kinds = {kind_of(m) for read in rows.values() for m in (read or {}).get("marks", [])}
+        check("every state shown on the rows: locked, made, heard, recording, cut, failed, being made, freed",
+              drawn and seen_kinds >= set(roles), sorted(seen_kinds))
+        check("each mark the colour of its role, light and dark, on a row and on the selected row (D159 1)", drawn and not wrong, wrong[:6])
+        check("each mark at least 3:1 against what is under it: the sidebar, the selected row, its chip (WCAG 2.2 SC 1.4.11)", drawn and not faint, faint[:6])
+        check("each coloured mark an image named by its aria-label, its title the same (D159 2, SC 1.1.1)", drawn and not unnamed, unnamed[:6])
+        own = {role_: sorted(str(s) for s in found) for role_, found in shapes.items()}
+        check("each coloured state a shape of its own: the lock, the triangle, a dot for recording (WCAG 2.2 SC 1.4.1)",
+              own.get("--color-private") == ["lock"] and own.get("--color-warning") == ["triangle-alert"]
+              and own.get("--color-record") == ["dot"], own)
+        # The recording's dot beats as long as the recording, by its opacity alone, 1 s or slower (SC 2.2.2, 2.3.1).
+        live = [m for read in rows.values() for m in (read or {}).get("marks", []) if kind_of(m) == "live"]
+        beats = [move for m in live for move in m["moves"]]
+        check("the recording's dot beats by its opacity alone, at 1 s or slower, for as long as it records (D159 2)",
+              bool(live) and bool(beats) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in beats), beats[:4])
+        # The page's header (D121 4b: its holdings compact): while it records, the recording's dot as drawn on the row, and
+        # no word chip of « Compte rendu », « Transcription » or the audio's size — those are the row's marks, icons.
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
+        header = wait_for(browser, lambda b: any(kind_of(m) == "live" for m in (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks", [])), 10) \
+            and browser.execute_script(MARKS_READ, "#meeting")
+        said = browser.execute_script("return [words.minutes, words.transcript, fill(words.audio, size(1000, words))]")
+        worded = [[m["kind"], m["words"]] for m in (header or {}).get("marks", []) if m["words"] in said or m["label"] in said and m["words"]]
+        live = [[m["shape"], m["role"], m["label"], m["title"]] for m in (header or {}).get("marks", []) if kind_of(m) == "live"]
+        check("the header while it records: the recording's dot, an image named by its words; no word chip of minutes, transcript or audio (D159 2)",
+              bool(header) and not worded and live and all(shape == "dot" and role == "img" and label and title == label for shape, role, label, title in live), [live, worded])
+        moving = [move for m in (header or {}).get("marks", []) if kind_of(m) == "live" for move in m["moves"]]
+        check("the header's dot beats as the row's: by its opacity alone, at 1 s or slower (D159 2, SC 2.2.2, 2.3.1)",
+              bool(moving) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in moving), moving[:4])
+        # At rest, the page's lock is its switch's (D121 4b): --color-private on its ground, 3:1 at least.
+        browser.execute_script(f"location.hash = '#/meeting/{held}'")
+        PILL = ("const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
+                " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+                " const behind = []; for (let e = p; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { behind.push(c); if (c[3] >= 1) break; } }"
+                " const probe = document.createElement('i'); probe.style.color = 'var(--color-private)'; p.append(probe); const want = rgba(getComputedStyle(probe).color); probe.remove();"
+                " return {colour: rgba(getComputedStyle(l).color), want, behind}")
+        wait_for(browser, lambda b: b.execute_script(PILL), 10)
+        heads = []
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            read = browser.execute_script(PILL) or {}
+            if read:
+                heads.append([theme, all(abs(a - b) <= 1 for a, b in zip(read["colour"][:3], read["want"][:3])),
+                              round(contrast(read["colour"][:3], composed(read["behind"])), 2)])
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("on the page, the lock --color-private at 3:1 at least on its ground, light and dark (D159 1)",
+              len(heads) == 2 and all(ok and ratio >= 3 for _, ok, ratio in heads), heads)
+        # Said confidential while it records: the header's lock is still the switch's, beside the dot (D159 2).
+        (meetings / recorded / "confidential").write_bytes(b"")
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'; refresh()")
+        both = wait_for(browser, lambda b: b.execute_script(PILL) and any(kind_of(m) == "live" for m in (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks", [])), 10)
+        read = browser.execute_script(PILL) or {}
+        check("said confidential while it records: the dot and the switch's lock, --color-private at 3:1 at least (D159 2)",
+              both and all(abs(a - b) <= 1 for a, b in zip(read["colour"][:3], read["want"][:3])) and contrast(read["colour"][:3], composed(read["behind"])) >= 3, read)
+        check("the list and the page: axe finds no violation (D159 2)", not axe_violations(browser))
+        shot(browser, "d159-marks-page")
+    # Less motion asked: the dot drawn and still, on the row and in the header (SC 2.3.3, the design system's rule).
+    with asking_less_motion(Window(meetings, "fr_FR.UTF-8", "reminder = false\n")) as browser:
+        browser.set_window_size(1100, 800)
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 6, 10)
+        browser.execute_script(stub, recorded, failed, waiting)
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
+        row = f'.sidebar a.session[href="#/meeting/{recorded}"]'
+        dots = lambda b: [m for where in (row, "#meeting") for m in (b.execute_script(MARKS_READ, where) or {}).get("marks", []) if kind_of(m) == "live"]
+        seen = wait_for(browser, lambda b: len(dots(b)) == 2, 10)
+        still = [[m["shape"], m["moves"]] for m in dots(browser)]
+        check("less motion asked: the recording's dot drawn on the row and in the header, never beating (D159 2, SC 2.3.3)",
+              seen and browser.execute_script(LESS_MOTION) and all(shape == "dot" and not moves for shape, moves in still), still)
+
+
+# D159 3: the ring on a row whose minutes are being made. Read in `arguments[0]` (the row): the row's height, the
+# making's chip — its words shown, role, name —, the ring's arc and track strokes, the colours under them, its tooltip.
+RING_READ = (
+    "const row = document.querySelector(arguments[0]); if (!row) return null;"
+    " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+    " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
+    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; row.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const chip = row.querySelector('.chip.making:not([hidden])'); const ring = chip?.querySelector('svg.ring');"
+    " const stroke = (s) => s ? rgba(getComputedStyle(s).stroke) : null; const tip = chip?.querySelector('.tooltip');"
+    " return {height: row.getBoundingClientRect().height, chip: !!chip, words: chip ? chip.innerText.trim() : null,"
+    "  role: chip?.getAttribute('role'), label: chip?.getAttribute('aria-label'), title: chip?.getAttribute('title'),"
+    "  arc: stroke(ring?.querySelector('.arc')), track: stroke(ring?.querySelector('.track')), behind: chip ? behind(chip) : [],"
+    "  accent: role('--color-accent'), edge: role('--color-edge'),"
+    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible'} : null}")
+
+
+def ring_on_row(now: dt.datetime) -> None:
+    """D159 3. A row whose minutes are being made says it by a ring, not words, named and tipped, its height kept."""
+    print("D159 3. the row's ring: arc --color-accent, track --color-edge, 3:1 each, ± 0 px, « Compte rendu en cours » named and tipped")
+    meetings = WORK / "ring"
+    made, other = "2026-10-20_10-00", "2026-10-21_10-00"
+    for day, name in enumerate((made, other)):
+        session(meetings / name, now - dt.timedelta(days=2 - day), 20, {"local.wav": 1000})
+        (meetings / name / "transcript.jsonl").write_text("")
+    row = f'.sidebar a.session[href="#/meeting/{made}"]'
+    # Minutes being made for it, laid over the shell's own answer: no model writes them here.
+    stub = ("const [made] = arguments; const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+            " ? real.invoke(asked, ...rest).then((m) => ({ ...m, minutes: { name: made, model: 'm', host: '', seconds: 30 } })) : real.invoke(asked, ...rest) };"
+            " return refresh();")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{other}'")
+        wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 2, 10)
+        bare = (browser.execute_script(RING_READ, row) or {}).get("height")
+        browser.execute_script(stub, made)
+        drawn = wait_for(browser, lambda b: (b.execute_script(RING_READ, row) or {}).get("chip"), 10)
+        reads = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            for selected in (False, True):
+                browser.execute_script("for (const a of document.querySelectorAll('.sidebar a.session')) a.toggleAttribute('aria-current', false);"
+                                       " if (arguments[1]) document.querySelector(arguments[0]).setAttribute('aria-current', 'page')", row, selected)
+                reads[(theme, selected)] = browser.execute_script(RING_READ, row)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        first = reads.get(("light", False)) or {}
+        check("being made, the row says it by a ring, no words: an image named « Compte rendu en cours » (D159 3)",
+              drawn and first.get("words") == "" and first.get("role") == "img" and first.get("label") == "Compte rendu en cours"
+              and first.get("arc") is not None and first.get("track") is not None and not first.get("title"),
+              {k: first.get(k) for k in ("words", "role", "label", "title", "arc", "track")})
+        same = lambda a, b: a is not None and b is not None and all(abs(x - y) <= 1 for x, y in zip(a[:3], b[:3]))
+        wrong, faint = [], []
+        for (theme, selected), got in reads.items():
+            read = got or {}
+            if not same(read.get("arc"), read.get("accent")) or not same(read.get("track"), read.get("edge")):
+                wrong.append([theme, selected, read.get("arc"), read.get("accent"), read.get("track"), read.get("edge")])
+            ground = composed(read.get("behind") or [[255, 255, 255, 1]])
+            ratios = [round(contrast(read[part][:3], ground), 2) if read.get(part) else 0 for part in ("arc", "track")]
+            if min(ratios) < 3:
+                faint.append([theme, selected, ratios])
+        check("its arc --color-accent and its track --color-edge, light and dark, on the row and the selected row (D159 3)", drawn and not wrong, wrong[:4])
+        check("each at least 3:1 against the row's ground, the selected row included (WCAG 2.2 SC 1.4.11)", drawn and not faint, faint[:4])
+        check("the row's height the same as with no ring (± 0 px)", bare is not None and first.get("height") == bare, [bare, first.get("height")])
+        # The design system's tooltip: on hover, and on the row reached by the keyboard.
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, f"{row} .chip.making")).perform()
+        hovered = wait_for(browser, lambda b: ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown"), 3)
+        tip = (browser.execute_script(RING_READ, row) or {}).get("tip")
+        ActionChains(browser).move_by_offset(600, 300).perform()
+        # A key pressed first, so that WebKit takes the focus given next as the keyboard's (:focus-visible).
+        browser.execute_script("document.activeElement.blur()")
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.querySelector(arguments[0]).focus()", row)
+        focused = wait_for(browser, lambda b: b.execute_script("return document.activeElement.matches(arguments[0] + ':focus-visible')", row)
+                           and ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown"), 3)
+        check("its tooltip « Compte rendu en cours », on hover and on the row's keyboard focus (D159 3)",
+              hovered and focused and (tip or {}).get("text") == "Compte rendu en cours", [hovered, focused, tip])
+        check("a row with a ring: axe finds no violation", not axe_violations(browser))
+        # Shot at rest: the row's focus ring is D162's, not this ring's.
+        browser.execute_script("document.activeElement.blur()")
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d159-ring-row-{theme}", theme)
+
+
+def cloud_chip_left(now: dt.datetime) -> None:
+    """D159 4. What left before the meeting was said confidential: a 24 px chip, the cloud alone, its sentence its tooltip."""
+    print("D159 4. what left: a focusable 24 px cloud chip named by today's sentence, the design system's tooltip on hover and"
+          " focus, Escape hiding it, no title, no line under the bar (APG Tooltip, WCAG 2.2 SC 1.4.13)")
+    meetings = WORK / "cloud-left"
+    name = "2026-10-20_10-00"
+    session(meetings / name, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (meetings / name / "confidential").write_bytes(b"")
+    # Its summary sent before it was said confidential, laid over the shell's answer: no service is reached here.
+    stub = ("const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'opened'"
+            " ? real.invoke(asked, ...rest).then((o) => ({ ...o, confidential: { on: true, left: [{ what: 'summary', host: 'api.example.com' }] } }))"
+            " : real.invoke(asked, ...rest) }; return refresh();")
+    READ = ("const b = document.getElementById('confidential-left'); if (!b) return null; const r = b.getBoundingClientRect();"
+            " const t = document.getElementById(b.getAttribute('aria-labelledby') || '-');"
+            " const shape = Object.entries(ICONS).find(([n]) => b.querySelector('svg') && icon(n).innerHTML === b.querySelector('svg').innerHTML)?.[0] ?? null;"
+            " const lines = [...document.querySelectorAll('#meeting p, #meeting .left')].filter((p) => p.getClientRects().length && /api\\.example\\.com/.test(p.innerText));"
+            " return {w: Math.round(r.width), h: Math.round(r.height), words: b.innerText.trim(), shape, title: b.getAttribute('title'), tabbable: b.tabIndex >= 0,"
+            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' : null, role: t?.getAttribute('role'),"
+            "  focused: document.activeElement === b, lines: lines.length}")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        browser.execute_script(stub)
+        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
+        got = browser.execute_script(READ) or {}
+        said = "Déjà envoyé auparavant\xa0: le compte rendu à «\xa0api.example.com\xa0»."
+        check("what left a 24 px chip, the cloud glyph alone, focusable, no native title (D159 4)",
+              drawn and got.get("w") == 24 and got.get("h") == 24 and got.get("shape") == "cloud" and got.get("words") == ""
+              and got.get("tabbable") and not got.get("title"), got)
+        check("its accessible name today's sentence, in a tooltip (role=tooltip); no line of it under the bar",
+              got.get("name") == said and got.get("role") == "tooltip" and got.get("lines") == 0, got)
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
+        hovered = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("tip"), 3)
+        ActionChains(browser).move_by_offset(0, 30).perform()
+        browser.execute_script("document.activeElement.blur()")
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('confidential-left').focus()")
+        tabbed = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("tip"), 3)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        escaped = browser.execute_script(READ) or {}
+        check("its tooltip shown on hover and on keyboard focus; Escape hides it, the focus kept (WCAG 2.2 SC 1.4.13)",
+              hovered and tabbed and escaped.get("tip") is False and escaped.get("focused"), [hovered, tabbed, escaped])
+        check("the page with the chip: axe finds no violation (D159 4)", not axe_violations(browser))
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d159-cloud-chip-{theme}", theme)
 
 
 def sidebar_folded(now: dt.datetime) -> None:
@@ -17412,7 +17835,7 @@ def confidential_kept(now: dt.datetime) -> None:
     names = lambda folder: sorted(p.name for p in folder.iterdir())
     switch = lambda b, id_: b.find_element(By.ID, id_)
     focused = lambda b: b.execute_script("return document.activeElement.id")
-    left = "return document.getElementById('confidential-left')?.hidden ? '' : (document.getElementById('confidential-left')?.innerText || '')"
+    left = "const t = document.getElementById('confidential-left-tip'); return !t || t.parentElement.hidden ? '' : t.textContent"
 
     def seen(browser, name: str) -> None:
         """A screenshot in the theme its name says."""
@@ -21886,6 +22309,7 @@ def main() -> int:
     meeting_tabs(now)
     meeting_details(now)
     player_when_it_plays(now)
+    player_drawn(now)
     page_said_once(now)
     sidebar_folded(now)
     app_language(now)
@@ -21957,6 +22381,9 @@ def main() -> int:
     previous_summary_back(now)
     versions_kept(now)
     meta_line_a_chip(now)
+    marks_coloured(now)
+    ring_on_row(now)
+    cloud_chip_left(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)

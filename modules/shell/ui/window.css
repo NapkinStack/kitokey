@@ -46,9 +46,16 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
 .holds { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .chip { padding: 5px 10px; border-radius: var(--r-sm); background: var(--raised); }
-.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--soft); }
-.chip.live { color: var(--red); font-weight: 600; }
-.chip.cut { color: var(--soft); font-style: italic; }
+.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--color-text-soft); }
+/* A state said by its role's colour and a shape of its own (D159, WCAG 2.2 SC 1.4.1): recording, a dot that beats while
+   it lasts, by its opacity alone (SC 2.3.1); cut short, the warning's triangle. What is simply there stays soft. */
+.chip.live { color: var(--color-record); font-weight: 600; }
+.chip.cut { color: var(--color-warning); }
+.holds > .chip:has(> .glyph) { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.holds > .chip > .glyph { width: 1.1em; height: 1.1em; }
+.holds > .chip:not(.locked):not(.live):not(.cut):not(.making):has(> .glyph) { color: var(--color-text-soft); }
+.chip.live > .dot { fill: currentColor; stroke: none; animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .chip.live > .dot { animation: none; } }
 .session:hover { border-color: var(--accent); }
 .meeting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .meeting-top .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -312,16 +319,23 @@ select:hover, select:focus { border-color: var(--edge); }
    --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
 .drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
 .wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
-.wave .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; row-gap: 2px; }
-.wave .col i { width: 100%; max-width: 4px; border-radius: var(--r-pill); opacity: 0.7; }
-.wave .col i.up { align-self: end; background: var(--accent); }
-.wave .col i.down { align-self: start; background: var(--ok); }
+/* D164, v5's `wave()` and the site's: columns of 3 px, 2 px apart; « Vous » above the centre line in its voice's colour,
+   « Les autres » below in theirs; what was played whole, the rest at 45 %, as the decider chose (mocks §4b). */
+.wave .col { flex: 0 0 3px; display: grid; grid-template-rows: 1fr 1fr; row-gap: 2px; }
+.wave .col i { width: 3px; border-radius: var(--r-pill); opacity: 0.45; }
+.wave .col i.up { align-self: end; background: var(--color-voice-you); }
+.wave .col i.down { align-self: start; background: var(--color-voice-others); }
 .wave .col.played i { opacity: 1; }
+/* Where the pointer would seek: the playhead's ghost. */
+.wave .ghost { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.35; pointer-events: none; }
 /* The time the pointer is over, as SoundCloud's and Descript's players say it; for the pointer alone: the slider says
    its own time to a screen reader. */
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
+/* Play, round and filled, 36 px, as v5 and the site draw it (D164): the player's one primary control. */
+#play { width: 36px; height: 36px; min-height: 36px; border-radius: var(--r-pill); background: var(--color-accent); color: var(--color-on-accent); transition: background-color var(--d-instant) var(--ease-out); }
+#play:hover { background: var(--color-accent-hover); }
 .drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
@@ -490,8 +504,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .small-microphones > .says { margin: 4px 10px; }
 
 /* What is made in the background (D25): said on the meeting's page, and on a list's row. */
-.chip.making { color: var(--accent); font-weight: 600; }
-.chip.making.failed { color: var(--ink); }
+.chip.making { color: var(--color-accent); font-weight: 600; }
+.chip.making.failed { color: var(--color-warning); }
 .making-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .making-state .what { font-weight: 600; }
 .making-state .by { color: var(--soft); font-size: 14px; }
@@ -670,6 +684,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .meeting-head .meeting-private { display: contents; }
 .meeting-head .meeting-private > .privpill { order: 1; }
 .meeting-head .meeting-private > :not(.privpill) { order: 2; flex: 1 1 100%; text-align: end; }
+/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar. */
+.meeting-head .meeting-private > .tipped { order: 1; flex: none; }
+#confidential-left { width: 24px; height: 24px; min-height: 24px; }
+#confidential-left > .glyph { width: 16px; height: 16px; }
 .meeting-head > .note { order: 2; }
 /* Under 1400 px, the threshold of the meeting's tabs: an icon button of 32 px, its lock alone — open or shut, violet
    when on —, its word kept as its name and first in its tooltip (a toolbar's control folded to its icon, GNOME HIG,
@@ -688,7 +706,7 @@ details > summary > .disclosure { transition: transform var(--d-fast) var(--ease
 details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* « Détails de la réunion » (D121 4b): its summary a quiet line, folded at each meeting opened. */
 .meeting-details > summary { font-weight: 600; color: var(--soft); gap: var(--sp-2); padding: var(--sp-3) 0; }
-.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-weight: 600; }
+.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--color-private); font-weight: 600; }
 .chip.locked .lock { color: inherit; }
 
 /* The window in two panes (D61's board): the meetings in a sidebar of 280 px, the one chosen in the
@@ -719,10 +737,22 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 }
 .sidebar .session .line { display: flex; align-items: flex-end; gap: 8px; }
 /* What a meeting holds, at its row's end: an icon each, 16 px (boards 2 and 4). */
-.marks { display: inline-flex; gap: 6px; color: var(--soft); font-size: 16px; line-height: 1; }
+.marks { display: inline-flex; gap: 6px; color: var(--color-text-soft); font-size: 16px; line-height: 1; }
+/* Said confidential, the one mark coloured at rest (D159): the private role's. */
+.marks .mark.locked { color: var(--color-private); }
 /* Lighter than a control's glyph (#1094): a mark says what is there, it is not a button. */
 .marks .glyph { stroke-width: 1.75; }
 .sidebar .holds:not(:has(> :not([hidden]))) { display: none; }
+/* Minutes being written, a ring among the marks (D159 3): its track the edge, its arc the accent, a quarter turning at
+   1.2 s, still under reduced motion. Its name in the design system's tooltip, on hover and on the row's keyboard focus. */
+.marks > .chip.making { display: inline-flex; padding: 0; background: none; }
+.ring { width: 1em; height: 1em; }
+.ring circle { fill: none; stroke-width: 2.5; }
+.ring .track { stroke: var(--color-edge); }
+.ring .arc { stroke: var(--color-accent); stroke-dasharray: 9.42 28.27; stroke-linecap: round; transform-origin: 8px 8px; animation: ring-turn var(--d-loop) var(--ease-in-out) infinite; }
+@keyframes ring-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring .arc { animation: none; } }
+.sidebar .session:focus-visible .tipped:not(.hushed) > .tooltip { visibility: visible; }
 .sidebar .session .when { flex: 1 1 auto; }
 .sidebar .session .day, .sidebar .found .passage { font-size: 14px; }
 .sidebar .session .on, .sidebar .found .of, .sidebar .found .at { font-size: 12px; }
