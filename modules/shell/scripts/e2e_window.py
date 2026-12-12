@@ -1510,10 +1510,10 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
 # --color-accent, 2 px out, following its radius. INSIDE, one without (a ghost or icon button, a tab, a row, a link):
 # its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
 # The same lists as the rules of components.css; a control in none, or in two, is a fault of its own.
-RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .chip, .privpill, #small .record, #small .stop, button.setting,"
+RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, #small .record, #small .stop, button.setting,"
                 " .setting select, input[type=checkbox], input[type=radio], .drawing")
 RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
-               " button:not(.button, .chip, .privpill, .record, .stop, .setting), a[href]:not(.button, .chip, .privpill), summary, [role=tab]:not(button)")
+               " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
 RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
 # What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
 # a setting's select its pill.
