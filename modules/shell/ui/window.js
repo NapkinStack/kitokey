@@ -7514,7 +7514,9 @@ function placeOf() {
   // box of its own is found (WAI-ARIA APG: content removed, the focus to its logical predecessor; #944).
   const page = control.closest("#meeting, #settings");
   const controls = page ? [...page.querySelectorAll(FOCUSABLE)].filter((one) => one.id) : [];
-  place.before = controls.slice(0, Math.max(controls.indexOf(control), 0)).slice(-3).reverse().map((one) => one.id);
+  // By the page's order, not the list's: a control focusable by script alone — a fetch's progress (D165) — is in no list.
+  place.before = controls.filter((one) => one !== control && one.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
+    .slice(-3).reverse().map((one) => one.id);
   return place;
 }
 // Drawn again at the same address: the focus back on the same control — or, removed, on the first one
