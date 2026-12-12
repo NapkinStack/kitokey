@@ -2082,7 +2082,8 @@ fn a_cards_radio_is_ringed_in_the_edge_role() {
 /// #1312's audit against mock-up v5: a component's class may share a name with one of window.css's global rules —
 /// the window's own, until its screens come over — only if the component sets again each property that rule sets:
 /// `.progress .label` took window.css's `.label` capitals and letter-spacing. The chip's icon at 16 px, as v5's
-/// `.ico`; the toast 72 px above the window's foot, as v5 sets it, clear of a bar of actions there; a card's radio
+/// `.ico`; the toast 12 px above the content pane's foot (D161's first criterion, which replaces v5's 72 px above the
+/// window's foot; the e2e holds its box clear of every control); a card's radio
 /// centred on its name's line; a neutral chip on a chosen card edged in the edge role.
 #[test]
 fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
@@ -2151,10 +2152,7 @@ fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
     assert_eq!(leaks, Vec::<String>::new());
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "width").as_deref(), Some("16px"));
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "height").as_deref(), Some("16px"));
-    assert_eq!(
-        given(COMPONENTS, ".toast", "bottom").as_deref(),
-        Some("calc(var(--sp-8) * 2 + var(--sp-2))")
-    );
+    assert_eq!(given(COMPONENTS, ".toast", "bottom").as_deref(), Some("var(--sp-3)"));
     assert_eq!(given(COMPONENTS, ".engine-card input", "align-self").as_deref(), Some("center"));
     // Read by its selector as written: `bodies_of` unfolds `:is()`, which would cut `:has()`.
     let edged = rules(COMPONENTS)
