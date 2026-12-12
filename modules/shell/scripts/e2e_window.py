@@ -16426,6 +16426,55 @@ def ring_on_row(now: dt.datetime) -> None:
             shot_themed(browser, f"d159-ring-row-{theme}", theme)
 
 
+def cloud_chip_left(now: dt.datetime) -> None:
+    """D159 4. What left before the meeting was said confidential: a 24 px chip, the cloud alone, its sentence its tooltip."""
+    print("D159 4. what left: a focusable 24 px cloud chip named by today's sentence, the design system's tooltip on hover and"
+          " focus, Escape hiding it, no title, no line under the bar (APG Tooltip, WCAG 2.2 SC 1.4.13)")
+    meetings = WORK / "cloud-left"
+    name = "2026-10-20_10-00"
+    session(meetings / name, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (meetings / name / "confidential").write_bytes(b"")
+    # Its summary sent before it was said confidential, laid over the shell's answer: no service is reached here.
+    stub = ("const real = window.__TAURI__.core;"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'opened'"
+            " ? real.invoke(asked, ...rest).then((o) => ({ ...o, confidential: { on: true, left: [{ what: 'summary', host: 'api.example.com' }] } }))"
+            " : real.invoke(asked, ...rest) }; return refresh();")
+    READ = ("const b = document.getElementById('confidential-left'); if (!b) return null; const r = b.getBoundingClientRect();"
+            " const t = document.getElementById(b.getAttribute('aria-labelledby') || '-');"
+            " const shape = Object.entries(ICONS).find(([n]) => b.querySelector('svg') && icon(n).innerHTML === b.querySelector('svg').innerHTML)?.[0] ?? null;"
+            " const lines = [...document.querySelectorAll('#meeting p, #meeting .left')].filter((p) => p.getClientRects().length && /api\\.example\\.com/.test(p.innerText));"
+            " return {w: Math.round(r.width), h: Math.round(r.height), words: b.innerText.trim(), shape, title: b.getAttribute('title'), tabbable: b.tabIndex >= 0,"
+            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' : null, role: t?.getAttribute('role'),"
+            "  focused: document.activeElement === b, lines: lines.length}")
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        browser.execute_script(stub)
+        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
+        got = browser.execute_script(READ) or {}
+        said = "Déjà envoyé auparavant\xa0: le compte rendu à « api.example.com »."
+        check("what left a 24 px chip, the cloud glyph alone, focusable, no native title (D159 4)",
+              drawn and got.get("w") == 24 and got.get("h") == 24 and got.get("shape") == "cloud" and got.get("words") == ""
+              and got.get("tabbable") and not got.get("title"), got)
+        check("its accessible name today's sentence, in a tooltip (role=tooltip); no line of it under the bar",
+              got.get("name") == said and got.get("role") == "tooltip" and got.get("lines") == 0, got)
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
+        hovered = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("tip"), 3)
+        ActionChains(browser).move_by_offset(0, 30).perform()
+        browser.execute_script("document.activeElement.blur()")
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('confidential-left').focus()")
+        tabbed = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("tip"), 3)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        escaped = browser.execute_script(READ) or {}
+        check("its tooltip shown on hover and on keyboard focus; Escape hides it, the focus kept (WCAG 2.2 SC 1.4.13)",
+              hovered and tabbed and escaped.get("tip") is False and escaped.get("focused"), [hovered, tabbed, escaped])
+        check("the page with the chip: axe finds no violation (D159 4)", not axe_violations(browser))
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d159-cloud-chip-{theme}", theme)
+
+
 def sidebar_folded(now: dt.datetime) -> None:
     """AE. The sidebar folded by the user, and brought back; the window opened again as it was left (D61)."""
     print("AE. the sidebar folded by its button or Ctrl+B outside a text field, kept by the settings (D61)")
@@ -22139,6 +22188,7 @@ def main() -> int:
     meta_line_a_chip(now)
     marks_coloured(now)
     ring_on_row(now)
+    cloud_chip_left(now)
     previous_transcript_back(now)
     page_one_bar(now)
     page_estimate(now)
