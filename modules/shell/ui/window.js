@@ -789,17 +789,24 @@ function tipped(button, name) {
   tip.id = `${button.id}-tip`;
   tip.setAttribute("role", "tooltip");
   button.setAttribute("aria-labelledby", tip.id);
-  button.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || getComputedStyle(tip).visibility !== "visible") return;
-    event.preventDefault();
-    holder.classList.add("hushed");
-  });
   const wake = () => holder.classList.remove("hushed");
   button.addEventListener("blur", wake);
   holder.addEventListener("mouseleave", wake);
   holder.append(button, tip);
   return holder;
 }
+
+// Escape hides a tooltip shown — by the focus or by the pointer alone — and does nothing else: the page's own Escape
+// waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  for (const holder of document.querySelectorAll(".tipped:not(.hushed)")) {
+    const tip = holder.querySelector(":scope > .tooltip");
+    if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
+    event.preventDefault();
+    holder.classList.add("hushed");
+  }
+}, true);
 
 // Kitokey's mark (D89), drawn in the design system's roles: its ground the accent, its K on it (components.css).
 function waitMark() {
@@ -4629,6 +4636,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   making.id = "making";
   // A status, busy while it is made (D165): its step said by its own live region, its clock never said.
   making.setAttribute("role", "status");
+  // A status is atomic by default: any change in it — its clock's tick — would have it read whole (ines on #1576).
+  making.setAttribute("aria-atomic", "false");
   making.dataset.name = nameOf(session);
   making.hidden = true;
   // The same meeting drawn again — its transcript written, say —: its step's live region is the same
