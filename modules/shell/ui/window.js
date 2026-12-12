@@ -96,6 +96,8 @@ function lock() {
 const ICONS = {
   calendar: ["M8 2v4", "M16 2v4", ["rect", { width: 18, height: 18, x: 3, y: 4, rx: 2 }], "M3 10h18"],
   check: ["M20 6 9 17l-5-5"],
+  play: [["polygon", { points: "6 3 20 12 6 21 6 3" }]],
+  pause: [["rect", { x: 14, y: 4, width: 4, height: 16, rx: 1 }], ["rect", { x: 6, y: 4, width: 4, height: 16, rx: 1 }]],
   plus: ["M5 12h14", "M12 5v14"],
   "chevron-left": ["m15 18-6-6 6-6"],
   "chevron-down": ["m6 9 6 6 6-6"],
@@ -781,6 +783,54 @@ function disclosureGlyph() {
   return glyph;
 }
 
+// An icon button's name in its tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): the button named by the
+// tooltip's words — `aria-labelledby`, as GitHub Primer's label tooltip, so that the name is never said twice —, shown on
+// hover and on the keyboard's focus at once (components.css); Escape hides it, the focus kept. Returned wrapped.
+function tipped(button, name) {
+  const holder = element("span", "tipped");
+  const tip = element("span", "tooltip", name);
+  tip.id = `${button.id}-tip`;
+  tip.setAttribute("role", "tooltip");
+  button.setAttribute("aria-labelledby", tip.id);
+  const wake = () => holder.classList.remove("hushed");
+  button.addEventListener("blur", wake);
+  holder.addEventListener("mouseleave", wake);
+  holder.append(button, tip);
+  return holder;
+}
+
+// Escape hides a tooltip shown — by the focus or by the pointer alone — and does nothing else: the page's own Escape
+// waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  for (const holder of document.querySelectorAll(".tipped:not(.hushed)")) {
+    const tip = holder.querySelector(":scope > .tooltip");
+    if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
+    event.preventDefault();
+    holder.classList.add("hushed");
+  }
+}, true);
+
+// Kitokey's mark (D89), drawn in the design system's roles: its ground the accent, its K on it (components.css).
+function waitMark() {
+  const ns = "http://www.w3.org/2000/svg";
+  const shape = (tag, attributes) => {
+    const one = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, value);
+    return one;
+  };
+  const svg = shape("svg", { viewBox: "0 0 64 64" });
+  const k = shape("g", { transform: "translate(10 10) scale(1.8333)" });
+  k.append(shape("path", { class: "figure", d: "M4.9 8.019A2.9 2.9 0 0 0 8.1 8.019V20A1.6 1.6 0 0 1 4.9 20Z" }),
+    shape("circle", { class: "figure dot", cx: "6.5", cy: "5.6", r: "1.6" }),
+    shape("path", { class: "arms", d: "M6.5 14.2 17 4M9.8 11 17.3 20" }));
+  svg.append(shape("rect", { class: "ground", width: "64", height: "64", rx: "14" }), k);
+  const mark = element("span", "wait-mark");
+  mark.setAttribute("aria-hidden", "true");
+  mark.append(svg);
+  return mark;
+}
+
 function iconButton(glyph, name, id) {
   const button = element("button", "icon-button");
   button.type = "button";
@@ -1093,8 +1143,13 @@ function refusalNote(of, text) {
 }
 
 // « Annuler » (D92): what is made of the meeting ends within two seconds, or leaves the line.
-function cancelButton(said, id, look = "button secondary") {
-  const cancel = element("button", look, words.making_cancel);
+function cancelButton(said, id, look = "button secondary", glyph = null) {
+  const cancel = element("button", look, glyph ? "" : words.making_cancel);
+  // An icon button (D165): its glyph alone, its name kept for assistive technologies and said by its tooltip.
+  if (glyph) {
+    cancel.append(icon(glyph));
+    cancel.setAttribute("aria-label", words.making_cancel);
+  }
   cancel.type = "button";
   if (id) cancel.id = id;
   // Its card read by its id when clicked: the page drawn again since has replaced it, not « Annuler » (#1502).
@@ -1495,13 +1550,53 @@ function barOf(name) {
   return null;
 }
 
+// A long wait (D165): the meeting its card is for, and when its mark was first seen — from 1 s after the card shows,
+// once a reading then says it still made: a making under 1 s shows none. Kept across the page's drawings.
+let waitMarked = null;
+function paintMark() {
+  const mark = document.querySelector("#making .wait-mark");
+  const seen = waitMarked?.seen ?? null;
+  if (!mark) return;
+  mark.classList.toggle("seen", seen !== null);
+  if (seen === null || mark.dataset.breathed) return;
+  mark.dataset.breathed = "true";
+  // Its dot breathes twice from when it is first seen, then rests: never a motion that lasts (WCAG 2.2 SC 2.2.2);
+  // none under less motion. A mark drawn anew takes its breath up where it was.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const beat = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--d-loop")) || 1.2) * 1000;
+  const since = Date.now() - seen;
+  if (since >= beat * 4) return;
+  const breath = mark.querySelector(".dot").animate([{ opacity: 1 }, { opacity: 0.35 }], { duration: beat, iterations: 4, direction: "alternate", easing: "ease-in-out" });
+  breath.currentTime = since;
+}
+
 function paintBar() {
   const bar = document.getElementById("making");
   if (!bar || document.getElementById("meeting").hidden) return;
   const state = barOf(bar.dataset.name);
   bar.hidden = state === null;
+  // Being made, said busy; done, not (D165).
+  bar.setAttribute("aria-busy", String(state !== null));
   // Nothing made: « Annuler » goes with its step, so the next making of the same meeting has a button of its own (#1502).
-  if (state === null) { bar.querySelector(".cancel").replaceChildren(); return; }
+  if (state === null) {
+    bar.querySelector(".cancel").replaceChildren();
+    waitMarked = null;
+    paintMark();
+    return;
+  }
+  if (waitMarked?.name !== bar.dataset.name) {
+    const marked = { name: bar.dataset.name, seen: null };
+    waitMarked = marked;
+    // Its second counted from the frame the card is drawn in, not from the drawing asked: a frame later at most, the
+    // mark was seen 14 ms before its second (green1 at 8a0570e4).
+    requestAnimationFrame(() => setTimeout(async () => {
+      await readMakings();
+      if (waitMarked !== marked || barOf(marked.name) === null) return;
+      marked.seen = Date.now();
+      paintMark();
+    }, 1000));
+  }
+  paintMark();
   // The step said by a polite live region: its text changes only when the step does.
   const step = document.getElementById("making-step");
   const said = state.step === "transcript" ? words.transcript_making : words.minutes_making;
@@ -1545,7 +1640,7 @@ function paintBar() {
   if (shown === null || !card) holder.replaceChildren();
   else if (holder.dataset.for !== state.step || !holder.firstChild) {
     holder.dataset.for = state.step;
-    holder.replaceChildren(cancelButton(card, "making-cancel", "button ghost"));
+    holder.replaceChildren(tipped(cancelButton(card, "making-cancel", "button ghost icon", "x"), words.making_cancel));
   }
 }
 
@@ -2397,6 +2492,13 @@ const clock = (seconds) => {
   return shown.map((part) => String(part).padStart(2, "0")).join(":");
 };
 
+// Where a player is, as a player says it (D155, the design audit's F4): « m:ss », the hours first past one, « h:mm:ss ».
+const playClock = (seconds) => {
+  const whole = Math.floor(seconds);
+  const [hours, rest] = [Math.floor(whole / 3600), whole % 3600];
+  const [m, ss] = [Math.floor(rest / 60), String(rest % 60).padStart(2, "0")];
+  return hours > 0 ? `${hours}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
 // Each meeting's peaks once read, by its name and its audio's size (D158): `null` when no track reads.
 const peaksRead = new Map();
 // The formats offered, read with the meeting shown (D158): its minutes name theirs as they are drawn.
@@ -4097,7 +4199,9 @@ function playerBar(session, listened, total, words, drawing) {
   }
   const shown = listen(nameOf(session), listened);
   const bar = element("div", "player");
-  const toggle = element("button", "button secondary", "");
+  // An icon button of the design system's (D155, the design audit's F4): its width the same playing or not, its
+  // name said by aria-label and by its tooltip, as a player's play button is (Spotify, YouTube).
+  const toggle = element("button", "button secondary icon", "");
   toggle.type = "button";
   toggle.id = "play";
   const at = element("span", "at", "");
@@ -4118,8 +4222,12 @@ function playerBar(session, listened, total, words, drawing) {
     // Written only when it changes: playing, this runs ten times a second, and a press on words
     // written again under the pointer is no click in WebKitGTK.
     const said = shown.playing() ? words.pause : words.play;
-    if (toggle.textContent !== said) toggle.textContent = said;
-    at.textContent = clock(time);
+    if (toggle.getAttribute("aria-label") !== said) {
+      toggle.setAttribute("aria-label", said);
+      toggle.title = said;
+      toggle.replaceChildren(icon(shown.playing() ? "pause" : "play"));
+    }
+    at.textContent = `${playClock(time)} / ${playClock(span())}`;
     head.style.left = `${Math.min(100, (time / total) * 100)}%`;
     drawing.querySelector(".wave")?.played(time);
     drawing.setAttribute("aria-valuemax", String(Number(span().toFixed(1))));
@@ -4542,6 +4650,10 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // system's progress card (D153), its task line, a track per step, the step to come in a caption.
   const making = element("section", "progress");
   making.id = "making";
+  // A status, busy while it is made (D165): its step said by its own live region, its clock never said.
+  making.setAttribute("role", "status");
+  // A status is atomic by default: any change in it — its clock's tick — would have it read whole (ines on #1576).
+  making.setAttribute("aria-atomic", "false");
   making.dataset.name = nameOf(session);
   making.hidden = true;
   // The same meeting drawn again — its transcript written, say —: its step's live region is the same
@@ -4552,7 +4664,10 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // « Annuler » in it the same node too: a keyboard user who has reached it keeps it (#1502).
   const cancel = (same && document.querySelector("#making .cancel")) || element("span", "cancel");
   const task = element("div", "task");
-  task.append(step, element("span", "by"), element("span", "left"), cancel);
+  const by = element("span", "by");
+  by.setAttribute("aria-live", "off");
+  // Kitokey's mark leads its task line, its box held from the card's first frame (D165).
+  task.append(waitMark(), step, by, element("span", "left"), cancel);
   making.append(task, element("div", "bars"), element("p", "caption"));
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
   // that what it says stays and is not announced again; another meeting starts with none.

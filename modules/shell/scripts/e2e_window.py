@@ -9547,6 +9547,50 @@ def previous_transcript_back(now: dt.datetime) -> None:
         gone = wait_for(None, lambda b_: not meeting.exists(), 10)
         check("the meeting moved to the trash takes its previous transcript with it (D113)",
               gone and (trashed / "transcript-previous.jsonl").is_file(), [meeting.exists(), sorted(p.name for p in trashed.iterdir()) if trashed.exists() else None])
+# D165 criterion 1: each frame, while a meeting's page is made, the progress card shown or not, the Kitokey mark seen or
+# not and its box, the card's top and the bottom of what is above it, the card's aria-busy — logged when it changes.
+MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(v * 10) / 10;"
+              " const tick = () => { const m = document.getElementById('making'), on = !!m && m.getClientRects().length > 0;"
+              "  const k = on ? m.querySelector('.task > .wait-mark') : null, look = k && getComputedStyle(k);"
+              "  const seen = !!k && k.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0';"
+              "  const b = k ? k.getBoundingClientRect() : null, above = on ? m.previousElementSibling : null;"
+              "  const e = [on, seen, b ? [b.x, b.y, b.width, b.height].map(r1) : null, on ? r1(m.getBoundingClientRect().top) : null,"
+              "   above ? r1(above.getBoundingClientRect().bottom) : null, m ? m.getAttribute('aria-busy') : null];"
+              "  const said = JSON.stringify(e); if (said !== last) { last = said; window.markLog.push([Math.round(performance.now()), ...e]); }"
+              "  window.markFrame = requestAnimationFrame(tick); }; tick();")
+# The mark as it is now: seen, its animations (its subtree's), hidden from assistive technologies, its size.
+MARK_NOW = ("const k = document.querySelector('#making .task > .wait-mark'); if (!k) return null; const r = k.getBoundingClientRect(), m = document.getElementById('making');"
+            " return {seen: getComputedStyle(k).visibility === 'visible' && k.getClientRects().length > 0, moving: k.getAnimations({subtree: true}).length,"
+            " hidden: k.getAttribute('aria-hidden'), size: [r.width, r.height], role: m.getAttribute('role'), busy: m.getAttribute('aria-busy'),"
+            " atomic: m.getAttribute('aria-atomic'), clock: m.querySelector('.by')?.getAttribute('aria-live') ?? null}")
+# « Annuler » as an icon button (D165): its words, its glyph, its name, its look, a native title; its tooltip, linked to it.
+CANCEL_LOOK = ("const c = document.getElementById('making-cancel'); return c && [c.textContent.trim(), !!c.querySelector('svg'),"
+               " c.getAttribute('aria-label'), c.classList.contains('icon-button') || c.classList.contains('icon'), c.hasAttribute('title')]")
+CANCEL_TIP = ("const c = document.getElementById('making-cancel'); if (!c) return null;"
+              " const ids = `${c.getAttribute('aria-describedby') || ''} ${c.getAttribute('aria-labelledby') || ''}`.split(/\\s+/).filter(Boolean);"
+              " const t = ids.map((i) => document.getElementById(i)).find((e) => e && e.getAttribute('role') === 'tooltip');"
+              " const look = t && getComputedStyle(t);"
+              " return {shown: !!t && t.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0',"
+              " text: t ? t.textContent.trim() : null, focused: document.activeElement === c}")
+
+
+def mark_held(log: list) -> tuple[bool, dict]:
+    """D165 criterion 1, read from MARK_WATCH's log of one making: the mark first seen 1.0 to 1.5 s after the card, then
+    seen until the card goes; its box the same throughout; the card's top and what is above it never moving; the card
+    busy while it shows."""
+    shown = [e for e in log if e[1]]
+    seen = [e for e in log if e[2]]
+    start = shown[0][0] if shown else None
+    first = seen[0][0] if seen else None
+    after = [e for e in shown if first is not None and e[0] >= first]
+    # Its box read on each frame the card shows, the mark seen or not yet: held from the card's first frame (ines on #1576).
+    got = {"after": None if first is None or start is None else first - start, "boxes": sorted({json.dumps(e[3]) for e in shown}),
+           "tops": sorted({e[4] for e in shown}), "above": sorted({e[5] for e in shown if e[5] is not None}),
+           "busy": sorted({str(e[6]) for e in shown}), "unseen_after": len([e for e in after if not e[2]])}
+    held = (got["after"] is not None and 1000 <= got["after"] <= 1500 and len(got["boxes"]) == 1 and len(got["tops"]) == 1
+            and len(got["above"]) <= 1 and got["busy"] == ["true"] and got["unseen_after"] == 0)
+    return held, got
+
 
 def page_one_bar(now: dt.datetime) -> None:
     """BX. D92, criterion 2 without its estimate (the cycle's order of cut): a meeting's page, while it is made,
@@ -9583,8 +9627,10 @@ def page_one_bar(now: dt.datetime) -> None:
             try:
                 browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
                 wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10)
+                browser.execute_script(MARK_WATCH)
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 first = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 10)
+                shown_at = time.monotonic()
                 got = browser.execute_script(bar)
                 check(f"{short}: while its transcript is made, the page shows one bar across both steps, the transcript running, the summary next,"
                       " the step named in a polite live region, « Annuler » in it, no card's line of its own (D92)",
@@ -9604,12 +9650,12 @@ def page_one_bar(now: dt.datetime) -> None:
                     "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
                     "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
                     "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
-                    "  ghost: !!document.querySelector('#making .task #making-cancel.button.ghost'),"
+                    "  ghost: !!document.querySelector('#making .task #making-cancel'),"
                     "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
                     "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
                 then = {"fr": "Étape 1 sur 2, puis le compte rendu", "en": "Step 1 of 2, then the summary"}[short]
                 check(f"{short}, {theme}: the transcript made, the design system's progress card: padded 16 px, no border, a 6 px track per"
-                      " step on --color-sunken filled with --color-accent, « Annuler » a ghost button, no model id, the step to come said,"
+                      " step on --color-sunken filled with --color-accent, « Annuler » in its task line (an icon button, D165), no model id, the step to come said,"
                       " no « Transcription… » chip in the header; the step running with no value, the step to come at 0"
                       " (WAI-ARIA 1.2 progressbar: an unknown value has no aria-valuenow) (D153)",
                       look["width"] == 1100 and look["progress"] and look["padding"] == ["16px"] * 4 and look["border"] == ["0px"] * 4
@@ -9640,6 +9686,18 @@ def page_one_bar(now: dt.datetime) -> None:
                 check(f"{short}: between the two steps, as the shell says it, the bar stays: the summary's step, the transcript's part full (D92)",
                       got is not None and got["step"] == writing and got["segments"] == ["done", "running"], got)
                 wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 5)
+                # D165: after 8 s the mark still, its breath done; the card a status, busy; « Annuler » an icon button.
+                time.sleep(max(0.0, shown_at + 8.5 - time.monotonic()))
+                mark = browser.execute_script(MARK_NOW)
+                # A status is atomic by default: its clock ticking would have the whole card read again (ines on #1576).
+                check(f"{short}: its transcript made for 8 s: the Kitokey mark seen, 48 × 48, hidden from assistive technologies, with no"
+                      " animation left; the card a status, busy, not read whole on each change, its clock silent (D165)",
+                      mark is not None and mark["seen"] and mark["moving"] == 0 and mark["hidden"] == "true" and mark["size"] == [48, 48]
+                      and mark["role"] == "status" and mark["busy"] == "true" and mark["atomic"] == "false" and mark["clock"] == "off", mark)
+                cancel_name = {"fr": "Annuler", "en": "Cancel"}[short]
+                look = browser.execute_script(CANCEL_LOOK)
+                check(f"{short}: « {cancel_name} » an icon button: no words seen, its glyph, its name, no native title (D165)",
+                      look == ["", True, cancel_name, True, False], look)
                 # From here, every state the bar shows, sampled, and every text its live region takes.
                 browser.execute_script("window.barSeen = []; window.barSaid = []; const s = document.getElementById('making-step'); window.stepNode = s;"
                                        " new MutationObserver(() => window.barSaid.push(s.textContent)).observe(s, {childList: true, characterData: true, subtree: true});"
@@ -9674,6 +9732,49 @@ def page_one_bar(now: dt.datetime) -> None:
                                                      " document.activeElement === window.cancelNode]")
                 check(f"{short}: the page drawn again after « Annuler » is reached: the same button, its focus kept (#1502)",
                       cancel_kept == [True, True], cancel_kept)
+                # D165: its tooltip, its name, on hover — kept while the pointer is on it, gone once it leaves — and on
+                # the keyboard's focus at once; Escape hides it, the focus kept (WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13).
+                browser.execute_script("document.activeElement?.blur()")
+                ActionChains(browser).move_to_element(browser.find_element(By.ID, "making-cancel")).perform()
+                hovered = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                tip = browser.execute_script(CANCEL_TIP)
+                over = browser.execute_script("const c = document.getElementById('making-cancel');"
+                                              " return `${c.getAttribute('aria-describedby') || ''} ${c.getAttribute('aria-labelledby') || ''}`.trim().split(/\\s+/)"
+                                              "  .map((i) => document.getElementById(i)).find((e) => e && e.getAttribute('role') === 'tooltip') ?? null")
+                kept = False
+                if over is not None:
+                    # Through the gap between the button and its tooltip, 2 px under the button, then on the tooltip (ines on #1576).
+                    height = browser.find_element(By.ID, "making-cancel").size["height"]
+                    ActionChains(browser).move_to_element_with_offset(browser.find_element(By.ID, "making-cancel"), 0, height // 2 + 2).perform()
+                    time.sleep(0.3)
+                    kept = bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
+                    ActionChains(browser).move_to_element(over).perform()
+                    time.sleep(0.5)
+                    kept = kept and bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                left = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                check(f"{short}: « {cancel_name} » hovered: its tooltip says its name, stays while the pointer is on it or crosses to it, goes once it leaves (D165, WCAG 1.4.13)",
+                      hovered and tip["text"] == cancel_name and kept and left, [hovered, tip, kept, left])
+                # Shown by hover alone, the focus elsewhere: Escape hides it, and does nothing else — the page stays (ines on #1576).
+                ActionChains(browser).move_to_element(browser.find_element(By.ID, "making-cancel")).perform()
+                browser.execute_script("document.activeElement?.blur()")
+                shown_again = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                place = browser.execute_script("return location.hash")
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hushed = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 1)
+                time.sleep(0.3)
+                stayed = browser.execute_script("return [location.hash, !document.getElementById('meeting').hidden]")
+                check(f"{short}: « {cancel_name} » hovered, the focus elsewhere: Escape hides its tooltip, the meeting's page stays (D165, WCAG 1.4.13)",
+                      shown_again and hushed and stayed == [place, True], [shown_again, hushed, stayed, place])
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                browser.execute_script("document.getElementById('making-cancel').focus()")
+                keyed = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 0.3)
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hidden = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 1)
+                tip = browser.execute_script(CANCEL_TIP)
+                check(f"{short}: « {cancel_name} » reached by the keyboard: its tooltip at once; Escape hides it, the focus kept (D165, WCAG 1.4.13)",
+                      keyed and hidden and tip["focused"], [keyed, hidden, tip])
                 gates[1].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(bar) is None and (meeting / "minutes.md").is_file(), 15)
                 time.sleep(0.3)
@@ -9688,6 +9789,12 @@ def page_one_bar(now: dt.datetime) -> None:
                 check(f"{short}: made, the bar is gone; it never moved back, nor went away between the two steps, the step said once each (D92)",
                       gone and forward and ended and browser.execute_script("return window.barSaid") == [writing],
                       [gone, sorted(set(seen)), browser.execute_script("return window.barSaid")])
+                # D165: the mark through both steps, read from each frame.
+                held, got = mark_held(browser.execute_script("return window.markLog"))
+                busy = browser.execute_script("const m = document.getElementById('making'); return m && [m.getAttribute('role'), m.getAttribute('aria-busy')]")
+                check(f"{short}: the Kitokey mark leads the card's task line 1.0 to 1.5 s after it shows, then until it goes, its box the same"
+                      " throughout; nothing above the card moves; the card busy while it shows, then not (D165)",
+                      held and busy == ["status", "false"], [got, busy])
                 # Its summary made again alone, later, on the same page: one part, the summary's.
                 gates[1].touch()
                 browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
@@ -9696,6 +9803,17 @@ def page_one_bar(now: dt.datetime) -> None:
                 gates[1].unlink()
                 done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
                 check(f"{short}: its summary made again alone: one part, running, then gone (D92)", alone and got["segments"] == ["running"] and done, got)
+                # D165: a summary made in under 1 s shows its card, never the mark.
+                browser.execute_script("window.markLog = []")
+                gates[1].touch()
+                browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null}).then(() => readMakings())", meeting.name)
+                time.sleep(0.3)
+                gates[1].unlink()
+                done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
+                time.sleep(0.5)
+                quick = browser.execute_script("return window.markLog")
+                check(f"{short}: its summary made again in under 1 s: its card shown, never the Kitokey mark (D165)",
+                      done and any(e[1] for e in quick) and not any(e[2] for e in quick), quick)
                 # Its transcript made again, its summary following (Refaire avec ce contexte): from its start, both
                 # parts — never a step that appears on the way (#938, ines' mutant L).
                 gates[0].touch()
@@ -9737,6 +9855,13 @@ def page_one_bar(now: dt.datetime) -> None:
                       and running["period"] is not None and running["period"] <= running["width"] / 4,
                       [still, seen, running and [running["repeating"], running["period"], running["filled"], running["width"]]])
                 print(f"        {short}, {theme}, less motion, measured: {seen}")
+                # D165: less motion asked, the mark seen from 1.5 s, never moving.
+                time.sleep(1.6)
+                marks = [browser.execute_script(MARK_NOW)]
+                time.sleep(1.0)
+                marks.append(browser.execute_script(MARK_NOW))
+                check(f"{short}, {theme}, less motion: the Kitokey mark seen, with no animation from its start (D165)",
+                      all(m is not None and m["seen"] and m["moving"] == 0 for m in marks), marks)
                 shot_themed(browser, f"d92-page-bar-still-{short}-{theme}", theme)
             finally:
                 gates[0].unlink(missing_ok=True)
@@ -14305,11 +14430,6 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
                                and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
             check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
-            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
-            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
-                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
-                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
-                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             press(browser, "minutes-redo")
             reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
             # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
@@ -14318,6 +14438,13 @@ def redo_from_the_bar(now: dt.datetime) -> None:
                                              " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
             check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
                   bool(reopened) and reopened.get("checked") not in (None, "") and "Mistral" in (focused or ""), [reopened, focused])
+            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
+            # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
+            # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
+            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
+                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
+                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             time.sleep(3.5)  # two of the header's readings (1.5 s)
             under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
             keys(Keys.ESCAPE)
@@ -16060,6 +16187,41 @@ def player_when_it_plays(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         got = shown(browser, playable.name)
         check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        # « Écouter », an icon button of the design system's (D155, the design audit's F4): its width the same playing or not,
+        # its name said by aria-label, an svg and no words in it; where the playback is read « m:ss / m:ss » in the text's
+        # face (the design system's --font-text, as D152 sets it), its figures tabular (Spotify's, YouTube's player; no monospace).
+        PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
+                " const s = getComputedStyle(t), probe = document.createElement('span'); probe.style.fontFamily = 'var(--font-text)'; t.parentNode.append(probe);"
+                " const text = getComputedStyle(probe).fontFamily; probe.remove();"
+                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
+                " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
+                " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
+                " at: t.textContent, family: s.fontFamily, face: s.fontFamily === text && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+        rest = browser.execute_script(PLAY) or {}
+        check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
+              rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
+              and bool(re.fullmatch(r"0:00 / [1-9]?\d:\d\d", rest.get("at") or ""))
+              and rest.get("face") and rest.get("tabular"), rest)
+        press(browser, "play")
+        playing = wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Pause", 5)
+        moving = browser.execute_script(PLAY) or {}
+        check("pressed: « Pause » by aria-label and its tooltip, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
+              playing and moving.get("title") == "Pause" and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
+              and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
+              and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
+        # Past an hour, « h:mm:ss » (ines on #1556): read from the page's own clock, no sound an hour long needed.
+        clocks = browser.execute_script("return typeof playClock === 'function' ? [0, 65.9, 600, 3725].map((s) => playClock(s)) : null")
+        check("the player's clock: « 0:00 », « 1:05 », « 10:00 », and « 1:02:05 » past an hour (D155)",
+              clocks == ["0:00", "1:05", "10:00", "1:02:05"], clocks)
+        press(browser, "play")
+        wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Écouter", 5)
+        # The button focused by the keyboard, as WebKit draws its ring (auditor-ba on #1532): shot in each theme.
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('play').focus({preventScroll: true})")
+        ringed = browser.execute_script("return document.getElementById('play').matches(':focus-visible')")
+        check("« Écouter » focused by the keyboard, its ring drawn (:focus-visible) for its shots (D155)", ringed, ringed)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d155-play-focused-{theme}", theme)
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
@@ -18529,6 +18691,7 @@ def store_shots(now: dt.datetime) -> None:
         "const shown = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);"
         "return {freed: shown('.chip.gone, #no-player').length,"
         " folder: document.getElementById('sessions-shown-path')?.textContent ?? null, text: document.body.innerText,"
+        " played: document.getElementById('played')?.innerText ?? '',"
         " lanes: [...document.querySelectorAll('#meeting svg.relief rect')].map(r => [r.getAttribute('class'), +r.getAttribute('x'), +r.getAttribute('width'), +r.getAttribute('y')]),"
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
@@ -18832,8 +18995,11 @@ def store_shots(now: dt.datetime) -> None:
     ai = {shot: ("Rédigé par une IA\u00a0: relisez-le avant de le partager." if shot.startswith("fr") else "Written by AI: read it before you share it.") in page["text"]
           for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("a meeting's minutes say an AI wrote them (#1092)", len(ai) == 2 and all(ai.values()), ai)
-    # A time as each language writes it (#1075): US English no zero before the hour, French two digits.
-    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b", page["text"]) for shot, page in shown.items()}
+    # A time as each language writes it (#1075): US English no zero before the hour, French two digits. A time of
+    # day, never the player's place in the sound, which says « 0:00 / 21:56 » as a player does (D155, the audit's F4).
+    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b",
+                               page["text"].replace(page["played"], "") if page["played"] else page["text"])
+              for shot, page in shown.items()}
     check("times written as each language does: « 2:30 PM », « 09:30 » (#1075)", len(clocks) == 8 and not any(clocks.values()),
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
@@ -21548,8 +21714,8 @@ def main() -> int:
             # A sound that ran to its end is paused too, and says « pause »: that is no space bar (#1568's mutant passed so).
             paused = wait_for(browser, lambda b: b.execute_script(
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
-                " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            got = (settled, browser.find_element(By.ID, "play").text, browser.execute_script("return window.__heard"))
+                " && document.getElementById('play').getAttribute('aria-label') === 'Écouter'"), 5)
+            got = (settled, browser.find_element(By.ID, "play").get_attribute("aria-label"), browser.execute_script("return window.__heard"))
             if settled:
                 check("the space bar pauses", paused, got)
             else:
@@ -21563,8 +21729,8 @@ def main() -> int:
             wait_for(browser, playing, 5)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "play")).click_and_hold().pause(0.3).release().perform()
             paused = wait_for(browser, lambda b: not playing(b), 3)
-            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").text == "Écouter",
-                  browser.find_element(By.ID, "play").text)
+            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter",
+                  browser.find_element(By.ID, "play").get_attribute("aria-label"))
             # By the keyboard alone: the drawing is a slider, a line plays from it on Enter.
             drawing = browser.find_element(By.CSS_SELECTOR, ".drawing")
             slider = lambda b: b.find_element(By.CSS_SELECTOR, ".drawing").get_attribute("aria-valuenow")
@@ -21619,12 +21785,12 @@ def main() -> int:
             check("drawn again, it plays on", count == 1 and playing(browser) and at(browser) > 2.5, (count, at(browser)))
             # From the start, through the end of the shorter track, to the end of the last.
             press(browser, "play")
-            wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             browser.find_element(By.CSS_SELECTOR, ".drawing").send_keys(Keys.HOME)
             press(browser, "play")
             past = wait_for(browser, lambda b: at(b) > 6.3, 12)
             check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
-            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             check("at the end of the last, the meeting stops", ended and not playing(browser))
             press(browser, "play")
             anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
