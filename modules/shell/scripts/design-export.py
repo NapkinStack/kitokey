@@ -434,7 +434,8 @@ def unstamped(path: Path, data: bytes) -> bytes:
         text = json.dumps(listed, indent=2, ensure_ascii=False)
     elif path.name == "README.md" and path.parent.name in ("", "project"):
         text = re.sub(r"\b[0-9a-f]{40}\b", "<commit>", text)
-        text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", "<date>", text)
+        # git writes a commit dated in UTC with `Z` (GitHub's merge commit, which CI checks out), any other `+01:00`.
+        text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)", "<date>", text)
     return text.encode("utf-8")
 
 
