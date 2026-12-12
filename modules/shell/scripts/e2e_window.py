@@ -16234,9 +16234,10 @@ def player_drawn(now: dt.datetime) -> None:
         dropped = (browser.execute_script(READ) or {}).get("now")
         check("a click seeks where it is; a drag follows the pointer and seeks where it is let go (D164 2)",
               clicked and dragging and abs((dropped or -99) - 0.125 * 80) <= 2, [at_click, dragging, dropped])
-        # Dragged out of the drawing, it still follows, held at its end: the pointer captured, as a range input's thumb (ines F4, #1584).
-        ActionChains(browser).move_to_element(slider).click_and_hold().move_by_offset(0, 60) \
-            .move_by_offset(round(box["width"] * 0.6), 0).perform()
+        # Dragged out of the drawing, it still follows to its end: the pointer captured, as a range input's thumb (ines F4,
+        # #1584). Out above it, within the window, then to its right edge.
+        ActionChains(browser).move_to_element(slider).click_and_hold().move_by_offset(0, -round(box["height"] / 2) - 16) \
+            .move_by_offset(round(box["width"] / 2) - 2, 0).perform()
         outside = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("now", -99) >= 0.95 * 80, 5)
         out_at = (browser.execute_script(READ) or {}).get("now")
         ActionChains(browser).release().perform()
@@ -16593,16 +16594,17 @@ def ring_on_row(now: dt.datetime) -> None:
         # Escape hides it, and it comes back: on the next hover once the focus has left, and once the pointer has left
         # and come back (WCAG 2.2 SC 1.4.13 Dismissible, not lost; ines F1 on #1584).
         shown_ = lambda b: ((b.execute_script(RING_READ, row) or {}).get("tip") or {}).get("shown")
-        chip = browser.find_element(By.CSS_SELECTOR, f"{row} .chip.making")
+        # Found again at each move: the list may be drawn again meanwhile.
+        chip = lambda: browser.find_element(By.CSS_SELECTOR, f"{row} .chip.making")
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         hushed = not shown_(browser)
         browser.execute_script("document.activeElement.blur()")
-        ActionChains(browser).move_to_element(chip).perform()
+        ActionChains(browser).move_to_element(chip()).perform()
         after_blur = wait_for(browser, shown_, 3)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         hushed_hover = not shown_(browser)
         ActionChains(browser).move_by_offset(600, 300).perform()
-        ActionChains(browser).move_to_element(chip).perform()
+        ActionChains(browser).move_to_element(chip()).perform()
         after_leave = wait_for(browser, shown_, 3)
         check("Escape hides its tooltip; it shows again on the next hover, after the focus left and after the pointer left (SC 1.4.13)",
               hushed and after_blur and hushed_hover and after_leave, [hushed, after_blur, hushed_hover, after_leave])
