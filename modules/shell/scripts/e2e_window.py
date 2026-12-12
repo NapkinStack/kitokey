@@ -16186,7 +16186,7 @@ def marks_coloured(now: dt.datetime) -> None:
         own = {role_: sorted(str(s) for s in found) for role_, found in shapes.items()}
         check("each coloured state a shape of its own: the lock, the triangle, a dot for recording (WCAG 2.2 SC 1.4.1)",
               own.get("--color-private") == ["lock"] and own.get("--color-warning") == ["triangle-alert"]
-              and own.get("--color-record") == ["CIRCLE"], own)
+              and own.get("--color-record") == ["dot"], own)
         # The recording's dot beats as long as the recording, by its opacity alone, 1 s or slower (SC 2.2.2, 2.3.1).
         live = [m for read in rows.values() for m in (read or {}).get("marks", []) if kind_of(m) == "live"]
         beats = [move for m in live for move in m["moves"]]

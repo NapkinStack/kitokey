@@ -2150,9 +2150,10 @@ fn monospace_is_for_keys_alone() {
 /// D159: a meeting's marks coloured by the state they say, from the existing roles alone. The map from each mark's
 /// rule to its role; the e2e's `marks_coloured` measures the colours computed, their contrast on what is under them
 /// and each state's shape. This only keeps the map from drifting: a rule renamed or given another colour.
-const MARK_ROLES: [(&str, &str); 7] = [
+const MARK_ROLES: [(&str, &str); 8] = [
     (".marks", "--color-text-soft"),
     (".marks .mark.locked", "--color-private"),
+    (".chip.locked", "--color-private"),
     (".chip.live", "--color-record"),
     (".chip.cut", "--color-warning"),
     (".chip.making", "--color-accent"),

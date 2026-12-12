@@ -48,9 +48,16 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
 .holds { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .chip { padding: 5px 10px; border-radius: var(--r-sm); background: var(--raised); }
-.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--soft); }
-.chip.live { color: var(--red); font-weight: 600; }
-.chip.cut { color: var(--soft); font-style: italic; }
+.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--color-text-soft); }
+/* A state said by its role's colour and a shape of its own (D159, WCAG 2.2 SC 1.4.1): recording, a dot that beats while
+   it lasts, by its opacity alone (SC 2.3.1); cut short, the warning's triangle. What is simply there stays soft. */
+.chip.live { color: var(--color-record); font-weight: 600; }
+.chip.cut { color: var(--color-warning); }
+.holds > .chip:has(> .glyph) { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.holds > .chip > .glyph { width: 1.1em; height: 1.1em; }
+.holds > .chip:not(.locked):not(.live):not(.cut):not(.making):has(> .glyph) { color: var(--color-text-soft); }
+.chip.live > .dot { fill: currentColor; stroke: none; animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .chip.live > .dot { animation: none; } }
 .session:hover { border-color: var(--accent); }
 .meeting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .meeting-top .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -492,8 +499,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .small-microphones > .says { margin: 4px 10px; }
 
 /* What is made in the background (D25): said on the meeting's page, and on a list's row. */
-.chip.making { color: var(--accent); font-weight: 600; }
-.chip.making.failed { color: var(--ink); }
+.chip.making { color: var(--color-accent); font-weight: 600; }
+.chip.making.failed { color: var(--color-warning); }
 .making-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .making-state .what { font-weight: 600; }
 .making-state .by { color: var(--soft); font-size: 14px; }
@@ -690,7 +697,7 @@ details > summary > .disclosure { transition: transform var(--d-fast) var(--ease
 details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* « Détails de la réunion » (D121 4b): its summary a quiet line, folded at each meeting opened. */
 .meeting-details > summary { font-weight: 600; color: var(--soft); gap: var(--sp-2); padding: var(--sp-3) 0; }
-.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-weight: 600; }
+.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--color-private); font-weight: 600; }
 .chip.locked .lock { color: inherit; }
 
 /* The window in two panes (D61's board): the meetings in a sidebar of 280 px, the one chosen in the
@@ -721,7 +728,9 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 }
 .sidebar .session .line { display: flex; align-items: flex-end; gap: 8px; }
 /* What a meeting holds, at its row's end: an icon each, 16 px (boards 2 and 4). */
-.marks { display: inline-flex; gap: 6px; color: var(--soft); font-size: 16px; line-height: 1; }
+.marks { display: inline-flex; gap: 6px; color: var(--color-text-soft); font-size: 16px; line-height: 1; }
+/* Said confidential, the one mark coloured at rest (D159): the private role's. */
+.marks .mark.locked { color: var(--color-private); }
 /* Lighter than a control's glyph (#1094): a mark says what is there, it is not a button. */
 .marks .glyph { stroke-width: 1.75; }
 .sidebar .holds:not(:has(> :not([hidden]))) { display: none; }
