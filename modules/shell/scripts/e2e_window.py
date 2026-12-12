@@ -494,7 +494,7 @@ def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
     read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
             " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
-            " now: e.getAttribute('aria-valuenow'), box: [r.x, r.y, r.width, r.height], text: e.textContent.trim(),"
+            " now: e.getAttribute('aria-valuenow'), box: [r.x + scrollX, r.y + scrollY, r.width, r.height], text: e.textContent.trim(),"
             " says: says ? says.textContent : null, focused: document.activeElement === e}")
     rest = browser.execute_script(read, at)
     browser.execute_script("const e = document.querySelector(arguments[0]); e.focus(); e.click()", at)
