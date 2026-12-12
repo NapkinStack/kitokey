@@ -2,6 +2,9 @@
 * { box-sizing: border-box; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
+/* A control brought into view keeps its focus ring inside the window (D157, S8; WCAG 2.4.11): the room is the
+   focused control's own — a scroll margin or padding on every control kept WebKitGTK's driver from bringing one into view. */
+:focus-visible { scroll-margin-block: var(--sp-3); }
 body {
   margin: 0; background: var(--ground); color: var(--ink);
   font: 15px/1.45 system-ui, sans-serif;
@@ -191,6 +194,9 @@ button.who:hover { text-decoration: underline; }
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); }
+/* « Avancé »'s panel holds what the step held (D122b-1): drawn in the step's own rhythm, so the model's note is not
+   glued under its list's ring (D157). */
+.step > .engine-advanced { display: flex; flex-direction: column; gap: inherit; }
 .step select, .step input { background: var(--surface); }
 .status { margin: 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 8px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--soft); flex: none; }
@@ -462,9 +468,9 @@ body.small-window .frame { display: none; }
 .small-microphones .choice { flex: none; padding: 6px 10px; gap: 10px; }
 .small-microphones .said { min-width: 0; }
 .small-microphones .name, .small-microphones .says { display: block; overflow-wrap: anywhere; }
-/* The bar opened (D90, board 6): recording, the microphone recorded under its name; at rest « Vérifier le
+/* The bar opened (D90, board 6): recording, the microphone recorded 8 px under its name, clear of its ring (D157, S7); at rest « Vérifier le
    son » and its line; « Avancé » under a divider, closed, its chevron before its word. */
-#small #small-microphone-next { margin: -8px 0 0; font-size: 12px; line-height: 1.3; }
+#small #small-microphone-next { margin: -4px 0 0; font-size: 12px; line-height: 1.3; }
 #small #small-microphone-next[hidden] { display: none; }
 /* The context before the start, in the row at rest (D91, board 5): the room the row leaves, 28 px high, its
    ✕ inside it; under the row while one is kept, that it waits for the next recording. */
@@ -497,6 +503,14 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .llm-from { color: var(--soft); font-size: var(--fs-small); }
 .making-state .llm-from { flex-basis: 100%; }
 #offered .llm-from { display: block; margin-top: var(--sp-1); }
+/* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
+   the fetch is measured in moves with no word around it. */
+#model-state { flex-wrap: wrap; }
+#model-state > .llm-from { flex-basis: 100%; text-align: end; }
+/* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
+   row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
+#offered > .row { align-items: flex-start; }
+#offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
@@ -530,6 +544,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome .choice:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
+.choice input:focus { outline: none; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
 .welcome-actions .button.ghost { align-self: center; color: var(--soft); }
 .welcome-actions .button.primary { margin-left: auto; }
@@ -836,6 +852,8 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .kinds .tile { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: var(--r-sm); cursor: pointer; }
 .kinds .tile:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .kinds .tile:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* One ring per focus (D157, S4): the tile's, the radio drawing none of its own. */
+.kinds .tile input:focus-visible { outline: none; }
 .kinds .tile input { margin: 0; accent-color: var(--accent); }
 .kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
 #destinations li > .brand-mark, #destinations li > .glyph { align-self: center; margin-right: 8px; }
@@ -845,8 +863,6 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */
 .minutes .body .empty-section { color: var(--soft); }
-/* « Ajouter un canal »'s sheet (D121, #1333): room under its lead before the form; a menu item's icon before its words. */
-.dialog.sheet > .says { margin-bottom: var(--sp-3); }
 /* « Partager », its bar's first button, opens its menu from its own left edge, as a pull-down menu opens under its button's
    leading edge (Apple HIG, WAI-ARIA APG's menu button): from its right edge the menu spilled past the window at 420 px. */
 #share-menu { left: 0; right: auto; }
@@ -862,6 +878,8 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* D128b: the command palette, atop the window as VS Code's and Linear's; its field, then the options in their groups,
    the active one tinted and ringed (WCAG 2.2 SC 1.4.11, 2.4.7): the focus stays in the field. */
 .palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
+/* One surface, its field over its list: not a dialog's rows (D157). */
+.dialog.palette[open] { display: block; }
 .palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
 .palette-field:focus { outline: none; }
 .palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }

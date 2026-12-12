@@ -487,11 +487,232 @@ def buttons_fit(browser, root: str, name: str) -> None:
           got == [], got)
 
 
+def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
+    """D165 criterion 2: the button `at` (a CSS selector) read at rest, reached and pressed, then read each 0.1 s while its
+    fetch comes — its role, name, value, box, the words beside it and whether it holds the focus — until it is gone or
+    `seconds` have passed."""
+    read = ("const e = document.querySelector(arguments[0]); if (!e) return null; const r = e.getBoundingClientRect();"
+            " const says = document.getElementById(e.getAttribute('aria-describedby') || '');"
+            " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), label: e.getAttribute('aria-label'),"
+            " now: e.getAttribute('aria-valuenow'), box: [r.x + scrollX, r.y + scrollY, r.width, r.height], text: e.textContent.trim(),"
+            " says: says ? says.textContent : null, focused: document.activeElement === e}")
+    rest = browser.execute_script(read, at)
+    browser.execute_script("const e = document.querySelector(arguments[0]); e.focus(); e.click()", at)
+    seen, start = [], time.monotonic()
+    while time.monotonic() < start + seconds:
+        got = browser.execute_script(read, at)
+        if got is None:
+            break
+        if got["role"] == "progressbar":
+            seen.append(dict(got, t=round(time.monotonic() - start, 2)))
+        time.sleep(0.1)
+    return {"rest": rest, "seen": seen}
+
+
+def fetched_by_tray(browser, at: str) -> list:
+    """D165: the model's offer `at` (a CSS selector) focused, its fetch started by the tray's entry, not by the button —
+    the page's own reading draws its progress, then the offer again once the file is refused. The focus read each time:
+    [on the progress, back on the button] (WCAG 2.2 SC 2.4.3, D101; ines on #1572)."""
+    focused = "const a = document.activeElement; return a ? [a.id, a.tagName.toLowerCase(), a.getAttribute('role')] : null"
+    browser.execute_script("document.querySelector(arguments[0]).focus()", at)
+    # The tray's « Télécharger le modèle » runs the same fetch as `model_fetch` (main.rs, "download").
+    browser.execute_script("window.__TAURI__.core.invoke('model_fetch')")
+    wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, f"{at}[role=progressbar]"), 5)
+    on = browser.execute_script(focused)
+    wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, f"button{at.split()[-1]}"), 15)
+    return [on, browser.execute_script(focused)]
+
+
+def measured_where_asked(got: dict, task: str, rising: bool = True) -> bool:
+    """D165 criterion 2: pressed, the button's box (± 1 px in x, y, width and height) became a progressbar named by its
+    task, its value rising, the bytes said beside it; the focus that pressed it on it, never on the page's start
+    (WCAG 2.2 SC 2.4.3, D101; ines on #1572)."""
+    rest, seen = got["rest"], got["seen"]
+    values = [int(s["now"]) for s in seen if s["now"] is not None]
+    return (bool(rest) and rest["tag"] == "button" and rest["role"] is None and bool(seen)
+            and all(s["label"] == task and abs(a - b) <= 1 for s in seen for a, b in zip(s["box"], rest["box"]))
+            and len(values) == len(seen) and values == sorted(values) and (not rising or len(set(values)) >= 2)
+            and all(s["says"] and re.match(r"\d[\d,.]* \S+ (sur|of) \d", s["says"]) for s in seen)
+            and all(s["focused"] for s in seen))
+
+
 def nothing_private(browser, name: str) -> None:
     """Before a screenshot: the window's words hold no folder of the machine's."""
     text = browser.execute_script("return document.body.innerText")
     found = [private for private in PRIVATE if private in text]
     check(f"{name}: no folder of the machine's in the window's words", not found, found)
+
+
+# D157: nothing drawn over anything else. After every `shot()`, the page as drawn is measured with getBoundingClientRect,
+# the approach of Galen Framework's « near / inside / no overlap » layout specs (axe has no such rule):
+#  - overlaps: two visible boxes (controls, labels, chips, headings, paragraphs) that intersect, neither inside the
+#    other nor a label and its own control, both on the same layer (a menu, a toast, a tooltip over the page is meant);
+#  - rings: in an open dialog, each focusable focused in turn under the keyboard's [data-keys], its outline box
+#    (width + offset, on the card that draws it) against the boxes around it, and against an ancestor that clips it;
+#    on a page, the element that has the focus only. The focus and [data-keys] are put back as they were;
+#  - glued: a label's words closer than 8 px (--sp-2) to its control on one line, or 4 px (--sp-1) above it;
+#  - gaps: in an open dialog, the vertical space between its visible rows, flagged under 12 px (--sp-3);
+#  - cards: sibling engine or option cards whose same parts do not sit at the same height (more than 1 px apart);
+#  - doubles: in an open dialog, a focused control drawing its own ring inside a box that rings it too (the audit's S4).
+# Not measured: a closed <details>' content outside its summary (WebKitGTK gives it boxes), what checkVisibility() calls
+# unrendered. The probe and its triage: the design audit of 2026-12-06 (§4, S1–S8).
+LAYOUT_AUDIT = r"""
+const dialog = document.querySelector('dialog[open]');
+const root = dialog || document.body;
+const LAYERED = '.menu, .toast, [role=tooltip], .tip, dialog[open], [role=menu], [role=listbox]';
+const SEL = 'button, a[href], input:not([type=hidden]), select, textarea, label, [role=tab], [role=radio], [role=slider],'
+  + ' summary, .chip, h1, h2, h3, h4, p';
+const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase()
+    + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : ''))
+  + ' «' + (e.getAttribute('aria-label') || e.textContent || e.value || '').trim().replace(/\s+/g, ' ').slice(0, 32) + '»';
+const meet = (a, b) => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+  right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+const empty = (r) => r.right - r.left < 1 || r.bottom - r.top < 1;
+const clipOf = (e) => {
+  let r = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible') r = meet(r, p.getBoundingClientRect());
+  }
+  return r;
+};
+const shown = (e) => {
+  // Folded away: a closed <details>' content (WebKitGTK 2.54 gives it boxes; the 9f5f1af run flagged 61 such overlaps),
+  // or what the engine says is not rendered (checkVisibility, WebKit ≥ 2.44).
+  const fold = e.closest('details:not([open])');
+  if (fold && !e.closest('summary')) return null;
+  if (e.checkVisibility && !e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return null;
+  const s = getComputedStyle(e);
+  if (s.visibility === 'hidden' || Number(s.opacity) === 0 || s.display === 'contents') return null;
+  const own = e.getBoundingClientRect();
+  if (own.width < 1 || own.height < 1) return null;
+  const seen = meet(own, clipOf(e));
+  return empty(seen) ? null : seen;
+};
+const cuts = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5
+  && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+const related = (a, b) => a.contains(b) || b.contains(a) || (a.tagName === 'LABEL' && a.control === b)
+  || (b.tagName === 'LABEL' && b.control === a);
+const layer = (e) => e.closest(LAYERED);
+const boxes = [...root.querySelectorAll(SEL)].map((e) => [e, shown(e)]).filter(([, r]) => r);
+const out = { root: dialog ? name(dialog) : 'page', boxes: boxes.length, overlaps: [], rings: [], clipped: [], glued: [], gaps: [], cards: [], doubles: [] };
+const px = (n) => Math.round(n * 10) / 10;
+for (let i = 0; i < boxes.length; i++) {
+  for (let j = i + 1; j < boxes.length; j++) {
+    const [a, ra] = boxes[i], [b, rb] = boxes[j];
+    if (related(a, b) || layer(a) !== layer(b)) continue;
+    if (cuts(ra, rb)) out.overlaps.push([name(a), name(b), px(Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)) + 'x'
+      + px(Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top))]);
+  }
+}
+// Rings: focus each focusable of the dialog (or the page's focused element), read the outline its owner draws.
+const keyed = document.documentElement.hasAttribute('data-keys');
+const back = document.activeElement;
+const focusables = dialog
+  ? [...dialog.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter((e) => shown(e) && !e.disabled)
+  : (back && back !== document.body && shown(back) ? [back] : []);
+document.documentElement.setAttribute('data-keys', '');
+for (const f of focusables) {
+  if (f !== document.activeElement) f.focus({ preventScroll: true });
+  const owner = f.matches('.engine-card input, .option-card input') ? f.closest('.engine-card, .option-card') : f;
+  // One ring per focus: a box around the control that rings it, and the control's own ring as well, is two.
+  const drawn = (e) => { const t = getComputedStyle(e); return t.outlineStyle !== 'none' && parseFloat(t.outlineWidth) > 0; };
+  if (drawn(f)) {
+    for (let up = f.parentElement; up && up !== dialog && up !== document.body; up = up.parentElement) {
+      if (drawn(up)) { out.doubles.push([name(up), name(f), 'two rings']); break; }
+    }
+  }
+  const s = getComputedStyle(owner);
+  // A window without the system's focus draws no :focus ring: the design system's (2 px + 2 px offset) assumed then.
+  const assumed = s.outlineStyle === 'none' && !document.hasFocus();
+  if (s.outlineStyle === 'none' && !assumed) continue;
+  const reach = assumed ? 4 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+  if (!(reach > 0)) continue;
+  const o = owner.getBoundingClientRect();
+  const ring = { left: o.left - reach, top: o.top - reach, right: o.right + reach, bottom: o.bottom + reach };
+  const clip = clipOf(owner);
+  if (ring.left < clip.left - 0.5 || ring.top < clip.top - 0.5 || ring.right > clip.right + 0.5 || ring.bottom > clip.bottom + 0.5)
+    out.clipped.push([name(owner), 'ring ' + px(reach) + ' px cut by its scroll or overflow box']);
+  for (const [b, rb] of boxes) {
+    if (owner.contains(b) || b.contains(owner) || related(f, b) || layer(b) !== layer(owner)) continue;
+    if (cuts(ring, rb)) out.rings.push([name(owner), name(b), 'ring ' + px(reach) + ' px' + (assumed ? ' (assumed)' : '')]);
+  }
+}
+if (back && back.focus) back.focus({ preventScroll: true });
+if (!keyed) document.documentElement.removeAttribute('data-keys');
+// Glued: a label's own words against its control.
+for (const label of root.querySelectorAll('label')) {
+  const control = label.control;
+  if (!control || !shown(label) || !shown(control)) continue;
+  const words = label.contains(control)
+    ? [...label.children].find((c) => !c.contains(control) && c.textContent.trim() && shown(c))
+    : label;
+  if (!words || words.closest('.engine-card, .option-card')) continue;
+  const w = words.getBoundingClientRect(), c = control.getBoundingClientRect();
+  const sameLine = Math.min(w.bottom, c.bottom) - Math.max(w.top, c.top) > 0;
+  const gap = sameLine ? Math.max(c.left - w.right, w.left - c.right) : c.top - w.bottom;
+  // Judged on the whole pixel a screen at 1x draws, said to 0.1 px: WebKit lays out in 1/64 px, and a gap of --sp-2
+  // read 7.98 (#1533, green6), then 7.9 once main moved (green8b) — both drawn as 8.
+  if (Math.round(gap) < (sameLine ? 8 : 4)) out.glued.push([name(words), name(control), (sameLine ? 'beside ' : 'above ') + px(gap) + ' px']);
+}
+// Gaps: an open dialog's rows.
+if (dialog) {
+  const rows = [...dialog.children].filter((e) => shown(e));
+  for (let i = 1; i < rows.length; i++) {
+    const gap = rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
+    out.gaps.push([name(rows[i - 1]), name(rows[i]), px(gap)]);
+  }
+  out.gaps = out.gaps.filter(([, , g]) => g < 12);
+}
+// Cards: the same part at the same height across siblings.
+for (const group of root.querySelectorAll('.engine-cards, .option-cards')) {
+  const cards = [...group.querySelectorAll('.engine-card, .option-card')].filter((c) => shown(c));
+  const rows = new Map();
+  for (const c of cards) {
+    const top = c.getBoundingClientRect().top;
+    for (const part of c.querySelectorAll('.name, .title, .where, .facts, .state, .says, details')) {
+      if (!shown(part)) continue;
+      const key = part.matches('details') ? 'details' : part.className.split(' ')[0];
+      if (!rows.has(key)) rows.set(key, []);
+      rows.get(key).push([name(c), px(part.getBoundingClientRect().top - top)]);
+    }
+  }
+  for (const [key, at] of rows) {
+    const tops = at.map(([, t]) => t);
+    const sameRow = new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size === 1;
+    if (sameRow && tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 1) out.cards.push([key, at]);
+  }
+}
+return out;
+"""
+
+
+# What is meant to touch, each with its reason (D157; the coordinator's or the decider's word for any other entry): an
+# item whose two boxes are these is not a fault. A selector is an id (« #x ») or a class (« .x ») of the box's element.
+LAYOUT_ALLOWED = [
+    # The palette's field and its list are one surface, the list drawn flush under the field (D128b).
+    ("#palette-list", ".palette-field"),
+    # The small bar's context field holds its clear button inset, as a search field does.
+    ("#small-context-clear", "#small-next-context"),
+]
+
+
+def layout_is(said: str, selector: str) -> bool:
+    """Whether a box LAYOUT_AUDIT names (« tag.class.class «words» » or « #id «words» ») is the selector's."""
+    box = said.split(" «")[0]
+    return box == selector if selector.startswith("#") else selector[1:] in box.split(".")[1:]
+
+
+def layout_audit(browser, name: str) -> None:
+    """D157: the shot's layout measured (LAYOUT_AUDIT), one check per shot naming each fault, LAYOUT_ALLOWED's pairs left out."""
+    found = browser.execute_script(LAYOUT_AUDIT)
+    allowed = lambda item: any((layout_is(item[0], a) and layout_is(item[1], b)) or (layout_is(item[0], b) and layout_is(item[1], a))
+                               for a, b in LAYOUT_ALLOWED)
+    faults = {kind: [item for item in found[kind] if kind in ("clipped", "cards", "doubles") or not allowed(item)]
+              for kind in ("overlaps", "rings", "clipped", "glued", "gaps", "cards", "doubles")}
+    faults = {kind: items for kind, items in faults.items() if items}
+    check(f"{name}: nothing drawn over anything else — no overlap, no ring reaching a box or cut, one ring per focus, no glued"
+          " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
 def shot(browser, name: str) -> None:
@@ -503,6 +724,7 @@ def shot(browser, name: str) -> None:
         nothing_private(browser, name)
         Path(folder).mkdir(parents=True, exist_ok=True)
         browser.save_screenshot(str(Path(folder) / f"{name}.png"))
+        layout_audit(browser, name)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
@@ -1576,11 +1798,16 @@ def model_offered(now: dt.datetime) -> None:
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
-        check("Settings offer the missing model, its size in the button, its host in the caption under it (D145)",
-              offered and label == "Télécharger (300 ko)" and caption == f"Depuis {host}, vérifié avant utilisation.", (label, caption))
+        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size and host in the caption under it (D145, D165)",
+              offered and label == "Télécharger" and caption == f"300 ko · depuis {host}, vérifié avant utilisation.", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
+        # D165: the caption now under the button; at 420 px it holds in its card (ines on #1572).
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#model-state", "Settings, the model offered (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         # Coming back to the window draws it anew, by design: the window's focus waited for first —
         # the desktop being in use, it may come late (#510).
         wait_for(browser, lambda b: b.execute_script("return document.hasFocus()"), 5)
@@ -1588,11 +1815,20 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("in Settings too, the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
-        browser.find_element(By.ID, "model-fetch").click()
-        coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.ID, "model-fetch"), 3)
-        check("once clicked, it is said coming, and not offered again", coming, browser.execute_script(said))
+        kept = fetched_by_tray(browser, "#model-state #model-fetch")
+        check("in Settings, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
+              kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
+        measured = fetch_measured(browser, "#model-state #model-fetch")
+        check("pressed, the button's own box becomes its progress: a progressbar named by its task, its value rising, the bytes beside (D165)",
+              measured_where_asked(measured, "Préparation de la transcription"), measured)
+        coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(said) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
+        check("once clicked, it is said coming, and not offered again", coming or measured["seen"], browser.execute_script(said))
         again = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not fetched.exists() and asked != [], asked)
+        # Its progress gone under the focus, the focus on what takes its place, the offer again (WCAG 2.4.3, D101; ines on #1572).
+        held = browser.execute_script("const a = document.activeElement; return [a.id, a.tagName.toLowerCase()]")
+        check("in Settings, its fetch refused: the focus that was on its progress on the offer again, never on the page's start (D101, D165)",
+              held == ["model-fetch", "button"], held)
         (served / "model.bin").write_bytes(right)
         press(browser, "model-fetch")
         ready = wait_for(browser, lambda b: "Prêt" in b.execute_script(said), 15)
@@ -1611,7 +1847,15 @@ def model_offered(now: dt.datetime) -> None:
         # #933: the offer names what follows it, the transcript (as D113's Refaire… names what it starts).
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
-              fetch_said == "Préparer la transcription (300 ko, une seule fois)", fetch_said)
+              fetch_said == "Préparer la transcription", fetch_said)
+        # D165: its size and that it comes once beside it, never in its label; at 420 px it holds in its card.
+        beside = browser.execute_script("return document.querySelector('#transcript-state #model-fetch-from')?.textContent ?? null")
+        check("on a meeting's page, the size and « once » in the caption beside the offer, never in its label (D165)",
+              beside == f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation.", beside)
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#transcript-state", "a meeting waiting for the model, its offer (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         # Said once (#775): what it waits for, never « Pas encore de transcription » beside it.
         nones = browser.execute_script("return [...document.querySelectorAll('#meeting .transcript .none')].filter(e => e.offsetParent !== null).map(e => e.textContent)")
         check("a transcript waiting for its model says that alone, not also that there is none (#775)", nones == [], nones)
@@ -1667,11 +1911,22 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
-        browser.find_element(By.ID, "model-fetch").click()
-        coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.ID, "model-fetch"), 3)
-        check("while it comes, the meeting says so and offers it no more", coming, browser.execute_script(waits))
+        (served / "model.bin").write_bytes(os.urandom(300_000))  # refused this time: the offer comes back
+        kept = fetched_by_tray(browser, "#transcript-state #model-fetch")
+        (served / "model.bin").write_bytes(right)
+        check("on a meeting's page, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
+              kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
+        measured = fetch_measured(browser, "#transcript-state #model-fetch")
+        check("pressed on a meeting's page, the offer's own box becomes its progress, named by its task, the bytes beside (D165)",
+              measured_where_asked(measured, "Préparation de la transcription"), measured)
+        coming = wait_for(browser, lambda b: "téléchargement en cours" in b.execute_script(waits) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
+        check("while it comes, the meeting says so and offers it no more", coming or measured["seen"], browser.execute_script(waits))
         made = wait_for(browser, lambda b: heard.exists(), 15)
         check("fetched from the meeting, its transcript is made", made and fetched.read_bytes() == right)
+        # Its progress gone under the focus, the transcript being made: the focus left in the page, never on its start (ines on #1572).
+        held = browser.execute_script("const a = document.activeElement; return !a || a === document.body ? 'body' : [a.id, !!a.closest('#meeting')]")
+        check("on a meeting's page, its fetch done: the focus that was on its progress kept in the page, never on its start (WCAG 2.4.3, D101, D165)",
+              held != "body" and held[1], held)
     # A model the user named, not on this computer: theirs, nothing offered.
     named = Window(meetings, "fr_FR.UTF-8", f'model = "{WORK / "mine.bin"}"\n')
     named.env.update(XDG_DATA_HOME=str(WORK / "data-named"), KITOKEY_MODEL_PUBLISHED=window.env["KITOKEY_MODEL_PUBLISHED"])
@@ -1751,12 +2006,22 @@ def models_listed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(small_row) and "Télécharger" in b.execute_script(small_row))
         # Clickable once the fetch before it has let go — greyed until then, a click on it is none.
         wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button')?.disabled === false"), 10)
-        browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
+        # Reached as a person reaches it: the list unfolded, its row's button shown (D37).
+        if browser.execute_script("return document.getElementById('offered')?.hidden === true"):
+            press(browser, "offered-toggle")
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state > .button')?.getClientRects().length > 0"), 3)
+        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
+        # 100 ko come in a second: its value read once at least, rising or not (D165).
+        check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
+              measured_where_asked(measured, "Préparation de la transcription", rising=False), measured)
         far = wait_for(browser, lambda b: "%" in b.execute_script(small_row), 5)
-        check("being downloaded, how far is said on its row", far, browser.execute_script(small_row))
+        check("being downloaded, how far is said on its row", far or measured["seen"], browser.execute_script(small_row))
         check("one fetch at a time: nothing else is offered meanwhile", browser.execute_script(offers) == 0, browser.execute_script(offers))
         again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(small_row) and "%" not in b.execute_script(small_row), 15)
         check("a file that is not the published one: nothing kept, offered again", again and not (models / "ggml-small-q8_0.bin").exists())
+        held = browser.execute_script("const a = document.activeElement; return [a.tagName.toLowerCase(), !!a.closest('[data-offered=\"ggml-small-q8_0.bin\"]')]")
+        check("in Settings' list, its fetch refused: the focus that was on its progress on the row's offer again, never on the page's start (D101, D165)",
+              held == ["button", True], held)
         (served / "small.bin").write_bytes(small)
         notified = WORK / "notified-small"
         monitor = subprocess.Popen(
@@ -1780,7 +2045,7 @@ def models_listed(now: dt.datetime) -> None:
               and "pas encore" in browser.execute_script("return document.getElementById('model').selectedOptions[0]?.text || ''"))
         # The turbo's row and D36's offer are the same fetch.
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
-        both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.ID, "model-fetch"), 5)
+        both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
         ready = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(turbo_row) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
@@ -2629,7 +2894,8 @@ def ollama_pulled(now: dt.datetime) -> None:
                 browser.execute_script(pull)
                 far = wait_for(browser, lambda b: "%" in b.execute_script(row), 5)
                 check(f"{way}: how far is said while Ollama fetches it, nothing else offered meanwhile", far and browser.execute_script(offers) == 0, browser.execute_script(row))
-                again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(row), 15)
+                # Offered again: its own button back, pressable — the progress keeps the button's words, unseen, in its box (D165).
+                again = wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === false"), 15)
                 check(f"{way}: said, and offered again", again and "Échec du téléchargement du modèle" in notified.read_text(), notified.read_text()[-300:])
             browser.execute_script(pull)
             here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(row), 20)
@@ -2831,12 +3097,21 @@ def first_run_screens(now: dt.datetime) -> None:
                 twice = browser.execute_script("return [...document.querySelectorAll('#welcome .engine-card')].map((c) => [c.querySelector('.name').textContent, c.querySelector('.where')?.textContent ?? null])")
                 check(f"{lang}: (1) no card says twice where it runs: its line of place never its name again",
                       len(twice) == 3 and all(name != where for name, where in twice), twice)
-                # Each card's lines packed under its name, as v5 stacks them: never spread over the tallest card's height.
-                spread = browser.execute_script(
-                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const lines = [...c.querySelectorAll('label > .name, label > .where, label > .state, label > .facts, details > summary')].map((e) => e.getBoundingClientRect());"
-                    " return Math.round(Math.max(...lines.slice(1).map((r, i) => r.top - lines[i].bottom))); })")
-                check(f"{lang}: (1) each card's lines packed under its name, 8 px apart at most, whatever the other cards' height",
-                      len(spread) == 3 and all(gap <= 8 for gap in spread), spread)
+                # Each card's lines in order under its name, none over another, and the same part at the same height on the
+                # three cards (± 1 px): D157's aligned rows (accepted 2026-12-06) govern the packing this check held since
+                # D126 (#1307, 2026-11-27); a part a card lacks leaves its row empty.
+                parts = browser.execute_script(
+                    "return [...document.querySelectorAll('#welcome .engine-card')].map((c) => { const top = c.getBoundingClientRect().top;"
+                    " return ['label > .name', 'label > .where', 'label > .state', 'label > .facts', 'details > summary'].map((s) => c.querySelector(s))"
+                    ".filter(Boolean).map((e) => { const r = e.getBoundingClientRect(); return [e.matches('summary') ? 'summary' : e.className.split(' ')[0], r.top - top, r.bottom - top]; }); })")
+                ordered = all(all(later[1] >= earlier[2] - 0.5 for earlier, later in zip(card, card[1:])) for card in parts)
+                tops: dict[str, list[float]] = {}
+                for card in parts:
+                    for part, top, _ in card:
+                        tops.setdefault(part, []).append(top)
+                aligned = all(max(at) - min(at) <= 1 for at in tops.values())
+                check(f"{lang}: (1) each card's lines in order under its name, none over another, the same part at the same height on the three cards (D157)",
+                      len(parts) == 3 and ordered and aligned, parts)
                 go = browser.execute_script("const b = document.getElementById('first-next'); return [b.textContent.trim(), !!b.lastElementChild?.matches('svg.glyph[aria-hidden=true]')]")
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
@@ -3415,13 +3690,17 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, its size in the button, its host under it, not Ollama (D143)",
-              shown and re.fullmatch(r"Télécharger le moteur de rédaction \([^,]+\)", button(browser, "llm-fetch"))
-              and browser.execute_script(source).startswith("Depuis 127.0.0.1")
+        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it, not Ollama (D143, D165)",
+              shown and button(browser, "llm-fetch") == "Télécharger le moteur"
+              and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
               and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
               and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
+        wide = browser.get_window_size()
+        browser.set_window_size(420, wide["height"])
+        buttons_fit(browser, "#minutes-state", "the summary card offering the engine (D165)")
+        browser.set_window_size(wide["width"], wide["height"])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
         refused = wait_for(browser, lambda b: "Libérez de l’espace" in b.execute_script(state), 10)
@@ -3476,19 +3755,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
     with started(f"{address} {len(body)} {sha}") as browser:
         offered(browser)
-        press(browser, "llm-fetch")
-        # Its first 2 s: how far alone, the speed not yet measured — the page reads every 1.5 s, so a reading falls in them.
-        early = wait_for(browser, lambda b: "Téléchargement… " in b.execute_script(state), 10)
-        # Counted in time, not in readings: a reading's own cost never stretches it past the third, at 3 s (lina, #1461).
-        end, first = time.monotonic() + 1.8, []
-        while time.monotonic() < end:
-            first.append(browser.execute_script(state))
-            time.sleep(0.1)
-        check("its first 2 s: « Téléchargement… n % », no time left until its speed is measured over 2 s (D143)",
-              early and not any("min restantes" in said for said in first), first)
-        far = re.compile(r"\d+\u202f% · environ \d+\u00a0min restantes")
-        timed = wait_for(browser, lambda b: far.search(b.execute_script(state)), 10)
-        check("while it comes: « n % · environ X min restantes », from its speed (D143)", timed, browser.execute_script(state))
+        # D165: the engine's button pressed becomes its progress, in its own box; the bytes beside, then the time left.
+        measured = fetch_measured(browser, "#llm-fetch", 5)
+        check("pressed, the engine's button becomes its progress in the same box, named by its task, its value rising, the bytes beside (D165)",
+              measured_where_asked(measured, "Téléchargement du moteur de rédaction"), measured)
+        # Its first 2 s: the bytes alone, the speed not yet measured (lina, #1461: counted in time, not in readings).
+        beside = [(s["t"], s["says"]) for s in measured["seen"]]
+        check("its first 2 s: « X sur Y » beside it, no time left until its speed is measured over 2 s (D143, D165)",
+              any(t < 1.8 for t, _ in beside) and not any("environ" in said for t, said in beside if t < 1.8), beside)
+        check("while it comes: « X sur Y · environ Z » beside it, from its speed (D143, D165)",
+              any(re.fullmatch(r"\d[\d,]* \S+ sur \d[\d,]* \S+ · environ \d+ (s|min)", said) for _, said in beside), beside)
         cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
         part = models / "Qwen3-8B-Q4_K_M.gguf.part"
         check("cut: said in place, Try again, what came kept and never the model (D143)",
@@ -3496,11 +3772,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
         press(browser, "llm-fetch")
-        # Read once the button is gone — what says it coming, or the minutes written, in its place: until then it holds the focus.
-        gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "llm-fetch"), 10)
-        after_again = browser.execute_script(focused)
-        check("Réessayer pressed, what says it coming in its place: the focus not left to the page's start (WCAG 2.4.3, D101)",
-              gone and after_again != "body", [gone, after_again])
+        # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
+        gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
+        after_again = browser.execute_script("const a = document.activeElement; return [a.id, a.getAttribute('role')]")
+        check("Réessayer pressed, its progress in its place holds the focus, never the page's start (WCAG 2.4.3, D101, D165)",
+              gone and after_again == ["llm-fetch", "progressbar"], [gone, after_again])
         written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
         check("Try again: taken up where it stopped, its sum checked, the minutes that waited written by kitokey-llm (D143)",
               written and asked[-1] == "bytes=1200000-" and (models / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == body,
@@ -8333,9 +8609,12 @@ KEY_MARK = ("window.__ce ??= 0; for (const e of document.querySelectorAll(argume
 # s106ce5): the stop is read at each frame until it shows, for a second at most — waited for as its
 # event, bounded (tests.md §5); a stop a header keeps covering still fails. What was seen goes with it:
 # its box, the window's height, what was on top at its centre.
+# A radio's ring is read on the box that draws it — `.choice`, an engine or option card, a kind's tile (D157, S4: one
+# ring per focus, the radio drawing none of its own) —, its focus and its rest compared there; any other control, a
+# card's « Détails » too, on itself.
 KEY_STOP = (
     "const done = arguments[arguments.length - 1];"
-    "const e = document.activeElement, n = e.closest('.choice') ?? e;"
+    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
     "if (e !== document.body && !e.dataset.ce) e.dataset.ce = 'late ' + String(++window.__ce);"
     "const mine = (h) => !!h && (h === e || n.contains(h) || h.contains(e) || [...(e.labels ?? [])].some((l) => l.contains(h)));"
     "const bounds = () => { const r = n.getBoundingClientRect(); return [r, Math.max(r.left, 0) + 1, Math.min(r.right, innerWidth) - 1,"
@@ -9268,6 +9547,50 @@ def previous_transcript_back(now: dt.datetime) -> None:
         gone = wait_for(None, lambda b_: not meeting.exists(), 10)
         check("the meeting moved to the trash takes its previous transcript with it (D113)",
               gone and (trashed / "transcript-previous.jsonl").is_file(), [meeting.exists(), sorted(p.name for p in trashed.iterdir()) if trashed.exists() else None])
+# D165 criterion 1: each frame, while a meeting's page is made, the progress card shown or not, the Kitokey mark seen or
+# not and its box, the card's top and the bottom of what is above it, the card's aria-busy — logged when it changes.
+MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(v * 10) / 10;"
+              " const tick = () => { const m = document.getElementById('making'), on = !!m && m.getClientRects().length > 0;"
+              "  const k = on ? m.querySelector('.task > .wait-mark') : null, look = k && getComputedStyle(k);"
+              "  const seen = !!k && k.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0';"
+              "  const b = k ? k.getBoundingClientRect() : null, above = on ? m.previousElementSibling : null;"
+              "  const e = [on, seen, b ? [b.x, b.y, b.width, b.height].map(r1) : null, on ? r1(m.getBoundingClientRect().top) : null,"
+              "   above ? r1(above.getBoundingClientRect().bottom) : null, m ? m.getAttribute('aria-busy') : null];"
+              "  const said = JSON.stringify(e); if (said !== last) { last = said; window.markLog.push([Math.round(performance.now()), ...e]); }"
+              "  window.markFrame = requestAnimationFrame(tick); }; tick();")
+# The mark as it is now: seen, its animations (its subtree's), hidden from assistive technologies, its size.
+MARK_NOW = ("const k = document.querySelector('#making .task > .wait-mark'); if (!k) return null; const r = k.getBoundingClientRect(), m = document.getElementById('making');"
+            " return {seen: getComputedStyle(k).visibility === 'visible' && k.getClientRects().length > 0, moving: k.getAnimations({subtree: true}).length,"
+            " hidden: k.getAttribute('aria-hidden'), size: [r.width, r.height], role: m.getAttribute('role'), busy: m.getAttribute('aria-busy'),"
+            " atomic: m.getAttribute('aria-atomic'), clock: m.querySelector('.by')?.getAttribute('aria-live') ?? null}")
+# « Annuler » as an icon button (D165): its words, its glyph, its name, its look, a native title; its tooltip, linked to it.
+CANCEL_LOOK = ("const c = document.getElementById('making-cancel'); return c && [c.textContent.trim(), !!c.querySelector('svg'),"
+               " c.getAttribute('aria-label'), c.classList.contains('icon-button') || c.classList.contains('icon'), c.hasAttribute('title')]")
+CANCEL_TIP = ("const c = document.getElementById('making-cancel'); if (!c) return null;"
+              " const ids = `${c.getAttribute('aria-describedby') || ''} ${c.getAttribute('aria-labelledby') || ''}`.split(/\\s+/).filter(Boolean);"
+              " const t = ids.map((i) => document.getElementById(i)).find((e) => e && e.getAttribute('role') === 'tooltip');"
+              " const look = t && getComputedStyle(t);"
+              " return {shown: !!t && t.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0',"
+              " text: t ? t.textContent.trim() : null, focused: document.activeElement === c}")
+
+
+def mark_held(log: list) -> tuple[bool, dict]:
+    """D165 criterion 1, read from MARK_WATCH's log of one making: the mark first seen 1.0 to 1.5 s after the card, then
+    seen until the card goes; its box the same throughout; the card's top and what is above it never moving; the card
+    busy while it shows."""
+    shown = [e for e in log if e[1]]
+    seen = [e for e in log if e[2]]
+    start = shown[0][0] if shown else None
+    first = seen[0][0] if seen else None
+    after = [e for e in shown if first is not None and e[0] >= first]
+    # Its box read on each frame the card shows, the mark seen or not yet: held from the card's first frame (ines on #1576).
+    got = {"after": None if first is None or start is None else first - start, "boxes": sorted({json.dumps(e[3]) for e in shown}),
+           "tops": sorted({e[4] for e in shown}), "above": sorted({e[5] for e in shown if e[5] is not None}),
+           "busy": sorted({str(e[6]) for e in shown}), "unseen_after": len([e for e in after if not e[2]])}
+    held = (got["after"] is not None and 1000 <= got["after"] <= 1500 and len(got["boxes"]) == 1 and len(got["tops"]) == 1
+            and len(got["above"]) <= 1 and got["busy"] == ["true"] and got["unseen_after"] == 0)
+    return held, got
+
 
 def page_one_bar(now: dt.datetime) -> None:
     """BX. D92, criterion 2 without its estimate (the cycle's order of cut): a meeting's page, while it is made,
@@ -9304,8 +9627,10 @@ def page_one_bar(now: dt.datetime) -> None:
             try:
                 browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
                 wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10)
+                browser.execute_script(MARK_WATCH)
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 first = wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 10)
+                shown_at = time.monotonic()
                 got = browser.execute_script(bar)
                 check(f"{short}: while its transcript is made, the page shows one bar across both steps, the transcript running, the summary next,"
                       " the step named in a polite live region, « Annuler » in it, no card's line of its own (D92)",
@@ -9325,12 +9650,12 @@ def page_one_bar(now: dt.datetime) -> None:
                     "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
                     "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
                     "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
-                    "  ghost: !!document.querySelector('#making .task #making-cancel.button.ghost'),"
+                    "  ghost: !!document.querySelector('#making .task #making-cancel'),"
                     "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
                     "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
                 then = {"fr": "Étape 1 sur 2, puis le compte rendu", "en": "Step 1 of 2, then the summary"}[short]
                 check(f"{short}, {theme}: the transcript made, the design system's progress card: padded 16 px, no border, a 6 px track per"
-                      " step on --color-sunken filled with --color-accent, « Annuler » a ghost button, no model id, the step to come said,"
+                      " step on --color-sunken filled with --color-accent, « Annuler » in its task line (an icon button, D165), no model id, the step to come said,"
                       " no « Transcription… » chip in the header; the step running with no value, the step to come at 0"
                       " (WAI-ARIA 1.2 progressbar: an unknown value has no aria-valuenow) (D153)",
                       look["width"] == 1100 and look["progress"] and look["padding"] == ["16px"] * 4 and look["border"] == ["0px"] * 4
@@ -9361,6 +9686,18 @@ def page_one_bar(now: dt.datetime) -> None:
                 check(f"{short}: between the two steps, as the shell says it, the bar stays: the summary's step, the transcript's part full (D92)",
                       got is not None and got["step"] == writing and got["segments"] == ["done", "running"], got)
                 wait_for(browser, lambda b: (b.execute_script(bar) or {}).get("step") == hearing, 5)
+                # D165: after 8 s the mark still, its breath done; the card a status, busy; « Annuler » an icon button.
+                time.sleep(max(0.0, shown_at + 8.5 - time.monotonic()))
+                mark = browser.execute_script(MARK_NOW)
+                # A status is atomic by default: its clock ticking would have the whole card read again (ines on #1576).
+                check(f"{short}: its transcript made for 8 s: the Kitokey mark seen, 48 × 48, hidden from assistive technologies, with no"
+                      " animation left; the card a status, busy, not read whole on each change, its clock silent (D165)",
+                      mark is not None and mark["seen"] and mark["moving"] == 0 and mark["hidden"] == "true" and mark["size"] == [48, 48]
+                      and mark["role"] == "status" and mark["busy"] == "true" and mark["atomic"] == "false" and mark["clock"] == "off", mark)
+                cancel_name = {"fr": "Annuler", "en": "Cancel"}[short]
+                look = browser.execute_script(CANCEL_LOOK)
+                check(f"{short}: « {cancel_name} » an icon button: no words seen, its glyph, its name, no native title (D165)",
+                      look == ["", True, cancel_name, True, False], look)
                 # From here, every state the bar shows, sampled, and every text its live region takes.
                 browser.execute_script("window.barSeen = []; window.barSaid = []; const s = document.getElementById('making-step'); window.stepNode = s;"
                                        " new MutationObserver(() => window.barSaid.push(s.textContent)).observe(s, {childList: true, characterData: true, subtree: true});"
@@ -9395,6 +9732,49 @@ def page_one_bar(now: dt.datetime) -> None:
                                                      " document.activeElement === window.cancelNode]")
                 check(f"{short}: the page drawn again after « Annuler » is reached: the same button, its focus kept (#1502)",
                       cancel_kept == [True, True], cancel_kept)
+                # D165: its tooltip, its name, on hover — kept while the pointer is on it, gone once it leaves — and on
+                # the keyboard's focus at once; Escape hides it, the focus kept (WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13).
+                browser.execute_script("document.activeElement?.blur()")
+                ActionChains(browser).move_to_element(browser.find_element(By.ID, "making-cancel")).perform()
+                hovered = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                tip = browser.execute_script(CANCEL_TIP)
+                over = browser.execute_script("const c = document.getElementById('making-cancel');"
+                                              " return `${c.getAttribute('aria-describedby') || ''} ${c.getAttribute('aria-labelledby') || ''}`.trim().split(/\\s+/)"
+                                              "  .map((i) => document.getElementById(i)).find((e) => e && e.getAttribute('role') === 'tooltip') ?? null")
+                kept = False
+                if over is not None:
+                    # Through the gap between the button and its tooltip, 2 px under the button, then on the tooltip (ines on #1576).
+                    height = browser.find_element(By.ID, "making-cancel").size["height"]
+                    ActionChains(browser).move_to_element_with_offset(browser.find_element(By.ID, "making-cancel"), 0, height // 2 + 2).perform()
+                    time.sleep(0.3)
+                    kept = bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
+                    ActionChains(browser).move_to_element(over).perform()
+                    time.sleep(0.5)
+                    kept = kept and bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                left = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                check(f"{short}: « {cancel_name} » hovered: its tooltip says its name, stays while the pointer is on it or crosses to it, goes once it leaves (D165, WCAG 1.4.13)",
+                      hovered and tip["text"] == cancel_name and kept and left, [hovered, tip, kept, left])
+                # Shown by hover alone, the focus elsewhere: Escape hides it, and does nothing else — the page stays (ines on #1576).
+                ActionChains(browser).move_to_element(browser.find_element(By.ID, "making-cancel")).perform()
+                browser.execute_script("document.activeElement?.blur()")
+                shown_again = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                place = browser.execute_script("return location.hash")
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hushed = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 1)
+                time.sleep(0.3)
+                stayed = browser.execute_script("return [location.hash, !document.getElementById('meeting').hidden]")
+                check(f"{short}: « {cancel_name} » hovered, the focus elsewhere: Escape hides its tooltip, the meeting's page stays (D165, WCAG 1.4.13)",
+                      shown_again and hushed and stayed == [place, True], [shown_again, hushed, stayed, place])
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                browser.execute_script("document.getElementById('making-cancel').focus()")
+                keyed = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 0.3)
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hidden = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 1)
+                tip = browser.execute_script(CANCEL_TIP)
+                check(f"{short}: « {cancel_name} » reached by the keyboard: its tooltip at once; Escape hides it, the focus kept (D165, WCAG 1.4.13)",
+                      keyed and hidden and tip["focused"], [keyed, hidden, tip])
                 gates[1].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(bar) is None and (meeting / "minutes.md").is_file(), 15)
                 time.sleep(0.3)
@@ -9409,6 +9789,12 @@ def page_one_bar(now: dt.datetime) -> None:
                 check(f"{short}: made, the bar is gone; it never moved back, nor went away between the two steps, the step said once each (D92)",
                       gone and forward and ended and browser.execute_script("return window.barSaid") == [writing],
                       [gone, sorted(set(seen)), browser.execute_script("return window.barSaid")])
+                # D165: the mark through both steps, read from each frame.
+                held, got = mark_held(browser.execute_script("return window.markLog"))
+                busy = browser.execute_script("const m = document.getElementById('making'); return m && [m.getAttribute('role'), m.getAttribute('aria-busy')]")
+                check(f"{short}: the Kitokey mark leads the card's task line 1.0 to 1.5 s after it shows, then until it goes, its box the same"
+                      " throughout; nothing above the card moves; the card busy while it shows, then not (D165)",
+                      held and busy == ["status", "false"], [got, busy])
                 # Its summary made again alone, later, on the same page: one part, the summary's.
                 gates[1].touch()
                 browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
@@ -9417,6 +9803,17 @@ def page_one_bar(now: dt.datetime) -> None:
                 gates[1].unlink()
                 done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
                 check(f"{short}: its summary made again alone: one part, running, then gone (D92)", alone and got["segments"] == ["running"] and done, got)
+                # D165: a summary made in under 1 s shows its card, never the mark.
+                browser.execute_script("window.markLog = []")
+                gates[1].touch()
+                browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null}).then(() => readMakings())", meeting.name)
+                time.sleep(0.3)
+                gates[1].unlink()
+                done = wait_for(browser, lambda b: b.execute_script(bar) is None, 15)
+                time.sleep(0.5)
+                quick = browser.execute_script("return window.markLog")
+                check(f"{short}: its summary made again in under 1 s: its card shown, never the Kitokey mark (D165)",
+                      done and any(e[1] for e in quick) and not any(e[2] for e in quick), quick)
                 # Its transcript made again, its summary following (Refaire avec ce contexte): from its start, both
                 # parts — never a step that appears on the way (#938, ines' mutant L).
                 gates[0].touch()
@@ -9458,6 +9855,13 @@ def page_one_bar(now: dt.datetime) -> None:
                       and running["period"] is not None and running["period"] <= running["width"] / 4,
                       [still, seen, running and [running["repeating"], running["period"], running["filled"], running["width"]]])
                 print(f"        {short}, {theme}, less motion, measured: {seen}")
+                # D165: less motion asked, the mark seen from 1.5 s, never moving.
+                time.sleep(1.6)
+                marks = [browser.execute_script(MARK_NOW)]
+                time.sleep(1.0)
+                marks.append(browser.execute_script(MARK_NOW))
+                check(f"{short}, {theme}, less motion: the Kitokey mark seen, with no animation from its start (D165)",
+                      all(m is not None and m["seen"] and m["moving"] == 0 for m in marks), marks)
                 shot_themed(browser, f"d92-page-bar-still-{short}-{theme}", theme)
             finally:
                 gates[0].unlink(missing_ok=True)
@@ -10473,7 +10877,8 @@ def focus_kept(now: dt.datetime) -> None:
             browser.execute_script("window.__disabledFocused = []")
             before = browser.execute_script(where)
             keys(browser, Keys.ENTER)
-            gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "model-fetch"), 3)
+            # The button gone: its progress keeps its id, the focus found again on it (D165).
+            gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
             time.sleep(0.5)
             after = browser.execute_script(where)
             inside = browser.execute_script("const a = document.activeElement; return !!a && a !== document.body && !!a.closest('#settings')")
@@ -10959,6 +11364,11 @@ def bar_opened(now: dt.datetime) -> None:
                           got == [0, said["recorded"]], got)
                     fit(browser, f"{name}: recording, opened")
                     shot_themed(browser, f"d90-opened-recording-{short}-{theme}", theme)
+                    # D157, S7: the line 8 px (--sp-2) under the microphone's name, its 4 px ring clear of it — the
+                    # audit sees a ring only when it overlaps, and one that merely touches the line passes it.
+                    under = browser.execute_script("return Math.round((document.getElementById('small-microphone-next').getBoundingClientRect().top"
+                                                   " - document.getElementById('small-microphone').getBoundingClientRect().bottom) * 10) / 10")
+                    check(f"{name}: recording, the microphone recorded 8 px under its name, its ring clear of it (D157, S7)", under == 8, under)
                     # A microphone the list names: the line says it by the list's description, never the system's id (D151, m3).
                     (taping / "mic-back").write_text("alsa_laptop")
                     named = said["recorded"].replace("Micro par défaut", "Digital Microphone").replace("the default microphone", "Digital Microphone")
@@ -14020,11 +14430,6 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
                                and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
             check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
-            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
-            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
-                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
-                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
-                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             press(browser, "minutes-redo")
             reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
             # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
@@ -14033,6 +14438,13 @@ def redo_from_the_bar(now: dt.datetime) -> None:
                                              " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
             check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
                   bool(reopened) and reopened.get("checked") not in (None, "") and "Mistral" in (focused or ""), [reopened, focused])
+            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
+            # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
+            # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
+            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
+                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
+                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
             time.sleep(3.5)  # two of the header's readings (1.5 s)
             under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
             keys(Keys.ESCAPE)
@@ -15132,10 +15544,11 @@ def two_panes(now: dt.datetime) -> None:
         stops = []
         for _ in range(45):
             ActionChains(browser).send_keys(Keys.TAB).perform()
-            # Seen: its outline or its shadow — or its `.choice`'s, for a radio — differs from the same
+            # Seen: its outline or its shadow — or, for a radio, the box that rings it (D157, S4: `.choice`, an engine or option
+            # card, a kind's tile) — differs from the same
             # element's at rest, measured blurred; an outline at rest, or a shadow it always has, is no focus.
             stops.append(browser.execute_script(
-                "const e = document.activeElement, n = e.closest('.choice') ?? e;"
+                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
                 "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
                 "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true});"
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
@@ -15744,6 +16157,41 @@ def player_when_it_plays(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         got = shown(browser, playable.name)
         check("its audio plays: the player's card, « Écouter » in it, no line in its place", got["card"] and got["play"] and got["note"] is None, got)
+        # « Écouter », an icon button of the design system's (D155, the design audit's F4): its width the same playing or not,
+        # its name said by aria-label, an svg and no words in it; where the playback is read « m:ss / m:ss » in the text's
+        # face (the design system's --font-text, as D152 sets it), its figures tabular (Spotify's, YouTube's player; no monospace).
+        PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
+                " const s = getComputedStyle(t), probe = document.createElement('span'); probe.style.fontFamily = 'var(--font-text)'; t.parentNode.append(probe);"
+                " const text = getComputedStyle(probe).fontFamily; probe.remove();"
+                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
+                " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
+                " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
+                " at: t.textContent, family: s.fontFamily, face: s.fontFamily === text && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
+        rest = browser.execute_script(PLAY) or {}
+        check("« Écouter » an icon button: its name « Écouter » by aria-label and its tooltip, one svg, no words; « 0:00 / m:ss » in the text's face, tabular (D155)",
+              rest.get("label") == "Écouter" and rest.get("title") == "Écouter" and rest.get("icon") and rest.get("words") == 0
+              and bool(re.fullmatch(r"0:00 / [1-9]?\d:\d\d", rest.get("at") or ""))
+              and rest.get("face") and rest.get("tabular"), rest)
+        press(browser, "play")
+        playing = wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Pause", 5)
+        moving = browser.execute_script(PLAY) or {}
+        check("pressed: « Pause » by aria-label and its tooltip, its width unchanged, one svg, no words, the time « m:ss / m:ss », the same length (D155)",
+              playing and moving.get("title") == "Pause" and moving.get("width") == rest.get("width") and moving.get("icon") and moving.get("words") == 0
+              and bool(re.fullmatch(r"0:\d\d / [1-9]?\d:\d\d", moving.get("at") or ""))
+              and (moving.get("at") or "").split(" / ")[-1] == (rest.get("at") or "").split(" / ")[-1], [rest, moving])
+        # Past an hour, « h:mm:ss » (ines on #1556): read from the page's own clock, no sound an hour long needed.
+        clocks = browser.execute_script("return typeof playClock === 'function' ? [0, 65.9, 600, 3725].map((s) => playClock(s)) : null")
+        check("the player's clock: « 0:00 », « 1:05 », « 10:00 », and « 1:02:05 » past an hour (D155)",
+              clocks == ["0:00", "1:05", "10:00", "1:02:05"], clocks)
+        press(browser, "play")
+        wait_for(browser, lambda b: (b.execute_script(PLAY) or {}).get("label") == "Écouter", 5)
+        # The button focused by the keyboard, as WebKit draws its ring (auditor-ba on #1532): shot in each theme.
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("document.getElementById('play').focus({preventScroll: true})")
+        ringed = browser.execute_script("return document.getElementById('play').matches(':focus-visible')")
+        check("« Écouter » focused by the keyboard, its ring drawn (:focus-visible) for its shots (D155)", ringed, ringed)
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d155-play-focused-{theme}", theme)
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
@@ -18213,6 +18661,7 @@ def store_shots(now: dt.datetime) -> None:
         "const shown = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent);"
         "return {freed: shown('.chip.gone, #no-player').length,"
         " folder: document.getElementById('sessions-shown-path')?.textContent ?? null, text: document.body.innerText,"
+        " played: document.getElementById('played')?.innerText ?? '',"
         " lanes: [...document.querySelectorAll('#meeting svg.relief rect')].map(r => [r.getAttribute('class'), +r.getAttribute('x'), +r.getAttribute('width'), +r.getAttribute('y')]),"
         " wave: [...document.querySelectorAll('#meeting .drawing .wave .col')].map(c => [...c.querySelectorAll('i')].map(i => { const r = i.getBoundingClientRect(); return [r.height, r.top, r.bottom]; })),"
         " sought: [document.getElementById('search')?.value ?? '', document.getElementById('find')?.value ?? ''],"
@@ -18516,8 +18965,11 @@ def store_shots(now: dt.datetime) -> None:
     ai = {shot: ("Rédigé par une IA\u00a0: relisez-le avant de le partager." if shot.startswith("fr") else "Written by AI: read it before you share it.") in page["text"]
           for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("a meeting's minutes say an AI wrote them (#1092)", len(ai) == 2 and all(ai.values()), ai)
-    # A time as each language writes it (#1075): US English no zero before the hour, French two digits.
-    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b", page["text"]) for shot, page in shown.items()}
+    # A time as each language writes it (#1075): US English no zero before the hour, French two digits. A time of
+    # day, never the player's place in the sound, which says « 0:00 / 21:56 » as a player does (D155, the audit's F4).
+    clocks = {shot: re.findall(r"\b0\d:\d\d\s?[AP]M" if shot.startswith("en") else r"(?<![\d:])\d:\d\d\b",
+                               page["text"].replace(page["played"], "") if page["played"] else page["text"])
+              for shot, page in shown.items()}
     check("times written as each language does: « 2:30 PM », « 09:30 » (#1075)", len(clocks) == 8 and not any(clocks.values()),
           {shot: found for shot, found in clocks.items() if found})
     zero = {shot: page["zero"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
@@ -20205,7 +20657,24 @@ def main() -> int:
             Select(before).select_by_visible_text("Mistral 7b")
             time.sleep(1)
             unsaid = browser.find_element(By.ID, "minutes-unsaved")
+            # The driver scrolls the list flush to the window's edge before its click focuses it (767.8–799.8 of 800,
+            # no scroll box: probe-s8 at 937a7a3): a place no person's gesture leaves it. The shot has it in the middle;
+            # the keyboard's own way is the check below.
+            browser.execute_script("document.getElementById('minutes').scrollIntoView({block: 'center'})")
             shot(browser, "8-minutes-unsaved")
+            # D157, S8: reached by Tab from just under the window's edge, the list comes into view with its ring whole
+            # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
+            ring_whole = ("const e = document.getElementById('minutes'), r = e.getBoundingClientRect(), s = getComputedStyle(e);"
+                          " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
+                          " return [document.activeElement.id, Math.round(r.top - reach), Math.round(r.bottom + reach), innerHeight]")
+            browser.execute_script("const e = document.getElementById('minutes'); e.blur();"
+                                   " scrollBy(0, e.getBoundingClientRect().bottom - innerHeight - 6);"
+                                   " document.getElementById('minutes-here').focus({preventScroll: true})")
+            browser.switch_to.active_element.send_keys(Keys.TAB)
+            time.sleep(0.5)
+            got = browser.execute_script(ring_whole)
+            check("by Tab from under the window's edge, the model's list comes into view with its ring whole (D157, S8)",
+                  got[0] == "minutes" and got[1] >= 0 and got[2] <= got[3], got)
             check(
                 "a model chosen in the list is not saved by itself; who still writes them is said",
                 "minutes_" not in window.file.read_text() and unsaid.is_displayed() and unsaid.text == "Non enregistré : aucun compte rendu ne sera rédigé d’ici là.",  # U+00A0 read as a space
@@ -21212,19 +21681,26 @@ def main() -> int:
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
+            # A sound that ran to its end is paused too, and says « pause »: that is no space bar (#1568's mutant passed so).
             paused = wait_for(browser, lambda b: b.execute_script(
-                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused)"
-                " && document.getElementById('play').textContent === 'Écouter'"), 5)
-            check("the space bar pauses", settled and paused, (settled, browser.find_element(By.ID, "play").text,
-                                                               browser.execute_script("return window.__heard")))
+                "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
+                " && document.getElementById('play').getAttribute('aria-label') === 'Écouter'"), 5)
+            got = (settled, browser.find_element(By.ID, "play").get_attribute("aria-label"), browser.execute_script("return window.__heard"))
+            if settled:
+                check("the space bar pauses", paused, got)
+            else:
+                # Quarantined 2026-12-08, to look at again by 2026-12-22 (#1567, tests.md): the sound may stall after its
+                # seek (currentTime still while « playing »), and the space bar then had no flowing sound to pause — 6
+                # in 380 runs. Said, never a failure; the space bar is still judged on every run where the sound flowed.
+                print(f"  QUAR  the space bar pauses — the sound did not flow again after its seek (#1567)\n        got: {got}")
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
             wait_for(browser, playing, 5)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "play")).click_and_hold().pause(0.3).release().perform()
             paused = wait_for(browser, lambda b: not playing(b), 3)
-            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").text == "Écouter",
-                  browser.find_element(By.ID, "play").text)
+            check("Pause clicked with the mouse, held 0.3 s, pauses", paused and browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter",
+                  browser.find_element(By.ID, "play").get_attribute("aria-label"))
             # By the keyboard alone: the drawing is a slider, a line plays from it on Enter.
             drawing = browser.find_element(By.CSS_SELECTOR, ".drawing")
             slider = lambda b: b.find_element(By.CSS_SELECTOR, ".drawing").get_attribute("aria-valuenow")
@@ -21279,12 +21755,12 @@ def main() -> int:
             check("drawn again, it plays on", count == 1 and playing(browser) and at(browser) > 2.5, (count, at(browser)))
             # From the start, through the end of the shorter track, to the end of the last.
             press(browser, "play")
-            wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             browser.find_element(By.CSS_SELECTOR, ".drawing").send_keys(Keys.HOME)
             press(browser, "play")
             past = wait_for(browser, lambda b: at(b) > 6.3, 12)
             check("from the start, past the end of the shorter track, it plays on", past and playing(browser), at(browser))
-            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").text == "Écouter", 5)
+            ended = wait_for(browser, lambda b: browser.find_element(By.ID, "play").get_attribute("aria-label") == "Écouter", 5)
             check("at the end of the last, the meeting stops", ended and not playing(browser))
             press(browser, "play")
             anew = wait_for(browser, lambda b: 0 < at(b) < 1.4, 5)
