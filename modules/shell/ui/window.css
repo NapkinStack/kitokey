@@ -909,8 +909,8 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* A field of the window's whose border is its own, by an id's rule, turned the accent too. */
 #small .next-context-text:focus { border-color: var(--color-accent); }
 /* The system's select read with no inset shadow under WebKitGTK (#keep, D162's first run): its 2 px are its border, a pixel of
-   padding given back each side so that nothing in it moves. */
-select:not(.setting select, .make-with .page-model):focus { border-width: 2px; padding-inline: 11px; box-shadow: none; }
+   padding given back each side and its 32 px kept (its text grew it by 1 px, run green-e0eb), so that nothing moves. */
+select:not(.setting select, .make-with .page-model):focus { border-width: 2px; padding-inline: 11px; max-height: 32px; box-shadow: none; }
 /* In: a bare control of the window's that sets its own ground takes the tint its ring sits on. */
 :is(.icon-button, .menu-item, .meeting-title h1 .rename, .lines .edit, .line-time, .path, .disclose-advanced, .who, .at,
     .back, .sidebar .session, .sidebar .found):focus-visible {
