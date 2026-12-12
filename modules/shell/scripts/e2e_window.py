@@ -1509,11 +1509,15 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
 # shape of its own (a filled or bordered button, play, a chip, a card that holds its radio): its ring 2 px
 # --color-accent, 2 px out, following its radius. INSIDE, one without (a ghost or icon button, a tab, a row, a link):
 # its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
-# The same lists as the rules of components.css; a control in none, or in two, is a fault of its own.
+# The same lists as the rules of components.css; a control in none, or in two, is a fault of its own. A menu's items,
+# reached by the arrows (tabindex -1, WAI-ARIA APG's roving focus), are among them.
 RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, #small .record, #small .stop, button.setting,"
                 " .setting select, input[type=checkbox], input[type=radio], .drawing")
 RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
                " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
+# PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
+# deliberate exception to INSIDE's, a whole panel never tinted —, at 3:1 against the page's ground under it.
+RING_PANEL = "[role=tabpanel]"
 RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
 # What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
 # a setting's select its pill.
@@ -1524,7 +1528,7 @@ RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .setting"
 # (the first opaque ancestor out, the tint in, the field's own ground), no sticky element over its four corners, its box
 # the same focused or not (± 0 px). Says how many were focused and, for each other one, what it drew; the focus given
 # back to nothing and each pane's scroll as it was. A control in a closed disclosure is not reached.
-RINGS = ("const [scope, OUT, IN, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
+RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
          " const probe = (v) => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
          " const accent = probe('var(--color-accent)'), tint = probe('var(--color-tint)');"
          " const rgba = (c) => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length < 3 ? null : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };"
@@ -1534,16 +1538,17 @@ RINGS = ("const [scope, OUT, IN, FIELD, HOLDER] = arguments, root = document.que
          "  return getComputedStyle(document.documentElement).backgroundColor; };"
          " const scrolled = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth).map((e) => [e, e.scrollTop, e.scrollLeft]);"
          " const [wx, wy] = [scrollX, scrollY];"
-         " const all = [...root.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex], [role=tab], [role=slider]')].filter((b) => b.tabIndex >= 0"
+         " const all = [...root.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex], [role=tab], [role=slider]')].filter((b) => (b.tabIndex >= 0 || b.matches('[role=menuitem]'))"
          "  && b.getClientRects().length && !b.disabled && b.type !== 'hidden' && getComputedStyle(b).visibility !== 'hidden'"
          "  && !(b.closest('details:not([open])') && !b.closest('details:not([open]) > summary')));"
          " const box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };"
          " const off = all.map((b) => {"
          "  const name = b.id || b.getAttribute('aria-label') || b.className || b.tagName.toLowerCase();"
-         "  const kin = [['outside', OUT], ['inside', IN], ['field', FIELD]].filter(([, sel]) => b.matches(sel)).map(([k]) => k);"
+         "  const kin = [['outside', OUT], ['inside', IN], ['panel', PANEL], ['field', FIELD]].filter(([, sel]) => b.matches(sel)).map(([k]) => k);"
          "  if (kin.length !== 1) return [name, 'family', kin, b.tagName.toLowerCase(), b.className];"
          "  const family = kin[0], h = (b.matches('input[type=radio], .setting select') && b.closest(HOLDER)) || b;"
          "  b.focus(); document.activeElement?.blur(); const rest = box(h); b.focus(); const s = getComputedStyle(h), at = box(h);"
+         "  s.outlineColor; for (const a of h.getAnimations?.() ?? []) a.finish();"
          "  const faults = [];"
          "  if (!(document.activeElement === b && b.matches(':focus-visible'))) faults.push(['not focused by the keyboard', document.activeElement?.id]);"
          "  if (rest.some((v, i) => Math.abs(v - at[i]) > 0.01)) faults.push(['box moved', rest, at]);"
@@ -1558,7 +1563,8 @@ RINGS = ("const [scope, OUT, IN, FIELD, HOLDER] = arguments, root = document.que
          "   if (ring !== 2 || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || ratio(accent, under) < 3)"
          "    faults.push(['field', sides, s.boxShadow, s.outlineStyle, s.outlineWidth, ratio(accent, under)]);"
          "  } else {"
-         "   const way = family === 'outside' ? '2px' : '-2px', under = family === 'outside' ? ground(h.parentElement) : s.backgroundColor;"
+         "   const way = family === 'outside' ? '2px' : '-2px',"
+         "    under = family === 'outside' ? ground(h.parentElement) : family === 'panel' ? ground(h) : s.backgroundColor;"
          "   if (!(s.outlineStyle === 'solid' && s.outlineWidth === '2px' && s.outlineColor === accent && s.outlineOffset === way)"
          "    || (family === 'inside' && s.backgroundColor !== tint) || ratio(accent, under) < 3)"
          "    faults.push([family, s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.backgroundColor, ratio(accent, under)]);"
@@ -1572,7 +1578,7 @@ def rings_off(browser, scope: str) -> dict:
     """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
     ActionChains(browser).send_keys(Keys.TAB).perform()
     time.sleep(0.2)
-    return browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_FIELD, RING_HOLDER)
+    return browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
 
 
 def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
@@ -1581,7 +1587,7 @@ def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
     browser.execute_script("window.__ringsWas = document.activeElement")
     ActionChains(browser).send_keys(key).perform()
     time.sleep(0.2)
-    got = browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_FIELD, RING_HOLDER)
+    got = browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
     browser.execute_script("window.__ringsWas?.focus({preventScroll: true}); delete window.__ringsWas")
     return got
 

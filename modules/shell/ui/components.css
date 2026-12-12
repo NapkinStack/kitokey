@@ -208,6 +208,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
 .tab-panel { padding-top: var(--sp-4); }
 .tab-panel[hidden] { display: none; }
+/* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
+   never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
+[role=tabpanel]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
 @keyframes pop { from { transform: scale(.98); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dialog, .toast { animation: none; } }
