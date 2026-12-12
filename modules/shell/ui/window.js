@@ -1547,6 +1547,10 @@ function paintMakings() {
         chip_.setAttribute("role", "img");
         chip_.setAttribute("aria-label", words.ring_making);
         chip_.removeAttribute("title");
+        // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
+        const wake = () => chip_.classList.remove("hushed");
+        chip_.addEventListener("mouseleave", wake);
+        chip_.closest(".session")?.addEventListener("blur", wake);
       }
       continue;
     }
@@ -4322,7 +4326,11 @@ function playerBar(session, listened, total, words, drawing) {
     shown.seek((Math.min(Math.max(0, event.clientX - box.left), box.width) / box.width) * total);
   };
   drawing.addEventListener("click", pointed);
-  // Dragged, the playhead follows the pointer (D164), as a media player's bar.
+  // Dragged, the playhead follows the pointer (D164), as a media player's bar: captured, so that it keeps following
+  // once the pointer leaves the drawing, as a range input's thumb (ines F4, #1584).
+  drawing.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) drawing.setPointerCapture(event.pointerId);
+  });
   drawing.addEventListener("pointermove", (event) => {
     if (event.buttons & 1) pointed(event);
   });
