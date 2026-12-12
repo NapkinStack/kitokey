@@ -16160,7 +16160,7 @@ def marks_coloured(now: dt.datetime) -> None:
         wait_for(browser, lambda b: len(b.find_elements(By.CSS_SELECTOR, ".sidebar a.session")) == 6, 10)
         browser.execute_script(stub, recorded, failed, waiting)
         drawn = wait_for(browser, lambda b: b.execute_script(
-            "return !!document.querySelector('.sidebar a.session[href=\"#/meeting/' + arguments[0] + '\"] .chip.making.failed:not([hidden])')"), failed, 10)
+            "return !!document.querySelector('.sidebar a.session[href=\"#/meeting/' + arguments[0] + '\"] .chip.making.failed:not([hidden])')", failed), 10)
         rows = read_rows(browser) if drawn else {}
         # Each mark the colour of its role, in both themes, on the row and on the selected row.
         wrong, faint, unnamed, shapes = [], [], [], {}
