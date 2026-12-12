@@ -41,6 +41,7 @@ Run by `nstack manifests`, and `nstack fitness` with the others.
 | `M11` | `assembles` naming no module of the project, the module itself, or releases that wait for each other | `09-platform.md` §2 |
 | `M12` | An `evidence` declaration that checks nothing: an unknown key; a pattern that is not text, does not compile or matches an empty line; no level or no scenario; `levels` without a group named `level`; a `sealed` that is not true or false | `.nstack/playbooks/tests.md` §1 |
 | `M13` | On `approval: agent`, a path a human must approve — a module neither `prototype` nor `standard`, the project's rules, its records, its answers — that the code owners file ends on no owner, or a default owner | `07-governance.md` §7 |
+| `M14` | A quarantined test (`evidence.quarantined`) without its `test`, `issue`, `owner` or `until`, or with an `until` more than 30 days after the commit that sets it, or before it (when git knows that day: not in an archive or past a shallow clone's cut, where the month counts from today); *(warning)* an entry past its `until`, with its owner | `.nstack/playbooks/tests.md` §5 |
 
 ## B — the boundaries between modules
 
@@ -86,6 +87,7 @@ Run by `nstack plan` and `nstack fitness`; `C1` and `C9` on a pull request by `n
 | `C9` | *(warning)* An accepted charter changed by a pull request that carries no decision record | `06-decisions.md` §4 |
 | `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date; the paragraph saying what is done if it is not met is not read | `06-decisions.md` §5 |
 | `C11` | *(warning)* In a framed project, a pull request that changes a cycle and leaves it `proposed` with no `accepted_on`: its approval does not accept it | `.nstack/playbooks/framing.md` §3 |
+| `C12` | A cycle closed after the `until` of a quarantine still in a manifest: the closure waits until the entry is renewed or removed | `.nstack/playbooks/tests.md` §5 |
 
 ## H — hygiene
 
@@ -113,7 +115,7 @@ Run by `nstack pr-check`, which `nstack attest` runs too.
 | Code | Refuses | Why |
 |---|---|---|
 | `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column), or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
@@ -154,9 +156,9 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 |---|---|---|
 | `K1` | In a framed project, delivery work with no accepted cycle | `.nstack/handbook/project.md`, *What CI checks* |
 | `K2` | Delivery work from the cycle's end date — its first day over: the circuit breaker | `.nstack/handbook/project.md`, *What CI checks* |
-| `K3` | Delivery work that names no ready or in-progress deliverable; or whose title — and, on GitHub, its one commit's subject when it has one — would not name the deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)` (given as `PR_TITLE` or `--title`; with none, not checked) | `.nstack/handbook/project.md`, *What CI checks* |
+| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module is no part of a module's lot; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
 | `K4` | The out-of-cycle label with no justification | `.nstack/handbook/project.md`, *What CI checks* |
-| `K5` | Delivery work for a deliverable someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
+| `K5` | Delivery work for a deliverable — any of a lot's — someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
 
 ## V — a contract version someone relies on
 
