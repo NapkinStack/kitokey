@@ -509,6 +509,20 @@ def fetch_measured(browser, at: str, seconds: float = 6) -> dict:
     return {"rest": rest, "seen": seen}
 
 
+def fetched_by_tray(browser, at: str) -> list:
+    """D165: the model's offer `at` (a CSS selector) focused, its fetch started by the tray's entry, not by the button —
+    the page's own reading draws its progress, then the offer again once the file is refused. The focus read each time:
+    [on the progress, back on the button] (WCAG 2.2 SC 2.4.3, D101; ines on #1572)."""
+    focused = "const a = document.activeElement; return a ? [a.id, a.tagName.toLowerCase(), a.getAttribute('role')] : null"
+    browser.execute_script("document.querySelector(arguments[0]).focus()", at)
+    # The tray's « Télécharger le modèle » runs the same fetch as `model_fetch` (main.rs, "download").
+    browser.execute_script("window.__TAURI__.core.invoke('model_fetch')")
+    wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, f"{at}[role=progressbar]"), 5)
+    on = browser.execute_script(focused)
+    wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, f"button{at.split()[-1]}"), 15)
+    return [on, browser.execute_script(focused)]
+
+
 def measured_where_asked(got: dict, task: str, rising: bool = True) -> bool:
     """D165 criterion 2: pressed, the button's box (± 1 px in x, y, width and height) became a progressbar named by its
     task, its value rising, the bytes said beside it; the focus that pressed it on it, never on the page's start
@@ -1628,6 +1642,9 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("in Settings too, the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
+        kept = fetched_by_tray(browser, "#model-state #model-fetch")
+        check("in Settings, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
+              kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
         measured = fetch_measured(browser, "#model-state #model-fetch")
         check("pressed, the button's own box becomes its progress: a progressbar named by its task, its value rising, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription"), measured)
@@ -1721,6 +1738,11 @@ def model_offered(now: dt.datetime) -> None:
         button = browser.find_element(By.ID, "model-fetch")
         time.sleep(3.5)
         check("the offer is not drawn again while nothing changes", not staleness_of(button)(browser))
+        (served / "model.bin").write_bytes(os.urandom(300_000))  # refused this time: the offer comes back
+        kept = fetched_by_tray(browser, "#transcript-state #model-fetch")
+        (served / "model.bin").write_bytes(right)
+        check("on a meeting's page, the offer focused and its fetch started by the tray: the focus on its progress, then on the offer again once refused, never on the page's start (D101, D165)",
+              kept == [["model-fetch", "div", "progressbar"], ["model-fetch", "button", None]], kept)
         measured = fetch_measured(browser, "#transcript-state #model-fetch")
         check("pressed on a meeting's page, the offer's own box becomes its progress, named by its task, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription"), measured)
@@ -2699,7 +2721,8 @@ def ollama_pulled(now: dt.datetime) -> None:
                 browser.execute_script(pull)
                 far = wait_for(browser, lambda b: "%" in b.execute_script(row), 5)
                 check(f"{way}: how far is said while Ollama fetches it, nothing else offered meanwhile", far and browser.execute_script(offers) == 0, browser.execute_script(row))
-                again = wait_for(browser, lambda b: "Télécharger" in b.execute_script(row), 15)
+                # Offered again: its own button back, pressable — the progress keeps the button's words, unseen, in its box (D165).
+                again = wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === false"), 15)
                 check(f"{way}: said, and offered again", again and "Échec du téléchargement du modèle" in notified.read_text(), notified.read_text()[-300:])
             browser.execute_script(pull)
             here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(row), 20)
@@ -10649,7 +10672,8 @@ def focus_kept(now: dt.datetime) -> None:
             browser.execute_script("window.__disabledFocused = []")
             before = browser.execute_script(where)
             keys(browser, Keys.ENTER)
-            gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "model-fetch"), 3)
+            # The button gone: its progress keeps its id, the focus found again on it (D165).
+            gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 3)
             time.sleep(0.5)
             after = browser.execute_script(where)
             inside = browser.execute_script("const a = document.activeElement; return !!a && a !== document.body && !!a.closest('#settings')")
