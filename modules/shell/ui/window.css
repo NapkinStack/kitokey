@@ -22,7 +22,6 @@ nav a {
   font-weight: 600; text-decoration: none;
 }
 nav a[aria-current="page"] { background: var(--raised); }
-a:focus-visible, .drawing:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .weight { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
@@ -76,7 +75,7 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 /* A field is drawn on the surface (board 2's after); a secondary button on the raised ground. */
 .search { padding: 0 12px; min-width: 200px; background: var(--surface); border-color: var(--line); border-bottom-color: var(--edge); }
 /* A field (#1094, Fluent 2's): on the line at rest, its bottom edge at 3:1; edged all round when reached. */
-.search:hover, .search:focus { border-color: var(--edge); }
+.search:hover { border-color: var(--edge); }
 /* In the transcript's head, the search takes the room the title leaves, Refaire… at its right
    (D89, board 4). */
 .top > .finding { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
@@ -219,7 +218,7 @@ button.who:hover { text-decoration: underline; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 select { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--surface); color: var(--ink); font: inherit; }
-select:hover, select:focus { border-color: var(--edge); }
+select:hover { border-color: var(--edge); }
 .warn { padding: 12px 16px; color: var(--ink); }
 /* The settings unreadable (#770): a strip above the page, its sentence and the way to Settings, as GNOME's banner. */
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 16px 24px 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--raised); color: var(--ink); }
@@ -230,7 +229,8 @@ select:hover, select:focus { border-color: var(--edge); }
 .field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 200px; }
 .keys { padding: 6px 10px; border-radius: var(--r-sm); background: var(--raised); font: 13.5px ui-monospace, monospace; }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
-.folder input:hover, .folder input:focus { border-color: var(--edge); background: var(--ground); color: var(--ink); }
+.folder input:hover { border-color: var(--edge); }
+.folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
 .field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
@@ -478,7 +478,6 @@ body.small-window .frame { display: none; }
 #small .next-context-text { width: 100%; height: 28px; padding: 0 30px 0 8px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
 /* Empty, the ✕ is hidden: its room goes to the placeholder, the criterion's sentence whole at 440 px (D125). */
 #small .next-context-text:placeholder-shown { padding-right: var(--sp-2); }
-#small .next-context-text:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 #small .bar-row .next-context .icon-button { position: absolute; top: 2px; right: 2px; width: 24px; min-height: 24px; }
 #small #small-context-kept { margin: 0; font-size: 12px; line-height: 1.3; }
 .small-check { display: flex; align-items: center; gap: 10px; }
@@ -543,7 +542,6 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome .choice { padding: 10px 14px; gap: 10px; border-width: 1.5px; transition: border-color var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out); }
 .welcome .choice:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
 .choice input:focus { outline: none; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
@@ -622,13 +620,11 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .setting:hover { background: var(--raised); border-color: var(--edge); }
 .setting .value { min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 500; }
 .setting select { appearance: none; -webkit-appearance: none; min-width: 0; min-height: 0; max-width: 28ch; padding: 0 4px 0 0; border: 0; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer; }
-.setting select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 /* The language's list drawn as board 4's: its value and a chevron, the system's box not drawn. */
 .setting .chevron { margin-left: -4px; color: var(--soft); pointer-events: none; }
 /* « Confidentielle »'s switch (board 4): the same checkbox, its role switch, drawn as a track and
    its knob — off at the start, the knob soft; on, the track in the accent, the knob at the end. */
 .setting input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 20px; margin: 0; border: 1px solid var(--edge); border-radius: var(--r-pill); background: radial-gradient(circle closest-side, var(--soft) 82%, transparent 90%) no-repeat 2px 50% / 14px 14px, var(--raised); cursor: pointer; transition: background-position var(--d-fast) var(--ease-out); }
-.setting input[type="checkbox"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .setting input[type="checkbox"]:checked { border-color: var(--accent); background: radial-gradient(circle closest-side, var(--surface) 82%, transparent 90%) no-repeat calc(100% - 2px) 50% / 14px 14px, var(--accent); }
 /* Read by a screen reader, not drawn. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -637,7 +633,6 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .context-panel { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .context-label { font-weight: 600; font-size: 14.5px; }
 .context-text { width: 100%; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--edge); background: var(--ground); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4; resize: vertical; }
-.context-text:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .context-text[readonly] { background: var(--raised); color: var(--soft); }
 .context-count { font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; line-height: 1.35; }
 .context-count.other-script { color: var(--ink); }
@@ -665,7 +660,6 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .privpill.on .sw::after { transform: translateX(var(--sp-3)); background: var(--white); }
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
-.privpill:focus-visible { outline: var(--ring-width) solid var(--color-accent); outline-offset: 2px; }
 /* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it says
    under it, at the right (D121 4b). */
 .meeting-private > p { margin: 0; }
@@ -851,7 +845,6 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .kinds .tiles { display: flex; flex-wrap: wrap; gap: 8px; }
 .kinds .tile { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: var(--r-sm); cursor: pointer; }
 .kinds .tile:has(input:checked) { border-color: var(--accent); background: var(--raised); }
-.kinds .tile:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* One ring per focus (D157, S4): the tile's, the radio drawing none of its own. */
 .kinds .tile input:focus-visible { outline: none; }
 .kinds .tile input { margin: 0; accent-color: var(--accent); }
@@ -880,8 +873,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .palette { padding: 0; margin-block-start: calc(var(--sp-8) * 3); overflow: hidden; }
 /* One surface, its field over its list: not a dialog's rows (D157). */
 .dialog.palette[open] { display: block; }
-.palette-field { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-4); border: 0; border-bottom: 1px solid var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
-.palette-field:focus { outline: none; }
+.palette-field { display: block; width: 100%; box-sizing: border-box; padding: calc(var(--sp-4) - 1px) calc(var(--sp-4) - 1px) var(--sp-4); border: 1px solid transparent; border-bottom-color: var(--color-divider); background: none; color: inherit; font: var(--fs-title-sm) var(--font-text); }
 .palette-list { max-height: calc(var(--sp-8) * 10); overflow: hidden auto; padding: var(--sp-2); }
 .palette-title { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: var(--fs-caption); font-weight: 600; color: var(--color-text-soft); }
 .palette-option { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
@@ -905,3 +897,17 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .versions-dialog .version-seen .provenance { margin: 0 0 var(--sp-2); color: var(--color-text-soft); font-size: var(--fs-small); }
 .versions-dialog .seen-text { max-height: 40vh; overflow: auto; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-sm); }
 .versions-dialog .version-seen .actions { display: flex; justify-content: flex-end; margin-top: var(--sp-2); }
+
+/* The focus ring fitted to each control (D162): the window's own controls in components.css's families, last, so that
+   no rule of a control's own wins over its ring. Out: a control with a shape of its own keeps its ground, ringed 2 px
+   off; a row's, a tile's or a setting's pill rings its radio or its select. */
+:is(.privpill, #small .record, #small .stop, .setting, .drawing):focus-visible,
+.choice:has(input:focus-visible), .kinds .tile:has(input:focus-visible), .setting:has(select:focus-visible) {
+  outline: 2px solid var(--color-accent); outline-offset: 2px;
+}
+.setting select:focus { box-shadow: none; }
+/* In: a bare control of the window's that sets its own ground takes the tint its ring sits on. */
+:is(.icon-button, .menu-item, .meeting-title h1 .rename, .lines .edit, .line-time, .path, .disclose-advanced, .who, .at,
+    .back, .sidebar .session, .sidebar .found):focus-visible {
+  background: var(--color-tint);
+}
