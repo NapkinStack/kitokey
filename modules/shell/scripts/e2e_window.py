@@ -16431,28 +16431,33 @@ def marks_coloured(now: dt.datetime) -> None:
         beats = [move for m in live for move in m["moves"]]
         check("the recording's dot beats by its opacity alone, at 1 s or slower, for as long as it records (D159 2)",
               bool(live) and bool(beats) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in beats), beats[:4])
-        # The page's header: « Compte rendu », « Transcription » and the audio's size as icon chips, their words their name.
-        browser.execute_script(f"location.hash = '#/meeting/{held}'")
-        # Its page drawn: its header's chips shown, not the page left hidden before the hash is read.
-        header = wait_for(browser, lambda b: (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks"), 10) and browser.execute_script(MARKS_READ, "#meeting")
+        # The page's header (D121 4b: its holdings compact): while it records, the recording's dot as drawn on the row, and
+        # no word chip of « Compte rendu », « Transcription » or the audio's size — those are the row's marks, icons.
+        browser.execute_script(f"location.hash = '#/meeting/{recorded}'")
+        header = wait_for(browser, lambda b: any(kind_of(m) == "live" for m in (b.execute_script(MARKS_READ, "#meeting") or {}).get("marks", [])), 10) \
+            and browser.execute_script(MARKS_READ, "#meeting")
         said = browser.execute_script("return [words.minutes, words.transcript, fill(words.audio, size(1000, words))]")
-        chips = {m["label"]: m for m in (header or {}).get("marks", []) if kind_of(m) in ("", "made", "heard")}
-        iconic = [[label, m["words"], m["title"], m["shape"]] for label, m in chips.items()]
-        check("the header's « Compte rendu », « Transcription » and audio size are icon chips, their words their aria-label and title (D159 2)",
-              header and all(word in chips for word in said)
-              and all(not m["words"] and m["title"] == label and m["shape"] for label, m in chips.items()), iconic)
+        worded = [[m["kind"], m["words"]] for m in (header or {}).get("marks", []) if m["words"] in said or m["label"] in said and m["words"]]
+        live = [[m["shape"], m["role"], m["label"], m["title"]] for m in (header or {}).get("marks", []) if kind_of(m) == "live"]
+        check("the header while it records: the recording's dot, an image named by its words; no word chip of minutes, transcript or audio (D159 2)",
+              bool(header) and not worded and live and all(shape == "dot" and role == "img" and label and title == label for shape, role, label, title in live), [live, worded])
+        # At rest, the page's lock is its switch's (D121 4b): --color-private on its ground, 3:1 at least.
+        browser.execute_script(f"location.hash = '#/meeting/{held}'")
+        PILL = ("const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
+                " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
+                " const behind = []; for (let e = p; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { behind.push(c); if (c[3] >= 1) break; } }"
+                " const probe = document.createElement('i'); probe.style.color = 'var(--color-private)'; p.append(probe); const want = rgba(getComputedStyle(probe).color); probe.remove();"
+                " return {colour: rgba(getComputedStyle(l).color), want, behind}")
+        wait_for(browser, lambda b: b.execute_script(PILL), 10)
         heads = []
         for theme in ("light", "dark"):
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
-            read = browser.execute_script(MARKS_READ, "#meeting")
-            for mark in (read or {}).get("marks", []):
-                kind = kind_of(mark)
-                if kind == "locked":
-                    want = read["roles"]["--color-private"]
-                    heads.append([theme, mark["colour"] is not None and all(abs(a - b) <= 1 for a, b in zip(mark["colour"][:3], want[:3])),
-                                  round(contrast(mark["colour"][:3], composed(mark["behind"])), 2) if mark["colour"] else 0])
+            read = browser.execute_script(PILL) or {}
+            if read:
+                heads.append([theme, all(abs(a - b) <= 1 for a, b in zip(read["colour"][:3], read["want"][:3])),
+                              round(contrast(read["colour"][:3], composed(read["behind"])), 2)])
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
-        check("on the page, the lock --color-private at 3:1 at least on its canvas, light and dark (D159 1)",
+        check("on the page, the lock --color-private at 3:1 at least on its ground, light and dark (D159 1)",
               len(heads) == 2 and all(ok and ratio >= 3 for _, ok, ratio in heads), heads)
         check("the list and the page: axe finds no violation (D159 2)", not axe_violations(browser))
         shot(browser, "d159-marks-page")
@@ -16568,7 +16573,7 @@ def cloud_chip_left(now: dt.datetime) -> None:
         browser.execute_script(stub)
         drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
         got = browser.execute_script(READ) or {}
-        said = "Déjà envoyé auparavant\xa0: le compte rendu à « api.example.com »."
+        said = "Déjà envoyé auparavant\xa0: le compte rendu à «\xa0api.example.com\xa0»."
         check("what left a 24 px chip, the cloud glyph alone, focusable, no native title (D159 4)",
               drawn and got.get("w") == 24 and got.get("h") == 24 and got.get("shape") == "cloud" and got.get("words") == ""
               and got.get("tabbable") and not got.get("title"), got)
