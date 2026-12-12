@@ -1577,12 +1577,14 @@ function paintBar() {
   if (waitMarked?.name !== bar.dataset.name) {
     const marked = { name: bar.dataset.name, seen: null };
     waitMarked = marked;
-    setTimeout(async () => {
+    // Its second counted from the frame the card is drawn in, not from the drawing asked: a frame later at most, the
+    // mark was seen 14 ms before its second (green1 at 8a0570e4).
+    requestAnimationFrame(() => setTimeout(async () => {
       await readMakings();
       if (waitMarked !== marked || barOf(marked.name) === null) return;
       marked.seen = Date.now();
       paintMark();
-    }, 1000);
+    }, 1000));
   }
   paintMark();
   // The step said by a polite live region: its text changes only when the step does.
