@@ -1529,7 +1529,7 @@ function paintMakings() {
   }
   // No line corrected while the transcript is made or waits to be (D62): its pencils hidden.
   for (const pencil of document.querySelectorAll("#meeting .lines .edit")) {
-    if (pencil.parentElement.querySelector(".correcting")) continue;
+    if (pencil.closest("li").querySelector(".correcting")) continue;
     const kind = transcriptState(pencil.dataset.name)?.kind;
     // Nor while its minutes are written: they read the transcript before (#528's verification).
     pencil.hidden = (kind !== undefined && kind !== "failed" && kind !== "stopped") || minutesState(pencil.dataset.name)?.kind === "making";
@@ -4731,7 +4731,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const pencil = correction && document.getElementById(correction.pencil);
   if (pencil && !pencil.hidden) {
     pencil.click();
-    const field = pencil.parentElement.querySelector(".correcting");
+    const field = pencil.closest("li").querySelector(".correcting");
     field.value = correction.value;
     field.setSelectionRange(correction.caret, correction.end);
   }

@@ -7362,7 +7362,7 @@ def summary_sent(now: dt.datetime) -> None:
               browser.execute_script(offered) and browser.execute_script(
                   "return !!document.getElementById('send-open').closest('.minutes-actions')"), browser.execute_script(offered))
         # Several destinations: « Envoyer… » names none of them (#1239, marc) — the panel does; a name only when there is one.
-        several = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+        several = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
         check("six destinations: « Envoyer… » keeps its name and tooltip, naming none of them (#1239)", several == ["Envoyer…", "Envoyer…", False], several)
         # By keyboard alone: the button reached and pressed by Enter, the panel's first destination focused.
         browser.execute_script("document.getElementById('send-open').focus()")
@@ -7529,7 +7529,7 @@ def confidential_sent(now: dt.datetime) -> None:
             check(f"{short}: a confidential meeting with a summary offers « Envoyer… » (D119)", shown, browser.execute_script(offered))
             # One destination: « Envoyer… » says where in its name and tooltip (#1239), its panel as before.
             where = {"fr": "Envoyer à «\xa0#équipe\xa0»…", "en": "Send to “#équipe”…"}[short]
-            named_send = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+            named_send = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
             check(f"{short}: one destination, « Envoyer… » names it: « {where} » (#1239)", named_send == [where, where, False], named_send)
 
             def choose():
@@ -10268,7 +10268,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             # icon and has none (the coordinator's audit of #1301).
             chevrons = browser.execute_script(
                 "return ['share-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
-                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.words'); })")
+                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.words') === true; })")
             check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none (v5)",
                   chevrons == [True, False], chevrons)
             # Before the cards in the focus order, and no positive tabindex anywhere.
@@ -10377,7 +10377,8 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
         "## 1.\n\nLe devis part.\n\n## 2.\n\n- Envoyer le devis — Inès — jeudi [00:04]\n\n## 3.\n\n- Rien\n")
     # Icon-only: no word of it drawn — a word clipped to nothing, or 1 px as a screen reader's, is not drawn.
     ICONS = ("const name = (e) => { const l = e.getAttribute('aria-labelledby');"
-             "  return (l ? l.split(/\\s+/).map((i) => document.getElementById(i)?.textContent.trim() ?? '').join(' ') : e.getAttribute('aria-label') ?? '').trim(); };"
+             "  const own = (x) => { if (!x) return ''; const c = x.cloneNode(true); c.querySelectorAll('[aria-hidden=true]').forEach((h) => h.remove()); return c.textContent.trim(); };"
+             "  return (l ? l.split(/\\s+/).map((i) => own(document.getElementById(i))).join(' ') : e.getAttribute('aria-label') ?? '').trim(); };"
              " const drawn = (x) => { const c = getComputedStyle(x); return x.getBoundingClientRect().width > 1 && c.clipPath === 'none' && c.visibility === 'visible'"
              "  && !/rect\\(0/.test(c.clip); };"
              " const worded = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())"
@@ -10421,7 +10422,8 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             # Hoverable and persistent (SC 1.4.13): « ⋯ » hovered, the pointer moved onto its tooltip, and 5 s later still shown;
             # the focus on another icon-only control, its tooltip shown 5 s later too.
             more = next(c for c in controls if c["id"] == "more-open")
-            other = next((c for c in controls if c["id"] != "more-open"), None)
+            # The last one found, away from « ⋯ »: the switch beside it, its tooltip wide, would lie over « ⋯ »'s.
+            other = next((c for c in reversed(controls) if c["id"] not in ("more-open", "confidential-switch")), None)
             browser.execute_script("document.activeElement?.blur()")
             if other:
                 ActionChains(browser).send_keys(Keys.SHIFT).perform()
@@ -16154,7 +16156,7 @@ def meeting_details(now: dt.datetime) -> None:
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
-        check("420 px: the pill folded to its lock", place["word"] is False, place)
+        check("420 px, on: a chip, its padlock and its word, as at every width (D144 2)", place["word"] is True and place["lock"] is True, place)
         cased("420 px", False)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
