@@ -177,6 +177,24 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .progress .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-1); }
 .progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
 .progress .bar > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--color-accent); }
+/* A long wait (D165): Kitokey's mark leads the task line, 48 px, its box held from the card's first frame and seen from
+   1 s on — a wait under 1 s shows none; its dot breathes twice, then rests (window.js; none under less motion). */
+.progress .task > .wait-mark { width: 48px; height: 48px; flex: none; visibility: hidden; }
+.progress .task > .wait-mark.seen { visibility: visible; }
+.progress .task > .wait-mark > svg { display: block; width: 100%; height: 100%; }
+.progress .task > .wait-mark .ground { fill: var(--color-accent); }
+.progress .task > .wait-mark .figure { fill: var(--color-on-accent); }
+.progress .task > .wait-mark .arms { fill: none; stroke: var(--color-on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): an icon button's name, under it, at its end. Shown on
+   hover and on the keyboard's focus at once; kept while the pointer is on it — its top edge, transparent, bridges
+   the gap —; Escape hides it, the focus kept (`.hushed`, window.js). */
+.tipped { position: relative; display: inline-flex; }
+.tipped > .tooltip { position: absolute; top: 100%; right: 0; z-index: 10; border-top: var(--sp-1) solid transparent; background-clip: padding-box;
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background-color: var(--color-text); color: var(--color-surface);
+  font: var(--fs-caption) var(--font-text); white-space: nowrap; visibility: hidden; }
+.tipped:hover > .tooltip, .tipped:has(> :focus-visible) > .tooltip, [data-keys] .tipped:has(> :focus) > .tooltip { visibility: visible; }
+.tipped.hushed > .tooltip, [data-keys] .tipped.hushed:has(> :focus) > .tooltip { visibility: hidden; }
 
 /* A toast: an action's outcome, said once at the window's foot and gone after 5 s (`role=status`); in the text's
    colour on the surface's, so that it stands out in both themes. It pops in, unless the system asks for less motion. */
