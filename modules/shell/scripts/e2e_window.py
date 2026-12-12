@@ -9343,7 +9343,7 @@ def previous_transcript_back(now: dt.datetime) -> None:
 # not and its box, the card's top and the bottom of what is above it, the card's aria-busy — logged when it changes.
 MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(v * 10) / 10;"
               " const tick = () => { const m = document.getElementById('making'), on = !!m && m.getClientRects().length > 0;"
-              "  const k = on ? m.querySelector('.task > .mark') : null, look = k && getComputedStyle(k);"
+              "  const k = on ? m.querySelector('.task > .wait-mark') : null, look = k && getComputedStyle(k);"
               "  const seen = !!k && k.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0';"
               "  const b = seen ? k.getBoundingClientRect() : null, above = on ? m.previousElementSibling : null;"
               "  const e = [on, seen, b ? [b.x, b.y, b.width, b.height].map(r1) : null, on ? r1(m.getBoundingClientRect().top) : null,"
@@ -9351,7 +9351,7 @@ MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(
               "  const said = JSON.stringify(e); if (said !== last) { last = said; window.markLog.push([Math.round(performance.now()), ...e]); }"
               "  window.markFrame = requestAnimationFrame(tick); }; tick();")
 # The mark as it is now: seen, its animations (its subtree's), hidden from assistive technologies, its size.
-MARK_NOW = ("const k = document.querySelector('#making .task > .mark'); if (!k) return null; const r = k.getBoundingClientRect(), m = document.getElementById('making');"
+MARK_NOW = ("const k = document.querySelector('#making .task > .wait-mark'); if (!k) return null; const r = k.getBoundingClientRect(), m = document.getElementById('making');"
             " return {seen: getComputedStyle(k).visibility === 'visible' && k.getClientRects().length > 0, moving: k.getAnimations({subtree: true}).length,"
             " hidden: k.getAttribute('aria-hidden'), size: [r.width, r.height], role: m.getAttribute('role'), busy: m.getAttribute('aria-busy')}")
 # « Annuler » as an icon button (D165): its words, its glyph, its name, its look, a native title; its tooltip, linked to it.
