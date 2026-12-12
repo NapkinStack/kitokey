@@ -16234,6 +16234,13 @@ def player_drawn(now: dt.datetime) -> None:
         dropped = (browser.execute_script(READ) or {}).get("now")
         check("a click seeks where it is; a drag follows the pointer and seeks where it is let go (D164 2)",
               clicked and dragging and abs((dropped or -99) - 0.125 * 80) <= 2, [at_click, dragging, dropped])
+        # Dragged out of the drawing, it still follows, held at its end: the pointer captured, as a range input's thumb (ines F4, #1584).
+        ActionChains(browser).move_to_element(slider).click_and_hold().move_by_offset(0, 60) \
+            .move_by_offset(round(box["width"] * 0.6), 0).perform()
+        outside = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("now", -99) >= 0.95 * 80, 5)
+        out_at = (browser.execute_script(READ) or {}).get("now")
+        ActionChains(browser).release().perform()
+        check("a drag that leaves the drawing still moves the playhead, held at the end (pointer capture, D164 2)", outside, out_at)
         check("the player: axe finds no violation", not axe_violations(browser))
         for theme in ("light", "dark"):
             shot_themed(browser, f"d164-player-{theme}", theme)
