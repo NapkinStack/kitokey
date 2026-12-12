@@ -1222,7 +1222,7 @@ fn a_secondary_rests_on_the_line_its_bottom_edged_and_answers_the_pointer_and_th
 }
 
 /// #1094: a field rests on the divider's line, its bottom edge at 3:1 (WCAG 2.2 1.4.11) as Fluent 2's
-/// fields do; hovered or focused, it is edged all round.
+/// fields do; hovered, it is edged all round; focused, its border is the accent's, 2 px (D162).
 #[test]
 fn a_field_rests_on_the_line_its_bottom_edged() {
     let mut missing = Vec::new();
@@ -1233,11 +1233,23 @@ fn a_field_rests_on_the_line_its_bottom_edged() {
             }
         }
     }
-    for state in ["select:hover", "select:focus", ".search:hover", ".search:focus", ".setting:hover"] {
+    for state in ["select:hover", ".search:hover", ".setting:hover"] {
         if declared(STYLE, state, "border-color").as_deref() != Some("var(--edge)") {
             missing.push(format!(
                 "{state} border-color: {:?}, not var(--edge)",
                 declared(STYLE, state, "border-color")
+            ));
+        }
+    }
+    // Focused, its border turned 2 px accent: its 1 px and a 1 px inset shadow, nothing in it moved (D162).
+    for (name, value) in [
+        ("border-color", "var(--color-accent)"),
+        ("box-shadow", "inset 0 0 0 1px var(--color-accent)"),
+    ] {
+        if declared(STYLE, "select:focus", name).as_deref() != Some(value) {
+            missing.push(format!(
+                "select:focus {name}: {:?}, not {value}",
+                declared(STYLE, "select:focus", name)
             ));
         }
     }
@@ -1268,15 +1280,30 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// D155: a button's focus ring is the design system's, as `.button` draws it: 2 px of the accent,
-/// 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7). Its components read no `--ring-width`: the
-/// design system's tokens make none.
+/// D155, D162: a button's focus ring is the design system's, 2 px of the accent (the design audit's F3;
+/// WCAG 2.2 SC 2.4.7, 2.4.13): 2 px off a button with a shape of its own, 2 px in, on the tint, on one
+/// without (option A, the decider's revisions, item 7). Its components read no `--ring-width`: the
+/// design system's tokens make none. Every control's family is the e2e's (RINGS).
 #[test]
 fn a_buttons_focus_ring_is_the_design_systems() {
-    let ring = declared(STYLE, ".button:focus-visible", "outline");
-    assert_eq!(ring.as_deref(), Some("2px solid var(--color-accent)"));
-    assert_eq!(declared(STYLE, "button:focus-visible", "outline"), ring);
-    assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
+    for (selector, offset) in [
+        (".button.primary:focus-visible", "2px"),
+        (".button.secondary:focus-visible", "2px"),
+        (".button.destructive:focus-visible", "2px"),
+        (".button.ghost:focus-visible", "-2px"),
+        (".tab:focus-visible", "-2px"),
+    ] {
+        assert_eq!(
+            declared(STYLE, selector, "outline").as_deref(),
+            Some("2px solid var(--color-accent)"),
+            "{selector}"
+        );
+        assert_eq!(declared(STYLE, selector, "outline-offset").as_deref(), Some(offset), "{selector}");
+    }
+    assert_eq!(
+        declared(STYLE, ".button.ghost:focus-visible", "background").as_deref(),
+        Some("var(--color-tint)")
+    );
 }
 
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
