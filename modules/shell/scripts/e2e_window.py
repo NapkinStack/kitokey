@@ -16114,6 +16114,117 @@ def page_said_once(now: dt.datetime) -> None:
         browser.execute_script("window.restore()")
 
 
+def player_drawn(now: dt.datetime) -> None:
+    """D164. The player as v5 and the site draw it: two voices either side of a centre line, the part heard full, a ghost
+    head on hover, a round play button, every key a player has."""
+    print("D164. the waveform 3 px columns 2 px apart, « Vous » above in --color-voice-you, « Les autres » below in"
+          " --color-voice-others, played 100 %, the rest 45 %; a ghost head; play round 36 px; the media player's keys")
+    meetings = WORK / "player-drawn"
+    playable = meetings / "2026-10-22_10-00"
+    session(playable, now - dt.timedelta(days=1), 2, {})
+    # 80 s of sound: long enough for 30 s seeks to land inside it.
+    with wave.open(str(playable / "local.wav"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(16000)
+        made.writeframes(bytes(2 * 16000 * 80))
+    (playable / "clock.jsonl").write_text('{"track":"local","sample":0,"at":0.0}\n')
+    record = json.loads((playable / "session.json").read_text())
+    record["tracks"] = {"local": {"device": "Mic"}}
+    (playable / "session.json").write_text(json.dumps(record))
+    # Each voice's loudness, laid over the shell's: a silent file has none to draw.
+    stub = ("const real = window.__TAURI__.core; const ramp = (k) => Array.from({length: 400}, (_, i) => 0.2 + 0.8 * Math.abs(Math.sin(i / k)));"
+            " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'peaks_of'"
+            " ? Promise.resolve({ local: ramp(7), remote: ramp(11), seconds: 80 }) : real.invoke(asked, ...rest) };")
+    READ = (
+        "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
+        " if (!w || !s || !b) return null; const cols = [...w.querySelectorAll('.col')]; if (cols.length < 3) return null;"
+        " const role = (r) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${r})`; w.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };"
+        " const box = (e) => e.getBoundingClientRect(); const [a, c] = [box(cols[0].querySelector('.up')), box(cols[1].querySelector('.up'))];"
+        " const up = cols[0].querySelector('.up'), down = cols[0].querySelector('.down');"
+        " const played = cols.find((x) => x.classList.contains('played')), rest = cols.findLast((x) => !x.classList.contains('played'));"
+        " const g = w.querySelector('.ghost'), t = w.querySelector('.tip'), head = m.querySelector('.playhead'), bb = box(b), bs = getComputedStyle(b);"
+        " return {width: Math.round(a.width * 10) / 10, gap: Math.round((c.left - a.right) * 10) / 10,"
+        "  above: box(up).bottom <= box(down).top, you: getComputedStyle(up).backgroundColor, others: getComputedStyle(down).backgroundColor,"
+        "  wantYou: role('--color-voice-you'), wantOthers: role('--color-voice-others'), accent: role('--color-accent'),"
+        "  played: played ? getComputedStyle(played.querySelector('i')).opacity : null, rest: rest ? getComputedStyle(rest.querySelector('i')).opacity : null,"
+        "  head: head ? Math.round(box(head).width) : null,"
+        "  ghost: g && g.getClientRects().length ? Math.round(box(g).left + box(g).width / 2 - box(w).left) : null, tip: t && !t.hidden ? t.textContent : null,"
+        "  play: [Math.round(bb.width), Math.round(bb.height)], round: parseFloat(bs.borderTopLeftRadius) >= bb.width / 2 - 0.5, fill: bs.backgroundColor,"
+        "  now: Number(s.getAttribute('aria-valuenow')), max: Number(s.getAttribute('aria-valuemax')), text: s.getAttribute('aria-valuetext'),"
+        "  playing: b.getAttribute('aria-label') === words.pause, focused: document.activeElement === s}")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(stub)
+        browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
+        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("max", 0) >= 79, 15)
+        got = browser.execute_script(READ) or {}
+        check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
+              drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
+        themed = []
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            read = browser.execute_script(READ) or {}
+            themed.append([theme, read.get("you") == read.get("wantYou"), read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("« Vous » --color-voice-you, « Les autres » --color-voice-others, light and dark (D164 1)",
+              all(you and others for _, you, others, _ in themed), themed)
+        slider = browser.find_element(By.CSS_SELECTOR, "#meeting [role=slider]")
+        box = slider.rect
+        ActionChains(browser).move_to_element_with_offset(slider, 0, 0).perform()
+        hovered = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("ghost") is not None, 3)
+        over = browser.execute_script(READ) or {}
+        check("the pointer over it: a ghost head where it is, its time in a tip (D164 1)",
+              hovered and abs(over["ghost"] - box["width"] / 2) <= 3 and bool(re.fullmatch(r"\d?\d:\d\d", over.get("tip") or "")), over)
+        # The keys, from the start: each step's time read in aria-valuenow, said in aria-valuetext.
+        browser.execute_script("arguments[0].focus()", slider)
+        end = got.get("max", 80)
+        steps = [(Keys.ARROW_RIGHT, None, 5), (Keys.ARROW_RIGHT, Keys.SHIFT, 35), (Keys.PAGE_UP, None, 65), (Keys.ARROW_LEFT, Keys.SHIFT, 35),
+                 (Keys.PAGE_DOWN, None, 5), (Keys.ARROW_LEFT, None, 0), (Keys.ARROW_LEFT, Keys.SHIFT, 0), (Keys.END, None, end),
+                 (Keys.ARROW_RIGHT, Keys.SHIFT, end), (Keys.HOME, None, 0)]
+        wrong = []
+        for key, held, want in steps:
+            chain = ActionChains(browser)
+            (chain.key_down(held).send_keys(key).key_up(held) if held else chain.send_keys(key)).perform()
+            landed = wait_for(browser, lambda b, want=want: abs((b.execute_script(READ) or {}).get("now", -9) - want) <= 0.25, 5)
+            read = browser.execute_script(READ) or {}
+            if not landed or not read.get("text", "").startswith(clock_said(want)):
+                wrong.append([("shift+" if held else "") + repr(key), want, read.get("now"), read.get("text")])
+        check("← → 5 s, Shift with ← → and PageUp PageDown 30 s, Home and End, bound at 0 and at the end; aria-valuetext the new time (D164 2)",
+              drawn and not wrong, wrong)
+        rest = browser.execute_script(READ) or {}
+        ActionChains(browser).send_keys(Keys.SPACE).perform()
+        playing = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("playing"), 5)
+        moving = browser.execute_script(READ) or {}
+        ActionChains(browser).send_keys(Keys.SPACE).perform()
+        paused = wait_for(browser, lambda b: not (b.execute_script(READ) or {}).get("playing"), 5)
+        check("Space on the waveform plays and pauses it, the focus kept (D164 2)", playing and paused and moving.get("focused"), [playing, paused, moving.get("focused")])
+        check("play round, filled with the accent, 36 px, its box the same playing and paused; a 2 px playhead (D164 1)",
+              rest.get("play") == [36, 36] and moving.get("play") == [36, 36] and rest.get("round") and rest.get("fill") == rest.get("accent")
+              and rest.get("head") == 2, [rest.get("play"), moving.get("play"), rest.get("round"), rest.get("fill"), rest.get("accent"), rest.get("head")])
+        check("the part played at full opacity, the rest at 45 % (D164 1)", moving.get("played") == "1" and moving.get("rest") == "0.45", [moving.get("played"), moving.get("rest")])
+        # A click seeks there; a drag, where it is let go.
+        ActionChains(browser).move_to_element_with_offset(slider, round(box["width"] / 4), 0).click().perform()
+        clicked = wait_for(browser, lambda b: abs((b.execute_script(READ) or {}).get("now", -99) - 0.75 * 80) <= 2, 5)
+        at_click = (browser.execute_script(READ) or {}).get("now")
+        ActionChains(browser).move_to_element_with_offset(slider, -round(box["width"] / 4), 0).click_and_hold() \
+            .move_by_offset(round(box["width"] / 8), 0).move_by_offset(-round(box["width"] / 8), 0).move_by_offset(-round(box["width"] / 8), 0).perform()
+        dragging = wait_for(browser, lambda b: abs((b.execute_script(READ) or {}).get("now", -99) - 0.125 * 80) <= 2, 5)
+        ActionChains(browser).release().perform()
+        dropped = (browser.execute_script(READ) or {}).get("now")
+        check("a click seeks where it is; a drag follows the pointer and seeks where it is let go (D164 2)",
+              clicked and dragging and abs((dropped or -99) - 0.125 * 80) <= 2, [at_click, dragging, dropped])
+        check("the player: axe finds no violation", not axe_violations(browser))
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d164-player-{theme}", theme)
+
+
+def clock_said(seconds: float) -> str:
+    """The start of the slider's aria-valuetext at a time: the page's `clock`, « mm:ss » under an hour."""
+    whole = int(seconds + 0.05)
+    return f"{whole // 60:02d}:{whole % 60:02d}"
+
+
 def player_when_it_plays(now: dt.datetime) -> None:
     """DM. A meeting's player shows only when its audio plays: freed, or there and not playable, no card — one muted line
     says why, above the tabs; at 420 px, « Détails » folded, the player and the tabs in the first screen (D121 4b-2,
@@ -22119,6 +22230,7 @@ def main() -> int:
     meeting_tabs(now)
     meeting_details(now)
     player_when_it_plays(now)
+    player_drawn(now)
     page_said_once(now)
     sidebar_folded(now)
     app_language(now)
