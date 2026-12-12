@@ -1714,7 +1714,7 @@ function say(text, action = null) {
     });
     toast.append(act);
   }
-  const close = element("button", "icon-button");
+  const close = element("button", "toast-close");
   close.type = "button";
   close.setAttribute("aria-label", words.toast_close);
   close.title = words.toast_close;

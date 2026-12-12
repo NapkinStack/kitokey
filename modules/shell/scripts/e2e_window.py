@@ -9339,7 +9339,7 @@ def versions_kept(now: dt.datetime) -> None:
             ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.title').textContent, r.querySelector('.provenance').textContent,"
             " [...r.querySelectorAll('button')].map((b) => b.textContent.trim())]) : null")
     # Its buttons with a word: « Fermer », an icon button named by its aria-label (D161), is DT's.
-    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button:not(.icon-button)')].map((b) => b.textContent.trim())] : null"
+    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button:not(.toast-close)')].map((b) => b.textContent.trim())] : null"
     # The kept version of a step unfolded by its « Voir » (part 4b-2c): the button's state, then its panel — shown, its
     # heading, its line, its text, what in it can be typed into, its buttons — and the summary on the page behind.
     seen = ("const b = document.getElementById(`${arguments[0]}-seen`); const p = b && document.getElementById(b.getAttribute('aria-controls'));"
