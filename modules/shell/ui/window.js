@@ -818,7 +818,10 @@ function tipped(button, name, keys) {
 // waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  // A modal dialog open: the page under it is inert, its tooltips left alone — its Escape is the dialog's.
+  const modal = document.querySelector("dialog:modal");
   for (const holder of document.querySelectorAll(".tipped:not(.hushed)")) {
+    if (modal && !modal.contains(holder)) continue;
     const tip = holder.querySelector(":scope > .tooltip");
     if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
     event.preventDefault();
@@ -1033,9 +1036,15 @@ function confidentialCard(session, confidential, words) {
   // description (D144, criterion 3; no native title).
   const held = tipped(card, words.confidential_chip);
   held.classList.add("private-tip");
+  // Named by the tooltip's name alone, its meaning outside the name: computed with it, glued to it, the name would no
+  // longer hold the word shown on the chip (WCAG 2.5.3, axe's label-content-name-mismatch).
+  const tip = held.querySelector(":scope > .tooltip");
+  const named = element("span", "tip-name", words.confidential_chip);
+  named.id = "confidential-switch-name";
   const means = element("span", "tip-says", words.confidential_says);
   means.setAttribute("aria-hidden", "true");
-  held.querySelector(":scope > .tooltip").append(means);
+  tip.replaceChildren(named, means);
+  card.setAttribute("aria-labelledby", named.id);
   return [held, left, described];
 }
 
