@@ -2610,10 +2610,13 @@ function waveform(peaks, total) {
   const [here, remote] = [most(peaks.local), most(peaks.remote)];
   const tip = element("span", "tip");
   tip.hidden = true;
+  // Where the pointer would seek, a ghost of the playhead (D164), its time in the tip.
+  const ghost = element("span", "ghost");
+  ghost.hidden = true;
   const draw = () => {
     const width = wave.getBoundingClientRect().width;
-    // Bars of 4 px and gaps of 2 px, as the mock-up; never more than the bins read.
-    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 6)));
+    // Columns of 3 px and gaps of 2 px, as v5's `wave()` (D164); never more than the bins read.
+    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 5)));
     if (!width || wave.querySelectorAll(".col").length === count) return;
     const columns = [];
     for (let index = 0; index < count; index++) {
@@ -2631,7 +2634,7 @@ function waveform(peaks, total) {
       column.append(up, down);
       columns.push(column);
     }
-    wave.replaceChildren(...columns, tip);
+    wave.replaceChildren(...columns, ghost, tip);
     wave.played(wave.at ?? 0);
   };
   // What was played, whole: called as the playhead moves.
@@ -2643,10 +2646,12 @@ function waveform(peaks, total) {
     const box = wave.getBoundingClientRect();
     const x = Math.min(Math.max(0, event.clientX - box.left), box.width);
     tip.style.left = `${x}px`;
+    ghost.style.left = `${x}px`;
     tip.textContent = clock((x / box.width) * total);
     tip.hidden = false;
+    ghost.hidden = false;
   });
-  wave.addEventListener("pointerleave", () => (tip.hidden = true));
+  wave.addEventListener("pointerleave", () => (tip.hidden = ghost.hidden = true));
   new ResizeObserver(() => requestAnimationFrame(draw)).observe(wave);
   return wave;
 }
@@ -4311,15 +4316,22 @@ function playerBar(session, listened, total, words, drawing) {
     says.textContent = "";
     shown.play();
   });
-  drawing.addEventListener("click", (event) => {
+  const pointed = (event) => {
     const box = drawing.getBoundingClientRect();
-    shown.seek(((event.clientX - box.left) / box.width) * total);
+    shown.seek((Math.min(Math.max(0, event.clientX - box.left), box.width) / box.width) * total);
+  };
+  drawing.addEventListener("click", pointed);
+  // Dragged, the playhead follows the pointer (D164), as a media player's bar.
+  drawing.addEventListener("pointermove", (event) => {
+    if (event.buttons & 1) pointed(event);
   });
   // A slider's keys: five seconds back or on, the start, the end.
   drawing.addEventListener("keydown", (event) => {
     // From where the last key asked, not from where the player still is.
     const at = shown.wanted ?? shown.time();
-    const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
+    // With Shift, 30 s, as PageUp and PageDown (D164).
+    const step = event.shiftKey ? 30 : 5;
+    const to = { ArrowLeft: at - step, ArrowDown: at - step, ArrowRight: at + step, ArrowUp: at + step, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
       event.key
     ];
     if (to === undefined) return;

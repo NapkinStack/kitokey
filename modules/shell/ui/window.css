@@ -321,16 +321,23 @@ select:hover, select:focus { border-color: var(--edge); }
    --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
 .drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
 .wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
-.wave .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; row-gap: 2px; }
-.wave .col i { width: 100%; max-width: 4px; border-radius: var(--r-pill); opacity: 0.7; }
-.wave .col i.up { align-self: end; background: var(--accent); }
-.wave .col i.down { align-self: start; background: var(--ok); }
+/* D164, v5's `wave()` and the site's: columns of 3 px, 2 px apart; « Vous » above the centre line in its voice's colour,
+   « Les autres » below in theirs; what was played whole, the rest at 45 %, as the decider chose (mocks §4b). */
+.wave .col { flex: 0 0 3px; display: grid; grid-template-rows: 1fr 1fr; row-gap: 2px; }
+.wave .col i { width: 3px; border-radius: var(--r-pill); opacity: 0.45; }
+.wave .col i.up { align-self: end; background: var(--color-voice-you); }
+.wave .col i.down { align-self: start; background: var(--color-voice-others); }
 .wave .col.played i { opacity: 1; }
+/* Where the pointer would seek: the playhead's ghost. */
+.wave .ghost { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.35; pointer-events: none; }
 /* The time the pointer is over, as SoundCloud's and Descript's players say it; for the pointer alone: the slider says
    its own time to a screen reader. */
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
+/* Play, round and filled, 36 px, as v5 and the site draw it (D164): the player's one primary control. */
+#play { width: 36px; height: 36px; min-height: 36px; border-radius: var(--r-pill); background: var(--color-accent); color: var(--color-on-accent); transition: background-color var(--d-instant) var(--ease-out); }
+#play:hover { background: var(--color-accent-hover); }
 .drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }

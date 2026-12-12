@@ -7792,7 +7792,7 @@ def waveform_drawn(now: dt.datetime) -> None:
         came = wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("count", 0) > 0, 15)
         got = browser.execute_script(drawn) or {}
         check("its tracks read: the waveform takes the turns' place, its bars grouped to its width (#1201)",
-              came and got.get("turns") == 0 and got["count"] == min(600, int((got["width"] + 2) // 6)) and got["count"] > 50, {k: got.get(k) for k in ("turns", "count", "width")})
+              came and got.get("turns") == 0 and got["count"] == min(600, int((got["width"] + 2) // 5)) and got["count"] > 50, {k: got.get(k) for k in ("turns", "count", "width")})
         half = got.get("count", 0) // 2
         up, down = got.get("up", []), got.get("down", [])
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
@@ -7813,8 +7813,8 @@ def waveform_drawn(now: dt.datetime) -> None:
         ActionChains(browser).send_keys(Keys.PAGE_UP).perform()
         wait_for(browser, lambda b: (b.execute_script(drawn) or {}).get("played", 0) > 0, 5)
         middle = browser.execute_script(drawn)
-        check("what was played drawn whole, what remains at 0.7: at 0 none, at 30 s half of it (#1201)",
-              start["played"] == 0 and abs(middle["played"] - middle["count"] / 2) <= 1 and middle["opacity"] == ["1", "0.7"],
+        check("what was played drawn whole, what remains at 45 % (D164): at 0 none, at 30 s half of it (#1201)",
+              start["played"] == 0 and abs(middle["played"] - middle["count"] / 2) <= 1 and middle["opacity"] == ["1", "0.45"],
               [start["played"], middle["played"], middle["count"], middle["opacity"]])
         # The pointer over a quarter of it is told 00:15.
         box = browser.execute_script("const r = document.querySelector('#meeting .drawing .wave').getBoundingClientRect(); return [r.width, r.height]")
