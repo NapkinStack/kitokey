@@ -9368,7 +9368,7 @@ MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(
               " const tick = () => { const m = document.getElementById('making'), on = !!m && m.getClientRects().length > 0;"
               "  const k = on ? m.querySelector('.task > .wait-mark') : null, look = k && getComputedStyle(k);"
               "  const seen = !!k && k.getClientRects().length > 0 && look.visibility === 'visible' && look.opacity !== '0';"
-              "  const b = seen ? k.getBoundingClientRect() : null, above = on ? m.previousElementSibling : null;"
+              "  const b = k ? k.getBoundingClientRect() : null, above = on ? m.previousElementSibling : null;"
               "  const e = [on, seen, b ? [b.x, b.y, b.width, b.height].map(r1) : null, on ? r1(m.getBoundingClientRect().top) : null,"
               "   above ? r1(above.getBoundingClientRect().bottom) : null, m ? m.getAttribute('aria-busy') : null];"
               "  const said = JSON.stringify(e); if (said !== last) { last = said; window.markLog.push([Math.round(performance.now()), ...e]); }"
@@ -9376,7 +9376,8 @@ MARK_WATCH = ("window.markLog = []; let last = ''; const r1 = (v) => Math.round(
 # The mark as it is now: seen, its animations (its subtree's), hidden from assistive technologies, its size.
 MARK_NOW = ("const k = document.querySelector('#making .task > .wait-mark'); if (!k) return null; const r = k.getBoundingClientRect(), m = document.getElementById('making');"
             " return {seen: getComputedStyle(k).visibility === 'visible' && k.getClientRects().length > 0, moving: k.getAnimations({subtree: true}).length,"
-            " hidden: k.getAttribute('aria-hidden'), size: [r.width, r.height], role: m.getAttribute('role'), busy: m.getAttribute('aria-busy')}")
+            " hidden: k.getAttribute('aria-hidden'), size: [r.width, r.height], role: m.getAttribute('role'), busy: m.getAttribute('aria-busy'),"
+            " atomic: m.getAttribute('aria-atomic'), clock: m.querySelector('.by')?.getAttribute('aria-live') ?? null}")
 # « Annuler » as an icon button (D165): its words, its glyph, its name, its look, a native title; its tooltip, linked to it.
 CANCEL_LOOK = ("const c = document.getElementById('making-cancel'); return c && [c.textContent.trim(), !!c.querySelector('svg'),"
                " c.getAttribute('aria-label'), c.classList.contains('icon-button') || c.classList.contains('icon'), c.hasAttribute('title')]")
@@ -9397,7 +9398,8 @@ def mark_held(log: list) -> tuple[bool, dict]:
     start = shown[0][0] if shown else None
     first = seen[0][0] if seen else None
     after = [e for e in shown if first is not None and e[0] >= first]
-    got = {"after": None if first is None or start is None else first - start, "boxes": sorted({json.dumps(e[3]) for e in seen}),
+    # Its box read on each frame the card shows, the mark seen or not yet: held from the card's first frame (ines on #1576).
+    got = {"after": None if first is None or start is None else first - start, "boxes": sorted({json.dumps(e[3]) for e in shown}),
            "tops": sorted({e[4] for e in shown}), "above": sorted({e[5] for e in shown if e[5] is not None}),
            "busy": sorted({str(e[6]) for e in shown}), "unseen_after": len([e for e in after if not e[2]])}
     held = (got["after"] is not None and 1000 <= got["after"] <= 1500 and len(got["boxes"]) == 1 and len(got["tops"]) == 1
@@ -9502,10 +9504,11 @@ def page_one_bar(now: dt.datetime) -> None:
                 # D165: after 8 s the mark still, its breath done; the card a status, busy; « Annuler » an icon button.
                 time.sleep(max(0.0, shown_at + 8.5 - time.monotonic()))
                 mark = browser.execute_script(MARK_NOW)
+                # A status is atomic by default: its clock ticking would have the whole card read again (ines on #1576).
                 check(f"{short}: its transcript made for 8 s: the Kitokey mark seen, 48 × 48, hidden from assistive technologies, with no"
-                      " animation left; the card a status, busy (D165)",
+                      " animation left; the card a status, busy, not read whole on each change, its clock silent (D165)",
                       mark is not None and mark["seen"] and mark["moving"] == 0 and mark["hidden"] == "true" and mark["size"] == [48, 48]
-                      and mark["role"] == "status" and mark["busy"] == "true", mark)
+                      and mark["role"] == "status" and mark["busy"] == "true" and mark["atomic"] == "false" and mark["clock"] == "off", mark)
                 cancel_name = {"fr": "Annuler", "en": "Cancel"}[short]
                 look = browser.execute_script(CANCEL_LOOK)
                 check(f"{short}: « {cancel_name} » an icon button: no words seen, its glyph, its name, no native title (D165)",
@@ -9555,13 +9558,30 @@ def page_one_bar(now: dt.datetime) -> None:
                                               "  .map((i) => document.getElementById(i)).find((e) => e && e.getAttribute('role') === 'tooltip') ?? null")
                 kept = False
                 if over is not None:
+                    # Through the gap between the button and its tooltip, 2 px under the button, then on the tooltip (ines on #1576).
+                    height = browser.find_element(By.ID, "making-cancel").size["height"]
+                    ActionChains(browser).move_to_element_with_offset(browser.find_element(By.ID, "making-cancel"), 0, height // 2 + 2).perform()
+                    time.sleep(0.3)
+                    kept = bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
                     ActionChains(browser).move_to_element(over).perform()
                     time.sleep(0.5)
-                    kept = bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
+                    kept = kept and bool((browser.execute_script(CANCEL_TIP) or {}).get("shown"))
                 ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
                 left = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
-                check(f"{short}: « {cancel_name} » hovered: its tooltip says its name, stays while the pointer is on it, goes once it leaves (D165, WCAG 1.4.13)",
+                check(f"{short}: « {cancel_name} » hovered: its tooltip says its name, stays while the pointer is on it or crosses to it, goes once it leaves (D165, WCAG 1.4.13)",
                       hovered and tip["text"] == cancel_name and kept and left, [hovered, tip, kept, left])
+                # Shown by hover alone, the focus elsewhere: Escape hides it, and does nothing else — the page stays (ines on #1576).
+                ActionChains(browser).move_to_element(browser.find_element(By.ID, "making-cancel")).perform()
+                browser.execute_script("document.activeElement?.blur()")
+                shown_again = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 2)
+                place = browser.execute_script("return location.hash")
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hushed = wait_for(browser, lambda b: not (b.execute_script(CANCEL_TIP) or {}).get("shown"), 1)
+                time.sleep(0.3)
+                stayed = browser.execute_script("return [location.hash, !document.getElementById('meeting').hidden]")
+                check(f"{short}: « {cancel_name} » hovered, the focus elsewhere: Escape hides its tooltip, the meeting's page stays (D165, WCAG 1.4.13)",
+                      shown_again and hushed and stayed == [place, True], [shown_again, hushed, stayed, place])
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
                 ActionChains(browser).send_keys(Keys.SHIFT).perform()
                 browser.execute_script("document.getElementById('making-cancel').focus()")
                 keyed = wait_for(browser, lambda b: (b.execute_script(CANCEL_TIP) or {}).get("shown"), 0.3)
