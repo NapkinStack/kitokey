@@ -759,6 +759,25 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .small-said { margin: 8px 0 0; padding: 0; }
 .empty .card { max-width: 480px; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .empty .none { margin: 0; color: var(--ink); font-weight: 600; }
+/* No meeting (D163): direction 1's picture, its title a heading, the two actions side by side, wrapping when narrow. */
+.empty h2.none { font: 700 var(--fs-title-sm) var(--font-display); color: var(--color-text); }
+.empty-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.empty-picture { display: block; width: 244px; max-width: 100%; height: auto; }
+.empty-picture .centre { stroke: var(--color-divider); stroke-dasharray: 2 3; }
+.empty-picture .you { fill: var(--color-voice-you); }
+.empty-picture .others { fill: var(--color-voice-others); }
+.empty-picture .page { fill: var(--color-surface); stroke: var(--color-divider); stroke-width: 1.5; }
+.empty-picture .head { fill: var(--color-text); }
+.empty-picture .ln { fill: var(--color-edge); opacity: .55; }
+.empty-picture .tick { fill: none; stroke: var(--color-accent); stroke-width: 2; }
+.empty-picture .k { fill: var(--color-accent); }
+.empty-picture .k-arms { fill: none; stroke: var(--color-on-accent); stroke-width: 2.4; stroke-linecap: round; }
+/* Once, then at rest where it is drawn: backwards, so that no animation outlives its run (getAnimations() empty). */
+.empty-picture .es-col { transform-box: fill-box; transform-origin: center; animation: es-rise calc(var(--d-picture) / 2) var(--ease-out) backwards; }
+.empty-picture .es-card { animation: es-in calc(var(--d-picture) / 3) var(--ease-out) calc(var(--d-picture) / 2) backwards; }
+@keyframes es-rise { from { transform: scaleY(.2); opacity: 0; } }
+@keyframes es-in { from { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .empty-picture .es-col, .empty-picture .es-card { animation: none; } }
 .empty .says { margin: 0; }
 .empty .folder { margin: 0; color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
 /* Waiting for what it needs, the transcript says that alone (#775): not also that there is none. */

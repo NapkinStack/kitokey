@@ -811,6 +811,40 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
+// The empty pane's picture (D163, the decider's direction 1, mocks §10): the player's two voices as bars, rising once,
+// flowing into a page of minutes marked with the K, which slides in once; then nothing moves (D126's convention), and
+// nothing at all under less motion (window.css). An empty state made of the product's own fragments, as Linear's and
+// Notion's; the pattern AdwStatusPage's and ContentUnavailableView's. Hidden from a screen reader: the title says it.
+function emptyPicture() {
+  const ns = "http://www.w3.org/2000/svg";
+  const shape = (tag, attributes) => {
+    const one = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, String(value));
+    return one;
+  };
+  const svg = shape("svg", { viewBox: "0 0 244 120", class: "empty-picture", "aria-hidden": "true" });
+  svg.append(shape("line", { x1: 6, y1: 60.5, x2: 132, y2: 60.5, class: "centre" }));
+  const you = [3, 11.4, 17.3, 18.9, 15.9, 9.1, 5.5, 13.4, 18.2, 18.6, 14.3, 6.7, 8, 15.2, 18.8, 17.8, 12.4, 4.2];
+  const others = [17, 15.8, 12.3, 7.3, 4.5, 10.1, 14.4, 16.7, 16.7, 14.2, 9.9, 4.3, 7.5, 12.5, 15.9, 17, 15.7, 12.2];
+  you.forEach((up, index) => {
+    const column = shape("g", { class: "es-col", style: `animation-delay: ${index * 40}ms; opacity: ${(0.35 + (0.65 * index) / (you.length - 1)).toFixed(2)}` });
+    const x = 8 + index * 7;
+    column.append(shape("rect", { x, y: 59 - up, width: 3.5, height: up, rx: 1.75, class: "you" }),
+      shape("rect", { x, y: 61, width: 3.5, height: others[index], rx: 1.75, class: "others" }));
+    svg.append(column);
+  });
+  const card = shape("g", { class: "es-card" });
+  card.append(shape("rect", { x: 138, y: 14, width: 94, height: 92, rx: 12, class: "page" }),
+    shape("rect", { x: 150, y: 28, width: 46, height: 7, rx: 3.5, class: "head" }),
+    ...[[44, 70], [55, 62]].map(([y, width]) => shape("rect", { x: 150, y, width, height: 5, rx: 2.5, class: "ln" })),
+    ...[[74, 44], [88, 34]].flatMap(([y, width]) => [shape("circle", { cx: 153, cy: y, r: 3.5, class: "tick" }),
+      shape("rect", { x: 162, y: y - 2.5, width, height: 5, rx: 2.5, class: "ln" })]),
+    shape("rect", { x: 214, y: 6, width: 24, height: 24, rx: 7, class: "k" }),
+    shape("path", { d: "M222 13v10M222 18.5 230 12M224 17l6 6", class: "k-arms" }));
+  svg.append(card);
+  return svg;
+}
+
 // Kitokey's mark (D89), drawn in the design system's roles: its ground the accent, its K on it (components.css).
 function waitMark() {
   const ns = "http://www.w3.org/2000/svg";
@@ -1913,6 +1947,11 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const pictured = document.querySelector("#empty .illus");
   if (!ready) pictured?.remove();
   else if (!pictured) document.getElementById("none").before(firstPicture(3, words));
+  // No meeting, outside the first run: direction 1's picture (D163), drawn once as the ready one is.
+  const plain = !ready && !unreadable && sessions.length === 0;
+  const emptyPictured = document.querySelector("#empty .empty-picture");
+  if (!plain) emptyPictured?.remove();
+  else if (!emptyPictured) document.getElementById("none").before(emptyPicture());
   // Its style stays the pane's: the sidebar's « Démarrer un enregistrement » is the window's one primary action.
   document.getElementById("empty-record").textContent = ready ? words.ready_record : words.record_start;
   document.getElementById("empty-record").hidden = recording || unreadable;
