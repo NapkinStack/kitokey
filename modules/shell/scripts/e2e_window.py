@@ -1811,6 +1811,10 @@ def models_listed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(small_row) and "Télécharger" in b.execute_script(small_row))
         # Clickable once the fetch before it has let go — greyed until then, a click on it is none.
         wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button')?.disabled === false"), 10)
+        # Reached as a person reaches it: the list unfolded, its row's button shown (D37).
+        if browser.execute_script("return document.getElementById('offered')?.hidden === true"):
+            press(browser, "offered-toggle")
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state > .button')?.getClientRects().length > 0"), 3)
         measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
         # 100 ko come in a second: its value read once at least, rising or not (D165).
         check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
