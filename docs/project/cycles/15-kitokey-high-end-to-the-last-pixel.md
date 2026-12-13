@@ -32,15 +32,15 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given any `.card` in the dark theme, when it is drawn, then its ground is `--color-surface` and the contrast between it and the page is at least 1.2:1, no longer a ground darker than its parent; held by `tests/look.rs` (computed colours of every `.card` on each screen) and the dark shots"
+      - "Given any `.card` in the dark theme, when it is drawn, then its ground is `--color-surface` laid on `--color-canvas`, never darker than its parent, and its border (`--line`) reaches at least 1.2:1 against the page, as libadwaita and Apple draw a raised card in the dark; no new token; held by `tests/look.rs` (computed colours of every `.card` on each screen) and the dark shots (amended 2026-12-13 by the coordinator: no token of the palette gives two grounds 1.2:1 apart, so the edge carries the separation; the decider's approval of this change is the gesture)"
       - "Given a control with `aria-disabled=true` or `disabled`, when the pointer is over it, then the cursor is `not-allowed`, and a disabled check action is drawn with reduced opacity and a solid border, not a dashed one; held by the e2e (computed styles read)"
   - id: D171
     title: "The empty pane's example action says it is an action: a secondary button, not a grey ghost"
     module: shell
     state: ready
     acceptance:
-      - "Given the welcome screen and the empty list, when they are drawn in both themes, then « Essayer sur un exemple » (« Try an example ») is a secondary button with a leading glyph, its text in `--color-ink` at a contrast of at least 4.5:1; held by the e2e (computed styles) and axe-core"
-      - "Given the welcome screen, when Tab is pressed from « Enregistrer », then the example's button is the next stop and Enter starts the example; held by the e2e"
+      - "Given the empty pane (`#empty`, which the first start and an empty list both show; `#welcome` is not touched), when it is drawn in both themes, then « Essayer sur un exemple » (« Try an example ») is a secondary button with a leading glyph, its text in `--color-ink` at a contrast of at least 4.5:1; held by the e2e (computed styles) and axe-core"
+      - "Given the empty pane, when Tab is pressed from « Enregistrer », then the example's button is the next stop and Enter starts the example; held by the e2e (amended 2026-12-13 by the coordinator: the welcome and the empty list are one pane, `#empty`; the decider's approval of this change is the gesture)"
   - id: D172
     title: "A meeting's header holds together at a narrow width: the padlock stays with the bar of actions, the privacy pill is an icon button with the system's radius"
     module: shell
@@ -60,7 +60,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given a transcription or writing model not yet on the machine, when its button is pressed, then the same button turns into a determinate progress (a bar and a percentage) without its box moving by more than 1 px, and returns to its verb when the fetch ends or is cancelled; held by the e2e with a throttled fetch (the button's box read each second) and axe-core (a `progressbar` role with its value)"
+      - "Given a transcription or writing model not yet on the machine, when its button is pressed, then the same button turns into a determinate progress (a bar and a percentage) without its box moving by more than 1 px, and returns to its verb when the fetch ends, is interrupted or fails (no « Annuler » is added); held by the e2e with a throttled fetch (the button's box read each second) and axe-core (a `progressbar` role with its value) (amended 2026-12-13 by the coordinator: « cancelled » meant a fetch interrupted or failed, the product has no cancel; the decider's approval of this change is the gesture)"
       - "Given the buttons that fetch a model, when they are drawn, then each label is a short verb (« Préparer la transcription ») and the size is a caption beside it (« 300 Mo, une seule fois »), never in the label; held by `tests/words.rs` (no digit followed by a unit in a button label) and the e2e"
   - id: D175
     title: "The text size is kept: the window opens at the zoom the person left it at, and starts at GNOME's text scale on Linux"
@@ -88,7 +88,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given a meeting's page, when « Partager ▾ », « Refaire ▾ » and « ⋯ » are opened by Enter, then the arrows move through their items, Home and End reach the first and the last, Escape closes the menu and the focus returns to the button; held by the e2e (`document.activeElement` read at each key)"
+      - "Given a meeting's page, when « Partager ▾ » and « ⋯ » are opened by Enter, then the arrows move through their items, Home and End reach the first and the last, Escape closes the menu and the focus returns to the button (WAI-ARIA menu button pattern); « Refaire… » opens a dialog, which Escape closes with the focus back on its button; no menu is added; held by the e2e (`document.activeElement` read at each key) (amended 2026-12-13 by the coordinator: « Refaire » is a dialog in the product, not a menu; the decider's approval of this change is the gesture)"
       - "Given Settings, when the focus is on a tab and the arrows are pressed, then the next tab takes the focus and shows its panel, as the WAI-ARIA tabs pattern says, and Tab leaves the tab list for the panel; held by the e2e and axe-core"
   - id: D179
     title: "Contrasts are computed, not trusted: every text and control colour pair of both themes is measured and the result kept in `look.rs`; forced colours keep the controls visible"
