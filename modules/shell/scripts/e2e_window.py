@@ -19964,6 +19964,10 @@ def settings_engine_cards(now: dt.datetime) -> None:
           return { tag: g.tagName.toLowerCase(), cls: g.className, role: g.getAttribute('role'), shown: g.getClientRects().length > 0,
             values: radios.map((r) => r.value), ids: radios.map((r) => r.id), checked: radios.find((r) => r.checked)?.value ?? null,
             names: radios.map((r) => (r.closest('label')?.innerText ?? '').replace(/\\s+/g, ' ').trim()),
+            marks: radios.map((r) => [...(r.closest('label')?.querySelectorAll('svg') ?? [])].some((m) => m.getClientRects().length > 0)),
+            named: (g.getAttribute('aria-labelledby') ?? '').split(/\\s+/).filter(Boolean)
+              .map((id) => document.getElementById(id)?.textContent.trim() ?? '').join(' ').trim(),
+            title: document.getElementById('transcription-title')?.textContent.trim() ?? null,
             today: t && t.getClientRects().length > 0 ? t.textContent.trim() : null }; };
         const panel = document.getElementById('settings-panel-listening');
         return { hear: one('transcription-where', 'transcription-today'), write: one('engine-cards-write', 'minutes-today'),
@@ -19991,6 +19995,12 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("listening: one choice of three, a segmented control of native radios — Auto, Sur cet ordinateur, Service en ligne —, Auto chosen",
               hear.get("cls") == "seg" and hear.get("role") == "radiogroup" and hear.get("values") == ["auto", "here", "online"]
               and hear.get("names") == ["Auto", "Sur cet ordinateur", "Service en ligne"] and hear.get("checked") == "auto", hear)
+        # The group named by its title (WAI-ARIA APG Radio Group, WCAG 4.1.2: axe has no rule naming a radiogroup), and the
+        # chosen segment marked by its check, not by colour alone (WCAG 1.4.1) — ines's mS3 and mS1 on #1592.
+        check("listening: the segmented control named by its title « Transcription » (aria-labelledby resolved, not empty)",
+              bool(hear.get("named")) and hear.get("named") == hear.get("title") == "Transcription", [hear.get("named"), hear.get("title")])
+        check("listening: the chosen segment alone shows its check — Auto's drawn, the two others' not (1.4.1, not colour alone)",
+              hear.get("marks") == [True, False, False], hear.get("marks"))
         check("writing: one row of three engine cards — Auto, Sur cet ordinateur, Service en ligne —, Auto chosen",
               write.get("tag") == "fieldset" and write.get("values") == ["auto", "here", "online"]
               and [n.split(" ")[0] for n in write.get("names", [])] == ["Auto", "Sur", "Service"] and write.get("checked") == "auto", write)
