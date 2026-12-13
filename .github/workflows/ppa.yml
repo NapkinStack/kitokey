@@ -54,15 +54,16 @@ jobs:
     timeout-minutes: 420
     env:
       LAUNCHPAD_PPA: napkinstack/kitokey
-      LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # A job's `if` reads neither secrets nor env: the job's env holds the key, a step tests it.
+      # A job's `if` reads no secret: a step tests the key, given to it and to the upload alone.
       - name: The key the PPA's account registered is there
+        env:
+          LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
         run: |
           test -n "$LAUNCHPAD_GPG_KEY" ||
             { echo "::error::LAUNCHPAD_GPG_KEY, the organisation's secret, not shared with this repository"; exit 1; }
@@ -84,6 +85,8 @@ jobs:
         run: bash modules/install/ppa/check.sh before "$LAUNCHPAD_PPA"
 
       - name: Signed and sent to the PPA
+        env:
+          LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
         run: bash modules/install/ppa/upload.sh dist/ppa "$LAUNCHPAD_PPA"
 
       - name: Built and published by Launchpad

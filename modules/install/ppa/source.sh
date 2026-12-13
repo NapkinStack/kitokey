@@ -59,3 +59,5 @@ cd kitokey-$version && dpkg-genchanges -S -sa > ../kitokey_$version-${revision}_
 cd .. && cp kitokey_$version.orig.tar.xz kitokey_$version-$revision.debian.tar.xz kitokey_$version-$revision.dsc kitokey_$version-${revision}_source.changes /out/
 '
 ls "$out"/kitokey_"$version"-1~"$series"1.dsc
+# Each file's size, in bytes: what an upload takes from the PPA's quota.
+stat -c '%s %n' "$out"/kitokey_"$version"*
