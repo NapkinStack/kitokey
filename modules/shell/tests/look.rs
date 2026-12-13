@@ -2490,3 +2490,107 @@ fn the_rows_ring_is_the_accent_on_the_edge() {
         [Some("var(--color-accent)".to_string()), Some("var(--color-edge)".to_string())]
     );
 }
+
+/// D179: forced colours (CSS Color Adjust 1 §3, https://www.w3.org/TR/css-color-adjust-1/#forced-colors-mode): a
+/// contrast theme — Windows', WebView2's — repaints every colour in the system's palette and draws no `box-shadow`, so a
+/// control drawn by its ground alone, or a ring drawn by a shadow, is gone (window.css's fields ring by a shadow,
+/// `outline: none`). The rules held under `@media (forced-colors: active)`, one per block as the reduced motion's are:
+/// each selector of its list, with its body.
+fn under_forced_colours(style: &str) -> Vec<(String, String)> {
+    rules(style)
+        .into_iter()
+        .filter_map(|(selector, body)| {
+            let list = selector.strip_prefix("@media (forced-colors: active) {")?.to_string();
+            Some(selector_list(&list).into_iter().map(move |one| (one, body.clone())))
+        })
+        .flatten()
+        .collect()
+}
+
+/// A selector list cut at its commas, never at one inside `:not(…)`, `:is(…)` or `:has(…)`.
+fn selector_list(list: &str) -> Vec<String> {
+    let (mut all, mut one, mut depth) = (Vec::new(), String::new(), 0);
+    for c in list.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                all.push(one.trim().to_string());
+                one.clear();
+                continue;
+            }
+            _ => {}
+        }
+        one.push(c);
+    }
+    all.push(one.trim().to_string());
+    all
+}
+
+/// Whether a rule held under forced colours gives `one` one of `properties` in one of `colours`, the system's.
+fn forced_gives(forced: &[(String, String)], one: &str, properties: &[&str], colours: &[&str]) -> bool {
+    forced.iter().filter(|(selector, _)| selector == one).any(|(_, body)| {
+        body.split(';').filter_map(|part| part.split_once(':')).any(|(key, value)| {
+            properties.contains(&key.trim())
+                && value
+                    .to_lowercase()
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .any(|word| colours.contains(&word))
+        })
+    })
+}
+
+/// What a person sees as a control, each given a border of the system's under forced colours (D179): the design
+/// system's button, the window's icon button, a tab, a field. A word that acts — a time, a name, a session's row — keeps
+/// the words a contrast theme paints, as a link does.
+const BORDERED_WHEN_FORCED: [&str; 6] = [
+    ".button",
+    ".icon-button",
+    ".tab",
+    "input:not([type=checkbox], [type=radio], [type=button], [type=submit])",
+    "select",
+    "textarea",
+];
+
+#[test]
+fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline() {
+    let forced = under_forced_colours(STYLE);
+    let mut missing = Vec::new();
+    for one in BORDERED_WHEN_FORCED {
+        if !forced_gives(&forced, one, &["border", "border-color"], &["buttonborder", "canvastext"]) {
+            missing.push(format!("{one}: no border in ButtonBorder or CanvasText"));
+        }
+    }
+    // Every tab now bordered alike, the chosen one says it by its line in the system's highlight.
+    if !forced_gives(
+        &forced,
+        ".tab[aria-selected=\"true\"]",
+        &["border-bottom", "border-bottom-color"],
+        &["highlight"],
+    ) {
+        missing.push(".tab[aria-selected=\"true\"]: no line in Highlight".to_string());
+    }
+    // Each focus ring a shadow alone draws — its outline taken away —, outside forced colours, given an outline in
+    // Highlight. A shadow beside an outline (the toast's tint) leaves that outline, which forced colours keep.
+    let mut rings = 0;
+    for (selector, body) in rules(STYLE).into_iter().filter(|(selector, _)| !selector.starts_with('@')) {
+        let given = |name: &str| {
+            body.split(';')
+                .filter_map(|part| part.split_once(':'))
+                .rfind(|(key, _)| key.trim() == name)
+                .map(|(_, value)| value.trim().to_string())
+        };
+        let shadow_alone = given("box-shadow").is_some_and(|v| v != "none") && given("outline").as_deref() == Some("none");
+        for one in selector_list(&selector)
+            .into_iter()
+            .filter(|one| shadow_alone && one.contains(":focus"))
+        {
+            rings += 1;
+            if !forced_gives(&forced, &one, &["outline", "outline-color"], &["highlight"]) {
+                missing.push(format!("{one}: its ring is a shadow alone, no outline in Highlight"));
+            }
+        }
+    }
+    assert!(rings >= 3, "{rings} rings drawn by a shadow alone: the field's three are not read");
+    assert_eq!(missing, Vec::<String>::new());
+}
