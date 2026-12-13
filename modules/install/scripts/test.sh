@@ -398,6 +398,43 @@ except (OSError, ValueError) as error:
 check("the MSIX's size is recorded with its version, the commit and the run that built it (windows/msix-size.json)",
       isinstance(size.get("bytes"), int) and size["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{40}", str(size.get("commit")))
       and re.fullmatch(r"\d+\.\d+\.\d+", str(size.get("version"))) and isinstance(size.get("run"), int), size)
+# The PPA's package (D180): Launchpad builds it from ppa/debian, and it lays what the rpm lists, its
+# notices in the documentation's folder as the .deb; its rules' install run here on stand-in artefacts.
+ppa = os.path.join(os.path.dirname(sys.argv[1]), "ppa")
+rules_path = os.path.join(ppa, "debian", "rules")
+with tempfile.TemporaryDirectory() as tree:
+    for name in ("LICENSE", "modules/install/notices/MPL-SOURCES.txt", "modules/install/llm/PIN",
+                 "dist/shell/com.napkinstack.Kitokey.desktop", "dist/shell/com.napkinstack.Kitokey.png",
+                 "dist/llm/kitokey-llm", "dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt") + tuple(
+                 f"dist/{m}/{p}" for m, p in (("shell", "kitokey"), ("capture", "kitokey-capture"),
+                 ("transcription", "kitokey-transcription"), ("summary", "kitokey-summary"),
+                 ("export", "kitokey-export"), ("send", "kitokey-send"))) + tuple(
+                 f"dist/{m}/THIRD-PARTY-NOTICES.html" for m in ("shell", "capture", "transcription", "summary", "export", "send")):
+        os.makedirs(os.path.dirname(os.path.join(tree, name)) or tree, exist_ok=True)
+        open(os.path.join(tree, name), "w").write(name)
+    ran = subprocess.run(["make", "-s", "-f", rules_path, "override_dh_auto_install"], cwd=tree,
+                         capture_output=True, text=True) if os.path.exists(rules_path) else None
+    laid = {os.path.join("/", os.path.relpath(os.path.join(d, f), os.path.join(tree, "debian/kitokey")))
+            for d, _, fs in os.walk(os.path.join(tree, "debian/kitokey")) for f in fs}
+expected = {f.replace("/usr/share/licenses/kitokey/", "/usr/share/doc/kitokey/") for f in files}
+check("the PPA's package lays what the rpm lists, its notices in its documentation's folder (D180, D102)",
+      ran is not None and ran.returncode == 0 and laid == expected, ran and (ran.stderr, laid ^ expected))
+ppa_control = text(os.path.join(ppa, "debian", "control"))
+same = ("Breaks", "Replaces", "Recommends", "Description")
+check("its control says what the .deb's says: what it takes the place of, recommends and is",
+      all(re.search(rf"^{f}: .*$", control, re.M) and re.search(rf"^{f}: .*$", control, re.M).group(0) in ppa_control for f in same)
+      and "Package: kitokey" in ppa_control, ppa_control)
+check("pw-metadata and the tray's library named in its dependencies, beside what dh_shlibdeps reads",
+      re.search(r"^Depends: \$\{shlibs:Depends\}, \$\{misc:Depends\}, pipewire-bin, libayatana-appindicator3-1 \| libappindicator3-1$", ppa_control, re.M) is not None, ppa_control)
+rust = r"\b(?:rustc|cargo)-(1\.\d+)\b|/usr/lib/rust-(1\.\d+)/bin"
+rusts = [v for source in (ppa_control, text(rules_path), text(os.path.join(ppa, "source.sh")))
+         for pair in re.findall(rust, source) for v in pair if v]
+check("one Rust of Ubuntu's archive builds it, vendors its crates and is asked for: the same version everywhere",
+      len(rusts) >= 5 and len(set(rusts)) == 1, rusts)
+check("kitokey-llm built from llama.cpp's source in the source package, fetched through llm/fetch.sh",
+      "llm/fetch.sh" in text(os.path.join(ppa, "source.sh")) and "modules/install/llm/build.sh llama.cpp-$(llm_tag).tar.gz dist/llm" in text(rules_path))
+ppa_scripts = [f for f in os.listdir(os.path.join(ppa, "debian")) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")] if os.path.isdir(os.path.join(ppa, "debian")) else ["no ppa/debian"]
+check("no maintainer script in the PPA's package either", not ppa_scripts, ppa_scripts)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY

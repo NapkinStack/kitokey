@@ -158,6 +158,9 @@ pub struct Settings {
     pub single_keys: bool,
     /// Every window's look, the system's by default (D98).
     pub appearance: Appearance,
+    /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
+    /// desktop's text scale; 1, none kept. Read only between 0.2 and 10, what those keys reach.
+    pub zoom: f64,
     /// Where the user left the recording bar, in the screen's logical pixels (D90): it opens there
     /// again where the system lets an application place itself — Windows, macOS —, a screen holding
     /// it still; never written nor read on Linux, where GNOME chooses.
@@ -206,6 +209,7 @@ impl Default for Settings {
             folded: false,
             single_keys: true,
             appearance: Appearance::System,
+            zoom: 1.0,
             bar_at: None,
             language: None,
             microphone: None,
@@ -299,6 +303,7 @@ struct Written {
     folded: Option<bool>,
     single_keys: Option<bool>,
     appearance: Option<Appearance>,
+    zoom: Option<f64>,
     bar_at: Option<[i32; 2]>,
     language: Option<String>,
     microphone: Option<String>,
@@ -340,7 +345,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 32] = [
+const KEYS: [&str; 33] = [
     "reminder",
     "sessions",
     "export",
@@ -365,6 +370,7 @@ const KEYS: [&str; 32] = [
     "folded",
     "single_keys",
     "appearance",
+    "zoom",
     "bar_at",
     "language",
     "microphone",
@@ -431,6 +437,7 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.folded = written.folded.unwrap_or(settings.folded);
     settings.single_keys = written.single_keys.unwrap_or(settings.single_keys);
     settings.appearance = written.appearance.unwrap_or(settings.appearance);
+    settings.zoom = written.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)).unwrap_or(settings.zoom);
     settings.bar_at = written.bar_at;
     // One it does not speak, written by hand: the system's.
     settings.language = written.language.as_deref().and_then(Language::named);
@@ -563,6 +570,9 @@ pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io:
     }
     if settings.appearance != before.appearance {
         set(&mut document, "appearance", Value::from(settings.appearance.as_str()));
+    }
+    if settings.zoom != before.zoom {
+        set(&mut document, "zoom", Value::from(settings.zoom));
     }
     if let Some([x, y]) = settings.bar_at
         && settings.bar_at != before.bar_at
@@ -764,6 +774,7 @@ mod tests {
             folded,
             single_keys,
             appearance,
+            zoom,
             bar_at,
             language,
             microphone,

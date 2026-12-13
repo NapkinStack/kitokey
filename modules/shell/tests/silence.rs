@@ -133,6 +133,16 @@ const SILENT: &[(&str, usize, &str)] = &[
         2,
         "an offer: returns `Ok` on what it reads, and is simply absent otherwise",
     ),
+    (
+        "text_scale",
+        1,
+        "returns no `Result`: GNOME's text scale unread is 1, the page as drawn, and the shell logs why (D175)",
+    ),
+    (
+        "settings_saved",
+        1,
+        "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
+    ),
     ("URL", 8, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
