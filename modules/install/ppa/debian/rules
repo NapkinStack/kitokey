@@ -1,0 +1,46 @@
+#!/usr/bin/make -f
+# Kitokey for Ubuntu, as Launchpad builds it from the source package ppa/source.sh makes (D180): the
+# crates vendored in it, no network; each module released as its manifest says (assemble.sh), then
+# kitokey-llm from llama.cpp's source in it (ADR-0020); laid out as deb/build.sh lays the .deb.
+export PATH := /usr/lib/rust-1.97/bin:$(PATH)
+export CARGO_NET_OFFLINE := true
+version := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
+llm_tag := $(shell sed -n 's/^tag=//p' modules/install/llm/PIN)
+root := debian/kitokey
+doc := $(root)/usr/share/doc/kitokey
+
+%:
+	dh $@
+
+override_dh_auto_configure override_dh_auto_test:
+
+override_dh_auto_build:
+	KITOKEY_VERSION=$(version) bash assemble.sh
+	bash modules/install/llm/build.sh llama.cpp-$(llm_tag).tar.gz dist/llm
+
+override_dh_auto_install:
+	for program in shell/kitokey capture/kitokey-capture transcription/kitokey-transcription summary/kitokey-summary export/kitokey-export send/kitokey-send; do \
+	  install -Dm755 dist/$$program $(root)/usr/bin/$${program#*/}; done
+	install -Dm755 dist/llm/kitokey-llm $(root)/usr/bin/kitokey-llm
+	install -Dm644 dist/shell/com.napkinstack.Kitokey.desktop $(root)/usr/share/applications/com.napkinstack.Kitokey.desktop
+	install -Dm644 dist/shell/com.napkinstack.Kitokey.png $(root)/usr/share/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png
+	install -Dm644 LICENSE $(doc)/LICENSE.txt
+	install -Dm644 modules/install/notices/MPL-SOURCES.txt $(doc)/MPL-SOURCES.txt
+	for module in shell:kitokey capture:kitokey-capture transcription:kitokey-transcription summary:kitokey-summary export:kitokey-export send:kitokey-send; do \
+	  install -Dm644 dist/$${module%%:*}/THIRD-PARTY-NOTICES.html $(doc)/THIRD-PARTY-NOTICES-$${module#*:}.html; done
+	install -Dm644 dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt $(doc)/THIRD-PARTY-NOTICES-kitokey-llm.txt
+
+# Built in release mode, without symbols to gather, as the spec: no debug package. dwz is not
+# run on programs this size.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_dwz:
+
+override_dh_auto_clean:
+	rm -rf dist
+
+# dh_clean deletes every *.orig, the vendored crates' Cargo.toml.orig among them, which their
+# checksums name: kept, as Debian's rustc package keeps them.
+override_dh_clean:
+	dh_clean -XCargo.toml.orig
