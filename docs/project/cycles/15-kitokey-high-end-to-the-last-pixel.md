@@ -1,9 +1,9 @@
 ---
 goal: "Kitokey looks and behaves like a market leader's product on every screen it shows: the design audit's carried deviations are closed, the recording bar belongs to the design system, a download is shown where it is pressed, the text size and the keyboard hold across restarts and contrasts, and the Store listing shows the finished product; no function lost"
-status: proposed
+status: accepted          # accepted on 2026-12-12 during cycle 14; started by cycle 14's early closure, 2026-12-13 (C5)
 appetite_days: 7          # the decider, 2026-12-12, relayed by the coordinator: 7 days, 14 deliverables in four lots toward 800 lines and D180
-start: 2027-01-06         # cycle 14's planned closure; the closure of cycle 14 sets the real start and end
-end: 2027-01-13           # start + appetite: the circuit breaker; moves with the start
+start: 2026-12-13         # cycle 14's early closure
+end: 2026-12-20           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-12   # the decider's word in the coordinator's session (appetite, D177 to v5, D180 kept); their approval of this pull request is the gesture
 deliverables:
   - id: D167
@@ -110,8 +110,8 @@ deliverables:
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-> Proposed while cycle 14 runs (one accepted cycle at a time, C5). It stays `proposed` until the decider's word, then
-> `accepted_on` is set and cycle 14's closure starts it. `*(framer, to confirm)*` marks what the framer proposes and the
+> Proposed while cycle 14 ran (one accepted cycle at a time, C5); accepted by the decider's word of 2026-12-12 and
+> started by cycle 14's early closure, 2026-12-13. `*(framer, to confirm)*` marks what the framer proposes and the
 > decider has not confirmed.
 
 ## Goal
@@ -231,7 +231,7 @@ None of these is a deliverable; the cycle does not wait for them.
 | Apple's validation of the developer account (created 2026-11-29) | Apple | D134, D139, D140 (cycle 13, deferred under their own ids) | none given; reframe them under their ids once given |
 | Partner Center's validation of the account | Microsoft | D102 (cycle 13, deferred) | « 2 to 5 business days » ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29) |
 | App Review's reading of rule 2.4.5 iv (models downloaded after installation) | Apple | the first Mac submission | known at D140's first review |
-| Cycle 14 not closed when this cycle is accepted | the team | L1 to L3 rebase on D144, D149, D159, D161 to D164 | cycle 14's closure, planned 2027-01-06 |
+| Cycle 14 not closed when this cycle is accepted | the team | L1 to L3 rebase on D144, D149, D159, D161 to D164 | settled: cycle 14 closed on 2026-12-13, its 23 deliverables merged |
 
 Merge conflicts are the main risk of this cycle: five lots touch `window.css`. The coordinator orders them one at a time
 (`coordination.md`) and the first lot of each author takes the default branch in.
