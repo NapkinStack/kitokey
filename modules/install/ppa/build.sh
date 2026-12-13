@@ -20,7 +20,7 @@ trap 'podman rm -f "$name" >/dev/null 2>&1 || true; podman rmi -f kitokey-ppa-bu
 podman run --name "$name" --security-opt label=disable -v "$src:/src:ro" "$image" bash -euo pipefail -c '
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq --no-install-recommends dpkg-dev >/dev/null
-dpkg-source -x /src/'"$(basename "$dsc")"' /build/kitokey >/dev/null
+mkdir -p /build && dpkg-source -x /src/'"$(basename "$dsc")"' /build/kitokey >/dev/null
 apt-get build-dep -y -qq --no-install-recommends /build/kitokey >/dev/null'
 podman commit -q "$name" kitokey-ppa-build-deps >/dev/null
 podman rm -f "$name" >/dev/null
