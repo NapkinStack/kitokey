@@ -1,0 +1,140 @@
+name: Shell e2e on GitHub runners (spike)
+
+# A spike, never merged (the decider, 2026-12-13): can the shell's e2e — a headless GNOME session of its
+# own, scripts/headless.sh — run on GitHub's runners, in 20 minutes or less, with no more flakes than the
+# local runs? In a fedora:45 container, the local runs' own system: ubuntu-24.04's GNOME 46 lacks the
+# global-shortcuts schema headless.sh sets (GNOME 48 and later), a failure known before any run.
+# Five slices side by side, balanced by scripts/e2e_shards.py on the measured times; each played
+# ten times in one workflow run (attempt × slice), so that one push measures ten runs.
+# Read at the head of the pull request's branch: nothing of it is on main.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/e2e-shell-spike.yml
+      - modules/shell/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-shell-spike-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  # What headless.sh and e2e.sh need on Fedora: GNOME's shell and its tray extension, a sound server with
+  # no hardware, the accessibility bus, WebKitGTK's WebDriver, the build's toolchain and headers; tar and
+  # zstd for the cache, git for the checkout.
+  PACKAGES: >-
+    gnome-shell gnome-shell-extension-appindicator xdg-desktop-portal-gnome gsettings-desktop-schemas
+    pipewire pipewire-utils pipewire-pulseaudio wireplumber pulseaudio-utils
+    at-spi2-core dbus-daemon glib2 python3 python3-gobject-base fuse3 systemd procps-ng util-linux which
+    webkitgtk6.0 webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel pkgconf-pkg-config
+    rust cargo gcc git tar zstd google-noto-sans-vf-fonts google-noto-color-emoji-fonts
+
+jobs:
+  build:
+    name: Build once
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:45
+      # The local runs' sandboxes as they are: WebKitGTK's web processes in bubblewrap, the portal's FUSE.
+      options: --privileged
+    timeout-minutes: 30
+    steps:
+      - name: Packages
+        # shellcheck disable=SC2086
+        run: dnf install -y -q --setopt=install_weak_deps=False $PACKAGES
+      - name: Cargo's own programs on the path
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/tauri-driver
+            modules/shell/target
+          key: e2e-spike-${{ runner.os }}-${{ hashFiles('modules/shell/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: e2e-spike-${{ runner.os }}-${{ hashFiles('modules/shell/Cargo.lock') }}-
+      - name: Build
+        working-directory: modules/shell
+        run: |
+          start=$SECONDS
+          cargo build --locked
+          command -v tauri-driver || cargo install tauri-driver --locked --version 2.1.0
+          echo "build: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  slice:
+    name: Slice ${{ matrix.slice }}, run ${{ matrix.attempt }}
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:45
+      # The local runs' sandboxes as they are: WebKitGTK's web processes in bubblewrap, the portal's FUSE.
+      options: --privileged
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        slice: [0, 1, 2, 3, 4]
+    steps:
+      - name: Packages
+        # shellcheck disable=SC2086
+        run: dnf install -y -q --setopt=install_weak_deps=False $PACKAGES
+      - name: Cargo's own programs on the path
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/tauri-driver
+            modules/shell/target
+          key: e2e-spike-${{ runner.os }}-${{ hashFiles('modules/shell/Cargo.lock') }}-${{ github.sha }}
+      - name: The slice's e2e
+        working-directory: modules/shell
+        env:
+          SLICE: ${{ matrix.slice }}
+        run: |
+          set -uo pipefail
+          began=$SECONDS
+          mkdir -p .evidence/spike
+          # The window's scenarios in five lists balanced by their measured times; the tray's part with
+          # slice 0, main()'s own scenarios with slice 1, each in a session of its own.
+          mapfile -t lists < <(python3 -I scripts/e2e_shards.py lists 5 scripts/e2e_window.py scripts/e2e_times.txt)
+          play() { # name, then the session's variables
+            local name=$1; shift
+            mkdir -p ".evidence/spike/$name"
+            local status=0 at=$SECONDS
+            local here="$PWD/.evidence/spike/$name"
+            env "$@" KITOKEY_E2E_SHARDS=1 KITOKEY_E2E_OUT="$here" NSTACK_EVIDENCE="$here/e2e" \
+              bash scripts/headless.sh > ".evidence/spike/$name/output.txt" 2>&1 || status=$?
+            echo "$name status=$status seconds=$((SECONDS - at))" | tee -a .evidence/spike/verdicts.txt
+            tail -n 1 ".evidence/spike/$name/e2e.txt" 2>/dev/null | tee -a .evidence/spike/verdicts.txt
+            grep -E '^  FAIL|^    \([a-z_]+: [0-9.]+ s\)$' "$here/e2e.txt" > "$here/fails-and-times.txt" || true
+          }
+          [ "$SLICE" = 0 ] && play tray KITOKEY_E2E_PART=tray KITOKEY_E2E_ONLY=
+          [ "$SLICE" = 1 ] && play main KITOKEY_E2E_PART=main KITOKEY_E2E_ONLY=
+          play window KITOKEY_E2E_PART= KITOKEY_E2E_ONLY="${lists[$SLICE]}"
+          echo "slice seconds=$((SECONDS - began))" | tee -a .evidence/spike/verdicts.txt
+          cat .evidence/spike/verdicts.txt >> "$GITHUB_STEP_SUMMARY"
+          # A session passed only when its last line says its checks passed (exit 77, not run, is a failure here).
+          ! grep -q 'status=[^03]' .evidence/spike/verdicts.txt
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-slice-${{ matrix.slice }}-run-${{ matrix.attempt }}
+          path: modules/shell/.evidence/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
