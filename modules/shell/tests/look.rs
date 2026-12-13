@@ -1226,7 +1226,7 @@ fn a_secondary_rests_on_the_line_its_bottom_edged_and_answers_the_pointer_and_th
 }
 
 /// #1094: a field rests on the divider's line, its bottom edge at 3:1 (WCAG 2.2 1.4.11) as Fluent 2's
-/// fields do; hovered or focused, it is edged all round.
+/// fields do; hovered, it is edged all round; focused, its border is the accent's, 2 px (D162).
 #[test]
 fn a_field_rests_on_the_line_its_bottom_edged() {
     let mut missing = Vec::new();
@@ -1237,11 +1237,23 @@ fn a_field_rests_on_the_line_its_bottom_edged() {
             }
         }
     }
-    for state in ["select:hover", "select:focus", ".search:hover", ".search:focus", ".setting:hover"] {
+    for state in ["select:hover", ".search:hover", ".setting:hover"] {
         if declared(STYLE, state, "border-color").as_deref() != Some("var(--edge)") {
             missing.push(format!(
                 "{state} border-color: {:?}, not var(--edge)",
                 declared(STYLE, state, "border-color")
+            ));
+        }
+    }
+    // Focused, its border turned 2 px accent: its 1 px and a 1 px inset shadow, nothing in it moved (D162).
+    for (name, value) in [
+        ("border-color", "var(--color-accent)"),
+        ("box-shadow", "inset 0 0 0 1px var(--color-accent)"),
+    ] {
+        if declared(STYLE, "select:focus", name).as_deref() != Some(value) {
+            missing.push(format!(
+                "select:focus {name}: {:?}, not {value}",
+                declared(STYLE, "select:focus", name)
             ));
         }
     }
@@ -1272,15 +1284,30 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
     );
 }
 
-/// D155: a button's focus ring is the design system's, as `.button` draws it: 2 px of the accent,
-/// 2 px off (the design audit's F3; WCAG 2.2 SC 2.4.7). Its components read no `--ring-width`: the
-/// design system's tokens make none.
+/// D155, D162: a button's focus ring is the design system's, 2 px of the accent (the design audit's F3;
+/// WCAG 2.2 SC 2.4.7, 2.4.13): 2 px off a button with a shape of its own, 2 px in, on the tint, on one
+/// without (option A, the decider's revisions, item 7). Its components read no `--ring-width`: the
+/// design system's tokens make none. Every control's family is the e2e's (RINGS).
 #[test]
 fn a_buttons_focus_ring_is_the_design_systems() {
-    let ring = declared(STYLE, ".button:focus-visible", "outline");
-    assert_eq!(ring.as_deref(), Some("2px solid var(--color-accent)"));
-    assert_eq!(declared(STYLE, "button:focus-visible", "outline"), ring);
-    assert_eq!(declared(STYLE, "button:focus-visible", "outline-offset").as_deref(), Some("2px"));
+    for (selector, offset) in [
+        (".button.primary:focus-visible", "2px"),
+        (".button.secondary:focus-visible", "2px"),
+        (".button.destructive:focus-visible", "2px"),
+        (".button.ghost:focus-visible", "-2px"),
+        (".tab:focus-visible", "-2px"),
+    ] {
+        assert_eq!(
+            declared(STYLE, selector, "outline").as_deref(),
+            Some("2px solid var(--color-accent)"),
+            "{selector}"
+        );
+        assert_eq!(declared(STYLE, selector, "outline-offset").as_deref(), Some(offset), "{selector}");
+    }
+    assert_eq!(
+        declared(STYLE, ".button.ghost:focus-visible", "background").as_deref(),
+        Some("var(--color-tint)")
+    );
 }
 
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
@@ -1642,6 +1669,95 @@ fn a_value_outside_the_tokens_is_counted() {
     }
     assert!(!found.iter().any(|one| one.starts_with(".b")), "{found:?}");
     assert_eq!(found.len(), 6, "{found:?}");
+}
+
+/// D148: the surfaces already migrated, `tests/look-migrated.txt`: on them the ratchet is at 0, for good. The
+/// export's README names them (`scripts/design-export.py`).
+const MIGRATED: &str = include_str!("look-migrated.txt");
+
+fn migrated() -> Vec<(&'static str, Vec<&'static str>)> {
+    MIGRATED
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let (name, prefixes) = line.split_once('\t').expect("look-migrated.txt: a name, a tab, its prefixes");
+            (name, prefixes.split(',').map(str::trim).collect())
+        })
+        .collect()
+}
+
+/// The classes and ids a selector names, `.x` and `#x`; not those inside a `:not(…)`, which it does not name.
+fn named(selector: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    let mut negated = 0;
+    for (at, c) in selector.char_indices() {
+        // A `:not(` opens one level; any other `(` inside one (`:nth-child(2)`) opens one more, closed by its `)`.
+        if selector[at..].starts_with(":not(") || (c == '(' && negated > 0 && !selector[..at].ends_with(":not")) {
+            negated += 1;
+        } else if c == ')' && negated > 0 {
+            negated -= 1;
+        } else if negated == 0 && (c == '.' || c == '#') {
+            let rest = &selector[at + 1..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                .unwrap_or(rest.len());
+            if rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                found.push(&selector[at..at + 1 + end]);
+            }
+        }
+    }
+    found
+}
+
+/// `.palette` names `.palette` and `.palette-list`, not `.paletted`; `.first-` names each `.first-…`.
+fn of_surface(name: &str, prefix: &str) -> bool {
+    name == prefix || (name.starts_with(prefix) && (prefix.ends_with('-') || name[prefix.len()..].starts_with('-')))
+}
+
+/// Each value outside tokens.css written on a migrated surface, with the surface it is on.
+fn outside_on_migrated(style: &str, surfaces: &[(&str, Vec<&str>)]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (selector, body) in rules(style) {
+        let names = named(&selector);
+        let Some((surface, _)) = surfaces
+            .iter()
+            .find(|(_, prefixes)| names.iter().any(|n| prefixes.iter().any(|p| of_surface(n, p))))
+        else {
+            continue;
+        };
+        for one in outside_the_tokens(&format!("{selector} {{{body}}}")) {
+            found.push(format!("{surface}: {one}"));
+        }
+    }
+    found
+}
+
+#[test]
+fn a_migrated_surface_writes_no_value_outside_the_tokens() {
+    let surfaces = migrated();
+    assert!(!surfaces.is_empty(), "look-migrated.txt names no surface");
+    let found = outside_on_migrated(OUTSIDE, &surfaces);
+    assert!(
+        found.is_empty(),
+        "a surface already migrated writes a value outside tokens.css: read it from a token of ui/tokens.css\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn a_value_on_a_migrated_surface_is_refused() {
+    let surfaces = vec![("the palette", vec![".palette"]), ("the share menu", vec!["#share-"])];
+    let style = ".palette-list { padding: 13px; }\n\
+                 #frame .palette { color: #fff; }\n\
+                 #share-menu:hover { gap: var(--sp-2); }\n\
+                 .paletted { margin: 3px; }\n\
+                 .field:not(.palette-field) { padding: 5px; }\n\
+                 .row:not(:nth-child(2) .palette) { padding: 6px; }\n\
+                 .other { font-size: 13px; }";
+    let found = outside_on_migrated(style, &surfaces);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].starts_with("the palette: .palette-list: padding: 13px"), "{found:?}");
+    assert!(found[1].starts_with("the palette: #frame .palette: color: #fff"), "{found:?}");
 }
 
 /// D120 changes nothing drawn: each of the window's older names is the value it had before `tokens.css`

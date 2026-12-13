@@ -1504,27 +1504,82 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
                "     return stop ? Number(stop[1]) * (stop[2] === '%' ? f.getBoundingClientRect().width / 100 : 1) : null; })()}; })}")
 
 
-# Every button shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality): its ring as
-# the design system's, 2 px solid --color-accent, 2 px away (D155, the design audit's F3; WCAG 2.2 SC 2.4.7). Says
-# how many were focused and, for each other one, what it drew; the focus given back to nothing. A tab is the tab
-# component's, its ring inside its segment (components.css), which D154 redraws; a button in a closed disclosure is
-# not reached.
-RINGS = ("const root = document.querySelector(arguments[0]) ?? document, p = document.createElement('i');"
-         " p.style.color = 'var(--color-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();"
-         " const all = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.disabled"
-         "  && getComputedStyle(b).visibility !== 'hidden' && !b.matches('[role=tab]') && !(b.closest('details:not([open])') && !b.closest('summary')));"
-         " const off = all.map((b) => { b.focus({preventScroll: true}); const s = getComputedStyle(b);"
-         "  const got = [document.activeElement === b, b.matches(':focus-visible'), s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset];"
-         "  return got[0] && got[1] && got[2] === 'solid' && got[3] === '2px' && got[4] === accent && got[5] === '2px' ? null : [b.id || b.className, ...got]; })"
-         "  .filter(Boolean);"
-         " document.activeElement?.blur(); return {focused: all.length, accent, off}")
+# The focus ring fitted to each control (D162, option A; the decider's revisions, item 7): every control a person reaches
+# by Tab belongs to exactly one family, named here by selector, never guessed from its look. OUTSIDE, a control with a
+# shape of its own (a filled or bordered button, play, a chip, a card that holds its radio): its ring 2 px
+# --color-accent, 2 px out, following its radius. INSIDE, one without (a ghost or icon button, a tab, a row, a link):
+# its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
+# The same lists as the rules of components.css; a control in none, or in two, is a fault of its own. A menu's items,
+# reached by the arrows (tabindex -1, WAI-ARIA APG's roving focus), are among them.
+RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, #small .record, #small .stop, button.setting,"
+                " .setting select, input[type=checkbox], input[type=radio], .drawing")
+RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
+               " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
+# PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
+# deliberate exception to INSIDE's, a whole panel never tinted (a tinted one is a fault: ines's mP1) —, at 3:1 against
+# the page's ground under it.
+RING_PANEL = "[role=tabpanel]"
+RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
+# What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
+# a setting's select its pill.
+RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .setting"
+
+# Every control shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality), in the
+# page's current theme: its family's ring (WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13), at least 3:1 against the ground under it
+# (the first opaque ancestor out, the tint in, the field's own ground), no sticky element over its four corners, its box
+# the same focused or not (± 0 px). Says how many were focused and, for each other one, what it drew; the focus given
+# back to nothing and each pane's scroll as it was. A control in a closed disclosure is not reached.
+RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
+         " const probe = (v) => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+         " const accent = probe('var(--color-accent)'), tint = probe('var(--color-tint)');"
+         " const rgba = (c) => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length < 3 ? null : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };"
+         " const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };"
+         " const ratio = (a, b) => { const [x, y] = [lum(rgba(a)), lum(rgba(b))].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };"
+         " const ground = (e) => { for (let a = e; a; a = a.parentElement) { const c = rgba(getComputedStyle(a).backgroundColor); if (c && c[3] >= 1) return getComputedStyle(a).backgroundColor; }"
+         "  return getComputedStyle(document.documentElement).backgroundColor; };"
+         " const scrolled = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth).map((e) => [e, e.scrollTop, e.scrollLeft]);"
+         " const [wx, wy] = [scrollX, scrollY];"
+         " const all = [...root.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex], [role=tab], [role=slider]')].filter((b) => (b.tabIndex >= 0 || b.matches('[role=menuitem]'))"
+         "  && b.getClientRects().length && !b.disabled && b.type !== 'hidden' && getComputedStyle(b).visibility !== 'hidden'"
+         "  && !(b.closest('details:not([open])') && !b.closest('details:not([open]) > summary')));"
+         " const box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };"
+         " const off = all.map((b) => {"
+         "  const name = b.id || b.getAttribute('aria-label') || b.className || b.tagName.toLowerCase();"
+         "  const kin = [['outside', OUT], ['inside', IN], ['panel', PANEL], ['field', FIELD]].filter(([, sel]) => b.matches(sel)).map(([k]) => k);"
+         "  if (kin.length !== 1) return [name, 'family', kin, b.tagName.toLowerCase(), b.className];"
+         "  const family = kin[0], h = (b.matches('input[type=radio], .setting select') && b.closest(HOLDER)) || b;"
+         "  b.focus(); document.activeElement?.blur(); const rest = box(h); b.focus(); const s = getComputedStyle(h), at = box(h);"
+         "  s.outlineColor; for (const a of h.getAnimations?.() ?? []) a.finish();"
+         "  const faults = [];"
+         "  if (!(document.activeElement === b && b.matches(':focus-visible'))) faults.push(['not focused by the keyboard', document.activeElement?.id]);"
+         "  if (rest.some((v, i) => Math.abs(v - at[i]) > 0.01)) faults.push(['box moved', rest, at]);"
+         "  const corners = [[at[0] + 1, at[1] + 1], [at[0] + at[2] - 1, at[1] + 1], [at[0] + 1, at[1] + at[3] - 1], [at[0] + at[2] - 1, at[1] + at[3] - 1]];"
+         "  const covered = corners.map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => !(e && (h.contains(e) || e.contains(h))));"
+         "  if (covered.length) faults.push(['covered', covered.map((e) => e ? (e.id || e.className || e.tagName) : null)]);"
+         "  if (family === 'field') {"
+         "   const sides = ['Top', 'Right', 'Bottom', 'Left'].map((k) => [s['border' + k + 'Width'], s['border' + k + 'Color']]);"
+         "   const inset = /inset/.test(s.boxShadow) && rgba(s.boxShadow) && s.boxShadow.startsWith(accent) ? parseFloat((s.boxShadow.match(/(-?[\\d.]+)px/g) || [])[3] ?? 0) : 0;"
+         "   const ring = sides.every(([w, c]) => c === accent) ? parseFloat(sides[0][0]) + inset : 0;"
+         "   const under = rgba(s.backgroundColor)?.[3] >= 1 ? s.backgroundColor : ground(h.parentElement);"
+         "   if (ring !== 2 || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || ratio(accent, under) < 3)"
+         "    faults.push(['field', sides, s.boxShadow, s.outlineStyle, s.outlineWidth, ratio(accent, under)]);"
+         "  } else {"
+         "   const way = family === 'outside' ? '2px' : '-2px',"
+         "    under = family === 'outside' ? ground(h.parentElement) : family === 'panel' ? ground(h) : s.backgroundColor;"
+         "   if (!(s.outlineStyle === 'solid' && s.outlineWidth === '2px' && s.outlineColor === accent && s.outlineOffset === way)"
+         "    || (family === 'inside' && s.backgroundColor !== tint) || (family === 'panel' && s.backgroundColor === tint) || ratio(accent, under) < 3)"
+         "    faults.push([family, s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset, s.backgroundColor, ratio(accent, under)]);"
+         "  }"
+         "  return faults.length ? [name, family, ...faults] : null; }).filter(Boolean);"
+         " document.activeElement?.blur(); for (const [e, t, l] of scrolled) { e.scrollTop = t; e.scrollLeft = l; } scrollTo(wx, wy);"
+         " return {focused: all.length, accent, tint, off}")
 
 
 def rings_off(browser, scope: str) -> dict:
     """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
     ActionChains(browser).send_keys(Keys.TAB).perform()
     time.sleep(0.2)
-    return browser.execute_script(RINGS, scope)
+    return browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
 
 
 def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
@@ -1533,7 +1588,7 @@ def rings_in(browser, scope: str, key: str = Keys.TAB) -> dict:
     browser.execute_script("window.__ringsWas = document.activeElement")
     ActionChains(browser).send_keys(key).perform()
     time.sleep(0.2)
-    got = browser.execute_script(RINGS, scope)
+    got = browser.execute_script(RINGS, scope, RING_OUTSIDE, RING_INSIDE, RING_PANEL, RING_FIELD, RING_HOLDER)
     browser.execute_script("window.__ringsWas?.focus({preventScroll: true}); delete window.__ringsWas")
     return got
 
@@ -3116,7 +3171,7 @@ def first_run_screens(now: dt.datetime) -> None:
                 check(f"{lang}: (1) « Continuer » its chevron after its words, hidden from a screen reader (v5)",
                       go[1] and go[0] in ("Continuer", "Continue"), go)
                 rings = rings_off(browser, "#welcome")
-                check(f"{lang}: (1) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                check(f"{lang}: (1) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                       rings["focused"] > 0 and rings["off"] == [], rings)
                 drawn = browser.execute_script(PICTURE, "#first-choice")
                 check(f"{lang}: (1) v5's picture of two voices into a page, before the title, hidden from a screen reader, its tokens' colours, its motion over within 5 s",
@@ -3323,7 +3378,7 @@ def first_run_ready(now: dt.datetime) -> None:
             # Screen (2), the sound checked, then « Ça marche » (CV holds it).
             wait_for(browser, lambda b: b.find_elements(By.ID, "first-works") and b.find_element(By.ID, "first-works").is_displayed(), 10)
             rings = rings_in(browser, "#welcome")
-            check(f"{short}: (2) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}: (2) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             press(browser, "first-works")
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
@@ -3331,7 +3386,7 @@ def first_run_ready(now: dt.datetime) -> None:
                   shown, browser.execute_script(pane))
             empty_led(browser, f"{short}: (3) the first run's end")
             rings = rings_in(browser, "#empty")
-            check(f"{short}: (3) every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}: (3) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
@@ -4511,10 +4566,11 @@ echo '{{"available":true,"installed":true,"supported":true}}'
             # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
             # unfolds it, Tab reaches its switch; each stop's focus seen.
             browser.execute_script("document.querySelector('#settings input, #settings select, #settings button').focus()")
-            # The focus seen, measured: its ring drawn — an outline or a shadow —, on the element or on the
-            # choice that holds it; `:focus-visible` alone is true under `outline: none` (WCAG 2.4.7).
+            # The focus seen, measured: its ring drawn — an outline or a shadow, or a field's border turned 2 px (D162) —,
+            # on the element or on the choice that holds it; `:focus-visible` alone is true under `outline: none` (WCAG 2.4.7).
             stop = ("const ring = (n) => { if (!n) return false; const s = getComputedStyle(n);"
-                    " return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'; };"
+                    " return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'"
+                    " || (n.matches('input, select, textarea') && parseFloat(s.borderTopWidth) >= 2); };"
                     "const e = document.activeElement;"
                     "return [e.id || e.className || e.tagName, e.matches(':focus-visible') && (ring(e) || ring(e.closest('.choice')))]")
             stops = []
@@ -7362,8 +7418,8 @@ def summary_sent(now: dt.datetime) -> None:
               browser.execute_script(offered) and browser.execute_script(
                   "return !!document.getElementById('send-open').closest('.minutes-actions')"), browser.execute_script(offered))
         # Several destinations: « Envoyer… » names none of them (#1239, marc) — the panel does; a name only when there is one.
-        several = browser.execute_script("const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), b.title] : null")
-        check("six destinations: « Envoyer… » keeps its name and tooltip, naming none of them (#1239)", several == ["Envoyer…", "Envoyer…"], several)
+        several = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+        check("six destinations: « Envoyer… » keeps its name and tooltip, naming none of them (#1239)", several == ["Envoyer…", "Envoyer…", False], several)
         # By keyboard alone: the button reached and pressed by Enter, the panel's first destination focused.
         browser.execute_script("document.getElementById('send-open').focus()")
         ActionChains(browser).send_keys(Keys.ENTER).perform()
@@ -7530,8 +7586,8 @@ def confidential_sent(now: dt.datetime) -> None:
             check(f"{short}: a confidential meeting with a summary offers « Envoyer… » (D119)", shown, browser.execute_script(offered))
             # One destination: « Envoyer… » says where in its name and tooltip (#1239), its panel as before.
             where = {"fr": "Envoyer à «\xa0#équipe\xa0»…", "en": "Send to “#équipe”…"}[short]
-            named_send = browser.execute_script("const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), b.title] : null")
-            check(f"{short}: one destination, « Envoyer… » names it: « {where} » (#1239)", named_send == [where, where], named_send)
+            named_send = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim() : null; }; const b = document.getElementById('send-open'); return b ? [b.getAttribute('aria-label'), tip(b), b.hasAttribute('title')] : null")
+            check(f"{short}: one destination, « Envoyer… » names it: « {where} » (#1239)", named_send == [where, where, False], named_send)
 
             def choose():
                 # By keyboard alone: « Envoyer… » reached and pressed by Enter, the destination by Enter. Absent, it
@@ -8628,9 +8684,13 @@ KEY_STOP = (
     "const [r, x0, x1, y0, y1] = bounds(), shows = showing();"
     "const top = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);"
     "const seen = shows || [[r.top, r.bottom].map(Math.round), innerHeight, top ? top.id || `${top.tagName}.${top.className}` : null];"
-    "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
+    "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow,"
+    " s.borderTopWidth, s.borderTopColor].join('|'); };"
     "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true, preventScroll: true});"
-    "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
+    # A field shows its focus by its border turned 2 px accent (D162's field family): a system select has no other mark,
+    # WebKitGTK reading no inset shadow on it.
+    "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'"
+    " || (n.matches('input, select, textarea') && parseFloat(s.borderTopWidth) >= 2);"
     "done([e === document.body ? 'body' : e.dataset.ce, e.id || `${e.tagName}.${e.className}`,"
     " drawn && focused !== rest && document.activeElement === e, seen]); };"
     "settle();")
@@ -10210,9 +10270,10 @@ def meeting_actions_bar(now: dt.datetime) -> None:
     print("MA. a meeting's page: one bar of actions in words, « Plus » a menu, « Mettre à la corbeille » asked in a dialog (D121)")
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     bar = ("const b = document.getElementById('meeting-actions'); if (!b) return null;"
-           " return [...b.querySelectorAll(':scope > button, :scope > .more > button')].filter((e) => !e.hidden).map((e) => ({id: e.id,"
-           " words: e.querySelector('.label')?.textContent.trim() ?? '', count: e.querySelector('.count')?.textContent.trim() ?? '',"
-           " name: e.getAttribute('aria-label') ?? e.textContent.trim(), icon: !!e.querySelector('svg'), popup: e.getAttribute('aria-haspopup'),"
+           " return [...b.querySelectorAll(':scope > button, :scope > .tipped > button, :scope > .more > button, :scope > .more > .tipped > button')].filter((e) => !e.hidden).map((e) => ({id: e.id,"
+           " words: e.querySelector('.words')?.textContent.trim() ?? '', count: e.querySelector('.count')?.textContent.trim() ?? '',"
+           " name: (e.getAttribute('aria-labelledby') ? e.getAttribute('aria-labelledby').split(/\\s+/).map((i) => document.getElementById(i)?.textContent.trim() ?? '').join(' ') : null)"
+           "  ?? e.getAttribute('aria-label') ?? e.textContent.trim(), icon: !!e.querySelector('svg'), popup: e.getAttribute('aria-haspopup'),"
            " expanded: e.getAttribute('aria-expanded')}))")
     menu = ("const m = document.getElementById('more-menu'); if (!m || m.hidden || !m.getClientRects().length) return null;"
             " return {role: m.getAttribute('role'), items: [...m.querySelectorAll('[role=menuitem]')].map((i) => [i.id, i.textContent.trim(), i.classList.contains('destructive')])}")
@@ -10236,10 +10297,10 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             "---\ncontract: minutes/v3\nmade: 2026-11-24T23:55:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
             f"## 1.\n\nLe devis part.\n\n## 2.\n\n{actions}\n## 3.\n\n- Rien\n")
     for language, theme, said in (
-        ("fr_FR.UTF-8", "light", {"share": "Partager", "dates": "Agenda", "redo": "Refaire", "more": "Plus", "folder": "Ouvrir le dossier",
+        ("fr_FR.UTF-8", "light", {"share": "Partager", "dates": "Agenda", "redo": "Refaire", "more": "Plus d’actions", "folder": "Ouvrir le dossier",
                                   "trash": "Mettre à la corbeille", "ask": "Mettre cette réunion à la corbeille ?", "holds": ["audio", "transcription", "compte rendu"],
                                   "restore": "restaurer", "cancel": "Annuler"}),
-        ("en_US.UTF-8", "dark", {"share": "Share", "dates": "Calendar", "redo": "Redo", "more": "More", "folder": "Open folder",
+        ("en_US.UTF-8", "dark", {"share": "Share", "dates": "Calendar", "redo": "Redo", "more": "More actions", "folder": "Open folder",
                                  "trash": "Move to trash", "ask": "Move this meeting to the trash?", "holds": ["audio", "transcript", "summary"],
                                  "restore": "restore", "cancel": "Cancel"}),
     ):
@@ -10251,11 +10312,13 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             browser.execute_script(f"location.hash = '#/meeting/{dated.name}'")
             drawn = wait_for(browser, lambda b: b.execute_script(bar), 10)
             got = browser.execute_script(bar) or []
-            # The three, in their order, each its words and its icon; the dates' count beside « Agenda »; no « Refaire »,
+            # The three, in their order (D144, criterion 2: the hybrid bar): « Partager ▾ » and « Agenda 2 » each its icon and
+            # its words, « ⋯ » its icon alone, named « Plus d'actions »; the dates' count beside « Agenda »; no « Refaire »,
             # which each card carries (D160).
-            check(f"{short}: one bar, « {said['share']} », « {said['dates']} 2 », « {said['more']} », each its words and its icon, no « {said['redo']} » (D121, D160)",
+            check(f"{short}: one bar, « {said['share']} ▾ », « {said['dates']} 2 » an icon and words, « ⋯ » an icon alone named « {said['more']} », no « {said['redo']} » (D144 2, D160)",
                   drawn and [(b["id"], b["words"], b["count"], b["icon"]) for b in got]
-                  == [("share-open", said["share"], "", True), ("dates-open", said["dates"], "2", True), ("more-open", said["more"], "", True)], got)
+                  == [("share-open", said["share"], "", True), ("dates-open", said["dates"], "2", True), ("more-open", "", "", True)]
+                  and next((b for b in got if b["id"] == "more-open"), {}).get("name") == said["more"], got)
             # Each accessible name begins with its visible words, the count in it too (WCAG 2.5.3).
             check(f"{short}: each name begins with its visible words, the count in it (WCAG 2.5.3)",
                   bool(got) and all(b["name"].startswith(b["words"]) and b["count"] in b["name"] for b in got), [b["name"] for b in got])
@@ -10271,15 +10334,45 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             # icon and has none (the coordinator's audit of #1301).
             chevrons = browser.execute_script(
                 "return ['share-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
-                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.label'); })")
-            check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none (v5)",
-                  chevrons == [True, False], chevrons)
+                " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.words') === true; })")
+            # « ⋯ » holds one glyph, its ellipsis, and no chevron beside it (D144b, ines' mutant mM1 on #1587).
+            glyphs = browser.execute_script("return document.querySelectorAll('#more-open svg').length")
+            check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none, its ellipsis its only glyph (v5)",
+                  chevrons == [True, False] and glyphs == 1, [chevrons, glyphs])
             # Before the cards in the focus order, and no positive tabindex anywhere.
             order = browser.execute_script(
                 "const b = document.getElementById('meeting-actions'), c = document.querySelector('#meeting .card');"
                 " return [!!b && !!c && !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING),"
                 " [...document.querySelectorAll('[tabindex]')].filter((e) => e.tabIndex > 0).length]")
             check(f"{short}: the bar before the cards in the focus order, no positive tabindex (D121)", order == [True, 0], order)
+            # D144, criterion 2: the focus order is the sidebar, the page's header and its actions, the tabs, the content —
+            # each tabbable control's place read in the order the keyboard meets them (no positive tabindex: the DOM's).
+            browser.set_window_size(1100, 800)
+            places = browser.execute_script(
+                "const t = document.querySelector('#meeting [role=tablist]');"
+                " return [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]"
+                " .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length && !e.closest('[hidden], [role=menu], dialog'))"
+                " .map((e) => e.closest('#sidebar') ? 0 : !e.closest('#meeting') ? -1 : t && t.contains(e) ? 2"
+                "  : t && (t.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING) ? 1 : t ? 3 : 1).filter((p) => p >= 0)")
+            check(f"{short}: the focus order the sidebar, the header and its actions, the tabs, the content (D144 2)",
+                  bool(places) and places == sorted(places) and {0, 1, 2, 3} <= set(places), places)
+            # At 420 px the bar and the confidential switch hold on one line, their boxes' tops within 1 px (D144 2).
+            browser.set_window_size(420, 800)
+            browser.execute_script(f"location.hash = '#/meeting/{dated.name}'")
+            LINE = ("const a = document.getElementById('meeting-actions'), p = document.getElementById('confidential-switch');"
+                    " if (!a || !p || !a.getClientRects().length || !p.getClientRects().length) return null;"
+                    " const tops = [...a.querySelectorAll(':scope > button, :scope > .more > button, :scope > .tipped > button, :scope .more .tipped > button')]"
+                    " .filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect().top);"
+                    " return {tops: tops.concat([p.getBoundingClientRect().top]).map(Math.round), wide: document.documentElement.scrollWidth <= innerWidth}")
+            lined = wait_for(browser, lambda b: (lambda q: bool(q) and max(q["tops"]) - min(q["tops"]) <= 1)(b.execute_script(LINE)), 5)
+            check(f"{short}: 420 px, the bar and the confidential switch on one line, their tops within 1 px, nothing sideways (D144 2)",
+                  lined and browser.execute_script(LINE)["wide"], browser.execute_script(LINE))
+            found = axe_violations(browser)
+            check(f"{short}, {theme}: 420 px, no violation of axe's WCAG 2.2 A and AA rules (D144 2)", found == [], found)
+            shot_themed(browser, f"d144-bar-420-{short}-{theme}", theme)
+            browser.set_window_size(1100, 800)
+            browser.execute_script(f"location.hash = '#/meeting/{dated.name}'")
+            wait_for(browser, lambda b: b.execute_script(bar), 10)
             # « Plus »: a menu button; Enter opens its menu, the focus on its first entry; « Mettre à la corbeille » last, destructive.
             browser.execute_script("document.getElementById('more-open')?.focus()")
             ActionChains(browser).send_keys(Keys.ENTER).perform()
@@ -10293,7 +10386,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             found = axe_violations(browser)
             check(f"{short}, {theme}: the menu open, no violation of axe's WCAG 2.2 A and AA rules (D121)", found == [], found)
             rings = rings_in(browser, "[role=menu]:not([hidden])", Keys.ARROW_DOWN)
-            check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}, {theme}: the menu open, every item reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             # Escape closes it, the focus back on « Plus ».
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
@@ -10314,7 +10407,7 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             # Shot for the eye against v5's screens: the bar under the dialog's scrim, the dialog asking.
             shot_themed(browser, f"ma-trash-asked-{short}-{theme}", theme)
             rings = rings_in(browser, "dialog[open]")
-            check(f"{short}, {theme}: the dialog open, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{short}, {theme}: the dialog open, every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             kept = wait_for(browser, lambda b: b.execute_script(dialog) is None and b.execute_script(focused) == "more-open", 3)
@@ -10332,6 +10425,102 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             check(f"{short}: its audio alone, nothing to make again: no « {said['redo']} » in the bar, « {said['more']} » still (D121)",
                   nothing and "more-open" in ids and browser.execute_script("return !document.querySelector('#redo-open, #minutes-redo, #transcript-redo')"), ids)
 
+
+
+def meeting_icon_tooltips(now: dt.datetime) -> None:
+    """IT. D144, criterion 3: every icon-only control of a meeting's page has an accessible name, and the design system's
+    tooltip shows it on hover and on the keyboard's focus; Escape hides it, the focus kept; the pointer can move onto it;
+    it stays, no time-out, while the pointer or the focus is on it (still shown 5 s later) (WCAG 2.2 SC 1.4.13); none
+    keeps a native `title`. French light at 1100 px, English dark at 1920 px."""
+    print("IT. a meeting's page: each icon-only control named, its name in the design system's tooltip on hover and focus, no native title (D144 3)")
+    meetings = WORK / "icon-tips"
+    folder = meetings / "2026-11-24_23-30"
+    session(folder, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (folder / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":4.0,"end":7.0,"text":"Inès, tu envoies le devis jeudi ?"}\n'
+        '{"type":"complete","duration":20.0}\n')
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v3\nmade: 2026-11-24T23:55:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis part.\n\n## 2.\n\n- Envoyer le devis — Inès — jeudi [00:04]\n\n## 3.\n\n- Rien\n")
+    # Icon-only: no word of it drawn — a word clipped to nothing, or 1 px as a screen reader's, is not drawn.
+    ICONS = ("const name = (e) => { const l = e.getAttribute('aria-labelledby');"
+             "  const own = (x) => { if (!x) return ''; const c = x.cloneNode(true); c.querySelectorAll('[aria-hidden=true]').forEach((h) => h.remove()); return c.textContent.trim(); };"
+             "  return (l ? l.split(/\\s+/).map((i) => own(document.getElementById(i))).join(' ') : e.getAttribute('aria-label') ?? '').trim(); };"
+             " const drawn = (x) => { const c = getComputedStyle(x); return x.getBoundingClientRect().width > 1 && c.clipPath === 'none' && c.visibility === 'visible'"
+             "  && !/rect\\(0/.test(c.clip); };"
+             " const worded = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())"
+             "  || [...e.querySelectorAll('*')].some((x) => !(x instanceof SVGElement) && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && drawn(x));"
+             " return [...document.querySelectorAll('#meeting button, #meeting a[href], #meeting [role=button], #meeting summary')]"
+             " .filter((e) => e.getClientRects().length && !e.closest('[hidden], [role=menu], .tooltip, dialog') && e.querySelector('svg') && !worded(e))"
+             " .map((e, at) => { const h = e.parentElement?.classList.contains('tipped') ? e.parentElement : null, t = h?.querySelector(':scope > .tooltip');"
+             "  if (!e.id) e.dataset.tipAt = at;"
+             "  const said = (x) => { const c = x.cloneNode(true); c.querySelectorAll('[aria-hidden=true]').forEach((h) => h.remove()); return c.textContent.trim(); };  return {id: e.id, at, name: name(e), title: e.hasAttribute('title'), tip: t && t.getAttribute('role') === 'tooltip' ? said(t) : null,"
+             "   shown: !!t && getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0', focused: document.activeElement === e}; })")
+    pick = lambda c: (By.ID, c["id"]) if c["id"] else (By.CSS_SELECTOR, f"[data-tip-at='{c['at']}']")
+    seen = lambda b, c: next((x for x in b.execute_script(ICONS) if (x["id"] or x["at"]) == (c["id"] or c["at"])), {})
+    for language, theme, width in (("fr_FR.UTF-8", "light", 1100), ("en_US.UTF-8", "dark", 1920)):
+        short = language[:2]
+        window = Window(meetings, language, "reminder = false\n")
+        window.env.update(GTK_THEME="Adwaita:dark" if theme == "dark" else "Adwaita")
+        with window as browser:
+            browser.set_window_size(width, 800)
+            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "more-open") and b.find_elements(By.ID, "play"), 10)
+            controls = browser.execute_script(ICONS)
+            check(f"{short}, {width} px: the page's icon-only controls found, « ⋯ » among them", any(c["id"] == "more-open" for c in controls),
+                  [c["id"] or c["at"] for c in controls])
+            check(f"{short}, {width} px: each icon-only control named, its name its tooltip's words, none a native title (D144 3)",
+                  bool(controls) and all(c["name"] and c["tip"] == c["name"] and not c["title"] for c in controls), controls)
+            # Its shortcut shown in its tooltip and kept out of its name: the name is the words alone (WCAG 2.5.3, D144b,
+            # ines' mutant mT2 on #1587).
+            copy = browser.execute_script(
+                "const b = document.getElementById('copy-minutes'), l = b?.getAttribute('aria-labelledby'), t = l && document.getElementById(l);"
+                " const k = t?.querySelector('.tip-keys'); return [k ? k.textContent.trim() : null, k?.getAttribute('aria-hidden') ?? null]")
+            words_only = "Copier le compte rendu" if short == "fr" else "Copy summary"
+            check(f"{short}, {width} px: « {words_only} » named by its words alone, its shortcut in its tooltip and out of its name (WCAG 2.5.3)",
+                  next((c["name"] for c in controls if c["id"] == "copy-minutes"), None) == words_only
+                  and bool(copy[0]) and copy[1] == "true", [copy, [c["name"] for c in controls if c["id"] == "copy-minutes"]])
+            for control in controls:
+                label = control["id"] or f"#{control['at']}"
+                element_ = browser.find_element(*pick(control))
+                browser.execute_script("document.activeElement?.blur()")
+                ActionChains(browser).move_to_element(element_).perform()
+                hovered = wait_for(browser, lambda b: seen(b, control).get("shown"), 2)
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                browser.execute_script("arguments[0].focus()", element_)
+                keyed = wait_for(browser, lambda b: seen(b, control).get("shown"), 0.5)
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                hushed = wait_for(browser, lambda b: not seen(b, control).get("shown"), 1)
+                kept = seen(browser, control).get("focused")
+                check(f"{short}, {width} px: « {control['name']} » ({label}): its tooltip on hover and on focus; Escape hides it, the focus kept (D144 3, WCAG 1.4.13)",
+                      hovered and keyed and hushed and kept, [hovered, keyed, hushed, kept, seen(browser, control)])
+            # Hoverable and persistent (SC 1.4.13): « ⋯ » hovered, the pointer moved onto its tooltip, and 5 s later still shown;
+            # the focus on another icon-only control, its tooltip shown 5 s later too.
+            more = next(c for c in controls if c["id"] == "more-open")
+            # The last one found, away from « ⋯ »: the switch beside it, its tooltip wide, would lie over « ⋯ »'s.
+            other = next((c for c in reversed(controls) if c["id"] not in ("more-open", "confidential-switch")), None)
+            browser.execute_script("document.activeElement?.blur()")
+            if other:
+                ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                browser.execute_script("arguments[0].focus()", browser.find_element(*pick(other)))
+            button = browser.find_element(By.ID, "more-open")
+            ActionChains(browser).move_to_element(button).perform()
+            wait_for(browser, lambda b: seen(b, more).get("shown"), 2)
+            tip = browser.execute_script("return document.getElementById('more-open').closest('.tipped')?.querySelector(':scope > .tooltip') ?? null")
+            onto = False
+            if tip is not None:
+                ActionChains(browser).move_to_element_with_offset(button, 0, button.size["height"] // 2 + 2).perform()
+                time.sleep(0.3)
+                ActionChains(browser).move_to_element(tip).perform()
+                time.sleep(0.3)
+                onto = bool(seen(browser, more).get("shown"))
+            time.sleep(5)
+            later = [bool(seen(browser, more).get("shown")), bool(seen(browser, other).get("shown")) if other else True]
+            check(f"{short}, {width} px: the pointer moves onto « ⋯ »'s tooltip, kept; 5 s later it and the focused control's still shown (D144 3, WCAG 1.4.13)",
+                  onto and later == [True, True], [onto, later])
+            shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
 def meeting_exported(now: dt.datetime) -> None:
@@ -12779,7 +12968,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             check(f"{theme}: Tab, then Shift+Tab back to ●: each focus ringed",
                   ring_tab[1] != "none" and ring_tab[2] != "0px" and ring_back[0] == "small-record" and ring_back[1] != "none" and ring_back[2] != "0px", [ring_tab, ring_back])
             rings = rings_off(browser, "#small")
-            check(f"{theme}: at rest, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{theme}: at rest, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             browser.execute_script("document.getElementById('small-record').focus()")
             check(f"{theme}: at rest, the bar 48 high", wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), browser.execute_script("return innerHeight"))
@@ -12800,7 +12989,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             ring_key = browser.execute_script(ring)
             check(f"{theme}: ■ reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
             rings = rings_off(browser, "#small")
-            check(f"{theme}: recording, every button of the bar reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+            check(f"{theme}: recording, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-lock")).click().perform()
             time.sleep(0.3)
@@ -12889,9 +13078,9 @@ def keys_taught(now: dt.datetime) -> None:
         rows = browser.execute_script("return [...document.querySelectorAll('#groups .session')].map((r) => r.getAttribute('href'))")
         browser.execute_script("location.hash = arguments[0]", rows[0])
         wait_for(browser, lambda b: b.find_elements(By.ID, "copy-minutes"), 10)
-        copy = browser.execute_script("const c = document.getElementById('copy-minutes'); return [c.title, c.getAttribute('aria-keyshortcuts')]")
+        copy = browser.execute_script("const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; const c = document.getElementById('copy-minutes'); return [tip(c) ?? '', c.getAttribute('aria-keyshortcuts'), c.hasAttribute('title')]")
         check("« Copier le compte rendu » says Ctrl+Maj+C in its tooltip and to a screen reader",
-              "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C", copy)
+              "Ctrl+Maj+C" in copy[0] and copy[1] == "Control+Shift+C" and copy[2] is False, copy)
         # And in its menu entry, « Partager › Copier le compte rendu », as D128's first criterion asks: the keys at the
         # entry's end, shown; to a screen reader by aria-keyshortcuts, its name its words alone.
         press(browser, "share-open")
@@ -13013,7 +13202,7 @@ def keys_taught(now: dt.datetime) -> None:
         for theme in ("light", "dark"):
             shot_themed(browser, f"cx-sheet-fr-{theme}", theme)
         rings = rings_in(browser, "#keys-sheet")
-        check("the sheet: its button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+        check("the sheet: every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
               rings["focused"] > 0 and rings["off"] == [], rings)
         chord(browser, Keys.ESCAPE)
         check("Échap closes the sheet", wait_for(browser, lambda b: b.execute_script(sheet) is None, 3), browser.execute_script(sheet))
@@ -13941,7 +14130,7 @@ def dates_mentioned(now: dt.datetime) -> None:
             form = browser.execute_script(
                 "const b = document.getElementById('dates-open'), bar = b?.closest('#meeting-actions'), redo = document.getElementById('more-open');"
                 " return b ? {bar: !!bar, before: !!redo && !!(b.compareDocumentPosition(redo) & Node.DOCUMENT_POSITION_FOLLOWING),"
-                " words: b.querySelector('.label')?.textContent ?? '', count: b.querySelector('.count')?.textContent ?? '',"
+                " words: b.querySelector('.words')?.textContent ?? '', count: b.querySelector('.count')?.textContent ?? '',"
                 " name: b.getAttribute('aria-label'), tip: b.title, calendar: !!b.querySelector('svg rect') && b.querySelectorAll('svg path').length === 3} : null")
             counted = {"Dates mentionnées": "2 dates mentionnées", "Dates mentioned": "2 dates mentioned"}[opens]
             label = {"Dates mentionnées": "Agenda", "Dates mentioned": "Calendar"}[opens]
@@ -15852,6 +16041,27 @@ def meeting_details(now: dt.datetime) -> None:
                " return {tag: d.tagName, open: d.open, summary: s ? s.textContent.trim() : null, first: d.firstElementChild === s,"
                " context: inside('context-toggle'), language: inside('meeting-language'), folder: inside('open-folder'),"
                " folders: document.querySelectorAll('#open-folder').length, pill: inside('confidential-switch')}")
+    # D144a: the bar's actions and the sidebar's groups in sentence case — each action's words at the body's size, never
+    # capitals; each group's title as written, its first letter alone a capital (the audit's B2 and m1).
+    CASED = ("const body = getComputedStyle(document.documentElement).getPropertyValue('--fs-body').trim();"
+             " const bar = [...document.querySelectorAll('#meeting-actions > button, #meeting-actions > .more > button')].filter((b) => b.getClientRects().length)"
+             " .map((b) => ({id: b.id, spans: [...b.querySelectorAll('span')].map((t) => { const c = getComputedStyle(t);"
+             " return {text: t.textContent.trim(), transform: c.textTransform, size: c.fontSize}; })}));"
+             " const groups = [...document.querySelectorAll('.sidebar .group > h2')].filter((h) => h.getClientRects().length)"
+             " .map((h) => ({text: h.innerText.trim(), transform: getComputedStyle(h).textTransform}));"
+             " return {body, bar, groups}")
+
+    def cased(where: str, groups: bool) -> None:
+        got = browser.execute_script(CASED)
+        spans = [span for action in got["bar"] for span in action["spans"]]
+        actions = bool(got["bar"]) and all(action["spans"] for action in got["bar"]) and all(
+            span["transform"] == "none" and span["size"] == got["body"] for span in spans)
+        check(f"{where}: each action of the bar in sentence case, at --fs-body ({got['body']})", actions, got["bar"])
+        if groups:
+            titled = bool(got["groups"]) and all(
+                g["transform"] == "none" and g["text"][:1] == g["text"][:1].upper() and g["text"] != g["text"].upper() for g in got["groups"])
+            check(f"{where}: the sidebar's group titles in sentence case", titled, got["groups"])
+
     PILL = ("const b = document.getElementById('confidential-switch'); if (!b) return null;"
             " const probe = document.createElement('span'); probe.style.color = 'var(--color-private)'; document.body.append(probe);"
             " const violet = getComputedStyle(probe).color; probe.remove();"
@@ -15880,55 +16090,58 @@ def meeting_details(now: dt.datetime) -> None:
               bool(pill) and pill["tag"] == "BUTTON" and pill["type"] == "button" and pill["pressed"] == "false" and pill["name"] == "Confidentielle"
               and pill["role"] is None and pill["head"] and pill["lock"] and details and not details["pill"], pill)
         check("no second switch for it anywhere on the page", bool(pill) and pill["switches"] == 0, pill)
-        # Where the pill stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
-        # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px; from 1400 px, the tabs'
-        # threshold, its word shown; under it, an icon button, its lock alone, « Confidentielle » still its name (PILL's).
+        # Where the switch stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
+        # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px. D144, criterion 2: off, its
+        # padlock alone at every width, « Confidentielle » its name; on, a chip, its padlock and its word.
         PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
                  " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
                  " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
                  " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
-                 " nameWithBar: Math.abs(r(t).top - r(a).top) < 20, head: r(h).height, word: r(w).width > 1 && getComputedStyle(w).clipPath === 'none'}")
-        # 1300 px: the whole pill would hold the line there (a row of about 972 px), so only the threshold folds it (nora's y21).
-        for width, wide in ((1920, True), (1400, True), (1300, False), (1100, False)):
+                 " nameWithBar: Math.abs(r(t).top - r(a).top) < 20, head: r(h).height, word: !!w && r(w).width > 1 && getComputedStyle(w).clipPath === 'none',"
+                 " lock: !!p.querySelector('svg') && r(p.querySelector('svg')).width > 0}")
+        # Its name in the design system's tooltip (D144, criterion 3), never a native title.
+        TIP = ("const b = document.getElementById('confidential-switch'), h = b?.closest('.tipped'), t = h?.querySelector(':scope > .tooltip');"
+               " return {title: b?.hasAttribute('title'), tip: t?.getAttribute('role') === 'tooltip' ? t.textContent.trim() : null}")
+        for width in (1920, 1400, 1300, 1100):
             browser.set_window_size(width, 800)
-            placed = wait_for(browser, lambda b, wide=wide: (lambda q: q["barLine"] and q["word"] == wide)(b.execute_script(PLACE)), 3)
+            placed = wait_for(browser, lambda b: (lambda q: q["barLine"] and not q["word"])(b.execute_script(PLACE)), 3)
             place = browser.execute_script(PLACE)
-            check(f"{width} px: the pill at the bar's end, on its line, as v5, {'its word shown' if wide else 'its lock alone'};"
-                  " the header 56 px, the name keeping 200 px at least (D89)",
-                  placed and place["title"] >= 200 and place["nameWithBar"] and place["head"] == 56, place)
-            if wide:
+            tip = browser.execute_script(TIP)
+            check(f"{width} px, off: the switch at the bar's end, on its line, its padlock alone, named « Confidentielle », its name in"
+                  " the design system's tooltip, no native title; the header 56 px, the name keeping 200 px at least (D89, D144 2, 3)",
+                  placed and place["lock"] and place["title"] >= 200 and place["nameWithBar"] and place["head"] == 56
+                  and (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip["title"] is False
+                  and (tip["tip"] or "").startswith("Confidentielle"), [place, tip, browser.execute_script(PILL)])
+            # Its word rendered, clipped — never display:none, which takes it out of its accessible name (AccName) — (nora's y27).
+            folded = browser.execute_script("const b = document.getElementById('confidential-switch'), n = getComputedStyle(b.querySelector('.name'));"
+                                            " return [n.display, n.visibility]")
+            check(f"{width} px, off: its word clipped yet rendered", folded[0] != "none" and folded[1] == "visible", folded)
+            if width in (1920, 1400):
                 time.sleep(0.3)
                 shot_themed(browser, f"d121-details-{width}-light", "light")
                 shot_themed(browser, f"d121-details-{width}-dark", "dark")
-            else:
-                tip = browser.execute_script("return document.getElementById('confidential-switch').title")
-                check(f"{width} px: folded to its icon, still named « Confidentielle », its tooltip saying the name first",
-                      (browser.execute_script(PILL) or {}).get("name") == "Confidentielle" and tip.startswith("Confidentielle"), [browser.execute_script(PILL), tip])
-                # Its word rendered, clipped — never display:none, which takes it out of its accessible name (AccName) —; its
-                # switch not drawn; 32 px wide (nora's y27, y29, y30).
-                folded = browser.execute_script("const b = document.getElementById('confidential-switch'), n = getComputedStyle(b.querySelector('.name')),"
-                                                " w = getComputedStyle(b.querySelector('.sw')); return [n.display, n.visibility, w.display, Math.round(b.getBoundingClientRect().width)]")
-                check(f"{width} px: folded, its word clipped yet rendered, its switch not drawn, 32 px wide",
-                      folded[0] != "none" and folded[1] == "visible" and folded[2] == "none" and abs(folded[3] - 32) <= 1, folded)
-        # As mock-up v5's pill, whole from 1400 px: its word at 600, its little switch after it, drawn only, its knob at rest while off.
-        browser.set_window_size(1400, 800)
-        wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
-        SW = ("const b = document.getElementById('confidential-switch'), w = b && b.querySelector(':scope > .sw');"
-              " return b ? {weight: getComputedStyle(b).fontWeight, sw: !!w && w.getAttribute('aria-hidden') === 'true' && w === b.lastElementChild,"
-              " knob: w ? getComputedStyle(w, '::after').transform : null} : null")
-        sw = browser.execute_script(SW)
-        check("as v5's: its word at 600, its little switch last, hidden from a screen reader, its knob at rest while off",
-              bool(sw) and sw["weight"] == "600" and sw["sw"] and sw["knob"] == "none", sw)
-        # A click: said confidential, the file written, violet; drawn again, still so.
+        # A click: said confidential, the file written, violet; a chip, its padlock and its word, at every width.
+        browser.set_window_size(1100, 800)
         browser.find_element(By.ID, "confidential-switch").click()
         on = wait_for(browser, lambda b: (b.execute_script(PILL) or {}).get("pressed") == "true" and (folder / "confidential").exists(), 5)
         pill = browser.execute_script(PILL)
         check("a click: aria-pressed true, the meeting said confidential on disk, the pill violet (PDR-0008)", on and pill["violet"], pill)
-        knob = wait_for(browser, lambda b: (b.execute_script(SW) or {}).get("knob") not in (None, "none"), 2)
-        check("on: its little switch's knob slid", knob, browser.execute_script(SW))
-        # Back to 1100 px, the window's default: the rest, and its shots, on the pill folded to its lock.
+        for width in (1920, 1100, 420):
+            browser.set_window_size(width, 800)
+            if width == 420:
+                browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
+            chip = wait_for(browser, lambda b: (lambda q: q["word"] and q["lock"])(b.execute_script(PLACE)), 5)
+            check(f"{width} px, on: a chip, its padlock and its word, still named « Confidentielle » (D144 2)",
+                  chip and (browser.execute_script(PILL) or {}).get("name") == "Confidentielle", [browser.execute_script(PLACE), browser.execute_script(PILL)])
+        ONE = ("const p = document.getElementById('confidential-switch'), a = document.getElementById('meeting-actions');"
+               " const tops = [...a.querySelectorAll('button')].filter((b) => b.getClientRects().length && !b.closest('[role=menu]')).map((b) => b.getBoundingClientRect().top);"
+               " return {tops: tops.concat([p.getBoundingClientRect().top]).map(Math.round), wide: document.documentElement.scrollWidth <= innerWidth}")
+        one = browser.execute_script(ONE)
+        check("420 px, on: the bar and the chip on one line, their tops within 1 px, nothing sideways (D144 2)",
+              max(one["tops"]) - min(one["tops"]) <= 1 and one["wide"], one)
+        # Back to 1100 px, the window's default: the rest, and its shots, on the chip.
         browser.set_window_size(1100, 800)
-        wait_for(browser, lambda b: b.execute_script(PLACE)["word"] is False, 3)
+        wait_for(browser, lambda b: b.execute_script(PLACE)["word"], 3)
         browser.execute_script("window.__old = document.getElementById('confidential-switch'); refresh()")
         wait_for(browser, lambda b: b.execute_script("const t = document.getElementById('confidential-switch'); return !!t && t !== window.__old"), 10)
         pill = browser.execute_script(PILL)
@@ -16020,7 +16233,8 @@ def meeting_details(now: dt.datetime) -> None:
         check("420 px: the pill and « Détails » there, nothing overflowing sideways",
               browser.find_element(By.ID, "confidential-switch").is_displayed() and browser.execute_script(DETAILS) and not sideways, sideways)
         place = browser.execute_script(PLACE)
-        check("420 px: the pill folded to its lock", place["word"] is False, place)
+        check("420 px, on: a chip, its padlock and its word, as at every width (D144 2)", place["word"] is True and place["lock"] is True, place)
+        cased("420 px", False)
         time.sleep(0.3)
         shot_themed(browser, "d121-details-420-light", "light")
         shot_themed(browser, "d121-details-420-dark", "dark")
@@ -16037,10 +16251,18 @@ def meeting_details(now: dt.datetime) -> None:
         time.sleep(0.3)
         shot_themed(browser, "d121-details-1100-light", "light")
         shot_themed(browser, "d121-details-1100-dark", "dark")
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            cased(f"1100 px, {theme}", True)
+        browser.execute_script("document.documentElement.style.cssText = ''")
+        browser.set_window_size(1920, 900)
+        time.sleep(0.3)
+        cased("1920 px", True)
     with Window(meetings, "en_US.UTF-8") as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{names[0]}'")
         wait_for(browser, lambda b: b.execute_script(DETAILS) and b.execute_script(PILL), 10)
+        cased("in English, 1100 px", True)
         details, pill = browser.execute_script(DETAILS), browser.execute_script(PILL)
         check("in English: « Meeting details », the pill « Confidential »",
               bool(details) and details["summary"] == "Meeting details" and bool(pill) and pill["name"] == "Confidential", (details, pill))
@@ -16303,7 +16525,7 @@ def player_when_it_plays(now: dt.datetime) -> None:
         PLAY = ("const b = document.getElementById('play'), t = document.getElementById('played'); if (!b || !t) return null;"
                 " const s = getComputedStyle(t), probe = document.createElement('span'); probe.style.fontFamily = 'var(--font-text)'; t.parentNode.append(probe);"
                 " const text = getComputedStyle(probe).fontFamily; probe.remove();"
-                " return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.title,"
+                " const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; return {width: Math.round(b.getBoundingClientRect().width * 10) / 10, label: b.getAttribute('aria-label'), title: b.hasAttribute('title') ? 'native' : tip(b),"
                 " icon: b.matches('.button.icon') && b.querySelectorAll(':scope > svg.glyph').length === 1,"
                 " words: [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).length,"
                 " at: t.textContent, family: s.fontFamily, face: s.fontFamily === text && !/mono/i.test(s.fontFamily), tabular: s.fontVariantNumeric.includes('tabular-nums')}")
@@ -16839,6 +17061,15 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("drawn again while a line is corrected: its field stays, what is typed, the caret and the focus kept, nothing saved",
               redrawn == typed and typed[1:] == [5, 5] and (heard / "transcript.jsonl").read_text() == file_before
               and len(browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .correcting")) == 1, [typed, redrawn])
+        # Its pencil stays hidden beside the field: the makings painted again skip the line corrected, its pencil
+        # wrapped by its tooltip (D144b, ines' mutant mC2 on #1587).
+        pencil_shown = browser.execute_script("const f = document.querySelector('#meeting .lines .correcting');"
+                                              " const p = f && f.closest('li').querySelector('.edit'); return p ? p.hidden : null")
+        browser.execute_script("paintMakings()")
+        pencil_painted = browser.execute_script("const f = document.querySelector('#meeting .lines .correcting');"
+                                                " const p = f && f.closest('li').querySelector('.edit'); return p ? p.hidden : null")
+        check("drawn again, the makings painted while a line is corrected: its pencil stays hidden beside the field",
+              pencil_shown is True and pencil_painted is True, [pencil_shown, pencil_painted])
         browser.execute_script("const f = document.activeElement; f.select(); const d = new DataTransfer(); d.setData('text/plain', arguments[0]);"
                                "f.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true}))", "  Le budget de Jiri\nest validé.  ")
         keys(browser, Keys.ENTER)
@@ -18791,7 +19022,7 @@ def pages_seen(now: dt.datetime) -> None:
                         if page == "meeting":
                             open_details(browser)
                         rings = rings_off(browser, shown)
-                        check(f"{theme}: {page}, every button reached by the keyboard ringed 2 px --color-accent, 2 px away (D155)",
+                        check(f"{theme}: {page}, every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                               rings["focused"] > 0 and rings["off"] == [], rings)
                         if page == "meeting":
                             meeting_head_v5(browser, theme)
@@ -20671,20 +20902,20 @@ def main() -> int:
                 " const named = [...c.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === 'Refaire…');"
                 " const b = named[0], r = b?.getBoundingClientRect();"
                 " return {count: named.length, top: !!b && !!b.closest('.top') && b.closest('.card') === c, icon: !!b?.querySelector('svg'), words: b?.textContent.trim() ?? null,"
-                " tip: b?.title ?? null, size: r && r.width ? [Math.round(r.width), Math.round(r.height)] : null}; })")
+                " tip: b?.hasAttribute('title') ? 'native' : ((e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; })(b), size: r && r.width ? [Math.round(r.width), Math.round(r.height)] : null}; })")
             bar_redo = browser.execute_script("const b = document.getElementById('meeting-actions');"
                                               " return [!!document.getElementById('redo-open'), [...(b?.querySelectorAll('button') ?? [])].filter((e) => /^Refaire/.test(e.getAttribute('aria-label') ?? e.textContent.trim())).length]")
             check("each card's header exactly one « Refaire… », an icon button named and its tooltip, 32 px where shown; the bar none (D160)",
                   all(c and c["count"] == 1 and c["top"] and c["icon"] and c["words"] == "" and c["tip"] == "Refaire…" for c in on_cards)
                   and any(c["size"] == [32, 32] for c in on_cards) and bar_redo == [False, 0], [on_cards, bar_redo])
             actions = browser.execute_script(
-                "return ['copy-minutes', 'copy-transcript'].map(id => document.getElementById(id)).map(e => [e.id, e.textContent.trim(), e.getAttribute('aria-label'), e.title,"
+                "const tip = (e) => { const t = e?.closest('.tipped')?.querySelector(':scope > .tooltip'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; }; return ['copy-minutes', 'copy-transcript'].map(id => document.getElementById(id)).map(e => [e.id, e.textContent.trim(), e.getAttribute('aria-label'), e.hasAttribute('title') ? 'native' : tip(e),"
                 " e.classList.contains('icon-button') && e.querySelectorAll('svg.glyph').length === 1])")
             searched = browser.execute_script("return !!document.getElementById('search').previousElementSibling?.matches('svg.glyph')")
             check("the transcript's search holds its icon, as the sidebar's (D89)", searched)
             # Its tooltip also says its shortcut (D128a, as CX checks); its name stays the action alone.
             check("each secondary action of a card: an icon button, its tooltip and its name (D89, D128a)", actions == [
-                ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu (Ctrl+Maj+C)", True],
+                ["copy-minutes", "", "Copier le compte rendu", "Copier le compte rendu Ctrl+Maj+C", True],
                 ["copy-transcript", "", "Copier la transcription", "Copier la transcription", True]], actions)
             # D89, board 4: the meeting's settings in one row of 32 px controls, in « Détails » (D121 4b); the context opened from it.
             open_details(browser)
@@ -22354,6 +22585,7 @@ def main() -> int:
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)
+    meeting_icon_tooltips(now)
     channel_added_from_page(now)
     meeting_exported(now)
     redo_from_the_bar(now)
