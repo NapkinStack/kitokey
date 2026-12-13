@@ -16601,6 +16601,15 @@ def transcript_corrected(now: dt.datetime) -> None:
         check("drawn again while a line is corrected: its field stays, what is typed, the caret and the focus kept, nothing saved",
               redrawn == typed and typed[1:] == [5, 5] and (heard / "transcript.jsonl").read_text() == file_before
               and len(browser.find_elements(By.CSS_SELECTOR, "#meeting .lines .correcting")) == 1, [typed, redrawn])
+        # Its pencil stays hidden beside the field: the makings painted again skip the line corrected, its pencil
+        # wrapped by its tooltip (D144b, ines' mutant mC2 on #1587).
+        pencil_shown = browser.execute_script("const f = document.querySelector('#meeting .lines .correcting');"
+                                              " const p = f && f.closest('li').querySelector('.edit'); return p ? p.hidden : null")
+        browser.execute_script("paintMakings()")
+        pencil_painted = browser.execute_script("const f = document.querySelector('#meeting .lines .correcting');"
+                                                " const p = f && f.closest('li').querySelector('.edit'); return p ? p.hidden : null")
+        check("drawn again, the makings painted while a line is corrected: its pencil stays hidden beside the field",
+              pencil_shown is True and pencil_painted is True, [pencil_shown, pencil_painted])
         browser.execute_script("const f = document.activeElement; f.select(); const d = new DataTransfer(); d.setData('text/plain', arguments[0]);"
                                "f.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true}))", "  Le budget de Jiri\nest validé.  ")
         keys(browser, Keys.ENTER)
