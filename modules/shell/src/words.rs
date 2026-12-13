@@ -871,8 +871,8 @@ pub struct Window {
     /// where it is fetched from (D126's welcome caption, #1461, D165). When: the button is offered. At most:
     /// one line. Placeholders: {} its size, {} its host.
     pub llm_from: &'static str,
-    /// Shows: under a meeting's offer of the transcription model (#933), its size, that it comes once, and
-    /// where from (D165). When: the button is offered. At most: one line. Placeholders: {} its size, {} its
+    /// Shows: under a meeting's offer of the transcription model (#933), and the first run's (D174), its size,
+    /// that it comes once, and where from (D165). When: the button is offered. At most: one line. Placeholders: {} its size, {} its
     /// host.
     pub fetch_once_from: &'static str,
     /// Shows: in the box of a model's button pressed, become its progress (D165). When: the model is being
@@ -2125,9 +2125,10 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
     /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
-    /// The gesture and its size, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »).
+    /// The gesture alone, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »); its size
+    /// is the caption beside it, `fetch_once_from`, never in the label (D174).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
-    /// here yet. At most: one line. Placeholders: {} its size.
+    /// here yet. At most: one line. Placeholders: none.
     pub welcome_fetch: &'static str,
     /// Shows: the first run's assistant (D58), under that button. When: Whisper's model is not here
     /// yet. At most: no limit. Placeholders: {} the host.
@@ -2889,7 +2890,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Off (you can turn it on in Settings)",
             welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
             welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Set up transcription ({}, once)",
+            welcome_fetch: "Set up transcription",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -3556,7 +3557,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
             welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Préparer la transcription ({}, une seule fois)",
+            welcome_fetch: "Préparer la transcription",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",

@@ -81,7 +81,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5); held by the script's own test, red on main today"
+      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5), except `--text-tertiary`, which keeps `#5F6777` because v5's `#6B7385` reads 4.24:1 to 4.44:1 on the canvas, sunken and tint grounds, under WCAG 1.4.3's 4.5:1 that `tests/look.rs` holds, and the script names that exception with its reason; held by the script's own test, red on main today (amended 2026-12-13 by the coordinator: accessibility comes before the mock-up; the decider's approval of this change is the gesture)"
       - "Given the raw-value test of D148, when it runs, then the meeting page's and the recording bar's rules of `window.css` are in its list of migrated screens and no raw font size, radius or hex remains in them; held by the shell's tests"
   - id: D178
     title: "The keyboard probe covers every menu: « Refaire ▾ », « Partager ▾ », « ⋯ » and Settings' tabs answer arrows, Home, End and Escape"
@@ -260,7 +260,7 @@ Merge conflicts are the main risk of this cycle: five lots touch `window.css`. T
 | D175 | a person with a second monitor at 200 % | zoom with Ctrl +, quit, relaunch: the zoom is where it was left |
 | D178 | a person with Orca | open « Partager ▾ » and Settings' tabs by keyboard: Orca reads each item and tab |
 | D179 | a person on Windows with a contrast theme on (Settings, Accessibility, Contrast themes) | open a meeting, Settings and the bar, then Tab through them: every control has a border and every focus is ringed |
-| D180 | the decider | on launchpad.net, create the PPA `kitokey`, register an upload key (`gpg --full-generate-key`, then *Change your OpenPGP keys*), and store its private part as the repository's Actions secret `LAUNCHPAD_GPG_KEY` (Settings, Secrets and variables, Actions) |
+| D180 | the decider | done (relayed by the coordinator, 2026-12-13): the PPA `napkinstack/kitokey`, owned by the Launchpad team ~napkinstack, its upload key's private part in the organisation's Actions secret `LAUNCHPAD_GPG_KEY`, shared between its projects |
 | D176 | the decider | look at the six shots in each language and say which, if any, is not what the listing should show |
 
 ## Out of scope

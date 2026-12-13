@@ -49,3 +49,4 @@ pub mod transcription;
 pub mod trial;
 pub mod voices;
 pub mod words;
+pub mod zoom;
