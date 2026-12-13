@@ -2245,6 +2245,18 @@ toast.addEventListener("focusin", (event) => {
   toastWaits();
 });
 toast.addEventListener("focusout", () => setTimeout(toastRuns));
+// D161, criterion 1 (WCAG 2.4.11, C43): a control taking the focus under the toast is scrolled above it, 8 px clear —
+// scroll-padding-bottom covers the browser's own scrolling, not a control already in view under the toast.
+document.addEventListener("focusin", (event) => toastClear(event.target));
+
+function toastClear(control) {
+  if (toast.hidden || !(control instanceof Element) || toast.contains(control) || location.hash === "#/small") return;
+  const said = toast.getBoundingClientRect();
+  const box = control.getBoundingClientRect();
+  if (box.left < said.right && said.left < box.right && box.bottom > said.top - 8 && box.top < said.bottom) {
+    window.scrollBy({ top: box.bottom - (said.top - 8), behavior: "instant" });
+  }
+}
 toast.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   event.stopPropagation();

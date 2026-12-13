@@ -10908,8 +10908,24 @@ def focus_kept(now: dt.datetime) -> None:
                 check(f"{size[0]}×{size[1]}: a copy said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
                       shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Diagnostic copié", "overName": False, "overControl": False, "inside": True}
                       and after[:2] == before[:2], {"said": got, "before": before, "after": after})
-                check(f"{size[0]}×{size[1]}: no control of the page under the toast, which goes up instead (#1329's audit, D120)",
-                      shown and got is not None and got["under"] == [], got)
+                # D161 amends #1329's « it goes up instead »: the toast lies over the content (AdwToastOverlay); a control
+                # that takes the focus under it, by Tab, is scrolled above it, 8 px clear (WCAG 2.4.11, C43).
+                target = got["under"][0] if got and got["under"] else None
+                if target:
+                    browser.execute_script(
+                        "const t = document.getElementById('toast'), to = document.getElementById(arguments[0]);"
+                        " const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                        ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]'));"
+                        " all[all.indexOf(to) - 1]?.focus({preventScroll: true})", target)
+                    ActionChains(browser).send_keys(Keys.TAB).perform()
+                    time.sleep(0.3)
+                clear_of = browser.execute_script(
+                    "const t = document.getElementById('toast'), a = document.activeElement; if (t.hidden) return null;"
+                    " const s = t.getBoundingClientRect(), r = a.getBoundingClientRect();"
+                    " return [a.id || a.tagName.toLowerCase(), Math.round(s.top - r.bottom), r.left < s.right && s.left < r.right]")
+                check(f"{size[0]}×{size[1]}: a control reached by Tab under the toast is scrolled above it, 8 px clear (D161 criterion 1, amending #1329's audit; WCAG 2.4.11)",
+                      shown and (target is not None or size[0] != 420) and (target is None or (clear_of is not None and clear_of[0] == target and clear_of[1] >= 7)),
+                      {"under": got["under"] if got else None, "focus": clear_of})
             browser.set_window_size(1100, 700)
             # #906: a drawing already under way when the user moves the focus — its page read, then held —
             # gives it back, once it ends, to the control the user went to, never to the one left. `listed`,
@@ -10955,6 +10971,8 @@ def focus_kept(now: dt.datetime) -> None:
                  lambda b: keys(b, Keys.ARROW_DOWN), lambda: "keep" in settings())
             if browser.execute_script("const p = document.getElementById('general-advanced-panel'); return !!p && p.hidden"):
                 press(browser, "general-advanced")
+            # The toast closed first, as a user would before clicking under it (D161: it lies over the content).
+            browser.execute_script("document.querySelector('#toast .toast-close')?.click()")
             kept(browser, "Settings, the developer mode turned by a click", "developer",
                  lambda b: ActionChains(b).click(b.find_element(By.ID, "developer")).perform(), lambda: "developer = true" in settings(), mouse=True)
             kept(browser, "Settings, the logs' level chosen by the arrows", "log-level",
