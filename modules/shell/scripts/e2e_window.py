@@ -19872,6 +19872,9 @@ def store_shots(now: dt.datetime) -> None:
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
         " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
+        " groups: shown('#found .found-group > h2.found-head').map(h => h.textContent),"
+        " hint: shown('#settings .engine-card[data-engine=auto] .facts').map(f => { const r = [...f.getClientRects()], b = r.at(-1);"
+        " return {text: f.textContent, top: Math.round(r[0].top), bottom: b ? Math.round(b.bottom * 10) / 10 : null, gap: b ? Math.round((innerHeight - b.bottom) * 10) / 10 : null}; }),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
         " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
@@ -20041,6 +20044,7 @@ def store_shots(now: dt.datetime) -> None:
             taken[f"{short}/2-recording.png"] = browser.execute_script(
                 "return {time: document.getElementById('page-time')?.textContent ?? null,"
                 " meters: [...document.querySelectorAll('#meeting .page-level')].map(e => Number(e.getAttribute('aria-valuenow'))),"
+                " bars: [...document.querySelectorAll('#meeting .page-level')].map(e => [...e.children].map(i => i.style.height)),"
                 " first: document.querySelector('#groups .session')?.getAttribute('href') ?? null, name: arguments[0]}",
                 f"#/meeting/{recording.name}")
             nothing_private(browser, f"{short}/2-recording")
@@ -20122,6 +20126,23 @@ def store_shots(now: dt.datetime) -> None:
           len(taken) == 2 and all(on["time"] and re.fullmatch(r"\d+:\d\d:\d\d", on["time"]) and re.search(r"[1-9]", on["time"])
                                   and len(on["meters"]) == 2 and all(level > 0 for level in on["meters"])
                                   and on["first"] == on["name"] for on in taken.values()), taken)
+    # D176: a recording a minute in, both meters moving — each side's trace of bars at several heights, its levels drawn
+    # from the seed the shot reports, so that a shot made again shows the same —, as a buyer's call would.
+    def seconds(said: str | None) -> int:
+        return sum(int(part) * 60 ** at for at, part in enumerate(reversed(said.split(":")))) if said and re.fullmatch(r"\d+:\d\d:\d\d", said) else -1
+    minute = {shot: {"time": on["time"], "heights": [len(set(bars)) for bars in on.get("bars", [])], "seed": on.get("seed")} for shot, on in taken.items()}
+    check("D176: the recording shot, a minute in at least, both meters moving at several heights, from the seed it reports",
+          len(minute) == 2 and all(seconds(on["time"]) >= 60 and len(on["heights"]) == 2 and min(on["heights"]) >= 3
+                                   and isinstance(on["seed"], int) for on in minute.values()), minute)
+    # D176: the list's search shows its results grouped, as D127a draws them (titles, minutes, transcripts): two groups at least.
+    grouped = {shot: page["groups"] for shot, page in shown.items() if shot.endswith("3-list.png")}
+    check("D176: the list shot shows the search's results grouped, two groups at least, each under its heading (D127a)",
+          len(grouped) == 2 and all(len(heads) >= 2 for heads in grouped.values()), grouped)
+    # D176: Settings' Auto hint whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
+    hinted = {shot: page["hint"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
+    check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge",
+          len(hinted) == 2 and all(said and all(h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8 for h in said) for said in hinted.values()),
+          hinted)
     # The word sought marked where it is found, in each line or row kept (#1078): accents and case aside, as the search.
     fold = lambda text: "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
     marks = {shot: page["marked"][1] for shot, page in shown.items() if shot.endswith("3-list.png")}
