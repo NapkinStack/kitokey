@@ -26,7 +26,9 @@
   holds a placeholder (D102): the identity is Partner Center's, or there is no package. `windows/trial.ps1`,
   run by `windows-app.yml`, signs it for the run and installs, upgrades and removes it; `windows/certify.ps1`
   has the certification kit test it, `windows/appcert.py` says its report — read in `scripts/test.sh` from
-  `tests/appcert-report.xml`, cut from a report the kit wrote on the runner.
+  `tests/appcert-report.xml`, cut from a report the kit wrote on the runner. `windows/msix-size.json`: the
+  MSIX's size in bytes, with the version, commit and run that built it (D102) — the baseline a later
+  threshold reads; measured from the run's artefact, rewritten by hand when a release moves it.
 - Each package is made in a throwaway container of its system, so that `rpmbuild`, `dpkg` and the
   libraries they read are that system's, and nothing is installed on the workstation.
 

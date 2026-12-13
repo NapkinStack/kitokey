@@ -390,6 +390,14 @@ with tempfile.TemporaryDirectory() as work:
     check("a report without a test fails the run: a kit that tested nothing is never a pass", appcert.verdict(empty) == 2)
 check("the notes for certification say what stands between the package and a submission, the kit's failure in it",
       "## What stands between the package and a submission" in certification and "Blocked executables" in certification)
+# D102, criterion 3: the MSIX's size, recorded with the commit it was built from, the baseline later thresholds read.
+try:
+    size = json.load(open(os.path.join(os.path.dirname(mac), "windows", "msix-size.json"), encoding="utf-8"))
+except (OSError, ValueError) as error:
+    size = {"error": str(error)}
+check("the MSIX's size is recorded with its version, the commit and the run that built it (windows/msix-size.json)",
+      isinstance(size.get("bytes"), int) and size["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{40}", str(size.get("commit")))
+      and re.fullmatch(r"\d+\.\d+\.\d+", str(size.get("version"))) and isinstance(size.get("run"), int), size)
 print("test: passed" if not failed else "test: FAILED")
 sys.exit(failed)
 PY
