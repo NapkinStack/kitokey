@@ -2024,8 +2024,18 @@ function paintRefused(refused) {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, zoom, unreadable, refused }) {
   document.documentElement.lang = words.locale;
+  // D175: the full window at the zoom left, over GNOME's text scale, read once at its first drawing.
+  if (!zoomTaken && zoomed()) {
+    zoomTaken = true;
+    zoomKept = zoom ?? 1;
+    zoomApply();
+    window.__TAURI__.core.invoke("text_scale").then((scale) => {
+      textScale = scale;
+      zoomApply();
+    }).catch(() => {});
+  }
   // The header's gesture, as the board has it: start or stop, with the shortcut beside.
   // The sidebar's secondary actions: icons, each with its tooltip and its name; the header's one
   // action stays the recording's (D69, D89).
@@ -4486,11 +4496,17 @@ document.addEventListener("keydown", (event) => {
 // do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). Never with Alt:
 // Windows says AltGr as Ctrl and Alt, and AltGr with the 0 key types « @ » on AZERTY. On the window, before any
 // field's own keys, as a browser's zoom is. The bar never zooms.
-let zoomLevel = 1;
+// D175: the zoom left is kept, and opened again over GNOME's text scale, which Ctrl 0 comes back to — as Firefox
+// and GNOME Web keep a site's zoom over the system's text size. Not kept: the zoom still holds until the next start.
+let zoomKept = 1;
+let textScale = 1;
+let zoomTaken = false;
+const zoomApply = () => window.__TAURI__.webview.getCurrentWebview().setZoom(Math.round(textScale * zoomKept * 100) / 100);
 const zoomBy = (event, change) => {
   event.preventDefault();
-  zoomLevel = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomLevel + change) * 10) / 10));
-  window.__TAURI__.webview.getCurrentWebview().setZoom(zoomLevel);
+  zoomKept = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomKept + change) * 10) / 10));
+  zoomApply();
+  window.__TAURI__.core.invoke("settings_saved", { change: { zoom: zoomKept } }).catch(() => {});
 };
 const zoomed = () => window.__TAURI__.webview.getCurrentWebview().label === "main";
 window.addEventListener("keydown", (event) => {
@@ -7744,12 +7760,13 @@ async function showWelcome(again, words) {
     } else if (engine === "whisper" && fetchable) {
       // The tray's own fetch, its size and host shown first (D36); how far is said where Settings
       // and the tray say it.
-      primary = button("welcome-go", "button primary", fill(words.welcome_fetch, size(fetchable.bytes, words)), async () => {
+      // Its verb alone; its size and host the caption beside it, never in the label (D174, as the App Store's « Obtenir »).
+      primary = button("welcome-go", "button primary", words.welcome_fetch, async () => {
         if (!(await save())) return;
         await invoke("model_fetch").catch(() => {});
         done();
       });
-      from = element("p", "says welcome-from", fill(words.welcome_fetch_from, fetchable.host));
+      from = element("p", "says welcome-from", fill(words.fetch_once_from, size(fetchable.bytes, words), fetchable.host));
       from.id = "welcome-host";
     } else {
       primary = button("welcome-go", "button primary", words.welcome_done, async () => {

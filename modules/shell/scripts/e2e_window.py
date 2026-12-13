@@ -21111,7 +21111,7 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
             got = browser.execute_script(read)
             if got and got["role"] == "progressbar":
                 seen.append(got)
-                if found is None and got["now"] not in (None, "0"):
+                if found is None:
                     found = axe_violations(browser)
             elif seen:
                 break
