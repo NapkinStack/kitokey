@@ -15825,6 +15825,7 @@ EMPTY_READ = ("const e = document.getElementById('empty'); if (!e || e.hidden) r
               "  heading: t?.tagName ?? null, title: t?.textContent ?? null, sentence: document.getElementById('none-do').textContent,"
               "  record: box('empty-record'), example: box('empty-example'), keys: box('empty-keys'),"
               "  first: !!(record.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING) && record.tabIndex >= 0 && example.tabIndex >= 0,"
+              "  keysOwn: document.getElementById('empty-keys')?.parentElement === c,"
               "  illus: !!e.querySelector('svg.illus'), moving: s ? s.getAnimations({subtree: true}).length : null}")
 
 
@@ -15854,18 +15855,25 @@ def empty_pictured(now: dt.datetime) -> None:
         check("its bars two voices, --color-voice-you and --color-voice-others, flowing into a minutes card whose K tile is --color-accent, light and dark (D163)",
               drawn and not wrong, wrong)
         check("the pane a region named by its title, a heading; one sentence under it (D163, AdwStatusPage)",
-              got.get("region") and got.get("labelled") == "none" and got.get("heading") == "H2" and bool(got.get("title"))
+              got.get("region") and got.get("labelled") == "none" and got.get("heading") == "H1" and bool(got.get("title"))
               and len(re.findall(r"[.!?…](?:\s|$)", got.get("sentence") or "")) == 1,
               {k: got.get(k) for k in ("region", "labelled", "heading", "title", "sentence")})
         record, example, keys = got.get("record") or {}, got.get("example") or {}, got.get("keys") or {}
         check("« Démarrer » primary and the example secondary, side by side (± 1 px), the primary first in Tab, the shortcut below them (D163)",
               "primary" in record.get("cls", "") and "secondary" in example.get("cls", "") and "ghost" not in example.get("cls", "")
               and abs(record.get("top", -99) - example.get("top", 99)) <= 1 and example.get("left", 0) > record.get("right", 9999) - 1
-              and got.get("first") and keys.get("top", -1) >= max(record.get("bottom", 9999), example.get("bottom", 9999)),
-              [record, example, keys, got.get("first")])
+              and got.get("first") and keys.get("top", -1) >= max(record.get("bottom", 9999), example.get("bottom", 9999))
+              and got.get("keysOwn"),
+              [record, example, keys, got.get("first"), got.get("keysOwn")])
         check("its motion seen as it is drawn (D163)", (early.get("moving") or 0) > 0, early.get("moving"))
         still = wait_for(browser, lambda b: (b.execute_script(EMPTY_READ) or {}).get("moving") == 0, 5)
         check("its motion run once, then none: getAnimations() on the picture empty (D163, D126's convention)", still, (browser.execute_script(EMPTY_READ) or {}).get("moving"))
+        # The list drawn again, as a setting written or a meeting ended draws it: the same picture kept, its motion not
+        # started over (D126's convention, as the first run's picture, nora #1372).
+        browser.execute_script("document.querySelector('#empty svg.empty-picture').dataset.mark = 'kept'; return refresh()")
+        again = browser.execute_script("const s = document.querySelector('#empty svg.empty-picture');"
+                                       " return s ? [s.dataset.mark ?? null, s.getAnimations({subtree: true}).length] : null")
+        check("the list drawn again: the same picture kept, its motion not started over (D163, D126's convention)", again == ["kept", 0], again)
         for theme in ("light", "dark"):
             forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
             if forced:
