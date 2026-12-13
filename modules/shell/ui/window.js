@@ -1766,7 +1766,8 @@ async function readMakings() {
 const meetingSaid = new Map();
 
 function saidMadeHere(before, now, opened) {
-  if (!before || !now || !document.hasFocus() || words === null) return;
+  // The bar names the meeting and its stage itself, « Ouvrir » beside it (D109): it says no toast for it.
+  if (!before || !now || !document.hasFocus() || words === null || location.hash === "#/small") return;
   const more = (counts, name) => (now[counts]?.[name] ?? 0) > (before[counts]?.[name] ?? 0) && name !== opened;
   const open = (name) => ({ label: words.toast_open, act: () => { location.hash = `#/meeting/${encodeURIComponent(name)}`; } });
   for (const name of Object.keys(now.made ?? {})) {

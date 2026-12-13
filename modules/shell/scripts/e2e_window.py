@@ -5921,7 +5921,7 @@ def announced(now: dt.datetime) -> None:
             room = browser.execute_script(
                 "const h = document.getElementById('toast'), e = document.scrollingElement; if (!h) return [e.scrollHeight <= e.clientHeight, null];"
                 " const t = h.getBoundingClientRect();"
-                " const over = [...document.querySelectorAll('button, [role=button], a[href]')].filter((c) => c.getClientRects().length)"
+                " const over = [...document.querySelectorAll('button, [role=button], a[href]')].filter((c) => !h.contains(c) && c.getClientRects().length)"
                 ".filter((c) => { const r = c.getBoundingClientRect(); return r.left < t.right && t.left < r.right && r.top < t.bottom && t.top < r.bottom; }).map((c) => c.id);"
                 " return [e.scrollHeight <= e.clientHeight, over]")
             check("in the bar, « Copié » said by its toast inside the window, over none of its buttons, nothing to scroll, nothing in place (D120)",
