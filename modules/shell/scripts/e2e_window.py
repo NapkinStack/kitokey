@@ -2349,6 +2349,9 @@ def service_named(now: dt.datetime) -> None:
         browser.execute_script("refresh()")
         drawn = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
         check("drawn anew while it asks: Tester stays disabled", drawn and browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"))
+        # Waiting, said by aria-disabled: the pointer over it « not-allowed », as over a disabled button (D170, criterion 2; the audit's V5).
+        cursor = browser.execute_script("const t = document.getElementById('transcription-test'); return [t.getAttribute('aria-disabled'), getComputedStyle(t).cursor]")
+        check("drawn anew while it asks: Tester, aria-disabled, shows the cursor not-allowed (D170, criterion 2)", cursor == ["true", "not-allowed"], cursor)
         browser.execute_script("window.answer()")
         kept = wait_for(browser, lambda b: b.execute_script(said).startswith("Ça fonctionne\u00a0: un extrait audio de test a été transcrit"), 10)
         check("drawn anew while it asks: the answer is said on the page as it is", kept and not browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'") and browser.execute_script("return window.asked") == 1, browser.execute_script(said))
@@ -6651,6 +6654,12 @@ def sound_checked(now: dt.datetime) -> None:
                       held and got["play"] and dict(got["shown"]).get("check-call") == "Un appel utilise le micro\u00a0: pas de son de test, il serait entendu dans l’appel. Faites parler quelqu’un dans l’appel et regardez la jauge."
                       and "check-bluetooth" not in dict(got["shown"]), got)
                 shot_themed(browser, "check-sound-call-light", "light")
+                # Disabled, it looks and acts disabled (D170, criterion 2; the audit's V4): its opacity lowered, its border
+                # solid as a secondary's — never dashed —, the pointer over it « not-allowed », as every disabled button's.
+                looks = browser.execute_script("const s = getComputedStyle(document.getElementById('check-play'));"
+                                               " return [s.cursor, s.borderTopStyle, parseFloat(s.opacity)]")
+                check("a call holds a microphone: « Jouer un son de test » drawn disabled — lowered, its border solid, the cursor not-allowed (D170, criterion 2)",
+                      looks[0] == "not-allowed" and looks[1] == "solid" and looks[2] < 1, looks)
                 refused = browser.execute_script("return window.__TAURI__.core.invoke('sound_check_mark')")
                 check("the shell refuses a test sound while a call holds a microphone", refused == {"marked": False}, refused)
                 # Closed and opened again, « Jouer un son de test » pressed at once, the call still held: nothing plays.
