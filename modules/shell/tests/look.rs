@@ -963,7 +963,7 @@ const CONTROL_PARTS: [&str; 18] = [
 
 /// The heights a control keeps under 32 px, each with its reason: a box to tick, a switch's track
 /// inside its setting, a time in a line of text that is a link and no button.
-const SMALLER: [(&str, f64); 8] = [
+const SMALLER: [(&str, f64); 10] = [
     (".choice input, .row input[type=\"checkbox\"]", 20.0),
     // A card's radio, drawn by the design system at the window's box size (#1310): the card is its target.
     (".engine-card input, .option-card input", 20.0),
@@ -974,6 +974,10 @@ const SMALLER: [(&str, f64); 8] = [
     (".line-time", 24.0),
     // A toast's action, a link in its sentence: 24 px, WCAG 2.5.8's minimum target.
     (".toast .button", 24.0),
+    // What had left before a meeting was said confidential, a chip of 24 px (D159 4): WCAG 2.5.8's minimum target.
+    ("#confidential-left", 24.0),
+    // The player's play, round and 36 px (D164), as v5 and the site draw it.
+    ("#play", 36.0),
     // The language's list inside its 32 px setting: no minimum of its own, read since #739.
     (".setting select", 0.0),
 ];
@@ -2109,7 +2113,8 @@ fn a_cards_radio_is_ringed_in_the_edge_role() {
 /// #1312's audit against mock-up v5: a component's class may share a name with one of window.css's global rules —
 /// the window's own, until its screens come over — only if the component sets again each property that rule sets:
 /// `.progress .label` took window.css's `.label` capitals and letter-spacing. The chip's icon at 16 px, as v5's
-/// `.ico`; the toast 72 px above the window's foot, as v5 sets it, clear of a bar of actions there; a card's radio
+/// `.ico`; the toast 12 px above the content pane's foot (D161's first criterion, which replaces v5's 72 px above the
+/// window's foot; the e2e holds its box clear of every control); a card's radio
 /// centred on its name's line; a neutral chip on a chosen card edged in the edge role.
 #[test]
 fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
@@ -2178,10 +2183,7 @@ fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
     assert_eq!(leaks, Vec::<String>::new());
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "width").as_deref(), Some("16px"));
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "height").as_deref(), Some("16px"));
-    assert_eq!(
-        given(COMPONENTS, ".toast", "bottom").as_deref(),
-        Some("calc(var(--sp-8) * 2 + var(--sp-2))")
-    );
+    assert_eq!(given(COMPONENTS, ".toast", "bottom").as_deref(), Some("var(--sp-3)"));
     assert_eq!(given(COMPONENTS, ".engine-card input", "align-self").as_deref(), Some("center"));
     // Read by its selector as written: `bodies_of` unfolds `:is()`, which would cut `:has()`.
     let edged = rules(COMPONENTS)
@@ -2260,5 +2262,57 @@ fn monospace_is_for_keys_alone() {
         set,
         Vec::<String>::new(),
         "rules of window.css setting monospace other than `.keys`"
+    );
+}
+
+/// D159: a meeting's marks coloured by the state they say, from the existing roles alone. The map from each mark's
+/// rule to its role; the e2e's `marks_coloured` measures the colours computed, their contrast on what is under them
+/// and each state's shape. This only keeps the map from drifting: a rule renamed or given another colour.
+const MARK_ROLES: [(&str, &str); 8] = [
+    (".marks", "--color-text-soft"),
+    (".marks .mark.locked", "--color-private"),
+    (".chip.locked", "--color-private"),
+    (".chip.live", "--color-record"),
+    (".chip.cut", "--color-warning"),
+    (".chip.making", "--color-accent"),
+    (".chip.making.failed", "--color-warning"),
+    (".chip.gone", "--color-text-soft"),
+];
+
+#[test]
+fn each_mark_is_the_colour_of_its_role() {
+    let rules = rules(include_str!("../ui/window.css"));
+    let wrong: Vec<String> = MARK_ROLES
+        .iter()
+        .filter(|(selector, role)| {
+            let colour = rules
+                .iter()
+                .filter(|(written, _)| written == selector)
+                .flat_map(|(_, body)| body.split(';').filter_map(|one| one.split_once(':')))
+                .rfind(|(key, _)| key.trim() == "color")
+                .map(|(_, value)| value.trim().to_string());
+            colour.as_deref() != Some(&format!("var({role})"))
+        })
+        .map(|(selector, role)| format!("{selector} is not var({role})"))
+        .collect();
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+/// D159 3: the ring on a row whose minutes are being made, its arc the accent and its track the edge. The e2e's
+/// `ring_on_row` measures them computed and their contrast; this keeps the rules from drifting.
+#[test]
+fn the_rows_ring_is_the_accent_on_the_edge() {
+    let rules = rules(include_str!("../ui/window.css"));
+    let stroke = |selector: &str| {
+        rules
+            .iter()
+            .filter(|(written, _)| written == selector)
+            .flat_map(|(_, body)| body.split(';').filter_map(|one| one.split_once(':')))
+            .rfind(|(key, _)| key.trim() == "stroke")
+            .map(|(_, value)| value.trim().to_string())
+    };
+    assert_eq!(
+        [stroke(".ring .arc"), stroke(".ring .track")],
+        [Some("var(--color-accent)".to_string()), Some("var(--color-edge)".to_string())]
     );
 }

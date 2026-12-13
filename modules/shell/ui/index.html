@@ -57,7 +57,7 @@ html[data-theme="dark"] { background-color: #0F1115; }
   <div id="settings-banner-live" role="status"></div>
   <p id="pane-said" class="note warn" role="status" hidden></p>
   <button type="button" id="pane-again" class="button secondary" hidden></button>
-  <section id="empty" class="empty" hidden><div class="card"><p id="none" class="none"></p><p id="none-do" class="says"></p><kbd id="empty-keys" class="keys" hidden></kbd><button type="button" id="empty-record" class="button primary"></button><button type="button" id="empty-example" class="button ghost"></button><p id="empty-failed" class="says" role="alert" hidden></p><button type="button" id="empty-again" class="button primary" hidden></button></div><p id="empty-folder" class="folder"></p></section>
+  <section id="empty" class="empty" aria-labelledby="none" hidden><div class="card"><h1 id="none" class="none"></h1><p id="none-do" class="says"></p><div class="empty-actions"><button type="button" id="empty-record" class="button primary"></button><button type="button" id="empty-example" class="button secondary"></button></div><kbd id="empty-keys" class="keys" hidden></kbd><p id="empty-failed" class="says" role="alert" hidden></p><button type="button" id="empty-again" class="button primary" hidden></button></div><p id="empty-folder" class="folder"></p></section>
   <main id="meeting" hidden></main>
   <main id="settings" hidden></main>
   <main id="agree" hidden></main>
@@ -67,5 +67,7 @@ html[data-theme="dark"] { background-color: #0F1115; }
 <main id="small" hidden></main>
 <main id="welcome" hidden></main>
 <main id="gallery" class="gallery" hidden></main>
+<!-- The window's one toast (D161): a status from the first paint, so that a screen reader hears its first words. -->
+<div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
