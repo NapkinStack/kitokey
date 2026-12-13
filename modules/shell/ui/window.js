@@ -4964,6 +4964,42 @@ function guidedSeg(path, words, way, locked) {
   return [group, ...radios];
 }
 
+// D149 (#1592): the native radios check as an arrow moves the focus, and Auto saved clears the job's engine (main.rs),
+// so an arrow only passing through Auto saves nothing: Auto is saved when chosen by a click, by Space or Enter, or
+// when the focus leaves the choice with Auto still checked — what the page shows is then what is saved (WAI-ARIA
+// APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented control and
+// GNOME's toggle buttons choose on Space). Returns Auto's change handler; `chosen` keeps Auto shown over a drawing.
+function autoSaved(group, autoRadio, chosen, commit) {
+  let arrowed = false;
+  let waiting = chosen.way === "auto";
+  const save = () => {
+    waiting = false;
+    delete chosen.way;
+    commit();
+  };
+  group.addEventListener("pointerdown", () => (arrowed = false));
+  group.addEventListener("keydown", (event) => {
+    arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
+    if ((event.key === " " || event.key === "Enter") && waiting && event.target === autoRadio) {
+      event.preventDefault();
+      save();
+    }
+  });
+  // After the radio's own handler: the arrow that checked it is spent.
+  group.addEventListener("change", (event) => {
+    if (event.target !== autoRadio) waiting = false;
+    arrowed = false;
+  });
+  group.addEventListener("focusout", (event) => {
+    if (waiting && autoRadio.checked && !group.contains(event.relatedTarget)) save();
+  });
+  return () => {
+    if (!arrowed) return save();
+    waiting = true;
+    chosen.way = "auto";
+  };
+}
+
 // D149: the meetings' language behind its own disclosure, its value in its button (GNOME's AdwExpanderRow), apart
 // from « Avancé »; kept unfolded over the page's drawings as the user leaves it. `row`: its label and its list.
 let languageOpen = false;
@@ -5257,11 +5293,13 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
       draw();
     });
   }
-  autoRadio?.addEventListener("change", () => {
-    delete guided.minutes.chosen.way;
-    draw();
-    autoChosen?.("write");
-  });
+  if (autoRadio) {
+    const autoChanged = autoSaved(way, autoRadio, guided.minutes.chosen, () => autoChosen?.("write"));
+    autoRadio.addEventListener("change", () => {
+      draw();
+      autoChanged();
+    });
+  }
   draw();
   fields.append(here, away);
   box.append(title, way, today, where);
@@ -5820,11 +5858,13 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
       drawWhere();
     });
   }
-  autoRadio?.addEventListener("change", () => {
-    delete guided.transcription.chosen.way;
-    drawWhere();
-    save({ auto: "transcribe" });
-  });
+  if (autoRadio) {
+    const autoChanged = autoSaved(way, autoRadio, guided.transcription.chosen, () => save({ auto: "transcribe" }));
+    autoRadio.addEventListener("change", () => {
+      drawWhere();
+      autoChanged();
+    });
+  }
   drawWhere();
   step.append(title, hearWay, hearToday, state, hereBox, service, spokenToggle, spokenPanel);
   // The short list of models to download, each said by what it is good for (D37).
