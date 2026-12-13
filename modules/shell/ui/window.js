@@ -1704,6 +1704,9 @@ function toastWaits() {
 function say(text, action = null) {
   clearTimeout(toastFor);
   toastFor = null;
+  // The focus in the toast it replaces: kept there, on its « Fermer », still given back where it came from (WCAG 2.4.3).
+  const had = toast.contains(document.activeElement);
+  const from = toastFrom;
   toast.replaceChildren(icon("check"), element("span", "", text));
   if (action) {
     const act = element("button", "button ghost", action.label);
@@ -1722,6 +1725,10 @@ function say(text, action = null) {
   close.addEventListener("click", toastGone);
   toast.append(close);
   toast.hidden = false;
+  if (had) {
+    close.focus();
+    toastFrom = from;
+  }
   toastLeft = action ? 10000 : 5000;
   toastRuns();
 }

@@ -197,6 +197,8 @@ button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2
   background: transparent; color: inherit; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out);
 }
 .toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
+/* Its rings in the surface's colour, the ring the button's elsewhere: the accent on the text's ground is under 3:1 (lina, #1582; WCAG 1.4.11). */
+.toast :focus-visible { outline-color: var(--color-surface); }
 .toast-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
