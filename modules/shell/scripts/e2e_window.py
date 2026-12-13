@@ -21785,7 +21785,8 @@ def main() -> int:
             shot(browser, "8-minutes-unsaved")
             # D157, S8: reached by Tab from just under the window's edge, the list comes into view with its ring whole
             # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
-            # D149: the card « Sur cet ordinateur »'s « Détails » is the stop before the list, in the reading order (WCAG 2.4.3);
+            # D149: the cards' « Détails » come between the way and the list, in the reading order (WCAG 2.4.3);
+            # the last, the service's card's, is the stop before the list.
             # S8 holds for every stop: each is reached by Tab from its own stop before, put just under the window's edge.
             ring_whole = ("const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e);"
                           " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
@@ -21799,7 +21800,7 @@ def main() -> int:
                 time.sleep(0.5)
                 return browser.execute_script(ring_whole)
 
-            got = tabbed_from_under("engine-write-1-details", "minutes")
+            got = tabbed_from_under("engine-write-2-details", "minutes")
             check("by Tab from under the window's edge, the model's list comes into view with its ring whole (D157, S8)",
                   got[0] == "minutes" and got[1] >= 0 and got[2] <= got[3], got)
             got = tabbed_from_under("minutes-here", "engine-write-1-details")
