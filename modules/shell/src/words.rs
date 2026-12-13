@@ -2481,7 +2481,7 @@ pub fn window(language: Language) -> Window {
             builtin: "built in",
             home: "Home folder",
             transcription: "Transcription",
-            on_this_computer: "On this computer — nothing is sent",
+            on_this_computer: "On this computer, nothing is sent",
             reminder: [
                 "Remind me to tell participants",
                 "When a recording starts, a reminder prompts you to announce it.",
@@ -3119,7 +3119,7 @@ pub fn window(language: Language) -> Window {
             builtin: "intégré",
             home: "Dossier personnel",
             transcription: "Transcription",
-            on_this_computer: "Sur cet ordinateur — rien n’est envoyé",
+            on_this_computer: "Sur cet ordinateur, rien n’est envoyé",
             reminder: [
                 "Me rappeler de prévenir les participants",
                 "Au début de chaque enregistrement, un rappel vous invite à annoncer que la réunion est enregistrée.",

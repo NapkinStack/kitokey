@@ -2261,8 +2261,9 @@ def service_named(now: dt.datetime) -> None:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "model"))
         check("the service's fields are hidden until it is chosen", not browser.find_element(By.ID, "transcription-away").is_displayed(),
-              browser.execute_script("const a = document.getElementById('transcription-away'); return [a.hidden, a.checkVisibility(),"
-                                     " document.querySelector('#transcription-where :checked')?.id]"))
+              [browser.execute_script("const a = document.getElementById('transcription-away'); return [a.hidden, a.checkVisibility(),"
+                                      " document.querySelector('#transcription-where :checked')?.id]"),
+               window.file.read_text() if window.file.exists() else "no settings.toml"])
         press(browser, "transcription-online")
         shown = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-away").is_displayed(), 5)
         check("chosen, a service named and its key are asked", shown and browser.find_element(By.ID, "transcription-key").is_displayed())
@@ -11149,6 +11150,11 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
                     for tab in ("recording", "listening", "sharing", "storage", "general"):
                         browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
                         time.sleep(0.4)
+                        # Listening on this computer at each sweep's start, its model's list shown (D149: Auto's way
+                        # shows none); the list swept before the way, met first from the page's end.
+                        if tab == "listening":
+                            browser.execute_script(SET_WAY, "transcription-here")
+                            settle(browser)
                         for _ in range(3):
                             if browser.execute_script(opened) == 0:
                                 break
@@ -11223,6 +11229,12 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
                 away = "window.dispatchEvent(new FocusEvent('blur'))"
                 back = "window.dispatchEvent(new FocusEvent('focus'))"
                 settle(browser)
+                # Nothing being chosen, as a return to the window draws anew only then (D149): the sweeps leave the minutes'
+                # way on a service not saved; Auto writes, and listening on this computer shows the model and the downloads.
+                for way in ("minutes-auto", "transcription-here"):
+                    browser.execute_script(REVEAL, way)
+                    browser.execute_script(SET_WAY, way)
+                    settle(browser)
                 # Q4: the menu open while the list keeps the page's focus — no s.blur(): its return draws nothing,
                 # the list left as it is under the choice.
                 browser.execute_script(REVEAL, "meetings-language")  # its tab chosen (D123)
@@ -19734,6 +19746,10 @@ def disclosures_alike(now: dt.datetime) -> None:
 # What a person reads of « Écoute et rédaction » at rest (D149, from D123's oracle on #1397): the visible text of the
 # tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold
 # (checkVisibility: WebKitGTK gives a closed <details>' content boxes).
+# A way chosen as its radio's click does, if not chosen yet (D149): its segment or its card.
+SET_WAY = "const r = document.getElementById(arguments[0]); if (r && !r.checked) r.click()"
+
+
 LISTENING_AT_REST = """const out = [], seen = (e) => e.checkVisibility() && !e.closest('[hidden]');
 const root = document.getElementById('settings-panel-listening');
 if (!root) return null;
