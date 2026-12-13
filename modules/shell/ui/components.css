@@ -273,3 +273,11 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 /* Its toasts shown where they stand, not at the window's foot. */
 .gallery .toast { position: static; margin: 0; }
+
+/* Forced colours (D179; CSS Color Adjust 1 §3; Fluent and Primer do the same): a contrast theme repaints every colour in
+   the system's palette and draws no shadow. A control drawn by its ground alone keeps a border of the system's — a tab's
+   foot 2 px, the chosen one's in Highlight —, and a field, whose ring is a shadow, is ringed by an outline in Highlight. */
+@media (forced-colors: active) { .button, .tab, input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea { border: 1px solid ButtonBorder; } }
+@media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
+@media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
+@media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }

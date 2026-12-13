@@ -798,10 +798,13 @@ fn red_outside_a_recording(style: &str) -> Vec<String> {
                 || selector.ends_with(":root[data-theme=\"dark\"]"))
                 && !RECORDING.contains(&selector.as_str())
         })
-        .filter(|(_, body)| {
+        .filter(|(selector, body)| {
             let body = body.to_lowercase();
+            // Under forced colours the system's palette is the only one there is (CSS Color Adjust 1 §3): its colours
+            // are named there, by the system and for it (D179).
+            let forced = selector.starts_with("@media (forced-colors: active)");
             let literal = names_a_colour(&body)
-                || sets_a_system_colour(&body)
+                || !forced && sets_a_system_colour(&body)
                 || body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '#')).any(|word| {
                     word.starts_with('#') && [4, 5, 7, 9].contains(&word.len()) && word[1..].chars().all(|c| c.is_ascii_hexdigit())
                 });
