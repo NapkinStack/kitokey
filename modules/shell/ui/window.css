@@ -381,12 +381,14 @@ select:hover { border-color: var(--edge); }
 [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
-/* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
-.models-row { display: flex; align-items: center; gap: var(--sp-2); }
+/* Refaire's « Format » above its list, as « Moteur de rédaction » above its cards (D173; D151, the UX audit's m4):
+   the same gap, the same style — a label over its field, as GNOME's and Fluent's forms set it. */
+.models-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+.models-row > .name { font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
-/* The recording bar (D90's boards): one row of 44 px on the surface, its controls 28 px; under it,
+/* The recording bar (D90's boards): one row of 48 px on the surface, its controls 32 px; under it,
    its options once opened, and the recording's view. */
 body.small-window { background: var(--surface); }
 body.small-window .frame { display: none; }
@@ -677,9 +679,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #confidential-left { width: 24px; height: 24px; min-height: 24px; }
 #confidential-left > .glyph { width: 16px; height: 16px; }
 .meeting-head > .note { order: 2; }
-/* Off, at every width: an icon button of 32 px, its open lock alone, its word kept as its name — rendered, clipped, never
+/* Off, at every width: an icon button of 32 px with the system's radius (D172), its open lock alone, its word kept as its name — rendered, clipped, never
    display:none, which would take it out of the name (AccName) — and in its tooltip (GNOME HIG, Material). */
-.privpill:not(.on) { justify-content: center; width: var(--sp-8); padding: 0; }
+.privpill:not(.on) { justify-content: center; width: var(--sp-8); padding: 0; border-radius: var(--r-sm); }
 .privpill:not(.on) .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .privpill.on { white-space: nowrap; }
 /* In a tooltip (D144, criterion 3): a shortcut after the name, as a menu entry shows it; what a control means under its name. */

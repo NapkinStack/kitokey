@@ -4848,7 +4848,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(disclosureGlyph());
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
+  // The pill at the bar's end, as mock-up v5 draws it; off, an icon button at every width, its lock alone, its word kept as its
   // name (window.css): what had left and what was not saved said under the bar.
   const privacy = element("div", "meeting-private");
   privacy.append(left, secret, secretDescribed);
@@ -6642,11 +6642,11 @@ async function checkSound(words, back, lost) {
   const failed = said("info", "check-failed", "info");
   failed.lastChild.textContent = words.check_failed;
   for (const line of [heard, missed, failed]) line.setAttribute("role", "status");
-  const play = element("button", "button secondary with-icon");
+  const play = element("button", "button secondary small with-icon");
   play.type = "button";
   play.id = "check-play";
   play.append(icon("volume-2"), element("span", "", words.check_play));
-  const record = element("button", "button primary with-icon");
+  const record = element("button", "button primary small with-icon");
   record.type = "button";
   record.id = "check-record";
   record.append(element("span", "dot"), element("span", "", words.record_start));
@@ -6853,7 +6853,8 @@ function showSmall(words) {
   nextText.id = "small-next-context";
   nextText.autocomplete = "off";
   nextText.placeholder = words.bar_context;
-  nextText.setAttribute("aria-label", words.context_label);
+  // Named by what it shows (D168, WCAG 2.2 SC 2.5.3): the placeholder is its label on screen, its name says it too.
+  nextText.setAttribute("aria-label", words.bar_context);
   nextText.setAttribute("aria-describedby", "small-context-kept");
   const clear = iconButton("x", words.bar_context_clear, "small-context-clear");
   nextField.append(nextText, clear);

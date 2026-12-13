@@ -24,6 +24,8 @@
 .button.secondary:active, .button.secondary.pressed, .button.ghost:active, .button.ghost.pressed,
 .button.icon:active, .button.icon.pressed { background: var(--color-pressed); }
 .button.icon { width: 32px; padding: 0; }
+/* Small (D168): 28 px, for a compact surface whose row is short — Apple's small control size, Primer's and Fluent 2's small. */
+.button.small { min-height: 28px; height: 28px; padding: 0 var(--sp-2); gap: var(--sp-1); font-size: var(--fs-small); white-space: nowrap; }
 .button.destructive { background: var(--color-destructive); color: var(--color-on-destructive); }
 /* The focus ring fitted to each control (D162, option A: Apple's ring follows the control, libadwaita's sits inside it;
    WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13). Three families, the e2e's RING_OUTSIDE, RING_INSIDE and RING_FIELD, the window's
