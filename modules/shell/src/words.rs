@@ -871,8 +871,8 @@ pub struct Window {
     /// where it is fetched from (D126's welcome caption, #1461, D165). When: the button is offered. At most:
     /// one line. Placeholders: {} its size, {} its host.
     pub llm_from: &'static str,
-    /// Shows: under a meeting's offer of the transcription model (#933), its size, that it comes once, and
-    /// where from (D165). When: the button is offered. At most: one line. Placeholders: {} its size, {} its
+    /// Shows: under a meeting's offer of the transcription model (#933), and the first run's (D174), its size,
+    /// that it comes once, and where from (D165). When: the button is offered. At most: one line. Placeholders: {} its size, {} its
     /// host.
     pub fetch_once_from: &'static str,
     /// Shows: in the box of a model's button pressed, become its progress (D165). When: the model is being
@@ -1573,6 +1573,10 @@ pub struct Window {
     /// Shows: « Vérifier le son », as a button. When: plays a test sound. At most: about 24
     /// characters. Placeholders: none.
     pub check_play: &'static str,
+    /// « Vérifier le son »'s button that records (D168): a short verb, so that both its buttons hold one line at
+    /// 420 px. Shows: « Vérifier le son », as its primary button. When: no recording runs. At most: about 16
+    /// characters; in French the empty window's `ready_record`. Placeholders: none.
+    pub check_record: &'static str,
     /// Shows: « Vérifier le son », as a status. When: test sound heard. At most: no limit.
     /// Placeholders: none.
     pub check_heard: &'static str,
@@ -1893,7 +1897,7 @@ pub struct Window {
     pub minutes_stopped: &'static str,
     /// The header's button, at rest and while a recording runs.
     /// Shows: the button that records: in the window's header, its tooltip too; in the empty
-    /// window; in « Vérifier le son »; and the recording bar's, as its name for a screen reader.
+    /// window; and the recording bar's, as its name for a screen reader.
     /// When: no recording runs. At most: one line. Placeholders: none.
     pub record_start: &'static str,
     /// « Essayer sur un exemple » (D126): the example meeting, heard and written as any meeting.
@@ -2121,9 +2125,10 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
     /// without the summary's model. At most: no limit. Placeholders: none.
     pub welcome_ollama_lacks: &'static str,
-    /// The gesture and its size, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »).
+    /// The gesture alone, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »); its size
+    /// is the caption beside it, `fetch_once_from`, never in the label (D174).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
-    /// here yet. At most: one line. Placeholders: {} its size.
+    /// here yet. At most: one line. Placeholders: none.
     pub welcome_fetch: &'static str,
     /// Shows: the first run's assistant (D58), under that button. When: Whisper's model is not here
     /// yet. At most: no limit. Placeholders: {} the host.
@@ -2706,6 +2711,7 @@ pub fn window(language: Language) -> Window {
             check_unavailable: "Unavailable",
             check_bluetooth: "While this panel is open, your Bluetooth headset switches to call mode (lower sound quality). It goes back to normal when you close it.",
             check_play: "Play a test sound",
+            check_record: "Start recording",
             check_heard: "Kitokey can hear this computer’s sound.",
             check_not_heard: "Kitokey didn’t hear the test sound. Make sure sound is playing from this computer, not another device, then try again.",
             check_call: "A call is using the microphone, so no test sound — the call would hear it. Have someone speak in the call and watch the meter.",
@@ -2884,7 +2890,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Off (you can turn it on in Settings)",
             welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
             welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Set up transcription ({}, once)",
+            welcome_fetch: "Set up transcription",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -3356,6 +3362,7 @@ pub fn window(language: Language) -> Window {
             check_unavailable: "Indisponible",
             check_bluetooth: "Tant que ce panneau est ouvert, votre casque Bluetooth passe en mode appel (son de moindre qualité). Il revient à la normale à la fermeture.",
             check_play: "Jouer un son de test",
+            check_record: "Enregistrer",
             check_heard: "Kitokey entend bien le son de cet ordinateur.",
             check_not_heard: "Kitokey n’a pas entendu le son de test. Vérifiez que le son sort bien de cet ordinateur (et pas d’un autre appareil), puis réessayez.",
             check_call: "Un appel utilise le micro\u{a0}: pas de son de test, il serait entendu dans l’appel. Faites parler quelqu’un dans l’appel et regardez la jauge.",
@@ -3550,7 +3557,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
             welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Préparer la transcription ({}, une seule fois)",
+            welcome_fetch: "Préparer la transcription",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",

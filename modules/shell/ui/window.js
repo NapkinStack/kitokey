@@ -1088,7 +1088,7 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    // Its sentence wrapped at 32ch, as the switch's meaning: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
+    // Its sentence wrapped at 24ch (window.css), anchored at the chip's end: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
     leftTip.replaceChildren(element("span", "tip-says", leftSaid(words, shown.left)));
     left.hidden = leftTip.textContent === "";
   };
@@ -2024,8 +2024,18 @@ function paintRefused(refused) {
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
 
-function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, unreadable, refused }) {
+function show({ words, folder, sessions, recording, stopping, shortcut, folded, single_keys, zoom, unreadable, refused }) {
   document.documentElement.lang = words.locale;
+  // D175: the full window at the zoom left, over GNOME's text scale, read once at its first drawing.
+  if (!zoomTaken && zoomed()) {
+    zoomTaken = true;
+    zoomKept = zoom ?? 1;
+    zoomApply();
+    window.__TAURI__.core.invoke("text_scale").then((scale) => {
+      textScale = scale;
+      zoomApply();
+    }).catch(() => {});
+  }
   // The header's gesture, as the board has it: start or stop, with the shortcut beside.
   // The sidebar's secondary actions: icons, each with its tooltip and its name; the header's one
   // action stays the recording's (D69, D89).
@@ -4487,11 +4497,17 @@ document.addEventListener("keydown", (event) => {
 // do; « + », « = » and « − » by the character, which sits elsewhere on AZERTY (« − » is its 6 key). Never with Alt:
 // Windows says AltGr as Ctrl and Alt, and AltGr with the 0 key types « @ » on AZERTY. On the window, before any
 // field's own keys, as a browser's zoom is. The bar never zooms.
-let zoomLevel = 1;
+// D175: the zoom left is kept, and opened again over GNOME's text scale, which Ctrl 0 comes back to — as Firefox
+// and GNOME Web keep a site's zoom over the system's text size. Not kept: the zoom still holds until the next start.
+let zoomKept = 1;
+let textScale = 1;
+let zoomTaken = false;
+const zoomApply = () => window.__TAURI__.webview.getCurrentWebview().setZoom(Math.round(textScale * zoomKept * 100) / 100);
 const zoomBy = (event, change) => {
   event.preventDefault();
-  zoomLevel = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomLevel + change) * 10) / 10));
-  window.__TAURI__.webview.getCurrentWebview().setZoom(zoomLevel);
+  zoomKept = change === 0 ? 1 : Math.min(10, Math.max(0.2, Math.round((zoomKept + change) * 10) / 10));
+  zoomApply();
+  window.__TAURI__.core.invoke("settings_saved", { change: { zoom: zoomKept } }).catch(() => {});
 };
 const zoomed = () => window.__TAURI__.webview.getCurrentWebview().label === "main";
 window.addEventListener("keydown", (event) => {
@@ -4849,11 +4865,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(disclosureGlyph());
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
-  // name (window.css): what had left and what was not saved said under the bar.
+  // The pill at the bar's end, as mock-up v5 draws it, in the bar's row (D172 1); off, an icon button at every width, its
+  // lock alone, its word kept as its name (window.css).
   const privacy = element("div", "meeting-private");
   privacy.append(left, secret, secretDescribed);
-  shared.before(privacy);
+  top.append(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings: the design
   // system's progress card (D153), its task line, a track per step, the step to come in a caption.
@@ -6643,14 +6659,14 @@ async function checkSound(words, back, lost) {
   const failed = said("info", "check-failed", "info");
   failed.lastChild.textContent = words.check_failed;
   for (const line of [heard, missed, failed]) line.setAttribute("role", "status");
-  const play = element("button", "button secondary with-icon");
+  const play = element("button", "button secondary small with-icon");
   play.type = "button";
   play.id = "check-play";
   play.append(icon("volume-2"), element("span", "", words.check_play));
-  const record = element("button", "button primary with-icon");
+  const record = element("button", "button primary small with-icon");
   record.type = "button";
   record.id = "check-record";
-  record.append(element("span", "dot"), element("span", "", words.record_start));
+  record.append(element("span", "dot"), element("span", "", words.check_record));
   const actions = element("div", "check-actions");
   actions.append(play, record);
   const note = element("p", "check-note", words.check_open_note);
@@ -6854,7 +6870,8 @@ function showSmall(words) {
   nextText.id = "small-next-context";
   nextText.autocomplete = "off";
   nextText.placeholder = words.bar_context;
-  nextText.setAttribute("aria-label", words.context_label);
+  // Named by what it shows (D168, WCAG 2.2 SC 2.5.3): the placeholder is its label on screen, its name says it too.
+  nextText.setAttribute("aria-label", words.bar_context);
   nextText.setAttribute("aria-describedby", "small-context-kept");
   const clear = iconButton("x", words.bar_context_clear, "small-context-clear");
   nextField.append(nextText, clear);
@@ -7745,12 +7762,13 @@ async function showWelcome(again, words) {
     } else if (engine === "whisper" && fetchable) {
       // The tray's own fetch, its size and host shown first (D36); how far is said where Settings
       // and the tray say it.
-      primary = button("welcome-go", "button primary", fill(words.welcome_fetch, size(fetchable.bytes, words)), async () => {
+      // Its verb alone; its size and host the caption beside it, never in the label (D174, as the App Store's « Obtenir »).
+      primary = button("welcome-go", "button primary", words.welcome_fetch, async () => {
         if (!(await save())) return;
         await invoke("model_fetch").catch(() => {});
         done();
       });
-      from = element("p", "says welcome-from", fill(words.welcome_fetch_from, fetchable.host));
+      from = element("p", "says welcome-from", fill(words.fetch_once_from, size(fetchable.bytes, words), fetchable.host));
       from.id = "welcome-host";
     } else {
       primary = button("welcome-go", "button primary", words.welcome_done, async () => {

@@ -81,7 +81,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5); held by the script's own test, red on main today"
+      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5), except `--text-tertiary`, which keeps `#5F6777` because v5's `#6B7385` reads 4.24:1 to 4.44:1 on the canvas, sunken and tint grounds, under WCAG 1.4.3's 4.5:1 that `tests/look.rs` holds, and the script names that exception with its reason; held by the script's own test, red on main today (amended 2026-12-13 by the coordinator: accessibility comes before the mock-up; the decider's approval of this change is the gesture)"
       - "Given the raw-value test of D148, when it runs, then the meeting page's and the recording bar's rules of `window.css` are in its list of migrated screens and no raw font size, radius or hex remains in them; held by the shell's tests"
   - id: D178
     title: "The keyboard probe covers every menu: « Refaire ▾ », « Partager ▾ », « ⋯ » and Settings' tabs answer arrows, Home, End and Escape"
@@ -96,7 +96,15 @@ deliverables:
     state: ready
     acceptance:
       - "Given both themes, when `tests/look.rs` runs, then it computes the contrast of each pair of text and background tokens the screens use, fails below 4.5:1 for text and 3:1 for a control's border or glyph (WCAG 2.2 SC 1.4.3 and 1.4.11), and records each ratio; held by `tests/look.rs`, with the pairs axe-core leaves « to a person » now listed"
-      - "Given the window under `forced-colors: active`, when a meeting's page, Settings and the bar are drawn, then every button, field and tab keeps a visible border and its focus ring is drawn in a system colour; held by the e2e with the media feature emulated and the shots"
+      - "Given `window.css`, when `tests/look.rs` reads it, then under `@media (forced-colors: active)` every button, field and tab has a border in a system colour (`ButtonBorder`, `CanvasText`), and every focus ring drawn by `box-shadow` (which forced colours drop) is also drawn by an `outline` in `Highlight`; held by `tests/look.rs`, red on main today; Windows' contrast themes (WebView2) are where it shows, a person checks them (amended 2026-12-13 by the coordinator: WebKitGTK cannot emulate `forced-colors` through WebDriver, so the e2e oracle is not executable; the decider's approval of this change is the gesture)"
+  - id: D102
+    title: "The package for the Microsoft Store carries Kitokey's real identity, updates and licenses through the Store, and passes Microsoft's certification kit"
+    module: install
+    state: ready          # back from cycle 13 (deferred) on 2026-12-13: Partner Center's account validated, Kitokey reserved, its identity given by the decider
+    acceptance:
+      - "Given the identity Partner Center shows once the name is reserved, when CI builds the MSIX, then its `Identity` and `PublisherDisplayName` are Partner Center's, read from `identity.json` with no placeholder left — the build fails on one —, and the package installs, upgrades and is removed in CI as D54 already proves with the test certificate; held by CI's Windows job"
+      - "Given the MSIX build, when it is made, then cycle 07's self-updater is off in it — the Store updates the package —, and its trial is the app's own — PDR-0005's rule, held by D83's counter, the Store's trial set to « Unlimited » in Partner Center and the Store selling the licence (the decider, 2026-11-20: « essai (a) ») —; held by a test of the build, each switch read from the built package"
+      - "Given that package, when it is built, then its size is recorded with the commit in a file of the repository, the baseline every later threshold reads; and when the Windows App Certification Kit runs on it in CI, every required test passes, its report kept with the run — half a day first proves the kit runs on CI's runner; a test it cannot run headless is named in the sheet with why, never skipped silently"
   - id: D180
     title: "Ubuntu 24.04 gets Kitokey with updates from the system's updater: a Launchpad PPA whose package installs and upgrades (PDR-0001)"
     module: install
@@ -215,6 +223,13 @@ From cycle 14's *Later*: the second keyboard probe (audit §8). Lot L3.
 From cycle 14's *Later* and *Out of scope*: F9's contrasts computed and recorded in `look.rs`, and `forced-colors`
 (GNOME high contrast). Lot L2.
 
+### D102
+
+Cycle 11's, deferred at cycle 13's closure until Partner Center validated the account; it came back on 2026-12-13,
+the account validated and « Kitokey » reserved: `Package/Identity/Name` `40078c12c.Kitokey`, `Package/Identity/Publisher`
+`CN=C4E2D8B9-11A5-4F3E-8EB5-F9B7EEB48430`, `PublisherDisplayName` `c12c` (the publisher's display name may change later in
+Partner Center: `identity.json` follows it in one line). Its branch is #1084. The submission stays the decider's gesture.
+
 ### D180
 
 From cycle 13's *Later*, kept by the decider on 2026-12-12. PDR-0001 settles the channel: Ubuntu through a PPA, Debian
@@ -229,7 +244,7 @@ None of these is a deliverable; the cycle does not wait for them.
 | Dependency | Who | What it blocks | Date |
 |---|---|---|---|
 | Apple's validation of the developer account (created 2026-11-29) | Apple | D134, D139, D140 (cycle 13, deferred under their own ids) | none given; reframe them under their ids once given |
-| Partner Center's validation of the account | Microsoft | D102 (cycle 13, deferred) | « 2 to 5 business days » ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29) |
+| Partner Center's validation of the account | Microsoft | D102 (back in this cycle: validated 2026-12-13) | « 2 to 5 business days » ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), read 2026-11-29) |
 | App Review's reading of rule 2.4.5 iv (models downloaded after installation) | Apple | the first Mac submission | known at D140's first review |
 | Cycle 14 not closed when this cycle is accepted | the team | L1 to L3 rebase on D144, D149, D159, D161 to D164 | settled: cycle 14 closed on 2026-12-13, its 23 deliverables merged |
 
@@ -244,7 +259,7 @@ Merge conflicts are the main risk of this cycle: five lots touch `window.css`. T
 | D174 | a person | press the download button of a model on a slow connection: the button shows its progress and nothing around it moves |
 | D175 | a person with a second monitor at 200 % | zoom with Ctrl +, quit, relaunch: the zoom is where it was left |
 | D178 | a person with Orca | open « Partager ▾ » and Settings' tabs by keyboard: Orca reads each item and tab |
-| D179 | a person on GNOME with high contrast on | open a meeting, Settings and the bar: every control is visible |
+| D179 | a person on Windows with a contrast theme on (Settings, Accessibility, Contrast themes) | open a meeting, Settings and the bar, then Tab through them: every control has a border and every focus is ringed |
 | D180 | the decider | on launchpad.net, create the PPA `kitokey`, register an upload key (`gpg --full-generate-key`, then *Change your OpenPGP keys*), and store its private part as the repository's Actions secret `LAUNCHPAD_GPG_KEY` (Settings, Secrets and variables, Actions) |
 | D176 | the decider | look at the six shots in each language and say which, if any, is not what the listing should show |
 
