@@ -354,8 +354,9 @@ const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
 const left = r.left + p.clientLeft + parseFloat(cs.paddingLeft), right = r.left + p.clientLeft + p.clientWidth - parseFloat(cs.paddingRight);
 return [s.left, s.right, left, right]"""
 MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
-# The page's ground, as `ui/tokens.css` sets it in each theme.
-GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(21, 23, 28)"}
+# The page's ground in each theme: light, `--ground`; dark, the canvas (`--color-canvas`, #0F1115), one step under a
+# card's surface (D170, `ui/window.css`).
+GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(15, 17, 21)"}
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
 # A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
@@ -438,6 +439,30 @@ def empty_led(browser, name: str) -> None:
     check(f"{name}: one primary action in the pane, « Enregistrer », the example a secondary button (D163), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
           led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, True] and led["folder"] and not path
           and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
+    # D171 (the audit's V2; Linear's and Notion's empty states: an action says it is one): the example a secondary button
+    # with a leading glyph, hidden from a screen reader, its words in the text's colour at 4.5:1 at least on its ground,
+    # light then dark (WCAG 2.2 SC 1.4.3).
+    read = ("const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
+            " const p = document.createElement('i'); p.style.color = 'var(--color-text)'; document.body.append(p); const text = getComputedStyle(p).color; p.remove();"
+            " const g = x.firstElementChild, s = getComputedStyle(x);"
+            " return {glyph: !!g && g.tagName.toLowerCase() === 'svg' && g.getAttribute('aria-hidden') === 'true' && g.getBoundingClientRect().width > 0"
+            "  && g.getBoundingClientRect().right <= (x.querySelector('span')?.getBoundingClientRect().left ?? 0) + 0.5,"
+            " colour: s.color, text, ground: s.backgroundColor}")
+    rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+    seen = {}
+    for theme in ("light", "dark"):
+        forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+        if forced:
+            browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            time.sleep(0.3)
+        got = browser.execute_script(read)
+        if got:
+            got["ratio"] = round(contrast(rgb(got["colour"]), rgb(got["ground"])), 2)
+        seen[theme] = got
+        if forced:
+            browser.execute_script("document.documentElement.style.cssText = ''")
+    check(f"{name}: the example a secondary button with a leading glyph, its words in the text's colour at 4.5:1 at least, light and dark (D171, criterion 1)",
+          all(g and g["glyph"] and g["colour"] == g["text"] and g["ratio"] >= 4.5 for g in seen.values()), seen)
 
 
 def tabs_underlined(browser, root: str, name: str) -> None:
@@ -1593,6 +1618,23 @@ RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = docum
          " return {focused: all.length, accent, tint, off}")
 
 
+def drawn_ring(browser) -> dict:
+    """The focused control's inside ring as the page draws it, read on a screenshot by ImageMagick, not from the computed
+    style (#1582: a style read was not what was drawn): at its middle height, the ring 1 px in from its box's left edge,
+    its neighbour inside 3.5 px in, its neighbour outside 1 px out, the ground beyond 3 px out; with the ring's contrast
+    against each neighbour — a ring inside the edge contrasts with both (WCAG 2.2 Understanding 1.4.11)."""
+    x, y, d = browser.execute_script("const r = document.activeElement.getBoundingClientRect(); return [r.left, r.top + r.height / 2, devicePixelRatio]")
+    png = WORK / "drawn-ring.png"
+    browser.save_screenshot(str(png))
+    channel = lambda at, c: f"%[fx:int(255*p{{{round(at * d)},{round(y * d)}}}.{c}+0.5)]"
+    said = {name: subprocess.run(["magick", str(png), "-format", ",".join(channel(at, c) for c in "rgb"), "info:"],
+                                 capture_output=True, text=True).stdout.strip() for name, at in (("ring", x + 1), ("inside", x + 3.5), ("outside", x - 1), ("ground", x - 3))}
+    rgb = {name: [float(n) for n in value.split(",")] if value.count(",") == 2 else None for name, value in said.items()}
+    if None in rgb.values():
+        return {"read": said}
+    return {"read": said, "on_inside": round(contrast(rgb["ring"], rgb["inside"]), 2), "on_outside": round(contrast(rgb["ring"], rgb["outside"]), 2)}
+
+
 def rings_off(browser, scope: str) -> dict:
     """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
     ActionChains(browser).send_keys(Keys.TAB).perform()
@@ -2332,6 +2374,9 @@ def service_named(now: dt.datetime) -> None:
         browser.execute_script("refresh()")
         drawn = wait_for(browser, lambda b: b.execute_script("return !window.__old.isConnected && document.getElementById('transcription-said') !== null"), 5)
         check("drawn anew while it asks: Tester stays disabled", drawn and browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'"))
+        # Waiting, said by aria-disabled: the pointer over it « not-allowed », as over a disabled button (D170, criterion 2; the audit's V5).
+        cursor = browser.execute_script("const t = document.getElementById('transcription-test'); return [t.getAttribute('aria-disabled'), getComputedStyle(t).cursor]")
+        check("drawn anew while it asks: Tester, aria-disabled, shows the cursor not-allowed (D170, criterion 2)", cursor == ["true", "not-allowed"], cursor)
         browser.execute_script("window.answer()")
         kept = wait_for(browser, lambda b: b.execute_script(said).startswith("Ça fonctionne\u00a0: un extrait audio de test a été transcrit"), 10)
         check("drawn anew while it asks: the answer is said on the page as it is", kept and not browser.execute_script("const t = document.getElementById('transcription-test'); return t.disabled || t.getAttribute('aria-disabled') === 'true'") and browser.execute_script("return window.asked") == 1, browser.execute_script(said))
@@ -3435,9 +3480,17 @@ def first_run_ready(now: dt.datetime) -> None:
                 if forced:
                     browser.execute_script("document.documentElement.style.cssText = ''")
             if example_opens:
-                press(browser, "empty-example")
+                # From « Enregistrer », Tab reaches the example, and Enter starts it (D171, criterion 2; WCAG 2.1.1, 2.4.3).
+                browser.execute_script("document.getElementById('empty-record').focus()")
+                ActionChains(browser).send_keys(Keys.TAB).perform()
+                next_stop = browser.execute_script("return document.activeElement?.id")
+                check("(3) Tab from « Enregistrer »: the example's button is the next stop (D171, criterion 2)", next_stop == "empty-example", next_stop)
+                if next_stop == "empty-example":
+                    ActionChains(browser).send_keys(Keys.ENTER).perform()
+                else:
+                    press(browser, "empty-example")
                 opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/meeting/example-fr", 10)
-                check("« Essayer sur un exemple »: the example placed, its meeting's page opened",
+                check("« Essayer sur un exemple », Enter pressed on it: the example placed, its meeting's page opened (D171, criterion 2)",
                       opened and (meetings / "example-fr" / "session.json").is_file(), browser.execute_script("return location.hash"))
                 # A meeting there, then gone again in the same session: the first run is over, the ordinary words come back.
                 wait_for(browser, lambda b: (meetings / "example-fr" / "minutes.md").is_file(), 20)
@@ -5818,6 +5871,22 @@ def toast_kinds(now: dt.datetime) -> None:
         ringed = [[r[0], round(contrast(rgb(r[3]), rgb(r[4])), 2), round(contrast(rgb(r[5]), rgb(r[4])), 2)] for r in rings if r and r[1] and r[2] == "solid"]
         check("its action and its « Fermer » reached by Tab: each ringed, the ring 3:1 and its words 4.5:1 at least against the ground under them (D161, criterion 2; D162; WCAG 1.4.3, 1.4.11, 2.4.7)",
               [r[0] for r in ringed] == ["Annuler", "Fermer"] and all(r[1] >= 3 and r[2] >= 4.5 for r in ringed), [ringed, rings])
+        # The same rings as drawn, light then dark (D169; lina, #1582: the dark toast's ring was never measured): each 3:1
+        # at least against its neighbour inside and its neighbour outside, on the screenshot's pixels.
+        drawn = {}
+        for theme in ("light", "dark"):
+            forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            ActionChains(browser).send_keys(Keys.SHIFT).perform()
+            for name in ("Annuler", "Fermer"):
+                browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => (b.textContent.trim() || b.getAttribute('aria-label')) === arguments[0])?.focus()", name)
+                time.sleep(0.3)
+                drawn[f"{theme} {name}"] = drawn_ring(browser)
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = ''")
+        check("its action and its « Fermer » focused, light and dark: each ring as drawn 3:1 at least against both its neighbours, inside and outside (D169; D161; WCAG 1.4.11)",
+              len(drawn) == 4 and all(r.get("on_inside", 0) >= 3 and r.get("on_outside", 0) >= 3 for r in drawn.values()), drawn)
         on = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? (a.textContent.trim() || a.getAttribute('aria-label')) : null")
         if on != "Annuler":
             browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.focus()")
@@ -6620,6 +6689,12 @@ def sound_checked(now: dt.datetime) -> None:
                       held and got["play"] and dict(got["shown"]).get("check-call") == "Un appel utilise le micro\u00a0: pas de son de test, il serait entendu dans l’appel. Faites parler quelqu’un dans l’appel et regardez la jauge."
                       and "check-bluetooth" not in dict(got["shown"]), got)
                 shot_themed(browser, "check-sound-call-light", "light")
+                # Disabled, it looks and acts disabled (D170, criterion 2; the audit's V4): its opacity lowered, its border
+                # solid as a secondary's — never dashed —, the pointer over it « not-allowed », as every disabled button's.
+                looks = browser.execute_script("const s = getComputedStyle(document.getElementById('check-play'));"
+                                               " return [s.cursor, s.borderTopStyle, parseFloat(s.opacity)]")
+                check("a call holds a microphone: « Jouer un son de test » drawn disabled — lowered, its border solid, the cursor not-allowed (D170, criterion 2)",
+                      looks[0] == "not-allowed" and looks[1] == "solid" and looks[2] < 1, looks)
                 refused = browser.execute_script("return window.__TAURI__.core.invoke('sound_check_mark')")
                 check("the shell refuses a test sound while a call holds a microphone", refused == {"marked": False}, refused)
                 # Closed and opened again, « Jouer un son de test » pressed at once, the call still held: nothing plays.
@@ -8734,8 +8809,10 @@ def gallery_shown(now: dt.datetime) -> None:
             insets = browser.execute_script("return [...document.querySelectorAll('#gallery .banner')].map((b) =>"
                                             " Math.round(b.getBoundingClientRect().left - b.closest('.gallery-part').querySelector('h2').getBoundingClientRect().left))")
             check(f"{short}, {theme}: each banner aligned on its section's title", insets and set(insets) == {0}, insets)
+            # The layout's height, not the drawn box's: a dialog enters at scale(.98) (`pop`, 320 ms), and its buttons
+            # measured during it read 31 (#1619's attest, en dark).
             heights = browser.execute_script("return [...document.querySelectorAll('#gallery .button')].filter((e) => e.getClientRects().length)"
-                                             ".map((e) => Math.round(e.getBoundingClientRect().height))")
+                                             ".map((e) => e.offsetHeight)")
             check(f"{short}, {theme}: each button 32 px high (D89)", heights and set(heights) == {32}, heights)
             faces = browser.execute_async_script(
                 "const done = arguments[0]; document.fonts.ready.then(() => done(["
@@ -12946,6 +13023,9 @@ def renaming(now: dt.datetime) -> None:
         dot = ("const d = document.getElementById('name-dot'), g = document.getElementById('name-gap');"
                " return [getComputedStyle(d).fill === getComputedStyle(document.getElementById('record')).backgroundColor,"
                " Math.abs(d.getAttribute('r') - d.dataset.rest * 1.375) <= 0.1, g.getAttribute('r') === g.dataset.live, d.getBoundingClientRect().width > 0]")
+        # Awaited, then read again: « Enregistrer » takes the red in --d-instant (`.button`'s background-color transition, D120),
+        # the dot at once — read in between, the two reds differ (twice in #1619's short attests at 84e74c8).
+        wait_for(browser, lambda b: b.execute_script(dot) == [True, True, True, True], 2)
         check("recording: the name's dot red and 1.375 times larger, the cut following (D89)", browser.execute_script(dot) == [True, True, True, True], browser.execute_script(dot))
         browser.execute_script(f"location.hash = '#/meeting/{recording.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "rename") and b.execute_script("return document.getElementById('meeting').dataset.name") == recording.name, 10)
@@ -20793,6 +20873,61 @@ def rest_technical(text: str, ids: set[str]) -> list[str]:
     return [f"{one}: {text}" for one in found]
 
 
+def fields_ringed(now: dt.datetime) -> None:
+    """RF. D169: every field and every choice card of Settings — a select, a check box, an engine card, a segmented
+    control, a kind tile — focused by the keyboard at 1100 px, light then dark: its family's ring (RINGS, D162) and no
+    ring cut by its container nor reaching a neighbour (the shot's box check, D157). Settings has no text area (the
+    meeting's context has one, not read here); 1080 px high, as D155's sweep, each tab read
+    from its top: RINGS' « covered » is a corner no element answers for, so one scrolled out of the window."""
+    print("RF. Settings' fields and choice cards focused at 1100 px, both themes (D169): each ringed as a button, whole, apart")
+    meetings = WORK / "fields-ringed"
+    meetings.mkdir()
+    kinds = {"select": "#settings select", "checkbox": "#settings input[type=checkbox]", "card": "#settings .engine-card input",
+             "seg": "#settings .seg input", "tile": "#settings .kinds .tile input"}
+    first = ("return [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
+             " && getComputedStyle(e).visibility !== 'hidden' && e.tabIndex >= 0) ? true : false")
+    focus = ("const e = [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
+             " && getComputedStyle(e).visibility !== 'hidden' && e.tabIndex >= 0); e.scrollIntoView({block: 'center'}); e.focus()")
+    unfold = ("document.querySelectorAll('#settings details:not([open])').forEach((d) => { d.open = true; });"
+              " document.querySelectorAll('#settings .disclose-advanced[aria-expanded=false]').forEach((b) => b.click())")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 1080)
+        browser.find_element(By.ID, "settings-link").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "settings-tab-listening"))
+        for theme in ("light", "dark"):
+            forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+            shown, off = set(), {}
+            for tab in ("recording", "listening", "sharing", "storage", "general"):
+                browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
+                time.sleep(0.4)
+                browser.execute_script(unfold)
+                time.sleep(0.3)
+                if forced:
+                    browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+                    time.sleep(0.3)
+                browser.execute_script("document.querySelectorAll('*').forEach((e) => { e.scrollTop = 0; }); scrollTo(0, 0)")
+                got = rings_in(browser, "#settings")
+                # A corner no element answers for lies outside the window, scrolled past (a panel taller than it): no
+                # cover to judge there, D155's sweep reads the same controls at 1920 px. Every other fault kept.
+                kept = [[name, family, *[f for f in faults if not (isinstance(f, list) and len(f) == 2 and f[0] == "covered" and all(e is None for e in f[1]))]]
+                        for name, family, *faults in got["off"]]
+                kept = [k for k in kept if len(k) > 2]
+                if kept:
+                    off[tab] = kept
+                for kind, selector in kinds.items():
+                    if kind in shown or not browser.execute_script(first, selector):
+                        continue
+                    ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                    browser.execute_script(focus, selector)
+                    time.sleep(0.3)
+                    shot(browser, f"d169-{kind}-{theme}")
+                    shown.add(kind)
+                if forced:
+                    browser.execute_script("document.documentElement.style.cssText = ''")
+            check(f"{theme}: Settings' fields and choice cards, each focused by the keyboard at 1100 px, ringed as their family (D169, criterion 2; D162)",
+                  not off and shown == set(kinds), [sorted(set(kinds) - shown), off])
+
+
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D149, Settings › « Écoute et rédaction » as v5 draws it: a section « Moteurs »; listening one choice among
     three (Auto, Sur cet ordinateur, Service en ligne), a segmented control of native radios; writing one row of three
@@ -23348,6 +23483,7 @@ def main() -> int:
     formats_redone(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
+    fields_ringed(now)
     disclosures_alike(now)
     bar_after_stop(now)
     summaries_to_a_folder(now)

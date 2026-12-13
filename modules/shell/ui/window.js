@@ -2107,8 +2107,9 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   // Its style stays the pane's: the sidebar's « Démarrer un enregistrement » is the window's one primary action.
   document.getElementById("empty-record").textContent = ready ? words.ready_record : words.record_start;
   document.getElementById("empty-record").hidden = recording || unreadable;
-  // The example a newcomer tries (D126); its voices' licence is in the package's notices.
-  document.getElementById("empty-example").textContent = words.example_try;
+  // The example a newcomer tries (D126); its voices' licence is in the package's notices. A leading glyph, Lucide's
+  // sparkles as the first run's summary written, says it is an action (D171; Linear's and Notion's empty states).
+  document.getElementById("empty-example").replaceChildren(icon("sparkles"), element("span", "", words.example_try));
   document.getElementById("empty-example").hidden = recording || unreadable;
   document.getElementById("empty-again").textContent = words.try_again;
   document.getElementById("empty-again").hidden = !unreadable;
