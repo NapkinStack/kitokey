@@ -21643,8 +21643,9 @@ def main() -> int:
             check("one asked while another is written waits its turn, said on its page", waits, state(browser))
             browser.execute_script("location.hash = '#/'")
             wait_for(browser, lambda b: len([c for c in b.find_elements(By.CSS_SELECTOR, "#groups .chip.making") if c.is_displayed()]) == 2, 3)
-            rowed = sorted(c.text for c in browser.find_elements(By.CSS_SELECTOR, "#groups .chip.making") if c.is_displayed())
-            check("the list says it too, on each meeting's row", rowed == ["Compte rendu…", "En attente"], rowed)
+            # Each row's mark by its name: the making a ring, its words its label alone (D159, amended 2026-12-08).
+            rowed = sorted(c.get_attribute("aria-label") or "" for c in browser.find_elements(By.CSS_SELECTOR, "#groups .chip.making") if c.is_displayed())
+            check("the list says it too, on each meeting's row", rowed == ["Compte rendu en cours", "En attente"], rowed)
             # While its minutes are written, the meeting is busy: shown, never offered to be freed.
             browser.execute_script("location.hash = '#/free'")
             held = wait_for(browser, lambda b: [r.text for r in b.find_elements(By.CSS_SELECTOR, "#free .freeable.busy")], 3)
