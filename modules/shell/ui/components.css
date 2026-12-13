@@ -33,7 +33,8 @@
 .button.primary.focus, .button.secondary.focus, .button.destructive.focus,
 input[type=checkbox]:focus-visible,
 .engine-card:has(input:focus-visible), [data-keys] .engine-card:has(input:focus),
-.option-card:has(input:focus-visible), [data-keys] .option-card:has(input:focus), .option-card.focus {
+.option-card:has(input:focus-visible), [data-keys] .option-card:has(input:focus), .option-card.focus,
+.seg:has(input:focus-visible), [data-keys] .seg:has(input:focus) {
   outline: 2px solid var(--color-accent); outline-offset: 2px;
 }
 /* In, on the tint, a control with no shape of its own: never a frame floating off a word (the decider, 2026-12-08);
@@ -166,6 +167,23 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card .tile > svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .option-card .title { display: block; font-weight: 600; }
 .option-card .says { display: block; margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+
+/* A segmented control (D149, D154: `.seg` for a value among a few; Apple's segmented control, GNOME's linked toggle
+   buttons): native radios in their labels on a sunken track, the chosen one raised on the surface and marked by a
+   check, not by colour alone (WCAG 1.4.1); the radios give the group and the arrow keys (WAI-ARIA APG). Its ring on
+   the whole control, 2 px out, as Apple's segmented control draws it (D162's outside family, above): the arrows move
+   the check, and the radio draws no ring of its own (D157, one ring per focus). */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--r-md); background: var(--color-sunken); }
+.seg > label {
+  position: relative; display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; padding: 0 var(--sp-3);
+  border-radius: var(--r-sm); color: var(--color-text-soft); font: 600 var(--fs-body) var(--font-text); cursor: pointer;
+}
+.seg > label:has(input:checked) { background: var(--color-surface); color: var(--color-text); box-shadow: var(--e1); }
+.seg input { position: absolute; margin: 0; opacity: 0; pointer-events: none; }
+.seg input:focus { outline: none; }
+.seg > label > svg { display: none; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
+.seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
 /* A progress: what is being made, how long is left, its cancel; a bar per step, each a progress bar named and at
    its value. */

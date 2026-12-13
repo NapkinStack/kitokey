@@ -822,7 +822,7 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », a choice: its name, then its line under it.
     /// When: always. At most: one line each. Placeholders: none.
     pub after_minutes: [&'static str; 2],
-    /// Shows: Settings, « Modèles », its heading. When: always. At most: one line. Placeholders:
+    /// Shows: Settings, « Moteurs » (D149), its heading. When: always. At most: one line. Placeholders:
     /// none.
     pub models_title: &'static str,
     /// What the models' card says under its title, and under its steps.
@@ -1440,6 +1440,10 @@ pub struct Window {
     /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
     /// about 60 characters. Placeholders: none.
     pub engine_auto_says: &'static str,
+    /// What « Auto » uses today, by where it runs, never by its model (D149; D145: an id behind « Détails »).
+    /// Shows: Settings › « Écoute et rédaction », under each job's choice. When: Auto chosen. At most: one
+    /// line. Placeholders: none.
+    pub engine_auto_today: &'static str,
     /// The mark on a meeting's first engine card, Settings' own (D122). Shows: an engine card in
     /// Redo…, as a mark. When: the engine Settings name. At most: 12 characters. Placeholders: none.
     pub engine_default: &'static str,
@@ -2439,8 +2443,8 @@ pub fn window(language: Language) -> Window {
                 "Transcribe, then summarize",
                 "One after the other. You’ll get a notification when the summary is ready.",
             ],
-            models_title: "Models",
-            models_intro: "For each step, choose what does the work: a model on this computer, an online service, or your own server.",
+            models_title: "Engines",
+            models_intro: "For each step, choose what does the work: an engine on this computer, an online service, or your own server.",
             models_note: "“On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
             model_state: "Transcription model",
             model_ready: "Ready",
@@ -2487,7 +2491,7 @@ pub fn window(language: Language) -> Window {
             builtin: "built in",
             home: "Home folder",
             transcription: "Transcription",
-            on_this_computer: "On this computer — nothing is sent",
+            on_this_computer: "On this computer, nothing is sent",
             reminder: [
                 "Remind me to tell participants",
                 "When a recording starts, a reminder prompts you to announce it.",
@@ -2662,6 +2666,7 @@ pub fn window(language: Language) -> Window {
             engine_write: "Summary engine",
             engine_auto: "Auto",
             engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
+            engine_auto_today: "Today, Auto uses an engine on this computer.",
             engine_default: "Default",
             engine_here: "On this computer",
             engine_here_says: "Private and free. A little slower.",
@@ -3080,8 +3085,8 @@ pub fn window(language: Language) -> Window {
                 "Transcrire, puis rédiger le compte rendu",
                 "Tout s’enchaîne. Une notification vous prévient quand le compte rendu est prêt.",
             ],
-            models_title: "Modèles",
-            models_intro: "Pour chaque étape, choisissez qui fait le travail\u{a0}: un modèle sur cet ordinateur, un service en ligne ou votre propre serveur.",
+            models_title: "Moteurs",
+            models_intro: "Pour chaque étape, choisissez qui fait le travail\u{a0}: un moteur sur cet ordinateur, un service en ligne ou votre propre serveur.",
             models_note: "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau du système, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
             model_state: "Modèle de transcription",
             model_ready: "Prêt",
@@ -3128,7 +3133,7 @@ pub fn window(language: Language) -> Window {
             builtin: "intégré",
             home: "Dossier personnel",
             transcription: "Transcription",
-            on_this_computer: "Sur cet ordinateur — rien n’est envoyé",
+            on_this_computer: "Sur cet ordinateur, rien n’est envoyé",
             reminder: [
                 "Me rappeler de prévenir les participants",
                 "Au début de chaque enregistrement, un rappel vous invite à annoncer que la réunion est enregistrée.",
@@ -3311,6 +3316,7 @@ pub fn window(language: Language) -> Window {
             engine_write: "Moteur de rédaction",
             engine_auto: "Auto",
             engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
+            engine_auto_today: "Aujourd’hui, Auto utilise un moteur sur cet ordinateur.",
             engine_default: "Par défaut",
             engine_here: "Sur cet ordinateur",
             engine_here_says: "Privé et gratuit. Un peu plus lent.",
