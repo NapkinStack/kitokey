@@ -387,3 +387,83 @@ fn the_index_its_book_and_its_components() {
         }
     }
 }
+
+/// The recording bar's rules in `ui/window.css` (D167): each rule naming `#small` or the small window, outside an
+/// `@media`, its selector and its body with their spaces collapsed, as `scripts/design-export.py` writes them.
+fn bar_rules() -> Vec<String> {
+    let css = read("ui/window.css");
+    let mut bare = String::new();
+    let mut rest = css.as_str();
+    while let Some(start) = rest.find("/*") {
+        bare.push_str(&rest[..start]);
+        rest = rest[start..].find("*/").map_or("", |end| &rest[start + end + 2..]);
+    }
+    bare.push_str(rest);
+    let collapse = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    bare.split('}')
+        .filter_map(|rule| rule.rsplit_once('{'))
+        .map(|(selector, body)| (collapse(selector), collapse(body)))
+        .filter(|(selector, _)| !selector.contains('@') && (selector.contains("#small") || selector.contains("body.small-window")))
+        .map(|(selector, body)| format!("{selector} {{ {body} }}"))
+        .collect()
+}
+
+const BAR: &str = "design-system/project/components/RecordingBar";
+
+#[test]
+fn the_recording_bar_is_a_pattern_drawn_from_its_own_rules() {
+    // D167 1: a pattern page beside the components (Polaris, Primer, Fluent), its preview made of the bar's rules as
+    // window.css writes them, never a copy kept by hand: one rule changed, the export is stale and `--check` says so.
+    let preview = read(&format!("{BAR}/preview.html"));
+    let first = preview.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("<!-- @dsCard group=\"Patterns\"") && first.contains(" height="),
+        "{first}"
+    );
+    assert!(!preview.contains("http"), "the bar's preview reaches the network");
+    let rules = bar_rules();
+    assert!(rules.len() > 20, "the bar's rules read from window.css: {}", rules.len());
+    let missing: Vec<&String> = rules.iter().filter(|rule| !preview.contains(rule.as_str())).collect();
+    assert!(missing.is_empty(), "{STALE}; the preview lacks: {missing:#?}");
+    for drawn in [
+        "bar-row",
+        "small-check",
+        "small-microphone",
+        "next-context",
+        "toast",
+        "check-sound",
+        "handle live",
+        "small-last failed",
+    ] {
+        assert!(preview.contains(drawn), "the bar's preview draws {drawn}");
+    }
+}
+
+#[test]
+fn the_recording_bars_page_says_its_states_by_their_tokens() {
+    // D167 2: each state of the bar with the token it uses, and no raw value: a size or a colour is a token's name.
+    let about = read(&format!("{BAR}/README.md"));
+    assert!(
+        about.trim().split_once(". ").is_some_and(|(summary, _)| !summary.is_empty()),
+        "its summary"
+    );
+    for state in ["Idle", "Recording", "Check panel open", "Error"] {
+        let line = about
+            .lines()
+            .find(|line| line.starts_with(&format!("- **{state}**")))
+            .unwrap_or_else(|| panic!("the state {state} is not said"));
+        assert!(line.contains("`--"), "{state} names no token: {line}");
+    }
+    let mut raw = Vec::new();
+    for word in about.split(|c: char| c.is_whitespace() || "(),;`*".contains(c)) {
+        let digits = word.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+        let number = digits.len() < word.len();
+        if (number && ["px", "rem", "em", "ms", "s", "%"].contains(&digits))
+            || (word.starts_with('#') && word.len() > 3 && word[1..].chars().all(|c| c.is_ascii_hexdigit()))
+            || ["rgb", "rgba", "hsl", "hsla", "oklch"].contains(&word)
+        {
+            raw.push(word.to_string());
+        }
+    }
+    assert_eq!(raw, Vec::<String>::new(), "raw values in the bar's page");
+}

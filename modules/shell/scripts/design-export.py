@@ -1,5 +1,5 @@
 """Writes Kitokey's design system out of its code (D120, criterion 5): `design-system/`, from `ui/tokens.css` and
-`ui/components.css`, which stay the one source. Run from `modules/shell`:
+`ui/components.css`, which stay the one source; the recording bar's pattern from `ui/window.css`'s bar rules (D167). Run from `modules/shell`:
 
     python3 scripts/design-export.py
 
@@ -262,13 +262,15 @@ FILE = svg("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 
 COMPONENTS = {
     "Button": ("Buttons", 150, """A button does one thing, said in its words. Primary for the one action a view is for; secondary on
 the surface; ghost, words alone; icon, a square whose name is in `aria-label` and its tooltip; destructive for a
-deletion, red (`color-destructive`), always confirmed in a dialog whose « Annuler » is focused. 32 px high.
+deletion, red (`color-destructive`), always confirmed in a dialog whose « Annuler » is focused. 32 px high; small, 28 px, on a compact surface such as the
+recording bar (D168).
 """, """<div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px;background:var(--color-canvas)">
   <button type="button" class="button primary">Démarrer un enregistrement</button>
   <button type="button" class="button secondary">Ouvrir le dossier</button>
   <button type="button" class="button ghost">Annuler</button>
   <button type="button" class="button destructive">Mettre à la corbeille</button>
   <button type="button" class="button primary" disabled>Démarrage…</button>
+  <button type="button" class="button secondary small">Jouer un son de test</button>
 </div>"""),
     "Banner": ("Feedback", 210, """A banner says what holds for the whole page, with its icon: information (`color-tint`), « Confidentielle »
 (`color-private-ground`, the lock), a warning (`color-warning-ground`). Never red. It always carries its tone class.
@@ -343,6 +345,64 @@ them (D123).
 </div>"""),
 }
 
+# The patterns (D167): a whole surface made of the components, as Polaris, Primer and Fluent show one beside them. The
+# recording bar's preview carries the bar's own rules as `ui/window.css` writes them: one changed, the export is stale.
+BAR_PARTS = ("#small", "small-window", ".small-", ".check-", ".mark", ".handle", ".trace", ".next-context", ".disclose-advanced")
+
+
+def bar_rules() -> str:
+    """The recording bar's rules of `ui/window.css`, outside any `@media`, each on its line, its spaces collapsed."""
+    css = (UI / "window.css").read_text(encoding="utf-8")
+    return "\n".join(f"{selector} {{ {' '.join(body.split())} }}" for selector, body in rules(css)
+                     if "@" not in selector and any(part in selector for part in BAR_PARTS))
+
+
+MARK = ('<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="rest" cx="12" cy="12" r="5"/>'
+        '<circle class="live dot" cx="12" cy="12" r="6"/></svg>')
+BAR_ROW = """<div class="bar-row">
+    <span class="handle{live}">""" + MARK + """</span>
+    <span class="bar-separator"></span>
+    {body}
+  </div>"""
+IDLE = BAR_ROW.format(live="", body="""<button type="button" class="record" aria-label="Démarrer un enregistrement"><span class="record-dot"></span></button>
+    <span class="next-context"><input class="next-context-text" placeholder="Sujet de l’appel, participants" aria-label="Sujet de l’appel, participants"></span>""")
+LIVE = BAR_ROW.format(live=" live", body="""<span class="time">12:04</span>
+    <span class="bar-space"></span>
+    <button type="button" class="stop" aria-label="Arrêter"><span class="stop-square"></span></button>""")
+PATTERNS = {
+    "RecordingBar": ("Patterns", 520, """The recording bar is Kitokey's small window: one row on the surface, its options under it once opened,
+the panel « Vérifier le son » in place of both, and its lines (a toast, the last meeting) growing it. Its rules are
+`ui/window.css`'s own, under `#small`; its row and its controls are drawn by them, its buttons by the components.
+
+## States
+
+- **Idle**: the handle's mark in `--accent`, the record button's ring and dot in `--red`, the context's field on `--surface` edged by `--edge`, its placeholder naming it.
+- **Recording**: the handle's dot in `--red`, the time in `--color-text`, each side's meter in `--accent` (you) or `--ok` (the others), the stop button on `--color-sunken`, the lock pressed in `--ok`.
+- **Paused**: none. A recording stops; it never pauses, so the bar draws no such state.
+- **Check panel open**: the panel on `--surface` in place of the row, each side's meter in `--accent` or `--ok`, its two buttons at the small size, the test sound secondary on `--color-surface`, the recording's start primary in `--color-accent`.
+- **Error**: the last meeting's failure said in two lines in `--color-text`, the rest in its tooltip, « Ouvrir » beside it in `--accent`.
+""", """<style>
+""" + "{rules}" + """
+</style>
+<div style="display:grid;gap:16px;padding:16px;background:var(--color-canvas);font-family:var(--font-text)">
+  <div id="small">
+  """ + IDLE + """
+    <div class="small-rest">
+      <div class="small-microphone"><button type="button" class="button ghost disclose"><span class="named">Micro par défaut</span></button></div>
+      <div class="small-check"><button type="button" class="button secondary with-icon">Vérifier le son</button><span class="says">Avant la réunion.</span></div>
+    </div>
+    <div class="bar-lines"><div class="toast" role="status">""" + CHECK + """<span>Copié</span></div>
+      <p class="small-last failed"><span id="small-last-said">La transcription n’a pas abouti.</span><button type="button" class="button ghost">Ouvrir</button></p></div>
+  </div>
+  <div id="small">
+  """ + LIVE + """
+  </div>
+  <div id="small"><div class="check-sound" style="position:static;width:100%">
+    <div class="check-actions"><button type="button" class="button secondary small with-icon">Jouer un son de test</button><button type="button" class="button primary small with-icon"><span class="dot"></span>Démarrer un enregistrement</button></div>
+  </div></div>
+</div>"""),
+}
+
 COVER = """<!-- @dsCard group="Kitokey" height=220 -->
 <div style="display:grid;gap:8px;place-content:center;height:220px;background:var(--color-canvas);color:var(--color-text);font-family:var(--font-text)">
   <div style="font:700 32px var(--font-display)">Kitokey</div>
@@ -410,6 +470,9 @@ def export(out: Path) -> None:
     for name, (group, height, about, markup) in COMPONENTS.items():
         write(project / "components" / name / "README.md", f"# {name}\n\n{about}")
         write(project / "components" / name / "preview.html", f'<!-- @dsCard group="{group}" height={height} -->\n{markup}\n')
+    for name, (group, height, about, markup) in PATTERNS.items():
+        write(project / "components" / name / "README.md", f"# {name}\n\n{about}")
+        write(project / "components" / name / "preview.html", f'<!-- @dsCard group="{group}" height={height} -->\n{markup.replace("{rules}", bar_rules())}\n')
     write(project / "components" / "Cover" / "preview.html", COVER)
     index = {
         "v": 3, "layout": "files", "editing": "code", "createdOnFiles": {"v": 1, "at": date},

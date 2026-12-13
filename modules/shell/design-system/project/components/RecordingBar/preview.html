@@ -1,0 +1,142 @@
+<!-- @dsCard group="Patterns" height=520 -->
+<style>
+.fields > .fields, .fields > .says, .fields > .disclose-advanced { flex-basis: 100%; }
+.fields > .disclose-advanced { justify-content: flex-start; }
+.sending > .disclose-advanced { align-self: flex-start; }
+body.small-window { background: var(--surface); }
+body.small-window .frame { display: none; }
+#small { max-width: none; padding: 0; gap: 0; }
+#small .bar-row { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4); }
+#small .bar-space { flex: 1 1 auto; }
+#small .bar-row .icon-button { width: 32px; min-height: 32px; }
+#small .bar-row button { flex: none; white-space: nowrap; }
+#small:not(.keyed) .bar-row button:focus-visible { outline: none; }
+#small .bar-lock[aria-pressed="true"] { color: var(--ok); }
+#small .bar-lock .lock { color: inherit; }
+#small .bar-separator { flex: none; width: 1px; height: 20px; background: var(--color-divider); }
+#small .handle { display: grid; place-items: center; color: var(--accent); cursor: grab; }
+.mark { display: block; width: 20px; height: 20px; fill: currentColor; }
+.mark .arms { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.mark .live, .handle.live .mark .rest { display: none; }
+.handle.live .mark .live { display: inline; }
+#small .handle.live .dot { fill: var(--red); }
+#small .time { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--color-text); }
+#small .record { display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 2px solid var(--red); border-radius: var(--r-pill); background: transparent; cursor: pointer; }
+#small .record .record-dot { width: 14px; height: 14px; border-radius: var(--r-pill); background: var(--red); transition: transform var(--d-instant) var(--ease-out); }
+#small .record:hover .record-dot { transform: scale(1.15); }
+#small .record:disabled { opacity: 0.45; cursor: default; }
+#small .stop { display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 1px solid var(--color-divider); border-radius: var(--r-sm); background: var(--color-sunken); cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
+#small .stop:hover { background: var(--color-hover); }
+#small .stop:disabled { opacity: 0.45; cursor: default; }
+#small .stop-square { width: 10px; height: 10px; border-radius: var(--r-xs); background: var(--color-text); }
+#small .small-rest, #small .small-live { padding: 8px 16px 14px; border-top: 1px solid var(--line); }
+#small .meters { display: flex; flex-direction: column; gap: 4px; width: 120px; }
+#small .meter { display: flex; align-items: center; gap: 6px; color: var(--soft); }
+#small .meter .track { flex: 1 1 auto; height: 14px; }
+#small .meter.quiet .track { height: 0; border-top: 2px dashed var(--edge); }
+#small .meter.quiet .track > i { display: none; }
+.trace { display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
+.trace > i { flex: none; flex-basis: 3px; min-height: 4px; height: 0; border-radius: var(--r-pill); background: var(--accent); }
+#level-others > i, .page-level.others > i, .check-source.far .check-track > i { background: var(--ok); }
+#small .bar-lines { display: flex; flex-direction: column; gap: 4px; padding: 0 16px; }
+#small .bar-lines > :last-child:not([hidden]) { margin-bottom: 8px; }
+#small .check-says { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; line-height: 1.3; color: var(--soft); }
+#small .small-announce { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 12px; line-height: 1.3; color: var(--soft); }
+#small .small-announce.gone { display: none; }
+#small .small-announce .button.ghost, #small .small-announce .says { font-size: 12px; line-height: 1.3; }
+#small #small-note { font-size: 12px; line-height: 1.25; }
+#small .bar-lines .small-said { margin: 0; }
+#small .bar-lines .toast { position: static; margin: 0; width: auto; max-width: none; }
+#small .small-last { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12px; line-height: 1.3; }
+#small #small-last-said { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#small .small-last.failed #small-last-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+#small .small-last .button.ghost { flex: none; font-size: 12px; line-height: 1.3; }
+#small-last-live { top: 0; left: 0; }
+.small-rest, .small-live { display: flex; flex-direction: column; gap: 12px; }
+#small .button.ghost { align-self: flex-start; height: auto; min-height: 0; padding: 0; white-space: normal; text-align: start; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.small-microphone { position: relative; }
+.small-microphone[hidden] { display: none; }
+#small .small-microphone .disclose { min-height: 28px; gap: 8px; }
+.small-microphone .named { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small-microphones { margin-top: 4px; max-height: 240px; display: flex; flex-direction: column; gap: 4px; padding: 6px; overflow: hidden auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.small-microphones[hidden] { display: none; }
+.small-microphones .choice { flex: none; padding: 6px 10px; gap: 10px; }
+.small-microphones .said { min-width: 0; }
+.small-microphones .name, .small-microphones .says { display: block; overflow-wrap: anywhere; }
+#small #small-microphone-next { margin: -4px 0 0; font-size: 12px; line-height: 1.3; }
+#small #small-microphone-next[hidden] { display: none; }
+#small .next-context { position: relative; flex: 1 1 auto; min-width: 0; margin-right: 4px; }
+#small .next-context-text { width: 100%; height: 28px; padding: 0 30px 0 8px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+#small .next-context-text:placeholder-shown { padding-right: var(--sp-2); }
+#small .bar-row .next-context .icon-button { position: absolute; top: 2px; right: 2px; width: 24px; min-height: 24px; }
+#small #small-context-kept { margin: 0; font-size: 12px; line-height: 1.3; }
+.small-check { display: flex; align-items: center; gap: 10px; }
+#small .small-check .button.secondary { flex: none; height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.small-check .says { min-width: 0; font-size: 12px; line-height: 1.3; }
+.disclose-advanced { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.small-microphones .says { font-size: 12px; line-height: 1.25; }
+.small-microphones .says:empty { display: none; }
+.small-microphones > .says { margin: 4px 10px; }
+#small .disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 40px; font-size: 14px; text-align: left; }
+#small .disclose .chevron { color: var(--soft); font-size: 13px; }
+.small-context { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
+#small .context-text { resize: none; }
+.marks { display: inline-flex; gap: 6px; color: var(--color-text-soft); font-size: 16px; line-height: 1; }
+.marks .mark.locked { color: var(--color-private); }
+.marks .glyph { stroke-width: 1.75; }
+.marks > .chip.making { display: inline-flex; padding: 0; background: none; }
+.small-said { margin: 8px 0 0; padding: 0; }
+.small-rest, .small-live { animation: settle var(--d-fast) var(--ease-out); }
+.check-sound { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); }
+.check-sound::backdrop { background: rgb(0 0 0 / 0.32); }
+.check-sound > * { margin: 0 16px; }
+.check-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
+.check-head .mark { width: 20px; height: 20px; flex: none; border-radius: var(--r-xs); background: var(--accent); color: var(--surface); padding: 2px; }
+.check-head h2 { flex: 1 1 auto; margin: 0; font-size: 15px; font-weight: 600; }
+.check-source { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.check-top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.check-name { font-weight: 600; }
+.check-device { margin-left: auto; color: var(--soft); font-size: 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check-track { height: 28px; gap: 4px; }
+.check-track > i { flex-basis: 6px; border-radius: var(--r-pill); }
+.check-said { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 12.5px; line-height: 1.4; color: var(--soft); }
+.check-said .glyph { margin-top: 1px; }
+.check-said.okay { color: var(--ok); font-weight: 600; font-size: 13px; }
+.check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.check-actions button { white-space: nowrap; }
+.check-actions .dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: currentColor; }
+.check-actions .button.secondary:disabled { border-style: dashed; border-color: var(--edge); color: var(--soft); cursor: default; }
+.check-note { margin-top: 12px; margin-bottom: 16px; font-size: 12.5px; color: var(--soft); }
+:is(.privpill, #small .record, #small .stop, .setting, .drawing):focus-visible, .choice:has(input:focus-visible), .kinds .tile:has(input:focus-visible), .setting:has(select:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+#small .next-context-text:focus { border-color: var(--color-accent); }
+:is(.icon-button, .menu-item, .meeting-title h1 .rename, .lines .edit, .line-time, .path, .disclose-advanced, .who, .at, .back, .sidebar .session, .sidebar .found):focus-visible { background: var(--color-tint); }
+</style>
+<div style="display:grid;gap:16px;padding:16px;background:var(--color-canvas);font-family:var(--font-text)">
+  <div id="small">
+  <div class="bar-row">
+    <span class="handle"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="rest" cx="12" cy="12" r="5"/><circle class="live dot" cx="12" cy="12" r="6"/></svg></span>
+    <span class="bar-separator"></span>
+    <button type="button" class="record" aria-label="Démarrer un enregistrement"><span class="record-dot"></span></button>
+    <span class="next-context"><input class="next-context-text" placeholder="Sujet de l’appel, participants" aria-label="Sujet de l’appel, participants"></span>
+  </div>
+    <div class="small-rest">
+      <div class="small-microphone"><button type="button" class="button ghost disclose"><span class="named">Micro par défaut</span></button></div>
+      <div class="small-check"><button type="button" class="button secondary with-icon">Vérifier le son</button><span class="says">Avant la réunion.</span></div>
+    </div>
+    <div class="bar-lines"><div class="toast" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copié</span></div>
+      <p class="small-last failed"><span id="small-last-said">La transcription n’a pas abouti.</span><button type="button" class="button ghost">Ouvrir</button></p></div>
+  </div>
+  <div id="small">
+  <div class="bar-row">
+    <span class="handle live"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="rest" cx="12" cy="12" r="5"/><circle class="live dot" cx="12" cy="12" r="6"/></svg></span>
+    <span class="bar-separator"></span>
+    <span class="time">12:04</span>
+    <span class="bar-space"></span>
+    <button type="button" class="stop" aria-label="Arrêter"><span class="stop-square"></span></button>
+  </div>
+  </div>
+  <div id="small"><div class="check-sound" style="position:static;width:100%">
+    <div class="check-actions"><button type="button" class="button secondary small with-icon">Jouer un son de test</button><button type="button" class="button primary small with-icon"><span class="dot"></span>Démarrer un enregistrement</button></div>
+  </div></div>
+</div>
