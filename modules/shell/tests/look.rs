@@ -1985,6 +1985,81 @@ fn the_roles_reach_their_contrast_in_both_themes() {
     assert_eq!(below, Vec::<String>::new());
 }
 
+/// What axe-core leaves « to a person » (D179; its `incomplete` color-contrast in the e2e's full run at 646e6285): text
+/// over the first run's halos, in a dialog over its backdrop, in a menu or a tooltip laid over the page, on a chosen
+/// card. Each node, the roles it is drawn in, its threshold (WCAG 2.2 SC 1.4.3: small text 4.5:1), judged here.
+const TO_A_PERSON: [(&str, &str, &str, f64); 13] = [
+    ("#welcome-heading", "--color-text", "--color-surface", 4.5),
+    ("the first run's picture, « Vous »", "--color-voice-you", "--color-surface", 4.5),
+    (
+        "the first run's picture, « Les autres »",
+        "--color-voice-others",
+        "--color-surface",
+        4.5,
+    ),
+    ("#first-sound-heading", "--color-text", "--color-surface", 4.5),
+    (
+        "#first-sound > .says, .first-side > span",
+        "--color-text-soft",
+        "--color-surface",
+        4.5,
+    ),
+    ("dialog > p", "--color-text", "--color-raised", 4.5),
+    ("dialog > .says, #channel-address-said", "--color-text-soft", "--color-raised", 4.5),
+    ("#share-confidential > span", "--color-private", "--color-surface", 4.5),
+    (
+        "#confidential-left-tip > .tip-says, a toast's words",
+        "--color-surface",
+        "--color-text",
+        4.5,
+    ),
+    ("a chosen engine card's .name", "--color-text", "--color-tint", 4.5),
+    ("a chosen engine card's .where", "--color-text-soft", "--color-tint", 4.5),
+    ("an engine card's .name", "--color-text", "--color-surface", 4.5),
+    ("an engine card's .where", "--color-text-soft", "--color-surface", 4.5),
+];
+
+/// Each ratio of ROLE_PAIRS and TO_A_PERSON, light and dark, as `tests/contrasts.txt` records it (D179): a token
+/// changed changes the record, read in the diff by whoever reviews it.
+fn contrasts_recorded() -> String {
+    let [light, dark] = themes(STYLE);
+    let line = |front: &str, ground: &str, need: f64| {
+        format!(
+            "{front} on {ground}: {:.2} light, {:.2} dark (at least {need})",
+            contrast(light[front], light[ground]),
+            contrast(dark[front], dark[ground])
+        )
+    };
+    let mut said = String::from("# tests/look.rs's contrasts (D179), written by it: each pair a component draws (ROLE_PAIRS)\n");
+    for (front, ground, need) in ROLE_PAIRS {
+        said += &line(front, ground, need);
+        said.push('\n');
+    }
+    said += "# what axe-core leaves to a person (TO_A_PERSON)\n";
+    for (node, front, ground, need) in TO_A_PERSON {
+        said += &format!("{node}: {}\n", line(front, ground, need));
+    }
+    said
+}
+
+#[test]
+fn what_axe_leaves_to_a_person_is_judged_here_and_every_ratio_recorded() {
+    let themes = themes(STYLE);
+    let mut below = Vec::new();
+    for (index, theme) in themes.iter().enumerate() {
+        for (node, front, ground, need) in TO_A_PERSON {
+            let ratio = contrast(theme[front], theme[ground]);
+            if ratio < need {
+                below.push(format!("theme {index}: {node}, {front} on {ground} {ratio:.2} < {need}"));
+            }
+        }
+    }
+    assert_eq!(below, Vec::<String>::new());
+    let said = contrasts_recorded();
+    let kept = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contrasts.txt")).unwrap_or_default();
+    assert!(kept == said, "tests/contrasts.txt is not what the tokens give: write it as\n{said}");
+}
+
 /// PDR-0008: « Vous » the accent's blue; « Les autres » teal in the light theme, golden amber in the dark
 /// one; green success alone, no voice; red a recording's and a deletion's, the same red.
 #[test]
