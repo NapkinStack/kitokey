@@ -3971,8 +3971,9 @@ def first_run(now: dt.datetime) -> None:
         later = browser.find_element(By.ID, "welcome-later").text
         check("the model missing: « Plus tard » says the meetings will wait for it (#781)",
               later == "Plus tard — vos réunions attendront le modèle", later)
-        check("the model missing: offered as the gesture and its size, the host in the caption, no « modèle » (D145)",
-              "Préparer la transcription (874 Mo, une seule fois)" in said.replace(" Mo", " Mo") and "Depuis huggingface.co, vérifié avant utilisation." in said, said)
+        check("the model missing: offered as the gesture alone, its size and host in the caption, no « modèle » (D145, D174)",
+              "Préparer la transcription" in said and "874 Mo, une seule fois · depuis huggingface.co, vérifié avant utilisation." in said.replace(" Mo", " Mo")
+              and "(874" not in said, said)
         check("nothing is saved before the last screen", "minutes_provider" not in window.file.read_text(), window.file.read_text())
         seen(browser, "d58-3-summary-private-light")
         press(browser, "welcome-later")
