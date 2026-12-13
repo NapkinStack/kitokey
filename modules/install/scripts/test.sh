@@ -264,10 +264,14 @@ check("one startup task, for kitokey.exe, off until the user turns it on, named 
       and tasks[0][1].get("TaskId") == "KitokeyStartupTask" and tasks[0][1].get("Enabled") == "false"
       and tasks[0][1].get("DisplayName") == "Kitokey", tasks)
 placeholder = {**identity, "placeholder": True}
-check("a placeholder identity is said, and that the package is not to be submitted",
-      any("placeholder" in line and "not submitted" in line for line in msix.notices("1.2.3", placeholder)))
-check("a reserved identity is not said to be one",
-      not any("placeholder" in line for line in msix.notices("1.2.3", {**identity, "placeholder": False})))
+# D102: no package is made from a placeholder; the refusal names where the three values come from.
+refused = msix.refusal(placeholder)
+check("a placeholder identity is refused, Partner Center named as where its values come from",
+      refused is not None and "placeholder" in refused and "Partner Center" in refused, refused)
+check("a reserved identity is not refused", msix.refusal({**identity, "placeholder": False}) is None)
+for missing in ("name", "publisher", "publisher_display_name"):
+    check(f"an identity with no {missing} is refused",
+          msix.refusal({**identity, "placeholder": False, missing: ""}) is not None)
 check("a first part 0 is said: the Store refuses it", any("first part" in line for line in msix.notices("0.2.0", identity))
       and not any("first part" in line for line in msix.notices("1.2.0", identity)))
 caps = written.find("m:Capabilities", ns)
@@ -386,6 +390,14 @@ with tempfile.TemporaryDirectory() as work:
     check("a report without a test fails the run: a kit that tested nothing is never a pass", appcert.verdict(empty) == 2)
 check("the notes for certification say what stands between the package and a submission, the kit's failure in it",
       "## What stands between the package and a submission" in certification and "Blocked executables" in certification)
+# D102, criterion 3: the MSIX's size, recorded with the commit it was built from, the baseline later thresholds read.
+try:
+    size = json.load(open(os.path.join(os.path.dirname(mac), "windows", "msix-size.json"), encoding="utf-8"))
+except (OSError, ValueError) as error:
+    size = {"error": str(error)}
+check("the MSIX's size is recorded with its version, the commit and the run that built it (windows/msix-size.json)",
+      isinstance(size.get("bytes"), int) and size["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{40}", str(size.get("commit")))
+      and re.fullmatch(r"\d+\.\d+\.\d+", str(size.get("version"))) and isinstance(size.get("run"), int), size)
 # The PPA's package (D180): Launchpad builds it from ppa/debian, and it lays what the rpm lists, its
 # notices in the documentation's folder as the .deb; its rules' install run here on stand-in artefacts.
 ppa = os.path.join(os.path.dirname(sys.argv[1]), "ppa")
