@@ -64,6 +64,24 @@ fn the_export_is_made_again_the_same() {
     );
 }
 
+/// D177: each token of the accepted v5 prototype (`tests/v5-tokens.css`) has v5's value in `ui/tokens.css`, light and
+/// dark, but those `scripts/design-align.py` keeps with their reason. Unix only, as the export.
+#[cfg(unix)]
+#[test]
+fn the_tokens_are_v5s() {
+    let aligned = std::process::Command::new("python3")
+        .args(["-I", "scripts/design-align.py"])
+        .current_dir(here())
+        .output()
+        .expect("python3 runs design-align.py");
+    assert!(
+        aligned.status.success(),
+        "a token differs from v5's: bring ui/tokens.css to it\n{}{}",
+        String::from_utf8_lossy(&aligned.stdout),
+        String::from_utf8_lossy(&aligned.stderr)
+    );
+}
+
 /// #1580: under `GITHUB_ACTIONS=true` without `GITHUB_ACTOR` — CI reproduced on a workstation, a runner that sets the
 /// one alone —, `--check` gives its verdict, never a `KeyError`: the export names nobody when nobody is named.
 #[cfg(unix)]
