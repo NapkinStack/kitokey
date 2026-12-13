@@ -62,590 +62,590 @@ TRANSCRIPTION
 Whisper large v3 turbo
 
 00:03
-Vous
+Sarah
 On commence par la 2.4 : Hugo, où en sont les tests ?
 00:10
-Les autres
+Hugo
 Tout passe depuis la correction du cache, les tests de charge aussi.
 00:17
-Vous
+Sarah
 Bien. Et l’export PDF, on le garde dans cette version ?
 00:22
-Les autres
+Camille
 Je préférerais le décaler d’une semaine, il reste deux cas à couvrir.
 00:29
-Les autres
+Camille
 Les tableaux sur plusieurs pages, et les logos des clients.
 00:39
-Les autres
+Hugo
 D’accord, mais deux clients l’attendent pour leur clôture du mois.
 00:45
-Vous
+Sarah
 Lesquels ?
 00:50
-Les autres
+Hugo
 Atelier Lumen et la mutuelle Horizon, ils l’ont demandé en septembre.
 00:57
-Vous
+Sarah
 On peut leur ouvrir une version de test ?
 01:04
-Les autres
+Camille
 Oui, dès vendredi, si les tableaux tiennent.
 01:12
-Les autres
+Hugo
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 01:20
-Les autres
+Hugo
 Très bien, on en reparle la semaine prochaine.
 01:28
-Les autres
+Camille
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 01:37
-Les autres
+Camille
 La moitié concerne encore la connexion SSO.
 01:45
-Les autres
+Hugo
 On a une piste, c’est le délai d’expiration du jeton.
 01:52
-Les autres
+Camille
 Tu peux regarder ça avant la 2.5 ?
 01:59
-Les autres
+Hugo
 Oui, je le mets en haut de la liste.
 02:04
-Les autres
+Camille
 Pour l’onboarding, les premiers retours sont bons.
 02:11
-Les autres
+Hugo
 Le taux d’activation passe de 41 à 48 %.
 02:17
-Les autres
+Hugo
 Il faudrait le montrer au comité de pilotage.
 02:24
-Les autres
+Camille
 Je prépare deux diapositives pour mardi.
 02:30
-Les autres
+Camille
 Et la refonte des notifications, elle avance ?
 02:38
-Les autres
+Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 02:45
-Les autres
+Camille
 Très bien, on en reparle la semaine prochaine.
 02:52
-Les autres
+Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 03:00
-Les autres
+Camille
 La moitié concerne encore la connexion SSO.
 03:04
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 03:11
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 03:17
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 03:24
-Vous
+Sarah
 Pour l’onboarding, les premiers retours sont bons.
 03:31
-Vous
+Sarah
 Le taux d’activation passe de 41 à 48 %.
 03:36
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 03:42
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 03:48
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 03:56
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 04:02
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 04:09
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 04:17
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 04:23
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 04:28
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 04:35
-Les autres
+Camille
 Oui, je le mets en haut de la liste.
 04:40
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 04:45
-Les autres
+Hugo
 Le taux d’activation passe de 41 à 48 %.
 04:52
-Les autres
+Camille
 Il faudrait le montrer au comité de pilotage.
 05:00
-Les autres
+Camille
 Je prépare deux diapositives pour mardi.
 05:05
-Les autres
+Hugo
 Et la refonte des notifications, elle avance ?
 05:11
-Les autres
+Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 05:20
-Les autres
+Hugo
 Très bien, on en reparle la semaine prochaine.
 05:26
-Les autres
+Camille
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 05:33
-Les autres
+Camille
 La moitié concerne encore la connexion SSO.
 05:39
-Les autres
+Hugo
 On a une piste, c’est le délai d’expiration du jeton.
 05:46
-Les autres
+Hugo
 Tu peux regarder ça avant la 2.5 ?
 05:52
-Les autres
+Camille
 Oui, je le mets en haut de la liste.
 05:58
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 06:04
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 06:10
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 06:16
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 06:22
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 06:29
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 06:36
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 06:44
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 06:52
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 06:58
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 07:06
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 07:11
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 07:17
-Vous
+Sarah
 Pour l’onboarding, les premiers retours sont bons.
 07:22
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 07:29
-Les autres
+Hugo
 Il faudrait le montrer au comité de pilotage.
 07:36
-Les autres
+Camille
 Je prépare deux diapositives pour mardi.
 07:44
-Les autres
+Camille
 Et la refonte des notifications, elle avance ?
 07:51
-Les autres
+Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 08:00
-Les autres
+Camille
 Très bien, on en reparle la semaine prochaine.
 08:06
-Les autres
+Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 08:12
-Les autres
+Hugo
 La moitié concerne encore la connexion SSO.
 08:19
-Les autres
+Camille
 On a une piste, c’est le délai d’expiration du jeton.
 08:25
-Les autres
+Camille
 Tu peux regarder ça avant la 2.5 ?
 08:33
-Les autres
+Hugo
 Oui, je le mets en haut de la liste.
 08:37
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 08:44
-Les autres
+Hugo
 Le taux d’activation passe de 41 à 48 %.
 08:51
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 08:59
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 09:07
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 09:14
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 09:21
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 09:28
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 09:36
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 09:44
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 09:52
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 09:59
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 10:05
-Vous
+Sarah
 Pour l’onboarding, les premiers retours sont bons.
 10:13
-Vous
+Sarah
 Le taux d’activation passe de 41 à 48 %.
 10:19
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 10:24
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 10:31
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 10:39
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 10:47
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 10:52
-Les autres
+Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 11:00
-Les autres
+Hugo
 La moitié concerne encore la connexion SSO.
 11:07
-Les autres
+Hugo
 On a une piste, c’est le délai d’expiration du jeton.
 11:15
-Les autres
+Hugo
 Tu peux regarder ça avant la 2.5 ?
 11:22
-Les autres
+Camille
 Oui, je le mets en haut de la liste.
 11:27
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 11:34
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 11:39
-Les autres
+Camille
 Il faudrait le montrer au comité de pilotage.
 11:45
-Les autres
+Hugo
 Je prépare deux diapositives pour mardi.
 11:51
-Les autres
+Camille
 Et la refonte des notifications, elle avance ?
 11:57
-Les autres
+Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 12:06
-Les autres
+Camille
 Très bien, on en reparle la semaine prochaine.
 12:12
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 12:18
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 12:24
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 12:31
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 12:36
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 12:43
-Vous
+Sarah
 Pour l’onboarding, les premiers retours sont bons.
 12:50
-Vous
+Sarah
 Le taux d’activation passe de 41 à 48 %.
 12:55
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 13:02
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 13:08
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 13:14
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 13:22
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 13:30
-Les autres
+Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 13:37
-Les autres
+Hugo
 La moitié concerne encore la connexion SSO.
 13:43
-Les autres
+Camille
 On a une piste, c’est le délai d’expiration du jeton.
 13:50
-Les autres
+Hugo
 Tu peux regarder ça avant la 2.5 ?
 13:56
-Les autres
+Hugo
 Oui, je le mets en haut de la liste.
 14:00
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 14:07
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 14:16
-Les autres
+Camille
 Il faudrait le montrer au comité de pilotage.
 14:23
-Les autres
+Hugo
 Je prépare deux diapositives pour mardi.
 14:30
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 14:37
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 14:43
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 14:50
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 14:56
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 15:02
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 15:08
-Les autres
+Camille
 Tu peux regarder ça avant la 2.5 ?
 15:14
-Les autres
+Camille
 Oui, je le mets en haut de la liste.
 15:20
-Les autres
+Camille
 Pour l’onboarding, les premiers retours sont bons.
 15:28
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 15:34
-Les autres
+Camille
 Il faudrait le montrer au comité de pilotage.
 15:40
-Les autres
+Hugo
 Je prépare deux diapositives pour mardi.
 15:44
-Les autres
+Camille
 Et la refonte des notifications, elle avance ?
 15:51
-Les autres
+Camille
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 16:00
-Les autres
+Hugo
 Très bien, on en reparle la semaine prochaine.
 16:06
-Les autres
+Hugo
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 16:14
-Les autres
+Hugo
 La moitié concerne encore la connexion SSO.
 16:21
-Les autres
+Hugo
 On a une piste, c’est le délai d’expiration du jeton.
 16:26
-Les autres
+Hugo
 Tu peux regarder ça avant la 2.5 ?
 16:34
-Les autres
+Hugo
 Oui, je le mets en haut de la liste.
 16:39
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 16:47
-Vous
+Sarah
 Le taux d’activation passe de 41 à 48 %.
 16:53
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 17:01
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 17:05
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 17:10
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 17:17
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 17:24
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 17:33
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 17:38
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 17:46
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 17:53
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 18:00
-Les autres
+Camille
 Pour l’onboarding, les premiers retours sont bons.
 18:06
-Les autres
+Camille
 Le taux d’activation passe de 41 à 48 %.
 18:13
-Les autres
+Hugo
 Il faudrait le montrer au comité de pilotage.
 18:19
-Les autres
+Camille
 Je prépare deux diapositives pour mardi.
 18:25
-Les autres
+Hugo
 Et la refonte des notifications, elle avance ?
 18:30
-Les autres
+Hugo
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 18:38
-Les autres
+Camille
 Très bien, on en reparle la semaine prochaine.
 18:43
-Les autres
+Camille
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 18:52
-Les autres
+Camille
 La moitié concerne encore la connexion SSO.
 18:59
-Les autres
+Hugo
 On a une piste, c’est le délai d’expiration du jeton.
 19:07
-Les autres
+Hugo
 Tu peux regarder ça avant la 2.5 ?
 19:12
-Les autres
+Hugo
 Oui, je le mets en haut de la liste.
 19:17
-Les autres
+Hugo
 Pour l’onboarding, les premiers retours sont bons.
 19:23
-Vous
+Sarah
 Le taux d’activation passe de 41 à 48 %.
 19:30
-Vous
+Sarah
 Il faudrait le montrer au comité de pilotage.
 19:39
-Vous
+Sarah
 Je prépare deux diapositives pour mardi.
 19:45
-Vous
+Sarah
 Et la refonte des notifications, elle avance ?
 19:51
-Vous
+Sarah
 Les maquettes sont prêtes, on les teste lundi avec cinq clients.
 20:01
-Vous
+Sarah
 Très bien, on en reparle la semaine prochaine.
 20:08
-Vous
+Sarah
 Côté support, les tickets ont baissé de 15 % ce mois-ci.
 20:14
-Vous
+Sarah
 La moitié concerne encore la connexion SSO.
 20:20
-Vous
+Sarah
 On a une piste, c’est le délai d’expiration du jeton.
 20:29
-Vous
+Sarah
 Tu peux regarder ça avant la 2.5 ?
 20:34
-Vous
+Sarah
 Oui, je le mets en haut de la liste.
 20:40
-Les autres
+Camille
 Pour l’onboarding, les premiers retours sont bons.
 20:45
-Les autres
+Hugo
 Le taux d’activation passe de 41 à 48 %.
 20:53
-Les autres
+Hugo
 Il faudrait le montrer au comité de pilotage.
 20:59
-Les autres
+Hugo
 Je prépare deux diapositives pour mardi.
 21:06
-Les autres
+Hugo
 Et la refonte des notifications, elle avance ?
 21:14
-Vous
+Sarah
 Pour l’export, Hugo prévient le support dès demain.
 21:21
-Les autres
+Hugo
 Je leur écris aussi, ils préfèrent l’entendre de nous.
 21:28
-Les autres
+Camille
 Et moi, je prépare les notes de version pour mercredi.
 21:37
-Vous
+Sarah
 La date de sortie ne bouge pas ?
 21:41
-Les autres
+Hugo
 Non, jeudi matin, comme prévu.
 21:47
-Vous
+Sarah
 Parfait. On sort la 2.4 jeudi, l’export suit la semaine d’après.

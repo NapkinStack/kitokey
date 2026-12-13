@@ -62,590 +62,590 @@ TRANSCRIPT
 Whisper large v3 turbo
 
 00:03
-You
+Sarah
 Let’s start with 2.4: Hugo, where are the tests?
 00:09
-Others
+Hugo
 Everything passes since the cache fix, load tests included.
 00:16
-You
+Sarah
 Good. And the PDF export, do we keep it in this version?
 00:22
-Others
+Camille
 I’d rather move it a week, two cases are still uncovered.
 00:28
-Others
+Camille
 Tables over several pages, and the customers’ logos.
 00:37
-Others
+Hugo
 Fine, but two customers need it for their month-end close.
 00:43
-You
+Sarah
 Which ones?
 00:47
-Others
+Hugo
 Lumen Studio and Horizon Insurance, they asked in September.
 00:54
-You
+Sarah
 Can we give them a test version?
 01:00
-Others
+Camille
 Yes, from Friday, if the tables hold.
 01:08
-Others
+Hugo
 The mock-ups are ready, we test them on Monday with five customers.
 01:16
-Others
+Hugo
 Great, let’s pick it up next week.
 01:23
-Others
+Camille
 On support, tickets are down 15% this month.
 01:32
-Others
+Camille
 Half of them are still about SSO sign-in.
 01:39
-Others
+Hugo
 We have a lead, it’s the token’s expiry time.
 01:45
-Others
+Camille
 Can you look at it before 2.5?
 01:52
-Others
+Hugo
 Yes, I’ll put it at the top of the list.
 01:57
-Others
+Camille
 For onboarding, the first feedback is good.
 02:04
-Others
+Hugo
 Activation goes from 41 to 48%.
 02:09
-Others
+Hugo
 We should show that at the steering committee.
 02:16
-Others
+Camille
 I’ll prepare two slides for Tuesday.
 02:22
-Others
+Camille
 And the notifications redesign, is it moving?
 02:30
-Others
+Camille
 The mock-ups are ready, we test them on Monday with five customers.
 02:38
-Others
+Camille
 Great, let’s pick it up next week.
 02:43
-Others
+Hugo
 On support, tickets are down 15% this month.
 02:51
-Others
+Camille
 Half of them are still about SSO sign-in.
 02:55
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 03:01
-You
+Sarah
 Can you look at it before 2.5?
 03:07
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 03:14
-You
+Sarah
 For onboarding, the first feedback is good.
 03:21
-You
+Sarah
 Activation goes from 41 to 48%.
 03:26
-You
+Sarah
 We should show that at the steering committee.
 03:31
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 03:37
-You
+Sarah
 And the notifications redesign, is it moving?
 03:45
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 03:51
-You
+Sarah
 Great, let’s pick it up next week.
 03:58
-You
+Sarah
 On support, tickets are down 15% this month.
 04:04
-You
+Sarah
 Half of them are still about SSO sign-in.
 04:10
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 04:15
-You
+Sarah
 Can you look at it before 2.5?
 04:21
-Others
+Camille
 Yes, I’ll put it at the top of the list.
 04:26
-Others
+Hugo
 For onboarding, the first feedback is good.
 04:32
-Others
+Hugo
 Activation goes from 41 to 48%.
 04:38
-Others
+Camille
 We should show that at the steering committee.
 04:46
-Others
+Camille
 I’ll prepare two slides for Tuesday.
 04:50
-Others
+Hugo
 And the notifications redesign, is it moving?
 04:56
-Others
+Camille
 The mock-ups are ready, we test them on Monday with five customers.
 05:05
-Others
+Hugo
 Great, let’s pick it up next week.
 05:11
-Others
+Camille
 On support, tickets are down 15% this month.
 05:18
-Others
+Camille
 Half of them are still about SSO sign-in.
 05:23
-Others
+Hugo
 We have a lead, it’s the token’s expiry time.
 05:30
-Others
+Hugo
 Can you look at it before 2.5?
 05:36
-Others
+Camille
 Yes, I’ll put it at the top of the list.
 05:42
-Others
+Hugo
 For onboarding, the first feedback is good.
 05:47
-Others
+Camille
 Activation goes from 41 to 48%.
 05:52
-You
+Sarah
 We should show that at the steering committee.
 05:58
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 06:05
-You
+Sarah
 And the notifications redesign, is it moving?
 06:11
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 06:18
-You
+Sarah
 Great, let’s pick it up next week.
 06:26
-You
+Sarah
 On support, tickets are down 15% this month.
 06:33
-You
+Sarah
 Half of them are still about SSO sign-in.
 06:39
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 06:46
-You
+Sarah
 Can you look at it before 2.5?
 06:51
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 06:57
-You
+Sarah
 For onboarding, the first feedback is good.
 07:01
-Others
+Camille
 Activation goes from 41 to 48%.
 07:08
-Others
+Hugo
 We should show that at the steering committee.
 07:15
-Others
+Camille
 I’ll prepare two slides for Tuesday.
 07:23
-Others
+Camille
 And the notifications redesign, is it moving?
 07:30
-Others
+Camille
 The mock-ups are ready, we test them on Monday with five customers.
 07:39
-Others
+Camille
 Great, let’s pick it up next week.
 07:45
-Others
+Hugo
 On support, tickets are down 15% this month.
 07:49
-Others
+Hugo
 Half of them are still about SSO sign-in.
 07:57
-Others
+Camille
 We have a lead, it’s the token’s expiry time.
 08:01
-Others
+Camille
 Can you look at it before 2.5?
 08:09
-Others
+Hugo
 Yes, I’ll put it at the top of the list.
 08:14
-Others
+Hugo
 For onboarding, the first feedback is good.
 08:21
-Others
+Hugo
 Activation goes from 41 to 48%.
 08:27
-You
+Sarah
 We should show that at the steering committee.
 08:34
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 08:42
-You
+Sarah
 And the notifications redesign, is it moving?
 08:49
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 08:57
-You
+Sarah
 Great, let’s pick it up next week.
 09:03
-You
+Sarah
 On support, tickets are down 15% this month.
 09:09
-You
+Sarah
 Half of them are still about SSO sign-in.
 09:18
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 09:25
-You
+Sarah
 Can you look at it before 2.5?
 09:32
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 09:38
-You
+Sarah
 For onboarding, the first feedback is good.
 09:46
-You
+Sarah
 Activation goes from 41 to 48%.
 09:51
-You
+Sarah
 We should show that at the steering committee.
 09:57
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 10:03
-You
+Sarah
 And the notifications redesign, is it moving?
 10:11
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 10:19
-You
+Sarah
 Great, let’s pick it up next week.
 10:24
-Others
+Hugo
 On support, tickets are down 15% this month.
 10:30
-Others
+Hugo
 Half of them are still about SSO sign-in.
 10:37
-Others
+Hugo
 We have a lead, it’s the token’s expiry time.
 10:45
-Others
+Hugo
 Can you look at it before 2.5?
 10:51
-Others
+Camille
 Yes, I’ll put it at the top of the list.
 10:57
-Others
+Hugo
 For onboarding, the first feedback is good.
 11:03
-Others
+Camille
 Activation goes from 41 to 48%.
 11:08
-Others
+Camille
 We should show that at the steering committee.
 11:14
-Others
+Hugo
 I’ll prepare two slides for Tuesday.
 11:19
-Others
+Camille
 And the notifications redesign, is it moving?
 11:25
-Others
+Camille
 The mock-ups are ready, we test them on Monday with five customers.
 11:35
-Others
+Camille
 Great, let’s pick it up next week.
 11:40
-You
+Sarah
 On support, tickets are down 15% this month.
 11:46
-You
+Sarah
 Half of them are still about SSO sign-in.
 11:51
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 11:57
-You
+Sarah
 Can you look at it before 2.5?
 12:02
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 12:10
-You
+Sarah
 For onboarding, the first feedback is good.
 12:16
-You
+Sarah
 Activation goes from 41 to 48%.
 12:20
-You
+Sarah
 We should show that at the steering committee.
 12:27
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 12:33
-You
+Sarah
 And the notifications redesign, is it moving?
 12:39
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 12:47
-You
+Sarah
 Great, let’s pick it up next week.
 12:54
-Others
+Hugo
 On support, tickets are down 15% this month.
 13:01
-Others
+Hugo
 Half of them are still about SSO sign-in.
 13:07
-Others
+Camille
 We have a lead, it’s the token’s expiry time.
 13:13
-Others
+Hugo
 Can you look at it before 2.5?
 13:19
-Others
+Hugo
 Yes, I’ll put it at the top of the list.
 13:24
-Others
+Hugo
 For onboarding, the first feedback is good.
 13:30
-Others
+Camille
 Activation goes from 41 to 48%.
 13:38
-Others
+Camille
 We should show that at the steering committee.
 13:45
-Others
+Hugo
 I’ll prepare two slides for Tuesday.
 13:52
-You
+Sarah
 And the notifications redesign, is it moving?
 13:59
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 14:05
-You
+Sarah
 Great, let’s pick it up next week.
 14:11
-You
+Sarah
 On support, tickets are down 15% this month.
 14:17
-You
+Sarah
 Half of them are still about SSO sign-in.
 14:22
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 14:27
-Others
+Camille
 Can you look at it before 2.5?
 14:33
-Others
+Camille
 Yes, I’ll put it at the top of the list.
 14:39
-Others
+Camille
 For onboarding, the first feedback is good.
 14:47
-Others
+Camille
 Activation goes from 41 to 48%.
 14:53
-Others
+Camille
 We should show that at the steering committee.
 14:58
-Others
+Hugo
 I’ll prepare two slides for Tuesday.
 15:03
-Others
+Camille
 And the notifications redesign, is it moving?
 15:09
-Others
+Camille
 The mock-ups are ready, we test them on Monday with five customers.
 15:18
-Others
+Hugo
 Great, let’s pick it up next week.
 15:24
-Others
+Hugo
 On support, tickets are down 15% this month.
 15:30
-Others
+Hugo
 Half of them are still about SSO sign-in.
 15:37
-Others
+Hugo
 We have a lead, it’s the token’s expiry time.
 15:42
-Others
+Hugo
 Can you look at it before 2.5?
 15:50
-Others
+Hugo
 Yes, I’ll put it at the top of the list.
 15:56
-Others
+Hugo
 For onboarding, the first feedback is good.
 16:03
-You
+Sarah
 Activation goes from 41 to 48%.
 16:08
-You
+Sarah
 We should show that at the steering committee.
 16:16
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 16:20
-You
+Sarah
 And the notifications redesign, is it moving?
 16:25
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 16:32
-You
+Sarah
 Great, let’s pick it up next week.
 16:38
-You
+Sarah
 On support, tickets are down 15% this month.
 16:47
-You
+Sarah
 Half of them are still about SSO sign-in.
 16:52
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 16:59
-You
+Sarah
 Can you look at it before 2.5?
 17:06
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 17:12
-Others
+Camille
 For onboarding, the first feedback is good.
 17:18
-Others
+Camille
 Activation goes from 41 to 48%.
 17:25
-Others
+Hugo
 We should show that at the steering committee.
 17:31
-Others
+Camille
 I’ll prepare two slides for Tuesday.
 17:36
-Others
+Hugo
 And the notifications redesign, is it moving?
 17:42
-Others
+Hugo
 The mock-ups are ready, we test them on Monday with five customers.
 17:50
-Others
+Camille
 Great, let’s pick it up next week.
 17:54
-Others
+Camille
 On support, tickets are down 15% this month.
 18:02
-Others
+Camille
 Half of them are still about SSO sign-in.
 18:09
-Others
+Hugo
 We have a lead, it’s the token’s expiry time.
 18:17
-Others
+Hugo
 Can you look at it before 2.5?
 18:21
-Others
+Hugo
 Yes, I’ll put it at the top of the list.
 18:27
-Others
+Hugo
 For onboarding, the first feedback is good.
 18:32
-You
+Sarah
 Activation goes from 41 to 48%.
 18:39
-You
+Sarah
 We should show that at the steering committee.
 18:47
-You
+Sarah
 I’ll prepare two slides for Tuesday.
 18:53
-You
+Sarah
 And the notifications redesign, is it moving?
 18:59
-You
+Sarah
 The mock-ups are ready, we test them on Monday with five customers.
 19:09
-You
+Sarah
 Great, let’s pick it up next week.
 19:16
-You
+Sarah
 On support, tickets are down 15% this month.
 19:21
-You
+Sarah
 Half of them are still about SSO sign-in.
 19:26
-You
+Sarah
 We have a lead, it’s the token’s expiry time.
 19:35
-You
+Sarah
 Can you look at it before 2.5?
 19:39
-You
+Sarah
 Yes, I’ll put it at the top of the list.
 19:46
-Others
+Camille
 For onboarding, the first feedback is good.
 19:51
-Others
+Hugo
 Activation goes from 41 to 48%.
 19:58
-Others
+Hugo
 We should show that at the steering committee.
 20:04
-Others
+Hugo
 I’ll prepare two slides for Tuesday.
 20:11
-Others
+Hugo
 And the notifications redesign, is it moving?
 20:19
-You
+Sarah
 For the export, Hugo tells support tomorrow.
 20:26
-Others
+Hugo
 I’ll write to them too, they’d rather hear it from us.
 20:32
-Others
+Camille
 And I’ll write the release notes for Wednesday.
 20:41
-You
+Sarah
 The release date doesn’t move?
 20:44
-Others
+Hugo
 No, Thursday morning, as planned.
 20:51
-You
+Sarah
 Perfect. 2.4 ships on Thursday, the export the week after.
