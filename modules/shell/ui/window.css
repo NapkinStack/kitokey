@@ -95,6 +95,10 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .meeting-title { flex: 1 1 200px; min-width: 0; }
 /* The bar no wider than the page: its actions go to a second line rather than out of sight (420 px, « Agenda » shown). */
 .meeting-head .meeting-top { flex: 0 1 auto; max-width: 100%; }
+/* D172 1: the cloud chip and the padlock at the bar's end, in its row: where the buttons do not fit, they wrap inside the
+   bar, the chip and the padlock kept beside its last line — never alone on one of their own (GNOME HIG header bar). */
+.meeting-head .meeting-top { flex-wrap: nowrap; align-items: flex-end; }
+.meeting-head .meeting-top .actions { flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
 .meeting-title h1 { margin: 0; font: 700 var(--fs-title-lg)/1.25 var(--font-display); overflow-wrap: anywhere; }
 .meeting-title h1 .rename { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; transition: background-color var(--d-instant) var(--ease-out), box-shadow var(--d-instant) var(--ease-out); }
 .meeting-title h1 .rename:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
@@ -381,12 +385,14 @@ select:hover { border-color: var(--edge); }
 [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .page-top { display: flex; align-items: baseline; gap: 18px; }
 .page-top h1 { margin: 0; font-size: 20px; }
-/* Refaire's « Format » apart from its list (D151, the UX audit's m4): never glued to it. */
-.models-row { display: flex; align-items: center; gap: var(--sp-2); }
+/* Refaire's « Format » above its list, as « Moteur de rédaction » above its cards (D173; D151, the UX audit's m4):
+   the same gap, the same style — a label over its field, as GNOME's and Fluent's forms set it. */
+.models-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+.models-row > .name { font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
-/* The recording bar (D90's boards): one row of 44 px on the surface, its controls 28 px; under it,
+/* The recording bar (D90's boards): one row of 48 px on the surface, its controls 32 px; under it,
    its options once opened, and the recording's view. */
 body.small-window { background: var(--surface); }
 body.small-window .frame { display: none; }
@@ -666,28 +672,28 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
   border-radius: var(--r-pill); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
-/* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it says
-   under it, at the right (D121 4b). */
+/* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it means
+   read by a screen reader, never shown under it (D121 4b, D144). */
 .meeting-private > p { margin: 0; }
 .meeting-head .meeting-private { display: contents; }
-.meeting-head .meeting-private > .private-tip { order: 1; }
-.meeting-head .meeting-private > :not(.private-tip) { order: 2; flex: 1 1 100%; text-align: end; }
-/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar. */
-.meeting-head .meeting-private > .tipped:not(.private-tip) { order: 1; flex: none; }
+.meeting-head .meeting-private > .private-tip { flex: none; }
+/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar; centred on
+   the pill's 32 px. */
+.meeting-head .meeting-private > .tipped:not(.private-tip) { flex: none; align-items: center; height: var(--sp-8); }
 #confidential-left { width: 24px; height: 24px; min-height: 24px; }
 #confidential-left > .glyph { width: 16px; height: 16px; }
 .meeting-head > .note { order: 2; }
-/* Off, at every width: an icon button of 32 px, its open lock alone, its word kept as its name — rendered, clipped, never
+/* Off, at every width: an icon button of 32 px with the system's radius (D172), its open lock alone, its word kept as its name — rendered, clipped, never
    display:none, which would take it out of the name (AccName) — and in its tooltip (GNOME HIG, Material). */
-.privpill:not(.on) { justify-content: center; width: var(--sp-8); padding: 0; }
+.privpill:not(.on) { justify-content: center; width: var(--sp-8); padding: 0; border-radius: var(--r-sm); }
 .privpill:not(.on) .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .privpill.on { white-space: nowrap; }
 /* In a tooltip (D144, criterion 3): a shortcut after the name, as a menu entry shows it; what a control means under its name. */
 .tooltip .tip-keys { font: inherit; opacity: 0.8; }
 .tooltip .tip-says { display: block; width: max-content; max-width: 32ch; white-space: normal; }
 /* What had left (D159 4): its chip ends 229 px from the window's left at 420 px; anchored at its end, the sentence holds
-   in 24ch, a long host cut where it must (WCAG 2.2 SC 1.4.10). */
-#confidential-left-tip .tip-says { max-width: 24ch; overflow-wrap: anywhere; }
+   in 24ch, a long host cut where it must (WCAG 2.2 SC 1.4.10), read from its start, not the row's end. */
+#confidential-left-tip .tip-says { max-width: 24ch; overflow-wrap: anywhere; text-align: start; }
 /* Every native disclosure (D156, the design audit's F5): no marker of the browser's, the one glyph before its words,
    Lucide's chevron turned a quarter when open — as mock-up v5's `details.adv`. */
 details > summary { list-style: none; display: flex; align-items: center; gap: var(--sp-1); cursor: pointer; }

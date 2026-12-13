@@ -6593,11 +6593,12 @@ def sound_checked(now: dt.datetime) -> None:
             check("a Bluetooth headset's microphone: the panel says it, in one sentence",
                   said.get("check-bluetooth") == "Tant que ce panneau est ouvert, votre casque Bluetooth passe en mode appel (son de moindre qualité). Il revient à la normale à la fermeture.", said)
             check("the focus is inside the panel, a modal one", browser.execute_script(panel)["active"])
-            for width, theme in ((1920, "light"), (1920, "dark"), (420, "light"), (420, "dark")):
+            for width, theme in ((1920, "light"), (1920, "dark"), (1100, "light"), (420, "light"), (420, "dark")):
                 browser.set_window_size(width, 760)
                 time.sleep(0.3)
                 got = browser.execute_script(fits)
                 check(f"at {width} CSS px, {theme}: the panel is inside the window, nothing cut", got["inside"] and not got["cut"], got)
+                check_buttons_whole(browser, f"at {width} CSS px, {theme}")
                 shot_themed(browser, f"check-sound-{width}-{theme}", theme)
             browser.set_window_size(1100, 800)
             played, got = test_sound(window, browser, heard=False)
@@ -6736,7 +6737,7 @@ def sound_checked(now: dt.datetime) -> None:
             opened(browser)
             press(browser, "check-record")
             started = wait_for(browser, lambda b: (WORK / "recorder-args").is_file(), 8)
-            check("« Démarrer un enregistrement » from the panel starts the recording, the panel closed",
+            check("« Enregistrer » from the panel starts the recording, the panel closed",
                   started and (WORK / "recorder-args").read_text().startswith("record ") and browser.execute_script("return document.getElementById('check-sound') === null"))
             check("capture stopped listening before it records", (WORK / "listen-ended").is_file())
             wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('recording_now').then(n => n.recording)"), 5)
@@ -9522,6 +9523,14 @@ def versions_kept(now: dt.datetime) -> None:
         if browser.find_elements(By.ID, "minutes-seen"):
             press(browser, "minutes-seen")
         unfolded = browser.execute_script(seen, "minutes")
+        # D173 2: every heading of the kept summary smaller than the dialog's title, each with room above it.
+        sizes = browser.execute_script(
+            "const t = document.getElementById('versions-title'), p = document.getElementById('minutes-seen-panel'); if (!t || !p) return null;"
+            " const px = (e, k) => parseFloat(getComputedStyle(e)[k]);"
+            " return {title: px(t, 'fontSize'), heads: [...p.querySelectorAll('.seen-text h1, .seen-text h2, .seen-text h3, .seen-text h4, .seen-text h5, .seen-text h6')]"
+            " .map((h) => [h.textContent, px(h, 'fontSize'), px(h, 'marginTop')])}")
+        check("« Voir »: every heading of the kept summary smaller than the dialog's title, 8 px at least above it (D173)",
+              sizes and len(sizes["heads"]) == 3 and all(size < sizes["title"] and above >= 8 for _, size, above in sizes["heads"]), sizes)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-version-seen-{theme}", theme)
         check("« Voir » (part 4b-2c): folded first; pressed, the kept summary unfolds under its row, read-only — said as the previous version with its line, its text the kept one's, nothing to type into, « Revenir à cette version » its one button —, the page's summary still the current one",
@@ -10589,6 +10598,20 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             browser.set_window_size(1100, 800)
             browser.execute_script(f"location.hash = '#/meeting/{dated.name}'")
             wait_for(browser, lambda b: b.execute_script(bar), 10)
+            padlock_not_alone(browser, f"{short}: off, 1100 px")
+            # D172 2: off, the pill an icon button of the design system's, 32 px, --r-sm, named, D144's tooltip on hover.
+            PILL = ("const p = document.getElementById('confidential-switch'), r = p.getBoundingClientRect(), s = getComputedStyle(p);"
+                    " const t = p.closest('.tipped')?.querySelector(':scope > .tooltip'); const v = document.createElement('i');"
+                    " v.style.borderRadius = 'var(--r-sm)'; document.body.append(v); const sm = getComputedStyle(v).borderTopLeftRadius; v.remove();"
+                    " return {w: Math.round(r.width), h: Math.round(r.height), radius: s.borderTopLeftRadius, sm, name: p.textContent.trim(),"
+                    " pressed: p.getAttribute('aria-pressed'), tip: t ? [getComputedStyle(t).visibility, t.textContent.trim()] : null}")
+            ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-switch")).perform()
+            wait_for(browser, lambda b: ((b.execute_script(PILL) or {}).get("tip") or [""])[0] == "visible", 3)
+            pill = browser.execute_script(PILL)
+            check(f"{short}: off, the pill an icon button of 32 px with --r-sm, named by its word, D144's tooltip shown on hover (D172)",
+                  pill["w"] == 32 and pill["h"] == 32 and pill["radius"] == pill["sm"] and pill["name"] and pill["pressed"] == "false"
+                  and pill["tip"] and pill["tip"][0] == "visible" and pill["tip"][1], pill)
+            ActionChains(browser).move_by_offset(0, 120).perform()
             # « Plus »: a menu button; Enter opens its menu, the focus on its first entry; « Mettre à la corbeille » last, destructive.
             browser.execute_script("document.getElementById('more-open')?.focus()")
             ActionChains(browser).send_keys(Keys.ENTER).perform()
@@ -11758,7 +11781,9 @@ def bar_opened(now: dt.datetime) -> None:
                     check(f"{name}: Enter on « {said['check']} » opens its panel, capture listening", on == "small-check" and shown, [on, got])
                     check(f"{name}: the panel inside the bar, the bar as tall as it, nothing cut, the focus inside",
                           got and got["inside"] and not got["cut"] and got["size"][0] == 440 and got["size"][1] >= got["height"] and got["active"], got)
+                    check_buttons_whole(browser, name)
                     shot_themed(browser, f"d90-opened-check-{short}-{theme}", theme)
+                    shot_themed(browser, f"d168-check-panel-{short}-{theme}", theme)
                     keys(browser, Keys.ESCAPE)
                     back = wait_for(browser, lambda b: b.execute_script("return document.getElementById('check-sound') === null") and b.execute_script(focused) == "small-check", 3)
                     check(f"{name}: Escape closes the panel, the focus back on « {said['check']} »", back, browser.execute_script(focused))
@@ -11964,13 +11989,15 @@ def context_before_start(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
         wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
         got = browser.execute_script(field)
-        check("fr light: at rest, the context's field is in the row, empty, named, open; no ✕, no sentence, the bar 48 high",
+        check("fr light: at rest, the context's field is in the row, empty, named by what it shows (D168, WCAG 2.2 SC 2.5.3), open; no ✕, no sentence, the bar 48 high",
               got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet de l’appel, participants"
-              and got["name"] == "De quoi parle la réunion ? Qui y participe ?" and not got["closed"]
+              and got["name"] == got["placeholder"] and not got["closed"]
               and not got["clear"] and not got["kept_shown"] and got["height"] == 48, got)
         if not got["shown"]:
             return
         fit(browser, "fr light: at rest, the field empty")
+        violations = axe_violations(browser)
+        check("fr light: the bar at rest, its context's field shown: axe finds no violation of WCAG 2.2 A and AA (D168)", violations == [], violations)
         got = browser.execute_script(placeholder_fits)
         # Measured: what the sentence leaves, for whoever changes it next (D125, the coordinator, 2026-11-29).
         print(f"    measured: fr light, at 440 px, the field's room {got['room']} px; « {got['text']} » leaves {got['room'] - got['needs']} px;"
@@ -12103,7 +12130,7 @@ def context_before_start(now: dt.datetime) -> None:
         keys(browser, typed)
         got = browser.execute_script(field)
         check("en dark: at rest, the row's field, its ✕, and the sentence kept for the next recording until cleared",
-              got["placeholder"] == "Call topic, attendees" and got["name"] == "What’s the meeting about? Who’s attending?" and got["clear_name"] == "Clear context"
+              got["placeholder"] == "Call topic, attendees" and got["name"] == got["placeholder"] and got["clear_name"] == "Clear context"
               and got["kept"] == "Kept for the next recording." and got["kept_shown"] and got["clear"] and not got["closed"], got)
         fit(browser, "en dark: at rest, a context kept")
         time.sleep(0.3)
@@ -16052,6 +16079,18 @@ def two_panes(now: dt.datetime) -> None:
 
 # D163: the empty pane as it is now — its picture, the colours it names, its region and title, its sentence, its actions'
 # and the shortcut's boxes, the order of the two actions, whether the first run's picture is there, what of it moves.
+# D168: the check panel's two buttons, their boxes' tops and heights (one line, the small size of 28 px).
+CHECK_BUTTONS = ("return ['check-play', 'check-record'].map((id) => { const r = document.getElementById(id)?.getBoundingClientRect();"
+                 " return r ? [Math.round(r.top), Math.round(r.height)] : null })")
+
+
+def check_buttons_whole(browser, what: str) -> None:
+    """D168 1: « Jouer un son de test » and the recording's start on one line (tops within 1 px), each 28 px high."""
+    got = browser.execute_script(CHECK_BUTTONS)
+    check(f"{what}: the check panel's two buttons on one line, each 28 px high (D168, Primer and Fluent's small size)",
+          all(got) and abs(got[0][0] - got[1][0]) <= 1 and got[0][1] == 28 and got[1][1] == 28, got)
+
+
 EMPTY_READ = ("const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
               " const s = e.querySelector('svg.empty-picture'), c = e.querySelector('.card'), t = document.getElementById('none');"
               " const tone = (v) => { const p = document.createElement('i'); p.style.color = `var(${v})`; e.append(p); const r = getComputedStyle(p).color; p.remove(); return r; };"
@@ -16440,7 +16479,8 @@ def meeting_details(now: dt.datetime) -> None:
         # Where the switch stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
         # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px. D144, criterion 2: off, its
         # padlock alone at every width, « Confidentielle » its name; on, a chip, its padlock and its word.
-        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
+        # The bar's actions: the switch sits in the bar's row after them since D172 1.
+        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.getElementById('meeting-actions'),"
                  " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
                  " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
                  " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
@@ -17237,16 +17277,54 @@ def cloud_chip_left(now: dt.datetime) -> None:
             shot_themed(browser, f"d159-cloud-chip-{theme}", theme)
         # At 420 px its sentence stays whole inside the window, wrapped, never cut at its left edge (WCAG 2.2 SC 1.4.10,
         # 1.4.13; ines on #1584).
-        browser.set_window_size(420, 800)
-        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-switch")).perform()
-        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
-        INSIDE = ("const t = document.getElementById('confidential-left-tip'); const r = t.getBoundingClientRect();"
-                  " return {shown: getComputedStyle(t).visibility === 'visible', left: Math.floor(r.left), right: Math.ceil(r.right),"
-                  " width: document.documentElement.clientWidth, name: document.getElementById('confidential-left').getAttribute('aria-labelledby') === t.id && t.textContent}")
-        narrow = wait_for(browser, lambda b: (b.execute_script(INSIDE) or {}).get("shown"), 3)
-        inside = browser.execute_script(INSIDE) or {}
-        check("at 420 px its tooltip whole inside the window, its sentence still its name (WCAG 2.2 SC 1.4.10, 1.4.13)",
-              narrow and inside.get("left", -1) >= 0 and inside.get("right", 1e9) <= inside.get("width", 0) and inside.get("name") == said, inside)
+        padlock_not_alone(browser, "fr, on, the cloud chip shown, 1100 px")
+        narrow_inside(browser, "fr", said)
+        padlock_not_alone(browser, "fr, on, the cloud chip shown, 420 px")
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d172-header-420-{theme}", theme)
+    # In English too: its 24ch were tuned on the French sentence's place (ines on #1584).
+    with Window(meetings, "en_US.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        browser.execute_script(stub)
+        wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
+        padlock_not_alone(browser, "en, on, the cloud chip shown, 1100 px")
+        narrow_inside(browser, "en", "Already sent earlier: the summary to \u201capi.example.com\u201d.")
+        padlock_not_alone(browser, "en, on, the cloud chip shown, 420 px")
+
+
+# D172 1: the padlock and the bar of actions on one line or wrapped together, the padlock never alone on its line.
+PADLOCK_LINE = ("const p = document.getElementById('confidential-switch'), a = document.getElementById('meeting-actions');"
+                " if (!p || !a || !p.getClientRects().length) return null; const r = p.getBoundingClientRect();"
+                " const mid = (e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; };"
+                " const peers = [...a.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().width > 0);"
+                " return {top: Math.round(r.top), peers: peers.filter((b) => mid(b) >= r.top - 1 && mid(b) <= r.bottom + 1).map((b) => b.id),"
+                " tops: peers.map((b) => Math.round(b.getBoundingClientRect().top)), wide: document.documentElement.scrollWidth <= innerWidth}")
+
+
+def padlock_not_alone(browser, what: str) -> None:
+    """D172 1: at the width set, the padlock shares its line with a button of the bar of actions."""
+    lined = wait_for(browser, lambda b: bool((b.execute_script(PADLOCK_LINE) or {}).get("peers")), 5)
+    got = browser.execute_script(PADLOCK_LINE)
+    check(f"{what}: the padlock never alone on its line, the bar's buttons beside it, nothing sideways (D172)", lined and got.get("wide"), got)
+
+
+def narrow_inside(browser, short: str, said: str) -> None:
+    """D159 4 at 420 px: the cloud chip's tooltip whole inside the window, its sentence its name, read from its start."""
+    browser.set_window_size(420, 800)
+    ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-switch")).perform()
+    ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
+    INSIDE = ("const t = document.getElementById('confidential-left-tip'); const r = t.getBoundingClientRect();"
+              " return {shown: getComputedStyle(t).visibility === 'visible', left: Math.floor(r.left), right: Math.ceil(r.right),"
+              " width: document.documentElement.clientWidth, align: getComputedStyle(t.querySelector('.tip-says') || t).textAlign,"
+              " name: document.getElementById('confidential-left').getAttribute('aria-labelledby') === t.id && t.textContent}")
+    narrow = wait_for(browser, lambda b: (b.execute_script(INSIDE) or {}).get("shown"), 3)
+    inside = browser.execute_script(INSIDE) or {}
+    check(f"{short}: at 420 px its tooltip whole inside the window, its sentence still its name, aligned at its start"
+          " (WCAG 2.2 SC 1.4.10, 1.4.13; ines on #1584)",
+          narrow and inside.get("left", -1) >= 0 and inside.get("right", 1e9) <= inside.get("width", 0) and inside.get("name") == said
+          and inside.get("align") in ("start", "left"), inside)
 
 
 def sidebar_folded(now: dt.datetime) -> None:
@@ -20533,9 +20611,16 @@ def formats_redone(now: dt.datetime) -> None:
               listed == [["general", "Standard", False], ["one_to_one", "Point individuel", False], ["stand_up", "Point d’équipe", False],
                          ["client_call", "Appel client", False], ["project_review", "Revue de projet", False],
                          ["point_client", "Point client (par défaut)", True]], listed)
-        apart = browser.execute_script("const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
-                                       " return n && p ? Math.round(p.getBoundingClientRect().left - n.getBoundingClientRect().right) : null")
-        check("Refaire's « Format » apart from its select, 8 px at least (D151, the UX audit's m4)", apart is not None and apart >= 8, apart)
+        # D173 1: « Format » above its select, as « Moteur de rédaction » above its cards: the same gap, the same style.
+        row = browser.execute_script(
+            "const p = document.getElementById('redo-format'), n = p?.closest('label')?.querySelector('.name');"
+            " const l = document.querySelector('.redo-dialog fieldset.engine-cards > legend'), c = l?.parentElement.querySelector('.engine-card');"
+            " if (!p || !n || !l || !c) return null; const box = (e) => e.getBoundingClientRect(); const look = (e) => { const s = getComputedStyle(e);"
+            " return [s.fontSize, s.fontWeight, s.color, s.fontFamily] };"
+            " return {above: box(n).bottom <= box(p).top + 0.5, left: Math.round(box(p).left - box(n).left), gap: Math.round(box(p).top - box(n).bottom),"
+            " legend_gap: Math.round(box(c).top - box(l).bottom), name: look(n), legend: look(l)}")
+        check("Refaire's « Format » above its select, aligned at its left, the gap and the style of « Moteur de rédaction » above its cards (D173)",
+              row and row["above"] and row["left"] == 0 and abs(row["gap"] - row["legend_gap"]) <= 1 and row["name"] == row["legend"], row)
         shot(browser, "cz-redo-formats")
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
