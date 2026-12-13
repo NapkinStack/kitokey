@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The source package ppa/source.sh made, signed and sent to the PPA (D180): the key is the one the
 # PPA's account registered, its private part without passphrase in LAUNCHPAD_GPG_KEY, a secret of
-# the forge, as Copr's token is (cycle 15, *What needs a person*). Launchpad builds it and signs the
+# the organisation shared between its projects (cycle 15, *What needs a person*). Launchpad builds it and signs the
 # result. Made in an Ubuntu container. Usage: ppa/upload.sh <folder holding the source package> <owner/ppa>
 set -euo pipefail
 usage='usage: ppa/upload.sh <folder holding the source package> <owner/ppa>'

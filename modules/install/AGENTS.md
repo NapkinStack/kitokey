@@ -42,7 +42,8 @@
   vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
   `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
   result (`ppa.yml` on a pull request changing the recipe); `upload.sh` signs it with
-  `LAUNCHPAD_GPG_KEY` and sends it; `wait.sh` asks Launchpad's API until it is published;
+  `LAUNCHPAD_GPG_KEY`, the organisation's secret (a key without passphrase), and sends it to
+  `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
   `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
   Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
   `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.

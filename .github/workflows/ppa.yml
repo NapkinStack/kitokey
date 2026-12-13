@@ -4,8 +4,9 @@ name: PPA
 # source package — the modules' sources, their crates vendored: Launchpad builds without the
 # network —, signs it with the key the PPA's account registered (LAUNCHPAD_GPG_KEY) and sends it;
 # once Launchpad built and published it, the version the PPA held before comes up to it with
-# `apt upgrade`, and a clean container installs it. LAUNCHPAD_PPA, a variable of the repository,
-# names the PPA (`<owner>/kitokey`); unset, the PPA is not made yet and the release job does not run.
+# `apt upgrade`, and a clean container installs it. The PPA is napkinstack/kitokey, owned by the
+# Launchpad team ~napkinstack; LAUNCHPAD_GPG_KEY is a secret of the organisation, shared between its
+# projects: a release tag without it fails at once, never a release skipped in silence.
 # A pull request changing the recipe builds it as Launchpad would, offline, and installs the result.
 
 on:
@@ -48,16 +49,23 @@ jobs:
 
   release:
     name: PPA — sent, built, upgraded, installed
-    if: github.event_name == 'push' && vars.LAUNCHPAD_PPA != ''
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 420
     env:
-      LAUNCHPAD_PPA: ${{ vars.LAUNCHPAD_PPA }}
+      LAUNCHPAD_PPA: napkinstack/kitokey
+      LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      # A job's `if` reads neither secrets nor env: the job's env holds the key, a step tests it.
+      - name: The key the PPA's account registered is there
+        run: |
+          test -n "$LAUNCHPAD_GPG_KEY" ||
+            { echo "::error::LAUNCHPAD_GPG_KEY, the organisation's secret, not shared with this repository"; exit 1; }
 
       - name: The tag is on main and names the shell's version
         env:
@@ -76,8 +84,6 @@ jobs:
         run: bash modules/install/ppa/check.sh before "$LAUNCHPAD_PPA"
 
       - name: Signed and sent to the PPA
-        env:
-          LAUNCHPAD_GPG_KEY: ${{ secrets.LAUNCHPAD_GPG_KEY }}
         run: bash modules/install/ppa/upload.sh dist/ppa "$LAUNCHPAD_PPA"
 
       - name: Built and published by Launchpad

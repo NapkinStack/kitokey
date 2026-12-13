@@ -245,7 +245,7 @@ Merge conflicts are the main risk of this cycle: five lots touch `window.css`. T
 | D175 | a person with a second monitor at 200 % | zoom with Ctrl +, quit, relaunch: the zoom is where it was left |
 | D178 | a person with Orca | open « Partager ▾ » and Settings' tabs by keyboard: Orca reads each item and tab |
 | D179 | a person on GNOME with high contrast on | open a meeting, Settings and the bar: every control is visible |
-| D180 | the decider | on launchpad.net, create the PPA `kitokey`, register an upload key (`gpg --full-generate-key`, then *Change your OpenPGP keys*), and store its private part as the repository's Actions secret `LAUNCHPAD_GPG_KEY` (Settings, Secrets and variables, Actions) |
+| D180 | the decider | done (relayed by the coordinator, 2026-12-13): the PPA `napkinstack/kitokey`, owned by the Launchpad team ~napkinstack, its upload key's private part in the organisation's Actions secret `LAUNCHPAD_GPG_KEY`, shared between its projects |
 | D176 | the decider | look at the six shots in each language and say which, if any, is not what the listing should show |
 
 ## Out of scope
