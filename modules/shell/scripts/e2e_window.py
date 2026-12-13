@@ -5777,9 +5777,10 @@ def toast_kinds(now: dt.datetime) -> None:
         # That meeting shown: its card says it, no toast.
         wait_for(browser, on_meeting, 15)
         browser.execute_script(TOAST_WATCH)
-        before = (other / "minutes.md").read_text()
+        # The stood-in summary writes the same words again: the file rewritten, not its words, says the making ended.
+        before = (other / "minutes.md").stat().st_mtime_ns
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", other.name)
-        made = wait_for(None, lambda b: (other / "minutes.md").read_text() != before, 20) and wait_for(browser, lambda b: b.execute_script(idle), 15)
+        made = wait_for(None, lambda b: (other / "minutes.md").stat().st_mtime_ns != before, 20) and wait_for(browser, lambda b: b.execute_script(idle), 15)
         time.sleep(2)
         check("that meeting shown, its making ended: no toast, its card says it (D161, criterion 4)",
               made and not [s for s, _ in toast_said(browser) if "Ouvrir" in s], [made, toast_said(browser)])
