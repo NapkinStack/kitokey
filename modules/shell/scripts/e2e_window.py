@@ -17237,16 +17237,32 @@ def cloud_chip_left(now: dt.datetime) -> None:
             shot_themed(browser, f"d159-cloud-chip-{theme}", theme)
         # At 420 px its sentence stays whole inside the window, wrapped, never cut at its left edge (WCAG 2.2 SC 1.4.10,
         # 1.4.13; ines on #1584).
-        browser.set_window_size(420, 800)
-        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-switch")).perform()
-        ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
-        INSIDE = ("const t = document.getElementById('confidential-left-tip'); const r = t.getBoundingClientRect();"
-                  " return {shown: getComputedStyle(t).visibility === 'visible', left: Math.floor(r.left), right: Math.ceil(r.right),"
-                  " width: document.documentElement.clientWidth, name: document.getElementById('confidential-left').getAttribute('aria-labelledby') === t.id && t.textContent}")
-        narrow = wait_for(browser, lambda b: (b.execute_script(INSIDE) or {}).get("shown"), 3)
-        inside = browser.execute_script(INSIDE) or {}
-        check("at 420 px its tooltip whole inside the window, its sentence still its name (WCAG 2.2 SC 1.4.10, 1.4.13)",
-              narrow and inside.get("left", -1) >= 0 and inside.get("right", 1e9) <= inside.get("width", 0) and inside.get("name") == said, inside)
+        narrow_inside(browser, "fr", said)
+    # In English too: its 24ch were tuned on the French sentence's place (ines on #1584).
+    with Window(meetings, "en_US.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        browser.execute_script(stub)
+        wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
+        narrow_inside(browser, "en", "Already sent earlier: the summary to \u201capi.example.com\u201d.")
+
+
+def narrow_inside(browser, short: str, said: str) -> None:
+    """D159 4 at 420 px: the cloud chip's tooltip whole inside the window, its sentence its name, read from its start."""
+    browser.set_window_size(420, 800)
+    ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-switch")).perform()
+    ActionChains(browser).move_to_element(browser.find_element(By.ID, "confidential-left")).perform()
+    INSIDE = ("const t = document.getElementById('confidential-left-tip'); const r = t.getBoundingClientRect();"
+              " return {shown: getComputedStyle(t).visibility === 'visible', left: Math.floor(r.left), right: Math.ceil(r.right),"
+              " width: document.documentElement.clientWidth, align: getComputedStyle(t.querySelector('.tip-says') || t).textAlign,"
+              " name: document.getElementById('confidential-left').getAttribute('aria-labelledby') === t.id && t.textContent}")
+    narrow = wait_for(browser, lambda b: (b.execute_script(INSIDE) or {}).get("shown"), 3)
+    inside = browser.execute_script(INSIDE) or {}
+    check(f"{short}: at 420 px its tooltip whole inside the window, its sentence still its name, aligned at its start"
+          " (WCAG 2.2 SC 1.4.10, 1.4.13; ines on #1584)",
+          narrow and inside.get("left", -1) >= 0 and inside.get("right", 1e9) <= inside.get("width", 0) and inside.get("name") == said
+          and inside.get("align") in ("start", "left"), inside)
 
 
 def sidebar_folded(now: dt.datetime) -> None:
