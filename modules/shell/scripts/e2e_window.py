@@ -715,10 +715,11 @@ def layout_audit(browser, name: str) -> None:
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
-def shot(browser, name: str) -> None:
+def shot(browser, name: str, outside: str | None = None) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
-    lightness read by ImageMagick, 0 black to 1 white. Never one showing a folder of the machine's."""
+    lightness read by ImageMagick, 0 black to 1 white — outside the box of `outside` when given, a part drawn
+    in the other theme's colours on purpose (the toast, D120). Never one showing a folder of the machine's."""
     folder = os.environ.get("KITOKEY_SCREENSHOTS")
     if folder:
         nothing_private(browser, name)
@@ -730,6 +731,18 @@ def shot(browser, name: str) -> None:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
                                   capture_output=True, text=True).stdout.strip()
             mean = float(said) if said.replace(".", "", 1).isdigit() else None
+            box = browser.execute_script(
+                "const e = arguments[0] && document.querySelector(arguments[0]); if (!e || !e.getClientRects().length) return null;"
+                " const r = e.getBoundingClientRect(), d = devicePixelRatio; return [r.x * d, r.y * d, r.width * d, r.height * d].map(Math.round)", outside)
+            if mean is not None and box:
+                # The whole image's mean less the box's, weighed by their pixels (#1582: the toast's own ground, at
+                # whatever moment of its pop-in, no longer moves the page's).
+                size = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-format", "%w %h", "info:"], capture_output=True, text=True).stdout.split()
+                part = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage",
+                                       "-colorspace", "Gray", "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
+                whole, cut = int(size[0]) * int(size[1]), int(part[1]) * int(part[2])
+                mean = (mean * whole - float(part[0]) * cut) / (whole - cut) if whole > cut else None
+                said = f"{mean} outside {outside} {box}"
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
 
@@ -5998,7 +6011,7 @@ def announced(now: dt.datetime) -> None:
             browser.find_element(By.ID, "small-announce-copy").click()
             copied = wait_for(browser, lambda b: toast_now(b) == ["status", "Copié", True, True], 3)
             if copied:
-                shot(browser, f"d120-toast-bar-{theme}")
+                shot(browser, f"d120-toast-bar-{theme}", "#toast")
             text = browser.execute_script("return window.copied_for_test")
             room = browser.execute_script(
                 "const h = document.getElementById('toast'), e = document.scrollingElement; if (!h) return [e.scrollHeight <= e.clientHeight, null];"

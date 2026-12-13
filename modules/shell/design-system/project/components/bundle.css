@@ -212,7 +212,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* Its « Fermer » (D161, AdwToast): an icon button in the toast's own colours. */
 .toast-close {
   display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; flex: none; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: inherit; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out);
+  background: transparent; color: inherit; cursor: pointer;
 }
 .toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
 /* Its controls focused as D162's INSIDE family: the accent's ring 2 px in, on the tint, their words in the text's colour
