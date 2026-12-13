@@ -13,7 +13,12 @@ pub fn scale(read: Option<f64>) -> f64 {
 #[cfg(target_os = "linux")]
 pub async fn text_scale() -> f64 {
     use ashpd::desktop::settings::Settings;
-    let read = async { Settings::new().await?.read::<f64>("org.gnome.desktop.interface", "text-scaling-factor").await };
+    let read = async {
+        Settings::new()
+            .await?
+            .read::<f64>("org.gnome.desktop.interface", "text-scaling-factor")
+            .await
+    };
     match read.await {
         Ok(said) => scale(Some(said)),
         Err(why) => {

@@ -2424,7 +2424,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
                 .filter(|name| !name.is_empty())
             {
                 assert!(
-                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status"].contains(&name)
+                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "f64"].contains(&name)
                         || structs.iter().any(|known| known == name),
                     "{signature}: {name} is no type this test knows"
                 );
