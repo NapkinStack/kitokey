@@ -19731,6 +19731,7 @@ def disclosures_alike(now: dt.datetime) -> None:
 # tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold.
 LISTENING_AT_REST = """const out = [], seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]');
 const root = document.getElementById('settings-panel-listening');
+if (!root) return null;
 const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 for (let n = walker.nextNode(); n; n = walker.nextNode()) {
   const p = n.parentElement, text = n.textContent.trim();
@@ -19795,9 +19796,9 @@ def settings_engine_cards(now: dt.datetime) -> None:
             today: t && t.getClientRects().length > 0 ? t.textContent.trim() : null }; };
         const panel = document.getElementById('settings-panel-listening');
         return { hear: one('transcription-where', 'transcription-today'), write: one('engine-cards-write', 'minutes-today'),
-          headings: [...panel.querySelectorAll('h2')].map((h) => h.textContent.trim()),
-          selects: [...panel.querySelectorAll('select')].filter((s) => s.getClientRects().length > 0 && !s.closest('[hidden]')).map((s) => s.id),
-          advanced: [...panel.querySelectorAll('[aria-expanded]')].filter((t) => t.getClientRects().length > 0 && /Avancé|Advanced/.test(t.textContent)).map((t) => t.id) };"""
+          headings: [...(panel?.querySelectorAll('h2') ?? [])].map((h) => h.textContent.trim()),
+          selects: [...(panel?.querySelectorAll('select') ?? [])].filter((s) => s.getClientRects().length > 0 && !s.closest('[hidden]')).map((s) => s.id),
+          advanced: [...(panel?.querySelectorAll('[aria-expanded]') ?? [])].filter((t) => t.getClientRects().length > 0 && /Avancé|Advanced/.test(t.textContent)).map((t) => t.id) };"""
     shown = lambda browser, element_id: browser.execute_script("return document.getElementById(arguments[0])?.getClientRects().length > 0", element_id)
     # A radio chosen as a person does, by its click; the page drawn again since read off a mark on the group.
     picked = "const r = document.getElementById(arguments[0]); if (!r) return false; r.click(); return true"
@@ -19827,9 +19828,9 @@ def settings_engine_cards(now: dt.datetime) -> None:
               hear.get("today") == today and write.get("today") == today, [hear.get("today"), write.get("today")])
         # Nothing technical at rest: no list, no engine id, no address, no path; no « Avancé » shown while Auto is chosen.
         ids = {"ggml-small", "ggml-large", "mistral:7b", "qwen3:8b", "large-v3", "whisper", base.split("//")[1]}
-        said = [one for text in browser.execute_script(LISTENING_AT_REST) for one in rest_technical(text, ids)]
+        said = [one for text in browser.execute_script(LISTENING_AT_REST) or [] for one in rest_technical(text, ids)]
         check("at rest: no select, no engine id, no address, no path in the tab, no « Avancé » shown (D149)",
-              at_rest["selects"] == [] and said == [] and at_rest["advanced"] == [], [at_rest["selects"], said, at_rest["advanced"]])
+              drawn and at_rest["selects"] == [] and said == [] and at_rest["advanced"] == [], [at_rest["selects"], said, at_rest["advanced"]])
         # The meetings' language: its own disclosure, its value in its summary; pressed by the keyboard, the focus kept.
         lang = ("const t = document.getElementById('meetings-language-toggle'), s = document.getElementById('meetings-language');"
                 " return t ? [t.tagName, t.getAttribute('aria-expanded'), t.textContent.replace(/\\s+/g, ' ').trim(), !!s && s.getClientRects().length > 0,"
@@ -19875,7 +19876,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         online = wait_for(browser, lambda b: shown(b, "transcription-service") and shown(b, "transcription-advanced"), 3)
         check("« Service en ligne » chosen to listen: the services and their « Avancé » shown", online,
               [shown(browser, "transcription-service"), shown(browser, "transcription-advanced")])
-        held = browser.execute_script("return [...document.getElementById('transcription-advanced-panel').querySelectorAll('input, select, button')].map((c) => c.id)")
+        held = browser.execute_script("return [...(document.getElementById('transcription-advanced-panel')?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)")
         check("« Avancé » holds only the own server: its address, its model, its agreement, its « Enregistrer »",
               held == ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"], held)
         browser.execute_script(picked, "transcription-auto")
@@ -19902,7 +19903,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         online = wait_for(browser, lambda b: shown(b, "minutes-service") and shown(b, "minutes-advanced"), 3)
         check("« Service en ligne » chosen to write: the services and their « Avancé » shown", online,
               [shown(browser, "minutes-service"), shown(browser, "minutes-advanced")])
-        held = browser.execute_script("return [...document.getElementById('minutes-advanced-panel').querySelectorAll('input, select, button')].map((c) => c.id)")
+        held = browser.execute_script("return [...(document.getElementById('minutes-advanced-panel')?.querySelectorAll('input, select, button') ?? [])].map((c) => c.id)")
         check("writing's « Avancé » holds only the own server: its address, its model, its « Enregistrer »",
               held == ["minutes-address", "minutes-model", "minutes-own-save"], held)
         browser.execute_script(picked, "minutes-auto")
