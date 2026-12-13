@@ -13023,6 +13023,9 @@ def renaming(now: dt.datetime) -> None:
         dot = ("const d = document.getElementById('name-dot'), g = document.getElementById('name-gap');"
                " return [getComputedStyle(d).fill === getComputedStyle(document.getElementById('record')).backgroundColor,"
                " Math.abs(d.getAttribute('r') - d.dataset.rest * 1.375) <= 0.1, g.getAttribute('r') === g.dataset.live, d.getBoundingClientRect().width > 0]")
+        # Awaited, then read again: « Enregistrer » takes the red in --d-instant (`.button`'s background-color transition, D120),
+        # the dot at once — read in between, the two reds differ (twice in #1619's short attests at 84e74c8).
+        wait_for(browser, lambda b: b.execute_script(dot) == [True, True, True, True], 2)
         check("recording: the name's dot red and 1.375 times larger, the cut following (D89)", browser.execute_script(dot) == [True, True, True, True], browser.execute_script(dot))
         browser.execute_script(f"location.hash = '#/meeting/{recording.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "rename") and b.execute_script("return document.getElementById('meeting').dataset.name") == recording.name, 10)
