@@ -104,6 +104,8 @@ jobs:
         working-directory: modules/shell
         env:
           SLICE: ${{ matrix.slice }}
+          # A container job runs as root with no USER; headless.sh reads it under set -u.
+          USER: root
         run: |
           set -uo pipefail
           began=$SECONDS
@@ -120,6 +122,8 @@ jobs:
               bash scripts/headless.sh > ".evidence/spike/$name/output.txt" 2>&1 || status=$?
             echo "$name status=$status seconds=$((SECONDS - at))" | tee -a .evidence/spike/verdicts.txt
             tail -n 1 ".evidence/spike/$name/e2e.txt" 2>/dev/null | tee -a .evidence/spike/verdicts.txt
+            # A session that failed shows its own last lines in the job's log.
+            case $status in 0|3) ;; *) tail -n 40 ".evidence/spike/$name/output.txt" ;; esac
             grep -E '^  FAIL|^    \([a-z_]+: [0-9.]+ s\)$' "$here/e2e.txt" > "$here/fails-and-times.txt" || true
           }
           [ "$SLICE" = 0 ] && play tray KITOKEY_E2E_PART=tray KITOKEY_E2E_ONLY=
