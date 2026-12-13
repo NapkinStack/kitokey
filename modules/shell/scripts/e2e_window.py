@@ -354,8 +354,9 @@ const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
 const left = r.left + p.clientLeft + parseFloat(cs.paddingLeft), right = r.left + p.clientLeft + p.clientWidth - parseFloat(cs.paddingRight);
 return [s.left, s.right, left, right]"""
 MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
-# The page's ground, as `ui/tokens.css` sets it in each theme.
-GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(21, 23, 28)"}
+# The page's ground in each theme: light, `--ground`; dark, the canvas (`--color-canvas`, #0F1115), one step under a
+# card's surface (D170, `ui/window.css`).
+GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(15, 17, 21)"}
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
 # A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
@@ -8808,8 +8809,10 @@ def gallery_shown(now: dt.datetime) -> None:
             insets = browser.execute_script("return [...document.querySelectorAll('#gallery .banner')].map((b) =>"
                                             " Math.round(b.getBoundingClientRect().left - b.closest('.gallery-part').querySelector('h2').getBoundingClientRect().left))")
             check(f"{short}, {theme}: each banner aligned on its section's title", insets and set(insets) == {0}, insets)
+            # The layout's height, not the drawn box's: a dialog enters at scale(.98) (`pop`, 320 ms), and its buttons
+            # measured during it read 31 (#1619's attest, en dark).
             heights = browser.execute_script("return [...document.querySelectorAll('#gallery .button')].filter((e) => e.getClientRects().length)"
-                                             ".map((e) => Math.round(e.getBoundingClientRect().height))")
+                                             ".map((e) => e.offsetHeight)")
             check(f"{short}, {theme}: each button 32 px high (D89)", heights and set(heights) == {32}, heights)
             faces = browser.execute_async_script(
                 "const done = arguments[0]; document.fonts.ready.then(() => done(["
