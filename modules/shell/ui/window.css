@@ -45,9 +45,16 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .session .length { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13.5px; }
 .holds { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .chip { padding: 5px 10px; border-radius: var(--r-sm); background: var(--raised); }
-.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--soft); }
-.chip.live { color: var(--red); font-weight: 600; }
-.chip.cut { color: var(--soft); font-style: italic; }
+.chip.gone { background: transparent; border: 1px dashed var(--line); color: var(--color-text-soft); }
+/* A state said by its role's colour and a shape of its own (D159, WCAG 2.2 SC 1.4.1): recording, a dot that beats while
+   it lasts, by its opacity alone (SC 2.3.1); cut short, the warning's triangle. What is simply there stays soft. */
+.chip.live { color: var(--color-record); font-weight: 600; }
+.chip.cut { color: var(--color-warning); }
+.holds > .chip:has(> .glyph) { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.holds > .chip > .glyph { width: 1.1em; height: 1.1em; }
+.holds > .chip:not(.locked):not(.live):not(.cut):not(.making):has(> .glyph) { color: var(--color-text-soft); }
+.chip.live > .dot { fill: currentColor; stroke: none; animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .chip.live > .dot { animation: none; } }
 .session:hover { border-color: var(--accent); }
 .meeting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .meeting-top .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -314,16 +321,23 @@ select:hover { border-color: var(--edge); }
    --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
 .drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
 .wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
-.wave .col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 1fr; justify-items: center; row-gap: 2px; }
-.wave .col i { width: 100%; max-width: 4px; border-radius: var(--r-pill); opacity: 0.7; }
-.wave .col i.up { align-self: end; background: var(--accent); }
-.wave .col i.down { align-self: start; background: var(--ok); }
+/* D164, v5's `wave()` and the site's: columns of 3 px, 2 px apart; « Vous » above the centre line in its voice's colour,
+   « Les autres » below in theirs; what was played whole, the rest at 45 %, as the decider chose (mocks §4b). */
+.wave .col { flex: 0 0 3px; display: grid; grid-template-rows: 1fr 1fr; row-gap: 2px; }
+.wave .col i { width: 3px; border-radius: var(--r-pill); opacity: 0.45; }
+.wave .col i.up { align-self: end; background: var(--color-voice-you); }
+.wave .col i.down { align-self: start; background: var(--color-voice-others); }
 .wave .col.played i { opacity: 1; }
+/* Where the pointer would seek: the playhead's ghost. */
+.wave .ghost { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.35; pointer-events: none; }
 /* The time the pointer is over, as SoundCloud's and Descript's players say it; for the pointer alone: the slider says
    its own time to a screen reader. */
 .wave .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: var(--r-sm); background: var(--ink); color: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .drawn .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; pointer-events: none; }
 .drawn .player { display: flex; align-items: center; gap: 12px; }
+/* Play, round and filled, 36 px, as v5 and the site draw it (D164): the player's one primary control. */
+#play { width: 36px; height: 36px; min-height: 36px; border-radius: var(--r-pill); background: var(--color-accent); color: var(--color-on-accent); transition: background-color var(--d-instant) var(--ease-out); }
+#play:hover { background: var(--color-accent-hover); }
 .drawn .player .at { font: 12.5px var(--font-text); color: var(--soft); font-variant-numeric: tabular-nums; }
 .lines li { cursor: pointer; border-radius: var(--r-sm); }
 .lines li.now { background: var(--raised); box-shadow: 0 0 0 6px var(--raised); }
@@ -491,8 +505,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .small-microphones > .says { margin: 4px 10px; }
 
 /* What is made in the background (D25): said on the meeting's page, and on a list's row. */
-.chip.making { color: var(--accent); font-weight: 600; }
-.chip.making.failed { color: var(--ink); }
+.chip.making { color: var(--color-accent); font-weight: 600; }
+.chip.making.failed { color: var(--color-warning); }
 .making-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .making-state .what { font-weight: 600; }
 .making-state .by { color: var(--soft); font-size: 14px; }
@@ -658,6 +672,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .meeting-head .meeting-private { display: contents; }
 .meeting-head .meeting-private > .private-tip { order: 1; }
 .meeting-head .meeting-private > :not(.private-tip) { order: 2; flex: 1 1 100%; text-align: end; }
+/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar. */
+.meeting-head .meeting-private > .tipped:not(.private-tip) { order: 1; flex: none; }
+#confidential-left { width: 24px; height: 24px; min-height: 24px; }
+#confidential-left > .glyph { width: 16px; height: 16px; }
 .meeting-head > .note { order: 2; }
 /* Off, at every width: an icon button of 32 px, its open lock alone, its word kept as its name — rendered, clipped, never
    display:none, which would take it out of the name (AccName) — and in its tooltip (GNOME HIG, Material). */
@@ -667,6 +685,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 /* In a tooltip (D144, criterion 3): a shortcut after the name, as a menu entry shows it; what a control means under its name. */
 .tooltip .tip-keys { font: inherit; opacity: 0.8; }
 .tooltip .tip-says { display: block; width: max-content; max-width: 32ch; white-space: normal; }
+/* What had left (D159 4): its chip ends 229 px from the window's left at 420 px; anchored at its end, the sentence holds
+   in 24ch, a long host cut where it must (WCAG 2.2 SC 1.4.10). */
+#confidential-left-tip .tip-says { max-width: 24ch; overflow-wrap: anywhere; }
 /* Every native disclosure (D156, the design audit's F5): no marker of the browser's, the one glyph before its words,
    Lucide's chevron turned a quarter when open — as mock-up v5's `details.adv`. */
 details > summary { list-style: none; display: flex; align-items: center; gap: var(--sp-1); cursor: pointer; }
@@ -675,7 +696,7 @@ details > summary > .disclosure { transition: transform var(--d-fast) var(--ease
 details[open] > summary > .disclosure { transform: rotate(90deg); }
 /* « Détails de la réunion » (D121 4b): its summary a quiet line, folded at each meeting opened. */
 .meeting-details > summary { font-weight: 600; color: var(--soft); gap: var(--sp-2); padding: var(--sp-3) 0; }
-.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-weight: 600; }
+.chip.locked { display: inline-flex; align-items: center; gap: 5px; color: var(--color-private); font-weight: 600; }
 .chip.locked .lock { color: inherit; }
 
 /* The window in two panes (D61's board): the meetings in a sidebar of 280 px, the one chosen in the
@@ -706,10 +727,22 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 }
 .sidebar .session .line { display: flex; align-items: flex-end; gap: 8px; }
 /* What a meeting holds, at its row's end: an icon each, 16 px (boards 2 and 4). */
-.marks { display: inline-flex; gap: 6px; color: var(--soft); font-size: 16px; line-height: 1; }
+.marks { display: inline-flex; gap: 6px; color: var(--color-text-soft); font-size: 16px; line-height: 1; }
+/* Said confidential, the one mark coloured at rest (D159): the private role's. */
+.marks .mark.locked { color: var(--color-private); }
 /* Lighter than a control's glyph (#1094): a mark says what is there, it is not a button. */
 .marks .glyph { stroke-width: 1.75; }
 .sidebar .holds:not(:has(> :not([hidden]))) { display: none; }
+/* Minutes being written, a ring among the marks (D159 3): its track the edge, its arc the accent, a quarter turning at
+   1.2 s, still under reduced motion. Its name in the design system's tooltip, on hover and on the row's keyboard focus. */
+.marks > .chip.making { display: inline-flex; padding: 0; background: none; }
+.ring { width: 1em; height: 1em; }
+.ring circle { fill: none; stroke-width: 2.5; }
+.ring .track { stroke: var(--color-edge); }
+.ring .arc { stroke: var(--color-accent); stroke-dasharray: 9.42 28.27; stroke-linecap: round; transform-origin: 8px 8px; animation: ring-turn var(--d-loop) var(--ease-in-out) infinite; }
+@keyframes ring-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring .arc { animation: none; } }
+.sidebar .session:focus-visible .tipped:not(.hushed) > .tooltip { visibility: visible; }
 .sidebar .session .when { flex: 1 1 auto; }
 .sidebar .session .day, .sidebar .found .passage { font-size: 14px; }
 .sidebar .session .on, .sidebar .found .of, .sidebar .found .at { font-size: 12px; }
@@ -730,7 +763,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 .foot nav { display: flex; align-items: center; gap: 4px; margin: 0 -4px; }
 .foot nav #settings-link { margin-left: auto; }
 .foot nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
-.pane { flex: 1; min-width: 0; container: pane / inline-size; }
+.pane { flex: 1; align-self: stretch; min-width: 0; container: pane / inline-size; }
 /* « Enregistré » laid over its own line, never in its flow (D101): over the description it hides the
    while, right-aligned at its end — or on the name's line —, the line's box holding it. */
 .pane > .back { display: none; }
@@ -747,11 +780,37 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 @media (min-width: 840px) {
   body.folded .sidebar { display: none; }
   body.folded .pane > #unfold { display: inline-grid; }
+  /* The toast centred on the pane, beside the sidebar (D161). */
+  body:not(.folded) > .toast { left: 280px; max-width: calc(100vw - 280px - 32px); }
 }
+/* The toast's lane (D161): the toast lies over the content (AdwToastOverlay), so the page always ends 64 px lower,
+   its last control scrolled above the toast, and never moves when the toast comes or goes; while it shows, a control
+   reached by the keyboard is scrolled above it, never under it (WCAG 2.4.11, technique C43). */
+html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
+.frame > .pane { padding-bottom: 64px; }
 .empty { padding: 28px 24px; }
 .small-said { margin: 8px 0 0; padding: 0; }
-.empty .card { max-width: 480px; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.empty .card { max-width: 520px; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .empty .none { margin: 0; color: var(--ink); font-weight: 600; }
+/* No meeting (D163): direction 1's picture, its title a heading, the two actions side by side, wrapping when narrow. */
+.empty h1.none { font: 700 var(--fs-title-sm) var(--font-display); color: var(--color-text); }
+.empty-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.empty-picture { display: block; width: 244px; max-width: 100%; height: auto; }
+.empty-picture .centre { stroke: var(--color-divider); stroke-dasharray: 2 3; }
+.empty-picture .you { fill: var(--color-voice-you); }
+.empty-picture .others { fill: var(--color-voice-others); }
+.empty-picture .page { fill: var(--color-surface); stroke: var(--color-divider); stroke-width: 1.5; }
+.empty-picture .head { fill: var(--color-text); }
+.empty-picture .ln { fill: var(--color-edge); opacity: .55; }
+.empty-picture .tick { fill: none; stroke: var(--color-accent); stroke-width: 2; }
+.empty-picture .k { fill: var(--color-accent); }
+.empty-picture .k-arms { fill: none; stroke: var(--color-on-accent); stroke-width: 2.4; stroke-linecap: round; }
+/* Once, then at rest where it is drawn: backwards, so that no animation outlives its run (getAnimations() empty). */
+.empty-picture .es-col { transform-box: fill-box; transform-origin: center; animation: es-rise calc(var(--d-picture) / 2) var(--ease-out) backwards; }
+.empty-picture .es-card { animation: es-in calc(var(--d-picture) / 3) var(--ease-out) calc(var(--d-picture) / 2) backwards; }
+@keyframes es-rise { from { transform: scaleY(.2); opacity: 0; } }
+@keyframes es-in { from { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .empty-picture .es-col, .empty-picture .es-card { animation: none; } }
 .empty .says { margin: 0; }
 .empty .folder { margin: 0; color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
 /* Waiting for what it needs, the transcript says that alone (#775): not also that there is none. */

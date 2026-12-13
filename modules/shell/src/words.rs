@@ -1734,6 +1734,18 @@ pub struct Window {
     /// Shows: the window's toast, its button (D121 4a). When: a version was made current: it swaps them back.
     /// At most: one word. Placeholders: none.
     pub undo: &'static str,
+    /// Shows: the window's toast, its icon button's name and tooltip (D161). When: a toast is said. At most: one word.
+    /// Placeholders: none.
+    pub toast_close: &'static str,
+    /// Shows: the window's toast, its button (D161). When: a making ended for a meeting not shown: it opens its page.
+    /// At most: one word. Placeholders: none.
+    pub toast_open: &'static str,
+    /// Shows: the window's toast (D161). When: a meeting's summary was written while the window had the focus and
+    /// showed another screen. At most: one line. Placeholders: {} the meeting, as its row names it.
+    pub minutes_ready_here: &'static str,
+    /// Shows: the window's toast (D161). When: a meeting's transcript was made, no summary following it, while the
+    /// window had the focus and showed another screen. At most: one line. Placeholders: {} the meeting, as its row names it.
+    pub transcript_ready_here: &'static str,
     /// Shows: « Versions »'s dialog, as an error (D121 4a). When: the kept version could not go to the trash.
     /// At most: no limit. Placeholders: {} what is wrong, as the failure says it.
     pub version_forget_failed: &'static str,
@@ -1811,6 +1823,9 @@ pub struct Window {
     /// Shows: the sidebar, as a list label. When: row: minutes being written. At most: 18
     /// characters. Placeholders: none.
     pub chip_making: &'static str,
+    /// Shows: the sidebar, a row's ring, as its accessible name and tooltip (D159 3). When: row: minutes being
+    /// written. At most: 24 characters. Placeholders: none.
+    pub ring_making: &'static str,
     /// Shows: the sidebar, as a list label. When: row: queued. At most: 18 characters.
     /// Placeholders: none.
     pub chip_waiting: &'static str,
@@ -2744,6 +2759,10 @@ pub fn window(language: Language) -> Window {
             version_forget_confirm: "Delete",
             version_back_said: "Previous version restored.",
             undo: "Undo",
+            toast_close: "Close",
+            toast_open: "Open",
+            minutes_ready_here: "Summary ready for {}.",
+            transcript_ready_here: "Transcript ready for {}.",
             version_forget_failed: "Couldn’t delete the previous version: {}",
             versions_close: "Close",
             version_see: "See",
@@ -2767,6 +2786,7 @@ pub fn window(language: Language) -> Window {
             transcript_fetch_then: "Set up transcription",
             minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
+            ring_making: "Summary in progress",
             chip_waiting: "Waiting",
             chip_awaiting: "Needs OK",
             chip_transcribing: "Transcript…",
@@ -3399,6 +3419,10 @@ pub fn window(language: Language) -> Window {
             version_forget_confirm: "Supprimer",
             version_back_said: "Version précédente rétablie.",
             undo: "Annuler",
+            toast_close: "Fermer",
+            toast_open: "Ouvrir",
+            minutes_ready_here: "Compte rendu prêt pour {}.",
+            transcript_ready_here: "Transcription prête pour {}.",
             version_forget_failed: "Impossible de supprimer la version précédente\u{a0}: {}",
             versions_close: "Fermer",
             version_see: "Voir",
@@ -3422,6 +3446,7 @@ pub fn window(language: Language) -> Window {
             transcript_fetch_then: "Préparer la transcription",
             minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
+            ring_making: "Compte rendu en cours",
             chip_waiting: "En attente",
             chip_awaiting: "Accord requis",
             chip_transcribing: "Transcription…",

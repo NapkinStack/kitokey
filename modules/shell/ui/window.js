@@ -134,8 +134,9 @@ const ICONS = {
   hash: ["M4 9h16", "M4 15h16", "M10 3 8 21", "M16 3l-2 18"],
   globe: [["circle", { cx: 12, cy: 12, r: 10 }], "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20"],
   "folder-open": ["m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"],
-  // Lucide's share-2: the summary's sends, its copy and its files (D121).
-  "share-2": [["circle", { cx: 18, cy: 5, r: 3 }], ["circle", { cx: 6, cy: 12, r: 3 }], ["circle", { cx: 18, cy: 19, r: 3 }], "M8.59 13.51l6.83 3.98", "M15.41 6.51l-6.82 3.98"],
+  // Lucide's share: the summary's sends, its copy and its files (D121) — the platform's shape, a box and an arrow up
+  // (macOS's `square.and.arrow.up`), not Android's three linked nodes (D159).
+  share: ["M12 2v13", "m16 6-4-4-4 4", "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"],
   ellipsis: [["circle", { cx: 12, cy: 12, r: 1 }], ["circle", { cx: 19, cy: 12, r: 1 }], ["circle", { cx: 5, cy: 12, r: 1 }]],
   "message-square-text": ["M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z", "M7 11h10", "M7 15h6", "M7 7h8"],
   languages: ["m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6"],
@@ -149,6 +150,8 @@ const ICONS = {
   // Lucide's user-pen (ISC): the speakers named (#1205).
   "user-pen": ["M11.5 15H7a4 4 0 0 0-4 4v2", "M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z", ["circle", { cx: 10, cy: 7, r: 4 }]],
   info: [["circle", { cx: 12, cy: 12, r: 10 }], "M12 16v-4", "M12 8h.01"],
+  // A disc, Lucide's `dot` drawn filled and larger: the recording's mark on a row (D159).
+  dot: [["circle", { cx: 12, cy: 12, r: 5 }]],
   "triangle-alert": ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
   // Lucide's sparkles (ISC): the first run's picture, a summary written (D126).
   sparkles: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3"],
@@ -829,6 +832,40 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
+// The empty pane's picture (D163, the decider's direction 1, mocks §10): the player's two voices as bars, rising once,
+// flowing into a page of minutes marked with the K, which slides in once; then nothing moves (D126's convention), and
+// nothing at all under less motion (window.css). An empty state made of the product's own fragments, as Linear's and
+// Notion's; the pattern AdwStatusPage's and ContentUnavailableView's. Hidden from a screen reader: the title says it.
+function emptyPicture() {
+  const ns = "http://www.w3.org/2000/svg";
+  const shape = (tag, attributes) => {
+    const one = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, String(value));
+    return one;
+  };
+  const svg = shape("svg", { viewBox: "0 0 244 120", class: "empty-picture", "aria-hidden": "true" });
+  svg.append(shape("line", { x1: 6, y1: 60.5, x2: 132, y2: 60.5, class: "centre" }));
+  const you = [3, 11.4, 17.3, 18.9, 15.9, 9.1, 5.5, 13.4, 18.2, 18.6, 14.3, 6.7, 8, 15.2, 18.8, 17.8, 12.4, 4.2];
+  const others = [17, 15.8, 12.3, 7.3, 4.5, 10.1, 14.4, 16.7, 16.7, 14.2, 9.9, 4.3, 7.5, 12.5, 15.9, 17, 15.7, 12.2];
+  you.forEach((up, index) => {
+    const column = shape("g", { class: "es-col", style: `animation-delay: ${index * 40}ms; opacity: ${(0.35 + (0.65 * index) / (you.length - 1)).toFixed(2)}` });
+    const x = 8 + index * 7;
+    column.append(shape("rect", { x, y: 59 - up, width: 3.5, height: up, rx: 1.75, class: "you" }),
+      shape("rect", { x, y: 61, width: 3.5, height: others[index], rx: 1.75, class: "others" }));
+    svg.append(column);
+  });
+  const card = shape("g", { class: "es-card" });
+  card.append(shape("rect", { x: 138, y: 14, width: 94, height: 92, rx: 12, class: "page" }),
+    shape("rect", { x: 150, y: 28, width: 46, height: 7, rx: 3.5, class: "head" }),
+    ...[[44, 70], [55, 62]].map(([y, width]) => shape("rect", { x: 150, y, width, height: 5, rx: 2.5, class: "ln" })),
+    ...[[74, 44], [88, 34]].flatMap(([y, width]) => [shape("circle", { cx: 153, cy: y, r: 3.5, class: "tick" }),
+      shape("rect", { x: 162, y: y - 2.5, width, height: 5, rx: 2.5, class: "ln" })]),
+    shape("rect", { x: 214, y: 6, width: 24, height: 24, rx: 7, class: "k" }),
+    shape("path", { d: "M222 13v10M222 18.5 230 12M224 17l6 6", class: "k-arms" }));
+  svg.append(card);
+  return svg;
+}
+
 // Kitokey's mark (D89), drawn in the design system's roles: its ground the accent, its K on it (components.css).
 function waitMark() {
   const ns = "http://www.w3.org/2000/svg";
@@ -896,9 +933,49 @@ function readySaid(text) {
 }
 
 function lockedChip(words) {
-  const said = chip(words.confidential_chip, "locked");
-  said.prepend(lock());
+  return stateChip(chip(words.confidential_chip, "locked"), lock());
+}
+
+// A state said by its role's colour and a shape of its own (D159, WCAG 2.2 SC 1.4.1): an image, its word its name and
+// tooltip; its glyph first.
+function stateChip(said, glyph) {
+  said.setAttribute("role", "img");
+  said.setAttribute("aria-label", said.textContent);
+  said.title = said.textContent;
+  if (glyph) said.prepend(glyph);
   return said;
+}
+
+// What a meeting holds, on its page's header (D159): an icon, its words its name and tooltip.
+function iconChip(said, glyph) {
+  const held = chip("");
+  held.setAttribute("role", "img");
+  held.setAttribute("aria-label", said);
+  held.title = said;
+  held.append(icon(glyph));
+  return held;
+}
+
+// A row's ring while its minutes are written (D159 3): a track in the edge's colour, an arc in the accent's.
+function makingRing() {
+  const ns = "http://www.w3.org/2000/svg";
+  const ring = document.createElementNS(ns, "svg");
+  ring.setAttribute("viewBox", "0 0 16 16");
+  ring.setAttribute("aria-hidden", "true");
+  ring.classList.add("ring");
+  for (const part of ["track", "arc"]) {
+    const circle = document.createElementNS(ns, "circle");
+    for (const [key, value] of Object.entries({ cx: 8, cy: 8, r: 6, class: part })) circle.setAttribute(key, String(value));
+    ring.append(circle);
+  }
+  return ring;
+}
+
+// The recording's dot (D159): a disc of its own, beating while it records.
+function recordDot() {
+  const svg = icon("dot");
+  svg.classList.add("dot");
+  return svg;
 }
 
 // What had left before the meeting was said confidential, and to which host.
@@ -996,8 +1073,14 @@ function confidentialCard(session, confidential, words) {
   const described = element("span", "unseen", words.confidential_says);
   described.id = "confidential-described";
   card.setAttribute("aria-describedby", described.id);
-  const left = element("p", "left");
-  left.id = "confidential-left";
+  // What had left (D159 4): a chip of 24 px, the cloud alone, its sentence its name in the design system's tooltip (APG
+  // Tooltip, WCAG 2.2 SC 1.4.13); focusable, so that the keyboard reads it too, and no native title, never shown on focus.
+  const cloud = element("button", "button ghost icon");
+  cloud.type = "button";
+  cloud.id = "confidential-left";
+  cloud.append(icon("cloud"));
+  const left = tipped(cloud, "");
+  const leftTip = left.querySelector(":scope > .tooltip");
   const paint = (shown) => {
     card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
@@ -1005,8 +1088,9 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    left.textContent = leftSaid(words, shown.left);
-    left.hidden = left.textContent === "";
+    // Its sentence wrapped at 32ch, as the switch's meaning: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
+    leftTip.replaceChildren(element("span", "tip-says", leftSaid(words, shown.left)));
+    left.hidden = leftTip.textContent === "";
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";
@@ -1094,16 +1178,16 @@ function holdings(session, words, compact = false) {
   holds.className = "holds";
   // Said confidential (D60): the lock and its word, first — never the lock alone.
   if (session.confidential && !compact) holds.append(lockedChip(words));
-  if (session.state === "recording") holds.append(chip(words.recording, "live"));
-  if (session.state === "interrupted") holds.append(chip(words.interrupted, "cut"));
+  if (session.state === "recording") holds.append(stateChip(chip(words.recording, "live"), recordDot()));
+  if (session.state === "interrupted") holds.append(stateChip(chip(words.interrupted, "cut"), icon("triangle-alert")));
   if (session.minutes && !compact) {
-    const made = chip(words.minutes);
+    const made = iconChip(words.minutes, "file-text");
     // Turned from what was being made: said by one small pop, once (D69).
     if (chipsMaking.delete(nameOf(session))) made.classList.add("turned");
     holds.append(made);
   }
-  if (session.transcript && !compact) holds.append(chip(words.transcript));
-  if (session.audio > 0 && !compact) holds.append(chip(fill(words.audio, size(session.audio, words))));
+  if (session.transcript && !compact) holds.append(iconChip(words.transcript, "captions"));
+  if (session.audio > 0 && !compact) holds.append(iconChip(fill(words.audio, size(session.audio, words)), "audio-lines"));
   // Freed is said of a meeting no longer recorded: one being recorded may have no track written yet, its
   // microphone waiting (`session-audio/v2`, a track gained later) — nothing was deleted (#1054).
   if (session.audio === 0 && session.state !== "recording") holds.append(chip(words.audio_freed, "gone"));
@@ -1512,12 +1596,37 @@ function paintMakings() {
     chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
     if (state === null) continue;
     if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
+    // On a row, minutes being written: a ring, not words (D159 3), as Linear's status icons; its name in its label
+    // and the design system's tooltip. No share in the listing: the ring turns, it does not fill. Drawn once, so
+    // that the header's reads do not start its turn over.
+    const ringed = minutes?.kind === "making" && chip_.closest("#meeting") === null;
+    chip_.classList.toggle("tipped", ringed);
+    if (ringed) {
+      // Among the row's marks, on its first line: the row keeps its height (± 0 px).
+      const marks_ = chip_.closest(".session")?.querySelector(".marks");
+      if (marks_ && chip_.parentElement !== marks_) marks_.append(chip_);
+      if (!chip_.querySelector(":scope > .ring")) {
+        chip_.replaceChildren(makingRing(), element("span", "tooltip", words.ring_making));
+        chip_.setAttribute("role", "img");
+        chip_.setAttribute("aria-label", words.ring_making);
+        chip_.removeAttribute("title");
+        // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
+        const wake = () => chip_.classList.remove("hushed");
+        chip_.addEventListener("mouseleave", wake);
+        chip_.closest(".session")?.addEventListener("blur", wake);
+      }
+      continue;
+    }
+    // Back among the row's states once the ring is gone.
+    if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
     chip_.textContent = minutes
       ? { making: words.chip_making, waiting: words.chip_waiting, ollama: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
+    // Being made, its role's colour; failed, the warning's and its triangle (D159).
+    stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
   }
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
@@ -1685,63 +1794,80 @@ async function askAgain(of, said, again) {
   readMakings();
 }
 
-// D120, criterion 4: an action that succeeds is said by the window's one toast (`#toast`, a status,
-// components.css's `.toast`), for 5 s, never in place: the copies, the diagnostic, the announcement,
-// « Enregistré » in Settings. A failure stays said in place, beside its cause. The host is there from the
-// start, so that a screen reader hears its first words; the small window gives it a line of its bar.
+// D120, criterion 4: an action that succeeds is said by the window's one toast (`#toast`, a status from the first
+// paint, components.css's `.toast`), never in place: the copies, the diagnostic, a version made current, a making
+// ended elsewhere. A failure is never the toast's: it stays said in place, beside its cause, or in the page's banner.
+// D161: one place, the content pane's foot, centred on it (GNOME HIG: « towards the bottom of their parent window…
+// horizontally centered »); 5 s at rest, 10 s with an action; waiting while the pointer rests on it or the focus is in
+// it (WCAG 2.2.1); closed by its « Fermer » or Escape (AdwToast « always ha[s] a close button »). The small window
+// gives it a line of its bar.
 let toastFor = null;
-// Where the toast says it: never over the focus (WCAG 2.2 SC 2.4.11), nor over a control for its five seconds
-// (#1329's audit). At the window's foot when it is free; else at its top (`.high`); else, in a dense page, the
-// first band free of controls going up from the foot — over words only; else at the top if the focus is at the foot.
-// A tab panel is focusable by WAI-ARIA APG's pattern (D123) but holds the controls: it is none itself.
-function placeToast() {
-  const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]):not([role=tabpanel])')]
-    .filter((c) => !toast.contains(c) && c.getClientRects().length);
-  const over = (c, t) => {
-    const r = c.getBoundingClientRect();
-    return t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom;
-  };
-  const focused = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-  const free = (t) => !(focused && over(focused, t)) && !controls.some((c) => over(c, t));
-  const foot = toast.getBoundingClientRect();
-  if (free(foot)) return;
-  toast.classList.add("high");
-  if (free(toast.getBoundingClientRect())) return;
-  toast.classList.remove("high");
-  for (let top = foot.top - 4; top >= 8; top -= 4) {
-    if (free({ left: foot.left, right: foot.right, top, bottom: top + foot.height })) {
-      toast.style.top = `${top}px`;
-      toast.style.bottom = "auto";
-      return;
-    }
-  }
-  if (focused && over(focused, foot)) toast.classList.add("high");
+let toastLeft = 0;
+let toastSince = 0;
+// Where the focus came from into the toast: given back to it when the toast goes from under the focus.
+let toastFrom = null;
+
+function toastGone() {
+  clearTimeout(toastFor);
+  toastFor = null;
+  const had = toast.contains(document.activeElement);
+  toast.hidden = true;
+  toast.replaceChildren();
+  if (had && toastFrom?.isConnected) toastFrom.focus();
+  toastFrom = null;
 }
 
-// With an action — « Annuler » after a version made current (D121 4a) —, its button last, as GNOME's and Material's
-// toasts; pressed, the toast goes and the action runs. Never the only way back: « Versions » swaps them again.
+function toastHeld() {
+  return toast.matches(":hover") || toast.contains(document.activeElement);
+}
+
+// Its time runs only while nobody reads it: paused under the pointer or the focus, resumed where it stopped.
+function toastRuns() {
+  if (toast.hidden || toastHeld()) return;
+  clearTimeout(toastFor);
+  toastSince = performance.now();
+  toastFor = setTimeout(toastGone, toastLeft);
+}
+
+function toastWaits() {
+  if (toastFor === null) return;
+  clearTimeout(toastFor);
+  toastFor = null;
+  toastLeft = Math.max(0, toastLeft - (performance.now() - toastSince));
+}
+
+// With an action — « Annuler » after a version made current (D121 4a), « Ouvrir » —, its button after the words, as
+// GNOME's and Material's toasts; pressed, the toast goes and the action runs. « Fermer » last, an icon button.
 function say(text, action = null) {
   clearTimeout(toastFor);
+  toastFor = null;
+  // The focus in the toast it replaces: kept there, on its « Fermer », still given back where it came from (WCAG 2.4.3).
+  const had = toast.contains(document.activeElement);
+  const from = toastFrom;
   toast.replaceChildren(icon("check"), element("span", "", text));
   if (action) {
-    const undo = element("button", "button ghost", action.label);
-    undo.type = "button";
-    undo.addEventListener("click", () => {
-      clearTimeout(toastFor);
-      toast.hidden = true;
-      toast.replaceChildren();
+    const act = element("button", "button ghost", action.label);
+    act.type = "button";
+    act.addEventListener("click", () => {
+      toastGone();
       action.act();
     });
-    toast.append(undo);
+    toast.append(act);
   }
-  toast.classList.remove("high");
-  toast.style.top = toast.style.bottom = "";
+  const close = element("button", "toast-close");
+  close.type = "button";
+  close.setAttribute("aria-label", words.toast_close);
+  close.title = words.toast_close;
+  close.append(icon("x"));
+  close.addEventListener("click", toastGone);
+  toast.append(close);
   toast.hidden = false;
-  if (!document.body.classList.contains("small-window")) placeToast();
-  toastFor = setTimeout(() => {
-    toast.hidden = true;
-    toast.replaceChildren();
-  }, 5000);
+  if (had) {
+    close.focus();
+    toastFrom = from;
+  }
+  toastLeft = action ? 10000 : 5000;
+  toastRuns();
 }
 
 // Each reading of the makings numbered: an answer a later reading has overtaken is dropped — the
@@ -1752,6 +1878,7 @@ async function readMakings() {
   const asked = ++makingsAsked;
   const read = await window.__TAURI__.core.invoke("makings").catch(() => null);
   if (asked !== makingsAsked) return;
+  const before = makings;
   makings = read;
   // Only the meeting shown: its page hidden, the last one opened is no longer in front.
   const opened = document.getElementById("meeting").hidden ? null : document.getElementById("minutes-state")?.dataset.name;
@@ -1773,6 +1900,27 @@ async function readMakings() {
     refresh();
   }
   paintMakings();
+  saidMadeHere(before, read, opened);
+}
+
+// D161, criterion 4: a making that ends while this window has the focus — the desktop's notification is then not
+// sent (main.rs, `tell_made`) — and its meeting is not the one shown, said by the toast naming the meeting, with
+// « Ouvrir ». Its own page says it by its card. A failure stays its page's and its row's. A transcript its minutes
+// follow is said once, when they are written.
+const meetingSaid = new Map();
+
+function saidMadeHere(before, now, opened) {
+  // The bar names the meeting and its stage itself, « Ouvrir » beside it (D109): it says no toast for it.
+  if (!before || !now || !document.hasFocus() || words === null || location.hash === "#/small") return;
+  const more = (counts, name) => (now[counts]?.[name] ?? 0) > (before[counts]?.[name] ?? 0) && name !== opened;
+  const open = (name) => ({ label: words.toast_open, act: () => { location.hash = `#/meeting/${encodeURIComponent(name)}`; } });
+  for (const name of Object.keys(now.made ?? {})) {
+    if (more("made", name)) say(fill(words.minutes_ready_here, meetingSaid.get(name) ?? name), open(name));
+  }
+  for (const name of Object.keys(now.transcripts_made ?? {})) {
+    const following = now.minutes?.name === name || now.minutes_waiting?.includes(name) || now.between?.includes(name);
+    if (more("transcripts_made", name) && !following) say(fill(words.transcript_ready_here, meetingSaid.get(name) ?? name), open(name));
+  }
 }
 
 // What a meeting holds, at a row's end (boards 2 and 4): an icon each, its word its name and tooltip.
@@ -1808,6 +1956,7 @@ function row(session, words) {
   title.className = "day";
   // Named by its minutes (D48): the name whole in its tooltip, the date beneath it.
   title.textContent = session.title ?? heading(session, words);
+  meetingSaid.set(nameOf(session), title.textContent);
   if (session.title) title.title = session.title;
   if (session.title) when.append(guessedOn(session, words, false));
   else when.append(title);
@@ -1940,6 +2089,11 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const pictured = document.querySelector("#empty .illus");
   if (!ready) pictured?.remove();
   else if (!pictured) document.getElementById("none").before(firstPicture(3, words));
+  // No meeting, outside the first run: direction 1's picture (D163), drawn once as the ready one is.
+  const plain = !ready && !unreadable && sessions.length === 0;
+  const emptyPictured = document.querySelector("#empty .empty-picture");
+  if (!plain) emptyPictured?.remove();
+  else if (!emptyPictured) document.getElementById("none").before(emptyPicture());
   // Its style stays the pane's: the sidebar's « Démarrer un enregistrement » is the window's one primary action.
   document.getElementById("empty-record").textContent = ready ? words.ready_record : words.record_start;
   document.getElementById("empty-record").hidden = recording || unreadable;
@@ -2231,12 +2385,21 @@ const element = (tag, className, text) => {
   if (text !== undefined) made.textContent = text;
   return made;
 };
-// The window's one toast (`say`, D120 criterion 4), made once `element` is.
-const toast = element("div", "toast");
-toast.id = "toast";
-toast.setAttribute("role", "status");
-toast.hidden = true;
-document.body.append(toast);
+// The window's one toast (`say`, D120 criterion 4; D161), in index.html from the first paint.
+const toast = document.getElementById("toast");
+toast.addEventListener("pointerenter", toastWaits);
+toast.addEventListener("pointerleave", () => setTimeout(toastRuns));
+toast.addEventListener("focusin", (event) => {
+  if (!toast.contains(event.relatedTarget)) toastFrom = event.relatedTarget;
+  toastWaits();
+});
+toast.addEventListener("focusout", () => setTimeout(toastRuns));
+toast.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  event.preventDefault();
+  toastGone();
+});
 
 // A meeting's context (D59): the field, its count, and the script it is written in. Never more
 // than the shell takes, counted as it counts: in characters, not in UTF-16's units.
@@ -2569,10 +2732,13 @@ function waveform(peaks, total) {
   const [here, remote] = [most(peaks.local), most(peaks.remote)];
   const tip = element("span", "tip");
   tip.hidden = true;
+  // Where the pointer would seek, a ghost of the playhead (D164), its time in the tip.
+  const ghost = element("span", "ghost");
+  ghost.hidden = true;
   const draw = () => {
     const width = wave.getBoundingClientRect().width;
-    // Bars of 4 px and gaps of 2 px, as the mock-up; never more than the bins read.
-    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 6)));
+    // Columns of 3 px and gaps of 2 px, as v5's `wave()` (D164); never more than the bins read.
+    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 5)));
     if (!width || wave.querySelectorAll(".col").length === count) return;
     const columns = [];
     for (let index = 0; index < count; index++) {
@@ -2590,7 +2756,7 @@ function waveform(peaks, total) {
       column.append(up, down);
       columns.push(column);
     }
-    wave.replaceChildren(...columns, tip);
+    wave.replaceChildren(...columns, ghost, tip);
     wave.played(wave.at ?? 0);
   };
   // What was played, whole: called as the playhead moves.
@@ -2602,10 +2768,12 @@ function waveform(peaks, total) {
     const box = wave.getBoundingClientRect();
     const x = Math.min(Math.max(0, event.clientX - box.left), box.width);
     tip.style.left = `${x}px`;
+    ghost.style.left = `${x}px`;
     tip.textContent = clock((x / box.width) * total);
     tip.hidden = false;
+    ghost.hidden = false;
   });
-  wave.addEventListener("pointerleave", () => (tip.hidden = true));
+  wave.addEventListener("pointerleave", () => (tip.hidden = ghost.hidden = true));
   new ResizeObserver(() => requestAnimationFrame(draw)).observe(wave);
   return wave;
 }
@@ -2964,7 +3132,7 @@ function versionsDialog(session, words, kept, names) {
             close();
             await refresh();
             refocus();
-            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => say(fill(words.previous_failed, why))) });
+            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
           });
           return made;
         };
@@ -4271,15 +4439,26 @@ function playerBar(session, listened, total, words, drawing) {
     says.textContent = "";
     shown.play();
   });
-  drawing.addEventListener("click", (event) => {
+  const pointed = (event) => {
     const box = drawing.getBoundingClientRect();
-    shown.seek(((event.clientX - box.left) / box.width) * total);
+    shown.seek((Math.min(Math.max(0, event.clientX - box.left), box.width) / box.width) * total);
+  };
+  drawing.addEventListener("click", pointed);
+  // Dragged, the playhead follows the pointer (D164), as a media player's bar: captured, so that it keeps following
+  // once the pointer leaves the drawing, as a range input's thumb (ines F4, #1584).
+  drawing.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) drawing.setPointerCapture(event.pointerId);
+  });
+  drawing.addEventListener("pointermove", (event) => {
+    if (event.buttons & 1) pointed(event);
   });
   // A slider's keys: five seconds back or on, the start, the end.
   drawing.addEventListener("keydown", (event) => {
     // From where the last key asked, not from where the player still is.
     const at = shown.wanted ?? shown.time();
-    const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
+    // With Shift, 30 s, as PageUp and PageDown (D164).
+    const step = event.shiftKey ? 30 : 5;
+    const to = { ArrowLeft: at - step, ArrowDown: at - step, ArrowRight: at + step, ArrowUp: at + step, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
       event.key
     ];
     if (to === undefined) return;
@@ -4467,7 +4646,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   };
   const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes"), false, [keysHeld()[3], "Control+Shift+C"]],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
-    { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
+    { id: "share-open", menuId: "share-menu", glyph: "share", label: words.meeting_share, name: words.meeting_share, chevron: true });
   // A confidential meeting is shared explicitly, and the menu says how (PDR-0007, amended 2026-11-24): its line heard
   // as the menu's description, never a menu item.
   if (session.confidential) {
