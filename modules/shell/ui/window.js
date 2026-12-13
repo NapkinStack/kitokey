@@ -6649,7 +6649,7 @@ async function checkSound(words, back, lost) {
   const record = element("button", "button primary small with-icon");
   record.type = "button";
   record.id = "check-record";
-  record.append(element("span", "dot"), element("span", "", words.record_start));
+  record.append(element("span", "dot"), element("span", "", words.check_record));
   const actions = element("div", "check-actions");
   actions.append(play, record);
   const note = element("p", "check-note", words.check_open_note);

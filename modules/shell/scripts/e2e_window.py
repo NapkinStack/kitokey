@@ -6737,7 +6737,7 @@ def sound_checked(now: dt.datetime) -> None:
             opened(browser)
             press(browser, "check-record")
             started = wait_for(browser, lambda b: (WORK / "recorder-args").is_file(), 8)
-            check("« Démarrer un enregistrement » from the panel starts the recording, the panel closed",
+            check("« Enregistrer » from the panel starts the recording, the panel closed",
                   started and (WORK / "recorder-args").read_text().startswith("record ") and browser.execute_script("return document.getElementById('check-sound') === null"))
             check("capture stopped listening before it records", (WORK / "listen-ended").is_file())
             wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('recording_now').then(n => n.recording)"), 5)
