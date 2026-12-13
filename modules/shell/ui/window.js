@@ -1088,7 +1088,7 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    // Its sentence wrapped at 32ch, as the switch's meaning: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
+    // Its sentence wrapped at 24ch (window.css), anchored at the chip's end: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
     leftTip.replaceChildren(element("span", "tip-says", leftSaid(words, shown.left)));
     left.hidden = leftTip.textContent === "";
   };
@@ -4848,11 +4848,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(disclosureGlyph());
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the bar's end, as mock-up v5 draws it; under 1400 px an icon button, its lock alone, its word kept as its
-  // name (window.css): what had left and what was not saved said under the bar.
+  // The pill at the bar's end, as mock-up v5 draws it, in the bar's row (D172 1); off, an icon button at every width, its
+  // lock alone, its word kept as its name (window.css).
   const privacy = element("div", "meeting-private");
   privacy.append(left, secret, secretDescribed);
-  shared.before(privacy);
+  top.append(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings: the design
   // system's progress card (D153), its task line, a track per step, the step to come in a caption.
@@ -6642,14 +6642,14 @@ async function checkSound(words, back, lost) {
   const failed = said("info", "check-failed", "info");
   failed.lastChild.textContent = words.check_failed;
   for (const line of [heard, missed, failed]) line.setAttribute("role", "status");
-  const play = element("button", "button secondary with-icon");
+  const play = element("button", "button secondary small with-icon");
   play.type = "button";
   play.id = "check-play";
   play.append(icon("volume-2"), element("span", "", words.check_play));
-  const record = element("button", "button primary with-icon");
+  const record = element("button", "button primary small with-icon");
   record.type = "button";
   record.id = "check-record";
-  record.append(element("span", "dot"), element("span", "", words.record_start));
+  record.append(element("span", "dot"), element("span", "", words.check_record));
   const actions = element("div", "check-actions");
   actions.append(play, record);
   const note = element("p", "check-note", words.check_open_note);
@@ -6853,7 +6853,8 @@ function showSmall(words) {
   nextText.id = "small-next-context";
   nextText.autocomplete = "off";
   nextText.placeholder = words.bar_context;
-  nextText.setAttribute("aria-label", words.context_label);
+  // Named by what it shows (D168, WCAG 2.2 SC 2.5.3): the placeholder is its label on screen, its name says it too.
+  nextText.setAttribute("aria-label", words.bar_context);
   nextText.setAttribute("aria-describedby", "small-context-kept");
   const clear = iconButton("x", words.bar_context_clear, "small-context-clear");
   nextField.append(nextText, clear);

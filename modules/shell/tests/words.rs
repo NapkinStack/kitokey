@@ -3320,3 +3320,12 @@ fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
         "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
     );
 }
+
+#[test]
+fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
+    // D168: a short verb, so that « Vérifier le son »'s two buttons hold one line at 420 px; in French the
+    // empty window's own, never a second word for the same gesture.
+    let french = words::window(Language::French);
+    assert_eq!(french.check_record, french.ready_record);
+    assert_eq!(words::window(Language::English).check_record, "Start recording");
+}
