@@ -798,10 +798,13 @@ fn red_outside_a_recording(style: &str) -> Vec<String> {
                 || selector.ends_with(":root[data-theme=\"dark\"]"))
                 && !RECORDING.contains(&selector.as_str())
         })
-        .filter(|(_, body)| {
+        .filter(|(selector, body)| {
             let body = body.to_lowercase();
+            // Under forced colours the system's palette is the only one there is (CSS Color Adjust 1 §3): its colours
+            // are named there, by the system and for it (D179).
+            let forced = selector.starts_with("@media (forced-colors: active)");
             let literal = names_a_colour(&body)
-                || sets_a_system_colour(&body)
+                || !forced && sets_a_system_colour(&body)
                 || body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '#')).any(|word| {
                     word.starts_with('#') && [4, 5, 7, 9].contains(&word.len()) && word[1..].chars().all(|c| c.is_ascii_hexdigit())
                 });
@@ -1311,6 +1314,105 @@ fn a_buttons_focus_ring_is_the_design_systems() {
         declared(STYLE, ".button.ghost:focus-visible", "background").as_deref(),
         Some("var(--color-tint)")
     );
+}
+
+/// D169: every field and every choice card is ringed as a button is, `--ring-width` of the accent (WCAG 2.2 SC 2.4.7,
+/// 2.4.13; one ring for every control, as Apple's and libadwaita's): a check box and a card 2 px off, a field by its
+/// border turned the accent, its 1 px and a 1 px inset shadow, so nothing in it moves. No rule draws a 3 px ring, a
+/// checked card's halo included (cycle 14's backlog): checked is said by the card's border, not by a second ring.
+#[test]
+fn every_field_and_choice_card_is_ringed_as_a_button() {
+    let width = declared(STYLE, ":root", "--ring-width").expect("--ring-width");
+    let ring = format!("{width} solid var(--color-accent)");
+    let mut missing: Vec<String> = [
+        "input[type=checkbox]:focus-visible",
+        ".engine-card:has(input:focus-visible)",
+        ".option-card:has(input:focus-visible)",
+        ".seg:has(input:focus-visible)",
+        ".choice:has(input:focus-visible)",
+        ".kinds .tile:has(input:focus-visible)",
+        ".setting:has(select:focus-visible)",
+    ]
+    .into_iter()
+    .filter(|selector| declared(STYLE, selector, "outline").as_deref() != Some(ring.as_str()))
+    .map(|selector| format!("{selector} outline: {:?}, not {ring}", declared(STYLE, selector, "outline")))
+    .collect();
+    for field in ["select:focus", "textarea:focus"] {
+        for (name, value) in [
+            ("border-color", "var(--color-accent)"),
+            ("box-shadow", "inset 0 0 0 1px var(--color-accent)"),
+        ] {
+            if declared(STYLE, field, name).as_deref() != Some(value) {
+                missing.push(format!("{field} {name}: {:?}, not {value}", declared(STYLE, field, name)));
+            }
+        }
+    }
+    for (selectors, body) in rules(STYLE) {
+        for (name, value) in body.split(';').filter_map(|one| one.split_once(':')) {
+            let (name, value) = (name.trim(), value.trim());
+            let thick = (name.starts_with("outline") && value.contains("3px")) || (name == "box-shadow" && value.contains("0 0 0 3px"));
+            if thick {
+                missing.push(format!("{selectors} {{ {name}: {value} }}: a 3 px ring"));
+            }
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new());
+}
+
+/// D170 (the coordinator's reading, 2026-12-13, cycle 15's amendment): a card sits on its own surface, as libadwaita's
+/// and Apple's dark cards do — a ground one step lighter than the page and its border —: `--color-surface`, on a page
+/// at `--color-canvas` in the dark theme; never darker than the page, its border 1.2:1 at least against it, both themes.
+#[test]
+fn a_card_sits_on_its_own_surface_never_darker_than_the_page() {
+    let mut faults = Vec::new();
+    if declared(STYLE, ".card", "background").as_deref() != Some("var(--color-surface)") {
+        faults.push(format!(".card background: {:?}", declared(STYLE, ".card", "background")));
+    }
+    for selector in [":root:not([data-theme=\"light\"]) body", ":root[data-theme=\"dark\"] body"] {
+        let page = rules(STYLE)
+            .into_iter()
+            .filter(|(selectors, _)| selectors.trim_end().ends_with(selector))
+            .filter_map(|(_, body)| {
+                body.split(';')
+                    .filter_map(|one| one.split_once(':'))
+                    .find(|(key, _)| key.trim() == "background")
+                    .map(|(_, value)| value.trim().to_string())
+            })
+            .next_back();
+        if page.as_deref() != Some("var(--color-canvas)") {
+            faults.push(format!("{selector} background: {page:?}"));
+        }
+    }
+    let grounds: Vec<String> = rules(STYLE)
+        .into_iter()
+        .filter(|(selectors, _)| {
+            selectors
+                .split(',')
+                .any(|one| one.split_whitespace().any(|part| part.starts_with(".card")))
+        })
+        .filter_map(|(_, body)| {
+            body.split(';')
+                .filter_map(|one| one.split_once(':'))
+                .find(|(key, _)| key.trim() == "background")
+                .map(|(_, value)| value.trim().to_string())
+        })
+        .collect();
+    let border = declared(STYLE, ".card", "border").unwrap_or_default();
+    let line = border.rsplit(' ').next().unwrap_or_default().to_string();
+    for (theme, page) in themes(STYLE).iter().zip(["--ground", "--color-canvas"]) {
+        let under = theme[page];
+        for ground in &grounds {
+            match value(ground, theme) {
+                Some(colour) if luminance(colour) >= luminance(under) => {}
+                other => faults.push(format!("a card's {ground} ({other:?}) darker than the page's {page}")),
+            }
+        }
+        match value(&line, theme) {
+            Some(colour) if contrast(colour, under) >= 1.2 => {}
+            other => faults.push(format!("the card's border {line} ({other:?}) under 1.2:1 against {page}")),
+        }
+    }
+    assert_eq!(faults, Vec::<String>::new());
 }
 
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
@@ -1890,6 +1992,84 @@ fn the_roles_reach_their_contrast_in_both_themes() {
     assert_eq!(below, Vec::<String>::new());
 }
 
+/// What axe-core leaves « to a person » (D179; its `incomplete` color-contrast in the e2e's full run at 646e6285): text
+/// over the first run's halos, in a dialog over its backdrop, in a menu or a tooltip laid over the page, on a chosen
+/// card. Each node, the roles it is drawn in, its threshold (WCAG 2.2 SC 1.4.3: small text 4.5:1), judged here.
+const TO_A_PERSON: [(&str, &str, &str, f64); 13] = [
+    ("#welcome-heading", "--color-text", "--color-surface", 4.5),
+    ("the first run's picture, « Vous »", "--color-voice-you", "--color-surface", 4.5),
+    (
+        "the first run's picture, « Les autres »",
+        "--color-voice-others",
+        "--color-surface",
+        4.5,
+    ),
+    ("#first-sound-heading", "--color-text", "--color-surface", 4.5),
+    (
+        "#first-sound > .says, .first-side > span",
+        "--color-text-soft",
+        "--color-surface",
+        4.5,
+    ),
+    ("dialog > p", "--color-text", "--color-raised", 4.5),
+    ("dialog > .says, #channel-address-said", "--color-text-soft", "--color-raised", 4.5),
+    ("#share-confidential > span", "--color-private", "--color-surface", 4.5),
+    (
+        "#confidential-left-tip > .tip-says, a toast's words",
+        "--color-surface",
+        "--color-text",
+        4.5,
+    ),
+    ("a chosen engine card's .name", "--color-text", "--color-tint", 4.5),
+    ("a chosen engine card's .where", "--color-text-soft", "--color-tint", 4.5),
+    ("an engine card's .name", "--color-text", "--color-surface", 4.5),
+    ("an engine card's .where", "--color-text-soft", "--color-surface", 4.5),
+];
+
+/// Each ratio of ROLE_PAIRS and TO_A_PERSON, light and dark, as `tests/contrasts.txt` records it (D179): a token
+/// changed changes the record, read in the diff by whoever reviews it.
+fn contrasts_recorded() -> String {
+    let [light, dark] = themes(STYLE);
+    let line = |front: &str, ground: &str, need: f64| {
+        format!(
+            "{front} on {ground}: {:.2} light, {:.2} dark (at least {need})",
+            contrast(light[front], light[ground]),
+            contrast(dark[front], dark[ground])
+        )
+    };
+    let mut said = String::from("# tests/look.rs's contrasts (D179), written by it: each pair a component draws (ROLE_PAIRS)\n");
+    for (front, ground, need) in ROLE_PAIRS {
+        said += &line(front, ground, need);
+        said.push('\n');
+    }
+    said += "# what axe-core leaves to a person (TO_A_PERSON)\n";
+    for (node, front, ground, need) in TO_A_PERSON {
+        said += &format!("{node}: {}\n", line(front, ground, need));
+    }
+    said
+}
+
+#[test]
+fn what_axe_leaves_to_a_person_is_judged_here_and_every_ratio_recorded() {
+    let themes = themes(STYLE);
+    let mut below = Vec::new();
+    for (index, theme) in themes.iter().enumerate() {
+        for (node, front, ground, need) in TO_A_PERSON {
+            let ratio = contrast(theme[front], theme[ground]);
+            if ratio < need {
+                below.push(format!("theme {index}: {node}, {front} on {ground} {ratio:.2} < {need}"));
+            }
+        }
+    }
+    assert_eq!(below, Vec::<String>::new());
+    let said = contrasts_recorded();
+    // Checked out with CRLF on Windows (as tests/design.rs reads its files): compared with Unix line ends.
+    let kept = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contrasts.txt"))
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(kept == said, "tests/contrasts.txt is not what the tokens give: write it as\n{said}");
+}
+
 /// PDR-0008: « Vous » the accent's blue; « Les autres » teal in the light theme, golden amber in the dark
 /// one; green success alone, no voice; red a recording's and a deletion's, the same red.
 #[test]
@@ -2321,4 +2501,108 @@ fn the_rows_ring_is_the_accent_on_the_edge() {
         [stroke(".ring .arc"), stroke(".ring .track")],
         [Some("var(--color-accent)".to_string()), Some("var(--color-edge)".to_string())]
     );
+}
+
+/// D179: forced colours (CSS Color Adjust 1 §3, https://www.w3.org/TR/css-color-adjust-1/#forced-colors-mode): a
+/// contrast theme — Windows', WebView2's — repaints every colour in the system's palette and draws no `box-shadow`, so a
+/// control drawn by its ground alone, or a ring drawn by a shadow, is gone (window.css's fields ring by a shadow,
+/// `outline: none`). The rules held under `@media (forced-colors: active)`, one per block as the reduced motion's are:
+/// each selector of its list, with its body.
+fn under_forced_colours(style: &str) -> Vec<(String, String)> {
+    rules(style)
+        .into_iter()
+        .filter_map(|(selector, body)| {
+            let list = selector.strip_prefix("@media (forced-colors: active) {")?.to_string();
+            Some(selector_list(&list).into_iter().map(move |one| (one, body.clone())))
+        })
+        .flatten()
+        .collect()
+}
+
+/// A selector list cut at its commas, never at one inside `:not(…)`, `:is(…)` or `:has(…)`.
+fn selector_list(list: &str) -> Vec<String> {
+    let (mut all, mut one, mut depth) = (Vec::new(), String::new(), 0);
+    for c in list.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                all.push(one.trim().to_string());
+                one.clear();
+                continue;
+            }
+            _ => {}
+        }
+        one.push(c);
+    }
+    all.push(one.trim().to_string());
+    all
+}
+
+/// Whether a rule held under forced colours gives `one` one of `properties` in one of `colours`, the system's.
+fn forced_gives(forced: &[(String, String)], one: &str, properties: &[&str], colours: &[&str]) -> bool {
+    forced.iter().filter(|(selector, _)| selector == one).any(|(_, body)| {
+        body.split(';').filter_map(|part| part.split_once(':')).any(|(key, value)| {
+            properties.contains(&key.trim())
+                && value
+                    .to_lowercase()
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .any(|word| colours.contains(&word))
+        })
+    })
+}
+
+/// What a person sees as a control, each given a border of the system's under forced colours (D179): the design
+/// system's button, the window's icon button, a tab, a field. A word that acts — a time, a name, a session's row — keeps
+/// the words a contrast theme paints, as a link does.
+const BORDERED_WHEN_FORCED: [&str; 6] = [
+    ".button",
+    ".icon-button",
+    ".tab",
+    "input:not([type=checkbox], [type=radio], [type=button], [type=submit])",
+    "select",
+    "textarea",
+];
+
+#[test]
+fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline() {
+    let forced = under_forced_colours(STYLE);
+    let mut missing = Vec::new();
+    for one in BORDERED_WHEN_FORCED {
+        if !forced_gives(&forced, one, &["border", "border-color"], &["buttonborder", "canvastext"]) {
+            missing.push(format!("{one}: no border in ButtonBorder or CanvasText"));
+        }
+    }
+    // Every tab now bordered alike, the chosen one says it by its line in the system's highlight.
+    if !forced_gives(
+        &forced,
+        ".tab[aria-selected=\"true\"]",
+        &["border-bottom", "border-bottom-color"],
+        &["highlight"],
+    ) {
+        missing.push(".tab[aria-selected=\"true\"]: no line in Highlight".to_string());
+    }
+    // Each focus ring a shadow alone draws — its outline taken away —, outside forced colours, given an outline in
+    // Highlight. A shadow beside an outline (the toast's tint) leaves that outline, which forced colours keep.
+    let mut rings = 0;
+    for (selector, body) in rules(STYLE).into_iter().filter(|(selector, _)| !selector.starts_with('@')) {
+        let given = |name: &str| {
+            body.split(';')
+                .filter_map(|part| part.split_once(':'))
+                .rfind(|(key, _)| key.trim() == name)
+                .map(|(_, value)| value.trim().to_string())
+        };
+        let shadow_alone = given("box-shadow").is_some_and(|v| v != "none") && given("outline").as_deref() == Some("none");
+        for one in selector_list(&selector)
+            .into_iter()
+            .filter(|one| shadow_alone && one.contains(":focus"))
+        {
+            rings += 1;
+            if !forced_gives(&forced, &one, &["outline", "outline-color"], &["highlight"]) {
+                missing.push(format!("{one}: its ring is a shadow alone, no outline in Highlight"));
+            }
+        }
+    }
+    assert!(rings >= 3, "{rings} rings drawn by a shadow alone: the field's three are not read");
+    assert_eq!(missing, Vec::<String>::new());
 }

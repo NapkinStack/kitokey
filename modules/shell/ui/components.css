@@ -51,7 +51,8 @@ input[type=checkbox]:focus-visible,
 input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus {
   outline: none; border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent);
 }
-.button[disabled] { opacity: .45; cursor: not-allowed; }
+/* Disabled, or disabled but kept in the focus order (#886): one look, one cursor (D170). */
+.button[disabled], .button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* A model's fetch measured in the button pressed (D165): its label, unseen, holds the box; the share done fills its
    foot, 4 px, in the accent, 3:1 on the surface (WCAG 2.2 SC 1.4.11), and is said in its middle; never pressed again. */
@@ -228,7 +229,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 }
 .toast[hidden] { display: none; }
 /* Its action (D121 4a: « Annuler »; D161: « Ouvrir »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
-.toast .button { height: 24px; min-height: 24px; padding: 0; color: inherit; text-decoration: underline; }
+/* Its words 4 px in from its box, so that the focus's ring, 2 px in, never draws over its first letter (D169). */
+.toast .button { height: 24px; min-height: 24px; padding: 0 var(--sp-1); color: inherit; text-decoration: underline; }
 /* Its « Fermer » (D161, AdwToast): an icon button in the toast's own colours. */
 .toast-close {
   display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; flex: none; border: 0; border-radius: var(--r-sm);
@@ -236,8 +238,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 }
 .toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
 /* Its controls focused as D162's INSIDE family: the accent's ring 2 px in, on the tint, their words in the text's colour
-   there — the accent on the toast's own ground is under 3:1, the surface's words on the tint 1.1:1 (lina, #1582; WCAG 1.4.3, 1.4.11). */
-.toast :focus-visible { background: var(--color-tint); color: var(--color-text); }
+   there — the accent on the toast's own ground is under 3:1, the surface's words on the tint 1.1:1 (lina, #1582; WCAG 1.4.3, 1.4.11).
+   The tint drawn 2 px past the box too, so that the ring touches the tint on both sides, never the toast's ground: a ring
+   inside a component's edge contrasts with both its neighbours (WCAG 2.2 Understanding 1.4.11; D169: 2.84:1, dark 1.89:1). */
+.toast :focus-visible { background: var(--color-tint); color: var(--color-text); box-shadow: 0 0 0 2px var(--color-tint); }
 .toast-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -271,3 +275,11 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 /* Its toasts shown where they stand, not at the window's foot. */
 .gallery .toast { position: static; margin: 0; }
+
+/* Forced colours (D179; CSS Color Adjust 1 §3; Fluent and Primer do the same): a contrast theme repaints every colour in
+   the system's palette and draws no shadow. A control drawn by its ground alone keeps a border of the system's — a tab's
+   foot 2 px, the chosen one's in Highlight —, and a field, whose ring is a shadow, is ringed by an outline in Highlight. */
+@media (forced-colors: active) { .button, .tab, input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select, textarea { border: 1px solid ButtonBorder; } }
+@media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
+@media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
+@media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }

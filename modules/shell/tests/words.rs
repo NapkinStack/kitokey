@@ -2424,7 +2424,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
                 .filter(|name| !name.is_empty())
             {
                 assert!(
-                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status"].contains(&name)
+                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "f64"].contains(&name)
                         || structs.iter().any(|known| known == name),
                     "{signature}: {name} is no type this test knows"
                 );
@@ -3319,6 +3319,62 @@ fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
         .body,
         "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
     );
+}
+
+/// D174, criterion 2: a button's label is a short verb, and a size is a caption beside it, never in the label — the
+/// App Store's « Obtenir » and GNOME Software's « Installer », their size under them. A button is a sentence whose
+/// comment shows it as one — not one under it, beside it or in its place —; its label holds no digit followed by a
+/// unit, and no placeholder its comment says is a size.
+#[test]
+fn no_button_label_holds_a_size() {
+    let shows = |comment: &str| -> String {
+        let from = comment.find("Shows:").map_or(comment.len(), |at| at + 6);
+        let to = comment[from..].find("When:").map_or(comment.len(), |at| from + at);
+        comment[from..to].split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let a_button = |shown: &str| {
+        shown.split(|c: char| !c.is_alphanumeric()).any(|word| word == "button")
+            && !["under", "beside", "in place of", "said to"].iter().any(|not| shown.contains(not))
+    };
+    let units = ["o", "ko", "Ko", "Mo", "Go", "B", "kB", "KB", "MB", "GB"];
+    let sized = |text: &str| {
+        let chars: Vec<char> = text.chars().collect();
+        (0..chars.len()).any(|at| {
+            chars[at].is_ascii_digit() && {
+                let rest: String = chars[at + 1..]
+                    .iter()
+                    .skip_while(|c| matches!(c, ' ' | '\u{a0}' | '\u{202f}' | ',' | '.') || c.is_ascii_digit())
+                    .collect();
+                let unit: String = rest.chars().take_while(|c| c.is_alphabetic()).collect();
+                units.contains(&unit.as_str())
+            }
+        })
+    };
+    assert!(
+        sized("Préparer la transcription (874 Mo, une seule fois)")
+            && sized("4,7\u{a0}Go")
+            && !sized("Télécharger")
+            && !sized("Point hebdo · 42\u{202f}%")
+    );
+    let mut buttons = 0;
+    let mut wrong = Vec::new();
+    for sentence in sentences() {
+        let comment = sentence.comment.as_ref().map(|(_, comment)| comment.as_str()).unwrap_or_default();
+        let shown = shows(comment);
+        if !a_button(&shown) {
+            continue;
+        }
+        buttons += 1;
+        let placeholders = comment.find("Placeholders:").map_or("", |at| &comment[at..]);
+        if sized(&sentence.text) || (sentence.text.contains('{') && placeholders.contains("size")) {
+            wrong.push(sentence.name());
+        }
+    }
+    assert!(
+        buttons > 40,
+        "{buttons} buttons found: the comments no longer say « button » as this test reads them"
+    );
+    assert_eq!(wrong, Vec::<String>::new());
 }
 
 #[test]

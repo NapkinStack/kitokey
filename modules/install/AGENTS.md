@@ -22,10 +22,13 @@
   `mac/words.json`, the sentences macOS shows when it asks for the microphone and the sound the
   Mac plays.
 - `windows-x64`: the zip (`windows/build.py`) and `Kitokey-<version>-x64.msix` (`windows/msix.py`,
-  from `AppxManifest.xml.in`, `identity.json` and `Assets/`), made on Windows. `windows/trial.ps1`,
+  from `AppxManifest.xml.in`, `identity.json` and `Assets/`), made on Windows — refused while `identity.json`
+  holds a placeholder (D102): the identity is Partner Center's, or there is no package. `windows/trial.ps1`,
   run by `windows-app.yml`, signs it for the run and installs, upgrades and removes it; `windows/certify.ps1`
   has the certification kit test it, `windows/appcert.py` says its report — read in `scripts/test.sh` from
-  `tests/appcert-report.xml`, cut from a report the kit wrote on the runner.
+  `tests/appcert-report.xml`, cut from a report the kit wrote on the runner. `windows/msix-size.json`: the
+  MSIX's size in bytes, with the version, commit and run that built it (D102) — the baseline a later
+  threshold reads; measured from the run's artefact, rewritten by hand when a release moves it.
 - Each package is made in a throwaway container of its system, so that `rpmbuild`, `dpkg` and the
   libraries they read are that system's, and nothing is installed on the workstation.
 
@@ -37,6 +40,16 @@
   naming a release that failed; `upgrade.sh` and `upgrade-inside.sh` install the version Copr
   holds before the build and upgrade it after. `kitokey.spec` is one header for both ways: given
   `artefacts`, it packs them; not, it builds from source (`from_source`) and ships `LICENSE`.
+- `ppa/`: what Launchpad builds Ubuntu's package from (D180, PDR-0001), as `copr/` for Fedora.
+  `source.sh` makes the Debian source package of a git ref — the same tree as `srpm.sh`, crates
+  vendored, llama.cpp's tarball in it, `ppa/debian` as its recipe, the version `<v>-1~noble1` —;
+  `build.sh` builds it offline from Ubuntu's archive alone, as Launchpad does, and installs the
+  result (`ppa.yml` on a pull request changing the recipe); `upload.sh` signs it with
+  `LAUNCHPAD_GPG_KEY`, the organisation's secret (a key without passphrase), and sends it to
+  `napkinstack/kitokey`, the PPA of the Launchpad team ~napkinstack, written in `ppa.yml`; `wait.sh` asks Launchpad's API until it is published;
+  `check.sh` holds the acceptance against the PPA (install, then upgrade with the settings kept).
+  Rust is Ubuntu's own versioned `rustc-1.NN`, the same in `debian/control`, `debian/rules` and
+  `source.sh` (`scripts/test.sh`): a crate needing a newer Rust than noble ships breaks the PPA.
 - `scripts/as-user.sh`: a user's first start, chosen folder and meeting, and how a later start is
   read, sourced in the container by `removal.sh` (D80) and `copr/upgrade-inside.sh` (D78).
 
