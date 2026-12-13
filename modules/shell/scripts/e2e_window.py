@@ -19562,11 +19562,14 @@ def pages_seen(now: dt.datetime) -> None:
 # prospects puissent comprendre de manière intuitive en un coup d'œil »). Each language its own; three are kept
 # whole — minutes, transcript, sound —: the review shot 1 opens, the client's call shot 2 searches for its quote,
 # the kickoff shot 3 finds with that client's name. A summary cites a line as « [@n] », its n-th line, written as
-# the moment it starts. Who spoke is the page's own — « Vous », « Réunion · voix 1 » —: names are said, never labelled.
+# the moment it starts. Who spoke, in the review shot 1 opens, is named as its owner names it (D176): both sides in
+# `speakers.json` (#1205), and each voice of the call given its lines by hand (D131) — the app tells no voice apart on
+# its own (#1206), so no voice is the producer's, and the others' voices stay « 1 » and « 2 » until named.
 STORE_MEETINGS = {
     "fr": {
         "titles": ["Point d’équipe hebdo", "Point individuel avec Hugo", "Atelier Lumen, cadrage du projet",
                    "Atelier Lumen, devis et planning", "Comité de pilotage T4", "Revue produit de la semaine"],
+        "named": {"me": "Sarah", "others": "L’équipe produit", "voices": {"remote/#1": "Hugo", "remote/#2": "Camille"}},
         "minutes": ("## 1.\n\nLa 2.4 sort jeudi comme prévu ; l’export PDF suit la semaine d’après, le temps de couvrir deux cas. Les tickets du support baissent de 15\u00a0% ce mois-ci, la moitié encore sur la connexion SSO ; l’activation passe de 41 à 48\u00a0%.\n\n"
                     "## 2.\n\n- Prévenir le support du report de l’export — Hugo — demain [@190]\n"
                     "- Préparer les notes de version — Camille — mercredi [@192]\n"
@@ -19653,6 +19656,7 @@ STORE_MEETINGS = {
     "en": {
         "titles": ["Weekly team check-in", "1:1 with Hugo", "Lumen Studio, project kickoff",
                    "Lumen Studio, quote call", "Steering committee Q4", "Weekly product review"],
+        "named": {"me": "Sarah", "others": "Product team", "voices": {"remote/#1": "Hugo", "remote/#2": "Camille"}},
         "minutes": ("## 1.\n\n2.4 ships on Thursday as planned; the PDF export follows the week after, to cover two more cases. Support tickets are down 15% this month, half still about SSO sign-in; activation goes from 41 to 48%.\n\n"
                     "## 2.\n\n- Tell support the export is delayed — Hugo — tomorrow [@190]\n"
                     "- Write the release notes — Camille — Wednesday [@192]\n"
@@ -20093,8 +20097,14 @@ def store_shots(now: dt.datetime) -> None:
           len(settings) == 2 and all(folder and not folder.startswith("/") for folder in settings.values()), settings)
     hours = {shot: store_hours(page["text"]) for shot, page in shown.items()}
     told = {shot: re.findall(r"·\s*(?:voix|voice)\s*\d", page["text"]) for shot, page in shown.items()}
-    check("no screenshot tells a voice apart — « Vous » and « Les autres » alone, as the app draws a real meeting (#1206)",
+    check("no screenshot tells a voice apart on its own — a side or a name the person gave, never « voix 1 » (#1206)",
           len(told) == 8 and not any(told.values()), {shot: said for shot, said in told.items() if said})
+    # D176: the review's shot says who spoke by name on its transcript's lines — the one who records, and each voice of
+    # the call the person named —, each a line of its own in the shot's words, as the page draws a line's speaker.
+    named = {shot: [name for name in [STORE_MEETINGS[shot[:2]]["named"]["me"], *STORE_MEETINGS[shot[:2]]["named"]["voices"].values()]
+                    if name not in page["text"].splitlines()] for shot, page in shown.items() if shot.endswith("1-meeting.png")}
+    check("D176: the meeting's shot names who spoke on its transcript's lines, the one who records and each voice named (#1205, D131)",
+          len(named) == 2 and not any(named.values()), named)
     check("every screenshot dates its meetings (D103)", len(hours) == 8 and all(hours.values()),
           [shot for shot, said in hours.items() if not said])
     check("every meeting and summary the screenshots date is of the working day, 8 h to 19 h (D103)",
