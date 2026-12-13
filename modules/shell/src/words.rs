@@ -1573,6 +1573,10 @@ pub struct Window {
     /// Shows: « Vérifier le son », as a button. When: plays a test sound. At most: about 24
     /// characters. Placeholders: none.
     pub check_play: &'static str,
+    /// « Vérifier le son »'s button that records (D168): a short verb, so that both its buttons hold one line at
+    /// 420 px. Shows: « Vérifier le son », as its primary button. When: no recording runs. At most: about 16
+    /// characters; in French the empty window's `ready_record`. Placeholders: none.
+    pub check_record: &'static str,
     /// Shows: « Vérifier le son », as a status. When: test sound heard. At most: no limit.
     /// Placeholders: none.
     pub check_heard: &'static str,
@@ -1893,7 +1897,7 @@ pub struct Window {
     pub minutes_stopped: &'static str,
     /// The header's button, at rest and while a recording runs.
     /// Shows: the button that records: in the window's header, its tooltip too; in the empty
-    /// window; in « Vérifier le son »; and the recording bar's, as its name for a screen reader.
+    /// window; and the recording bar's, as its name for a screen reader.
     /// When: no recording runs. At most: one line. Placeholders: none.
     pub record_start: &'static str,
     /// « Essayer sur un exemple » (D126): the example meeting, heard and written as any meeting.
@@ -2707,6 +2711,7 @@ pub fn window(language: Language) -> Window {
             check_unavailable: "Unavailable",
             check_bluetooth: "While this panel is open, your Bluetooth headset switches to call mode (lower sound quality). It goes back to normal when you close it.",
             check_play: "Play a test sound",
+            check_record: "Start recording",
             check_heard: "Kitokey can hear this computer’s sound.",
             check_not_heard: "Kitokey didn’t hear the test sound. Make sure sound is playing from this computer, not another device, then try again.",
             check_call: "A call is using the microphone, so no test sound — the call would hear it. Have someone speak in the call and watch the meter.",
@@ -3357,6 +3362,7 @@ pub fn window(language: Language) -> Window {
             check_unavailable: "Indisponible",
             check_bluetooth: "Tant que ce panneau est ouvert, votre casque Bluetooth passe en mode appel (son de moindre qualité). Il revient à la normale à la fermeture.",
             check_play: "Jouer un son de test",
+            check_record: "Enregistrer",
             check_heard: "Kitokey entend bien le son de cet ordinateur.",
             check_not_heard: "Kitokey n’a pas entendu le son de test. Vérifiez que le son sort bien de cet ordinateur (et pas d’un autre appareil), puis réessayez.",
             check_call: "Un appel utilise le micro\u{a0}: pas de son de test, il serait entendu dans l’appel. Faites parler quelqu’un dans l’appel et regardez la jauge.",
