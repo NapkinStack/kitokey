@@ -8103,7 +8103,10 @@ def settings_narrow_without_model(now: dt.datetime) -> None:
             tags = browser.execute_script(
                 "return [...document.querySelectorAll('#settings code.tag')].filter(t => t.offsetParent).map(t => [t.textContent, t.getClientRects().length,"
                 " Math.round(t.getBoundingClientRect().height / (parseFloat(getComputedStyle(t).lineHeight) || 16))])")
-            check(f"{short}, 420 px: each tag one line, never broken inside its word (#1235)", tags and all(rects == 1 and rows == 1 for _, rects, rows in tags), tags)
+            # D149: « Sur cet ordinateur » is said by the listening choice itself, so its « intégré » tag is no longer drawn
+            # under it; any tag left (a service's host) still holds on one line.
+            check(f"{short}, 420 px: each tag one line, never broken inside its word (#1235); no « intégré » tag under the listening choice (D149)",
+                  all(rects == 1 and rows == 1 for _, rects, rows in tags) and not any(t in ("intégré", "built in") for t, _, _ in tags), tags)
             # A model fetched from Hugging Face says so by its mark too (#1238); its host in the caption under it, never in its words (D145).
             hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent,"
                                         " document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null] : null")
