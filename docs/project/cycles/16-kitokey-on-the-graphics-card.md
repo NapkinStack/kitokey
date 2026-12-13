@@ -4,6 +4,7 @@ status: proposed          # the decider's word of 2026-12-13 gave the goal and t
 appetite_days: 5          # the decider, 2026-12-13, relayed by the coordinator
 start: 2026-12-14         # cycle 15's closure (D176, its last deliverable, in progress): moves with that closure
 end: 2026-12-19           # start + appetite: the circuit breaker, where the cycle is re-planned
+accepted_on: 2026-12-13   # the decider approved this pull request on 2026-12-13 (D187's proposed threshold with it); started by cycle 15's closure (C5)
 deliverables:
   - id: D181
     title: "A long meeting gets its minutes on the processor: kitokey-llm's wait grows with the request instead of stopping at 600 s"
