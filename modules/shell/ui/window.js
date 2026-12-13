@@ -1088,7 +1088,7 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    // Its sentence wrapped at 32ch, as the switch's meaning: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
+    // Its sentence wrapped at 24ch (window.css), anchored at the chip's end: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
     leftTip.replaceChildren(element("span", "tip-says", leftSaid(words, shown.left)));
     left.hidden = leftTip.textContent === "";
   };

@@ -686,8 +686,8 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .tooltip .tip-keys { font: inherit; opacity: 0.8; }
 .tooltip .tip-says { display: block; width: max-content; max-width: 32ch; white-space: normal; }
 /* What had left (D159 4): its chip ends 229 px from the window's left at 420 px; anchored at its end, the sentence holds
-   in 24ch, a long host cut where it must (WCAG 2.2 SC 1.4.10). */
-#confidential-left-tip .tip-says { max-width: 24ch; overflow-wrap: anywhere; }
+   in 24ch, a long host cut where it must (WCAG 2.2 SC 1.4.10), read from its start, not the row's end. */
+#confidential-left-tip .tip-says { max-width: 24ch; overflow-wrap: anywhere; text-align: start; }
 /* Every native disclosure (D156, the design audit's F5): no marker of the browser's, the one glyph before its words,
    Lucide's chevron turned a quarter when open — as mock-up v5's `details.adv`. */
 details > summary { list-style: none; display: flex; align-items: center; gap: var(--sp-1); cursor: pointer; }
