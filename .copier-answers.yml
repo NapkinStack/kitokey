@@ -18,4 +18,4 @@ owner_team: NapkinStack/maintainers
 project_name: Kitokey
 review_budget_files: 15
 review_budget_lines: 800
-upstream_feedback: ask
+upstream_feedback: auto
