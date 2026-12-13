@@ -39,3 +39,8 @@ override_dh_dwz:
 
 override_dh_auto_clean:
 	rm -rf dist
+
+# dh_clean deletes every *.orig, the vendored crates' Cargo.toml.orig among them, which their
+# checksums name: kept, as Debian's rustc package keeps them.
+override_dh_clean:
+	dh_clean -XCargo.toml.orig
