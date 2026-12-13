@@ -28,6 +28,14 @@ runs back-to-back calls recognises at a glance. Their captions, the decider's «
 records, its time large and both sides' levels (#1076, #1112, #1126); its caption, the coordinator's acceptance
 (2026-11-22), for the decider.
 
+The shots to upload are those of 2026-12-14, in [`shots/en/`](shots/en/) and [`shots/fr/`](shots/fr/), made at
+the head of D176's pull request on main `909b6aec` (cycle 15's lots in). Shot 1's transcript names who spoke, as
+its owner named them (#1205, D131: no voice told by the app); shots 1 and 3 draw the meeting's waveform. Shot 2 is a minute into its recording, both
+meters drawn from a seed the run reports (`STORE_SEEDS`); shot 3 shows the search's results under their group
+headings (D127a); shot 4 shows the Auto hint whole, its last line 8 px at least above the bottom edge (D176). Each
+shot's words, as its page drew them, sit beside it as `<n>-<what>.txt`: `tests/words.rs` reads them (D145, D152,
+D160, D137).
+
 | # | File | Caption (English) | Légende (français) |
 |---|---|---|---|
 | 1 | `1-meeting.png` | No bot joins your calls: Kitokey records on your computer, then writes the minutes with decisions, actions and who does what. | Aucun robot ne rejoint vos appels : Kitokey enregistre sur votre ordinateur, puis rédige le compte rendu avec les décisions, les actions et qui fait quoi. |
