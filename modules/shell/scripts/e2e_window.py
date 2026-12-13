@@ -20815,8 +20815,13 @@ def fields_ringed(now: dt.datetime) -> None:
                     time.sleep(0.3)
                 browser.execute_script("document.querySelectorAll('*').forEach((e) => { e.scrollTop = 0; }); scrollTo(0, 0)")
                 got = rings_in(browser, "#settings")
-                if got["off"]:
-                    off[tab] = got["off"]
+                # A corner no element answers for lies outside the window, scrolled past (a panel taller than it): no
+                # cover to judge there, D155's sweep reads the same controls at 1920 px. Every other fault kept.
+                kept = [[name, family, *[f for f in faults if not (isinstance(f, list) and len(f) == 2 and f[0] == "covered" and all(e is None for e in f[1]))]]
+                        for name, family, *faults in got["off"]]
+                kept = [k for k in kept if len(k) > 2]
+                if kept:
+                    off[tab] = kept
                 for kind, selector in kinds.items():
                     if kind in shown or not browser.execute_script(first, selector):
                         continue
