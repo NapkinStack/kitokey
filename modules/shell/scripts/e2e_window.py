@@ -19947,7 +19947,11 @@ def store_shots(now: dt.datetime) -> None:
             folder, meeting = meetings / name, kept.get(index)
             segments = store_segments(store_said(meeting), 103 + index) if meeting else None
             minutes = (segments[-1][4] + 3) / 60 if segments else 25 + 5 * index
-            session(folder, starts[index], minutes, {} if segments else {"local.wav": 1000})
+            # The meeting its owner named holds its names as session-audio/v3 keeps them (#1205): one of its own form.
+            named = meeting.get("named") if meeting else None
+            session(folder, starts[index], minutes, {} if segments else {"local.wav": 1000}, form="v3" if named else "v2")
+            if named:
+                (folder / "speakers.json").write_text(json.dumps(named, ensure_ascii=False), encoding="utf-8")
             # A client's meetings said confidential, as their owner would (the decider, 2026-11-21 ~12:50): heard and
             # written here alone, the lock shown on where it matters; the team's own product review left as it is.
             if index in (2, 3):
@@ -19961,10 +19965,14 @@ def store_shots(now: dt.datetime) -> None:
                 continue
             lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0",
                       "language": short, "context": None},
-                     # No voice told (#1206): the app tells no voice apart yet — transcription writes « voice »: null —, so
-                     # the Store's screenshots show « Vous » and « Les autres » alone, never « voix 1 ».
-                     *({"type": "segment", "speaker": who, "track": "local" if who == "me" else "remote", "voice": None,
-                        "start": start, "end": end, "text": text} for who, _voice, text, start, end in segments),
+                     # No voice told (#1206): the app tells no voice apart on its own — transcription writes « voice »:
+                     # null —. In a meeting its owner named (D176), each voice of the call is the person's, given its
+                     # lines once the transcript was complete (#1244: a label of its own, « #1 », with when), its name in
+                     # `speakers.json` with both sides' (#1205); the one who records, named by its side.
+                     *({"type": "segment", "speaker": who, "track": "local" if who == "me" else "remote",
+                        **({"voice": f"#{voice}", "given": made.isoformat(timespec="seconds")}
+                           if meeting.get("named") and who == "others" else {"voice": None}),
+                        "start": start, "end": end, "text": text} for who, voice, text, start, end in segments),
                      {"type": "complete", "duration": segments[-1][4] + 3}]
             (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
             store_audio(folder, segments)
@@ -19996,9 +20004,10 @@ def store_shots(now: dt.datetime) -> None:
                     browser.find_element(By.ID, "find").send_keys(kept[index]["sought"])
                     # Its meetings as the search shows them (D127a): found by the shell, drawn before the shot.
                     wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#found a.found').length") >= 2, 10)
-                # Its tracks read by the shell, its waveform drawn before the shot (#1201).
+                # Its tracks read by the shell, its waveform drawn before the shot (#1201), on each meeting's page shot:
+                # never who spoke from the turns, which holds the place until they are read (D158, D176).
+                wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
                 if shot_name == "1-meeting":
-                    wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
                     # D152 (the UX audit's M2): a summary's timecode a link that cues the player, never « [mm:ss] » written out.
                     cited = browser.execute_script(
                         "const m = document.querySelector('#meeting .minutes .body'); if (!m) return null;"
