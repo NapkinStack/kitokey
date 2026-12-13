@@ -5713,10 +5713,10 @@ def toast_kinds(now: dt.datetime) -> None:
         # The action reached by Tab from the page's last control, the focus kept in it 6 s, then the action run.
         browser.execute_script("window.__acted = 0; say('Version rétablie.', {label: 'Annuler', act: () => { window.__acted += 1; }})")
         wait_for(browser, shown_now, 3)
-        browser.execute_script(
-            "const t = document.getElementById('toast'); const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
-            ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]')"
-            " && (t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING)); all[all.length - 1]?.focus()")
+        last_before = ("const t = document.getElementById('toast'); const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                       ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]')"
+                       " && (t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING)); all[all.length - 1]?.focus(); window.__from = document.activeElement")
+        browser.execute_script(last_before)
         ActionChains(browser).send_keys(Keys.TAB).perform()
         reached = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? a.textContent.trim() || a.getAttribute('aria-label') : null")
         if reached not in ("Annuler", None):
@@ -5725,6 +5725,16 @@ def toast_kinds(now: dt.datetime) -> None:
         focused = toast_now(browser)
         check("its action reached by Tab; the focus in it: still shown at 6 s (D161, criterion 2; WCAG 2.1.1, 2.2.1)",
               reached is not None and focused[2] and focused[1].startswith("Version rétablie."), [reached, focused])
+        # Its rings drawn on its own ground, 3:1 at least against it (lina, #1582; WCAG 1.4.11): the action, then « Fermer » by Tab.
+        ring = ("const a = document.activeElement, t = document.getElementById('toast'), s = getComputedStyle(a);"
+                " return t.contains(a) ? [a.getAttribute('aria-label') ?? a.textContent.trim(), a.matches(':focus-visible'), s.outlineStyle, s.outlineColor, getComputedStyle(t).backgroundColor] : null")
+        rings = [browser.execute_script(ring)]
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        rings.append(browser.execute_script(ring))
+        rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+        ringed = [[r[0], round(contrast(rgb(r[3]), rgb(r[4])), 2)] for r in rings if r and r[1] and r[2] == "solid"]
+        check("its action and its « Fermer » reached by Tab: each ringed, the ring 3:1 at least against the toast (D161, criterion 2; WCAG 1.4.11, 2.4.7)",
+              [r[0] for r in ringed] == ["Annuler", "Fermer"] and all(r[1] >= 3 for r in ringed), [ringed, rings])
         on = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? (a.textContent.trim() || a.getAttribute('aria-label')) : null")
         if on != "Annuler":
             browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.focus()")
@@ -5739,6 +5749,19 @@ def toast_kinds(now: dt.datetime) -> None:
         browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === 'Fermer')?.click()")
         check("its close button, named « Fermer », shown and pressed: the toast goes (D161, criterion 2; AdwToast)",
               named == [True] and wait_for(browser, lambda b: not shown_now(b), 2), [named, toast_now(browser)])
+        # Another toast said while the focus is in the one shown (lina, #1582; WCAG 2.4.3): the focus kept in the toast, on
+        # its « Fermer », and given back where it came from when it goes.
+        browser.execute_script("say('Premier.')")
+        wait_for(browser, shown_now, 3)
+        browser.execute_script(last_before)
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("say('Second.')")
+        kept = browser.execute_script("const a = document.activeElement, t = document.getElementById('toast');"
+                                      " return [t.contains(a), a.getAttribute('aria-label'), t.textContent.trim()]")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        back = wait_for(browser, lambda b: not shown_now(b) and b.execute_script("return document.activeElement === window.__from"), 2)
+        check("a toast said while the focus is in the one shown: the focus kept in it, on « Fermer », given back where it came from when it goes (D161, criterion 2; WCAG 2.4.3)",
+              kept[0] and kept[1] == "Fermer" and kept[2] == "Second." and back, [kept, back, browser.execute_script("const a = document.activeElement; return a.id || a.className || a.tagName")])
         browser.execute_script("say('À fermer par Échap.')")
         wait_for(browser, shown_now, 3)
         browser.execute_script("document.querySelector('#toast button')?.focus()")
