@@ -68,7 +68,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given the window zoomed by Ctrl + twice then closed, when it is opened again, then `innerWidth` is the same as before closing (± 2) and Ctrl 0 returns it to the unzoomed width; held by the e2e (two launches with one profile)"
-      - "Given GNOME's `text-scaling-factor` set to 1.25 and no zoom kept, when the window opens, then its root font size is 1.25 times the default (± 1 %); held by the shell's e2e in its private headless GNOME; macOS and Windows keep the system's behaviour, said in the module's `AGENTS.md`"
+      - "Given GNOME's `text-scaling-factor` set to 1.25 and no zoom kept, when the window opens, then the page is drawn at 1.25: `innerWidth` is the unscaled width divided by 1.25 (± 1 %), and Ctrl 0 returns it to GNOME's scale; held by the shell's e2e in its private headless GNOME; macOS and Windows keep the system's behaviour, said in the module's `AGENTS.md` (amended 2026-12-13 by the coordinator: the shell's CSS is in px and a webview's zoom leaves the root font size at 16 px, so the scale is read in `innerWidth`; the decider's approval of this change is the gesture)"
   - id: D176
     title: "The Store listing shows the finished product: shots made again with a recording a minute in, the grouped search results, the Settings hint whole, and the Kitokey mark on proposed titles"
     module: shell
