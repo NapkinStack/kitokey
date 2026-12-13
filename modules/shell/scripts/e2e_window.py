@@ -438,6 +438,30 @@ def empty_led(browser, name: str) -> None:
     check(f"{name}: one primary action in the pane, « Enregistrer », the example a secondary button (D163), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
           led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, True] and led["folder"] and not path
           and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
+    # D171 (the audit's V2; Linear's and Notion's empty states: an action says it is one): the example a secondary button
+    # with a leading glyph, hidden from a screen reader, its words in the text's colour at 4.5:1 at least on its ground,
+    # light then dark (WCAG 2.2 SC 1.4.3).
+    read = ("const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
+            " const p = document.createElement('i'); p.style.color = 'var(--color-text)'; document.body.append(p); const text = getComputedStyle(p).color; p.remove();"
+            " const g = x.firstElementChild, s = getComputedStyle(x);"
+            " return {glyph: !!g && g.tagName.toLowerCase() === 'svg' && g.getAttribute('aria-hidden') === 'true' && g.getBoundingClientRect().width > 0"
+            "  && g.getBoundingClientRect().right <= (x.querySelector('span')?.getBoundingClientRect().left ?? 0) + 0.5,"
+            " colour: s.color, text, ground: s.backgroundColor}")
+    rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+    seen = {}
+    for theme in ("light", "dark"):
+        forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+        if forced:
+            browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            time.sleep(0.3)
+        got = browser.execute_script(read)
+        if got:
+            got["ratio"] = round(contrast(rgb(got["colour"]), rgb(got["ground"])), 2)
+        seen[theme] = got
+        if forced:
+            browser.execute_script("document.documentElement.style.cssText = ''")
+    check(f"{name}: the example a secondary button with a leading glyph, its words in the text's colour at 4.5:1 at least, light and dark (D171, criterion 1)",
+          all(g and g["glyph"] and g["colour"] == g["text"] and g["ratio"] >= 4.5 for g in seen.values()), seen)
 
 
 def tabs_underlined(browser, root: str, name: str) -> None:
@@ -3455,9 +3479,17 @@ def first_run_ready(now: dt.datetime) -> None:
                 if forced:
                     browser.execute_script("document.documentElement.style.cssText = ''")
             if example_opens:
-                press(browser, "empty-example")
+                # From « Enregistrer », Tab reaches the example, and Enter starts it (D171, criterion 2; WCAG 2.1.1, 2.4.3).
+                browser.execute_script("document.getElementById('empty-record').focus()")
+                ActionChains(browser).send_keys(Keys.TAB).perform()
+                next_stop = browser.execute_script("return document.activeElement?.id")
+                check("(3) Tab from « Enregistrer »: the example's button is the next stop (D171, criterion 2)", next_stop == "empty-example", next_stop)
+                if next_stop == "empty-example":
+                    ActionChains(browser).send_keys(Keys.ENTER).perform()
+                else:
+                    press(browser, "empty-example")
                 opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/meeting/example-fr", 10)
-                check("« Essayer sur un exemple »: the example placed, its meeting's page opened",
+                check("« Essayer sur un exemple », Enter pressed on it: the example placed, its meeting's page opened (D171, criterion 2)",
                       opened and (meetings / "example-fr" / "session.json").is_file(), browser.execute_script("return location.hash"))
                 # A meeting there, then gone again in the same session: the first run is over, the ordinary words come back.
                 wait_for(browser, lambda b: (meetings / "example-fr" / "minutes.md").is_file(), 20)
