@@ -425,17 +425,17 @@ def technical(said: str) -> list[str]:
 
 def empty_led(browser, name: str) -> None:
     """D150 (the UX audit's M5): the empty pane, with no meeting or at the first run's end, leads with one primary
-    action, « Enregistrer », the design system's `.button.primary`; the example a ghost button, D155 for D150's link (#1538); its card's words holding no
+    action, « Enregistrer », the design system's `.button.primary`; the example a secondary button beside it (D163, was D155's ghost); its card's words holding no
     folder, said apart, under it (v5's `p-empty`; Granola's home: one call to action)."""
     led = browser.execute_script(
         "const e = document.getElementById('empty'), c = e?.querySelector('.card'), f = document.getElementById('empty-folder');"
         " if (!e || e.hidden || !c) return null; const x = document.getElementById('empty-example');"
         " return {primary: [...e.querySelectorAll('.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id),"
-        " example: x ? [x.classList.contains('ghost'), x.classList.contains('button')] : null,"
+        " example: x ? [x.classList.contains('secondary') && !x.classList.contains('ghost'), x.classList.contains('button')] : null,"
         " folder: !!f && !c.contains(f) && e.contains(f), said: f?.textContent ?? null, words: e.textContent}")
     # No path anywhere in the pane's words: no « / » nor « \\ » between two names, no « Dossier personnel », no « ~ ».
     path = led is not None and bool(re.search(r"\w\s?[/\\]\s?\w|Dossier personnel|Home folder|~", led["words"]))
-    check(f"{name}: one primary action in the pane, « Enregistrer », the example a ghost button (D155), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
+    check(f"{name}: one primary action in the pane, « Enregistrer », the example a secondary button (D163), under the card that the meetings stay on this computer, no path in the pane (D150, v5's p-empty)",
           led is not None and led["primary"] == ["empty-record"] and led["example"] == [True, True] and led["folder"] and not path
           and led["said"] in ("Vos réunions restent sur cet ordinateur.", "Your meetings stay on this computer."), led)
 
@@ -3391,6 +3391,8 @@ def first_run_ready(now: dt.datetime) -> None:
             drawn = browser.execute_script(PICTURE, "#empty")
             check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
                   drawn == picture(3), drawn)
+            check(f"{short}: (3) the ready pane keeps the first run's picture, not the empty pane's (D163, D126 3c)",
+                  browser.execute_script("return document.querySelector('#empty svg.empty-picture') === null"))
             # The same node after the list is drawn again: its motion is not started over (nora, #1372).
             browser.execute_script("document.querySelector('#empty svg.illus').dataset.mark = 'kept'; return refresh()")
             kept = browser.execute_script("return document.querySelector('#empty svg.illus')?.dataset.mark ?? null")
@@ -15803,6 +15805,106 @@ def two_panes(now: dt.datetime) -> None:
             "return document.documentElement.scrollWidth > window.innerWidth"))
 
 
+# D163: the empty pane as it is now — its picture, the colours it names, its region and title, its sentence, its actions'
+# and the shortcut's boxes, the order of the two actions, whether the first run's picture is there, what of it moves.
+EMPTY_READ = ("const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
+              " const s = e.querySelector('svg.empty-picture'), c = e.querySelector('.card'), t = document.getElementById('none');"
+              " const tone = (v) => { const p = document.createElement('i'); p.style.color = `var(${v})`; e.append(p); const r = getComputedStyle(p).color; p.remove(); return r; };"
+              " const edge = c.getBoundingClientRect();"
+              " const box = (i) => { const b = document.getElementById(i); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect();"
+              "  return {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), cls: b.className,"
+              "   clipped: b.scrollWidth > b.clientWidth + 1 || r.right > edge.right + 1 || r.left < edge.left - 1}; };"
+              " const cols = s ? [...s.querySelectorAll('.es-col')] : [], k = s?.querySelector('.es-card .k');"
+              " const record = document.getElementById('empty-record'), example = document.getElementById('empty-example');"
+              " return {picture: !!s, hidden: s?.getAttribute('aria-hidden') ?? null, cols: cols.length,"
+              "  twoVoices: cols.length > 0 && cols.every((g) => g.querySelectorAll('rect').length === 2),"
+              "  fills: [...new Set(cols.flatMap((g) => [...g.querySelectorAll('rect')].map((r) => getComputedStyle(r).fill)))].sort(),"
+              "  voices: [tone('--color-voice-you'), tone('--color-voice-others')].sort(), card: !!s?.querySelector('.es-card'),"
+              "  k: k ? getComputedStyle(k).fill : null, accent: tone('--color-accent'),"
+              "  region: e.tagName === 'SECTION' || e.getAttribute('role') === 'region', labelled: e.getAttribute('aria-labelledby'),"
+              "  heading: t?.tagName ?? null, title: t?.textContent ?? null, sentence: document.getElementById('none-do').textContent,"
+              "  record: box('empty-record'), example: box('empty-example'), keys: box('empty-keys'),"
+              "  first: !!(record.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING) && record.tabIndex >= 0 && example.tabIndex >= 0,"
+              "  keysOwn: document.getElementById('empty-keys')?.parentElement === c,"
+              "  illus: !!e.querySelector('svg.illus'), moving: s ? s.getAnimations({subtree: true}).length : null}")
+
+
+def empty_pictured(now: dt.datetime) -> None:
+    """D163. The empty pane says what Kitokey does in one picture: the two voices' bars become a page of minutes marked
+    with the K (direction 1, mocks §10), a title that is the region's heading, one sentence, « Démarrer » primary and the
+    example secondary side by side, the shortcut below; its motion once, none if less is asked (AdwStatusPage,
+    ContentUnavailableView; D126's convention). The first run's ready pane keeps its own picture (D126 3c)."""
+    print("D163. the empty pane: direction 1's picture, a heading, one sentence, two actions side by side, the shortcut below, motion once")
+    meetings = WORK / "empty-pictured"
+    meetings.mkdir()
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        drawn = wait_for(browser, lambda b: b.execute_script(EMPTY_READ), 10)
+        early = browser.execute_script(EMPTY_READ) or {}
+        reads = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            reads[theme] = browser.execute_script(EMPTY_READ) or {}
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        got = reads["light"]
+        check("no meeting: the pane shows direction 1's picture, hidden from a screen reader, no first-run picture (D163)",
+              drawn and got.get("picture") and got.get("hidden") == "true" and not got.get("illus"), {k: got.get(k) for k in ("picture", "hidden", "illus")})
+        wrong = [[theme, r.get("cols"), r.get("twoVoices"), r.get("fills"), r.get("voices"), r.get("card"), r.get("k"), r.get("accent")]
+                 for theme, r in reads.items()
+                 if not (r.get("cols", 0) >= 8 and r.get("twoVoices") and r.get("fills") == r.get("voices") and r.get("card") and r.get("k") == r.get("accent"))]
+        check("its bars two voices, --color-voice-you and --color-voice-others, flowing into a minutes card whose K tile is --color-accent, light and dark (D163)",
+              drawn and not wrong, wrong)
+        check("the pane a region named by its title, a heading; one sentence under it (D163, AdwStatusPage)",
+              got.get("region") and got.get("labelled") == "none" and got.get("heading") == "H1" and bool(got.get("title"))
+              and len(re.findall(r"[.!?…](?:\s|$)", got.get("sentence") or "")) == 1,
+              {k: got.get(k) for k in ("region", "labelled", "heading", "title", "sentence")})
+        record, example, keys = got.get("record") or {}, got.get("example") or {}, got.get("keys") or {}
+        check("« Démarrer » primary and the example secondary, side by side (± 1 px), the primary first in Tab, the shortcut below them (D163)",
+              "primary" in record.get("cls", "") and "secondary" in example.get("cls", "") and "ghost" not in example.get("cls", "")
+              and abs(record.get("top", -99) - example.get("top", 99)) <= 1 and example.get("left", 0) > record.get("right", 9999) - 1
+              and got.get("first") and keys.get("top", -1) >= max(record.get("bottom", 9999), example.get("bottom", 9999))
+              and got.get("keysOwn"),
+              [record, example, keys, got.get("first"), got.get("keysOwn")])
+        check("its motion seen as it is drawn (D163)", (early.get("moving") or 0) > 0, early.get("moving"))
+        still = wait_for(browser, lambda b: (b.execute_script(EMPTY_READ) or {}).get("moving") == 0, 5)
+        check("its motion run once, then none: getAnimations() on the picture empty (D163, D126's convention)", still, (browser.execute_script(EMPTY_READ) or {}).get("moving"))
+        # The list drawn again, as a setting written or a meeting ended draws it: the same picture kept, its motion not
+        # started over (D126's convention, as the first run's picture, nora #1372).
+        browser.execute_script("document.querySelector('#empty svg.empty-picture').dataset.mark = 'kept'; return refresh()")
+        again = browser.execute_script("const s = document.querySelector('#empty svg.empty-picture');"
+                                       " return s ? [s.dataset.mark ?? null, s.getAnimations({subtree: true}).length] : null")
+        check("the list drawn again: the same picture kept, its motion not started over (D163, D126's convention)", again == ["kept", 0], again)
+        for theme in ("light", "dark"):
+            forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+                time.sleep(0.3)
+            violations = axe_violations(browser)
+            check(f"{theme}: the empty pane has no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+            shot(browser, f"d163-empty-1100-{theme}")
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = ''")
+        browser.set_window_size(420, 800)
+        narrow = wait_for(browser, lambda b: ((b.execute_script(EMPTY_READ) or {}).get("example") or {}).get("top", 0)
+                          >= ((b.execute_script(EMPTY_READ) or {}).get("record") or {}).get("bottom", 9999) - 1, 5)
+        got = browser.execute_script(EMPTY_READ) or {}
+        record, example, keys = got.get("record") or {}, got.get("example") or {}, got.get("keys") or {}
+        check("at 420 px the two actions on two rows, none clipped, the shortcut below (D163)",
+              narrow and not record.get("clipped", True) and not example.get("clipped", True) and keys.get("top", -1) >= example.get("bottom", 9999),
+              [record, example, keys])
+        for theme in ("light", "dark"):
+            shot_themed(browser, f"d163-empty-420-{theme}", theme)
+    # Less motion asked: nothing of it moves, from its first frame (WCAG 2.2 SC 2.3.3).
+    calm = WORK / "empty-pictured-still"
+    calm.mkdir()
+    with asking_less_motion(Window(calm, "fr_FR.UTF-8", "reminder = false\n")) as browser:
+        browser.set_window_size(1100, 800)
+        first = wait_for(browser, lambda b: (b.execute_script(EMPTY_READ) or {}).get("picture"), 10)
+        moving = (browser.execute_script(EMPTY_READ) or {}).get("moving")
+        check("less motion asked: the picture still from its first frame (D163, WCAG 2.2 SC 2.3.3)",
+              first and browser.execute_script(LESS_MOTION) and moving == 0, [first, browser.execute_script(LESS_MOTION), moving])
+
+
 def lines_play_from_their_time(now: dt.datetime) -> None:
     """DK. #1409: a line of a meeting that plays is no button around buttons. Its time is the button that plays from
     it (as Otter and Granola put play on the timestamp), one line's time in the order of Tab, the arrows moving it
@@ -22544,6 +22646,7 @@ def main() -> int:
     meeting_language(now)
     transcript_corrected(now)
     corrections_gated(now)
+    empty_pictured(now)
     lines_play_from_their_time(now)
     agreement_kept_drawn_again(now)
     press_on_the_page_left(now)
