@@ -1,0 +1,39 @@
+/* The accepted v5 prototype's tokens (kitokey-team/app-proto/v5-accepted.html, accepted by the decider on 2026-11-26),
+   its two :root blocks as written: what scripts/design-align.py compares ui/tokens.css with (D177). */
+:root {
+  --bg-canvas: #F6F7FB; --bg-surface: #FFFFFF; --bg-sunken: #F0F2F7; --bg-raised: #FFFFFF;
+  --bg-hover: #EEF1F5; --bg-pressed: #E3E7EE; --bg-tint: #EEF2FB;
+  --border-subtle: #E3E6EC; --border-control: #7D8699;
+  --text-primary: #111318; --text-secondary: #50576A; --text-tertiary: #6B7385;
+  --accent: #2253CF; --accent-hover: #1A44AD; --on-accent: #FFFFFF;
+  --success: #16794A; --warning: #8A5300; --warning-bg: #FFF4DC;
+  --record: #C2352D; --private: #6E56CF; --private-bg: #F3F0FF;
+  --track-me: var(--accent); --track-others: #0F766E; --focus: #2253CF;
+  --mark: #FFE58A;
+  --e1: 0 1px 2px rgb(17 19 24/.05), 0 4px 12px -8px rgb(30 50 100/.12);
+  --e2: 0 1px 2px rgb(20 30 55/.06), 0 10px 24px -12px rgb(30 50 100/.18);
+  --e3: 0 1px 2px rgb(0 0 0/.08), 0 24px 56px -20px rgb(30 50 100/.30);
+  --scrim: rgb(15 17 21/.36);
+  --fs-caption: 12px; --fs-small: 13px; --fs-body: 15px; --fs-title-sm: 17px; --fs-title: 20px; --fs-title-lg: 24px; --fs-display: 32px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-14: 56px;
+  --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
+  --d-instant: 90ms; --d-fast: 140ms; --d-base: 200ms; --d-slow: 320ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1); --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg-canvas: #0F1115; --bg-surface: #171A21; --bg-sunken: #12141A; --bg-raised: #1E222B;
+  --bg-hover: #252A35; --bg-pressed: #2E3441; --bg-tint: #1B2540;
+  --border-subtle: #2A2F3A; --border-control: #717A8C;
+  --text-primary: #EEF0F4; --text-secondary: #AAB1BF; --text-tertiary: #8A92A3;
+  --accent: #8AB0FF; --accent-hover: #A9C4FF; --on-accent: #0B1530;
+  --success: #63D49C; --warning: #F5B54A; --warning-bg: #2A2214;
+  --record: #FF7A72; --private: #B9A6FF; --private-bg: #221D38;
+  --track-others: #F2C14E; --focus: #8AB0FF; --mark: #5A4A12;
+  --e1: 0 1px 2px rgb(0 0 0/.12), 0 4px 12px -8px rgb(0 0 0/.3), inset 0 0 0 1px rgb(255 255 255/.06);
+  --e2: 0 1px 2px rgb(0 0 0/.15), 0 10px 24px -12px rgb(0 0 0/.45), inset 0 0 0 1px rgb(255 255 255/.06);
+  --e3: 0 1px 2px rgb(0 0 0/.2), 0 24px 56px -20px rgb(0 0 0/.75), inset 0 0 0 1px rgb(255 255 255/.06);
+  --scrim: rgb(0 0 0/.55);
+  color-scheme: dark;
+}

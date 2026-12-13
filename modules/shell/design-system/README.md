@@ -1,6 +1,6 @@
 # design-system/
 
-Kitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `2df9e5e13619d853aab822ad892acd2a57659544`. `tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.
+Kitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `ac494f9493a5f289de4856e8a4002b2d090cdd19`. `tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.
 
 ## The screens' raw values
 
@@ -11,3 +11,5 @@ Kitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.
 - the versions dialog (`.versions-`)
 - the share menu (`#share-`)
 - the voices' panel (`.voice-`)
+- the meeting page (`#meeting,.meeting-`)
+- the recording bar (`#small,.small-,.check-,.mark,.handle,.trace,.next-context,.disclose-advanced`)
