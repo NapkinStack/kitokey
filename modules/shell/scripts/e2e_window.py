@@ -20105,6 +20105,13 @@ def store_shots(now: dt.datetime) -> None:
                     if name not in page["text"].splitlines()] for shot, page in shown.items() if shot.endswith("1-meeting.png")}
     check("D176: the meeting's shot names who spoke on its transcript's lines, the one who records and each voice named (#1205, D131)",
           len(named) == 2 and not any(named.values()), named)
+    # D176: every shot of a meeting's page drawn from its tracks (#1201), never who spoke from the turns that holds the
+    # place until they are read (D158): two shots of one listing, one drawing. The recording's shot shows its time and
+    # meters instead (#1112): it has no tracks to read yet.
+    drawn = {shot: {"columns": len(page["wave"]), "turns": len(page["lanes"])} for shot, page in shown.items()
+             if shot.endswith(("1-meeting.png", "3-list.png"))}
+    check("D176: each shot of a meeting's page draws its sound's waveform, never the turns drawn while it is read (#1201, D158)",
+          len(drawn) == 4 and all(on["columns"] > 0 and on["turns"] == 0 for on in drawn.values()), drawn)
     check("every screenshot dates its meetings (D103)", len(hours) == 8 and all(hours.values()),
           [shot for shot, said in hours.items() if not said])
     check("every meeting and summary the screenshots date is of the working day, 8 h to 19 h (D103)",
