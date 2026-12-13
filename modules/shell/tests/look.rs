@@ -1880,8 +1880,9 @@ const BEFORE: [(&str, &str, &str); 15] = [
     ("--edge", "#808898", "#737B8C"),
     ("--hover", "#E3E7EE", "#313644"),
     ("--pressed", "#D9DDE5", "#3A4050"),
-    ("--mark", "#FDE68A", "#FBBF24"),
-    ("--mark-ink", "#15171C", "#1E2129"),
+    // D177: the mark takes v5's grounds, its ink light on the dark one (the decider, 2026-12-12: the code follows v5).
+    ("--mark", "#FFE58A", "#5A4A12"),
+    ("--mark-ink", "#15171C", "#EEF0F4"),
     ("--mark-edge", "#15171C", "#FBBF24"),
 ];
 
@@ -2268,7 +2269,9 @@ fn a_dialog_and_a_toast_pop_and_not_for_who_asked_for_less_motion() {
         style.contains("@media (prefers-reduced-motion: reduce) { .dialog, .toast { animation: none; } }"),
         "less motion"
     );
-    assert!(!STYLE.contains("--ease-spring"), "a spring overshoots");
+    // D177: v5's `--ease-spring` is a token of the scale; no rule reads it, so nothing overshoots.
+    let read = |css: &str| without_css_comments(css).contains("var(--ease-spring)");
+    assert!(!read(STYLE) && !read(COMPONENTS) && !read(OUTSIDE), "a spring overshoots");
 }
 
 /// #1310: a card's radio is drawn by the design system, not by the platform, whose unchecked ring WebKitGTK draws at
