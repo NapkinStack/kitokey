@@ -95,6 +95,10 @@ main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px
 .meeting-head .meeting-title { flex: 1 1 200px; min-width: 0; }
 /* The bar no wider than the page: its actions go to a second line rather than out of sight (420 px, « Agenda » shown). */
 .meeting-head .meeting-top { flex: 0 1 auto; max-width: 100%; }
+/* D172 1: the cloud chip and the padlock at the bar's end, in its row: where the buttons do not fit, they wrap inside the
+   bar, the chip and the padlock kept beside its last line — never alone on one of their own (GNOME HIG header bar). */
+.meeting-head .meeting-top { flex-wrap: nowrap; align-items: flex-end; }
+.meeting-head .meeting-top .actions { flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
 .meeting-title h1 { margin: 0; font: 700 var(--fs-title-lg)/1.25 var(--font-display); overflow-wrap: anywhere; }
 .meeting-title h1 .rename { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; transition: background-color var(--d-instant) var(--ease-out), box-shadow var(--d-instant) var(--ease-out); }
 .meeting-title h1 .rename:hover { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
@@ -668,14 +672,14 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
   border-radius: var(--r-pill); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .privpill.on { background: var(--color-private-ground); color: var(--color-private); border-color: transparent; }
 .privpill .lock { color: inherit; }
-/* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it says
-   under it, at the right (D121 4b). */
+/* The pill at the bar's end, as mock-up v5's `.actions` (after its `.sp`), the header kept at 56 px (D89); what it means
+   read by a screen reader, never shown under it (D121 4b, D144). */
 .meeting-private > p { margin: 0; }
 .meeting-head .meeting-private { display: contents; }
-.meeting-head .meeting-private > .private-tip { order: 1; }
-.meeting-head .meeting-private > :not(.private-tip) { order: 2; flex: 1 1 100%; text-align: end; }
-/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar. */
-.meeting-head .meeting-private > .tipped:not(.private-tip) { order: 1; flex: none; }
+.meeting-head .meeting-private > .private-tip { flex: none; }
+/* What had left (D159 4): its cloud chip before the pill, its sentence in its tooltip, no line under the bar; centred on
+   the pill's 32 px. */
+.meeting-head .meeting-private > .tipped:not(.private-tip) { flex: none; align-items: center; height: var(--sp-8); }
 #confidential-left { width: 24px; height: 24px; min-height: 24px; }
 #confidential-left > .glyph { width: 16px; height: 16px; }
 .meeting-head > .note { order: 2; }

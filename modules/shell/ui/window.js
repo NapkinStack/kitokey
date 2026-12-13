@@ -4848,11 +4848,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   summary.prepend(disclosureGlyph());
   details.append(summary, settings);
   details.addEventListener("toggle", () => { detailsOpen = details.open ? nameOf(session) : null; });
-  // The pill at the bar's end, as mock-up v5 draws it; off, an icon button at every width, its lock alone, its word kept as its
-  // name (window.css): what had left and what was not saved said under the bar.
+  // The pill at the bar's end, as mock-up v5 draws it, in the bar's row (D172 1); off, an icon button at every width, its
+  // lock alone, its word kept as its name (window.css).
   const privacy = element("div", "meeting-private");
   privacy.append(left, secret, secretDescribed);
-  shared.before(privacy);
+  top.append(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
   // Its making, one bar across both steps under its head (D92), painted with the makings: the design
   // system's progress card (D153), its task line, a track per step, the step to come in a caption.
