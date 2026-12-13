@@ -226,7 +226,8 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 }
 .toast[hidden] { display: none; }
 /* Its action (D121 4a: « Annuler »; D161: « Ouvrir »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
-.toast .button { height: 24px; min-height: 24px; padding: 0; color: inherit; text-decoration: underline; }
+/* Its words 4 px in from its box, so that the focus's ring, 2 px in, never draws over its first letter (D169). */
+.toast .button { height: 24px; min-height: 24px; padding: 0 var(--sp-1); color: inherit; text-decoration: underline; }
 /* Its « Fermer » (D161, AdwToast): an icon button in the toast's own colours. */
 .toast-close {
   display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; flex: none; border: 0; border-radius: var(--r-sm);
@@ -234,8 +235,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 }
 .toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
 /* Its controls focused as D162's INSIDE family: the accent's ring 2 px in, on the tint, their words in the text's colour
-   there — the accent on the toast's own ground is under 3:1, the surface's words on the tint 1.1:1 (lina, #1582; WCAG 1.4.3, 1.4.11). */
-.toast :focus-visible { background: var(--color-tint); color: var(--color-text); }
+   there — the accent on the toast's own ground is under 3:1, the surface's words on the tint 1.1:1 (lina, #1582; WCAG 1.4.3, 1.4.11).
+   The tint drawn 2 px past the box too, so that the ring touches the tint on both sides, never the toast's ground: a ring
+   inside a component's edge contrasts with both its neighbours (WCAG 2.2 Understanding 1.4.11; D169: 2.84:1, dark 1.89:1). */
+.toast :focus-visible { background: var(--color-tint); color: var(--color-text); box-shadow: 0 0 0 2px var(--color-tint); }
 .toast-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
