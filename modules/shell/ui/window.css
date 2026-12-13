@@ -23,7 +23,10 @@ nav a {
 }
 nav a[aria-current="page"] { background: var(--raised); }
 main { padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 26px; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.card { background: var(--color-surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+/* A card on its own surface in the dark theme (D170): the page one step under it, the canvas, as libadwaita's and Apple's. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background: var(--color-canvas); } }
+:root[data-theme="dark"] body { background: var(--color-canvas); }
 .weight { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
 .total strong { font-size: 26px; letter-spacing: -0.02em; }
 .total span, .legend { color: var(--soft); }

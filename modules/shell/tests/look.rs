@@ -1353,6 +1353,62 @@ fn every_field_and_choice_card_is_ringed_as_a_button() {
     assert_eq!(missing, Vec::<String>::new());
 }
 
+/// D170 (the coordinator's reading, 2026-12-13, cycle 15's amendment): a card sits on its own surface, as libadwaita's
+/// and Apple's dark cards do — a ground one step lighter than the page and its border —: `--color-surface`, on a page
+/// at `--color-canvas` in the dark theme; never darker than the page, its border 1.2:1 at least against it, both themes.
+#[test]
+fn a_card_sits_on_its_own_surface_never_darker_than_the_page() {
+    let mut faults = Vec::new();
+    if declared(STYLE, ".card", "background").as_deref() != Some("var(--color-surface)") {
+        faults.push(format!(".card background: {:?}", declared(STYLE, ".card", "background")));
+    }
+    for selector in [":root:not([data-theme=\"light\"]) body", ":root[data-theme=\"dark\"] body"] {
+        let page = rules(STYLE)
+            .into_iter()
+            .filter(|(selectors, _)| selectors.trim_end().ends_with(selector))
+            .filter_map(|(_, body)| {
+                body.split(';')
+                    .filter_map(|one| one.split_once(':'))
+                    .find(|(key, _)| key.trim() == "background")
+                    .map(|(_, value)| value.trim().to_string())
+            })
+            .next_back();
+        if page.as_deref() != Some("var(--color-canvas)") {
+            faults.push(format!("{selector} background: {page:?}"));
+        }
+    }
+    let grounds: Vec<String> = rules(STYLE)
+        .into_iter()
+        .filter(|(selectors, _)| {
+            selectors
+                .split(',')
+                .any(|one| one.split_whitespace().any(|part| part.starts_with(".card")))
+        })
+        .filter_map(|(_, body)| {
+            body.split(';')
+                .filter_map(|one| one.split_once(':'))
+                .find(|(key, _)| key.trim() == "background")
+                .map(|(_, value)| value.trim().to_string())
+        })
+        .collect();
+    let border = declared(STYLE, ".card", "border").unwrap_or_default();
+    let line = border.rsplit(' ').next().unwrap_or_default().to_string();
+    for (theme, page) in themes(STYLE).iter().zip(["--ground", "--color-canvas"]) {
+        let under = theme[page];
+        for ground in &grounds {
+            match value(ground, theme) {
+                Some(colour) if luminance(colour) >= luminance(under) => {}
+                other => faults.push(format!("a card's {ground} ({other:?}) darker than the page's {page}")),
+            }
+        }
+        match value(&line, theme) {
+            Some(colour) if contrast(colour, under) >= 1.2 => {}
+            other => faults.push(format!("the card's border {line} ({other:?}) under 1.2:1 against {page}")),
+        }
+    }
+    assert_eq!(faults, Vec::<String>::new());
+}
+
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
 const OLD_BUTTONS: [&str; 3] = ["open", "primary", "link"];
 
