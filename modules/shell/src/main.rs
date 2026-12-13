@@ -471,6 +471,7 @@ fn main() {
             peaks_of,
             settings_shown,
             settings_saved,
+            text_scale,
             minutes_shown,
             minutes_saved,
             minutes_models,
@@ -1097,6 +1098,8 @@ struct Listing {
     single_keys: bool,
     /// Every window's look, as the settings hold it (D98): each window takes it when it draws.
     appearance: Appearance,
+    /// The zoom the person left (D175): the full window opens again at it.
+    zoom: f64,
     /// The meetings' folder is there and cannot be read (D67): `sessions` is empty for that reason.
     unreadable: bool,
     /// The settings file cannot be read (#770): never read since Kitokey started, the folder listed is
@@ -1123,6 +1126,12 @@ struct Searched {
     transcripts: Vec<search::Hit>,
     /// Every meeting read: until then the window shows what came and asks again.
     complete: bool,
+}
+
+/// GNOME's text scale, the full window's start (D175): read once a window asks, through the desktop's portal.
+#[tauri::command]
+async fn text_scale() -> f64 {
+    kitokey_shell::zoom::text_scale().await
 }
 
 /// How long a search reads before it answers with what it found (D127 c2): the first results drawn within D105's
@@ -1218,6 +1227,7 @@ async fn listed(app: AppHandle) -> Result<Listing, Told> {
             folded: shell.settings().folded,
             single_keys: shell.settings().single_keys,
             appearance: shell.settings().appearance,
+            zoom: shell.settings().zoom,
             unreadable: {
                 let folder = shell.settings().sessions.clone();
                 sessions::unreadable(&folder, folder == settings::Settings::default().sessions)
@@ -3273,6 +3283,8 @@ struct Change {
     language: Option<String>,
     /// Every window's look (D98).
     appearance: Option<Appearance>,
+    /// The full window's zoom, as Ctrl + and Ctrl − leave it (D175); one they never reach is not kept.
+    zoom: Option<f64>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
     /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
@@ -3358,6 +3370,9 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     }
     if let Some(appearance) = change.appearance {
         settings.appearance = appearance;
+    }
+    if let Some(zoom) = change.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)) {
+        settings.zoom = zoom;
     }
     let spoken = settings.language;
     if let Some(language) = change.language {

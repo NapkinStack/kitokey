@@ -3971,8 +3971,9 @@ def first_run(now: dt.datetime) -> None:
         later = browser.find_element(By.ID, "welcome-later").text
         check("the model missing: « Plus tard » says the meetings will wait for it (#781)",
               later == "Plus tard — vos réunions attendront le modèle", later)
-        check("the model missing: offered as the gesture and its size, the host in the caption, no « modèle » (D145)",
-              "Préparer la transcription (874 Mo, une seule fois)" in said.replace(" Mo", " Mo") and "Depuis huggingface.co, vérifié avant utilisation." in said, said)
+        check("the model missing: offered as the gesture alone, its size and host in the caption, no « modèle » (D145, D174)",
+              "Préparer la transcription" in said and "874 Mo, une seule fois · depuis huggingface.co, vérifié avant utilisation." in said.replace(" Mo", " Mo")
+              and "(874" not in said, said)
         check("nothing is saved before the last screen", "minutes_provider" not in window.file.read_text(), window.file.read_text())
         seen(browser, "d58-3-summary-private-light")
         press(browser, "welcome-later")
@@ -4273,7 +4274,7 @@ def first_run(now: dt.datetime) -> None:
             check("Ollama answering without qwen3:8b: the minutes wait for the engine, Settings fetch it — no engine's name nor its id (D145)",
                   "Le moteur de rédaction n’est pas encore téléchargé" in said and not any(w in said.lower() for w in ("ollama", "qwen")), said)
             check("the model missing: Télécharger, its size and host shown, nothing fetched before the click",
-                  label == "Préparer la transcription (300 ko, une seule fois)" and f"Depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
+                  label == "Préparer la transcription" and f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
             for round_, way in enumerate(("refused", "cut", "whole")):
                 if round_:
                     offered = last_screen(browser)
@@ -21140,6 +21141,213 @@ def zoomed_with_keys(now: dt.datetime) -> None:
         wait_for(browser, lambda b: abs(inner(b) - 1100) <= 2, 5)
 
 
+def fetch_shown_in_place(now: dt.datetime) -> None:
+    """FP. D174, criterion 1: a model not yet on the machine, its button pressed becomes its own determinate progress — a
+    bar and a percentage, a progressbar with its value (axe-core) — its box unmoved (± 1 px, read while it comes); the
+    fetch cut by the server (the coordinator's reading of 2026-12-13: « cancelled » is a fetch interrupted or failed,
+    no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
+    progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label."""
+    print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
+    served, whole = WORK / "served-in-place", os.urandom(300_000)
+    served.mkdir()
+    (served / "model.bin").write_bytes(whole)
+    cut = {"on": True}
+
+    # 30 kB every 0.3 s; while `cut` holds, the connection is closed after four chunks, the file short of its length.
+    class Slow(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(served), **kwargs)
+
+        def log_message(self, *_):
+            pass
+
+        def copyfile(self, source, sink):
+            sent = 0
+            while chunk := source.read(30_000):
+                if cut["on"] and sent == 4:
+                    self.close_connection = True
+                    return
+                sink.write(chunk)
+                sink.flush()
+                sent += 1
+                time.sleep(0.3)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = f"127.0.0.1:{server.server_address[1]}"
+    meetings, data = WORK / "fetch-in-place", WORK / "data-fetch-in-place"
+    meetings.mkdir()
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_MODEL_PUBLISHED=f"http://{host}/model.bin 300000 {hashlib.sha256(whole).hexdigest()}")
+    read = ("const e = document.querySelector('#model-state #model-fetch'); if (!e) return null; const r = e.getBoundingClientRect();"
+            " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), now: e.getAttribute('aria-valuenow'),"
+            " share: e.querySelector('.share')?.textContent ?? '', bar: !!e.querySelector('.done'), text: e.textContent.trim(),"
+            " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e}")
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        offered = wait_for(browser, lambda b: b.execute_script(read), 10)
+        rest = browser.execute_script(read) or {}
+        caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? ''")
+        check("D174 c2: the model's button a short verb, no size in it; its size a caption beside it",
+              offered and rest.get("text") == "Télécharger" and not re.search(r"\d", rest.get("text", "")) and caption.startswith("300 ko"), (rest, caption))
+        browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
+        seen, found, start = [], None, time.monotonic()
+        while time.monotonic() < start + 8:
+            got = browser.execute_script(read)
+            if got and got["role"] == "progressbar":
+                seen.append(got)
+                if found is None:
+                    found = axe_violations(browser)
+            elif seen:
+                break
+            time.sleep(0.2)
+        moved = [s["box"] for s in seen if any(abs(a - b) > 1 for a, b in zip(s["box"], rest.get("box", [])))]
+        check("D174 c1: pressed, the same button is its own determinate progress — a bar, a percentage, a value — its box unmoved (± 1 px)",
+              bool(seen) and all(s["bar"] and re.search(r"\d+\s?%", s["share"]) and s["now"] is not None for s in seen) and moved == [],
+              {"seen": seen[:3], "moved": moved[:3], "rest": rest})
+        check("D174 c1: the progress coming, axe-core finds a progressbar with its value and no violation of WCAG 2.2 A and AA", found == [], found)
+        back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
+        after = browser.execute_script(read) or {}
+        check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",
+              back and after.get("text") == "Télécharger" and after.get("focused")
+              and all(abs(a - b) <= 1 for a, b in zip(after.get("box", []), rest.get("box", []))), (after, rest))
+        cut["on"] = False
+        browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
+        ended = wait_for(browser, lambda b: b.execute_script(read) is None, 20)
+        check("D174 c1: the fetch whole, the progress gone, nothing offered again", ended, browser.execute_script(read))
+    server.shutdown()
+
+
+def text_size_kept(now: dt.datetime) -> None:
+    """TK. D175: the window zoomed by Ctrl + twice then closed opens again at that zoom (innerWidth ± 2), Ctrl 0
+    bringing it back unzoomed; GNOME's text scale (`text-scaling-factor` 1.25) followed at start, no zoom kept: the
+    page drawn 1.25 times — its root font drawn 1.25 times the default, measured as innerWidth = unscaled / 1.25
+    (± 1 %), since every size of the page is in px and a webview's zoom leaves the computed font size as it is —, and
+    Ctrl 0 brings it back to that scale, not under it."""
+    print("TK. the text size: a zoom kept across starts, Ctrl 0 back; GNOME's text scale followed at start (D175)")
+    width = "return innerWidth"
+
+    def keyed(browser, key):
+        ActionChains(browser).key_down(Keys.CONTROL).send_keys(key).key_up(Keys.CONTROL).perform()
+
+    folder = WORK / "text-size"
+    folder.mkdir()
+    window = Window(folder, "fr_FR.UTF-8", "reminder = false\n")
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        time.sleep(0.5)
+        before = browser.execute_script(width)
+        keyed(browser, "+")
+        wait_for(browser, lambda b: b.execute_script(width) < before - 2, 3)
+        keyed(browser, "+")
+        zoomed = wait_for(browser, lambda b: b.execute_script(width) < before / 1.3, 3)
+        kept = browser.execute_script(width)
+        written = wait_for(browser, lambda b: "zoom = " in window.file.read_text(), 3)
+        check("D175 c1: Ctrl + twice, the window drawn larger, the zoom written", zoomed and written, (before, kept, window.file.read_text()))
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        again = wait_for(browser, lambda b: abs(b.execute_script(width) - kept) <= 2, 5)
+        check("D175 c1: closed and opened again, the window at the zoom left (innerWidth ± 2)", again, (kept, browser.execute_script(width)))
+        keyed(browser, "0")
+        back = wait_for(browser, lambda b: abs(b.execute_script(width) - before) <= 2, 3)
+        check("D175 c1: Ctrl 0, the window back to its unzoomed width (± 2)", back, (before, browser.execute_script(width)))
+    scale = ["gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1.25"]
+    scaled_folder = WORK / "text-scale"
+    scaled_folder.mkdir()
+    try:
+        subprocess.run(scale, check=True, timeout=10)
+        with Window(scaled_folder, "fr_FR.UTF-8", "reminder = false\n") as browser:
+            browser.set_window_size(1100, 800)
+            scaled = wait_for(browser, lambda b: abs(b.execute_script(width) * 1.25 - before) <= before * 0.01, 5)
+            check("D175 c2: GNOME's text scale 1.25 and no zoom kept, the page drawn 1.25 times at start (innerWidth = unscaled / 1.25 ± 1 %)",
+                  scaled, (before, browser.execute_script(width)))
+            keyed(browser, "+")
+            wait_for(browser, lambda b: b.execute_script(width) * 1.25 < before - 2, 3)
+            keyed(browser, "0")
+            base = wait_for(browser, lambda b: abs(b.execute_script(width) * 1.25 - before) <= before * 0.01, 3)
+            check("D175 c2: Ctrl + then Ctrl 0, back to GNOME's scale, not under it", base, (before, browser.execute_script(width)))
+    finally:
+        subprocess.run(["gsettings", "reset", "org.gnome.desktop.interface", "text-scaling-factor"], check=False, timeout=10)
+
+
+def menus_answer_keys(now: dt.datetime) -> None:
+    """KP. D178, the second keyboard probe (audit §8): on a meeting's page, « Partager ▾ » and « ⋯ » opened by Enter,
+    the arrows move through their items, Home and End reach the first and the last, Escape closes the menu and the
+    focus is back on its button (WAI-ARIA APG Menu Button); « Refaire… » opens a dialog — no « Refaire ▾ » menu exists,
+    the coordinator's reading of 2026-12-13 —: Escape closes it, the focus back on it (APG Dialog). Settings: on a
+    tab, the arrows give the next tab the focus and show its panel, Home and End the first and the last, Tab leaves the
+    tab list for the panel (APG Tabs); axe with a menu open and on Settings."""
+    print("KP. the keyboard probe: « Partager ▾ » and « ⋯ » menus, « Refaire… »'s dialog, Settings' tabs (D178)")
+    focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
+    meetings = WORK / "keys-menus"
+    folder = meetings / "2026-11-24_23-30"
+    session(folder, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    (folder / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":4.0,"end":7.0,"text":"On envoie le devis jeudi."}\n'
+        '{"type":"complete","duration":20.0}\n')
+    (folder / "minutes.md").write_text(
+        "---\ncontract: minutes/v3\nmade: 2026-11-24T23:55:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+        "## 1.\n\nLe devis part.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+
+    def key(browser, sent, want):
+        ActionChains(browser).send_keys(sent).perform()
+        wait_for(browser, lambda b: b.execute_script(focused) == want, 2)
+        return browser.execute_script(focused)
+
+    with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open") and b.find_elements(By.ID, "more-open"), 10)
+        wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+        for button, menu, name in (("share-open", "share-menu", "Partager ▾"), ("more-open", "more-menu", "⋯")):
+            items_of = (f"const m = document.getElementById('{menu}'); return m && !m.hidden"
+                        " ? [...m.querySelectorAll('[role=menuitem]')].filter((i) => i.getClientRects().length).map((i) => i.id) : null")
+            browser.execute_script(f"document.getElementById('{button}').focus()")
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            opened = wait_for(browser, lambda b: b.execute_script(items_of), 3)
+            items = browser.execute_script(items_of) or ["?", "?"]
+            trail = [browser.execute_script(focused)]
+            trail.append(key(browser, Keys.ARROW_DOWN, items[1]))
+            trail.append(key(browser, Keys.ARROW_UP, items[0]))
+            trail.append(key(browser, Keys.END, items[-1]))
+            trail.append(key(browser, Keys.HOME, items[0]))
+            if name == "⋯":
+                found = axe_violations(browser)
+                check("D178 c1: « ⋯ » open, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            trail.append(key(browser, Keys.ESCAPE, button))
+            closed = browser.execute_script(items_of) is None and browser.find_element(By.ID, button).get_attribute("aria-expanded") == "false"
+            check(f"D178 c1: « {name} » opened by Enter: ↓ and ↑ move through its items, End the last, Home the first, Escape closes it, the focus back on it (APG Menu Button)",
+                  opened and closed and trail == [items[0], items[1], items[0], items[-1], items[0], button], (items, trail, closed))
+        redo = "minutes-redo"
+        browser.execute_script(f"document.getElementById('{redo}').focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        asked = wait_for(browser, lambda b: b.execute_script(REDO_DIALOG), 5)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        gone = wait_for(browser, lambda b: b.execute_script(REDO_DIALOG) is None and b.execute_script(focused) == redo, 3)
+        check("D178 c1: « Refaire… » opens its dialog by Enter, Escape closes it, the focus back on « Refaire… » (APG Dialog)",
+              asked and gone, browser.execute_script(focused))
+        browser.execute_script("location.hash = '#/settings'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "settings-tab-recording"), 10)
+        tabs = browser.execute_script("return [...document.querySelectorAll('#settings [role=tab]')].map((t) => t.id)")
+        shown = ("return [...document.querySelectorAll('#settings [role=tabpanel]')].filter((p) => !p.hidden).map((p) => p.id)"
+                 ".concat([...document.querySelectorAll('#settings [role=tab][aria-selected=true]')].map((t) => t.id))")
+        browser.execute_script("document.getElementById('settings-tab-recording').focus()")
+        trail = []
+        for sent, at in ((Keys.ARROW_RIGHT, 1), (Keys.ARROW_LEFT, 0), (Keys.END, -1), (Keys.HOME, 0)):
+            want = tabs[at] if tabs else "?"
+            got = key(browser, sent, want)
+            trail.append([got, browser.execute_script(shown)])
+        right = [[t, [t.replace("-tab-", "-panel-"), t]] for t in (tabs[1], tabs[0], tabs[-1], tabs[0])] if len(tabs) > 1 else None
+        check("D178 c2: Settings' tabs: → and ← give the next tab the focus and show its panel, End the last, Home the first (APG Tabs)",
+              trail == right, (tabs, trail))
+        left = key(browser, Keys.TAB, "settings-panel-recording")
+        check("D178 c2: Tab leaves the tab list for the panel shown", left == "settings-panel-recording", left)
+        found = axe_violations(browser)
+        check("D178 c2: Settings, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+
+
 def main() -> int:
     now = dt.datetime.now().astimezone()
     began = time.monotonic()
@@ -23124,6 +23332,9 @@ def main() -> int:
     focus_swept_fr(now)
     focus_swept_en(now)
     meeting_actions_bar(now)
+    fetch_shown_in_place(now)
+    text_size_kept(now)
+    menus_answer_keys(now)
     meeting_icon_tooltips(now)
     channel_added_from_page(now)
     meeting_exported(now)
