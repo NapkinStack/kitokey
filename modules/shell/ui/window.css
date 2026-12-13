@@ -767,7 +767,7 @@ details[open] > summary > .disclosure { transform: rotate(90deg); }
 }
 /* The toast's lane (D161): the toast lies over the content (AdwToastOverlay), so the page always ends 64 px lower,
    its last control scrolled above the toast, and never moves when the toast comes or goes; while it shows, a control
-   reached by the keyboard is scrolled above it, never under it (WCAG 2.4.11, technique C43; window.js `toastClear`). */
+   reached by the keyboard is scrolled above it, never under it (WCAG 2.4.11, technique C43). */
 html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 .frame > .pane { padding-bottom: 64px; }
 .empty { padding: 28px 24px; }
