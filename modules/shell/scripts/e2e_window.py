@@ -16862,6 +16862,9 @@ def cloud_chip_left(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(f"location.hash = '#/meeting/{name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "confidential-switch"), 10)
+        # Nothing left yet: no chip drawn, not even an empty cloud (ines, mL1 on #1584).
+        empty = browser.execute_script("const b = document.getElementById('confidential-left'); return b ? b.getClientRects().length : 0")
+        check("nothing left: no cloud chip drawn (D159 4)", empty == 0, empty)
         browser.execute_script(stub)
         drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("name"), 10)
         got = browser.execute_script(READ) or {}
