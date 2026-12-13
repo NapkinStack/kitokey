@@ -96,7 +96,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given both themes, when `tests/look.rs` runs, then it computes the contrast of each pair of text and background tokens the screens use, fails below 4.5:1 for text and 3:1 for a control's border or glyph (WCAG 2.2 SC 1.4.3 and 1.4.11), and records each ratio; held by `tests/look.rs`, with the pairs axe-core leaves « to a person » now listed"
-      - "Given the window under `forced-colors: active`, when a meeting's page, Settings and the bar are drawn, then every button, field and tab keeps a visible border and its focus ring is drawn in a system colour; held by the e2e with the media feature emulated and the shots"
+      - "Given `window.css`, when `tests/look.rs` reads it, then under `@media (forced-colors: active)` every button, field and tab has a border in a system colour (`ButtonBorder`, `CanvasText`), and every focus ring drawn by `box-shadow` (which forced colours drop) is also drawn by an `outline` in `Highlight`; held by `tests/look.rs`, red on main today; Windows' contrast themes (WebView2) are where it shows, a person checks them (amended 2026-12-13 by the coordinator: WebKitGTK cannot emulate `forced-colors` through WebDriver, so the e2e oracle is not executable; the decider's approval of this change is the gesture)"
   - id: D180
     title: "Ubuntu 24.04 gets Kitokey with updates from the system's updater: a Launchpad PPA whose package installs and upgrades (PDR-0001)"
     module: install
@@ -244,7 +244,7 @@ Merge conflicts are the main risk of this cycle: five lots touch `window.css`. T
 | D174 | a person | press the download button of a model on a slow connection: the button shows its progress and nothing around it moves |
 | D175 | a person with a second monitor at 200 % | zoom with Ctrl +, quit, relaunch: the zoom is where it was left |
 | D178 | a person with Orca | open « Partager ▾ » and Settings' tabs by keyboard: Orca reads each item and tab |
-| D179 | a person on GNOME with high contrast on | open a meeting, Settings and the bar: every control is visible |
+| D179 | a person on Windows with a contrast theme on (Settings, Accessibility, Contrast themes) | open a meeting, Settings and the bar, then Tab through them: every control has a border and every focus is ringed |
 | D180 | the decider | on launchpad.net, create the PPA `kitokey`, register an upload key (`gpg --full-generate-key`, then *Change your OpenPGP keys*), and store its private part as the repository's Actions secret `LAUNCHPAD_GPG_KEY` (Settings, Secrets and variables, Actions) |
 | D176 | the decider | look at the six shots in each language and say which, if any, is not what the listing should show |
 
