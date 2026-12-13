@@ -16479,7 +16479,8 @@ def meeting_details(now: dt.datetime) -> None:
         # Where the switch stands (the v5 audit; the coordinator's word of 2026-11-30, second): at the bar's end on its line as
         # v5's `.actions` at every width, the header of 56 px (D89), the name keeping its 200 px. D144, criterion 2: off, its
         # padlock alone at every width, « Confidentielle » its name; on, a chip, its padlock and its word.
-        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.querySelector('#meeting .meeting-top'),"
+        # The bar's actions: the switch sits in the bar's row after them since D172 1.
+        PLACE = ("const t = document.querySelector('#meeting .meeting-title'), a = document.getElementById('meeting-actions'),"
                  " p = document.getElementById('confidential-switch'), w = p.querySelector('.name'), h = document.querySelector('#meeting .meeting-head');"
                  " const r = (e) => e.getBoundingClientRect(); const mid = (e) => (r(e).top + r(e).bottom) / 2;"
                  " return {title: Math.round(r(t).width), barLine: Math.abs(mid(p) - mid(a)) < 8 && r(p).left >= r(a).right,"
