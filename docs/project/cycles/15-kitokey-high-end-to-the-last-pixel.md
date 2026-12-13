@@ -81,7 +81,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5); held by the script's own test, red on main today"
+      - "Given `scripts/design-align.py`, when it runs, then it reports none of the 13 token differences (`--text-tertiary`, `--mark`, `--sp-10`, `--sp-14` and the others it lists), each brought to v5's value (the decider, 2026-12-12: the code follows v5), except `--text-tertiary`, which keeps `#5F6777` because v5's `#6B7385` reads 4.24:1 to 4.44:1 on the canvas, sunken and tint grounds, under WCAG 1.4.3's 4.5:1 that `tests/look.rs` holds, and the script names that exception with its reason; held by the script's own test, red on main today (amended 2026-12-13 by the coordinator: accessibility comes before the mock-up; the decider's approval of this change is the gesture)"
       - "Given the raw-value test of D148, when it runs, then the meeting page's and the recording bar's rules of `window.css` are in its list of migrated screens and no raw font size, radius or hex remains in them; held by the shell's tests"
   - id: D178
     title: "The keyboard probe covers every menu: « Refaire ▾ », « Partager ▾ », « ⋯ » and Settings' tabs answer arrows, Home, End and Escape"
