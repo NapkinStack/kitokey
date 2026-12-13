@@ -1,4 +1,6 @@
-# <title: what this changes, from the behaviour's point of view>
+> From outside the organisation? Read *From outside the organisation* in `CONTRIBUTING.md` first.
+
+# <title: D<n> — what this changes, from the behaviour's point of view (or "… (D<n>)": the squash keeps the title, K3)>
 
 Closes #
 
@@ -18,7 +20,9 @@ expand/contract sequence, not a single PR (`.nstack/handbook/03-contracts.md`).>
 
 Deliverable: D<n>
 
-> A deliverable of the current cycle (`docs/project/cycles/`), ready or in progress. Work
+> A deliverable of the current cycle (`docs/project/cycles/`), ready or in progress. A lot —
+> several deliverables of one module, up to the project's `lot_size` — has one line each, and a
+> title ending `(D<n>, D<m>)` (`.nstack/playbooks/coordination.md`, *Group a lot*). Work
 > outside the cycle — an incident, a production defect — carries the `out-of-cycle` label,
 > and replaces the line above with `Out of cycle: <reason>`. A pull request that changes no
 > module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/` — such as a
@@ -98,15 +102,19 @@ other: <specify>
 > criticality or its user-visible surface. The
 > scenarios come from the acceptance
 > criteria and are written before the code; the results are filled in by a verifier who is
-> not the author (`.nstack/playbooks/verification.md`). Kind: automated · explored · human only —
-> reason. Result: passed · failed — what was observed · not verified.
+> not the author, in a comment of their own — not here, where your edits would meet theirs — and
+> posting it starts the check again on GitHub, the `verified` label where it does not
+> (`.nstack/playbooks/verification.md`). Leave the
+> `Verifier:` line below as it is: the verifier writes theirs in their comment. Kind: automated · explored · human only —
+> reason. Result: passed · failed — what was observed · not verified. In a lot, each row opens
+> with its deliverable's id — `D<n> — Given …` — and each deliverable has its rows (T2).
 >
 > **Confirmed** is for a fix landed after the verification: an *automated* scenario is simply run
 > again at the head and its **Commit** cell takes the head — nothing here; one *explored* by hand
 > keeps its commit and gets the head commit here with what moved since, after a `;` when an earlier confirmation is there — except at criticality `critical`, where every scenario is run again. Leave
 > it empty when nothing moved — a confirmation is not a round.
 
-Verifier: <@handle, or session and the agent session's identifier> — <on approval agent: what it is expert in, for this module>
+Verifier: <a person's handle with its at-sign, or session and the agent session's identifier> — <on approval agent: what it is expert in, for this module>
 
 | # | Given · when · then | Kind | Result | Evidence | Commit | Confirmed |
 |---|---|---|---|---|---|---|

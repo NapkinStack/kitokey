@@ -1,0 +1,164 @@
+/* Site v7 (validated by the decider on 2026-11-26): what stays and what leaves, who it is for, what is ready after
+   the call. Ported from the mock-up to the site's tokens and html[data-site]; every rule under .mid, so the old
+   page's classes (.tile, .note) never reach these sections. */
+.mid { padding: 104px 0; }
+.mid-band { background: color-mix(in srgb, var(--bg-surface) 62%, transparent); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+.mid .sh { max-width: 720px; margin-bottom: 48px; }
+/* The kicker, v7's (l. 177): above its title's lead (.sh p), never taking its size or colour. */
+.mid .sh .kicker { font-size: 14px; margin: 0 0 var(--sp-3); font-weight: 700; color: var(--accent); letter-spacing: .01em; }
+.mid h2 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 3.1vw, 42px); line-height: 1.1; letter-spacing: -.02em; }
+.mid .sh p { font-size: 18px; color: var(--text-secondary); margin: var(--sp-4) 0 0; }
+.mid h3 { font-family: var(--display); font-weight: 700; font-size: 21px; line-height: 1.25; letter-spacing: -.01em; margin: 0; }
+.mid p { margin: 0; }
+.mid .ico { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mid .tile { width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--bg-surface); color: var(--accent); flex: none; box-shadow: var(--e1); }
+.mid .tile.priv { color: var(--private); background: var(--private-bg); }
+.mid .tile .ico { width: 20px; height: 20px; }
+
+/* What stays, what leaves. */
+.mid .io { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; }
+.mid .box { border-radius: var(--r-xl); padding: 28px; outline: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--e1); }
+.mid .box.here { background: var(--bg-tint); outline-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mid .box-h { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.mid .box:not(.here) .tile { background: var(--bg-sunken); color: var(--text-secondary); box-shadow: none; }
+/* B7 point 4: both boxes under one header, a 40 px tile then the title, as 1Password's and Apple's privacy pages. */
+.mid .box-h .tile { width: 40px; height: 40px; }
+.mid .box-h p { color: var(--text-secondary); font-size: 15px; margin-top: 2px; }
+.mid .items { display: grid; gap: 10px; }
+.mid .item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; background: var(--bg-surface); border-radius: var(--r-md); padding: 14px 16px; outline: 1px solid var(--border-subtle); }
+.mid .box:not(.here) .item { background: var(--bg-canvas); }
+.mid .item > .ico { color: var(--text-secondary); }
+.mid .item b { font-weight: 600; }
+.mid .item .d { grid-column: 2; font-size: 14px; color: var(--text-secondary); line-height: 1.45; }
+.mid .item .r { grid-row: 1 / span 2; grid-column: 3; display: grid; }
+.mid .here-i { color: var(--accent); }
+.mid .here-i .ico { width: 18px; height: 18px; }
+.mid .sw2 { display: block; width: 36px; height: 22px; border-radius: var(--r-pill); border: 1.5px solid var(--border-control); position: relative; }
+.mid .sw2::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--border-control); }
+.mid .feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+/* B7.1b, direction D (the decider, 2026-11-29; spec-d and its audit): the proofs as a short list on the left, the app's
+   page bleeding off the viewport's right edge, tilted from its left edge (Linear's, Raycast's product shots), faded at
+   its bottom. From 1600 px, the whole window, the block centred. On a phone, the proofs 2 × 2, then the minutes' crop
+   bleeding right, flat. The picture of the site's theme, the toggle's as the system's. */
+.mid#confidentialite, .mid#privacy { overflow-x: clip; }
+.mid .pshot { display: grid; grid-template-columns: clamp(220px, 22vw, 300px) minmax(0, 1fr); gap: 56px; align-items: center;
+  margin-right: calc(50% - 50vw); }
+/* The screens first, then « Vous restez souverain. », its lead and the two cards (the decider, 2026-11-29): that title
+   128 px under the screens (option A's space), the cards under it as under any title. */
+.mid .pshot + .sh { margin-top: 128px; }
+.mid .pl { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mid .pl li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border-subtle); }
+.mid .pl li:last-child { border-bottom: 0; }
+.mid .pl-i { flex: none; width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--bg-tint); color: var(--accent); }
+.mid .pl-i.priv { background: var(--private-bg); color: var(--private); }
+.mid .pl h3 { font-size: 19px; line-height: 1.2; letter-spacing: -.015em; }
+.mid .pshot-s { position: relative; isolation: isolate; min-width: 0; perspective: 1000px; }
+.mid .pshot-s::before { content: ""; position: absolute; z-index: -1; inset: -14% 0 12% -12%; pointer-events: none;
+  background: radial-gradient(45% 50% at 30% 35%, var(--glow-a), transparent 70%), radial-gradient(40% 45% at 65% 55%, var(--glow-b), transparent 70%); }
+.mid .pshot-f { margin: 0; width: calc(100% + 40px); max-width: 1110px; height: 580px; overflow: hidden; padding: 10px 0 0 10px;
+  border-radius: 24px 0 0 24px; background: var(--bezel); border: 1px solid var(--border-subtle); border-right: 0; box-shadow: var(--e3);
+  transform: rotateY(-12deg) rotateX(4deg); transform-origin: 0 50%;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent 98%); mask-image: linear-gradient(#000 62%, transparent 98%); }
+/* The window, 1440 px shot at 2×, drawn 1100 px wide (about 0.76, the decider on #1368, 2026-11-29): « Kitokey » and both
+   audio tracks in sight, its pixels twice the drawn ones. */
+.mid .pshot-f picture { display: block; width: 1100px; }
+.mid .pshot-f .shot { display: block; width: 100%; height: auto; border-radius: 15px 0 0 0; }
+.mid .pshot-f .on-dark, html[data-site="dark"] .mid .pshot-f .on-light { display: none; }
+html[data-site="dark"] .mid .pshot-f .on-dark { display: block; }
+@media (min-width: 1041px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Straightened while the pointer is over the block, its container, so the tilted edge never flickers in and out. */
+  .mid .pshot-f { transition: transform 400ms ease-out; }
+  .mid .pshot-s:hover .pshot-f { transform: none; }
+}
+.mid .ft { background: var(--bg-surface); border-radius: var(--r-lg); padding: 22px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; position: relative; }
+.mid .ft .tile, .mid .case .tile { width: 40px; height: 40px; margin-bottom: 6px; background: var(--bg-tint); box-shadow: none; }
+.mid .ft h3 { font-size: 18px; }
+/* The « Fonctions » cards' scenes (planche v4, validated by the decider on 2026-11-27): the final call's line (end.css,
+   .illus), the site's tokens, in both themes. */
+.mid .ft .v, .mid .case .v { display: block; width: 100%; height: auto; aspect-ratio: 240 / 112; margin-bottom: 10px; background: var(--bg-sunken); border-radius: var(--r-md); }
+.mid .v .doc { fill: var(--bg-surface); stroke: var(--border-subtle); stroke-width: 1.5; filter: drop-shadow(0 6px 14px rgb(30 50 100/.14)); }
+html[data-site="dark"] .mid .v .doc { stroke: var(--border-control); filter: none; }
+.mid .v .faded { opacity: .7; }
+.mid .v .ln { stroke: var(--text-tertiary); stroke-width: 4; stroke-linecap: round; opacity: .55; fill: none; }
+.mid .v .me { stroke: var(--track-me); stroke-width: 4; stroke-linecap: round; fill: none; }
+.mid .v .dots { stroke: var(--border-control); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 8; fill: none; }
+.mid .v .ok, .mid .v .accf { fill: var(--accent); }
+.mid .v .check { fill: none; stroke: var(--on-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mid .v .acc { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; fill: none; }
+.mid .v .handle { stroke-width: 6; }
+.mid .v .lens { fill: none; stroke: var(--accent); stroke-width: 4; }
+.mid .v .onacc, .mid .v .onaccf { fill: var(--on-accent); }
+.mid .v .tint { fill: var(--bg-tint); }
+/* A switch's edge in the control's ink, 3:1 at least against the scene's ground. */
+.mid .v .sw { stroke: var(--border-control); stroke-width: 1.5; }
+.mid .v .mark { fill: var(--mark); opacity: .9; }
+.mid .v .ink { fill: var(--text-tertiary); }
+.mid .v .soft { stroke: var(--border-control); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mid .v .w-me { fill: var(--track-me); }
+.mid .v .w-ot { fill: var(--track-others); }
+.mid .v .off { opacity: .35; }
+/* B7 point 3: the interview grid's empty mark, the control's ink. */
+.mid .v .ring { fill: none; stroke: var(--border-control); stroke-width: 1.5; }
+.mid .v .w-mid { stroke: var(--border-control); stroke-width: 1; opacity: .6; }
+.mid .v text { font: 700 11px system-ui, sans-serif; fill: var(--accent); }
+.mid .v text.onacc { fill: var(--on-accent); }
+/* « Bientôt » as planche v4 draws it (.soon): right after the title, on its line, the accent on its tint. */
+.mid .ft h3 .chip { display: inline-flex; margin-left: 6px; height: 20px; padding: 0 8px; vertical-align: 2px; border-radius: var(--r-pill); background: var(--bg-tint); color: var(--accent); font-size: 12px; font-weight: 700; font-family: system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; letter-spacing: 0; }
+.mid .ft p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+/* Who it is for. */
+.mid .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.mid .case { background: var(--bg-surface); border-radius: var(--r-lg); padding: 24px; box-shadow: var(--e1); outline: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }
+.mid .case .who-l { font-size: 14px; color: var(--text-tertiary); font-weight: 600; }
+.mid .case p { color: var(--text-secondary); font-size: 15.5px; }
+.mid .lrow { margin-top: auto; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-tint); position: relative; font-size: 14px; }
+.mid .lrow::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
+.mid .lrow b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.mid .lrow span { font-size: 13px; color: var(--text-tertiary); grid-column: 1; }
+.mid .lrow .sig { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: flex; gap: 6px; color: var(--text-tertiary); }
+.mid .lrow .sig .ico { width: 16px; height: 16px; }
+.mid .lrow .sig .lock { color: var(--private); }
+
+
+@media (max-width: 1180px) { .mid .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1040px) { .mid .io, .mid .cases { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .mid { padding: 72px 0; }
+  .mid .sh { margin-bottom: 32px; }
+  .mid .sh p { font-size: 16.5px; }
+  .mid .feats { grid-template-columns: 1fr; }
+  .mid .ft { padding: 18px; }
+  .mid .box { padding: 20px 16px; border-radius: var(--r-lg); }
+  .mid .item { padding: 12px; gap: 4px 12px; }
+}
+
+/* Direction D (audit fix 3): from 1600 px, room for the list and the whole window. The block, wider than .wrap, is centred
+   on the page by its negative margins; the window keeps the bleed's scale and its bottom fade, and closes on the right. */
+@media (min-width: 1600px) {
+  .mid .pshot { width: 1478px; margin-inline: calc(50% - 739px); }
+  /* The vanishing point on the window's right edge: tilted -12° under 1000 px, the edge that comes forward stays where
+     it lies flat, so the whole window stays in the screen (option A, Chromium at 1600 px: 1691 px without it). */
+  .mid .pshot-s { perspective-origin: 100% 50%; }
+  .mid .pshot-f { width: 1122px; max-width: none; padding: 10px; border-right: 1px solid var(--border-subtle); border-radius: 24px; }
+  .mid .pshot-f .shot { border-radius: 15px; }
+}
+@media (max-width: 1040px) {
+  .mid .pshot { grid-template-columns: 1fr; gap: 32px; }
+  .mid .pshot + .sh { margin-top: 64px; }
+  .mid .pl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-right: 32px; }
+  .mid .pl li, .mid .pl li:last-child { border: 1px solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); padding: 12px 14px; box-shadow: var(--e1); }
+  .mid .pshot-f { height: 460px; width: 100%; transform: none; }
+  .mid .pshot-f picture { width: min(max(100%, 860px), 1100px); }
+}
+/* The phone (the decider's rule): the proofs 2 × 2, then the minutes' crop cut on the right, 55svh at most, faded, flat. */
+@media (max-width: 640px) {
+  .mid .pshot { gap: 24px; }
+  .mid .pshot + .sh { margin-top: 40px; }
+  .mid .pl { margin-right: 16px; gap: 8px; }
+  .mid .pl li { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
+  .mid .pl-i { width: 32px; height: 32px; border-radius: 10px; }
+  .mid .pl-i .ico { width: 18px; height: 18px; }
+  .mid .pl h3 { font-size: 15.5px; line-height: 1.25; }
+  .mid .pshot-f { height: 360px; height: min(360px, 55svh); padding: 6px 0 0 6px; border-radius: 18px 0 0 18px; }
+  .mid .pshot-f picture { width: 383px; }   /* the minutes' crop, 766 px at 2×, at 1:1 */
+  .mid .pshot-f .shot { border-radius: 12px 0 0 0; }
+}

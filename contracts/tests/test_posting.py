@@ -65,3 +65,74 @@ def test_the_page_never_puts_the_address_in_a_sentence_a_log_or_the_arguments():
 
 def test_the_page_turns_discords_mentions_off():
     assert '`allowed_mentions` `{"parse": []}`' in section("What it sends")
+
+
+def test_notion_pins_its_version_and_reaches_its_api_alone():
+    notion = section("Notion")
+    assert "`Notion-Version: 2026-03-11`" in notion
+    assert "goes to `https://api.notion.com`" in notion
+    assert "reaches Notion's API, never the address" in notion
+    assert "**one**\n  `POST /v1/pages`" in notion or "**one** `POST /v1/pages`" in " ".join(notion.split())
+
+
+def test_notion_holds_its_documented_limits_and_creates_one_page_or_none():
+    flat = " ".join(section("Notion").split())
+    for limit in ("at most 2000 characters", "at most 100 rich texts", "at most 100 blocks in `children`", "500 KB"):
+        assert limit in flat, limit
+    assert "A summary that does not fit **one** request is `summary.too_large`, and nothing is created" in flat
+    assert "each action a `to_do`, left unticked" in flat
+
+
+def test_notion_has_a_code_for_each_refusal_a_person_acts_on_differently():
+    codes = section("What it carries")
+    for code in ("key.refused", "database.unshared", "key.restricted", "database.several"):
+        assert f"| `{code}` |" in codes, code
+    assert "`database.unshared` names both" in " ".join(section("Notion").split())
+
+
+def test_the_key_is_a_secret_as_the_address_is():
+    flat = " ".join(PAGE.split())
+    assert "the integration's key, as the person pasted it — a secret, as an address is" in flat
+    assert "never the key" in flat
+
+
+def test_notion_reads_the_database_as_a_link_holds_it_and_says_what_an_unanswered_read_is():
+    flat = " ".join(section("Notion").split())
+    assert "the link's last 32 hexadecimal characters before any `?`, hyphens left out" in flat
+    assert "holds the database's title before them" in flat
+    assert "| No answer to a read (`GET`) within the bound | `destination.failed` | Nothing |" in section("Notion")
+    assert "a database holding several is `database.several`, nothing created" in flat
+
+
+def test_a_confidential_meeting_is_sent_only_with_its_confirmation_judged_before_the_address():
+    """D118, PDR-0007 point 4 amended 2026-11-24: `meeting.confidential` keeps its code and now means
+    a confidential meeting sent without `confirmed_confidential: true`."""
+    flat = " ".join(PAGE.split())
+    assert "| `confirmed_confidential` |" in PAGE
+    assert "a confidential meeting is sent only when its input says `confirmed_confidential: true`" in flat
+    row = next(
+        line for line in section("What it carries").splitlines() if line.startswith("| `meeting.confidential` |")
+    )
+    assert "without `confirmed_confidential: true`" in row
+    assert "`meeting.confidential` is judged before the address is" in flat
+    assert "the confirmation is the consumer's to ask, at each send, never remembered" in flat
+    assert "a meeting that is not confidential is sent whatever it says" in flat
+    field = next(line for line in PAGE.splitlines() if line.startswith("| `confirmed_confidential` |"))
+    assert "for this send" in field
+    assert "kept" not in field and "next send" not in field
+    assert "a confidential meeting is never sent" not in flat
+
+
+def test_the_parts_chosen_are_sent_alone_the_title_always_and_never_a_dates_passage():
+    """D132: `parts` added in place, optional; absent, the summary is sent whole, as before."""
+    flat = " ".join(PAGE.split())
+    row = next(line for line in PAGE.splitlines() if line.startswith("| `parts` |"))
+    assert "The title is always sent and is never a part" in row
+    assert "Absent, the summary is sent whole, as before" in row
+    assert "**a date's `passage` is never sent**" in flat
+    chosen = " ".join(PAGE.split("### The parts chosen\n", 1)[1].split("\n## ", 1)[0].split())
+    assert "each kind receives the title and the parts named, and nothing else" in chosen
+    assert "never `id` or `passage`" in chosen
+    assert "`dates` asked and not given, is empty" in chosen
+    dates_title = next(line for line in PAGE.splitlines() if line.startswith("| `dates_title` |"))
+    assert "Required when `parts` names `dates` and `dates` is given" in dates_title

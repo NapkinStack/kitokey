@@ -14,11 +14,56 @@ use oxc_span::{GetSpan, SourceType};
 const SILENT: &[(&str, usize, &str)] = &[
     ("page_failed", 1, "the log itself: nowhere left to say it"),
     (
-        "services_offered",
+        "peaks_of",
         1,
-        "an addition to the redo list (D96): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+        "the waveform not read: who spoke stays drawn from the transcript, as when no track reads (#1201)",
+    ),
+    (
+        "sending_of",
+        1,
+        "what a summary offers to send (D110): not read, no send is offered and nothing is listed, and the next drawing reads again; it fails only when the meeting is gone",
+    ),
+    (
+        "services_offered",
+        2,
+        "an addition to the engine cards of « Refaire ▾ »'s dialog and of Settings (D96, D121, D122): not read, Settings' models and this computer's are still offered; a service that does not answer is logged by the shell",
+    ),
+    (
+        "models_offered",
+        1,
+        "Settings' engine cards (D122): not read, no cards are drawn and each job's setup is there under « Avancé », every choice as before; the next drawing reads again",
     ),
     ("makings", 2, "returns no `Result`: it cannot fail"),
+    (
+        "formats_offered",
+        2,
+        "returns no `Result`: it cannot fail — Refaire's list and the summary's format named (D130)",
+    ),
+    (
+        "searched",
+        2,
+        "returns no `Result`: it cannot fail (D127); were it not answered, the rows filtered by their title stay, the search as it was before D127; in the palette (D128), the meetings named so stay alone",
+    ),
+    (
+        "search_warmed",
+        2,
+        "returns no `Result`: it cannot fail (D127 b; asked at the first list drawn and on the search's focus, D127 c2); unanswered, the first search reads the files itself, only slower",
+    ),
+    (
+        "dates_file_chosen",
+        1,
+        "returns an `Option`, `None` when the user closes the dialog: nothing chosen, nothing to say (D115)",
+    ),
+    (
+        "export_file_chosen",
+        1,
+        "returns an `Option`, `None` when the user closes the dialog: nothing chosen, nothing to say (D121)",
+    ),
+    (
+        "dates_resolved",
+        2,
+        "returns an `Option`, never an error: « Dates mentionnées » not offered, or its list left as it was, is what no answer means (D115)",
+    ),
     ("header", 2, "returns no `Result`: it cannot fail"),
     ("meeting_seen", 1, "returns no `Result`: it cannot fail"),
     (
@@ -31,7 +76,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "it returns a failed reading as `unread`, which the list says; the command itself cannot fail, and a later opening reads again",
     ),
-    ("recording_now", 1, "returns no `Result`: it cannot fail"),
+    (
+        "recording_now",
+        2,
+        "returns no `Result`: it cannot fail — read by the bar and by the page of the meeting being recorded (#1076)",
+    ),
     (
         "next_context",
         1,
@@ -62,6 +111,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         "ollama_pull_offered",
         1,
         "returns no `Result`: how the fetch goes is said where it is shown",
+    ),
+    (
+        "llm_fetch",
+        1,
+        "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
     ),
     ("asked", 1, "model_offered_fetch or ollama_pull_offered: neither returns a `Result`"),
     (

@@ -14,15 +14,43 @@ use crate::Refused;
 /// How long reaching the provider may take, before any answer is awaited.
 const CONNECT: Duration = Duration::from_secs(15);
 
-/// Ollama's window grows by this, and an answer may take this much of it, its thinking counted:
-/// a model that runs away is cut, and said to be, rather than waited for.
+/// Ollama's window grows in steps of this.
 const WINDOW: usize = 4096;
+
+/// How much of the window an answer may take, its thinking counted: a thinking model's thinking
+/// fills 4096 tokens on a long meeting (#1083, measured 2026-11-21), and 16 384 held every run. A
+/// model that runs away is still cut, and said to be, rather than waited for.
+const ANSWER: usize = 16_384;
+
+/// How much an engine asked with no key may answer, its thinking counted (D141): llama.cpp's server
+/// wrote a 30-min meeting's minutes in 1 328 and 1 467 tokens (2026-11-26); an answer that loops is
+/// cut in some 11 min on a laptop's iGPU, rather than 45 (S5 at 040f6abc, 2026-12-04).
+const SHAPED_ANSWER: usize = 4096;
+
+/// What Qwen asks of Qwen3 in thinking mode, `presence_penalty` against endless repetitions
+/// (huggingface.co/Qwen/Qwen3-8B, Best Practices, read 2026-12-04: « between 0 and 2 »; 1.5 is D141's
+/// assumption, S5 measures it). Any other model keeps its engine's.
+fn qwen3() -> serde_json::Value {
+    serde_json::json!({ "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0, "presence_penalty": 1.5 })
+}
 
 /// How much of a window a request needs: Ollama's OpenAI route keeps 4096 tokens unless told at
 /// its server, and drops the rest in silence, the rules first (the request is cut from its head).
 /// Two bytes to a token at the very least; French measured 2.7 characters.
-pub fn window(request: &str) -> usize {
-    (request.len() / 2 + WINDOW).div_ceil(WINDOW) * WINDOW
+pub fn window(request: &str, answer: usize) -> usize {
+    (request.len() / 2 + answer).div_ceil(WINDOW) * WINDOW
+}
+
+/// The most bytes of a request one token holds: French measured 3.1, the English rules 3.6
+/// (#1083). Ollama says how many tokens it read; fewer than this allows, it cut the request.
+const BYTES_A_TOKEN: usize = 6;
+
+/// Whether Ollama read what its cut keeps of a request longer than its window: Ollama 0.40.16
+/// keeps `num_ctx - (num_ctx - num_keep) / 2` tokens, `num_keep` 4, one more when the tokenizer
+/// adds a first token of its own (llm/llama_server.go:320-357, api/types.go:1226; the probe read
+/// 4098 at 8192, #1083). Whatever the language, unlike the bytes a token.
+fn cut_by_its_window(read: usize, window: usize) -> bool {
+    [4, 5].iter().any(|keep| read == window - (window - keep) / 2)
 }
 
 /// The patience Ollama is given: what any provider gets, and a second for each 20 bytes it has to
@@ -49,6 +77,8 @@ pub struct Provider {
     model: String,
     key: Option<String>,
     patience: Duration,
+    /// The JSON schema the answer must take (D141), sent only to an engine asked with no key.
+    shape: Option<String>,
 }
 
 /// Never the key: a value of this type is printed by whoever debugs.
@@ -159,7 +189,17 @@ impl Provider {
             model: model.into(),
             key: key.map(Into::into),
             patience,
+            shape: None,
         })
+    }
+
+    /// Asks the answer in this JSON schema's shape when the engine is asked with no key (D141, ADR-0020):
+    /// Ollama's `format` on its own route, `response_format` on OpenAI's form, which llama.cpp's server
+    /// reads. A provider of its own has a key, and is asked as before.
+    /// The schema is JSON text, sent as written: its keys' order is the order the answer is written in.
+    pub fn shaped(mut self, shape: String) -> Self {
+        self.shape = Some(shape);
+        self
     }
 
     pub fn model(&self) -> &str {
@@ -233,10 +273,33 @@ impl Provider {
             call = call.header("Authorization", format!("Bearer {key}"));
         }
         let mut body = serde_json::json!({ "model": self.model, "stream": false, "messages": [{ "role": "user", "content": request }] });
+        // An engine asked with no key: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
+        let engine = self.shape.as_ref().filter(|_| self.key.is_none());
+        let room = if engine.is_some() { SHAPED_ANSWER } else { ANSWER };
         if ollama.is_some() {
-            body["options"] = serde_json::json!({ "num_ctx": window(request), "num_predict": WINDOW });
+            body["options"] = serde_json::json!({ "num_ctx": window(request, room), "num_predict": room });
+        } else if engine.is_some() {
+            body["max_tokens"] = room.into();
         }
-        let mut response = match call.send_json(&body) {
+        if engine.is_some() && self.model.to_lowercase().contains("qwen3") {
+            let settings = if ollama.is_some() { &mut body["options"] } else { &mut body };
+            for (setting, value) in qwen3().as_object().unwrap() {
+                settings[setting] = value.clone();
+            }
+        }
+        // The schema goes last, as it was written: a map of serde_json's would sort its keys.
+        let mut sent = body.to_string();
+        if let Some(shape) = engine {
+            sent.pop();
+            sent.push_str(&if ollama.is_some() {
+                format!(r#","format":{shape}}}"#)
+            } else {
+                format!(
+                    r#","response_format":{{"type":"json_schema","json_schema":{{"name":"minutes","strict":true,"schema":{shape}}}}}}}"#
+                )
+            });
+        }
+        let mut response = match call.header("Content-Type", "application/json").send(sent.as_str()) {
             Ok(response) => response,
             Err(ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)) => {
                 return refused(
@@ -302,6 +365,19 @@ impl Provider {
                 );
             }
             _ => return refused("provider.failed", format!("{host} stopped before the end of its answer")),
+        }
+        // Ollama cuts a request longer than its window without a word, and answers what was left
+        // (#1083): only how much it read tells.
+        let read = answer["prompt_eval_count"].as_u64().filter(|_| ollama.is_some());
+        let cut = |read: u64| (read as usize) * BYTES_A_TOKEN < request.len() || cut_by_its_window(read as usize, window(request, room));
+        if let Some(read) = read.filter(|&read| cut(read)) {
+            return refused(
+                "provider.failed",
+                format!(
+                    "{host} read {read} tokens of a request of {} bytes: it left part of the meeting out, the minutes would be incomplete",
+                    request.len()
+                ),
+            );
         }
         match said.as_str() {
             Some(text) if !text.trim().is_empty() => Ok(Answer {

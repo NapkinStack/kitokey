@@ -1,0 +1,25 @@
+{
+  "v": 3,
+  "layout": "files",
+  "editing": "code",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-13T10:06:47+01:00"
+  },
+  "title": "Kitokey",
+  "namespace": "Kitokey",
+  "libraries": [],
+  "sections": {},
+  "groups": [],
+  "assetGroups": {},
+  "blobs": {},
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "lastChange": {
+    "at": "2026-12-13T10:06:47+01:00",
+    "via": "local · 25aeac0690f3b317557d35349d6c31da78fa88ec",
+    "note": "Exported from ui/tokens.css and ui/components.css by scripts/design-export.py."
+  }
+}

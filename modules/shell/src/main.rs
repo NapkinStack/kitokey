@@ -28,11 +28,11 @@ use kitokey_shell::cancel::Cancel;
 #[cfg(target_os = "linux")]
 use kitokey_shell::microphone;
 use kitokey_shell::{
-    autostart,
+    autostart, canvas,
     confidential::{self, Left, Wait, What},
-    context, correction, desktop, keys,
+    context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
-    log,
+    llm, log,
     meeting::{self, Read, Transcript},
     meeting_models, migrate,
     minutes::{self, Minutes},
@@ -40,15 +40,17 @@ use kitokey_shell::{
     named, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
-    registry,
+    registry, search, sending,
     sessions::{self, Listed},
     settings::{self, After, Appearance, Engine, KeepAudio, Log, Settings},
-    sound_check, speech,
+    sound_check,
+    speakers::{self, Speakers},
+    speech,
     speeds::{self, Speeds, Step},
     spoken,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
-    trial,
+    trial, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
 };
 
@@ -68,6 +70,10 @@ struct Shell {
     saving: Mutex<()>,
     /// Why the system's keyring could not be opened, when it could not.
     keyring: Mutex<Option<String>>,
+    /// The search asked last (D127): a search sees it moved, and stops, once a newer one is asked.
+    searches: search::Searches,
+    /// What the searches read, kept folded between them, each file read again once it changed (D127 b).
+    corpus: search::Corpus,
     /// The system's language, read at start: the interface's unless the user chose one (D64), and
     /// the one SpeechAnalyzer hears in when a meeting names none — never the interface's.
     system: Language,
@@ -78,11 +84,6 @@ struct Shell {
     /// The context typed in the bar before the start, kept for the next recording until the user
     /// clears it, in `next_file` too (D91): taken by the meeting begun, whichever gesture starts it.
     next_context: Mutex<String>,
-    /// The models chosen in the bar at rest for the next recording (D91): its own once it starts.
-    next_models: Mutex<meeting_models::Models>,
-    /// The language chosen in the bar at rest for the next meeting (D99), in `next_language_file`
-    /// too: its own once it starts, then none.
-    next_language: Mutex<Option<String>>,
     /// The menu's entry that starts and stops, relabelled as the recording goes.
     toggle: MenuItem<Wry>,
     /// The user asked to quit while a recording ran: it is stopped first, then Kitokey leaves.
@@ -139,6 +140,8 @@ struct Shell {
     /// that a later failure never shows an earlier one's cause (D29); and the model, when it was the
     /// meeting's own (D91): its gesture is then in *Refaire…*, not in Settings.
     minutes_failed: Mutex<HashMap<PathBuf, MinutesFailed>>,
+    /// The meetings whose summary could not be written to the export folder, and why (D109).
+    not_exported: Mutex<HashMap<PathBuf, String>>,
     /// The loopback server the opened meeting is played from, started with the first (D26).
     served: Mutex<Option<player::Served>>,
     /// How many times each meeting's minutes were written since the start: a page drawn with
@@ -147,9 +150,14 @@ struct Shell {
     /// The model each meeting's last minutes were asked with, when one was named (a Refaire…):
     /// tried again, with that one (D25).
     minutes_tried: Mutex<HashMap<PathBuf, Option<(String, String)>>>,
+    /// The format a *Refaire…* chose for its meeting (D130), its structure: that making alone;
+    /// none, Settings' default.
+    format_chosen: Mutex<HashMap<PathBuf, String>>,
     /// The sessions whose transcripts wait for the one being made, or for the model — in
     /// the order they were asked, each once; made again as a *Refaire…* asked (D25, D59).
     waiting: Mutex<VecDeque<(PathBuf, Option<Again>, Cancel)>>,
+    /// The examples tried (D126): their minutes follow their transcript, whatever Settings say.
+    examples: Mutex<std::collections::HashSet<PathBuf>>,
     /// The model making the transcript, and since when: said on the meeting's page (D25).
     hearing_by: Mutex<Option<(String, Instant)>>,
     /// Why a meeting's last transcript was not made, until one is begun (D25).
@@ -206,6 +214,9 @@ struct Shell {
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
     fetched: Mutex<Option<(String, u64, u64)>>,
+    /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
+    /// a retry, until the next fetch begins (D143).
+    llm_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
@@ -214,6 +225,8 @@ struct Shell {
     sound_check: Mutex<sound_check::Slot>,
     /// The applications that hold a microphone now, as the graph says (D30): a call — no test sound then.
     holders: Mutex<std::collections::BTreeSet<u64>>,
+    /// `kitokey-llm`, started when a summary needs it, stopped once idle and when Kitokey ends (D143).
+    llm: llm::Engine,
 }
 
 impl Shell {
@@ -292,14 +305,19 @@ impl Shell {
 
     /// The settings written for a command.
     fn write_or_told(&self, settings: &Settings) -> Result<(), Told> {
+        self.write_clearing_or_told(settings, &[])
+    }
+
+    /// `write_or_told`, the `cleared` keys gone from the file (« Auto », D122).
+    fn write_clearing_or_told(&self, settings: &Settings, cleared: &[&str]) -> Result<(), Told> {
         let file = settings::file().ok_or_else(|| self.told(Failure::SettingsUnwritten, "this system names no folder for settings"))?;
-        settings::write(&file, settings).map_err(|error| self.told(Failure::SettingsUnwritten, error))
+        settings::write_clearing(&file, settings, cleared).map_err(|error| self.told(Failure::SettingsUnwritten, error))
     }
 }
 
 /// How a transcript is made again: with the Whisper model a *Refaire…* picked, this time only;
-/// or by whoever the settings name to hear, its minutes after it — *Refaire avec ce contexte*
-/// (D59).
+/// or by whoever the settings name to hear, its minutes after it — *Refaire la transcription et le
+/// compte rendu*, the context's button (D59, D113).
 #[derive(Clone, PartialEq)]
 enum Again {
     Model(PathBuf),
@@ -344,6 +362,12 @@ fn main() {
     // What the shell does is logged — never what was said — in the user's state folder (ADR-0007).
     let _run = log::start("shell");
     tracing::info!("shell.started");
+    // What the bar kept for the next recording before D125, never read again: removed, said once.
+    if let Some(folder) = settings::file().as_deref().and_then(Path::parent) {
+        for name in settings::leftovers_removed(folder) {
+            tracing::info!(file = name, "shell.leftover_removed");
+        }
+    }
     let app = tauri::Builder::default()
         // One Kitokey per session: a second start hands its arguments over and leaves — from
         // the applications' menu (`--window`) its window opens; started again with the session,
@@ -371,6 +395,10 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             listed,
+            searched,
+            search_warmed,
+            destination_added,
+            destination_forgotten,
             microphones_listed,
             microphone_chosen,
             sound_check_open,
@@ -386,6 +414,7 @@ fn main() {
             transcription_models,
             speech_installed,
             ollama_pull_offered,
+            llm_fetch,
             header,
             meeting_seen,
             makings,
@@ -402,6 +431,7 @@ fn main() {
             busy_meetings,
             freed,
             minutes_redo,
+            formats_offered,
             making_cancelled,
             context_shown,
             context_saved,
@@ -409,23 +439,36 @@ fn main() {
             next_context,
             next_context_kept,
             language_set,
-            bar_language,
-            next_language_kept,
+            speakers_named,
             meeting_models_shown,
             meeting_models_chosen,
             models_offered,
-            next_models_kept,
             transcript_redo_own,
+            previous_back,
+            previous_forgotten,
             title_saved,
             confidential_set,
+            sending_of,
+            summary_sent,
             transcript_redo,
             transcript_corrected,
+            line_named,
+            voice_named,
             transcript_asked,
+            example_tried,
             transcript_again,
             opened,
             open_folder,
+            dates_resolved,
+            date_google,
+            about_open,
+            dates_file_chosen,
+            dates_ics,
+            export_file_chosen,
+            meeting_export,
             open_logs,
             diagnostic,
+            peaks_of,
             settings_shown,
             settings_saved,
             minutes_shown,
@@ -533,13 +576,14 @@ fn main() {
                 settings: Mutex::new(read.clone().unwrap_or_default()),
                 settings_read: Mutex::new(read.is_ok()),
                 saving: Mutex::new(()),
+                llm: llm::Engine::new(llm_launch()),
                 keyring: Mutex::new(None),
+                searches: search::Searches::default(),
+                corpus: search::Corpus::default(),
                 system,
                 recording: Mutex::new(None),
                 recorded: Mutex::new(None),
                 next_context: Mutex::new(next_file().map(|file| context::read_next(&file)).unwrap_or_default()),
-                next_models: Mutex::new(next_models_file().map(|file| meeting_models::read_next(&file)).unwrap_or_default()),
-                next_language: Mutex::new(next_language_file().and_then(|file| spoken::read_next(&file))),
                 toggle,
                 leaving: Mutex::new(false),
                 pressed: Mutex::new(None),
@@ -563,11 +607,14 @@ fn main() {
                 minutes_waiting: Mutex::new(VecDeque::new()),
                 awaiting: Mutex::new(Vec::new()),
                 minutes_failed: Mutex::new(HashMap::new()),
+                not_exported: Mutex::new(HashMap::new()),
                 served: Mutex::new(None),
                 minutes_made: Mutex::new(HashMap::new()),
                 minutes_tried: Mutex::new(HashMap::new()),
+                format_chosen: Mutex::new(HashMap::new()),
                 asked_again: Mutex::new(HashMap::new()),
                 waiting: Mutex::new(VecDeque::new()),
+                examples: Mutex::default(),
                 hearing_by: Mutex::new(None),
                 transcripts_failed: Mutex::new(HashMap::new()),
                 transcripts_made: Mutex::new(HashMap::new()),
@@ -593,6 +640,7 @@ fn main() {
                 ollama_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
+                llm_failed: Mutex::new(None),
                 refused: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
@@ -649,9 +697,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Kitokey could not start");
     // No window is no reason to leave: Kitokey lives in the tray until the user quits it.
-    app.run(|_, event| {
-        if let RunEvent::ExitRequested { api, code: None, .. } = event {
-            api.prevent_exit();
+    app.run(|app, event| {
+        match event {
+            RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
+            // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
+            RunEvent::Exit => app.state::<Shell>().llm.stop_within(Duration::from_millis(500)),
+            _ => {}
         }
     });
 }
@@ -674,8 +726,11 @@ fn ends_on_sigterm(app: &AppHandle) {
             }
         };
         terminated.recv().await;
-        tracing::info!("shell.terminated");
         let shell = app.state::<Shell>();
+        // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
+        // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
+        shell.llm.stop_within(Duration::from_millis(500));
+        tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()
             .filter_map(|slot| slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone())
@@ -819,11 +874,37 @@ fn show_full(app: &AppHandle) {
 
 /// The full window made, on one of its pages.
 fn build_full(app: &AppHandle, page: &str) {
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
+    // Made hidden, its ground painted the canvas of the theme in force, then shown (D166): a cold
+    // start never shows a white frame before WebKit draws.
+    let Ok(window) = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("index.html{page}").into()))
         .title("Kitokey")
         .inner_size(1100.0, 800.0)
         .min_inner_size(420.0, 400.0)
-        .build();
+        .visible(false)
+        .build()
+    else {
+        return;
+    };
+    let (red, green, blue) = canvas::ground(app.state::<Shell>().settings().appearance, system_dark(window.theme()));
+    let _ = window.set_background_color(Some(tauri::window::Color(red, green, blue, 255)));
+    let _ = window.show();
+}
+
+/// Whether the system is dark, as the window reads it (D166): light when it cannot be read.
+fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
+    matches!(theme, Ok(tauri::Theme::Dark))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_dark;
+
+    #[test]
+    fn the_system_is_dark_only_when_the_window_reads_it_dark() {
+        assert!(system_dark(Ok(tauri::Theme::Dark)));
+        assert!(!system_dark(Ok(tauri::Theme::Light)));
+        assert!(!system_dark(Err(tauri::Error::WindowNotFound)));
+    }
 }
 
 /// The first start (D58): the full window opens on the assistant — a first launch is the user's
@@ -853,7 +934,7 @@ fn show_welcome(app: &AppHandle) {
 /// at its row's height, the smallest it is, as tall as it holds after that. Without the system's
 /// title bar (board 8): on GNOME, GTK counts its own title bar and shadows inside the size asked —
 /// 440 × 44 asked left a web view of 388 × 1.
-const BAR: (f64, f64) = (440.0, 44.0);
+const BAR: (f64, f64) = (440.0, 48.0);
 /// As tall as the bar may grow: what it holds beyond that scrolls.
 const BAR_TALLEST: f64 = 720.0;
 
@@ -1000,7 +1081,8 @@ fn left(app: &AppHandle, window: settings::Window) {
 #[derive(serde::Serialize)]
 struct Listing {
     words: words::Window,
-    folder: PathBuf,
+    /// The folder as people write it, from their home (`~/…`): the window says it, never the machine's root (#1232).
+    folder: String,
     sessions: Vec<Listed>,
     /// For each session, in the same order, who spoke over it — here, then remote — when its
     /// transcript reads. No row draws it since D89's compact rows: taken out on its own.
@@ -1011,6 +1093,8 @@ struct Listing {
     shortcut: Option<String>,
     /// The sidebar folded, as the user left it (D61).
     folded: bool,
+    /// J, K and « ? » taken as shortcuts, as Settings leave them (D128).
+    single_keys: bool,
     /// Every window's look, as the settings hold it (D98): each window takes it when it draws.
     appearance: Appearance,
     /// The meetings' folder is there and cannot be read (D67): `sessions` is empty for that reason.
@@ -1028,6 +1112,59 @@ struct Listing {
 /// A meeting's small relief, kept until its transcript changes: the list is drawn each time the
 /// window comes forward, and a transcript is read again only when it was written meanwhile.
 type Shapes = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<[Vec<f32>; 2]>)>;
+
+/// What the search found (D127): where the words typed are, by group — each hit a meeting's own words, never the shell's.
+#[derive(serde::Serialize)]
+struct Searched {
+    /// The words this answer is for: the window ignores an answer for words replaced since (D127 c2).
+    typed: String,
+    titles: Vec<search::Hit>,
+    minutes: Vec<search::Hit>,
+    transcripts: Vec<search::Hit>,
+    /// Every meeting read: until then the window shows what came and asks again.
+    complete: bool,
+}
+
+/// How long a search reads before it answers with what it found (D127 c2): the first results drawn within D105's
+/// 100 ms, the window asking again for the rest.
+const SEARCH_ANSWERS_WITHIN: Duration = Duration::from_millis(50);
+
+/// The meetings that hold the words typed (D127), read off the window's thread for `SEARCH_ANSWERS_WITHIN` at most,
+/// newest first; `None` when a newer search replaced this one before it ended: the last words typed win.
+#[tauri::command]
+async fn searched(app: AppHandle, typed: String) -> Option<Searched> {
+    let asked = app.state::<Shell>().searches.begin();
+    tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let current = || shell.searches.current(asked);
+        let recorded = shell.recorded.lock().unwrap().clone();
+        let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
+        let until = Instant::now() + SEARCH_ANSWERS_WITHIN;
+        shell.corpus.found_until(&listed, &typed, &current, until).map(|found| Searched {
+            typed,
+            titles: found.titles,
+            minutes: found.minutes,
+            transcripts: found.transcripts,
+            complete: found.complete,
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Every meeting's summary and transcript read and kept for the search, off the window's thread, before a word is
+/// typed (D127 b): asked once the window's list is drawn, and when the search's field takes the focus or the palette
+/// opens; kept files only looked at.
+#[tauri::command]
+async fn search_warmed(app: AppHandle) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let shell = app.state::<Shell>();
+        let recorded = shell.recorded.lock().unwrap().clone();
+        shell.corpus.warm(&sessions::list(&shell.settings().sessions, recorded.as_deref()));
+    })
+    .await;
+}
 
 /// The list, read away from the window's and the tray's thread: it reads every transcript it
 /// has not read yet.
@@ -1072,13 +1209,14 @@ async fn listed(app: AppHandle) -> Result<Listing, Told> {
         drop(kept);
         Listing {
             words: words::window(shell.language()),
-            folder: shell.settings().sessions.clone(),
+            folder: from_home_said(&shell.settings().sessions),
             sessions,
             shapes,
             recording: shell.recording_on(),
             stopping: *shell.stopping.lock().unwrap(),
             shortcut: shell.shortcut.lock().unwrap().clone(),
             folded: shell.settings().folded,
+            single_keys: shell.settings().single_keys,
             appearance: shell.settings().appearance,
             unreadable: {
                 let folder = shell.settings().sessions.clone();
@@ -1243,8 +1381,14 @@ fn minutes_redo(
     name: String,
     provider: Option<String>,
     model: Option<String>,
+    format: Option<String>,
 ) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
+    // The format chosen in its dialog, for this making (D130); none, Settings' default.
+    match format {
+        Some(format) => shell.format_chosen.lock().unwrap().insert(folder.clone(), format),
+        None => shell.format_chosen.lock().unwrap().remove(&folder),
+    };
     // The settings' model, as they name it now, when none is chosen: still a redo, which waits
     // its turn behind the meeting's own making — never taken for a second first one.
     let chosen = match provider.zip(model) {
@@ -1256,6 +1400,37 @@ fn minutes_redo(
     };
     write_minutes(&app, folder, None, chosen);
     Ok(())
+}
+
+/// A format as *Refaire…* offers it and the summary's line names it (D130): its structure, a
+/// person's own name — a built-in one is named by the page's words —, and whether it is the default.
+#[derive(serde::Serialize)]
+struct FormatOffered {
+    structure: String,
+    name: Option<String>,
+    default: bool,
+    shown: bool,
+}
+
+/// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
+/// in one still names it.
+#[tauri::command]
+fn formats_offered(shell: State<'_, Shell>) -> Vec<FormatOffered> {
+    let formats = shell.settings().formats;
+    let shown = formats.shown();
+    let hidden = formats::BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
+    shown
+        .iter()
+        .copied()
+        .map(|structure| (structure, true))
+        .chain(hidden.map(|structure| (structure, false)))
+        .map(|(structure, offered)| FormatOffered {
+            structure: structure.into(),
+            name: formats.own(structure).map(|format| format.name.clone()),
+            default: formats.default == structure,
+            shown: offered,
+        })
+        .collect()
 }
 
 /// « Annuler » on a meeting's page (D92, the decider's word of 2026-11-13): what is being made of
@@ -1392,6 +1567,30 @@ fn transcript_asked(app: AppHandle, shell: State<'_, Shell>, name: String) -> Re
     }
     transcribe(&app, folder, Cancel::default());
     Ok(())
+}
+
+/// « Essayer sur un exemple » (D126): the example of the window's language, placed as a meeting
+/// started now, then heard and written as any meeting — its minutes whatever Settings say follows a
+/// recording, by whoever writes them; sent nowhere. Its name, for the window to open its page.
+#[tauri::command]
+fn example_tried(app: AppHandle, shell: State<'_, Shell>) -> Result<Tried, Told> {
+    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let folder = example::place(&shell.settings().sessions, shell.language(), &now)
+        .map_err(|why| shell.told(Failure::MeetingFile, format!("the example could not be placed: {why}")))?;
+    let name = folder
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    tracing::info!(session = %name, "shell.example_tried");
+    shell.examples.lock().unwrap().insert(folder.clone());
+    transcribe(&app, folder, Cancel::default());
+    Ok(Tried { name })
+}
+
+/// The example tried: its meeting's name, its folder's.
+#[derive(serde::Serialize)]
+struct Tried {
+    name: String,
 }
 
 /// The meetings that cannot be freed now: the one being recorded, the one being transcribed.
@@ -1742,6 +1941,111 @@ struct Opened {
     system_language: &'static str,
     /// The steps whose own model is gone (D91): Settings' choice makes them, said on the page.
     models_gone: Vec<meeting_models::Step>,
+    /// The last summary a redo replaced, kept beside it (D113): when it was made, and by what.
+    previous_minutes: Option<Previous>,
+    /// The names the user gave its two sides (#1205); none where the meeting cannot hold them — before
+    /// session-audio/v3 —: the page then offers no naming.
+    speakers: Option<SpeakersShown>,
+    /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
+    voices: std::collections::BTreeMap<String, String>,
+    /// The lines given a voice in the transcript a redo replaced that the one shown holds no line for (D131):
+    /// the page says how many, the earlier version keeping them.
+    voices_lost: usize,
+    /// The last transcript a redo replaced, the same way (D113).
+    previous_transcript: Option<Previous>,
+    /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
+    /// the page says so beside it, never presenting it as this one's.
+    minutes_other_version: bool,
+}
+
+/// When each file of a meeting's two versions was made (D113, #1070): the transcript shown and the one
+/// kept, the summary shown and the one kept — none where the file is absent or says no time.
+struct Versions {
+    transcript: Option<chrono::DateTime<chrono::FixedOffset>>,
+    transcript_kept: Option<chrono::DateTime<chrono::FixedOffset>>,
+    minutes: Option<chrono::DateTime<chrono::FixedOffset>>,
+    minutes_kept: Option<chrono::DateTime<chrono::FixedOffset>>,
+}
+
+fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
+    let at = |made: Option<String>| made.and_then(|made| chrono::DateTime::parse_from_rfc3339(&made).ok());
+    let of_transcript = |read: Read<Transcript>| match read {
+        Read::Present(made) => at(made.made),
+        _ => None,
+    };
+    let of_minutes = |read: Read<Minutes>| match read {
+        Read::Present(made) => at(made.made),
+        _ => None,
+    };
+    Versions {
+        transcript: of_transcript(meeting::transcript(folder)),
+        transcript_kept: of_transcript(meeting::previous(folder)),
+        minutes: of_minutes(minutes::minutes(folder, sections)),
+        minutes_kept: of_minutes(minutes::previous(folder, sections, &[])),
+    }
+}
+
+/// Whether a summary made at `summary` was made on the transcript made at `transcript`, the other
+/// version of it made at `other` (#1070): after it, and before the other when the other came later.
+fn made_on(
+    summary: chrono::DateTime<chrono::FixedOffset>,
+    transcript: chrono::DateTime<chrono::FixedOffset>,
+    other: Option<chrono::DateTime<chrono::FixedOffset>>,
+) -> bool {
+    summary >= transcript && !other.is_some_and(|other| other > transcript && summary >= other)
+}
+
+impl Versions {
+    /// A transcript and the summary made from it are one version (#1070, the coordinator's decision,
+    /// 2026-11-21): going back swaps both pairs when each summary was made on its transcript.
+    fn paired(&self) -> bool {
+        match (self.transcript, self.transcript_kept, self.minutes, self.minutes_kept) {
+            (Some(shown), Some(kept), Some(minutes), Some(minutes_kept)) => {
+                made_on(minutes, shown, Some(kept)) && made_on(minutes_kept, kept, Some(shown))
+            }
+            _ => false,
+        }
+    }
+
+    /// The summary shown was made on the transcript kept, not on the one shown.
+    fn minutes_on_other(&self) -> bool {
+        match (self.transcript, self.transcript_kept, self.minutes) {
+            (Some(shown), Some(kept), Some(minutes)) => made_on(minutes, kept, Some(shown)) && !made_on(minutes, shown, Some(kept)),
+            _ => false,
+        }
+    }
+}
+
+/// A version kept beside the one shown (D113), as its page names it.
+#[derive(serde::Serialize)]
+struct Previous {
+    made: Option<String>,
+    provider: Option<String>,
+    model: Option<String>,
+    // How long its making took and what it cost, when its file says (D93, D97): « Versions »' line (D121 4a).
+    made_in: Option<f64>,
+    cost: Option<f64>,
+    currency: Option<String>,
+    // What « Versions › Voir » unfolds, read-only (D121 4b-2c): a summary's body as its card draws it, a
+    // transcript's lines; the other none.
+    body: Option<String>,
+    segments: Option<Vec<meeting::Segment>>,
+}
+
+/// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
+#[derive(serde::Serialize)]
+struct SpeakersShown {
+    me: Option<String>,
+    others: Option<String>,
+}
+
+impl From<Speakers> for SpeakersShown {
+    fn from(kept: Speakers) -> Self {
+        SpeakersShown {
+            me: kept.me,
+            others: kept.others,
+        }
+    }
 }
 
 #[tauri::command]
@@ -1753,10 +2057,17 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         .into_iter()
         .find(|listed| listed.folder == folder)
         .ok_or_else(gone)?;
+    // The last minutes a redo replaced (D113), named by id as the page names v5's sections.
+    let said = words::window(shell.language());
+    let kept_minutes = minutes::previous(
+        &folder,
+        said.minutes_sections,
+        &minutes::named_by_id(said.minutes_sections, said.structure_sections),
+    );
     Ok(Opened {
         session,
         transcript: meeting::transcript(&folder),
-        minutes: minutes::minutes(&folder, words::window(shell.language()).minutes_sections),
+        minutes: read_minutes(&folder, shell.language()),
         developer: shell.settings().developer,
         listen: playable(&shell, &folder),
         context: context_of(&shell, &folder),
@@ -1767,7 +2078,95 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
         models_gone: gone_of(&shell.settings(), &folder),
+        previous_minutes: match kept_minutes {
+            Read::Present(kept) => Some(Previous {
+                made: kept.made,
+                provider: kept.provider,
+                model: kept.model,
+                made_in: kept.made_in,
+                cost: kept.cost,
+                currency: kept.currency,
+                body: Some(kept.body),
+                segments: None,
+            }),
+            _ => None,
+        },
+        speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
+        voices: speakers::voices(&folder),
+        voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
+        previous_transcript: match meeting::previous(&folder) {
+            Read::Present(kept) => Some(Previous {
+                made: kept.made,
+                provider: kept.engine,
+                model: kept.model,
+                made_in: kept.made_in,
+                cost: kept.cost,
+                currency: kept.currency,
+                body: None,
+                segments: Some(kept.segments),
+            }),
+            _ => None,
+        },
+        minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
     })
+}
+
+/// The names the user gives a meeting's two sides (#1205), kept in its `speakers.json`: each trimmed, a blank one
+/// giving the side back its word; the names as kept are returned for the page to show. No name is logged.
+#[tauri::command]
+fn speakers_named(shell: State<'_, Shell>, name: String, me: Option<String>, others: Option<String>) -> Result<SpeakersShown, Told> {
+    let folder = session_folder(&shell, &name)?;
+    let kept = speakers::write(&folder, &Speakers { me, others }).map_err(|error| {
+        // A name the page's fields never let through, or a meeting before v3 the page offers no naming for; else the folder.
+        let failure = match error.kind() {
+            std::io::ErrorKind::InvalidInput | std::io::ErrorKind::Unsupported => Failure::Unexpected,
+            _ => Failure::MeetingFile,
+        };
+        shell.told(failure, error)
+    })?;
+    tracing::info!(me = kept.me.is_some(), others = kept.others.is_some(), "shell.speakers_named");
+    Ok(SpeakersShown::from(kept))
+}
+
+/// Who spoke on one line of a meeting's transcript, named on the user's word (D131): that line alone given a voice
+/// of the person's own when `everywhere` is false, else every line of its voice. Once complete, never while it is
+/// made, waits to be made again or its minutes are written — as a correction (D62). No name is logged.
+fn voice_given(shell: &Shell, name: &str, track: &str, start: f64, who: &str, everywhere: bool) -> Result<(), Told> {
+    let folder = session_folder(shell, name)?;
+    let running = shell.transcription.lock().unwrap();
+    let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
+    let waits = shell.waiting.lock().unwrap().iter().any(|(queued, ..)| *queued == folder);
+    if (running.is_some() && hearing) || waits {
+        return Err(shell.told(Failure::Busy, format!("the transcript of {name} is being made")));
+    }
+    if shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path()) {
+        return Err(shell.told(Failure::Busy, format!("the minutes of {name} are being written")));
+    }
+    let when = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let given = if everywhere {
+        voices::voice_named(&folder, track, start, who, &when)
+    } else {
+        voices::line_named(&folder, track, start, who, &when).map(|_| ())
+    };
+    given.map_err(|refused| match refused {
+        voices::Refused::NotComplete => shell.told(Failure::NotComplete, format!("the transcript of {name} is not complete")),
+        voices::Refused::NoSuchLine => shell.told(Failure::Unexpected, "no line of the transcript starts there"),
+        voices::Refused::Name | voices::Refused::NotOffered => shell.told(Failure::Unexpected, "a name or a meeting the page never offers"),
+        voices::Refused::File(why) => shell.told(Failure::MeetingFile, why),
+    })?;
+    drop(running);
+    tracing::info!(track, everywhere, "shell.voice_given");
+    Ok(())
+}
+
+#[tauri::command]
+fn line_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, false)
+}
+
+#[tauri::command]
+fn voice_named(shell: State<'_, Shell>, name: String, track: String, start: f64, who: String) -> Result<(), Told> {
+    voice_given(&shell, &name, &track, start, &who, true)
 }
 
 /// The steps whose own model a meeting chose and cannot have now (D91).
@@ -1791,61 +2190,6 @@ fn language_set(shell: State<'_, Shell>, name: String, language: Option<String>)
         shell.told(failure, error)
     })?;
     tracing::info!(language = language.as_deref().unwrap_or("none"), "shell.language_set");
-    Ok(())
-}
-
-/// The meeting's language as the bar's options offer it (D99): the one recording's own, or at rest
-/// the next meeting's, with what the meeting's page offers beside it (D65).
-#[derive(serde::Serialize)]
-struct BarLanguage {
-    language: Option<String>,
-    languages: Vec<(&'static str, &'static str)>,
-    meeting_language: Option<String>,
-    apple: bool,
-    system_language: &'static str,
-}
-
-#[tauri::command]
-fn bar_language(shell: State<'_, Shell>, name: Option<String>) -> Result<BarLanguage, Told> {
-    let language = match &name {
-        Some(name) => spoken::read(&session_folder(&shell, name)?),
-        None => shell.next_language.lock().unwrap().clone(),
-    };
-    Ok(BarLanguage {
-        language,
-        languages: spoken::OFFERED.to_vec(),
-        meeting_language: shell.settings().meeting_language,
-        apple: shell.settings().engine == Engine::SpeechAnalyzer,
-        system_language: shell.system.code(),
-    })
-}
-
-/// Where the language chosen at rest for the next meeting is, beside the settings (D99).
-fn next_language_file() -> Option<PathBuf> {
-    settings::file().map(|file| file.with_file_name("next-language.txt"))
-}
-
-/// The bar's language at rest chosen (D99): kept for the next meeting, none being the settings'.
-/// Refused while a recording runs — that one's own is its meeting's —, and for a text that is not a
-/// code of ISO 639-1, what is kept staying as it is.
-#[tauri::command]
-fn next_language_kept(shell: State<'_, Shell>, language: Option<String>) -> Result<(), Told> {
-    let mut next = shell.next_language.lock().unwrap();
-    if shell.recording.lock().unwrap().is_some() {
-        return Err(shell.told(Failure::Busy, "a recording runs: its own language is its meeting's"));
-    }
-    let language = language.filter(|code| !code.trim().is_empty());
-    let file = next_language_file().ok_or_else(|| shell.told(Failure::Unexpected, "this system names no folder for settings"))?;
-    spoken::keep_next(&file, language.as_deref()).map_err(|error| {
-        let failure = if error.kind() == std::io::ErrorKind::InvalidInput {
-            Failure::Unexpected
-        } else {
-            Failure::MeetingFile
-        };
-        shell.told(failure, error)
-    })?;
-    *next = language.as_deref().and_then(spoken::code);
-    tracing::info!(language = next.as_deref().unwrap_or("none"), "shell.next_language_kept");
     Ok(())
 }
 
@@ -1892,6 +2236,9 @@ struct ModelsOffered {
     unused: Vec<meeting_models::Step>,
     /// Settings could not be read: what is offered comes from those last read, and this says why.
     unreadable: Option<Told>,
+    /// What « Auto » is, for each job, whatever is chosen: the engine card says it (D122).
+    auto_hearing: engines::Hearing,
+    auto_writing: engines::Writing,
 }
 
 /// Read off the window's thread: Ollama asked for its models may take its two seconds, and a meeting's
@@ -1919,15 +2266,14 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
                 confidential::marked(&folder),
             )
         }
-        None => {
-            let chosen = shell.next_models.lock().unwrap().clone();
-            let listed = settings::whisper_models(&models_folder(), &settings);
-            (chosen.clone(), meeting_models::applied(&settings, &chosen, &listed).gone, false)
-        }
+        // The next recording: Settings' choice alone — the bar chooses no engine (D122, D125).
+        None => (meeting_models::Models::default(), Vec::new(), false),
     };
     let file_name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
     let base = ollama();
-    let ollama_models = providers::ollama_models(&base);
+    let ollama_listed = providers::ollama_listed(&base);
+    let ollama_models = ollama_listed.clone().unwrap_or_default();
+    let auto_writing = llm::instead(engines::writing(&base, || ollama_listed), llm_here());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -1956,13 +2302,16 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
     };
     let (transcription_provider, transcription_model) = hearing.clone().unzip();
     let (minutes_provider, minutes_model) = writing.unzip();
+    let whisper: Vec<String> = settings::whisper_models(&models_folder(), &settings)
+        .iter()
+        .filter_map(|path| file_name(path))
+        .collect();
     Ok(ModelsOffered {
         engine,
         model: file_name(&settings.model).unwrap_or_default(),
-        whisper: settings::whisper_models(&models_folder(), &settings)
-            .iter()
-            .filter_map(|path| file_name(path))
-            .collect(),
+        auto_hearing: engines::hearing(&whisper),
+        auto_writing,
+        whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
         ollama_address: providers::ollama_address(&base),
@@ -1977,29 +2326,6 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
         unused,
         unreadable,
     })
-}
-
-/// The models chosen in the bar at rest, for the next recording (D91): taken by it once its folder
-/// holds its session, then none. A part the contract refuses is refused; refused while a recording
-/// runs — that one's own are written to it.
-#[tauri::command]
-fn next_models_kept(shell: State<'_, Shell>, chosen: meeting_models::Models) -> Result<(), Told> {
-    let mut next = shell.next_models.lock().unwrap();
-    if shell.recording.lock().unwrap().is_some() {
-        return Err(shell.told(Failure::Busy, "a recording runs: its own models are its meeting's"));
-    }
-    if !meeting_models::allowed(&chosen) {
-        return Err(shell.told(Failure::Unexpected, "a part the contract session-audio/v3 refuses"));
-    }
-    let file = next_models_file().ok_or_else(|| shell.told(Failure::Unexpected, "this system names no folder for settings"))?;
-    meeting_models::keep_next(&file, &chosen).map_err(|error| shell.told(Failure::MeetingFile, error))?;
-    *next = chosen;
-    tracing::info!(
-        transcription = next.transcription.is_some(),
-        minutes = next.minutes.is_some(),
-        "shell.next_models_kept"
-    );
-    Ok(())
 }
 
 /// The models a meeting is made with from now on, chosen in « Avancé » (D91): written whole, a
@@ -2059,12 +2385,15 @@ struct ConfidentialShown {
 fn confidential_of(shell: &Shell, folder: &Path) -> ConfidentialShown {
     let on = confidential::marked(folder);
     let mut left = shell.left.lock().unwrap().get(folder).cloned().unwrap_or_default();
-    let read = confidential::left(
-        &meeting::transcript(folder),
-        &minutes::minutes(folder, words::window(shell.language()).minutes_sections),
-    );
+    let read = confidential::left(&meeting::transcript(folder), &read_minutes(folder, shell.language()));
     for said in read {
         confidential::add(&mut left, said.what, &said.host);
+    }
+    // Its summary sent to a destination, by its name (D110, PDR-0007 §4).
+    if let Some(meeting) = folder.file_name().and_then(|name| name.to_str()) {
+        for sent in sending::of(&sending::record(&sends_file()), meeting) {
+            confidential::add(&mut left, What::Summary, &sent.destination);
+        }
     }
     ConfidentialShown {
         on,
@@ -2086,10 +2415,7 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
         shell.ollama_waiting.lock().unwrap().remove(&folder);
         return Ok(confidential_of(&shell, &folder));
     }
-    let mut left = confidential::left(
-        &meeting::transcript(&folder),
-        &minutes::minutes(&folder, words::window(shell.language()).minutes_sections),
-    );
+    let mut left = confidential::left(&meeting::transcript(&folder), &read_minutes(&folder, shell.language()));
     // The transcript a service is making: ended, made again here first in line.
     let running = shell.transcription.lock().unwrap();
     let hearing = shell.hearing.lock().unwrap().as_deref() == Some(folder.as_path());
@@ -2105,12 +2431,19 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
         transcription.end();
     }
     drop(running);
-    // The minutes a service is writing: ended, made again here first in line.
-    let writing = shell.writing_minutes.lock().unwrap().as_deref() == Some(folder.as_path());
+    // The minutes a service is writing: ended, made again here first in line. Still being
+    // written, said so under the lock their end frees them under: that end reads it (#1545).
+    let writing = {
+        let being = shell.writing_minutes.lock().unwrap();
+        let writing = being.as_deref() == Some(folder.as_path());
+        if writing {
+            shell.written_here.lock().unwrap().insert(folder.clone());
+        }
+        writing
+    };
     let written_elsewhere = shell.minutes_host.lock().unwrap().clone().filter(|_| writing);
     if let Some(host) = &written_elsewhere {
         confidential::add(&mut left, What::Transcript, host);
-        shell.written_here.lock().unwrap().insert(folder.clone());
         tracing::info!(host = %host, "shell.confidential_ended");
         if let Some(making) = shell.minuting.lock().unwrap().as_ref() {
             making.end();
@@ -2128,7 +2461,7 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
     let awaiting = shell.awaiting.lock().unwrap().iter().any(|(aside, _)| *aside == folder);
     let queued = shell.minutes_waiting.lock().unwrap().iter().any(|queued| queued.folder == folder);
     let by_service = matches!(
-        minutes::minutes(&folder, words::window(shell.language()).minutes_sections),
+        read_minutes(&folder, shell.language()),
         Read::Present(minutes) if minutes.provider.as_deref().is_some_and(|provider| provider != "local")
     );
     if awaiting {
@@ -2145,17 +2478,26 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
 #[derive(serde::Serialize)]
 struct ContextShown {
     text: String,
-    /// Its transcript or minutes were made with another: *Refaire avec ce contexte* is offered.
+    /// Its transcript or minutes were made with another: *Refaire la transcription* is offered.
     changed: bool,
+    /// Made again with it, its minutes follow the transcript: its button names them too (D113).
+    minutes_after: bool,
+}
+
+/// Whether a transcript made again with the context brings minutes after it: when the meeting has
+/// some, or the settings make them (D59) — what the context's button names (D113).
+fn minutes_after(folder: &Path, after: After) -> bool {
+    folder.join("minutes.md").is_file() || after == After::Minutes
 }
 
 fn context_of(shell: &Shell, folder: &Path) -> ContextShown {
     let text = context::read(folder);
     let transcript = meeting::transcript(folder);
-    let minutes = minutes::minutes(folder, words::window(shell.language()).minutes_sections);
+    let minutes = read_minutes(folder, shell.language());
     ContextShown {
         changed: context::changed(text.as_deref(), &transcript, &minutes),
         text: text.unwrap_or_default(),
+        minutes_after: minutes_after(folder, shell.settings().after),
     }
 }
 
@@ -2233,11 +2575,6 @@ fn found(app: &AppHandle) {
     std::thread::spawn(move || listen(&app, &said, None, true));
 }
 
-/// Where the models chosen at rest for the next recording are, beside it: kept the same way (D91).
-fn next_models_file() -> Option<PathBuf> {
-    settings::file().map(|file| file.with_file_name("next-models.json"))
-}
-
 /// The bar's field at rest written (D91): kept for the next recording, under D59's 400 characters.
 /// Never closed by a making: no meeting is made from it before it starts. Refused while a recording
 /// runs — a key typed as the tray or the shortcut starts one would be the meeting after's —, what
@@ -2254,9 +2591,9 @@ fn next_context_kept(shell: State<'_, Shell>, text: String) -> Result<(), Told> 
     Ok(())
 }
 
-/// *Refaire avec ce contexte* (D59): the transcript made again by whoever the settings name to
-/// hear, then the minutes by whoever they name to write — each kept in place until the new one
-/// is whole, put back if it is not.
+/// The context's button, *Refaire la transcription* (D59, D113): the transcript made again by whoever
+/// the settings name to hear, then the minutes by whoever they name to write — each kept in place until
+/// the new one is whole, put back if it is not.
 #[tauri::command]
 fn context_redo(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
@@ -2285,6 +2622,32 @@ fn playable(shell: &Shell, folder: &Path) -> Option<String> {
     served
         .as_ref()?
         .offer_placed(tracks.into_iter().map(|track| (track.path, track.runs)).collect())
+}
+
+/// A meeting's waveform per voice (#1201): each track's peaks, read away from the window's thread — two hours
+/// of tracks in about 4 s, once — then kept in its `derived/` (`peaks`). None while it records, or when no
+/// track reads: the page then draws who spoke from its transcript. Numbers only, 0 to 255 of full scale.
+#[derive(serde::Serialize)]
+struct Waveform {
+    seconds: f64,
+    local: Option<Vec<u8>>,
+    remote: Option<Vec<u8>>,
+}
+
+#[tauri::command]
+async fn peaks_of(shell: State<'_, Shell>, name: String) -> Result<Option<Waveform>, Told> {
+    let folder = session_folder(&shell, &name)?;
+    if shell.recording.lock().unwrap().is_some() && shell.recorded.lock().unwrap().as_deref() == Some(folder.as_path()) {
+        return Ok(None);
+    }
+    let read = tauri::async_runtime::spawn_blocking(move || kitokey_shell::peaks::of(&folder))
+        .await
+        .map_err(|error| shell.told(Failure::Unexpected, error))?;
+    Ok(read.map(|peaks| Waveform {
+        seconds: peaks.seconds,
+        local: peaks.local,
+        remote: peaks.remote,
+    }))
 }
 
 /// A meeting's diagnostic, for the page to copy: every program's log lines of its makings, then
@@ -2431,6 +2794,190 @@ fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String, model: S
     Ok(())
 }
 
+/// What a meeting's actions' *by when* name (D115): the day they are read against — the meeting's own, as its
+/// folder names it, or the one the user set — and each one's date, or none when it names none without a guess.
+#[derive(serde::Serialize)]
+struct Resolved {
+    day: String,
+    dates: Vec<Option<String>>,
+}
+
+#[tauri::command]
+fn dates_resolved(name: String, whens: Vec<String>, day: Option<String>) -> Option<Resolved> {
+    let day = match day {
+        Some(day) => chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?,
+        None => dates::reference_day(&name)?,
+    };
+    let dated = |when: &String| dates::resolve(when, day).map(|date| date.format("%Y-%m-%d").to_string());
+    Some(Resolved {
+        day: day.format("%Y-%m-%d").to_string(),
+        dates: whens.iter().map(dated).collect(),
+    })
+}
+
+/// One ticked date, as the page shows it: its day, the action's what and who, its passage, the meeting's name.
+#[derive(serde::Deserialize)]
+struct Ticked {
+    date: String,
+    what: String,
+    who: Option<String>,
+    passage: Option<String>,
+    meeting: String,
+}
+
+/// Opens Google Calendar's own screen on a ticked date, the event pre-filled and unsaved (D115): nothing leaves
+/// before this gesture. A confidential meeting's only once the page asked again and the user confirmed (`confirmed`,
+/// PDR-0007 §4, amended 2026-11-24, #1319): unconfirmed, refused here, whatever the page showed.
+#[tauri::command]
+fn date_google(shell: State<'_, Shell>, name: String, item: Ticked, confirmed: Option<bool>) -> Result<(), Told> {
+    if confirmed != Some(true) && confidential::marked(&session_folder(&shell, &name)?) {
+        return Err(shell.told(
+            Failure::LinkNotOpened,
+            "a confidential meeting's dates leave only once confirmed again",
+        ));
+    }
+    let date = chrono::NaiveDate::parse_from_str(&item.date, "%Y-%m-%d").map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
+    let event = dates::Event {
+        date,
+        what: &item.what,
+        who: item.who.as_deref(),
+        passage: item.passage.as_deref(),
+        meeting: &item.meeting,
+    };
+    browsing(&shell, &dates::google(&event))
+}
+
+/// Where the ticked dates go as an `.ics`, chosen in the system's own dialog, its name the meeting's; none when the
+/// user closes it (D115). Allowed for a confidential meeting: the file stays on this computer (PDR-0007).
+#[tauri::command]
+async fn dates_file_chosen(app: AppHandle, name: String) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let folder = sessions::folder(&app.state::<Shell>().settings().sessions, &name)?;
+    let chosen = app
+        .dialog()
+        .file()
+        .set_file_name(format!("{}.ics", named(&folder)))
+        .add_filter("iCalendar", &["ics"]);
+    chosen.blocking_save_file()?.into_path().ok()
+}
+
+/// Where a meeting's summary is exported (D121), chosen in the system's own dialog, its name the meeting's and its
+/// extension the format's; none when the user closes it. Allowed for a confidential meeting: the user exports it
+/// explicitly, and the file stays on this computer (PDR-0007, amended 2026-11-24).
+#[tauri::command]
+async fn export_file_chosen(app: AppHandle, name: String, format: exporting::Format) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let folder = sessions::folder(&app.state::<Shell>().settings().sessions, &name)?;
+    let (filter, ext) = match format {
+        exporting::Format::Pdf => ("PDF", "pdf"),
+        exporting::Format::Md => ("Markdown", "md"),
+    };
+    let chosen = app
+        .dialog()
+        .file()
+        .set_file_name(format!("{}.{ext}", named(&folder)))
+        .add_filter(filter, &[ext]);
+    chosen.blocking_save_file()?.into_path().ok()
+}
+
+/// Writes a meeting's summary at `to` as a PDF or Markdown, by `kitokey-export` (`exporting/v1`, D121): the summary
+/// alone, its title the meeting's, in the page's language.
+#[tauri::command]
+fn meeting_export(shell: State<'_, Shell>, name: String, format: exporting::Format, to: PathBuf) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let language = shell.language();
+    let said = words::exported(language);
+    let meeting = meeting_said(&folder, language);
+    let kept = speakers::read(&folder);
+    let (me, others) = kept.sides(said.me, said.others);
+    let input = exporting::Input {
+        to: &to,
+        name: &meeting,
+        transcript: said.transcript,
+        me,
+        others,
+        time: said.time,
+        speaker: said.speaker,
+        text: said.text,
+        dates: None,
+    };
+    let tag = match language {
+        Language::French => "fr",
+        Language::English => "en",
+    };
+    exporting::file(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, format, tag, &input)
+        .inspect(|()| tracing::info!(format = format.name(), "shell.meeting_exported"))
+        .map_err(|why| shell.told(Failure::ExportNotWritten, why))
+}
+
+/// Writes the ticked dates at `to` as an `.ics`, by `kitokey-export` (`exporting/v1`'s `ics`, D115): each a
+/// whole day, its title and notes as the page shows them, its UID stable for the meeting and the action.
+#[tauri::command]
+fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<exporting::Dated>) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let language = shell.language();
+    let said = words::exported(language);
+    let meeting = meeting_said(&folder, language);
+    // Each side by the name the user gave it (#1205), else the page's word.
+    let kept = speakers::read(&folder);
+    let (me, others) = kept.sides(said.me, said.others);
+    let input = exporting::Input {
+        to: &to,
+        name: &meeting,
+        transcript: said.transcript,
+        me,
+        others,
+        time: said.time,
+        speaker: said.speaker,
+        text: said.text,
+        dates: Some(&dates),
+    };
+    let tag = match language {
+        Language::French => "fr",
+        Language::English => "en",
+    };
+    exporting::ics(&program("kitokey-export", "KITOKEY_EXPORT"), &folder, tag, &input)
+        .inspect(|()| tracing::info!(dates = dates.len(), "shell.dates_saved"))
+        .map_err(|why| shell.told(Failure::DatesNotSaved, why))
+}
+
+/// « À propos »'s links (D123): a closed list of addresses the shell opens in the system's browser. The page names
+/// one by its word — `source`, `licences`, `privacy` —, never hands an address: any other word is refused.
+#[tauri::command]
+fn about_open(shell: State<'_, Shell>, which: String) -> Result<(), Told> {
+    let address = match which.as_str() {
+        "source" => "https://github.com/NapkinStack/kitokey",
+        // Linked on the repository until the notice ships with the app (#1331).
+        "licences" => "https://github.com/NapkinStack/kitokey/blob/main/modules/shell/THIRD-PARTY-NOTICES.html",
+        "privacy" => match shell.language() {
+            Language::French => "https://kitokey.com/fr/privacy/",
+            Language::English => "https://kitokey.com/en/privacy/",
+        },
+        _ => return Err(shell.told(Failure::LinkNotOpened, "« À propos » has no such link")),
+    };
+    browsing(&shell, address)
+}
+
+/// Opens an address in the system's browser; `KITOKEY_BROWSER` names another program, as the e2e's stand-in that
+/// writes down the address it is handed and opens nothing.
+fn browsing(shell: &Shell, address: &str) -> Result<(), Told> {
+    let opener = std::env::var_os("KITOKEY_BROWSER").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(if cfg!(target_os = "macos") {
+            "open"
+        } else if cfg!(windows) {
+            "explorer"
+        } else {
+            "xdg-open"
+        })
+    });
+    let mut started = std::process::Command::new(opener)
+        .arg(address)
+        .spawn()
+        .map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
+    std::thread::spawn(move || started.wait());
+    Ok(())
+}
+
 /// Opens a session's folder in the system's file manager.
 #[tauri::command]
 fn open_folder(shell: State<'_, Shell>, name: String) -> Result<(), Told> {
@@ -2522,8 +3069,12 @@ struct SettingsShown {
     sessions: PathBuf,
     /// The same, as people write it: from their home, with a tilde.
     sessions_said: String,
+    /// The folder every summary is written to too, said so; none, none (D109).
+    export_said: Option<String>,
     after: After,
     reminder: bool,
+    /// J, K and « ? » taken as shortcuts (D128).
+    single_keys: bool,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -2531,6 +3082,13 @@ struct SettingsShown {
     autostart: bool,
     /// Whether the switch is offered: not on Windows outside a package, which has no task.
     autostart_offered: bool,
+    /// Where a summary can be sent (D110): names, kinds, addresses as shown — never one whole.
+    destinations: Vec<kitokey_shell::destinations::Destination>,
+    /// The version this program says, as `--version` does: shown in « Général »'s « À propos » (#1089, D123).
+    version: &'static str,
+    /// How its updates come, said in « À propos » (D123, PDR-0001, PDR-0004): `store` on Windows (the Microsoft
+    /// Store), `packages` on Linux (the system's package manager, Copr or a PPA); none on macOS, not yet released.
+    updates: Option<&'static str>,
     /// Who holds the switch when Kitokey cannot move it: the user in Windows, or a policy.
     autostart_held: Option<autostart::Held>,
     keep_audio: KeepAudio,
@@ -2565,6 +3123,25 @@ struct SettingsShown {
 /// The folder Kitokey keeps its models in: the default model's.
 fn models_folder() -> PathBuf {
     Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
+fn llm_here() -> bool {
+    models_folder().join(llm::MODEL).is_file()
+}
+
+/// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
+/// file in Kitokey's own folder (D143).
+fn llm_launch() -> llm::Launch {
+    let models = models_folder();
+    llm::Launch {
+        program: program("kitokey-llm", "KITOKEY_LLM"),
+        before: Vec::new(),
+        model: models.join(llm::MODEL),
+        pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
+        ready_within: llm::READY_WITHIN,
+        idle_after: llm::IDLE_AFTER,
+    }
 }
 
 /// Settings' start-with-the-session switch: on or off, whether it is offered, and who holds it.
@@ -2613,17 +3190,24 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
     Ok(SettingsShown {
         shortcut: shell.shortcut.lock().unwrap().clone(),
         shortcut_settings: keyboard_settings().is_some(),
-        sessions_said: match dirs::home_dir().and_then(|home| settings.sessions.strip_prefix(home).ok().map(PathBuf::from)) {
-            Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
-            Some(rest) => format!("~/{}", rest.display()),
-            None => settings.sessions.display().to_string(),
-        },
+        sessions_said: from_home_said(&settings.sessions),
+        export_said: settings.export.as_deref().map(from_home_said),
         sessions: settings.sessions,
         after: settings.after,
         reminder: settings.reminder,
+        single_keys: settings.single_keys,
         offer: settings.offer,
         autostart,
         autostart_offered,
+        destinations: settings.destinations.clone(),
+        version: VERSION,
+        updates: if cfg!(windows) {
+            Some("store")
+        } else if cfg!(target_os = "linux") {
+            Some("packages")
+        } else {
+            None
+        },
         autostart_held,
         keep_audio: settings.keep_audio,
         model: settings.model,
@@ -2656,6 +3240,15 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
     })
 }
 
+/// A folder as people write it: from their home, with a tilde.
+fn from_home_said(folder: &Path) -> String {
+    match dirs::home_dir().and_then(|home| folder.strip_prefix(home).ok().map(PathBuf::from)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => folder.display().to_string(),
+    }
+}
+
 /// One choice the page changed.
 #[derive(serde::Deserialize)]
 struct Change {
@@ -2674,10 +3267,24 @@ struct Change {
     meeting_language: Option<String>,
     /// The sidebar folded or not (D61).
     folded: Option<bool>,
+    /// J, K and « ? » taken as shortcuts or not (D128).
+    single_keys: Option<bool>,
     /// The language Kitokey speaks (D64): `fr`, `en`, or empty for the system's.
     language: Option<String>,
     /// Every window's look (D98).
     appearance: Option<Appearance>,
+    /// The folder every summary is written to too (D109): a path, or empty for none.
+    export: Option<String>,
+    /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
+    auto: Option<Job>,
+}
+
+/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Job {
+    Transcribe,
+    Write,
 }
 
 /// Writes a change to the settings file, then holds it: the next recording follows it. Nothing
@@ -2699,6 +3306,20 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
         }
         std::fs::create_dir_all(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
         settings.sessions = sessions;
+    }
+    // The export folder (D109): a whole path, made when it is not there yet; empty, none.
+    if let Some(export) = change.export {
+        settings.export = match export.trim() {
+            "" => None,
+            written => {
+                let folder = settings::from_home(PathBuf::from(written));
+                if !folder.is_absolute() {
+                    return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
+                }
+                std::fs::create_dir_all(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+                Some(folder)
+            }
+        };
     }
     if let Some(after) = change.after {
         settings.after = after;
@@ -2732,6 +3353,9 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     if let Some(folded) = change.folded {
         settings.folded = folded;
     }
+    if let Some(single_keys) = change.single_keys {
+        settings.single_keys = single_keys;
+    }
     if let Some(appearance) = change.appearance {
         settings.appearance = appearance;
     }
@@ -2761,7 +3385,26 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     if let Some(engine) = change.engine {
         settings.engine = engine;
     }
-    shell.write_or_told(&settings)?;
+    // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
+    let cleared = match change.auto {
+        Some(Job::Transcribe) => settings::AUTO_HEARING,
+        _ => &[][..],
+    };
+    match change.auto {
+        Some(Job::Transcribe) => {
+            let defaults = Settings::default();
+            settings.engine = defaults.engine;
+            settings.model = defaults.model;
+            settings.transcription_provider = None;
+            settings.transcription_model = None;
+        }
+        Some(Job::Write) => {
+            settings.minutes_provider = None;
+            settings.minutes_model = None;
+        }
+        None => {}
+    }
+    shell.write_clearing_or_told(&settings, cleared)?;
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
@@ -2936,6 +3579,318 @@ async fn minutes_saved(
     };
     look_again(&app);
     Ok(not_kept)
+}
+
+/// What `kitokey-send --check` said of an address (`contracts/posting/v1`): checked, refused, or no answer.
+enum Judged {
+    Checked,
+    Refused,
+    Failed(String),
+}
+
+/// Asks `kitokey-send --check` whether an address would be refused: the address on its input,
+/// never among its arguments, which every user of the machine can read (`posting/v1`).
+fn judged(address: &str, name: &str) -> Judged {
+    use std::io::Write as _;
+    let started = std::process::Command::new(program("kitokey-send", "KITOKEY_SEND"))
+        .arg("--check")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn();
+    let mut child = match started {
+        Ok(child) => child,
+        Err(error) => return Judged::Failed(format!("kitokey-send could not start ({error})")),
+    };
+    let input = serde_json::json!({ "address": address, "name": name }).to_string();
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let Ok(output) = child.wait_with_output() else {
+        return Judged::Failed("kitokey-send could not be waited for".into());
+    };
+    let last = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .last()
+        .unwrap_or_default()
+        .to_string();
+    let event: serde_json::Value = serde_json::from_str(&last).unwrap_or_default();
+    match (event["event"].as_str(), event["code"].as_str()) {
+        (Some("checked"), _) if output.status.success() => Judged::Checked,
+        (Some("failed"), Some("address.refused")) => Judged::Refused,
+        // Its sentence never holds the address (`posting/v1`): it may go to the log.
+        _ => Judged::Failed(
+            String::from_utf8_lossy(&output.stderr)
+                .lines()
+                .last()
+                .unwrap_or("kitokey-send said nothing")
+                .to_string(),
+        ),
+    }
+}
+
+/// Adds a destination (D110, PDR-0007 §1, §6): its name a person reads, once; its address judged by
+/// kitokey-send first — refused, nothing is kept —, then kept in the keyring, then the settings name
+/// it, its address shown only as its host and the end of its path. The address is never logged.
+#[tauri::command]
+async fn destination_added(app: AppHandle, shell: State<'_, Shell>, kind: String, name: String, address: String) -> Result<(), Told> {
+    use kitokey_shell::destinations::{self, Destination, Kind};
+    let kind = Kind::named(&kind).ok_or_else(|| shell.told(Failure::Unexpected, "no destination's kind"))?;
+    let name = destinations::name(&name).ok_or_else(|| shell.told(Failure::DestinationUnnamed, "no destination's name"))?;
+    let address = address.trim().to_string();
+    if address.is_empty() || address.contains(['\n', '\r']) {
+        return Err(shell.told(Failure::DestinationRefused, "no address"));
+    }
+    if shell.settings().destinations.iter().any(|kept| kept.name == name) {
+        return Err(shell.told(Failure::DestinationNamed, "a destination already has this name"));
+    }
+    if let Some(why) = shell.keyring.lock().unwrap().clone() {
+        return Err(shell.told(Failure::Keyring, format!("the system's keyring could not be opened ({why})")));
+    }
+    // Away from the window's thread: the program, then the keyring, which may ask the user first.
+    let (judging, named) = (address.clone(), name.clone());
+    match tauri::async_runtime::spawn_blocking(move || judged(&judging, &named)).await {
+        Ok(Judged::Checked) => {}
+        Ok(Judged::Refused) => return Err(shell.told(Failure::DestinationRefused, "the address is refused")),
+        Ok(Judged::Failed(why)) => return Err(shell.told(Failure::ProgramNotStarted, why)),
+        Err(error) => return Err(shell.told(Failure::Unexpected, error)),
+    }
+    let destination = Destination {
+        name: name.clone(),
+        kind,
+        shown: destinations::shown(&address),
+    };
+    // Under the settings' lock, the name looked at again before the keyring is written: two adds
+    // of one name never write over each other's address (#1129).
+    let adding = app.clone();
+    let added = tauri::async_runtime::spawn_blocking(move || {
+        let shell = adding.state::<Shell>();
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        destinations::add(&mut settings.destinations, destination, &address).map_err(|not| match not {
+            destinations::NotAdded::Named => shell.told(Failure::DestinationNamed, "a destination already has this name"),
+            destinations::NotAdded::Keyring(why) => shell.told(Failure::Keyring, why),
+        })?;
+        if let Err(told) = shell.write_or_told(&settings) {
+            // Not named in the file: not kept in the keyring either.
+            let _ = destinations::forget(&name);
+            return Err(told);
+        }
+        *shell.settings.lock().unwrap() = settings;
+        Ok(())
+    })
+    .await;
+    added.map_err(|error| shell.told(Failure::Unexpected, error))??;
+    look_again(&app);
+    Ok(())
+}
+
+/// Where each send is recorded: `sends.json` beside the settings, the shell's own (D110, `sending`).
+fn sends_file() -> PathBuf {
+    settings::file().map_or_else(|| PathBuf::from("sends.json"), |file| file.with_file_name("sends.json"))
+}
+
+/// What a meeting's page offers to send (D110, PDR-0007 §2–§4): nothing for a meeting said confidential, with
+/// no summary, or with no destination set up; else each destination by its name, and whether it was ever sent
+/// to — before its first send, the page says what leaves and where. Its sends, listed; its last send to each
+/// destination with what came of it, said again whenever the page is drawn. Never an address.
+#[derive(serde::Serialize)]
+struct SendingShown {
+    offered: bool,
+    /// Said confidential: each send is asked once more on the page, and confirmed to kitokey-send (D119).
+    confidential: bool,
+    destinations: Vec<DestinationOffered>,
+    sends: Vec<sending::Sent>,
+    last: Vec<sending::Sent>,
+}
+
+#[derive(serde::Serialize)]
+struct DestinationOffered {
+    name: String,
+    /// Its kind, for its mark in the panel (#1238).
+    kind: kitokey_shell::destinations::Kind,
+    first: bool,
+}
+
+fn sending_shown(shell: &Shell, folder: &Path) -> SendingShown {
+    let record = sending::record(&sends_file());
+    let meeting = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    let destinations: Vec<DestinationOffered> = shell
+        .settings()
+        .destinations
+        .iter()
+        .map(|kept| DestinationOffered {
+            name: kept.name.clone(),
+            kind: kept.kind,
+            first: !sending::ever(&record, &kept.name),
+        })
+        .collect();
+    let summary = matches!(read_minutes(folder, shell.language()), Read::Present(_));
+    SendingShown {
+        offered: summary && !destinations.is_empty(),
+        confidential: confidential::marked(folder),
+        destinations,
+        sends: sending::of(&record, meeting).into_iter().cloned().collect(),
+        last: sending::last(&record, meeting).into_iter().cloned().collect(),
+    }
+}
+
+#[tauri::command]
+fn sending_of(shell: State<'_, Shell>, name: String) -> Result<SendingShown, Told> {
+    let folder = session_folder(&shell, &name)?;
+    Ok(sending_shown(&shell, &folder))
+}
+
+/// The outcome of one send, and what the page offers after it.
+#[derive(serde::Serialize)]
+struct SentShown {
+    #[serde(flatten)]
+    outcome: sending::Outcome,
+    sending: SendingShown,
+    /// The switch as it now reads: a confirmed send of a confidential meeting is said under it (D119).
+    confidential: ConfidentialShown,
+}
+
+/// How long the shell waits for kitokey-send: longer than its own 30 s for an answer (`posting/v1`), so that it
+/// says first; past it, the send is said as one that may have arrived, never sent again (OPS1, OPS2).
+const SEND_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
+
+/// Sends a meeting's summary to a destination, on the user's gesture (D110, PDR-0007): a confidential meeting
+/// only when the user confirmed it, that once (D119, PDR-0007 §4 amended) — unconfirmed, refused here before the
+/// program is started, as the program would; confirmed, said to it (`confirmed_confidential`) —; the address read from the
+/// keyring and given on kitokey-send's input with the meeting's name, never among its arguments; one try, its
+/// outcome recorded, whatever it is. The address is never logged, nor the destination's answer.
+#[tauri::command]
+async fn summary_sent(
+    app: AppHandle,
+    shell: State<'_, Shell>,
+    name: String,
+    destination: String,
+    confirmed: Option<bool>,
+) -> Result<SentShown, Told> {
+    use kitokey_shell::destinations;
+    let folder = session_folder(&shell, &name)?;
+    let confidential = confidential::marked(&folder);
+    if confidential && confirmed != Some(true) {
+        return Ok(SentShown {
+            outcome: sending::Outcome::confidential(),
+            sending: sending_shown(&shell, &folder),
+            confidential: confidential_of(&shell, &folder),
+        });
+    }
+    let kept = shell
+        .settings()
+        .destinations
+        .iter()
+        .find(|kept| kept.name == destination)
+        .cloned()
+        .ok_or_else(|| shell.told(Failure::Unexpected, "no such destination"))?;
+    let meeting = named::read(&folder).unwrap_or_else(|| name.clone());
+    let (kind, at) = (kept.kind.as_str(), folder.clone());
+    tracing::info!(kind, "shell.summary_sending");
+    let outcome = tauri::async_runtime::spawn_blocking(move || -> Result<sending::Outcome, String> {
+        let address = destinations::address(&kept.name)?.ok_or_else(|| "the destination's address is not in the keyring".to_string())?;
+        Ok(sent(&at, kind, &address, &meeting, confidential))
+    })
+    .await
+    .map_err(|error| shell.told(Failure::Unexpected, error))?
+    .map_err(|why| shell.told(Failure::Keyring, why))?;
+    // Each send kept with what came of it, a failure too: « perhaps arrived » is said again on a page drawn
+    // again, so that nobody sends twice. A record that cannot be written never hides what came of the send:
+    // a summary that left, said « not sent », would be sent twice. Logged, the outcome said all the same.
+    let meeting = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+    let at = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    if let Err(error) = sending::keep(
+        &sends_file(),
+        &meeting,
+        sending::Sent {
+            destination: destination.clone(),
+            at,
+            outcome: outcome.clone(),
+        },
+    ) {
+        tracing::warn!(error = %error, "shell.send_unrecorded");
+    }
+    match &outcome {
+        sending::Outcome::Sent => tracing::info!("shell.summary_sent"),
+        sending::Outcome::Failed { code, .. } => tracing::warn!(code = code.as_deref().unwrap_or("none"), "shell.summary_not_sent"),
+    }
+    look_again(&app);
+    Ok(SentShown {
+        outcome,
+        sending: sending_shown(&shell, &folder),
+        confidential: confidential_of(&shell, &folder),
+    })
+}
+
+/// Starts kitokey-send for one send (`posting/v1`): the meeting's folder and the destination's kind as its
+/// arguments, the address and the meeting's name on its input — and, for a confidential meeting the user
+/// confirmed, `confirmed_confidential: true` (D118, D119); waits for it within `SEND_DEADLINE`.
+fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, confirmed_confidential: bool) -> sending::Outcome {
+    use std::io::Write as _;
+    let none = sending::Outcome::Failed {
+        code: None,
+        retry_after: None,
+    };
+    let started = std::process::Command::new(program("kitokey-send", "KITOKEY_SEND"))
+        .arg(folder)
+        .args(["--kind", kind])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn();
+    let Ok(mut child) = started else {
+        return none;
+    };
+    let mut input = serde_json::json!({ "address": address, "name": meeting });
+    if confirmed_confidential {
+        input["confirmed_confidential"] = serde_json::Value::Bool(true);
+    }
+    let input = input.to_string();
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let begun = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if begun.elapsed() < SEND_DEADLINE => std::thread::sleep(std::time::Duration::from_millis(100)),
+            // Past the deadline: it may have arrived; never sent again (posting/v1, « Once »).
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return sending::Outcome::Failed {
+                    code: Some("destination.silent".into()),
+                    retry_after: None,
+                };
+            }
+            Err(_) => return none,
+        }
+    }
+    match child.wait_with_output() {
+        Ok(output) => sending::read(&String::from_utf8_lossy(&output.stdout)),
+        Err(_) => none,
+    }
+}
+
+/// Forgets a destination: its address out of the keyring first, then out of the settings; the
+/// keyring refusing, it stays listed, to be removed again (#1129).
+#[tauri::command]
+async fn destination_forgotten(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
+    let forgetting = app.clone();
+    let forgotten = tauri::async_runtime::spawn_blocking(move || {
+        let shell = forgetting.state::<Shell>();
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        kitokey_shell::destinations::remove(&mut settings.destinations, &name).map_err(|why| shell.told(Failure::Keyring, why))?;
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        Ok(())
+    })
+    .await;
+    forgotten.map_err(|error| shell.told(Failure::Unexpected, error))??;
+    look_again(&app);
+    Ok(())
 }
 
 /// A service set up for the summary, with every model it lists (D96).
@@ -3284,8 +4239,24 @@ fn minutes_next(app: &AppHandle) {
     {
         // Freed with its token, under the one lock: « Annuler » after this finds none.
         let mut writing = shell.writing_minutes.lock().unwrap();
-        writing.take();
+        let ended = writing.take();
         shell.minutes_token.lock().unwrap().take();
+        // Said confidential while it was written, and a service wrote the minutes there: written
+        // again here, next (D60). Decided under the lock `confidential_set` reads it under: after
+        // this, that one finds it freed and writes them again itself (#1545).
+        if let Some(ended) = ended.filter(|ended| shell.written_here.lock().unwrap().remove(ended))
+            && matches!(
+                read_minutes(&ended, shell.language()),
+                Read::Present(minutes) if minutes.provider.as_deref().is_some_and(|provider| provider != "local")
+            )
+        {
+            shell.minutes_waiting.lock().unwrap().push_front(Queued {
+                folder: ended,
+                agreed: None,
+                chosen: None,
+                cancel: Cancel::default(),
+            });
+        }
     }
     if *shell.leaving.lock().unwrap() {
         return;
@@ -3371,11 +4342,27 @@ struct Makings {
     /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
     ollama_waiting: HashMap<String, Wait>,
     ollama_recommended: &'static str,
+    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    llm_offer: Option<LlmOffer>,
+    /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
+    llm_failed_said: Option<String>,
+    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
     /// measured for one of its steps, or thirty seconds or less, none (D92).
     left: HashMap<String, u64>,
+    /// Every summary is written to a folder too (D109); those not written there, by their meeting.
+    export: bool,
+    not_exported: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct LlmOffer {
+    file: &'static str,
+    bytes: u64,
+    host: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -3513,6 +4500,9 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, wait)| (named(folder), *wait))
             .collect(),
         ollama_recommended: providers::RECOMMENDED,
+        llm_offer: llm_offer(),
+        llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
+        llm_here: llm_here(),
         stopped: shell
             .stopped
             .lock()
@@ -3521,6 +4511,8 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, what)| (named(folder), *what))
             .collect(),
         left,
+        export: settings.export.is_some(),
+        not_exported: shell.not_exported.lock().unwrap().keys().map(|folder| named(folder)).collect(),
     }
 }
 
@@ -3692,7 +4684,7 @@ fn write_minutes_from(
     // model, they wait, said, and nothing is asked nor sent (D60).
     let wanted = if confidential::marked(&folder) {
         let base = ollama();
-        match confidential::writer(wanted, &base, || providers::ollama_listed(&base)) {
+        match llm::instead_of_silent(confidential::writer(wanted, &base, || providers::ollama_listed(&base)), llm_here()) {
             Ok(choice) => {
                 shell.ollama_waiting.lock().unwrap().remove(&folder);
                 tracing::info!(model = %choice.1, "shell.confidential_written");
@@ -3713,6 +4705,13 @@ fn write_minutes_from(
                 return told(words::minutes(&said, shell.language()));
             }
         }
+    } else if wanted.is_none() {
+        // None named: « Auto », on this computer only, when it is ready (D122).
+        let base = ollama();
+        engines::writer(
+            None,
+            &llm::instead(engines::writing(&base, || providers::ollama_listed(&base)), llm_here()),
+        )
     } else {
         wanted
     };
@@ -3724,7 +4723,8 @@ fn write_minutes_from(
                 return;
             }
             told(words::minutes(&words::Minutes::Unchosen, shell.language()));
-            return open_window_at(app, "#/settings");
+            // At « Écoute et rédaction », where who writes is chosen (D123).
+            return open_window_at(app, "#/settings/listening");
         }
     };
     if !matches!(meeting::transcript(&folder), meeting::Read::Present(transcript) if transcript.complete) {
@@ -3787,6 +4787,7 @@ fn write_minutes_from(
     shell.stopped.lock().unwrap().remove(&folder);
     minuting(app, true);
     let app = app.clone();
+    let formats = settings.formats.clone();
     // The keyring may ask the user first: never on the window's and the tray's thread.
     std::thread::spawn(move || {
         let shell = app.state::<Shell>();
@@ -3809,19 +4810,37 @@ fn write_minutes_from(
         // Said confidential since it was asked: nothing is sent — ended here, made again here (D60).
         let here =
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
+        // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
+        let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address());
+        let address = match &engine {
+            Some(Ok((address, _held))) => address.clone(),
+            _ => provider.clone(),
+        };
         let started = if here() {
             Err(std::io::Error::other("the meeting was said confidential"))
         } else if cancel.cancelled() {
             // Cancelled while the keyring was asked: never started (D92).
             Err(std::io::Error::other("cancelled"))
+        } else if let Some(Err(why)) = &engine {
+            Err(std::io::Error::other(why.clone()))
         } else {
-            Summarising::start(
-                &program("kitokey-summary", "KITOKEY_SUMMARY"),
-                &folder,
-                &provider,
-                &model,
-                key.as_deref(),
-            )
+            // In the format chosen for it, else Settings' default (D130): its file, when it is a
+            // person's own, written beside the settings.
+            let structure = formats::for_making(&mut shell.format_chosen.lock().unwrap(), &folder, &formats.default);
+            let beside = settings::file().and_then(|file| file.parent().map(|folder| folder.join("formats")));
+            beside
+                .ok_or_else(|| std::io::Error::other("this system names no folder for settings"))
+                .and_then(|beside| formats::argument(&formats, &structure, &beside))
+                .and_then(|shape| {
+                    Summarising::start_as(
+                        &program("kitokey-summary", "KITOKEY_SUMMARY"),
+                        &folder,
+                        &address,
+                        &model,
+                        key.as_deref(),
+                        &shape,
+                    )
+                })
         };
         let events = match started {
             Ok((making, events)) => {
@@ -3865,11 +4884,12 @@ fn write_minutes_from(
         // Cancelled by the user (D92), and not written meanwhile: no failure, nothing told.
         let cancelled = cancel.cancelled() && matches!(made, summarising::Made::Failed(..));
         let ended_here = matches!(made, summarising::Made::Failed(..)) && !cancelled && here();
-        // Replaced, the earlier minutes go to the trash — refused, they stay beside, and it is said.
+        // Replaced, the earlier minutes are kept beside as the previous version, the one kept before
+        // going to the trash (D113) — refused, they stay where they were set aside, and it is said.
         let mut kept_beside = None;
         if let Some(previous) = previous {
             match made {
-                summarising::Made::Written(_) if trash::delete(&previous).is_err() => {
+                summarising::Made::Written(_) if keep_previous(&folder, &previous, minutes::PREVIOUS).is_err() => {
                     kept_beside = previous.file_name().map(|name| name.to_string_lossy().into_owned());
                 }
                 summarising::Made::Written(_) => {}
@@ -3884,14 +4904,10 @@ fn write_minutes_from(
         if ended_here {
             return minutes_ended_here(&app, &folder);
         }
-        // Written all the same, said confidential as it ended: written again here, next.
-        if shell.written_here.lock().unwrap().remove(&folder) {
-            shell.minutes_waiting.lock().unwrap().push_front(Queued {
-                folder: folder.clone(),
-                agreed: None,
-                chosen: None,
-                cancel: Cancel::default(),
-            });
+        // Written all the same, said confidential as it ended: written again here, next — decided
+        // as it is freed (`minutes_next`).
+        if matches!(made, summarising::Made::Written(_)) {
+            export_written(&shell, &folder);
         }
         minutes_ended(
             &app,
@@ -3916,6 +4932,132 @@ fn write_minutes_from(
         // where no window of Kitokey has the focus (D92).
         tell_made(&app, &words::minutes(&said, shell.language()), &folder, written);
     });
+}
+
+/// A version a redo replaced, set aside at `aside`, kept beside the new one under `name` in place of
+/// the trash (D113): the one kept there before goes to the trash first, so that one alone is kept.
+fn keep_previous(folder: &Path, aside: &Path, name: &str) -> std::io::Result<()> {
+    let kept = folder.join(name);
+    if kept.exists() {
+        trash::delete(&kept).map_err(std::io::Error::other)?;
+    }
+    std::fs::rename(aside, kept)
+}
+
+/// « Revenir à la version précédente » (D113): the version shown and the one kept swap, so the
+/// same gesture brings back the one left; a person's corrections are in each file, kept with it.
+/// Refused while the meeting is being made.
+#[tauri::command]
+fn previous_back(shell: State<'_, Shell>, name: String, step: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let (shown, kept) = match step.as_str() {
+        "minutes" => (folder.join("minutes.md"), folder.join(minutes::PREVIOUS)),
+        "transcript" => (folder.join("transcript.jsonl"), folder.join(meeting::PREVIOUS)),
+        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
+    };
+    if making(&shell, &folder) {
+        return Err(shell.told(Failure::Busy, format!("{name} is being made")));
+    }
+    // A transcript and the summary made from it are one version (#1070): they go back together.
+    let paired = step == "transcript" && versions(&folder, words::window(shell.language()).minutes_sections).paired();
+    let unwritten = |error: std::io::Error| shell.told(Failure::MeetingFile, error);
+    swap(&shown, &kept).map_err(unwritten)?;
+    // The summary not swapped, the transcript goes back as it was: never one half of a version.
+    if paired && let Err(error) = swap(&folder.join("minutes.md"), &folder.join(minutes::PREVIOUS)) {
+        let _ = swap(&shown, &kept);
+        return Err(unwritten(error));
+    }
+    tracing::info!(step, paired, "shell.previous_back");
+    Ok(())
+}
+
+/// The version kept beside a meeting's summary or transcript (D113) sent to the trash on the user's
+/// confirmation, from « Versions » (D121): the one shown stays. A transcript's goes with the summary
+/// kept with it, one version (#1070). Refused while the meeting is being made.
+#[tauri::command]
+fn previous_forgotten(shell: State<'_, Shell>, name: String, step: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let kept = match step.as_str() {
+        "minutes" => folder.join(minutes::PREVIOUS),
+        "transcript" => folder.join(meeting::PREVIOUS),
+        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
+    };
+    if making(&shell, &folder) {
+        return Err(shell.told(Failure::Busy, format!("{name} is being made")));
+    }
+    let paired = step == "transcript" && versions(&folder, words::window(shell.language()).minutes_sections).paired();
+    trash::delete(&kept).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    if paired {
+        trash::delete(folder.join(minutes::PREVIOUS)).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    }
+    tracing::info!(step, paired, "shell.previous_forgotten");
+    Ok(())
+}
+
+/// The version shown and the one kept beside it trade places, through a third name; on a failure,
+/// each is put back where it was.
+fn swap(shown: &Path, kept: &Path) -> std::io::Result<()> {
+    let between = kept.with_extension("swap");
+    std::fs::rename(kept, &between)?;
+    if let Err(error) = std::fs::rename(shown, kept) {
+        let _ = std::fs::rename(&between, kept);
+        return Err(error);
+    }
+    if let Err(error) = std::fs::rename(&between, shown) {
+        let _ = std::fs::rename(kept, shown);
+        let _ = std::fs::rename(&between, kept);
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// « Exporter chaque compte rendu » (D109): the summary just written, written to the folder chosen
+/// too, by `kitokey-export` (`exporting/v1`), named by its meeting's folder; never a confidential
+/// meeting's, a folder chosen being one a service may copy (D60). Not written there, it is said on
+/// its page until it is.
+fn export_written(shell: &Shell, folder: &Path) {
+    let Some(chosen) = shell.settings().export else {
+        return;
+    };
+    if confidential::marked(folder) {
+        return;
+    }
+    // The example tried is an invented meeting: nothing of it in the user's folder (D126).
+    if shell.examples.lock().unwrap().contains(folder) {
+        return;
+    }
+    let language = shell.language();
+    let said = words::exported(language);
+    let name = meeting_said(folder, language);
+    let to = chosen.join(format!("{}.md", named(folder)));
+    // Each side by the name the user gave it (#1205), else the page's word.
+    let kept = speakers::read(folder);
+    let (me, others) = kept.sides(said.me, said.others);
+    let input = exporting::Input {
+        to: &to,
+        name: &name,
+        transcript: said.transcript,
+        me,
+        others,
+        time: said.time,
+        speaker: said.speaker,
+        text: said.text,
+        dates: None,
+    };
+    let tag = match language {
+        Language::French => "fr",
+        Language::English => "en",
+    };
+    match exporting::markdown(&program("kitokey-export", "KITOKEY_EXPORT"), folder, tag, &input) {
+        Ok(()) => {
+            tracing::info!("shell.exported");
+            shell.not_exported.lock().unwrap().remove(folder);
+        }
+        Err(why) => {
+            tracing::warn!(detail = %why, "shell.export_failed");
+            shell.not_exported.lock().unwrap().insert(folder.to_path_buf(), why);
+        }
+    }
 }
 
 /// The minutes' entry while they are written, and after.
@@ -3945,6 +5087,17 @@ fn open_window_at(app: &AppHandle, page: &str) {
 /// Shows a notification. A desktop that shows none is no reason to stop anything.
 fn tell(app: &AppHandle, notice: &Notice) {
     let _ = app.notification().builder().title(&notice.title).body(&notice.body).show();
+}
+
+/// A meeting's minutes, their sections named as the page names them in `language`: v1 to v4's
+/// three by their place, v5's by their ids (D111).
+fn read_minutes(folder: &Path, language: Language) -> Read<minutes::Minutes> {
+    let words = words::window(language);
+    minutes::minutes_named(
+        folder,
+        words.minutes_sections,
+        &minutes::named_by_id(words.minutes_sections, words.structure_sections),
+    )
 }
 
 /// Puts the tray in a state: its entry's words, whether it answers, and its icon.
@@ -4097,28 +5250,6 @@ fn listen(app: &AppHandle, said: &Receiver<Said>, trial: Option<&Path>, found: b
                     }
                 }
                 Err(error) => tracing::error!(kind = ?error.kind(), "shell.context_not_taken"),
-            }
-            drop(next);
-            // The models chosen at rest, the meeting's own the same way; then none for the next.
-            let mut next = shell.next_models.lock().unwrap();
-            match meeting_models::taken(folder, &mut next) {
-                Ok(()) => {
-                    if let Some(Err(error)) = next_models_file().map(|file| meeting_models::keep_next(&file, &next)) {
-                        tracing::error!(kind = ?error.kind(), "shell.models_not_cleared");
-                    }
-                }
-                Err(error) => tracing::error!(kind = ?error.kind(), "shell.models_not_taken"),
-            }
-            drop(next);
-            // The language chosen at rest, the meeting's own the same way (D99); then none for the next.
-            let mut next = shell.next_language.lock().unwrap();
-            match spoken::taken(folder, &mut next) {
-                Ok(()) => {
-                    if let Some(Err(error)) = next_language_file().map(|file| spoken::keep_next(&file, None)) {
-                        tracing::error!(kind = ?error.kind(), "shell.language_not_cleared");
-                    }
-                }
-                Err(error) => tracing::error!(kind = ?error.kind(), "shell.language_not_taken"),
             }
             drop(next);
             // Kept beside the settings while it runs: a Kitokey started again finds it (#773).
@@ -4356,7 +5487,9 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         return Err((Failure::ModelAbsent, "no model on this computer".to_string()));
     }
     // Made again with the context: its minutes too, when it had some or the settings make them.
-    let minutes_after = again == Again::Settings && (folder.join("minutes.md").is_file() || settings.after == After::Minutes);
+    // Made again with the context: its minutes too, when it had some or the settings make them. Made
+    // again by Refaire…, the transcript alone: its summary is kept, as the panel says (the decider, D113).
+    let minutes_after = again == Again::Settings && minutes_after(&folder, settings.after);
     // Set aside under a name of its own, never written over; put back if the new one is not made.
     let current = folder.join("transcript.jsonl");
     let previous = match sessions::set_aside(&current, true) {
@@ -4414,8 +5547,9 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         let here = heard(&shell, &folder, &made, cancel.cancelled());
         drop(running);
         transcribing(&app, false);
-        // Replaced, the earlier transcript goes to the trash — refused, it stays beside, and it is
-        // said; not replaced, it is put back — failing that, it is said where it is.
+        // Replaced, the earlier transcript is kept beside as the previous version, the one kept before
+        // going to the trash (D113) — refused, it stays where it was set aside, and it is said; not
+        // replaced, it is put back — failing that, it is said where it is.
         let mut kept_beside = None;
         let redoing = shell.redoing.lock().unwrap().take();
         // Cancelled with none whole before it: what it began is no version, nor taken up by the
@@ -4427,9 +5561,19 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
             let name = previous.file_name().map(|name| name.to_string_lossy().into_owned());
             let written = matches!(made, Made::Written(_));
             if let Some(not_put_back) = sessions::settle(&current, &previous, written, |previous| {
-                trash::delete(previous).map_err(std::io::Error::other)
+                keep_previous(&folder, previous, meeting::PREVIOUS)
             }) {
                 kept_beside = name.map(|name| (name, not_put_back));
+            }
+            // The voices a person gave the one replaced, carried to the new one by their stretch of the clock (D131,
+            // D113), before its summary reads it; the making's lock held, as a correction holds it. Those it holds
+            // no line for stay in the previous version, and its page says how many.
+            if written {
+                let _writing = shell.transcription.lock().unwrap();
+                match voices::carried(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)) {
+                    Ok(lost) => tracing::info!(lost = lost.len(), "shell.voices_carried"),
+                    Err(refused) => tracing::warn!(?refused, "shell.voices_not_carried"),
+                }
             }
         }
         if *shell.leaving.lock().unwrap() {
@@ -4583,7 +5727,8 @@ fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
     *shell.transcript_token.lock().unwrap() = Some(cancel.clone());
     hearing(&shell, &folder, &hearer);
     // Its summary follows, as the settings say now: the page's one bar has two parts (D92).
-    *shell.hearing_then.lock().unwrap() = settings.after == settings::After::Minutes;
+    let example = shell.examples.lock().unwrap().contains(&folder);
+    *shell.hearing_then.lock().unwrap() = example || settings.after == settings::After::Minutes;
     transcribing(app, true);
     let heard_folder = folder;
     let app = app.clone();
@@ -4594,7 +5739,7 @@ fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
         // the two steps before the transcript is said ended (D92).
         let follows = matches!(made, Made::Written(_))
             && !cancel.cancelled()
-            && shell.reread().is_ok_and(|settings| settings.after == settings::After::Minutes);
+            && (example || shell.reread().is_ok_and(|settings| settings.after == settings::After::Minutes));
         if follows {
             shell.between.lock().unwrap().insert(heard_folder.clone());
         }
@@ -4676,12 +5821,13 @@ fn published_named(index: usize) -> Option<Published> {
 fn offer(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let wanted = published();
-    let size = model::size(wanted.bytes);
-    tell(app, &words::model_needed(shell.language(), &size, wanted.host));
+    tell(app, &words::model_needed(shell.language(), wanted.bytes, wanted.host));
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
         let shell = app.state::<Shell>();
-        let _ = shell.download.set_text(words::download(shell.language(), &size, wanted.host));
+        let _ = shell
+            .download
+            .set_text(words::download(shell.language(), wanted.bytes, wanted.host));
         let _ = shell.download.set_enabled(true);
         if !shell
             .menu
@@ -4794,9 +5940,83 @@ fn pull(app: &AppHandle) {
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.model_pull_failed");
         }
-        tell(&app, &words::pulled(&outcome, providers::RECOMMENDED, shell.language()));
+        tell(&app, &words::pulled(&outcome, shell.language()));
         waiting(&app, true);
         // The confidential minutes that waited for a model of Ollama's: made now (D60).
+        if outcome.is_ok() {
+            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            for folder in waited {
+                write_minutes_from(&app, folder, None, None, true, Cancel::default());
+            }
+        }
+    });
+}
+
+/// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
+fn llm_published() -> Option<Published> {
+    if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
+        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
+            return None;
+        };
+        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
+        return Some(Published {
+            address: leaked(address),
+            host: leaked(registry::host(address)),
+            bytes: bytes.parse().ok()?,
+            sha256: leaked(sha256),
+        });
+    }
+    registry::engine(registry::SHIPPED).ok()
+}
+
+/// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
+fn llm_offer() -> Option<LlmOffer> {
+    if llm_here() || !llm_launch().program.is_file() {
+        return None;
+    }
+    llm_published().map(|wanted| LlmOffer {
+        file: llm::MODEL,
+        bytes: wanted.bytes,
+        host: wanted.host,
+    })
+}
+
+/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
+#[tauri::command]
+fn llm_fetch(app: AppHandle) {
+    let Some(wanted) = llm_published() else {
+        return tracing::error!("shell.llm_unlisted");
+    };
+    if llm_here() {
+        return;
+    }
+    let shell = app.state::<Shell>();
+    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
+        return;
+    }
+    *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
+    *shell.llm_failed.lock().unwrap() = None;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
+            if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
+                *far = held;
+            }
+        });
+        let shell = app.state::<Shell>();
+        *shell.fetched.lock().unwrap() = None;
+        *shell.fetching.lock().unwrap() = false;
+        if let Err(why) = &outcome {
+            tracing::error!(detail = %why, "shell.llm_fetch_failed");
+        }
+        let notice = words::llm_fetched(&outcome, shell.language());
+        if outcome.is_err() {
+            *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
+        }
+        tell(&app, &notice);
+        // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
             for folder in waited {
@@ -4871,7 +6091,7 @@ fn fetch(app: &AppHandle, index: usize) {
         let chosen = shell.settings().model == to;
         tell(&app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
-            let text = words::download(shell.language(), &model::size(published().bytes), published().host);
+            let text = words::download(shell.language(), published().bytes, published().host);
             return label(&app, Some(text), true);
         }
         if index != 0 {
@@ -4914,7 +6134,7 @@ fn relabel(app: &AppHandle) {
         let default = model::file(&model::DEFAULT);
         let text = match shell.fetched.lock().unwrap().as_ref() {
             Some((file, held, _)) if file == default => words::fetching(shell.language(), *held, wanted.bytes),
-            _ => words::download(shell.language(), &model::size(wanted.bytes), wanted.host),
+            _ => words::download(shell.language(), wanted.bytes, wanted.host),
         };
         let _ = shell.download.set_text(text);
     });
@@ -5010,7 +6230,7 @@ fn of_meeting(app: &AppHandle, notice: &Notice, folder: &Path) -> Notice {
 /// A meeting as a sentence names it: its title, else when it was recorded (D92).
 fn meeting_said(folder: &Path, language: Language) -> String {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let title = named::read(folder).or_else(|| minutes::title(folder));
+    let (title, _) = sessions::title_of(folder);
     let started = chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d_%H-%M").ok();
     words::meeting(title.as_deref(), started, chrono::Local::now().date_naive(), language)
 }

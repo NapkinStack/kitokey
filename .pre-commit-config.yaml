@@ -18,9 +18,13 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         stages: [pre-commit]  # its own default adds the push
-        # One file, by its path: axe-core's 637 KB, a test asset vendored for the shell's e2e (D106), pinned by
-        # its SHA-256 and checked before it is injected, never shipped. Every other file keeps the limit.
-        exclude: ^modules/shell/scripts/vendor/axe-core-4\.14\.0/axe\.min\.js$
+        # Two files, each by its path; every other file keeps the limit.
+        # - axe-core's 637 KB, a test asset vendored for the shell's e2e (D106), pinned by its SHA-256 and
+        #   checked before it is injected, never shipped.
+        # - The shell's THIRD-PARTY-NOTICES.html, about 800 KB (D102): text made by cargo-about from Cargo.lock,
+        #   480 crates each under its licence's text, held true by modules/shell/tests/notices.rs. Apache-2.0's
+        #   51 copies differ by the copyright lines they carry, so none can be dropped.
+        exclude: ^modules/shell/(scripts/vendor/axe-core-4\.14\.0/axe\.min\.js|THIRD-PARTY-NOTICES\.html)$
       # Also outside a git merge: Copier writes its update conflicts straight into the
       # files. The configuration its documentation recommends.
       - id: check-merge-conflict
@@ -43,7 +47,7 @@ repos:
   # GitHub files validated against their schemas, bundled in the tool: offline.
   # The workflows are covered by actionlint.
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df  # frozen: 0.39.0
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # frozen: 0.40.0
     hooks:
       - id: check-dependabot
       - id: check-github-issue-forms
@@ -51,7 +55,7 @@ repos:
 
   # Workflow security. Offline, so local and CI results are identical.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7  # frozen: v1.32.0
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
         # An empty token variable makes zizmor refuse its option before --offline counts (#327).
@@ -70,7 +74,7 @@ repos:
   # overwritten is seen at commit, not after a run (72470a8). F and PLW2901 only, on the shell's
   # and capture's scripts. The version contracts and platform lock.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 44b5042edab9382aba712eed4f9c7bab7a3d6a3e  # frozen: v0.17.0
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
     hooks:
       - id: ruff-check
         args: [--isolated, --select, "F,PLW2901"]
@@ -112,17 +116,35 @@ repos:
       # Git reads trailers from the message's last paragraph only: an Agent-Session line above a
       # blank line — before a Co-Authored-By given in its own -m, say — names no session, and
       # pr-check would say so only after the push. Git itself judges here: a message that names
-      # a session git does not read as a trailer is refused, with the correction.
+      # a session git does not read as a trailer is refused, with the correction. A rebase or a
+      # cherry-pick never runs this hook: .nstack/fitness-before-push.sh reads the same before a push.
+      # In an agent's session (NSTACK_AGENT, set by nstack agent run), a message with no session is
+      # refused: git merge runs this hook too; pr-check reads an agent's merges in CI (D301, #557).
       - id: agent-session-trailer
         name: "Agent-Session in the last paragraph: no blank line inside the trailer block"
         language: system
         entry: >-
-          sh -c 'grep -qiE "^agent-session[[:blank:]]*:" "$1" || exit 0;
+          sh -c 'if ! grep -qiE "^agent-session[[:blank:]]*:" "$1"; then [ -z "$NSTACK_AGENT" ] && exit 0;
+          echo "Agent $NSTACK_AGENT: every commit you make, a merge too, carries Agent-Session: <your session>
+          in its last paragraph: add -m \"Agent-Session: <your session>\" after your message. A merge: git merge
+          origin/main -m \"Merge origin/main\" -m \"Agent-Session: <your session>\"; one stopped on a conflict,
+          once resolved: git commit -m \"Merge origin/main\" -m \"Agent-Session: <your session>\"." >&2; exit 1; fi;
           git interpret-trailers --parse --no-divider "$1" | grep -qi "^agent-session:" && exit 0;
           echo "Agent-Session is not in the last paragraph of the message, so git reads no session: put it
           with Co-Authored-By and any other trailer in one block, no blank line between them." >&2;
           exit 1' --
         stages: [commit-msg]
+
+      # At a commit, the formatter each module declares (commands.format), on the modules whose
+      # files are staged: a module's own command, in seconds, never a build. Where nstack, or the
+      # module's tool, is not installed here, it says so and lets the commit go: Module checks
+      # judges in CI. .nstack/format-before-commit.sh.
+      - id: nstack-format
+        name: NapkinStack modules' formatters (commands.format)
+        language: system
+        entry: sh .nstack/format-before-commit.sh
+        pass_filenames: false
+        stages: [pre-commit]
 
       # Before a push, the fitness functions CI runs on every pull request — a fault seen here,
       # not after a round trip. The skills are left to CI: what they are generated from is

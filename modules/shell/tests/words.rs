@@ -389,10 +389,10 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
 #[test]
 fn the_model_is_offered_with_its_size_and_host_and_its_fetch_is_said() {
     for language in BOTH {
-        let entry = words::download(language, "874 MB", "huggingface.co");
-        assert!(entry.contains("874 MB") && entry.contains("huggingface.co"), "{entry}");
+        let entry = words::download(language, 874_188_075, "huggingface.co");
+        assert!(entry.contains("874") && entry.contains("huggingface.co"), "{entry}");
         // The notice names the very entry to choose, and keeps the recording.
-        let needed = words::model_needed(language, "874 MB", "huggingface.co");
+        let needed = words::model_needed(language, 874_188_075, "huggingface.co");
         assert!(needed.body.contains(&entry), "{}", needed.body);
         let kept = if language == Language::French {
             "L’enregistrement est conservé"
@@ -995,11 +995,11 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         assert!(!sentence.contains('\''), "{sentence}");
     }
     assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
-    assert!(french.welcome_ollama_silent.contains("ordinateur\u{a0}:") && french.welcome_ollama_silent.contains("ollama.com"));
+    assert!(french.welcome_ollama_silent.contains("pas\u{a0}:") && !french.welcome_ollama_silent.contains("ollama.com"));
     assert_eq!(french.welcome_private[0], "Mode privé");
     assert_eq!(english.welcome_private[0], "Private mode");
     assert_eq!(english.welcome_connected[0], "Connected mode");
-    assert!(english.welcome_ollama_silent.contains("ollama.com"));
+    assert!(!english.welcome_ollama_silent.contains("ollama.com"));
 }
 
 #[test]
@@ -1009,8 +1009,30 @@ fn the_context_s_words_are_said_in_both_languages_french_typeset_as_french() {
     // The field's name, as D59's criterion says it.
     assert_eq!(french.context_label, "De quoi parle la réunion\u{202f}? Qui y participe\u{202f}?");
     assert_eq!(english.context_label, "What’s the meeting about? Who’s attending?");
-    assert_eq!(french.context_redo, "Refaire avec ce contexte");
+    // Its button names what it starts (D113, the decider, 2026-11-18): the transcript, and the summary
+    // after it where one follows — as `context_changed` says what was made.
+    assert_eq!(
+        french.context_redo,
+        ["Refaire la transcription", "Refaire la transcription et le compte rendu"]
+    );
+    assert_eq!(
+        english.context_redo,
+        ["Write the transcript again", "Write the transcript and the summary again"]
+    );
+    // So does the summary's, made again with a transcript's corrections (D113).
+    assert_eq!(french.redo_corrections, "Refaire le compte rendu avec les corrections");
+    assert_eq!(english.redo_corrections, "Write the summary again with your edits");
+    // The transcript's redo panel says the summary there is kept (the decider, 2026-11-18).
+    assert_eq!(
+        french.redo_keeps_minutes,
+        "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin."
+    );
+    assert_eq!(
+        english.redo_keeps_minutes,
+        "The current summary is kept; write it again afterwards if needed."
+    );
     for sentence in [
+        french.redo_keeps_minutes,
         french.context_label,
         french.context_example,
         french.context_why,
@@ -1062,17 +1084,22 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
         (english.confidential_left_sound, 1),
         (french.confidential_left_transcript, 1),
         (english.confidential_left_transcript, 1),
-        (french.confidential_fetch, 1),
-        (english.confidential_fetch, 1),
+        (french.minutes_fetch_then, 0),
+        (english.minutes_fetch_then, 0),
     ] {
         assert_eq!(said.matches("{}").count(), holes, "{said}");
     }
-    // Waiting for Ollama, said in a notification too, the model it would fetch named.
+    // Waiting for the engine on this computer, said in a notification too, by its role: never
+    // Ollama's name nor the id of the model it would fetch (D145).
     for language in [Language::French, Language::English] {
         for silent in [true, false] {
             let said = words::minutes(&words::Minutes::OllamaWaits { silent }, language);
-            assert!(said.body.contains("Ollama"), "{}", said.body);
-            assert_eq!(said.body.contains(kitokey_shell::providers::RECOMMENDED), !silent, "{}", said.body);
+            assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
+            assert!(
+                !said.body.contains("Ollama") && !said.body.contains(kitokey_shell::providers::RECOMMENDED),
+                "{}",
+                said.body
+            );
         }
     }
     let said = words::minutes(&words::Minutes::OllamaWaits { silent: false }, Language::French);
@@ -1240,7 +1267,7 @@ const STILL_WRONG: &str = include_str!("words_still_wrong.txt");
 
 /// The sentences still without their comment, counted: 602 keys would be three review budgets.
 /// The number only goes down, as the list does.
-const WITHOUT_COMMENT: usize = 193;
+const WITHOUT_COMMENT: usize = 12;
 
 /// A sentence of `src/words.rs`, as the file arranges it.
 #[derive(Debug)]
@@ -1708,6 +1735,467 @@ fn no_sentence_says_a_word_the_lexicon_refuses() {
     still_wrong("lexicon", wrong);
 }
 
+/// What D124's rules can tell apart in a sentence (`docs/voice.md`, V1, V3, V6): each rule a
+/// sentence breaks, by its name. A test reads the literal only: what fills a placeholder is the
+/// review's.
+fn broken(text: &str) -> Vec<&'static str> {
+    let mut rules = Vec::new();
+    let lower = text.to_lowercase();
+    // Each word as written, quotes and the punctuation around it left out.
+    let tokens: Vec<&str> = text
+        .split(|c: char| c.is_whitespace())
+        .map(|token| token.trim_matches(|c: char| "«»“”‘’\"'(),;!?.:".contains(c)))
+        .filter(|token| !token.is_empty())
+        .collect();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    if text.contains('\u{2014}') {
+        rules.push("dash");
+    }
+    let arrow = |c: char| matches!(c, '\u{2190}'..='\u{21ff}' | '\u{27f0}'..='\u{27ff}' | '\u{2900}'..='\u{297f}');
+    if text.chars().any(arrow) || text.contains("->") || text.contains("=>") {
+        rules.push("arrow");
+    }
+    if text.contains('\u{2026}') || text.contains("...") {
+        rules.push("ellipsis");
+    }
+    if words.iter().any(|word| ["modèle", "modèles", "model", "models"].contains(word)) {
+        rules.push("model");
+    }
+    const DOMAINS: [&str; 9] = ["com", "ai", "io", "co", "org", "net", "fr", "dev", "app"];
+    let domain = |token: &str| {
+        let parts: Vec<&str> = token.split('.').collect();
+        parts.len() > 1
+            && parts
+                .iter()
+                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+            && DOMAINS.contains(&parts[parts.len() - 1].to_ascii_lowercase().as_str())
+    };
+    let address = |token: &str| {
+        token.split('.').count() == 4
+            && token
+                .split('.')
+                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+    };
+    if text.contains("://")
+        || words.contains(&"localhost")
+        || tokens
+            .iter()
+            .any(|token| domain(token) || address(token.split(':').next().unwrap()))
+    {
+        rules.push("host");
+    }
+    // A port: a colon after a letter or a digit, then three digits or more (a time has two); a colon
+    // after a space, then digits (« port :8080 »); or the word « port » followed by digits, with or
+    // without its colon (« le port 8080 », "port: 8080").
+    let digits_after = |rest: &str| rest.chars().take_while(char::is_ascii_digit).count();
+    let port = text.char_indices().any(|(at, c)| {
+        let before = text[..at].chars().next_back();
+        c == ':'
+            && (before.is_some_and(char::is_alphanumeric) && digits_after(&text[at + 1..]) >= 3
+                || before.is_some_and(char::is_whitespace) && digits_after(&text[at + 1..]) >= 2)
+    }) || words
+        .windows(2)
+        .any(|pair| ["port", "ports"].contains(&pair[0]) && pair[1].chars().all(|c| c.is_ascii_digit()));
+    if port {
+        rules.push("port");
+    }
+    let path = |token: &&str| {
+        !token.contains("://")
+            && (token.starts_with('/')
+                || token.starts_with("~/")
+                || token.contains('\\')
+                || token.split('/').filter(|part| !part.is_empty()).count() > 1)
+    };
+    if tokens.iter().any(path) {
+        rules.push("path");
+    }
+    // An engine's own id: its family's name, or a word where letters and digits meet across a
+    // « - », a « . » or a « : » (`whisper-large-v3`, `llama3.2:3b`).
+    let id = |token: &&str| {
+        token.chars().any(|c| c.is_ascii_alphabetic())
+            && token.chars().any(|c| c.is_ascii_digit())
+            && token.contains(['-', '.', ':'])
+            && token.chars().all(|c| c.is_ascii_alphanumeric() || "-.:_".contains(c))
+    };
+    if words.iter().any(|word| ["whisper", "ggml", "gguf"].contains(word)) || tokens.iter().any(id) {
+        rules.push("engine_id");
+    }
+    const UNDER_A_MEGABYTE: [&str; 10] = ["o", "B", "ko", "kB", "KB", "Ko", "KiB", "Kio", "octets", "bytes"];
+    if tokens
+        .iter()
+        .any(|token| UNDER_A_MEGABYTE.contains(token) || ["octet", "byte"].contains(token))
+    {
+        rules.push("bytes");
+    }
+    rules
+}
+
+/// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
+/// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
+/// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
+const KEPT: [(&str, &str, &str); 32] = [
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Searching…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
+    (
+        "ellipsis",
+        r#"window.seeking[0] "Recherche…""#,
+        "an action in progress, the search still reading (D127 c2)",
+    ),
+    (
+        "ellipsis",
+        r#"window.version_forget[0] "Delete…""#,
+        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
+    ),
+    (
+        "ellipsis",
+        r#"window.version_forget[0] "Supprimer…""#,
+        "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
+    ),
+    (
+        "ellipsis",
+        r#"window.meeting_redo[0] "Redo…""#,
+        "a button that opens a dialog, a card's redo set to its step (D160)",
+    ),
+    (
+        "ellipsis",
+        r#"window.meeting_redo[0] "Refaire…""#,
+        "a button that opens a dialog, a card's redo set to its step (D160)",
+    ),
+    (
+        "ellipsis",
+        r#"menu.minuting[0] "Rédaction du compte rendu…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"menu.minuting[0] "Writing summary…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"menu.stopping[0] "Arrêt en cours…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"menu.stopping[0] "Stopping…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"menu.transcribing[0] "Transcribing…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"menu.transcribing[0] "Transcription en cours…""#,
+        "an action in progress, in the tray's menu",
+    ),
+    (
+        "ellipsis",
+        r#"window.chip_making[0] "Compte rendu…""#,
+        "a meeting's label while its summary is written",
+    ),
+    (
+        "ellipsis",
+        r#"window.chip_making[0] "Summary…""#,
+        "a meeting's label while its summary is written",
+    ),
+    (
+        "ellipsis",
+        r#"window.chip_transcribing[0] "Transcript…""#,
+        "a meeting's label while it is transcribed",
+    ),
+    (
+        "ellipsis",
+        r#"window.chip_transcribing[0] "Transcription…""#,
+        "a meeting's label while it is transcribed",
+    ),
+    ("ellipsis", r#"window.choose[0] "Choisir…""#, "opens the system's folder chooser"),
+    ("ellipsis", r#"window.choose[0] "Choose…""#, "opens the system's folder chooser"),
+    (
+        "ellipsis",
+        r#"window.keep_other[0] "Autre durée…""#,
+        "an entry that opens the field of a duration",
+    ),
+    (
+        "ellipsis",
+        r#"window.keep_other[0] "Other duration…""#,
+        "an entry that opens the field of a duration",
+    ),
+    (
+        "ellipsis",
+        r#"window.record_starting[0] "Démarrage…""#,
+        "the record button while the recording starts",
+    ),
+    (
+        "ellipsis",
+        r#"window.record_starting[0] "Starting…""#,
+        "the record button while the recording starts",
+    ),
+    (
+        "ellipsis",
+        r#"window.record_stopping[0] "Arrêt…""#,
+        "the record button while the recording stops",
+    ),
+    (
+        "ellipsis",
+        r#"window.record_stopping[0] "Stopping…""#,
+        "the record button while the recording stops",
+    ),
+    ("ellipsis", r#"window.send_open[0] "Envoyer…""#, "opens the choice of a channel"),
+    ("ellipsis", r#"window.send_open[0] "Send…""#, "opens the choice of a channel"),
+    (
+        "ellipsis",
+        r#"window.send_sending[0] "Envoi vers «\u{a0}{}\u{a0}»…""#,
+        "a sending in progress",
+    ),
+    ("ellipsis", r#"window.send_sending[0] "Sending to “{}”…""#, "a sending in progress"),
+    (
+        "ellipsis",
+        r#"window.speakers_open[0] "Name the speakers…""#,
+        "opens the naming of the speakers",
+    ),
+    (
+        "ellipsis",
+        r#"window.speakers_open[0] "Nommer les intervenants…""#,
+        "opens the naming of the speakers",
+    ),
+    ("ellipsis", r#"window.testing[0] "Test en cours…""#, "a test in progress"),
+    ("ellipsis", r#"window.testing[0] "Testing…""#, "a test in progress"),
+];
+
+/// D124: no em dash, no arrow, no decorative « … », no « modèle » nor "model", no host, port,
+/// path, engine's raw id or size under 1 Mo, in any sentence of either language (`docs/voice.md`,
+/// V1, V3, V6; PDR-0008). What a screen's pull request has still to rewrite is listed, the list
+/// only shrinking; what is right to keep is `KEPT`, one sentence at a time.
+#[test]
+fn no_sentence_holds_ai_typography_the_word_model_or_raw_data() {
+    let mut wrong: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+    let mut kept_used = Vec::new();
+    for sentence in sentences() {
+        let name = sentence.name();
+        for rule in broken(&sentence.text) {
+            match KEPT.iter().position(|(kept, key, _)| *kept == rule && *key == name) {
+                Some(at) => kept_used.push(at),
+                None => wrong.entry(rule).or_default().push(name.clone()),
+            }
+        }
+    }
+    let stale: Vec<_> = (0..KEPT.len()).filter(|at| !kept_used.contains(at)).map(|at| KEPT[at].1).collect();
+    assert!(
+        stale.is_empty(),
+        "`KEPT` names a sentence that no longer breaks its rule: remove it\n{stale:#?}"
+    );
+    for (_, _, reason) in KEPT {
+        assert!(!reason.is_empty());
+    }
+    for rule in ["dash", "arrow", "ellipsis", "model", "host", "port", "path", "engine_id", "bytes"] {
+        still_wrong(rule, wrong.remove(rule).unwrap_or_default());
+    }
+}
+
+/// A port alone, with no host before it, is told in both languages: after a space and a colon, or
+/// after the word « port » (sam's survivor on #1277, V3: « port :8080 » passed).
+#[test]
+fn a_port_is_told_after_a_space_or_the_word_port_in_both_languages() {
+    for english in [
+        "Kitokey listens on port :8080",
+        "Kitokey listens on port 8080",
+        "Ollama isn’t responding on :11434",
+    ] {
+        assert_eq!(broken(english), ["port"], "{english}");
+    }
+    for french in [
+        "Kitokey écoute sur le port\u{a0}:8080",
+        "Kitokey écoute sur le port 8080",
+        "Ollama ne répond pas sur\u{a0}:11434",
+    ] {
+        assert_eq!(broken(french), ["port"], "{french}");
+    }
+}
+
+/// Each rule of D124 tells its case from the sentences it must leave alone: a time is no port, a
+/// menu's path no file's, Mistral no engine's id, a size in Mo none under 1 Mo.
+#[test]
+fn each_rule_of_d124_tells_its_case_apart() {
+    let breaks = |text: &str| broken(text);
+    assert_eq!(breaks("Votre micro : rien depuis 2 min — enregistrement en cours."), ["dash"]);
+    assert_eq!(breaks("Réglages → Avancé"), ["arrow"]);
+    assert_eq!(breaks("Settings -> Advanced"), ["arrow"]);
+    assert_eq!(breaks("Clients, RH, santé…"), ["ellipsis"]);
+    assert_eq!(breaks("Topic, participants..."), ["ellipsis"]);
+    assert_eq!(breaks("Télécharger le modèle"), ["model"]);
+    assert_eq!(breaks("Choose a model"), ["model"]);
+    assert_eq!(breaks("Ollama est gratuit, sur ollama.com."), ["host"]);
+    assert_eq!(breaks("starting with https://"), ["host"]);
+    assert_eq!(breaks("Kitokey écoute sur 127.0.0.1:43567"), ["host", "port"]);
+    assert_eq!(breaks("Le dossier C:\\Réunions est plein"), ["path"]);
+    assert_eq!(breaks("Placez le fichier dans /srv/reunions"), ["path"]);
+    assert_eq!(breaks("par exemple whisper-large-v3"), ["engine_id"]);
+    assert_eq!(breaks("Téléchargez llama3.2:3b"), ["engine_id"]);
+    assert_eq!(breaks("Télécharger (300 ko)"), ["bytes"]);
+    assert_eq!(breaks("Download (300 kB)"), ["bytes"]);
+    for right in [
+        "Réunion de 10:30",
+        "Rendez-vous à 10\u{a0}h\u{a0}30, port de Brest",
+        "Export: 3 files",
+        "Seul le texte part vers Mistral. Le son reste ici.",
+        "Refaire\u{a0}› Avancé",
+        "Transcrire (300 Mo, une seule fois)",
+        "Download (1.5 GB)",
+        "Compte rendu prêt.",
+        "Point hebdo · 42\u{202f}%",
+    ] {
+        assert_eq!(breaks(right), Vec::<&str>::new(), "{right}");
+    }
+}
+
+/// D145's patterns, as its criterion writes them, case ignored: an address
+/// (`\d+\.\d+\.\d+\.\d+`), a port (`:\d{2,5}\b`), a domain (`\.(co|com|ai)\b`) or an engine's name.
+fn technical(text: &str) -> Vec<&'static str> {
+    // A placeholder (`{minutes:02}`) is filled before it is read: its own words are no sentence.
+    let mut said = String::new();
+    let mut depth = 0;
+    for c in text.chars() {
+        match c {
+            '{' => depth += 1,
+            '}' if depth > 0 => depth -= 1,
+            _ if depth == 0 => said.push(c),
+            _ => {}
+        }
+    }
+    let lower = said.to_lowercase();
+    let chars: Vec<char> = lower.chars().collect();
+    let digits = |from: usize| chars[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let word_ends = |at: usize| chars.get(at).is_none_or(|c| !(c.is_alphanumeric() || *c == '_'));
+    let mut found = Vec::new();
+    let address = (0..chars.len()).any(|at| {
+        let mut at = at;
+        for part in 0..4 {
+            let run = digits(at);
+            if run == 0 {
+                return false;
+            }
+            at += run;
+            if part < 3 {
+                if chars.get(at) != Some(&'.') {
+                    return false;
+                }
+                at += 1;
+            }
+        }
+        true
+    });
+    if address {
+        found.push("address");
+    }
+    if (0..chars.len()).any(|at| chars[at] == ':' && (2..=5).contains(&digits(at + 1)) && word_ends(at + 1 + digits(at + 1))) {
+        found.push("port");
+    }
+    if ["co", "com", "ai"].iter().any(|tld| {
+        lower
+            .match_indices(&format!(".{tld}"))
+            .any(|(at, _)| word_ends(lower[..at].chars().count() + 1 + tld.len()))
+    }) {
+        found.push("domain");
+    }
+    if ["ollama", "qwen", "whisper", "mistral", "ggml", "gguf"]
+        .iter()
+        .any(|name| lower.contains(name))
+    {
+        found.push("engine");
+    }
+    found
+}
+
+/// The sentences D145 lets name a host or an engine: a caption that says where a download comes
+/// from (« Depuis huggingface.co, vérifié »), what « Détails » shows, and a help line that tells the
+/// person what to do with a program they must act on themselves (V9). Each one by its field, with
+/// its reason.
+const TECHNICAL_KEPT: [(&str, &str); 2] = [
+    ("ollama_silent", "V9 help line: the person opens Ollama themselves"),
+    ("offered_needs_ollama", "V9 help line: the person installs Ollama themselves"),
+];
+
+/// The entry of the Kitokey icon's menu that fetches the default model keeps its host, filled at run
+/// time: a menu has no caption, and the click on it is the person's agreement (#1480), so where the
+/// download comes from is read before the click (the framer, D145 2/3). The one entry kept so.
+#[test]
+fn the_menu_s_download_entry_keeps_its_host_a_menu_having_no_caption() {
+    for language in [Language::French, Language::English] {
+        let entry = words::download(language, 874_188_075, "huggingface.co");
+        assert_eq!(technical(&entry), ["domain"], "{entry}");
+    }
+}
+
+/// D145 (audit B1, §4): no host, port, domain or engine's name on Kitokey's face, in a button, a
+/// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`, and the
+/// menu's download entry, filled at run time (`the_menu_s_download_entry_keeps_its_host_…`).
+#[test]
+fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
+    let mut wrong = Vec::new();
+    let mut kept_used = Vec::new();
+    for sentence in sentences() {
+        let name = sentence.name();
+        if technical(&sentence.text).is_empty() {
+            continue;
+        }
+        let field = sentence.field.as_ref().map(|(field, _)| field.as_str());
+        match TECHNICAL_KEPT.iter().position(|(key, _)| Some(*key) == field) {
+            Some(at) => kept_used.push(at),
+            None => wrong.push(format!("{:?} {name}", technical(&sentence.text))),
+        }
+    }
+    let stale: Vec<_> = (0..TECHNICAL_KEPT.len())
+        .filter(|at| !kept_used.contains(at))
+        .map(|at| TECHNICAL_KEPT[at].0)
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "`TECHNICAL_KEPT` names a sentence that says nothing technical: remove it\n{stale:#?}"
+    );
+    assert!(
+        wrong.is_empty(),
+        "{} sentences say a technical word (D145):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// Each of D145's patterns tells its case from what it must leave alone.
+#[test]
+fn each_pattern_of_d145_tells_its_case_apart() {
+    assert_eq!(technical("Télécharger le modèle (300 ko, 127.0.0.1:34065)"), ["address", "port"]);
+    assert_eq!(technical("Ollama ne répond pas sur\u{a0}:11434"), ["port", "engine"]);
+    assert_eq!(technical("Depuis huggingface.co"), ["domain"]);
+    assert_eq!(technical("gratuit, sur ollama.com."), ["domain", "engine"]);
+    assert_eq!(technical("Seul le texte part vers Mistral."), ["engine"]);
+    assert_eq!(technical("Télécharger qwen3:8b"), ["engine"]);
+    assert_eq!(technical("Whisper large v3 turbo"), ["engine"]);
+    assert_eq!(technical("Télécharger {} (127.0.0.1:34065)"), ["address", "port"]);
+    for right in [
+        "Réunion de 10h30",
+        "Compte rendu prêt.",
+        "Le compte rendu s’écrira à l’arrêt.",
+        "Télécharger le moteur de rédaction (4,7 Go)",
+        "Rédaction rapide",
+        "Auto, sur cet ordinateur",
+        "Point hebdo · 42\u{202f}%",
+        "Préparer la transcription (874 Mo, une seule fois)",
+        "Kitokey.",
+        "{hours} h {minutes:02}",
+    ] {
+        assert_eq!(technical(right), Vec::<&str>::new(), "{right}");
+    }
+}
+
 #[test]
 fn the_bar_says_a_silence_as_the_notifications_do() {
     // D49: the same gesture as the notification's, in each language; the side's own. D90: a
@@ -1760,7 +2248,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.transcript_title, "Transcription"),
         (french.chip_transcribing, "Transcription…"),
         (french.heard_by, "Transcrit par {}, sur cet ordinateur"),
-        (french.remote_described, "Les autres — le son de l’appel"),
+        (french.remote_described, "Les autres (le son de l’appel)"),
         (french.no_match, "Aucun résultat."),
         (french.search, "Rechercher dans le texte"),
         (french.interrupted, "Interrompu"),
@@ -1795,18 +2283,16 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         ),
         (
             french.ollama_silent,
-            "Ollama ne répond pas ou n’a aucun modèle. Lancez Ollama, puis téléchargez un modèle.",
+            "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
         ),
         (french.key, "Clé d’API"),
-        (french.agree_local_write, "Rédiger ici"),
+        (french.agree_local_write, "Rédiger le compte rendu ici"),
+        // #933: a button that starts a making names it, as D113's Refaire… does.
+        (french.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
     ] {
         assert_eq!(said, wanted);
     }
-    assert!(
-        french.ollama_lacks.ends_with("ou téléchargez-le avec Ollama."),
-        "{}",
-        french.ollama_lacks
-    );
+    assert!(french.ollama_lacks.ends_with("ou téléchargez-le."), "{}", french.ollama_lacks);
     let menu = words::menu(Language::French);
     assert_eq!(menu.start, french.record_start);
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
@@ -1976,7 +2462,8 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
     const NAMES: [&str; 8] = ["unreadable", "error", "why", "failed", "refused", "detail", "reason", "problem"];
     // Those of `makings`, the page's reading of the makings: what a program said, through
     // `shown_detail`, and its cause's sentence.
-    const THROUGH_THE_WORDS: [&str; 3] = ["failed", "transcripts_failed", "failed_said"];
+    // `kitokey-llm`'s fetch: its notice's body, a sentence of `llm_fetched` (D143).
+    const THROUGH_THE_WORDS: [&str; 4] = ["failed", "transcripts_failed", "failed_said", "llm_failed_said"];
     let payloads = payloads();
     let mut read = 0;
     for (name, fields) in &payloads {
@@ -2144,13 +2631,14 @@ fn what_is_left_of_the_trial_is_said_in_days_and_in_meetings_each_in_its_number(
 }
 
 #[test]
-fn minutes_failed_by_the_meetings_own_model_name_it_and_send_to_refaire_advanced_not_settings() {
+fn minutes_failed_by_the_meetings_own_model_name_it_and_send_to_the_bars_redo_not_settings() {
     use kitokey_shell::summarising::Cause;
-    // Where the gesture is another model: the meeting's own named, and where it was chosen.
+    // Where the gesture is another model: the meeting's own named, and where it is chosen now: the bar's « Refaire »,
+    // its item for the minutes (D121, criterion 3; the coordinator, 2026-11-28).
     for cause in [Cause::TooSlow, Cause::UnknownModel, Cause::Down, Cause::CutShort, Cause::NotMinutes] {
         for (language, place, settings) in [
-            (Language::English, "Redo…\u{a0}› Advanced", "settings"),
-            (Language::French, "Refaire…\u{a0}› Avancé", "réglages"),
+            (Language::English, "Redo\u{a0}› Write the summary again", "settings"),
+            (Language::French, "Refaire\u{a0}› Refaire le compte rendu", "réglages"),
         ] {
             let said = words::cause_own(cause, language).unwrap_or_else(|| panic!("{cause:?} has no sentence of its own model"));
             assert!(
@@ -2203,8 +2691,8 @@ fn a_model_is_said_as_the_page_says_it() {
 fn a_notice_of_minutes_failed_by_the_meetings_own_model_says_what_its_page_says() {
     use kitokey_shell::{summarising::Cause, words::Minutes};
     for (language, place, settings) in [
-        (Language::English, "Redo…\u{a0}› Advanced", "settings"),
-        (Language::French, "Refaire…\u{a0}› Avancé", "réglages"),
+        (Language::English, "Redo\u{a0}› Write the summary again", "settings"),
+        (Language::French, "Refaire\u{a0}› Refaire le compte rendu", "réglages"),
     ] {
         for again in [false, true] {
             let own = words::minutes(
@@ -2396,7 +2884,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 18] = [
+const NOTIFYING: [&str; 19] = [
     "for_meeting",
     "of",
     "notice",
@@ -2414,6 +2902,7 @@ const NOTIFYING: [&str; 18] = [
     "carry_failed",
     "model_needed",
     "pulled",
+    "llm_fetched",
     "fetched",
 ];
 
@@ -2584,12 +3073,23 @@ fn every_notice(language: Language) -> Vec<Notice> {
     }
     notices.push(words::carried_over(language));
     notices.push(words::carry_failed(language));
-    notices.push(words::model_needed(language, "1.6 GB", "huggingface.co"));
+    notices.push(words::model_needed(language, 1_624_555_275, "huggingface.co"));
     for outcome in [Ok(()), Err("x".to_string())] {
-        notices.push(words::pulled(&outcome, "qwen3:8b", language));
+        notices.push(words::pulled(&outcome, language));
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }
+    }
+    for outcome in [
+        Ok(()),
+        Err(kitokey_shell::model::Failed::NoRoom {
+            needed: 5_000_000_000,
+            free: 1_000_000_000,
+        }),
+        Err(kitokey_shell::model::Failed::Cut("x".into())),
+        Err(kitokey_shell::model::Failed::NotPublished("x".into())),
+    ] {
+        notices.push(words::llm_fetched(&outcome, language));
     }
     // Each one sent again with its meeting named first (D92): its title kept.
     let named: Vec<_> = notices
@@ -2651,7 +3151,14 @@ fn a_notification_s_title_holds_50_characters() {
 #[test]
 fn every_sentence_of_the_window_is_read_by_the_code() {
     let root = env!("CARGO_MANIFEST_DIR");
-    let mut code = std::fs::read_to_string(format!("{root}/ui/window.js")).unwrap();
+    // The window's scripts, each: window.js and those beside it (D122's engines.js).
+    let mut code = String::new();
+    for entry in std::fs::read_dir(format!("{root}/ui")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "js") {
+            code += &std::fs::read_to_string(path).unwrap();
+        }
+    }
     for entry in std::fs::read_dir(format!("{root}/src")).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "rs") && !path.ends_with("words.rs") {
@@ -2669,4 +3176,147 @@ fn every_sentence_of_the_window_is_read_by_the_code() {
         .filter(|field| !read(field))
         .collect();
     assert!(unread.is_empty(), "sentences no code reads: remove them\n{unread:?}");
+}
+
+/// D124's first contradiction: a confidential meeting's send is asked once more, then sent (D119); no sentence
+/// says it is never sent.
+#[test]
+fn a_confidential_meeting_is_said_asked_once_more_never_never_sent() {
+    for (language, never, confirm) in [
+        (Language::English, "never a confidential", "confirm"),
+        (Language::French, "jamais une réunion confidentielle", "confirmation"),
+    ] {
+        let window = words::window(language);
+        for sentence in sentences()
+            .iter()
+            .filter(|sentence| sentence.french == Some(language == Language::French))
+        {
+            assert!(!sentence.text.contains(never), "{}", sentence.name());
+        }
+        assert!(window.destinations_said.contains(confirm), "{}", window.destinations_said);
+        assert!(window.send_confidential.contains(confirm), "{}", window.send_confidential);
+    }
+}
+
+/// D124's second: making room says one thing, what goes to the trash and can come back. The whole meeting's
+/// line and the note under it both say the trash; neither says nothing is kept.
+#[test]
+fn making_room_says_the_trash_and_never_that_nothing_is_kept() {
+    for (language, trash, kept) in [
+        (Language::English, "trash", "nothing is kept"),
+        (Language::French, "corbeille", "rien n’est conservé"),
+    ] {
+        let window = words::window(language);
+        for said in [window.free_whole[1], window.free_note] {
+            assert!(said.contains(trash), "{said}");
+            assert!(!said.to_lowercase().contains(kept), "{said}");
+        }
+    }
+}
+
+/// D124's third: a summary too long for a channel offers what the window has. Until D121 offers « Exporter en
+/// PDF », that is the meeting's copy, by its button's own verb; never an export the meeting's page does not
+/// offer.
+#[test]
+fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lacks() {
+    for (language, verb) in [(Language::English, "Copy"), (Language::French, "Copiez")] {
+        let window = words::window(language);
+        assert!(window.copy_minutes.starts_with(&verb[..4]), "{}", window.copy_minutes);
+        assert!(window.send_too_large.contains(verb), "{}", window.send_too_large);
+        for export in ["Export", "export", "PDF"] {
+            assert!(!window.send_too_large.contains(export), "{}", window.send_too_large);
+        }
+    }
+}
+
+#[test]
+fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
+    // #1355: a summary service gets the text alone; a transcription service gets the audio, once
+    // agreed. The transcription engine's « Online » card never promises the sound stays (V8).
+    for language in BOTH {
+        let window = serde_json::to_value(words::window(language)).unwrap();
+        let writing = window["engine_online_says"].as_str().unwrap_or_default();
+        let hearing = window["engine_online_hears_says"].as_str().unwrap_or_default();
+        let (text, audio, never) = match language {
+            Language::French => ("Seul le texte part", "L’audio part", "jamais le son"),
+            Language::English => ("Only the text leaves", "audio goes", "never the sound"),
+        };
+        assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
+        assert!(hearing.contains(audio), "{language:?} transcribe: {hearing:?}");
+        assert!(
+            !hearing.contains(never) && !hearing.contains(text),
+            "{language:?} transcribe: {hearing:?}"
+        );
+    }
+}
+
+/// The two speakers' labels, in each language (D124): the source in parentheses, never after a dash or a colon
+/// (`docs/voice.md` V3). They name the two tracks on a meeting's page, in its legends and the speakers' dialog.
+#[test]
+fn the_speakers_labels_say_their_source_in_parentheses() {
+    for (language, here, remote) in [
+        (Language::French, "Vous (votre micro)", "Les autres (le son de l’appel)"),
+        (Language::English, "You (your microphone)", "Others (the call’s audio)"),
+    ] {
+        let said = words::window(language);
+        assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
+    }
+}
+
+#[test]
+fn the_menu_s_model_entry_and_its_notice_say_its_size_as_the_window_does_in_french() {
+    // The window says « 874 Mo », « 1,6 Go » (window.js `size`); the Kitokey menu's entry and the
+    // notice that names it say the size the same way (#1480).
+    assert_eq!(
+        words::download(Language::French, 874_188_075, "huggingface.co"),
+        "Télécharger le modèle (874\u{a0}Mo, huggingface.co)"
+    );
+    let needed = words::model_needed(Language::French, 1_624_555_275, "huggingface.co");
+    assert!(
+        needed
+            .body
+            .contains("«\u{a0}Télécharger le modèle (1,6\u{a0}Go, huggingface.co)\u{a0}»"),
+        "{}",
+        needed.body
+    );
+    // In English, the entry is unchanged.
+    assert_eq!(
+        words::download(Language::English, 874_188_075, "huggingface.co"),
+        "Download the model (874 MB, huggingface.co)"
+    );
+    assert_eq!(
+        words::download(Language::English, 1_624_555_275, "huggingface.co"),
+        "Download the model (1.6 GB, huggingface.co)"
+    );
+}
+
+#[test]
+fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
+    // The offer's button says « 10 000 000 Go » (window.js `size`); its refusal, on the same card,
+    // says the sizes the same way: French units, digits grouped, a decimal comma (#1478).
+    let no_room = |needed, free| words::llm_fetched(&Err(kitokey_shell::model::Failed::NoRoom { needed, free }), Language::French).body;
+    assert_eq!(
+        no_room(10_000_000_000_000_000, 59_200_000_000),
+        "Il faut 10\u{202f}000\u{202f}000\u{a0}Go et 59\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(5_027_783_488, 1_240_000_000),
+        "Il faut 5\u{a0}Go et 1,2\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(999_999_999, 874_188_075),
+        "Il faut 1\u{a0}Go et 874\u{a0}Mo sont libres. Libérez de l’espace, puis réessayez."
+    );
+    // In English, the sentence is unchanged.
+    assert_eq!(
+        words::llm_fetched(
+            &Err(kitokey_shell::model::Failed::NoRoom {
+                needed: 5_027_783_488,
+                free: 1_240_000_000
+            }),
+            Language::English
+        )
+        .body,
+        "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
+    );
 }

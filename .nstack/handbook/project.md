@@ -7,10 +7,11 @@ cycle before working (`AGENTS.md` §4).
 | File | Holds | Written by | Accepted by |
 |---|---|---|---|
 | `discovery.md` | An idea tested: evidence, value hypothesis, challenge, decision | The framer, then the challenger (`.nstack/playbooks/discovery.md`) | The decider |
+| `adoption.md` | An existing project taken over: its study with evidence, the interview, the module cut, the equivalence of the import | The pilot, a challenger from criticality high (`.nstack/playbooks/adoption.md`) | The decider |
 | `charter.md` | Users, problem, constraints, risks, success criteria, out of scope | The framer (`.nstack/playbooks/framing.md`) | The decider |
 | `cycles/NN-<slug>.md` | One goal, a finite list of deliverables, an appetite, an end date, the closure | The framer | The decider |
 | `rules/<subject>.md`, `rules/always.md` | The project's own rules, read with the playbook of the same name; absent until the project has one | Whoever meets the constraint, the decision or the incident | The foundation team |
-| `.nstack/forms/` — `discovery.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
+| `.nstack/forms/` — `discovery.md`, `adoption.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
 
 ```mermaid
 flowchart LR
@@ -58,8 +59,8 @@ missing.
 
 | Check | When | Rules |
 |---|---|---|
-| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words is refused. A decision record due at a closure and not yet read is warned of, never refused (C10) |
-| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9) |
+| The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
+| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — each of a lot's, one `Deliverable:` line each, at most `lot_size` of one module —, in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, naming none without its `Deliverable:` line, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
 
 ## A cycle's progress
 
@@ -86,11 +87,20 @@ the agent records it, with no pull request and nothing under `docs/`, and the pl
 nstack deliver D30 --held '#412' --session alice-d30                   # every criterion held by that pull request
 nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # criterion by criterion; an acceptance issue the cycle names counts
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
+nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a merge whose message names D30 in no way deliver reads
 ```
 
-It is refused with no merge of the deliverable on the default branch since the cycle started, with a criterion
-unanswered, or with an answer that is no merge of it, nor the acceptance issue the cycle names for it. Carried from
-an earlier cycle, its merges there, only that issue answers. A session on the hold, its person or the decider records it, a stale hold
+A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
+or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always
+its description — which is why K3 checks the title before the merge. A merge already on the default branch whose message
+names it otherwise is named with `--merged <commit>`, once per merge: it must be on the default branch's main line since the
+cycle started, not reverted, and name this deliverable or no other — a lot's merge names each of its deliverables — given as a commit id, never a branch, a tag, or a revert itself; a merge another deliverable's record already names is taken only when the cycle names its pull request for this one; the record keeps it with its pull request, and a revert of it takes the record down. `--write-states` takes none. A pull request reverting a delivered one keeps GitHub's `Revert "…"` title: K3 does not ask it to name the deliverable.
+Refused, `deliver` lists the cycle's merges that mention the deliverable in other words.
+
+It is refused with no merge of the deliverable on the default branch since the cycle started — when it was made `accepted` on the default branch on its start day, since that commit, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
+unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another
+deliverable's merge that holds one of its criteria too, named in its section, beside its state, or on a table's row with its id. Carried from
+an earlier cycle, its merges there, only what the cycle names for it answers. A session on the hold, its person or the decider records it, a stale hold
 being taken over first. A delivered deliverable is not held, never goes stale, cannot be taken, and its issue
 closes; its recorder or the decider withdraws a record found wrong with `nstack unclaim`, and once a merge it names or every merge is seen reverted it reads as back in work; a revert that names nothing it undoes is not seen.
 The rule sees that a merge exists, never that a criterion is really met: the closure's reading is what
@@ -118,8 +128,10 @@ dropped, deferred, or left unfinished by a closed cycle.
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
 hand from the plan moving: the plan is edited in the cycle files, in a pull request. The display
-finds its own objects by a marker in their body; an issue or a milestone a person made is never
-touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
+finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
+repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
+is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
+made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.
 
@@ -176,31 +188,56 @@ nstack claim D30 --take-over --person @alice            # a hold nobody worked o
 nstack claim '#14' --person @alice --session <session>  # an issue no cycle plans — a bug, a flaky test: held the same way, work on issue-14-…
 ```
 
+The hold works the same on any forge, and on none. On GitHub, with a token, the claim also opens a
+draft pull request from its first work branch, where people look; on another forge nothing is shown
+there, the claim says so, and `nstack plan` is where the hold is seen.
+
 An issue is held as a deliverable is, in a framed project or not: the forge's assignee says who
 works on it and refuses nobody, the hold does. `nstack plan` lists the issues held. Quote `'#14'`
 — `#` starts a shell comment — or write `14`. Its work merged, its holder gives it back
 (`nstack unclaim '#14'`): an issue's hold does not end with a cycle.
 
-Two agents one person runs are two holders: a session renews only a hold it is on. Another
-session of that person is refused like anyone else, and takes the hold with `--take-over` when
-the person says so, stale or not; a person with no `--session` renews their own. A renewed
+Two agents one person runs are two holders: a session renews only a hold it is on, or one its
+own agent put there. Another agent's session of that person, or any session outside `nstack
+agent run`, is refused like anyone else, and takes the hold with `--take-over` when the person
+says so, stale or not; a person with no `--session` renews their own. An agent restarted under a new session is the same holder: in
+`nstack agent run`, when its own App's identity committed every event that put a session on the
+hold, `nstack claim D30 --person @alice --session <it>` renews it, says so and records the session
+it leaves, and `nstack unclaim D30 --person @alice --session <it>` gives it back. Two live sessions
+of one agent are therefore one holder. The hold keeps every session put on it, which K5 reads; what
+`claim`, `nstack plan`, a take-over, a delivery's record and a refusal say names the latest one,
+`session <it> (+N earlier)`, and a renewal from an earlier session makes it the latest again. K5's
+failure lists them all: the sessions it accepts. A renewed
 hold with no work branch left gets its first one again, unless the deliverable is merged.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
-is never this deliverable's work: the claim makes its own beside it.
+is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
+otherwise whose every copy, here and on the remote, holds only work from before the day the cycle
+before closed: the claim goes on with this deliverable's own branch, or makes one beside it, names the earlier one with the way back — work on it
+instead, `git switch` to it, when it is this deliverable carried over — and the literal command to
+archive it under `archive/`; it is never taken, never deleted, and its pull request hears nothing of
+the hold. The branch checked out is never set aside. An earlier branch merged by a merge commit holds
+no work of its own and is still taken, as is a branch with no commit of its own.
 
-When a deliverable's work went on other branches, the empty branch its claim started stays:
-`nstack plan` names it once the default branch records the deliverable's delivery — its
-`Deliverable:` line, or its id in parentheses in a subject — once it is no longer `ready` or `in-progress`, or once it belongs to another cycle, with the commands that delete it.
+When a deliverable's work went on other branches, the empty branch its claim started — one empty
+commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
+remote, unless a push since gave it work. `nstack plan` names those left — the default branch
+records the deliverable's delivery on its main line (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
+ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
+`nstack plan --prune` removes them all, the decider's one command for what no delivery meets.
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
-events; the remote takes the first of two claims and refuses the second. A hold's last work is
+events; the remote takes the first of two claims and refuses the second. The cycle a claim reads
+is the one on that remote's default branch, whatever this checkout holds. A remote that is
+somebody's clone — a `git clone --shared` of a working clone — is refused: a hold pushed there is
+nobody else's. A local hub, bare or a working tree cloned from nowhere, stays a shared remote. A hold's last work is
 its newest event or commit on a branch `d30-…`; with none for `hold_days` (an answer of the
 project, 7 by default) it is **stale**, and anyone may take it over — recorded, with whom it was
 taken from; the previous work is kept. The pull request check refuses delivery work for a
 deliverable someone else holds (K5): its commits name none of the hold's sessions, and no
 author, committer or opener is its person; nobody holds it, it asks nothing. A holder working
-from a new session takes it first, on the person's word — `nstack claim D30 --take-over --person @alice --session <it>`. The
+from a new session takes it first, on the person's word — `nstack claim D30 --take-over --person @alice --session <it>` —,
+or, an agent restarted under its own identity, renews it with `nstack claim D30 --person @alice --session <it>`. The
 previous session's work goes on with the new one: its commits — a merge of the default branch into
 the former branch is enough — name the new session, and K5 reads it there. A hold says who is
 accountable; it proves nobody's identity.

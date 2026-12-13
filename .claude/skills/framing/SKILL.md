@@ -144,7 +144,8 @@ none; put the lines under *On acceptance of cycle …* in the framing pull reque
 cycle — in a pull request the decider approves, and that approval is their gesture; accepted after `start`, the cycle's `start` and `end`
 move in the same pull request. **The next cycle, accepted while one runs**, stays `proposed` — one
 accepted cycle at a time (C5) — and gains `accepted_on: <the day of the word>`: `nstack plan` stops asking
-for it while that cycle runs, and the running cycle's closure starts it (§5). The modules accepted there are created with the engine's
+for it while that cycle runs, and the running cycle's closure starts it (§5). An approval alone accepts
+nothing: where a pull request leaves a cycle `proposed` with neither, pr-check says so (C11). The modules accepted there are created with the engine's
 module scaffolding, declared user-facing when a user sees them.
 
 **Where the project's own rules waive approval** — an agent merging alone on an attested,
@@ -165,6 +166,12 @@ from then on the plan check refuses an accepted charter over a form left as it c
   swapping a deliverable out, adding one they judge fits what is left of the appetite —
   the end date does not move — or closing the cycle early. An added deliverable takes its
   criteria like the others, and its section says on whose word and on what it entered.
+  A deliverable a closed cycle deferred comes back the same way, under its id. `nstack deliver`
+  counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part
+  letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a part marked after it (`D<n> 3c —`, `D<n>-1:`,
+  `D<n> (a) —`, one letter, `D<n> (1/2) —`, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; a scope before the id (`shell D<n>:`) is not read, and such a merge is named with `nstack deliver D<n> --merged <commit>`; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and only a person's
+  answer can then be cited for its criteria. `out-of-cycle` is not its path, and its hold ended
+  with the closed cycle (`nstack unclaim` says so).
 - **An urgent fix** outside the cycle — an incident, a production defect — goes in a pull
   request with the `out-of-cycle` label and the line `Out of cycle: <reason>`.
 - **A deliverable's state** is written in the cycle file at framing (`proposed`, then `ready`:
@@ -185,7 +192,7 @@ from then on the plan check refuses an accepted charter over a form left as it c
 
 ## 5. The end of a cycle
 
-**Every deliverable delivered or accepted** — `nstack deliver --write-states`, then write the closure: what was delivered, which success
+**Every deliverable delivered or accepted** — `nstack deliver --write-states`, and `nstack plan --prune` for the empty start branches a deferred deliverable left, then write the closure: what was delivered, which success
 criteria moved, what was deferred, and **which documents the cycle brought current** — the
 front page and the module map first, each with its pull request; set `status: closed`,
 `outcome: completed`, `ended_on`. A next cycle carrying `accepted_on` is set `status: accepted` in the
@@ -224,4 +231,4 @@ concerns one module.
 | An accepted charter has to change — a constraint, a user, what the project is not | A **PDR** first, which the change cites; the charter is never rewritten in place (CI warns, C9) |
 | The framing chooses a module, a stack, a contract | An **ADR**: the module's creation decision is one |
 | A spike's result binds the project | A PDR or an ADR; otherwise a line in the project's log issue |
-| A cycle's **closure** | Read every decision the plan names as due (C10): its criterion names this cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached. The record gains one line under its criterion, *Read at <cycle>'s closure, <date>: met \| missed \| superseded*, and nothing else; a *missed* one is the decider's to answer, by a new record or the removal condition |
+| A cycle's **closure** | Read every decision the plan names as due (C10): its criterion names this cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached. The record gains one line under its criterion, *Read at <cycle>'s closure, <date>: met \| missed \| superseded*, and nothing else; a *missed* one is the decider's to answer, by a new record or the removal condition. Among them, offer a **tooling review** (`tooling-review.md`), replayed from the last one's decisions and what the cycle measured — a module created, a friction, a tool's criterion read; the decider may decline it |

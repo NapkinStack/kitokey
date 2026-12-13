@@ -1,0 +1,271 @@
+/* Kitokey's components (D120): each reads the design system's roles and scales in tokens.css, never a value
+   nor one of the window's older names (tests/look.rs). Their states are the platform's — :hover, :active,
+   :focus-visible, [disabled] —; the gallery (#/gallery) shows each at rest by a class of the same name. */
+
+/* A button (D89: at least 32 px high; a long label wraps inside its box, never past its card — WCAG 2.2 SC 1.4.10, #1544;
+   a row that needs one line keeps it: the bar, .check-actions, the sidebar's record). Primary: the one action a view is for; secondary on the surface; ghost, words
+   alone; icon, a square with its name in `aria-label` and a tooltip; destructive, red, its action confirmed
+   in a dialog whose « Annuler » is focused (PDR-0008). */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  min-height: 32px; max-width: 100%; padding: var(--sp-1) var(--sp-3); border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--color-text); font: 600 var(--fs-body) var(--font-text); text-align: center;
+  cursor: pointer;
+  transition: background-color var(--d-instant) var(--ease-out), transform var(--d-fast) var(--ease-out);
+}
+/* Pressed, it sinks by a pixel (v5); disabled, it does not. */
+.button:active { transform: translateY(1px); }
+.button[disabled]:active { transform: none; }
+.button.primary { background: var(--color-accent); color: var(--color-on-accent); }
+.button.primary:hover, .button.primary.hover { background: var(--color-accent-hover); }
+.button.secondary { background: var(--color-surface); border-color: var(--color-divider); border-bottom-color: var(--color-edge); }
+.button.secondary:hover, .button.secondary.hover, .button.ghost:hover, .button.ghost.hover,
+.button.icon:hover, .button.icon.hover { background: var(--color-hover); }
+.button.secondary:active, .button.secondary.pressed, .button.ghost:active, .button.ghost.pressed,
+.button.icon:active, .button.icon.pressed { background: var(--color-pressed); }
+.button.icon { width: 32px; padding: 0; }
+.button.destructive { background: var(--color-destructive); color: var(--color-on-destructive); }
+/* The focus ring fitted to each control (D162, option A: Apple's ring follows the control, libadwaita's sits inside it;
+   WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13). Three families, the e2e's RING_OUTSIDE, RING_INSIDE and RING_FIELD, the window's
+   own controls added to them in window.css: every control reached by Tab is in exactly one. Out, 2 px off a control
+   with a shape of its own, following its radius; a radio's ring on its card (D157, one ring per focus). */
+.button.primary:focus-visible, .button.secondary:focus-visible, .button.destructive:focus-visible,
+.button.primary.focus, .button.secondary.focus, .button.destructive.focus,
+input[type=checkbox]:focus-visible,
+.engine-card:has(input:focus-visible), [data-keys] .engine-card:has(input:focus),
+.option-card:has(input:focus-visible), [data-keys] .option-card:has(input:focus), .option-card.focus,
+.seg:has(input:focus-visible), [data-keys] .seg:has(input:focus) {
+  outline: 2px solid var(--color-accent); outline-offset: 2px;
+}
+/* In, on the tint, a control with no shape of its own: never a frame floating off a word (the decider, 2026-12-08);
+   a tab's never laid over the tab beside it. Any other button, link or disclosure the same, at the least weight, so a
+   control's own ground keeps a shape it has (the window gives its own the tint again, window.css). */
+.button.ghost:focus-visible, .button.icon:not(.primary, .secondary, .destructive):focus-visible, .button.ghost.focus,
+.tab:focus-visible, [data-keys] .tab:focus,
+:where(button:not(.button), a[href]:not(.button), summary):focus-visible {
+  outline: 2px solid var(--color-accent); outline-offset: -2px; background: var(--color-tint);
+}
+/* A field by its border, turned 2 px accent: its 1 px and a 1 px inset shadow, so nothing in it moves. */
+input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.button[disabled] { opacity: .45; cursor: not-allowed; }
+.button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* A model's fetch measured in the button pressed (D165): its label, unseen, holds the box; the share done fills its
+   foot, 4 px, in the accent, 3:1 on the surface (WCAG 2.2 SC 1.4.11), and is said in its middle; never pressed again. */
+.button.measured { position: relative; overflow: hidden; cursor: default; }
+.button.measured:active { transform: none; }
+/* Not a control: no hover nor pressed shade on it (ines on #1572). */
+.button.measured:hover, .button.measured:active { background: var(--color-surface); }
+.button.measured > .held { display: inherit; align-items: inherit; gap: inherit; visibility: hidden; }
+.button.measured > .share { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.button.measured > .done { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--color-accent); }
+
+/* A banner: what holds for the whole page — information, « Confidentielle », a warning —, its icon, its
+   words, an action at its end. Never red: red is a recording's or a deletion's. Always with its tone: the
+   settings' strip (#770) is `.banner` alone, window.css's, until its screen comes over (D123). */
+:is(.banner.info, .banner.private, .banner.warning) {
+  display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: var(--sp-3);
+  margin: 0; padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md); background: var(--color-tint); color: var(--color-text); font: var(--fs-body) var(--font-text);
+}
+:is(.banner.info, .banner.private, .banner.warning) > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.banner.private { background: var(--color-private-ground); }
+.banner.private > svg { stroke: var(--color-private); }
+.banner.warning { background: var(--color-warning-ground); }
+.banner.warning > svg { stroke: var(--color-warning); }
+:is(.banner.info, .banner.private, .banner.warning) p { margin: 0; flex: 1; }
+:is(.banner.info, .banner.private, .banner.warning) .button { margin-left: auto; }
+
+/* A dialog: the platform's own, modal (`<dialog>`, `showModal()`): the rest of the window inert, Escape
+   closing it, the focus back where it was. Its title in the titles' face; its actions at its end, the safe
+   one first and focused; Tab and Shift+Tab go round its controls (WAI-ARIA APG). It pops in, unless the system
+   asks for less motion (WCAG 2.2, 2.3.3). */
+.dialog {
+  width: min(560px, calc(100vw - 32px)); padding: var(--sp-6); border: 0; border-radius: var(--r-xl);
+  background: var(--color-raised); color: var(--color-text); box-shadow: var(--e3); font: var(--fs-body) var(--font-text);
+  animation: pop var(--d-slow) var(--ease-out);
+}
+.dialog::backdrop { background: var(--color-scrim); }
+.dialog h2 { margin: 0 0 var(--sp-3); font: 700 var(--fs-title) var(--font-display); }
+.dialog p { margin: 0; color: var(--color-text-soft); }
+.dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-6); }
+/* One rhythm for every dialog (D157, the design audit's S1–S2): its rows --sp-4 apart, its actions --sp-6 after the
+   last; no screen spaces its own. */
+.dialog[open] { display: grid; gap: var(--sp-4); }
+.dialog[open] > h2 { margin: 0; }
+.dialog[open] > .actions { margin-top: var(--sp-2); }
+
+/* The engine card (D122's markup, sam's `engineCards()`): a group per job, each card a native radio in its
+   label — name, where it runs, its state, a sentence —, its details folded under it. */
+.engine-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); margin: 0; padding: 0; border: 0; }
+.engine-cards > legend { margin-bottom: var(--sp-2); padding: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+/* Each part on a row the cards of one line share (D157, S3): a card spans five rows — its name, where it runs, its
+   state, its sentence, « Détails » — as a subgrid, a part it lacks leaving its row empty; « Par défaut »'s chip pushes
+   no card's lines down. */
+.engine-card {
+  display: grid; grid-row: span 5; grid-template-rows: subgrid; gap: var(--sp-1); padding: var(--sp-4); border: 1.5px solid var(--color-divider); border-radius: var(--r-lg);
+  background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text);
+}
+.engine-card:hover { border-color: var(--color-edge); }
+.engine-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.engine-card label { display: grid; grid-row: 1 / span 4; grid-template-columns: auto 1fr auto; grid-template-rows: subgrid; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
+.engine-card label > * { grid-row: 1; }
+.engine-card input { margin: 0; align-self: center; accent-color: var(--color-accent); }
+.engine-card .name { font-weight: 600; }
+.engine-card .where { grid-row: 2; }
+.engine-card .facts { grid-row: 4; }
+.engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
+/* Its state a chip under its name; « Par défaut » a chip at the name's end. */
+.engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
+.engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
+.engine-card details summary { cursor: pointer; }
+.engine-card .detail { margin: var(--sp-1) 0 0; color: var(--color-text-soft); }
+
+/* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
+   private, « Confidentielle »; warning, what is missing. Always with its tone: the window's older chips (`.chip.live`,
+   `.gone`…) are window.css's until their screen comes over. */
+:is(.chip.neutral, .chip.accent, .chip.success, .chip.private, .chip.warning) {
+  display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--sp-6); padding: 0 var(--sp-3);
+  border: 0; border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text-soft);
+  font: var(--fs-small) var(--font-text); white-space: nowrap;
+}
+:is(.chip.accent, .chip.success, .chip.private, .chip.warning) { font-weight: 600; }
+.chip.accent { background: var(--color-tint); color: var(--color-accent); }
+.chip.success { background: var(--color-success-ground); color: var(--color-success); }
+.chip.private { background: var(--color-private-ground); color: var(--color-private); }
+.chip.warning { background: var(--color-warning-ground); color: var(--color-warning); }
+/* A neutral chip on a chosen card: the tint is its ground's shade, so it is edged (3:1 on the tint, #1312). */
+.engine-card:has(input:checked) .chip.neutral { outline: 1px solid var(--color-edge); outline-offset: -1px; }
+:is(.chip.neutral, .chip.accent, .chip.success, .chip.private, .chip.warning) > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* An option card: one choice among a few, a native radio in its label — its icon on a tile, its title, a sentence;
+   chosen, edged in the accent on the tint. The radios give the group and the arrow keys (WAI-ARIA APG). */
+.option-cards { display: grid; gap: var(--sp-3); margin: 0; padding: 0; border: 0; }
+.option-card {
+  display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4); border: 1.5px solid var(--color-divider);
+  border-radius: var(--r-lg); background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text); cursor: pointer;
+}
+.option-card:hover { border-color: var(--color-edge); }
+.option-card:has(input:checked) { border-color: var(--color-accent); background: var(--color-tint); }
+.option-card input { margin: var(--sp-1) 0 0; accent-color: var(--color-accent); }
+/* A card's radio, drawn here rather than by the platform: WebKitGTK rings an unchecked one at 1.57:1 (#1310); the edge
+   role holds 3:1 on the surface (WCAG 1.4.11). Checked, the accent's ring and its dot. */
+.engine-card input, .option-card input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--color-edge);
+  border-radius: var(--r-pill); background: var(--color-surface); cursor: pointer;
+}
+/* One ring per focus (D157, the design audit's S4): the card rings its radio, which draws none of its own. */
+.engine-card input:focus, .option-card input:focus { outline: none; }
+.engine-card input:checked, .option-card input:checked {
+  border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface);
+}
+.option-card .tile {
+  display: grid; place-items: center; flex: none; width: var(--sp-8); height: var(--sp-8); border-radius: var(--r-md);
+  background: var(--color-sunken); color: var(--color-accent);
+}
+.option-card .tile > svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.option-card .title { display: block; font-weight: 600; }
+.option-card .says { display: block; margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+
+/* A segmented control (D149, D154: `.seg` for a value among a few; Apple's segmented control, GNOME's linked toggle
+   buttons): native radios in their labels on a sunken track, the chosen one raised on the surface and marked by a
+   check, not by colour alone (WCAG 1.4.1); the radios give the group and the arrow keys (WAI-ARIA APG). Its ring on
+   the whole control, 2 px out, as Apple's segmented control draws it (D162's outside family, above): the arrows move
+   the check, and the radio draws no ring of its own (D157, one ring per focus). */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--r-md); background: var(--color-sunken); }
+.seg > label {
+  position: relative; display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; padding: 0 var(--sp-3);
+  border-radius: var(--r-sm); color: var(--color-text-soft); font: 600 var(--fs-body) var(--font-text); cursor: pointer;
+}
+.seg > label:has(input:checked) { background: var(--color-surface); color: var(--color-text); box-shadow: var(--e1); }
+.seg input { position: absolute; margin: 0; opacity: 0; pointer-events: none; }
+.seg input:focus { outline: none; }
+.seg > label > svg { display: none; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
+.seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+
+/* A progress: what is being made, how long is left, its cancel; a bar per step, each a progress bar named and at
+   its value. */
+.progress { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+.progress .task { display: flex; align-items: center; gap: var(--sp-3); }
+.progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.progress .task .left { color: var(--color-text-soft); }
+.progress .task .button { margin-left: auto; }
+.progress .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-1); }
+.progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
+.progress .bar > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--color-accent); }
+/* A long wait (D165): Kitokey's mark leads the task line, 48 px, its box held from the card's first frame and seen from
+   1 s on — a wait under 1 s shows none; its dot breathes twice, then rests (window.js; none under less motion). */
+.progress .task > .wait-mark { width: 48px; height: 48px; flex: none; visibility: hidden; }
+.progress .task > .wait-mark.seen { visibility: visible; }
+.progress .task > .wait-mark > svg { display: block; width: 100%; height: 100%; }
+.progress .task > .wait-mark .ground { fill: var(--color-accent); }
+.progress .task > .wait-mark .figure { fill: var(--color-on-accent); }
+.progress .task > .wait-mark .arms { fill: none; stroke: var(--color-on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): an icon button's name, under it, at its end. Shown on
+   hover and on the keyboard's focus at once; kept while the pointer is on it — its top edge, transparent, bridges
+   the gap —; Escape hides it, the focus kept (`.hushed`, window.js). */
+.tipped { position: relative; display: inline-flex; }
+.tipped > .tooltip { position: absolute; top: 100%; right: 0; z-index: 10; border-top: var(--sp-1) solid transparent; background-clip: padding-box;
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background-color: var(--color-text); color: var(--color-surface);
+  font: var(--fs-caption) var(--font-text); white-space: nowrap; visibility: hidden; }
+.tipped:hover > .tooltip, .tipped:has(> :focus-visible) > .tooltip, [data-keys] .tipped:has(> :focus) > .tooltip { visibility: visible; }
+.tipped.hushed > .tooltip, [data-keys] .tipped.hushed:has(> :focus) > .tooltip { visibility: hidden; }
+
+/* A toast: an action's outcome, said at the content pane's foot, 12 px above it, centred on the pane (D161; GNOME HIG),
+   the pane beside the sidebar set by window.css; 5 s, 10 s with an action, waiting while read (`role=status`). In the
+   text's colour on the surface's, so that it stands out in both themes. It pops in, unless the system asks for less motion. */
+.toast {
+  position: fixed; left: 0; right: 0; bottom: var(--sp-3); z-index: 50; width: max-content;
+  max-width: calc(100vw - 32px); margin: 0 auto;
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--r-md);
+  background: var(--color-text); color: var(--color-surface); box-shadow: var(--e2); font: var(--fs-body) var(--font-text);
+  animation: pop var(--d-base) var(--ease-out);
+}
+.toast[hidden] { display: none; }
+/* Its action (D121 4a: « Annuler »; D161: « Ouvrir »), in the toast's own colours, underlined as a link is: never the text's on the text's. */
+.toast .button { height: 24px; min-height: 24px; padding: 0; color: inherit; text-decoration: underline; }
+/* Its « Fermer » (D161, AdwToast): an icon button in the toast's own colours. */
+.toast-close {
+  display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; flex: none; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: inherit; cursor: pointer;
+}
+.toast-close:hover, .toast-close:active { background: var(--color-text-soft); }
+/* Its controls focused as D162's INSIDE family: the accent's ring 2 px in, on the tint, their words in the text's colour
+   there — the accent on the toast's own ground is under 3:1, the surface's words on the tint 1.1:1 (lina, #1582; WCAG 1.4.3, 1.4.11). */
+.toast :focus-visible { background: var(--color-tint); color: var(--color-text); }
+.toast-close > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.toast > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Tabs (D123's component, D154's look): one component for the meeting's page and Settings, as v5 draws the meeting's
+   tabs — the list a 1 px divider line, each tab its words in the soft text, the chosen one in the text's colour on a
+   2 px accent line, 3:1 at least on the surface and the divider (WCAG 1.4.11); WAI-ARIA APG's keys (window.js,
+   `tabsOf`). `.seg` stays for a value among a few. */
+/* Inline: as wide as its tabs, never wider than its column. One row whenever it fits; narrower, its tabs wrap in the
+   page's order, every one in sight, and a choice moves none (WCAG 1.4.10; coordinator, 2026-11-29). */
+.tabs { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); box-sizing: border-box; max-width: 100%; border-bottom: 1px solid var(--color-divider); }
+/* Each tab's line laid over the list's, so that the chosen one's 2 px stand on it; none drawn but the chosen one's. */
+.tab {
+  height: 32px; margin-bottom: -1px; padding: 0 var(--sp-3); border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--color-text-soft); font: 600 var(--fs-body) var(--font-text); white-space: nowrap; cursor: pointer;
+}
+.tab[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-text); }
+.tab-panel { padding-top: var(--sp-4); }
+.tab-panel[hidden] { display: none; }
+/* A tab's panel stays in the Tab order (WAI-ARIA APG's tabs pattern): its ring 2 px in, with no tint — a whole panel
+   never tinted, the one exception to the inside family (D162, the e2e's RING_PANEL). */
+[role=tabpanel]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+@keyframes pop { from { transform: scale(.98); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dialog, .toast { animation: none; } }
+
+/* The gallery (#/gallery): the components on the canvas, a section each, its titles in the titles' face. */
+.gallery { min-height: 100vh; padding: var(--sp-6); background: var(--color-canvas); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+.gallery h1 { margin: 0 0 var(--sp-6); font: 700 var(--fs-title-lg) var(--font-display); }
+.gallery-part { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-8); }
+.gallery-part > h2 { margin: 0; font: 600 var(--fs-title-sm) var(--font-display); }
+.gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+/* Its toasts shown where they stand, not at the window's foot. */
+.gallery .toast { position: static; margin: 0; }

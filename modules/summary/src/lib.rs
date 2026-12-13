@@ -114,8 +114,342 @@ pub fn read_transcript(text: &str) -> Result<Vec<Segment>, Refused> {
 /// What a test of a provider sends: one sentence of the program's own, nothing of a meeting.
 pub const TEST: &str = "Answer with the single word OK.";
 
-/// What a provider is asked: the rules, the context the user attached, the meeting.
+/// The contract of the minutes written in a structure (D111).
+pub const MINUTES_IN_A_STRUCTURE: &str = "minutes/v5";
+
+/// A section of a structure (`minutes/v5`): its id, what goes in it said in one line for the
+/// front matter, and how the model is asked for it.
+#[derive(Debug)]
+pub struct Section {
+    pub id: &'static str,
+    pub about: &'static str,
+    pub ask: &'static str,
+}
+
+/// A kind of meeting and its sections, in their order (`minutes/v5`, D111).
+#[derive(Debug)]
+pub struct Structure {
+    pub name: &'static str,
+    pub sections: &'static [Section],
+    /// The id of the section that holds the meeting's actions.
+    pub actions: Option<&'static str>,
+}
+
+/// How the actions' section is asked, whatever the structure: v4's Actions.
+const ASK_ACTIONS: &str = "Every task the meeting agreed on or asked for, one bullet each, even when nobody took it and \
+     no date was set: what is to be done — who does it — by when. Go through the whole transcript before writing this \
+     section: a task said once counts, and so does one said as a need — something that must be done, prepared, sent \
+     again or kept in reserve. A task belongs here, not in another section.";
+const ABOUT_ACTIONS: &str = "Every task agreed on or asked for: what — who — by when.";
+
+const fn section(id: &'static str, about: &'static str, ask: &'static str) -> Section {
+    Section { id, about, ask }
+}
+
+/// The six structures `minutes/v5` names, `general` first: v4's three sections.
+pub const STRUCTURES: [Structure; 6] = [
+    Structure {
+        name: "general",
+        sections: &[
+            section(
+                "summary",
+                "What the meeting was for and what came out of it.",
+                "What the meeting was for and what came out of it, in a few sentences.",
+            ),
+            section("actions", ABOUT_ACTIONS, ASK_ACTIONS),
+            section(
+                "key_points",
+                "What was decided, the figures, the dates, what stays open.",
+                "What was decided, the figures, the dates, what stays open, one bullet each.",
+            ),
+        ],
+        actions: Some("actions"),
+    },
+    Structure {
+        name: "one_to_one",
+        sections: &[
+            section(
+                "updates",
+                "What each person said of their work since last time.",
+                "What each person said of their work since last time, one bullet each.",
+            ),
+            section(
+                "feedback",
+                "Feedback given or asked for, either way.",
+                "Feedback given or asked for, either way, one bullet each, as said.",
+            ),
+            section("actions", ABOUT_ACTIONS, ASK_ACTIONS),
+        ],
+        actions: Some("actions"),
+    },
+    Structure {
+        name: "stand_up",
+        sections: &[
+            section(
+                "progress",
+                "What each person did and will do next.",
+                "What each person did and will do next, one bullet each.",
+            ),
+            section(
+                "blockers",
+                "What stops someone, and who can help.",
+                "What stops someone, and who can help, one bullet each.",
+            ),
+            section("actions", ABOUT_ACTIONS, ASK_ACTIONS),
+        ],
+        actions: Some("actions"),
+    },
+    Structure {
+        name: "client_call",
+        sections: &[
+            section(
+                "needs",
+                "The client's situation and what they need.",
+                "The client's situation and what they need, in a few sentences.",
+            ),
+            section(
+                "questions",
+                "The client's questions and objections, and the answers given.",
+                "The client's questions and objections, and the answers given, one bullet each.",
+            ),
+            section("next_steps", ABOUT_ACTIONS, ASK_ACTIONS),
+        ],
+        actions: Some("next_steps"),
+    },
+    Structure {
+        name: "interview",
+        sections: &[
+            section(
+                "background",
+                "The candidate's background, as said in the meeting.",
+                "The candidate's background as said in the meeting, in a few sentences. Never judge the candidate.",
+            ),
+            section(
+                "answers",
+                "What the candidate answered, question by question.",
+                "What the candidate answered, question by question, one bullet each, as said: never a judgement of the \
+                 answer or of the candidate.",
+            ),
+            section(
+                "questions",
+                "What the candidate asked, and the answers given.",
+                "What the candidate asked, and the answers given, one bullet each.",
+            ),
+            section("next_steps", ABOUT_ACTIONS, ASK_ACTIONS),
+        ],
+        actions: Some("next_steps"),
+    },
+    Structure {
+        name: "project_review",
+        sections: &[
+            section(
+                "status",
+                "Where the project stands against its plan.",
+                "Where the project stands against its plan, in a few sentences.",
+            ),
+            section("risks", "Each risk or issue raised.", "Each risk or issue raised, one bullet each."),
+            section("decisions", "What was decided.", "What was decided, one bullet each."),
+            section("actions", ABOUT_ACTIONS, ASK_ACTIONS),
+        ],
+        actions: Some("actions"),
+    },
+];
+
+/// The structure of that name, when it is one of the six.
+pub fn structure(name: &str) -> Option<&'static Structure> {
+    STRUCTURES.iter().find(|structure| structure.name == name)
+}
+
+/// A format a person made (`summarising/v1`'s `--format`, D129), read from its file's text: its sections asked
+/// in the person's words, the actions' as every structure asks them. Why it is not one, otherwise. The program
+/// reads one format and ends: its words are kept for the run, as the six structures' are.
+pub fn format(text: &str) -> Result<&'static Structure, String> {
+    let format: serde_json::Value = serde_json::from_str(text).map_err(|why| format!("the format is not JSON: {why}"))?;
+    let structure = name(format.get("structure")).ok_or("the format's structure is missing or out of bounds")?;
+    if self::structure(structure).is_some() {
+        return Err(format!("{structure} is one of the six structures: a format never takes its name"));
+    }
+    let given = format
+        .get("sections")
+        .and_then(serde_json::Value::as_array)
+        .filter(|given| (1..=6).contains(&given.len()));
+    let given = given.ok_or("the format holds no sections, or more than six")?;
+    let actions = match format.get("actions") {
+        None => None,
+        actions => Some(name(actions).ok_or("the format's actions are out of bounds")?),
+    };
+    let mut sections = Vec::with_capacity(given.len());
+    for section in given {
+        let id = name(section.get("id")).ok_or("a section's id is missing or out of bounds")?;
+        let about = section
+            .get("about")
+            .and_then(serde_json::Value::as_str)
+            .filter(|about| !about.is_empty() && about.chars().count() <= 200 && !about.contains(['\n', '\r']))
+            .ok_or("a section's about is missing, empty, longer than 200 characters or on two lines")?;
+        if sections.iter().any(|known: &Section| known.id == id) {
+            return Err(format!("the section {id} is named twice"));
+        }
+        let (id, about): (&'static str, &'static str) = (kept(id), kept(about));
+        sections.push(Section {
+            id,
+            about,
+            ask: if Some(id) == actions { ASK_ACTIONS } else { about },
+        });
+    }
+    if let Some(actions) = actions
+        && !sections.iter().any(|section| section.id == actions)
+    {
+        return Err(format!("the format's actions name no section: {actions}"));
+    }
+    Ok(Box::leak(Box::new(Structure {
+        name: kept(structure),
+        sections: Box::leak(sections.into_boxed_slice()),
+        actions: actions.map(kept),
+    })))
+}
+
+/// A name of `minutes/v5`'s: lowercase letters, digits and `_`, one to 40 of them.
+fn name(value: Option<&serde_json::Value>) -> Option<&str> {
+    value
+        .and_then(serde_json::Value::as_str)
+        .filter(|name| (1..=40).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
+}
+
+/// A word of the format, kept for the run.
+fn kept(word: &str) -> &'static str {
+    Box::leak(word.to_owned().into_boxed_str())
+}
+
+/// The names a person gave the meeting's two sides (#1205), as `speakers.json` of `session-audio/v3` holds them;
+/// none, the side keeps the transcript's word alone. No producer tells voices apart yet: their names are not read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Names {
+    pub me: Option<String>,
+    pub others: Option<String>,
+}
+
+/// The rule said with the names, after the one on the transcript's two words (#1205).
+const NAMED: &str = "A name in brackets after \"me\" or \"others\" is the one the user gave that side: write it for them.\n";
+/// Where it goes: the end of the rule on "me" and "others".
+const AFTER_SIDES: &str = "or the names the meeting or the context gives.\n";
+
+/// A name as `session-audio/v3` allows it: one line, 1 to 60 characters, not blank.
+fn allowed(name: &str) -> bool {
+    !name.trim().is_empty() && name.chars().count() <= 60 && !name.contains(['\n', '\r'])
+}
+
+/// The names a meeting's folder holds: each the contract allows, else none; a `speakers.json` absent, unreadable or
+/// that is no JSON object, none at all — the meeting read as before.
+pub fn speakers(folder: &Path) -> Names {
+    let Some(object) = fs::read(folder.join("speakers.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&bytes).ok())
+    else {
+        return Names::default();
+    };
+    let name = |key: &str| {
+        object
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .filter(|name| allowed(name))
+            .map(str::to_string)
+    };
+    Names {
+        me: name("me"),
+        others: name("others"),
+    }
+}
+
+/// The language a transcript's header names (#1473): a code of ISO 639-1, as the shell writes it (`session-audio`'s
+/// `language`), or none — detected by the engine (`null`), or anything else, never put in a request as it is.
+pub fn language_of(transcript: &str) -> Option<String> {
+    let header: serde_json::Value = serde_json::from_str(transcript.lines().next()?).ok()?;
+    let code = header["language"].as_str()?;
+    (code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase())).then(|| code.to_string())
+}
+
+/// The sentence of a request that leaves the meeting's language for the model to guess.
+const GUESSED: &str = "Write everything in the language the meeting is held in";
+
+/// `asked` with the meeting's language said by its name when the header names one (#1473): a small local model left
+/// to infer it followed the language of these instructions, English. Said once more after the transcript, in that
+/// language itself: a 1B model follows the last words it reads and their language (gemma3:1b answered in English 2
+/// runs in 5 with the first sentence alone). None, `asked` as it is.
+pub fn in_language(asked: String, language: Option<&str>) -> String {
+    let Some(code) = language else { return asked };
+    let (name, closing) = match code {
+        "fr" => ("French", "Réponds en français, titres compris."),
+        "en" => ("English", "Answer in English, the titles included."),
+        "de" => ("German", "Antworte auf Deutsch, auch die Titel."),
+        "es" => ("Spanish", "Responde en español, también los títulos."),
+        "it" => ("Italian", "Rispondi in italiano, anche i titoli."),
+        "pt" => ("Portuguese", "Responda em português, incluindo os títulos."),
+        "nl" => ("Dutch", "Antwoord in het Nederlands, ook de titels."),
+        _ => ("", ""),
+    };
+    let (named, closing) = if name.is_empty() {
+        (
+            format!("Write everything in the language of ISO 639-1 code \"{code}\", the language the meeting is held in"),
+            format!("Answer in the language of ISO 639-1 code \"{code}\", the titles included."),
+        )
+    } else {
+        (
+            format!("Write everything in {name} ({code}), the language the meeting is held in"),
+            closing.to_string(),
+        )
+    };
+    let mut asked = asked.replacen(GUESSED, &named, 1);
+    asked.push_str(&format!("\n{closing}\n"));
+    asked
+}
+
+/// What a provider is asked for `minutes/v4`: [`request_in`] without a structure.
 pub fn request(segments: &[Segment], context: Option<&str>) -> String {
+    request_in(segments, context, None)
+}
+
+/// What a provider is asked: the rules, the structure's sections when there is one (`minutes/v5`),
+/// v4's three otherwise, the context the user attached, the meeting.
+pub fn request_in(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>) -> String {
+    request_named(segments, context, structure, &Names::default())
+}
+
+/// [`request_named`] for an engine asked with no key, sent `shape`'s schema (D141): the rules and the meeting the
+/// same, the minutes' Markdown form replaced by their JSON — the schema given as text, each content in Markdown, an
+/// action a line, the transcript never copied. Ollama advises the schema in the prompt beside its `format`
+/// (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05; ollama#18567, 2026-09-21); without it, S5 at
+/// 36f8f4a2 copied the transcript into the actions until cut. The decider agreed to this change of D5's request
+/// for that engine alone (2026-12-05).
+pub fn request_shaped(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names, shape: &str) -> String {
+    let mut asked = request_named(segments, context, structure, names);
+    let from = asked.find("Open your answer on one line").expect("the request asks its form");
+    let (end, sections) = match structure {
+        None => ("in this order:\n", STRUCTURES[0].sections),
+        Some(structure) => ("What each section holds:\n", structure.sections),
+    };
+    let to = from + asked[from..].find(end).expect("the request lists its sections") + end.len();
+    let form = format!(
+        "Answer with one JSON object, nothing before or after it, as this JSON schema says:\n{shape}\n\
+         Its \"title\" names the meeting: a few words in the meeting's language saying what it was about, at most \
+         80 characters, never a date, without a slash. Each section is an object: its \"title\", a few words in the \
+         meeting's language naming the section, never its content; its \"content\", in Markdown, without a title. \
+         In the actions, one action a line, a bullet each. Never copy the transcript into a section: write what \
+         the meeting said, once. What each section holds, under its key, in this order:\n"
+    );
+    asked.replace_range(from..to, &form);
+    // The sections listed « 1. … » after it, each named by its key.
+    let mut at = from + form.len() - 1;
+    for (n, section) in sections.iter().enumerate() {
+        let item = format!("\n{}. ", n + 1);
+        at += asked[at..].find(&item).expect("the request lists each section") + item.len();
+        asked.insert_str(at, &format!("\"{}\": ", section.id));
+    }
+    asked
+}
+
+/// [`request_in`], each line saying its side's name beside the transcript's word, « me (Sarah) », and one rule saying
+/// what that name is (#1205). Without a name, the request is [`request_in`]'s, byte for byte.
+pub fn request_named(segments: &[Segment], context: Option<&str>, structure: Option<&Structure>, names: &Names) -> String {
     let mut asked = String::from(
         "You write the minutes of a meeting from its transcript.\n\
          Write everything in the language the meeting is held in, the three titles included: \
@@ -146,32 +480,71 @@ pub fn request(segments: &[Segment], context: Option<&str>) -> String {
          meeting's language saying what it was about, at most 80 characters, never a date, without a slash.\n\
          Then answer with exactly three sections and nothing between or after them. Each \
          opens on a title of second level — a line starting with two number signs and a space, \
-         in plain text — in this order:\n\
-         1. What the meeting was for and what came out of it, in a few sentences.\n\
-         2. Every task the meeting agreed on or asked for, one bullet each, even when nobody \
-         took it and no date was set: what is to be done — who does it — by when. Go through \
-         the whole transcript before writing this section: a task said once counts, and so \
-         does one said as a need — something that must be done, prepared, sent again or kept \
-         in reserve. A task belongs here, not in the third section.\n\
-         3. What was decided, the figures, the dates, what stays open, one bullet each.\n\
-         A section with nothing to say says that there is none.\n\
-         End each bullet of the second and third sections with one time, as [mm:ss] copied from \
-         the transcript, of the passage it came from: never a list, nothing after it, and never \
-         make one up.\n\n",
+         in plain text — in this order:\n",
     );
+    match structure {
+        None => asked.push_str(
+            "1. What the meeting was for and what came out of it, in a few sentences.\n\
+             2. Every task the meeting agreed on or asked for, one bullet each, even when nobody \
+             took it and no date was set: what is to be done — who does it — by when. Go through \
+             the whole transcript before writing this section: a task said once counts, and so \
+             does one said as a need — something that must be done, prepared, sent again or kept \
+             in reserve. A task belongs here, not in the third section.\n\
+             3. What was decided, the figures, the dates, what stays open, one bullet each.\n\
+             A section with nothing to say says that there is none.\n\
+             End each bullet of the second and third sections with one time, as [mm:ss] copied from \
+             the transcript, of the passage it came from: never a list, nothing after it, and never \
+             make one up.\n\n",
+        ),
+        Some(structure) => {
+            // D111's second spike: a small model copies a skeleton where it misses an order said in words.
+            let three = "Then answer with exactly three sections";
+            let at = asked.rfind(three).expect("the request names its sections' number");
+            let mut skeleton = format!(
+                "Then exactly {} sections, nothing between or after them. Your answer is this skeleton, copied line \
+                 for line, each <…> replaced:\n\n# <the meeting's title>\n\n",
+                structure.sections.len()
+            );
+            for n in 1..=structure.sections.len() {
+                skeleton.push_str(&format!("## <section {n}'s title>\n<section {n}'s content>\n\n"));
+            }
+            skeleton.push_str(
+                "Each title is a few words in the meeting's language naming the section, never its content; the \
+                 content goes on the lines below it. What each section holds:\n",
+            );
+            asked.replace_range(at.., &skeleton);
+            // v4's three titles are not the structure's number.
+            let titles = "the three titles included";
+            let at = asked.find(titles).expect("the request names its titles");
+            asked.replace_range(at..at + titles.len(), "the titles included");
+            for (n, section) in structure.sections.iter().enumerate() {
+                asked.push_str(&format!("{}. {}\n", n + 1, section.ask));
+            }
+            asked.push_str(
+                "A section with nothing to say says that there is none, in a sentence: it is never left \
+                 empty, and never filled with what the transcript does not say.\n\
+                 End each bullet with one time, as [mm:ss] copied from the transcript, of the passage it \
+                 came from: never a list, nothing after it, and never make one up.\n\n",
+            );
+        }
+    }
     if let Some(context) = context.map(str::trim).filter(|context| !context.is_empty()) {
         asked.push_str(&format!("Context given by the user:\n{context}\n\n"));
+    }
+    if (names.me.is_some() || names.others.is_some())
+        && let Some(at) = asked.find(AFTER_SIDES)
+    {
+        asked.insert_str(at + AFTER_SIDES.len(), NAMED);
     }
     asked.push_str("Transcript:\n");
     for segment in segments {
         let seconds = segment.start as u64;
-        asked.push_str(&format!(
-            "[{:02}:{:02}] {}: {}\n",
-            seconds / 60,
-            seconds % 60,
-            segment.speaker,
-            segment.text
-        ));
+        let name = if segment.speaker == "me" { &names.me } else { &names.others };
+        let who = match name {
+            Some(name) => format!("{} ({name})", segment.speaker),
+            None => segment.speaker.clone(),
+        };
+        asked.push_str(&format!("[{:02}:{:02}] {}: {}\n", seconds / 60, seconds % 60, who, segment.text));
     }
     asked
 }
@@ -247,7 +620,7 @@ impl Minutes {
 /// Why an answer is not three sections of second level and nothing else — `None` when it is.
 /// Read by a CommonMark reader, as whoever opens the file will read it: a title is a title
 /// however it is written, and wherever it hides.
-fn not_minutes(body: &str) -> Option<String> {
+fn not_minutes(body: &str, sections: usize) -> Option<String> {
     use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 
     // Letters to Unicode, and nothing to a reader: the fillers a text is padded with.
@@ -303,10 +676,70 @@ fn not_minutes(body: &str) -> Option<String> {
             _ => {}
         }
     }
-    if said.len() != 3 {
-        return Some(format!("{} section(s) of second level where three are expected", said.len()));
+    if said.len() != sections {
+        return Some(match sections {
+            3 => format!("{} section(s) of second level where three are expected", said.len()),
+            _ => format!("{} section(s) of second level where {sections} are expected", said.len()),
+        });
     }
     said.contains(&false).then(|| "a section is empty".into())
+}
+
+/// The JSON schema of the minutes asked for (D141, #1221): the meeting's title, then one object per
+/// section of the structure — v4's three without one, `general`'s —, its title and its content, each
+/// required, nothing else. Plain enough for llama.cpp's grammar, which skips what it cannot hold:
+/// no `$ref`, no `pattern`. Written as text, in that order: the engine writes the keys in the order
+/// it reads them (llama.cpp's `common/json-schema-to-grammar.cpp`, `_build_object_rule`, read
+/// 2026-12-04), and serde_json's map sorts them — the minutes' title came last (S5 at 040f6abc).
+pub fn shape(structure: Option<&Structure>) -> String {
+    let structure = structure.unwrap_or(&STRUCTURES[0]);
+    let text = r#"{"type":"string","minLength":1}"#;
+    let section = format!(
+        r#"{{"type":"object","properties":{{"title":{text},"content":{text}}},"required":["title","content"],"additionalProperties":false}}"#
+    );
+    let ids: Vec<String> = structure
+        .sections
+        .iter()
+        .map(|section| serde_json::Value::from(section.id).to_string())
+        .collect();
+    let properties: String = ids.iter().map(|id| format!(",{id}:{section}")).collect();
+    let required: String = ids.iter().map(|id| format!(",{id}")).collect();
+    format!(
+        r#"{{"type":"object","properties":{{"title":{text}{properties}}},"required":["title"{required}],"additionalProperties":false}}"#
+    )
+}
+
+/// The answer as the minutes' Markdown: a thought left before it set aside; JSON in `shape`'s form
+/// written as its title and its sections, in the structure's order, judged then as any answer; any
+/// other text as it came, an engine that ignored the schema. JSON of another form is not minutes.
+fn in_sections<'a>(answer: &'a str, structure: Option<&Structure>) -> Result<std::borrow::Cow<'a, str>, Refused> {
+    let trimmed = answer.trim_start().trim_start_matches('\u{feff}');
+    let answer = match trimmed.strip_prefix("<think>").and_then(|rest| rest.split_once("</think>")) {
+        Some((_, after)) => after.trim_start(),
+        None => answer,
+    };
+    if !answer.trim_start().starts_with(['{', '[']) {
+        return Ok(answer.into());
+    }
+    let not_minutes = |why: &str| refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
+    let Ok(serde_json::Value::Object(said)) = serde_json::from_str::<serde_json::Value>(answer.trim()) else {
+        return not_minutes("its JSON does not read as an object");
+    };
+    let Some(title) = said.get("title").and_then(serde_json::Value::as_str) else {
+        return not_minutes("its JSON holds no title");
+    };
+    let mut written = format!("# {title}\n\n");
+    for section in structure.unwrap_or(&STRUCTURES[0]).sections {
+        let part = &said.get(section.id);
+        let (Some(named), Some(content)) = (
+            part.and_then(|part| part["title"].as_str()),
+            part.and_then(|part| part["content"].as_str()),
+        ) else {
+            return not_minutes(&format!("its JSON holds no section {}", section.id));
+        };
+        written.push_str(&format!("## {named}\n\n{content}\n\n"));
+    }
+    Ok(written.into())
 }
 
 /// An answer without the one title of first level it opens on (#353, D48): never judged as a
@@ -441,8 +874,9 @@ fn item_end(text: &str, earlier: bool, segments: &[Segment]) -> Option<(usize, S
 }
 
 /// The body with only the times `minutes/v3` lets it write, and how many went. Read by the
-/// CommonMark reader: only the items under the second and third titles hold one, each its own.
-fn with_times_checked(body: &str, segments: &[Segment]) -> (String, usize) {
+/// CommonMark reader: only the items under the `first` title and those after it hold one, each its
+/// own — v4's second and third, every section of a structure's (`minutes/v5`).
+fn with_times_checked(body: &str, segments: &[Segment], first: usize) -> (String, usize) {
     use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 
     let (mut section, mut open, mut edits, mut removed) = (0, Vec::<(usize, Vec<std::ops::Range<usize>>)>::new(), Vec::new(), 0);
@@ -472,7 +906,7 @@ fn with_times_checked(body: &str, segments: &[Segment]) -> (String, usize) {
                 };
                 let earlier = own[..last].iter().any(|text| holds_a_time(&body[text.clone()]));
                 let text = &body[own[last].clone()];
-                if section >= 2
+                if section >= first
                     && let Some((from, written, went)) = item_end(text, earlier, segments)
                 {
                     // To the end of its text, and the spaces that follow on its line.
@@ -513,15 +947,23 @@ fn quoted(text: &str) -> String {
     out + "\""
 }
 
-/// The minutes file for a provider's answer — or the reason the answer is not minutes.
+/// The minutes file for a provider's answer, `minutes/v4` — or the reason the answer is not minutes.
 pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
+    minutes_in(answer, made, None)
+}
+
+/// The minutes file for a provider's answer — `minutes/v5` in a structure, `minutes/v4` without
+/// one — or the reason the answer is not minutes.
+pub fn minutes_in(answer: &str, made: &Made, structure: Option<&Structure>) -> Result<Minutes, Refused> {
     // One way to end a line, before anything reads it: readers do not agree on a lone
     // carriage return, and the file is written with the line ends it was judged with.
+    let answer = in_sections(answer, structure)?;
     let unified = answer.replace("\r\n", "\n").replace('\r', "\n");
     let (title, body) = without_title(unified.trim().trim_start_matches('\u{feff}').trim());
     // Judged as it will be written: a section that held only a time it may not keep is empty.
-    let (body, removed) = with_times_checked(body, made.segments);
-    if let Some(why) = not_minutes(&body) {
+    // v4's times are its second and third sections'; in a structure, every section's (`minutes/v5`).
+    let (body, removed) = with_times_checked(body, made.segments, if structure.is_some() { 1 } else { 2 });
+    if let Some(why) = not_minutes(&body, structure.map_or(3, |structure| structure.sections.len())) {
         return refused("answer.not_minutes", format!("the provider's answer is not minutes: {why}"));
     }
     let context = made
@@ -539,9 +981,24 @@ pub fn minutes(answer: &str, made: &Made) -> Result<Minutes, Refused> {
         .map_or(String::new(), |seconds| {
             format!("made_in: {:?}\n", (seconds * 100.0).round() / 100.0)
         });
+    // The structure, its sections in their order, each its id and its line, and where the actions are.
+    let structured = structure.map_or(String::new(), |structure| {
+        let sections: Vec<_> = structure
+            .sections
+            .iter()
+            .map(|section| serde_json::json!({ "id": section.id, "about": section.about }))
+            .collect();
+        let actions = structure.actions.map_or(String::new(), |actions| format!("actions: {actions}\n"));
+        format!(
+            "structure: {}\nsections: {}\n{actions}",
+            structure.name,
+            serde_json::Value::Array(sections)
+        )
+    });
+    let contract = if structure.is_some() { MINUTES_IN_A_STRUCTURE } else { MINUTES };
     Ok(Minutes(
         format!(
-            "---\ncontract: {MINUTES}\nmade: {}\nprovider: {}\nmodel: {}\ncontext: {context}\n{named}{priced}{took}---\n\n{body}\n",
+            "---\ncontract: {contract}\nmade: {}\nprovider: {}\nmodel: {}\ncontext: {context}\n{named}{priced}{took}{structured}---\n\n{body}\n",
             made.at.to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
             quoted(made.provider),
             quoted(made.model),

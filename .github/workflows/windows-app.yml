@@ -23,6 +23,8 @@ on:
     paths:
       - "modules/capture/**"
       - "modules/summary/**"
+      - "modules/export/**"
+      - "modules/send/**"
       - "modules/transcription/**"
       - "modules/shell/**"
       - "modules/install/**"
@@ -53,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: NapkinStack, the project version
         run: bash .nstack/install-engine.sh
@@ -67,12 +69,26 @@ jobs:
           zip=$(ls dist/install/Kitokey-*-windows-x64.zip)
           python - "$zip" <<'PY'
           import sys, zipfile
+          sys.path.insert(0, "modules/install/windows")
+          import notices  # what the programs owe their third parties, by name (D102)
+          import llm  # kitokey-llm and what it loads, as release.sh laid it (ADR-0020)
           names = sorted(zipfile.ZipFile(sys.argv[1]).namelist())
-          programs = ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary")
-          wanted = sorted(f"Kitokey/{p}.exe" for p in programs)
+          programs = ("kitokey", "kitokey-capture", "kitokey-transcription", "kitokey-summary", "kitokey-export",
+                      "kitokey-send")
+          owed = [name for _, name in notices.files("dist")]
+          wanted = sorted([f"Kitokey/{p}.exe" for p in programs] + [f"Kitokey/{name}" for name in owed]
+                          + [f"Kitokey/{name}" for _, name in llm.laid("dist")])
           print(names)
           sys.exit(names != wanted)
           PY
+          # kitokey-llm starts from the unpacked folder, its libraries beside it, and says llm/PIN's build (D142).
+          # llama.cpp's own zip names its git commit, not the tag our source builds name: the build number alone.
+          unpacked=$(mktemp -d)
+          python -m zipfile -e "$zip" "$unpacked"
+          tag=$(sed -n 's/^tag=//p' modules/install/llm/PIN)
+          said=$("$unpacked/Kitokey/kitokey-llm.exe" --version 2>&1)
+          echo "$said"
+          grep -qF "(build ${tag#b}, commit " <<<"$said"
 
       - name: The zip, kept for the colleagues
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -95,6 +111,8 @@ jobs:
         run: modules/install/windows/certify.ps1 -Out dist/install
 
       - name: The package, kept for the colleagues
+        # Kept when the kit fails too (D102): its report is the run's evidence.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kitokey-windows-x64-msix

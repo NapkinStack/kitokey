@@ -146,6 +146,10 @@ modules/<name>/
 └── tests/
 ```
 
+M9 refuses a module without `AGENTS.md`, `README.md` or, unless it is a prototype, `tests/`;
+M8 asks for the runbook at criticality high or critical. The rest is where things go when
+the module has them.
+
 The contracts a module provides live in the project's `contracts/` module, one folder per
 contract and version (`03-contracts.md` §2), and its manifest points at them
 (`provides[].path`).
@@ -155,7 +159,8 @@ Never duplicate a kernel rule there. A local `AGENTS.md` that repeats the kernel
 bug — it wastes context and creates a risk of divergence.
 
 Typical content of a local `AGENTS.md`: internal conventions nobody could guess, known
-traps, business invariants, non-standard commands, areas not to change and why.
+traps, business invariants, non-standard commands, areas not to change and why. How it is
+written and when it changes: `04-ai-context.md` §7.
 
 ---
 
@@ -175,7 +180,8 @@ The manifest `nstack new-module` writes is the reference for the full format;
 - contracts consumed, with versions;
 - standard commands.
 
-Each of these is filled in: a responsibility still holding the template's sentence fails
+Each of these is filled in: a responsibility still holding the template's sentence — a `<placeholder>`,
+or an opening TODO; code in backticks, such as `` `<tag>` ``, is code, never the template's words — fails
 M2 from the module's first file of code — never before, so a module the engine has just
 created is green.
 
@@ -216,7 +222,7 @@ to break.
 ```mermaid
 stateDiagram-v2
     [*] --> proposed
-    proposed --> active : creation ADR<br/>manifest + owner + contract v1
+    proposed --> active : its ADR decides it<br/>contract v1, when it provides one
 
     active --> maintenance : no further evolution planned<br/>owner kept
     maintenance --> active : a new need
@@ -246,14 +252,17 @@ stateDiagram-v2
     end note
 ```
 
-The status lives in the manifest, so it is checkable:
+The status lives in the manifest, so it is checkable. A module's manifest and its owner are
+checked from `proposed` on (M1, M2). Going `active` is a decision: the ADR that creates the
+module, read by whoever verifies the pull request. A module that provides no contract, such as a
+shell or an installer, goes `active` with none. What CI holds:
 
 | Situation | CI result |
 |---|---|
 | A frozen contract version of a `maintenance` module changed | **Red** (V1): a version consumed or stable changes only with the merged proof |
 | A `deprecated` module with a consumer | Reported (B8), and **red** once its removal date has passed (M5) |
 | A `deprecated` module whose removal date has passed | **Red** (M5) |
-| An `active` module with no declared owner | **Red** (M2) |
+| A module with no declared owner, whatever its status | **Red** (M2) |
 
 This is what avoids **permanent intermediate states**: a deprecated path that never
 disappears because nobody is responsible for removing it.

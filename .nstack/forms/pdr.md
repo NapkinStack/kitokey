@@ -115,7 +115,8 @@ If the criterion is not met: <adjust · supersede · remove>
 
 <!-- Read at each cycle's closure that names it, or that reaches a date of this criterion: a
      cycle by its file (03-the-window) or as "cycle 03", a date written in bold, **YYYY-MM-DD**
-     — a plain date, an amendment's or a reference's, is not read. The plan warns until a line
+     — a plain date, an amendment's or a reference's, is not read, nor is the paragraph above,
+     if the criterion is not met. The plan warns until a line
      of its own says it (C10):
 Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 
@@ -135,4 +136,6 @@ Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 - **Existing users**: <migration, communication, learning>
 - **Modules and contracts**:
 - **Support and documentation**:
+- **Context files this changes**: <each module's `AGENTS.md` or `docs/project/rules/` file whose
+  sentence this decision changes, edited in the pull request that accepts it — or "none">
 - **Data**: <collection, retention, compliance>

@@ -99,8 +99,17 @@ generation instead of observing the damage afterwards.
 > The project's real throughput is its verification throughput, not its generation
 > throughput.
 
-The budget is an explicit ceiling, set for the project — the `MAX_LINES` and `MAX_FILES`
-environment variables of the pull request's scope check, 400 lines and 15 files by default. Adjusting it per module, by criticality, is not automated: it
+The budget is an explicit ceiling, set for the project: its answers `review_budget_lines` and
+`review_budget_files`, 400 lines and 15 files by default, read alike by CI and by `nstack attest`,
+as the base branch holds them: a pull request never sets the budget it is measured by. The decider
+changes them — `nstack config review_budget_lines 600` lays the change on a branch, for a pull
+request a human approves; the pull requests after its merge are measured by it. `MAX_LINES` and
+`MAX_FILES` in the environment override them for one run; the scope check says which source it took. The default follows SmartBear's study of 2,500
+reviews at Cisco (Cohen, *Best Kept Secrets of Peer Code Review*, 2006): past 200 to 400 lines in one
+review, the rate at which a reviewer finds defects drops. A larger budget is the
+decider's to choose, knowing that. A *lot* — several deliverables of one module in one pull request, up to
+`lot_size` (4 by default) — is one review by one verifier, measured by the same budget: the budget bounds
+what one reviewer reads, never how many deliverables it covers (`.nstack/playbooks/coordination.md`, *Group a lot*). Adjusting it per module, by criticality, is not automated: it
 is in the automation backlog. It covers:
 
 | Dimension | Indicative ceiling |
@@ -112,6 +121,11 @@ is in the automation backlog. It covers:
 
 These values are starting points to calibrate, not truths. The principle matters more
 than the number: **the batch must be reviewable in one session of attention**.
+
+`nstack pr-scope` leaves out lock files and generated names (`*.generated.*`, `generated/`, the
+skills), and every path the project's `.gitattributes` marks `linguist-generated` (any value but
+`false`), which GitHub also folds in its diffs. A tool's output that no name gives away is declared there, as the licence notices a
+dependency tool writes; the line that declares it is in the diff a reviewer reads.
 
 **Going over.** The check reports, it does not block automatically (except for modules
 touched, where it does block). A justified overrun — code generation, a mechanical
@@ -131,9 +145,36 @@ started: two branches that each took "the next one" on the same morning meet on 
 line. It narrows the window and does not close it: a pull request merged while yours waits
 can still conflict with it, and the branch is brought current again by its author.
 
-**Splitting a change into pull requests that sit on one another.** Each is opened on the
-branch of the one before, and each carries its own sheet when the module asks for one. Three
-things the forge and the sheet do then, to know before the first merge:
+**Splitting a change into pull requests that sit on one another — a stack.** A deliverable too
+large for one review budget is split into parts, each opened on the branch of the part below,
+the bottom one on the default branch. nstack needs no stack tool and ships none: GitHub's stacked
+pull requests, a CLI such as gh-stack, Graphite or Git Town, and Gerrit's relation chains all
+make the same shape, and plain git does too. What holds for each part:
+
+- **its own review.** A part is measured against the part below — the budget, the one module,
+  its authors and its sheet — as the forge's run reads it, its base being that branch. Each
+  part names the deliverable (`D<n> (1/3) — …`), carries its own sheet when the module asks for
+  one, and is signed on its own (T2): its verifier wrote none of its commits, nor the merge that
+  brought the part below in — an agent's merge names its session;
+- **its own record**, where the checks are attested: a record belongs to a head, and each part
+  has one. While the part below is open, attest a part against it — `nstack attest --base
+  origin/<the part below> --body-file <its description>` —; against the default branch, which is
+  the default, the run measures every part beneath it with it, and its P2 warns of a budget the
+  part alone does not exceed. Once the part below has merged, the part's base is the default
+  branch again. On GitHub, the run of a part whose base no rule covers reads the default
+  branch's rules to know whether the record's status is required, as its landing will
+  (`07-governance.md` §7);
+- **one turn for the stack**: it takes the default branch in once, when its turn to land comes —
+  the bottom part by a merge of the default branch, each part above by a merge of the part below
+  (*Up to date before merging*, below) —, and the moved heads are attested from the bottom up.
+  The other pull requests wait untouched meanwhile;
+- **landed from the bottom**: in one gesture where the forge lands a stack (GitHub's stacked pull
+  requests, a Gerrit chain), and only then does the one update hold for the whole stack. Part by
+  part, as below, each part that follows is moved onto the default branch after the merge
+  beneath it — a `rebase --onto` after a squash —, so it is updated and attested once more.
+  Once every part is merged, `nstack deliver D<n>` reads each part's merge (`project.md`).
+
+Three things the forge and the sheet do when a stack lands part by part, to know before the first merge:
 
 - merging the first **and deleting its branch** closes the next one, which was opened on it:
   merge without deleting, point the next at the default branch, then delete;
@@ -169,6 +210,83 @@ lands. Three habits keep that from costing the team:
   checks run again — where they are attested, `nstack attest` on the updated head, whose status
   the ruleset waits for, and which keeps a module's checks while nothing they read moved (§7) —
   and it merges.
+
+**Many pull requests ready on one slow module.** The habits above assume one merge waits at a
+time. Where two or more pull requests are ready on a module whose checks take long, or more than
+one person or agent lands, each merge sends every other one back to an update and a full run,
+unless somebody holds the order. Hold it then, by hand, where the whole team reads it: a comment
+on each pull request, or a line in the team's tracker when there is no forge — never a file on the
+default branch, whose every line would move it and send the entry whose turn it is back to an
+update. With no forge and no tracker, the lander's own list is the order, and each merge's message
+says what it landed.
+
+- **One lander.** The person or agent who lands says so there; nobody else updates a waiting pull
+  request. Another takes over by saying so in the same place.
+- **First ready, first landed.** A pull request enters the order when it is reviewed — not yet
+  approved where stale approvals are dismissed (G13) —, its sheet signed and its checks green —
+  the CI's run or its author's `nstack attest` on its head, the run its review read:
+  its author writes *ready to land*, or the lander writes it on the author's word, and the date of
+  that word is its place; two at once enter in the order their authors gave. From then on the
+  author pushes nothing to it: a push sends it back, and it enters again, last, once done.
+- **One turn at a time.** The lander writes *turn taken* on the first entry, brings the default
+  branch into it, and it alone is attested, re-signed and merged; the others wait untouched — no
+  update, no attest, no re-sign. Two entries may hold turns side by side only when neither
+  changes what the other's checks read: the modules they run, those they consume from or
+  assemble, and every path outside the modules (§7, the inputs).
+- **A turn is bounded**: a turn whose *turn taken* is two hours old — by the comment's date, or
+  the tracker line's —, with no push, attest or signature on its pull request since, passes to the next entry; the lander writes whose turn
+  lapsed. The lapsed entry keeps its place and takes the next free turn. A turn holds no work, so
+  no one's word is needed to pass it.
+- **A red landing attest leaves the order**: the lander writes why, the author fixes it, and the
+  pull request enters again, last. Except when the failure is the default branch's own — the same
+  check red on its tip, nothing of the entry's in it —: the entry keeps its turn, the fix lands
+  first, alone, by its own pull request, and the turn goes on; leaving the order would send every
+  entry after it round the same failure.
+- **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
+  checks as it lands.
+
+**Verify at the turn, once.** The verifier may make the first full verification at any head. At
+the turn, the head the forge will merge is verified, so that its evidence is not spent twice:
+
+1. the default branch is merged in and the head pushed — by its author when the lander cannot
+   push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
+2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
+   update moved what they read — a module's manifest is one of them —, and are kept when it did
+   not and the same person attests: a lander attesting another's head runs them once — its line
+   says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
+   the signature names the earlier head;
+3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
+   again: the rows follow §7's rules for a new commit, with the landing head as the head, and
+   mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
+4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
+   re-read: on the same head, base and engine, by the same person, every step that reads only the tree is kept from
+   the landing attest, and only what reads the description, the sheet or the forge runs: seconds;
+5. where stale approvals are dismissed (G13), the approval, which reads only what the update
+   brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
+   (`git merge --squash`, then one commit: the title the pull request would have, its author
+   kept as `--author`), whose message names the attested head: the record stays in the notes
+   under that id once the branch is gone, and nothing else then points to it. The attest's
+   `--body-file` is the description the review read, handed over by its author. Where the project
+   asks for a human approval, that person's word is the merge's condition — nothing at the forge
+   records it, so the merge's message names who gave it, and without a name the entry waits.
+
+```mermaid
+flowchart LR
+    W["Ready to land,<br/>untouched"] --> T["Turn taken:<br/>default branch merged in"]
+    T --> A["Landing attest"]
+    A --> S["Re-signed on<br/>its record"]
+    S --> R["Attest again:<br/>the sheet read"]
+    R --> M["Approval where G13,<br/>merge"]
+    M --> N["Next entry's turn"]
+    A -.->|red| F["Leaves the order:<br/>the author fixes it"]
+    F -.-> W
+    P["Author's push"] -.-> W
+    style A fill:#065f46,color:#fff
+    style F fill:#7c2d12,color:#fff
+```
+
+**Legend** — green: the one full run a merge costs · red: a landing attest that failed · dotted:
+back to the end of the order.
 
 **Once merged, a branch is gone.** A merged branch is history, not a place to work: left
 there, it is one more name to read past, and one day somebody builds on it. The forge
@@ -273,6 +391,7 @@ satisfies teaches the alias, so that row is owed to a human.
 | Test sheet run by a verifier, with evidence | machine | — | if user-facing | ✔ | ✔ |
 | Runbook present | machine | — | — | ✔ | ✔ |
 | Every scenario re-run at the head commit | machine | — | — | — | ✔ |
+| A test passed only on retry fails the run | machine | — | — | — | ✔ |
 | Build | owed | ✔ | ✔ | ✔ | ✔ |
 | Integration tests | owed | — | per risk | ✔ | ✔ |
 | Security analysis | owed | — | ✔ | ✔ | ✔ |
@@ -297,8 +416,9 @@ the project's decision, never a requirement read out of this table. Rounds witho
 are not free: **a late round introduces defects of its own**, in changes nobody had asked for.
 
 **What separates `high` from `critical`.** At `high` the sheet is required and the verifier is
-independent. `critical` adds one machine row, the one that costs: **every scenario re-run at
-the head commit** after the last fix — no confirmation stands in for a run. And the owed rows
+independent. `critical` adds two machine rows. The one that costs: **every scenario re-run at
+the head commit** after the last fix — no confirmation stands in for a run. And no test may pass
+only on its retry: `nstack e2e` fails a run whose command named one in `flaky.txt`. And the owed rows
 that `high` leaves to judgement — rollback, UAT, post-deployment verification, accessibility —
 become due. A module that holds a key, places an order, moves money or touches someone's
 personal data is `critical`; one whose failure costs a day is `high`.
@@ -311,11 +431,19 @@ personal data is `critical`; one whose failure costs a day is `high`.
 Reading a diff tells nobody whether the product behaves as needed; an agent reads code as
 well as a human. So a pull request that changes a module the table above asks a sheet of —
 one a user sees, from `standard` up, and any module of criticality `high` or `critical` —
-carries a **test sheet** in its description. Editing
+carries a **test sheet**: its scenarios in the description, written by the author, and the sheet *signed*
+by the verifier in a comment of their own (below). Editing
 only a module's description — its manifest, `AGENTS.md`, `README.md`, `docs/` — changes no
 behaviour and needs no sheet, a framework update included; a manifest that moves the module's
 criticality or its user-visible surface does change the module. Both are read before and after
-the change, and the stricter applies:
+the change, and the stricter applies.
+
+The rows below are an example, from a sign-in module. A sheet's own scenarios come from the
+acceptance criteria of its deliverable; a lot's sheet holds each deliverable's, each row opening with
+its id (`D<n> — Given …`) or saying it in a `Deliverable` column, signed by its one verifier. The id reads as
+`nstack deliver` reads a title opening with one (`D<n> —`, `D<n> 3c —`, `D<n>:`); a `Deliverable` cell left empty
+falls back to it. T2 refuses a lot's row that names none of its deliverables or another, and a deliverable of
+the lot with no row — every deliverable of a lot, whichever of its files asks the sheet.
 
 | # | Given · when · then | Kind | Result | Evidence | Commit | Confirmed |
 |---|---|---|---|---|---|---|
@@ -324,6 +452,24 @@ the change, and the stricter applies:
 | S8 | Given a real mailbox, when a reset is asked, then the email arrives | human only — no test mailbox | not verified | — | — | — |
 
 - **Written before the code**, from the acceptance criteria: it is part of the oracle.
+- **Signed by the verifier in an object of their own**: the description is edited
+  by the author and the verifier alike, and nothing serialises the two writes — an edit made from
+  an older copy erased a verifier's filled sheet. The verifier posts the sheet, with their
+  `Verifier:` line and the results, as a **comment** of the pull request, or the body of a
+  **review**. It counts as signed only posted by a verifier it names — a person from their own
+  account, a collaborator of the repository; an agent session from its App — and never edited
+  since: anyone may comment, and a collaborator may edit another's comment. A dismissed review
+  signs nothing; the verifier's earlier signatures are the sheet's history (T4). The check judges the **latest** such comment or review, a review dated from its
+  submission, in place of the description's sheet, and says each sheet it did not count; every
+  scenario the description lists must be in it, in the same words (T1) — an author's later edit
+  of the rows shows as a scenario the signed sheet lacks or words otherwise, and the verifier
+  signs again, in a new comment. On GitHub,
+  posting the signed sheet re-runs the check (the workflow *Sheet signed*); the `verified` label
+  starts it where that workflow cannot, and is removed and added again for a later signature. A sheet signed in the description is read while no
+  comment holds one, with a warning. Read where the forge is GitHub and the run reads the pull
+  request — CI's run, and `nstack attest` with a token, whose record then holds the signed sheet's
+  rows: once the verifier has signed, attest the head again. Off GitHub, the description's sheet
+  is the one judged.
 - **Run by a verifier who is not the author**: another agent session with a fresh
   context, or a human (`.nstack/playbooks/verification.md`). The session that wrote the code
   shares its misunderstandings. CI compares the verifier's name with the change's authors —
@@ -331,8 +477,16 @@ the change, and the stricter applies:
   no other address names a person), and
   the sessions their `Agent-Session` trailers name — and refuses a match: a declaration
   checked against the history, not a proof of identity. Each person named must have a hand on
-  the pull request — an edit of its description, a review or a comment —: a name written over
-  the author's own results is refused.
+  the pull request — a comment or a review of their own, an edit of its description —: a name written over
+  the author's own results is refused. The trailers are read on the pull request's own commits —
+  an agent's merge for its session alone, never the forge's own "Update branch" merge:
+  a squash merge writes the default branch's commit itself, and GitHub puts its co-authors in a
+  paragraph after them — the session stays in the message, no longer as git reads a trailer.
+  `git log -E --grep '^Agent-Session: <id>$'` finds a session's changes there.
+  A bot's commit with no trailer is refused as an agent's that names no session, except for
+  automation that runs no session: Dependabot, Renovate and pre-commit.ci (`dependabot[bot]`,
+  `renovate[bot]`, `pre-commit-ci[bot]`). Their accounts still count as authors of the change.
+  `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
 - **No result without evidence**, tied to the commit tested. A new commit does not send the
   whole sheet back:
   - a commit whose files are exactly the head's **is** the head: a hash changed by a merge
@@ -342,11 +496,20 @@ the change, and the stricter applies:
     attested, it stands when nothing its modules read moved since its run: the records of its
     commit and of the head hold the same `inputs` digest — the modules run, those they consume
     from or assemble, the files outside the modules, `contracts/` and `platform/` included, the
-    project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) left out, the engine and the
+    project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown files at the
+    repository's root (`README.md`, `CHANGELOG.md`…) left out, the engine and the
     person — and the run is at most 7 days old, the default branch moved by 20 commits at most. A
     module that reads something it does not declare is the risk: declare it in `consumes` — a
     record cannot be declared: a check never reads one —, and the default branch's own `Module
-    checks` run catches what was missed once it runs that module;
+    checks` run catches what was missed once it runs that module. A commit with no record at all stands
+    when git gives the same inputs digest at that commit and at the head, the commit is in the head's
+    history, and it is as fresh as a record would have to be (the bounds above); otherwise T4 says what
+    changed. A commit whose record exists and passed nothing, or that cannot be read from git, is the case
+    to know: `pr-check`'s T4 says so — `nstack attest` with that commit checked out, and
+    its rows stand without running them again —, as it says a digest that differs, with what
+    changed — a module consumed, a shared file; or, when no file did, the modules run or the
+    engine —, or a run past its bound. The forge's run, made at the push, comes before the head's record: where the
+    ruleset requires `nstack / local checks`, it leaves a row that waits only for the head's record to that status, and says so;
   - one **explored** by hand keeps the commit its evidence was produced on, and the verifier
     adds a **`Confirmed`** column on the head commit saying **what moved since and why it leaves
     the result standing**. Reading three fixes is not the same work as driving six scenarios
@@ -378,7 +541,8 @@ the change, and the stricter applies:
 
 **`Confirmed` is optional**: a sheet no fix has disturbed never carries it. A later confirmation
 joins an earlier one in the same cell, after a `;`, each clause starting with its commit:
-`651e249 — <what moved>; deb508f — <what moved>`. The engine's pull
+`651e249 — <what moved>; deb508f — <what moved>` — a colon or a comma after the commit reads the
+same; a refusal quotes the cell it read. The engine's pull
 request check reads the sheet in CI: missing, unfilled, without evidence, verified before the
 head and not confirmed on it, failed. Where checks are attested, each record also keeps the sheet's
 rows as it read them, and the check compares the description with them: an **explored** row whose
@@ -388,8 +552,14 @@ moved from is the one the first record holding that evidence names: putting it b
 the head passes, even after a record held the moved cell — and so does any ancestor of that
 commit, where the row was explored before a record held it; a move to a commit that is not its
 ancestor is said. A row a record
-held and the sheet no longer shows is said. A rebase or a squash drops the records of the commits
-it rewrites, and what they read with them. The approver decides on the sheet; where the project answers
+held and the sheet no longer shows is said, unless a line under the sheet says why it left —
+`Removed: S3, S4 — <why>` —: whoever edits the sheet writes it, and the approver judges it. A scenario the
+verifier removes in a signed sheet stays the description's until its author drops it there, with the
+same line: until then T1 fails and names that move. A rebase or a squash drops the records of the commits
+it rewrites, and what they read with them. Only this pull request's records are read: each names
+the pull request it was made for — its number where the forge gives it, and its branch, the one
+the checkout tracks — so a branch started on another's never reads that one's sheet. Attest on the
+pull request's branch, one tracking it, or detached; a branch of another name is another's. The approver decides on the sheet; where the project answers
 `approval: agent`, the approver of a `prototype` or `standard` module may be the verifier itself,
 an agent under another identity than the author's (`07-governance.md` §7).
 
@@ -446,8 +616,9 @@ never verifies its own work, and never approves it.
 | Posture | Held by | Mission | Never | Produces |
 |---|---|---|---|---|
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
-| **Author** | An agent | Deliver one deliverable, in one module, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
+| **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request —, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
+| **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |
 | **Approver** | A human code owner — or, on `approval: agent`, another agent for a `prototype` or `standard` module | Decide the merge on the evidence | Approve without the sheet where one is required; approve what it pushed | The approval |
 | **Decider** | The human who owns the project | Validate the charter, the cycle and its appetite; accept a change of scope; choose at the circuit breaker | Extend a cycle silently | Decisions recorded in `docs/project/` |

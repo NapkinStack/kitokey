@@ -36,9 +36,11 @@ pub struct Listed {
     pub state: State,
     pub transcript: bool,
     pub minutes: bool,
-    /// The meeting's name: the one the user gave (D70), else its minutes' title (D48); none: it is
-    /// named by its date.
+    /// The meeting's name: the one the user gave (D70), else its minutes' title (D48), else their first highlight
+    /// (D127); none: it is named by its date.
     pub title: Option<String>,
+    /// The name is Kitokey's guess, from the summary, never one the user gave: said as such where it is shown (D127).
+    pub guessed: bool,
     /// Said confidential: made on this computer alone (D60).
     pub confidential: bool,
     /// What its sound weighs on disk, the tracks and what was made from them, in bytes.
@@ -115,6 +117,7 @@ fn read(folder: &Path, recording: Option<&Path>) -> Option<Listed> {
     };
     let (mut audio, mut text) = (0, 0);
     weigh(folder, &mut audio, &mut text);
+    let (title, guessed) = title_of(folder);
     Some(Listed {
         folder: folder.to_path_buf(),
         instant: instant(&started),
@@ -123,11 +126,25 @@ fn read(folder: &Path, recording: Option<&Path>) -> Option<Listed> {
         state,
         transcript: folder.join("transcript.jsonl").is_file(),
         minutes: folder.join("minutes.md").is_file(),
-        title: crate::named::read(folder).or_else(|| crate::minutes::title(folder)),
+        title,
+        guessed,
         confidential: crate::confidential::marked(folder),
         audio,
         text,
     })
+}
+
+/// A meeting's name, and whether it is Kitokey's guess: the one the user gave (D70), else its minutes' title (D48),
+/// else their first highlight (D127), both guesses; none, it is named by its date.
+pub fn title_of(folder: &Path) -> (Option<String>, bool) {
+    match crate::named::read(folder) {
+        Some(given) => (Some(given), false),
+        None => {
+            let guessed = crate::minutes::title(folder).or_else(|| crate::minutes::highlight(folder));
+            let said = guessed.is_some();
+            (guessed, said)
+        }
+    }
 }
 
 /// The sound of the sessions stopped more than `days` days before `now` (seconds since 1970): every

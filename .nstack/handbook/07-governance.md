@@ -144,6 +144,13 @@ publishes the layout of the one it was written on; an image's or a runner's home
 folder software keeps its own files in — `~/.config`, or `~/Library` on a Mac — a
 placeholder or a variable is the same everywhere.
 
+At a push, it reads what the branch's own hooks cannot: they are as old as the branch, and a
+branch made before a rule never runs it. In an agent's session, a commit of the agent's own that
+names no `Agent-Session` — a merge made with `git merge --no-edit`, one replayed from such a commit —
+is refused before it leaves (H2); a person's commits owe none. A branch that records an older
+NapkinStack version than the default branch is told to merge it (H3, a warning: a branch behind
+is legitimate until then).
+
 ### Writing a fitness function
 
 A good fitness function is fast (it runs on every pull request), deterministic (no random
@@ -270,7 +277,7 @@ to use (GitHub wording, transposable elsewhere):
 | Labels | Exceptions are visible and counted |
 | Protected environments | Deployment goes through an approval |
 | Dependency / security automation | CVEs do not depend on manual watching |
-| Branches up to date before merging (G22) — or a merge queue, where the forge offers one (organisation repositories) and the checks run on it | Two changes each green on its own base never turn main red together: what was checked is what lands. Updating a branch costs the cheap checks — attested, `nstack attest` on the updated head; a module's are kept while nothing they read moved. How to keep it cheap: `05-workflow.md`, *Up to date before merging* |
+| Branches up to date before merging (G22) — or a merge queue, where the forge offers one (organisation repositories): the workflows of the required checks run on each queue entry (`merge_group`), the tree judged again and the pull request's own jobs skipped as passed; a queue is for checks a CI runs, never for `nstack / local checks`, which nothing posts on an entry: `doctor` counts that pair a gap | Two changes each green on its own base never turn main red together: what was checked is what lands. Updating a branch costs the cheap checks — attested, `nstack attest` on the updated head; a module's are kept while nothing they read moved. How to keep it cheap: `05-workflow.md`, *Up to date before merging* |
 | A dedicated identity for agents | An agent never merges around the approval the project asks for |
 | Rulesets with an empty bypass list | Nobody, administrators included, merges around a rule |
 | Stale approvals dismissed on push | An approval covers the commits its approver read — where the plan has no ruleset, `pr-check` says each approval the head moved past (R1) |
@@ -301,7 +308,8 @@ run on the commit in git (`refs/notes/nstack/checks`, pushed with the branch), s
 as `nstack / local checks`, a name no CI job has. Such a change is **attested**, never
 *checked*: the record makes a claim traceable — who ran it, on which commit, with what output
 — not true. Whether a record stands in for the forge's CI is the decider's word, the project's
-answer `checks: attested` in `.copier-answers.yml`, changed in a pull request; `pr-check` then
+answer `checks: attested` in `.copier-answers.yml`, changed in a pull request (`nstack config checks
+attested` lays it on a branch); `pr-check` then
 requires a complete, passed record of the head (A1, A2) — on the workstation and in the forge's
 CI alike, which reads the record from the remote's notes with the job's token: an unattested head
 is red there too. A record CI cannot read — no token, a remote that refuses — is said as a
@@ -310,10 +318,17 @@ module checks the commit's record passed — they read the tree and the base, ne
 when the base commit, the engine and the person are the same, and the engine is published or named
 by a commit with no change of its own — tracked or not. The record says which run they come from
 (`kept_from`), with that run's evidence; what the tree's ignored files, the environment or the tools
-outside it hold is not compared: `nstack attest --again` runs them. They are also kept
+outside it hold is not compared: `nstack attest --again` runs them. The other checks' steps that read
+only the tree, the history and the base — the fitness functions, the hooks on every file, the secrets in
+the history, and the review budget when the labels are the same — are kept on the same terms, on the same
+commit only — the fitness functions on the same day, since some of their rules read the date —, each step
+naming its run (`kept_from`), the environment not compared; the step that reads the messages for a session link and
+the test sheet's check read the description, the signed sheet or the forge, and always run: a re-read costs
+seconds. The module checks are also kept
 across commits — a merge of the default branch that touched nothing they read: their modules,
 those they consume from or assemble, `contracts/`, `platform/` and the files outside the modules but the
-project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) — while the
+project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown files at the
+repository's root — while the
 digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is
 voided: `nstack attest --void <commit> --reason "<why>"` adds a line naming who, why and every
@@ -327,12 +342,19 @@ decider who wants the record to gate a protected branch requires its name at the
 Where the answer is `attested`, requiring it is what keeps a pull request moving: the record
 holds the description's sheet, so it is made after its last edit, and notes start no run — the
 pull request's last run, from before the record, would stay red. The status is the record's own
-event: when the base branch's ruleset requires `nstack / local checks`, the pull request's run
-leaves A1 and A2 to it, and says so. Posting it needs a token that may write commit statuses
+event: when the base branch's ruleset requires `nstack / local checks` — or, for a base no rule
+covers, such as the part below in a stack (`05-workflow.md` §4), the default branch's —, the pull request's run
+leaves A1 and A2 to it, and says so — and T4 too, for an automated row that waits only for the
+head's record: attest's own run keeps the row or fails it with the head's inputs digest. Posting it needs a token that may write commit statuses
 (an agent's App made by `nstack agent add` has it; an older App gets Commit statuses: write in
 its settings, accepted on its installation); without one, the record is said *not shown*, and
-the merge waits. A required name is matched by any check of that name: where every record is an
-agent's, the ruleset can pin the status's source to the agent's App.
+the merge waits. A required name is matched by any status of that name unless the ruleset names
+its source. The CI's five checks are required from GitHub Actions (`G4`): the token that posts the
+record's status may write any status, and without a source an agent's App could post `Module
+checks` green on its own head. `nstack / local checks` names one source at most: where one
+identity attests, pin its App; where several do, any source stays — the status is no stronger
+than the record, whose notes anyone with contents: write pushes — and `doctor` says
+so, as information.
 
 The record names who ran it, as git would sign a commit made in that checkout, and travels to the
 remote with the notes: it never publishes an address the project's history does not already show.
@@ -417,7 +439,8 @@ adds "require approval of the most recent reviewable push", or a second reviewer
 
 **Where another agent approves.** A project whose agents each work under an identity of
 their own may answer `approval: agent` in `.copier-answers.yml` — the
-decider's word, changed in a pull request a human approves. A change to a `prototype` or `standard`
+decider's word, changed in a pull request a human approves: `nstack config approval agent` lays it on
+a branch, the code owners file following it. A change to a `prototype` or `standard`
 module is then approved by a human **or** by another agent — under an identity that is neither its
 author's nor its last pusher's, whoever runs it; everything else still waits for a human code owner.
 The forge does the sorting, path by path:

@@ -1,0 +1,523 @@
+//! `kitokey-llm` (D143, ADR-0020): llama.cpp's server, built with the package, writes the minutes on
+//! this computer when Ollama does not answer and its model is here. The shell starts it on
+//! 127.0.0.1 when a summary needs it, checks it ready (`GET /health`, as llama.cpp's server
+//! answers it), and stops it once idle — Ollama's own `keep_alive` default, five minutes
+//! (docs.ollama.com/faq, read on 2026-12-04) — and when Kitokey ends.
+//!
+//! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
+//! fires when the thread that started it ends — hence one thread of its own, as long-lived as
+//! Kitokey); on Windows a job closed with Kitokey stops it; everywhere, a pid file names it, and
+//! an engine an earlier Kitokey left — the same pid running the same program — is stopped before
+//! another is started (macOS has no equivalent of the first two).
+
+use std::{
+    ffi::OsString,
+    fs,
+    io::{BufRead, BufReader},
+    path::{Path, PathBuf},
+    process::{Child, ChildStderr, Command, Stdio},
+    sync::{
+        Arc, Mutex,
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use crate::{
+    confidential::Wait,
+    engines::{State, Writing},
+    model::{self, Failed, Published},
+};
+
+/// Who writes, until the engine is asked its address: this computer's, so that no agreement is
+/// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
+pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
+
+/// The model it writes with, by its file's name in Kitokey's models folder (ADR-0010's list, D142).
+pub const MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
+
+/// The file that names the engine started: its pid, then its program.
+pub const PID_FILE: &str = "kitokey-llm.pid";
+
+/// How long it may take to be ready: a 5 GB model read from a slow disk.
+pub const READY_WITHIN: Duration = Duration::from_secs(120);
+
+/// How long it stays idle before it is stopped: Ollama's `keep_alive` default.
+pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// How the engine is started.
+pub struct Launch {
+    /// `kitokey-llm`, beside Kitokey's own program.
+    pub program: PathBuf,
+    /// Arguments given before the engine's own — none for `kitokey-llm`.
+    pub before: Vec<OsString>,
+    pub model: PathBuf,
+    pub pid_file: PathBuf,
+    pub ready_within: Duration,
+    pub idle_after: Duration,
+}
+
+enum Ask {
+    Address(Sender<Result<String, String>>),
+    Release,
+    Pid(Sender<(Option<u32>, Option<u32>)>),
+    Stop(Sender<()>),
+}
+
+/// The engine, started and stopped by a thread of its own.
+pub struct Engine {
+    asks: Sender<Ask>,
+    starting: Starting,
+}
+
+/// The pid of an engine being started, not yet ready: a stop that cannot wait for it ends it by
+/// that pid. Held while the engine's thread asks whether it has ended, so that a pid is never
+/// ended once the system may have given it to another process.
+type Starting = Arc<Mutex<Option<u32>>>;
+
+/// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
+const STOPPED: &str = "kitokey-llm was stopped before it was ready";
+
+/// A making that writes with the engine: while one is held, the engine is never idle.
+#[derive(Debug)]
+pub struct Held {
+    asks: Sender<Ask>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self.asks.send(Ask::Release);
+    }
+}
+
+fn gone() -> String {
+    "kitokey-llm's thread has ended".into()
+}
+
+impl Engine {
+    pub fn new(launch: Launch) -> Self {
+        let (asks, asked) = mpsc::channel();
+        let starting = Starting::default();
+        let started = starting.clone();
+        thread::Builder::new()
+            .name("kitokey-llm".into())
+            .spawn(move || run(&launch, &asked, &started))
+            .expect("a thread for kitokey-llm");
+        Self { asks, starting }
+    }
+
+    /// The engine's address for `kitokey-summary`, the engine started and ready first when it is
+    /// not; refused, why, said. The engine is held until `Held` is dropped.
+    pub fn address(&self) -> Result<(String, Held), String> {
+        let (reply, answer) = mpsc::channel();
+        self.asks.send(Ask::Address(reply)).map_err(|_| gone())?;
+        let address = answer.recv().map_err(|_| gone())??;
+        Ok((address, Held { asks: self.asks.clone() }))
+    }
+
+    fn pids(&self) -> (Option<u32>, Option<u32>) {
+        let (reply, answer) = mpsc::channel();
+        if self.asks.send(Ask::Pid(reply)).is_err() {
+            return (None, None);
+        }
+        answer.recv().unwrap_or_default()
+    }
+
+    /// The pid of the engine running, if one is.
+    pub fn pid(&self) -> Option<u32> {
+        self.pids().0
+    }
+
+    /// The pid of the last engine started, running or not.
+    pub fn last_pid(&self) -> Option<u32> {
+        self.pids().1
+    }
+
+    /// Stops the engine, if one runs, and returns once it is gone.
+    pub fn stop(&self) {
+        let (reply, answer) = mpsc::channel();
+        if self.asks.send(Ask::Stop(reply)).is_ok() {
+            let _ = answer.recv();
+        }
+    }
+
+    /// Stops the engine, if one runs, and returns once it is gone or once `within` has passed. An
+    /// engine still starting is killed then, by its pid, without waiting: macOS has nothing that
+    /// would end it with Kitokey, and its model, 5 GB, would stay loaded until the next start (#1493).
+    pub fn stop_within(&self, within: Duration) {
+        let (reply, answer) = mpsc::channel();
+        if self.asks.send(Ask::Stop(reply)).is_ok() && answer.recv_timeout(within).is_err() {
+            let mut starting = self.starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(pid) = starting.take() {
+                end(pid);
+                tracing::info!(pid, "shell.llm_killed");
+            }
+        }
+    }
+}
+
+struct Running {
+    child: Child,
+    port: u16,
+    holders: usize,
+    idle_since: Instant,
+    #[cfg(windows)]
+    _job: Option<job::Job>,
+}
+
+fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
+    let mut running: Option<Running> = None;
+    let mut last_pid = None;
+    let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
+    loop {
+        match asked.recv_timeout(tick) {
+            Ok(Ask::Address(reply)) => {
+                if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
+                    tracing::warn!("shell.llm_ended");
+                    stop(&mut running, launch);
+                }
+                if running.is_none() {
+                    match start(launch, &mut last_pid, starting) {
+                        Ok(engine) => running = Some(engine),
+                        Err(why) => {
+                            if why != STOPPED {
+                                tracing::warn!(detail = %why, "shell.llm_refused");
+                            }
+                            let _ = reply.send(Err(why));
+                            continue;
+                        }
+                    }
+                }
+                if let Some(engine) = running.as_mut() {
+                    engine.holders += 1;
+                    let _ = reply.send(Ok(format!("http://127.0.0.1:{}/v1", engine.port)));
+                }
+            }
+            Ok(Ask::Release) => {
+                if let Some(engine) = running.as_mut() {
+                    engine.holders = engine.holders.saturating_sub(1);
+                    if engine.holders == 0 {
+                        engine.idle_since = Instant::now();
+                    }
+                }
+            }
+            Ok(Ask::Pid(reply)) => {
+                let _ = reply.send((running.as_ref().map(|engine| engine.child.id()), last_pid));
+            }
+            Ok(Ask::Stop(reply)) => {
+                stop(&mut running, launch);
+                let _ = reply.send(());
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                if running
+                    .as_ref()
+                    .is_some_and(|engine| engine.holders == 0 && engine.idle_since.elapsed() >= launch.idle_after)
+                {
+                    tracing::info!("shell.llm_idle");
+                    stop(&mut running, launch);
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                stop(&mut running, launch);
+                return;
+            }
+        }
+    }
+}
+
+fn stop(running: &mut Option<Running>, launch: &Launch) {
+    if let Some(mut engine) = running.take() {
+        let _ = engine.child.kill();
+        let _ = engine.child.wait();
+        let _ = fs::remove_file(&launch.pid_file);
+        tracing::info!("shell.llm_stopped");
+    }
+}
+
+fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+    stale(&launch.pid_file);
+    let mut command = Command::new(&launch.program);
+    command
+        .args(&launch.before)
+        .arg("-m")
+        .arg(&launch.model)
+        // Port 0: the engine binds a free port itself and says which. A port picked here and
+        // released before the engine binds it can be taken meanwhile: the engine was lost, or
+        // another server's answer taken for its own (#1481).
+        .args(["--host", "127.0.0.1", "--port", "0"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // A group of its own: what is sent to Kitokey's group is not sent to it.
+        command.process_group(0);
+        #[cfg(target_os = "linux")]
+        unsafe {
+            let parent = std::process::id();
+            command.pre_exec(move || {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                // Kitokey gone already, between the fork and here: the signal would never come.
+                if libc::getppid() as u32 != parent {
+                    libc::_exit(0);
+                }
+                Ok(())
+            });
+        }
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
+    *last_pid = Some(child.id());
+    *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
+    let said = listening(child.stderr.take());
+    #[cfg(windows)]
+    let job = job::bind(&child);
+    let program = running_program(child.id()).unwrap_or_else(|| fs::canonicalize(&launch.program).unwrap_or(launch.program.clone()));
+    let _ = fs::write(&launch.pid_file, format!("{}\n{}\n", child.id(), program.display()));
+    tracing::info!(pid = child.id(), "shell.llm_started");
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(1)))
+        .build()
+        .into();
+    let until = Instant::now() + launch.ready_within;
+    let mut port = None;
+    let refused = loop {
+        {
+            let mut held = starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if held.is_none() {
+                break STOPPED.to_string();
+            }
+            if let Ok(Some(status)) = child.try_wait() {
+                *held = None;
+                break format!("kitokey-llm ended before it was ready ({status})");
+            }
+        }
+        port = port.or_else(|| said.try_recv().ok());
+        if let Some(port) = port
+            && agent
+                .get(format!("http://127.0.0.1:{port}/health"))
+                .call()
+                .is_ok_and(|answer| answer.status() == 200)
+        {
+            if starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take().is_none() {
+                break STOPPED.to_string();
+            }
+            tracing::info!(pid = child.id(), port, "shell.llm_ready");
+            return Ok(Running {
+                child,
+                port,
+                holders: 0,
+                idle_since: Instant::now(),
+                #[cfg(windows)]
+                _job: job,
+            });
+        }
+        if Instant::now() >= until {
+            *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+            break format!(
+                "kitokey-llm was not ready within {} s, and is stopped",
+                launch.ready_within.as_secs_f64()
+            );
+        }
+        thread::sleep(Duration::from_millis(250));
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = fs::remove_file(&launch.pid_file);
+    Err(refused)
+}
+
+/// What llama.cpp's server writes once it listens (b12774, `server.cpp`, `server_on_listening`).
+const LISTENING: &str = "listening on http://127.0.0.1:";
+
+/// The port the engine says it listens on, read from what it writes; the rest is read to its end
+/// all the same, so that the engine never waits on a full pipe.
+fn listening(said: Option<ChildStderr>) -> Receiver<u16> {
+    let (port, read) = mpsc::channel();
+    if let Some(said) = said {
+        let _ = thread::Builder::new().name("kitokey-llm-said".into()).spawn(move || {
+            let (mut said, mut line) = (BufReader::new(said), Vec::new());
+            while said.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
+                let text = String::from_utf8_lossy(&line);
+                if let Some(at) = text.find(LISTENING) {
+                    let digits: String = text[at + LISTENING.len()..].chars().take_while(char::is_ascii_digit).collect();
+                    if let Ok(number) = digits.parse() {
+                        let _ = port.send(number);
+                    }
+                }
+                line.clear();
+            }
+        });
+    }
+    read
+}
+
+/// An engine an earlier Kitokey left, named by its pid file, stopped — only when that pid still
+/// runs the program the file names: a pid the system gave another program since is left alone.
+fn stale(pid_file: &Path) {
+    let Ok(written) = fs::read_to_string(pid_file) else { return };
+    let mut lines = written.lines();
+    let pid = lines.next().and_then(|pid| pid.trim().parse::<u32>().ok());
+    let program = lines.next().map(PathBuf::from);
+    if let (Some(pid), Some(program)) = (pid, program)
+        && pid > 1
+        && pid != std::process::id()
+        && running_program(pid).is_some_and(|running| running == program)
+    {
+        tracing::info!(pid, "shell.llm_left_stopped");
+        end(pid);
+    }
+    let _ = fs::remove_file(pid_file);
+}
+
+#[cfg(target_os = "linux")]
+fn running_program(pid: u32) -> Option<PathBuf> {
+    fs::read_link(format!("/proc/{pid}/exe")).ok()
+}
+
+#[cfg(target_os = "macos")]
+fn running_program(pid: u32) -> Option<PathBuf> {
+    let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    let length = unsafe { libc::proc_pidpath(pid as i32, path.as_mut_ptr().cast(), path.len() as u32) };
+    (length > 0).then(|| {
+        path.truncate(length as usize);
+        PathBuf::from(String::from_utf8_lossy(&path).into_owned())
+    })
+}
+
+#[cfg(windows)]
+fn running_program(pid: u32) -> Option<PathBuf> {
+    job::program(pid)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn running_program(_pid: u32) -> Option<PathBuf> {
+    None
+}
+
+#[cfg(unix)]
+fn end(pid: u32) {
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+}
+
+#[cfg(windows)]
+fn end(pid: u32) {
+    job::end(pid);
+}
+
+#[cfg(not(any(unix, windows)))]
+fn end(_pid: u32) {}
+
+#[cfg(windows)]
+mod job {
+    use std::{ffi::c_void, os::windows::io::AsRawHandle, path::PathBuf, process::Child};
+
+    use windows::{
+        Win32::{
+            Foundation::{CloseHandle, HANDLE},
+            System::{
+                JobObjects::{
+                    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+                    JobObjectExtendedLimitInformation, SetInformationJobObject,
+                },
+                Threading::{
+                    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
+                    TerminateProcess,
+                },
+            },
+        },
+        core::{PCWSTR, PWSTR},
+    };
+
+    /// A job that stops the engine when it is closed — by Kitokey, or by the system when Kitokey ends.
+    pub struct Job(HANDLE);
+
+    // SAFETY: a job's handle is a kernel object's, usable from any thread.
+    unsafe impl Send for Job {}
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = CloseHandle(self.0);
+            }
+        }
+    }
+
+    pub fn bind(child: &Child) -> Option<Job> {
+        unsafe {
+            let job = Job(CreateJobObjectW(None, PCWSTR::null()).ok()?);
+            let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast::<c_void>(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            )
+            .ok()?;
+            AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())).ok()?;
+            Some(job)
+        }
+    }
+
+    pub fn program(pid: u32) -> Option<PathBuf> {
+        unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut path = vec![0u16; 32_768];
+            let mut length = path.len() as u32;
+            let read = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length);
+            let _ = CloseHandle(process);
+            read.ok()?;
+            Some(PathBuf::from(String::from_utf16_lossy(&path[..length as usize])))
+        }
+    }
+
+    pub fn end(pid: u32) {
+        unsafe {
+            if let Ok(process) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+                let _ = TerminateProcess(process, 1);
+                let _ = CloseHandle(process);
+            }
+        }
+    }
+}
+
+/// « Auto » to write, Ollama to install — silent, or elsewhere than this computer —: `kitokey-llm`
+/// instead when its model is `here`. Ollama answering is taken as before.
+pub fn instead(writing: Writing, here: bool) -> Writing {
+    if writing.state == State::Install && here {
+        Writing {
+            provider: MARKER.into(),
+            model: MODEL.into(),
+            state: State::Ready,
+        }
+    } else {
+        writing
+    }
+}
+
+/// A confidential meeting's writer (D60), Ollama silent or holding no model: `kitokey-llm` instead when
+/// its model is `here` (#1461). Ollama holding a model is taken as before.
+pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
+    match chosen {
+        Err(Wait::Silent | Wait::Empty) if here => Ok((MARKER.into(), MODEL.into())),
+        chosen => chosen,
+    }
+}
+
+/// Fetches the model it writes with into `models` (D143): room for what is still to come checked
+/// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
+/// keeps what came, taken up next time; a file that is not the published one is removed.
+pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let to = models.join(MODEL);
+    model::room(published, &to)?;
+    model::fetch_checked(published, address, &to, progress)
+}
+
+/// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.
+pub fn is_marker(provider: &str) -> bool {
+    provider == MARKER
+}

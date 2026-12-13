@@ -140,8 +140,23 @@ def test_the_comparator_refuses_a_schemas_breaks_wherever_they_are(path, tmp_pat
 # a capture that knows it (#361); a `device`'s `headset`, said by a capture that listens (D88); a
 # `complete`'s `made`, in a transcript written before it was (D93); its `made_in`, `cost` and
 # `currency`, said only when the producer knows them (D97); a `failed`'s `retry_after`, said when the
-# destination said it (posting/v1).
-OPTIONAL = {"stopped", "track", "voice", "nothing", "headset", "made", "made_in", "cost", "currency", "retry_after"}
+# destination said it (posting/v1); a segment's `given`, when a person gave its voice (#1244); a format's
+# `actions`, absent when it has none (summarising/v1, D129) — posting's payload's `actions` stays required by
+# its own refused example.
+OPTIONAL = {
+    "actions",
+    "stopped",
+    "track",
+    "voice",
+    "nothing",
+    "headset",
+    "made",
+    "made_in",
+    "cost",
+    "currency",
+    "retry_after",
+    "given",
+}
 SHOWN_AS_LINES = {
     "transcript/v1/line.schema.json",
     "recording/v1/event.schema.json",
@@ -194,6 +209,16 @@ EXAMPLES = {
                 "text": "x",
             },
             {"type": "segment", "speaker": "me", "start": 7.0, "end": 8.0, "text": "Written before the track."},
+            {
+                "type": "segment",
+                "speaker": "others",
+                "track": "remote",
+                "voice": "#3",
+                "given": "2026-11-26T10:02:00+01:00",
+                "start": 8.0,
+                "end": 9.0,
+                "text": "A voice a person gave.",
+            },
             {"type": "covered", "speaker": "me", "until": 30.0},
             {"type": "complete", "duration": 1912.4},
             {"type": "complete", "duration": 1912.4, "made": "2026-11-13T09:42:10+01:00"},
@@ -224,6 +249,34 @@ EXAMPLES = {
             {"type": "segment", "speaker": "me", "voice": True, "start": 0.0, "end": 3.2, "text": "x"},
             {"type": "segment", "speaker": "me", "voice": ["1"], "start": 0.0, "end": 3.2, "text": "x"},
             {"type": "segment", "speaker": "me", "voice": "a\rb", "start": 0.0, "end": 3.2, "text": "x"},
+            {
+                "type": "segment",
+                "speaker": "me",
+                "given": "2026-11-26T10:02:00+01:00",
+                "start": 0.0,
+                "end": 3.2,
+                "text": "x",
+            },
+            {"type": "segment", "speaker": "me", "voice": "1", "given": "", "start": 0.0, "end": 3.2, "text": "x"},
+            {"type": "segment", "speaker": "me", "voice": "1", "given": None, "start": 0.0, "end": 3.2, "text": "x"},
+            {
+                "type": "segment",
+                "speaker": "me",
+                "voice": "1",
+                "given": 1763023330,
+                "start": 0.0,
+                "end": 3.2,
+                "text": "x",
+            },
+            {
+                "type": "segment",
+                "speaker": "me",
+                "voice": "1",
+                "given": "2026-11-26T10:02:00+01:00\n",
+                "start": 0.0,
+                "end": 3.2,
+                "text": "x",
+            },
             {"type": "covered", "speaker": "anyone", "until": 30.0},
             {"type": "complete", "duration": -1},
             {"type": "complete", "duration": 1.0, "made": ""},
@@ -619,6 +672,39 @@ EXAMPLES = {
     ),
 }
 
+# The names a person gave a meeting's speakers (#1205): the shell's file, read by the shell and by summary.
+EXAMPLES["session-audio/v3/speakers.schema.json"] = (
+    [
+        {},
+        {"me": "Camille"},
+        {"me": "Camille", "others": "Hugo"},
+        {"others": "Jiří Novák"},
+        {"voices": {"remote/1": "Léa", "local/a": "Camille"}},
+        {"voices": {"remote/a/b": "Léa", "remote/" + "v" * 65: "Hugo"}},
+        {"me": "x" * 60},
+    ],
+    [
+        "a file that is no object",
+        {"me": ""},
+        {"me": "   "},
+        {"others": "   "},
+        {"me": "deux\nlignes"},
+        {"others": "x" * 61},
+        {"me": "x" * 61},
+        {"voices": {"remote/1": "x" * 61}},
+        {"me": 3},
+        {"me": None},
+        {"voices": "Léa"},
+        {"voices": {"remote": "Léa"}},
+        {"voices": {"elsewhere/1": "Léa"}},
+        {"voices": {"remote/1": ""}},
+        {"voices": {"other/1": "Léa"}},
+        {"voices": {"remote/": "Léa"}},
+        {"voices": {"remote/1": "   "}},
+        {"voices": {"remote/deux\nlignes": "Léa"}},
+    ],
+)
+
 # A meeting's own models (D91): the shell's file, said in session-audio/v3 and read for a meeting of
 # any version.
 EXAMPLES["session-audio/v3/models.schema.json"] = (
@@ -678,6 +764,58 @@ EXAMPLES["exporting/v1/input.schema.json"][1].extend(
     + [{**_INPUT, name: f"{value}\n"} for name, value in _INPUT.items()]
 )
 
+# exporting/v1's `dates` (D117), added in place: optional, and each item as the format `ics` reads it.
+_DATE = {
+    "id": "a1",
+    "date": "2026-11-27",
+    "what": "Envoyer le devis, v2; vite",
+    "who": "Léa",
+    "passage": "Léa :\nvendredi.",
+}
+EXAMPLES["exporting/v1/input.schema.json"][0].extend(
+    [
+        {**_INPUT, "dates": [_DATE]},
+        {
+            **_INPUT,
+            "dates": [{"id": "a3", "date": "2026-12-31", "what": "Clore"}, {**_DATE, "who": None, "passage": None}],
+        },
+        {**_INPUT, "dates": [{**_DATE, "id": "0-" + "a" * 62}]},
+    ]
+)
+EXAMPLES["exporting/v1/input.schema.json"][1].extend(
+    [
+        {**_INPUT, "dates": []},
+        {**_INPUT, "dates": "2026-11-27"},
+        {**_INPUT, "dates": [_DATE, "a1"]},
+    ]
+    + [
+        {**_INPUT, "dates": [{key: value for key, value in _DATE.items() if key != name}]}
+        for name in ("id", "date", "what")
+    ]
+    + [
+        {**_INPUT, "dates": [{**_DATE, name: value}]}
+        for name, value in [
+            ("id", "A1"),
+            ("id", "-a"),
+            ("id", ""),
+            ("id", "a" * 65),
+            ("id", "a 1"),
+            ("date", "27/11/2026"),
+            ("date", "2026-1-27"),
+            ("date", "2026-11-27T10:00"),
+            ("date", 20261127),
+            ("what", ""),
+            ("what", "deux\nlignes"),
+            ("what", None),
+            ("who", ""),
+            ("who", "deux\rlignes"),
+            ("who", 3),
+            ("passage", ""),
+            ("passage", ["a"]),
+        ]
+    ]
+)
+
 # posting/v1 (D110): the input, the output's lines, and what a generic webhook receives.
 _SEND = {"address": "https://discord.com/api/webhooks/1/abc", "name": "Réunion du 20 nov. 2026"}
 EXAMPLES["posting/v1/input.schema.json"] = (
@@ -691,6 +829,13 @@ EXAMPLES["posting/v1/input.schema.json"] = (
         {"address": "https://example.com/hook", "name": "two\nlines"},
         {"address": 3, "name": "n"},
     ],
+)
+# posting/v1's `confirmed_confidential` (D118), added in place: optional, a boolean, false when absent.
+EXAMPLES["posting/v1/input.schema.json"][0].extend(
+    [{**_SEND, "confirmed_confidential": True}, {**_SEND, "confirmed_confidential": False}]
+)
+EXAMPLES["posting/v1/input.schema.json"][1].extend(
+    [{**_SEND, "confirmed_confidential": value} for value in ("true", 1, 0, None, "")]
 )
 EXAMPLES["posting/v1/event.schema.json"] = (
     [
@@ -728,6 +873,95 @@ EXAMPLES["posting/v1/payload.schema.json"] = (
         {"title": "t", "summary": "", "actions": "one"},
         {"title": "t", "summary": "", "actions": [""]},
         {"title": "t", "summary": "", "actions": [3]},
+    ],
+)
+# posting/v1's `parts` (D132), added in place: optional, the parts a person chose — the title always sent, never
+# one of them —, with `dates` shaped as exporting/v1's and `dates_title`, their heading in the person's language.
+_DATE = {"id": "a1", "date": "2026-11-27", "what": "Envoyer le devis", "who": "Léa", "passage": "Léa : vendredi."}
+EXAMPLES["posting/v1/input.schema.json"][0].extend(
+    [
+        {**_SEND, "parts": ["summary"]},
+        {**_SEND, "parts": ["actions", "key_points", "summary", "dates"]},
+        {
+            **_SEND,
+            "parts": ["dates"],
+            "dates": [_DATE, {"id": "a3", "date": "2026-12-01", "what": "Relire", "who": None}],
+        },
+        {**_SEND, "parts": ["dates"], "dates": [_DATE], "dates_title": "Dates"},
+        {**_SEND, "dates_title": "Échéances"},
+    ]
+)
+EXAMPLES["posting/v1/input.schema.json"][1].extend(
+    [
+        {**_SEND, "parts": []},
+        {**_SEND, "parts": "summary"},
+        {**_SEND, "parts": ["title"]},
+        {**_SEND, "parts": ["transcript"]},
+        {**_SEND, "parts": ["summary", "summary"]},
+        {**_SEND, "dates": []},
+        {**_SEND, "dates": [{**_DATE, "date": "27/11/2026"}]},
+        {**_SEND, "dates": [{"date": "2026-11-27", "what": "x"}]},
+        {**_SEND, "dates": [{"id": "a1", "date": "2026-11-27", "who": "Léa"}]},
+        {**_SEND, "dates": [{**_DATE, "what": "deux\nlignes"}]},
+        {**_SEND, "dates_title": ""},
+        {**_SEND, "dates_title": "deux\nlignes"},
+    ]
+)
+# The webhook's `key_points` and `dates` (D132): sent when they are chosen, a receiver ignoring them as before.
+EXAMPLES["posting/v1/payload.schema.json"][0].extend(
+    [
+        {"title": "t", "summary": "", "actions": [], "key_points": ["Budget : 12 k€"]},
+        {"title": "t", "summary": "", "actions": [], "key_points": [], "dates": []},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"date": "2026-11-27", "what": "x", "who": None}]},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"date": "2026-11-27", "what": "x", "who": "Léa"}]},
+    ]
+)
+EXAMPLES["posting/v1/payload.schema.json"][1].extend(
+    [
+        {"title": "t", "summary": "", "actions": [], "key_points": [""]},
+        {"title": "t", "summary": "", "actions": [], "key_points": "one"},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"what": "x", "who": None}]},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"date": "2026-11-27", "what": "x"}]},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"date": "2026-11-27", "what": "", "who": None}]},
+        {"title": "t", "summary": "", "actions": [], "dates": [{"date": "1 déc.", "what": "x", "who": None}]},
+    ]
+)
+
+# summarising/v1's `--format` (D129): a format a person made, read from a file — the bounds of minutes/v5's
+# front matter; never one of the six structures' names, which keep their own sections.
+_SECTIONS = [
+    {"id": "contexte", "about": "Le contexte du client, en deux phrases."},
+    {"id": "suites", "about": "Ce que chacun fera, qui et pour quand."},
+]
+EXAMPLES["summarising/v1/format.schema.json"] = (
+    [
+        {"structure": "client_weekly", "sections": _SECTIONS, "actions": "suites"},
+        {"structure": "notes", "sections": [{"id": "points", "about": "Every point raised."}]},
+        {"structure": "six", "sections": [{"id": f"s{n}", "about": "x"} for n in range(6)]},
+    ],
+    [
+        "a format that is no object",
+        {"sections": _SECTIONS},
+        {"structure": "client_weekly"},
+        {"structure": "general", "sections": _SECTIONS},
+        {"structure": "interview", "sections": _SECTIONS},
+        {"structure": "Client Weekly", "sections": _SECTIONS},
+        {"structure": "ClientWeekly", "sections": _SECTIONS},
+        {"structure": "one_to_one", "sections": _SECTIONS},
+        {"structure": "stand_up", "sections": _SECTIONS},
+        {"structure": "client_call", "sections": _SECTIONS},
+        {"structure": "project_review", "sections": _SECTIONS},
+        {"structure": "a" * 41, "sections": _SECTIONS},
+        {"structure": "notes", "sections": []},
+        {"structure": "notes", "sections": [{"id": f"s{n}", "about": "x"} for n in range(7)]},
+        {"structure": "notes", "sections": [{"id": "Points", "about": "x"}]},
+        {"structure": "notes", "sections": [{"about": "x"}]},
+        {"structure": "notes", "sections": [{"id": "points"}]},
+        {"structure": "notes", "sections": [{"id": "points", "about": ""}]},
+        {"structure": "notes", "sections": [{"id": "points", "about": "two\nlines"}]},
+        {"structure": "notes", "sections": [{"id": "points", "about": "x" * 201}]},
+        {"structure": "notes", "sections": _SECTIONS, "actions": "Suites"},
+        {"structure": "notes", "sections": _SECTIONS, "actions": ""},
     ],
 )
 

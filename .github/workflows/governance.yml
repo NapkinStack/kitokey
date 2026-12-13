@@ -16,8 +16,11 @@ name: Governance
 # project's NapkinStack version (_commit in .copier-answers.yml), which only changes
 # through nstack update.
 
+# A merge queue runs only the workflows that trigger on merge_group: on a queue entry the tree is
+# judged again, and the pull request's own scope job is skipped, which counts as passed.
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -33,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: NapkinStack, the project version
         run: bash .nstack/install-engine.sh
@@ -52,7 +55,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: NapkinStack, the project version
         run: bash .nstack/install-engine.sh
@@ -61,6 +64,8 @@ jobs:
         env:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_REF: ${{ github.base_ref }}
+          # The review budget, the decider's (2026-11-24): 800 lines; files and modules at the defaults.
+          MAX_LINES: "800"
         run: nstack pr-scope --root . --base "origin/$BASE_REF"
 
   hooks:
@@ -72,7 +77,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -98,7 +103,7 @@ jobs:
       # cannot be bypassed. Values from the context come through env (zizmor).
       - name: No private session link in a message
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           DESCRIPTION: ${{ github.event.pull_request.body }}
         run: |
           said="$RUNNER_TEMP/said.txt"

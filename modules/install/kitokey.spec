@@ -1,10 +1,16 @@
 # Kitokey's package for Fedora. Two ways, one header: given `artefacts`, it packs what each module's
-# release left in dist/ (scripts/release.sh); not given, it builds the four programs from the source
+# release left in dist/ (scripts/release.sh); not given, it builds the six programs and kitokey-llm from the source
 # package copr/srpm.sh makes — the crates vendored in it, no network —, as Copr does (D78).
 # rpmbuild finds the libraries every program links and requires their packages itself.
 %if %{undefined artefacts}
 %global artefacts dist
 %global from_source 1
+# Kitokey's LICENSE and install's notices (D102): in the source package; else mounted by
+# scripts/release.sh, which defines both.
+%global licence LICENSE
+%global owed modules/install/notices
+# kitokey-llm, built here from Source1 (ADR-0020); else built by scripts/release.sh, which defines it.
+%global llm dist/llm
 # Built in release mode, without symbols to gather: no debuginfo package.
 %global debug_package %{nil}
 %endif
@@ -23,10 +29,12 @@ License:        GPL-3.0-only
 ExclusiveArch:  x86_64 aarch64
 %if 0%{?from_source}
 Source0:        kitokey-%{version}.tar.xz
+# llama.cpp's source at llm/PIN's tag, its sum checked by copr/srpm.sh and again by llm/build.sh.
+Source1:        llama.cpp-%{llm_tag}.tar.gz
 # What each module's containers/fedora-*.Containerfile builds it with, Rust from Fedora's.
 BuildRequires:  python3 cargo rust gcc gcc-c++ make cmake clang clang-devel pkgconf-pkg-config
 BuildRequires:  webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel librsvg2-devel
-BuildRequires:  pipewire-devel alsa-lib-devel vulkan-headers vulkan-loader-devel glslc
+BuildRequires:  pipewire-devel alsa-lib-devel vulkan-headers vulkan-loader-devel glslc spirv-headers-devel
 %endif
 # Run, not linked: capture asks PipeWire which device the default stands for.
 Requires:       pipewire-utils
@@ -50,6 +58,8 @@ Whisper, and writes its minutes with the model you choose. Your meetings stay in
 # Each program as its module releases it (`commands.release`, as `nstack release` runs it), into
 # dist/<module>: assemble.sh, written by copr/srpm.sh. Each says the package's version (`--version`).
 KITOKEY_VERSION=%{version} CARGO_NET_OFFLINE=true bash assemble.sh
+# llama.cpp's server, as kitokey-llm (ADR-0020): no module's, built here.
+bash modules/install/llm/build.sh %{SOURCE1} %{llm}
 %endif
 
 %install
@@ -57,18 +67,40 @@ install -Dm755 %{artefacts}/shell/kitokey %{buildroot}%{_bindir}/kitokey
 install -Dm755 %{artefacts}/capture/kitokey-capture %{buildroot}%{_bindir}/kitokey-capture
 install -Dm755 %{artefacts}/transcription/kitokey-transcription %{buildroot}%{_bindir}/kitokey-transcription
 install -Dm755 %{artefacts}/summary/kitokey-summary %{buildroot}%{_bindir}/kitokey-summary
+install -Dm755 %{artefacts}/export/kitokey-export %{buildroot}%{_bindir}/kitokey-export
+install -Dm755 %{artefacts}/send/kitokey-send %{buildroot}%{_bindir}/kitokey-send
+install -Dm755 %{llm}/kitokey-llm %{buildroot}%{_bindir}/kitokey-llm
 # Lighter without their symbols; a program that is no binary is left as it is.
 for program in %{buildroot}%{_bindir}/*; do strip "$program" 2>/dev/null || :; done
 install -Dm644 %{artefacts}/shell/com.napkinstack.Kitokey.desktop %{buildroot}%{_datadir}/applications/com.napkinstack.Kitokey.desktop
 install -Dm644 %{artefacts}/shell/com.napkinstack.Kitokey.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png
+# What the programs owe the authors of what they ship (D102), as windows/notices.py names it.
+install -Dm644 %{licence} %{buildroot}%{_datadir}/licenses/kitokey/LICENSE.txt
+install -Dm644 %{owed}/MPL-SOURCES.txt %{buildroot}%{_datadir}/licenses/kitokey/MPL-SOURCES.txt
+install -Dm644 %{artefacts}/shell/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey.html
+install -Dm644 %{artefacts}/capture/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html
+install -Dm644 %{artefacts}/transcription/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-transcription.html
+install -Dm644 %{artefacts}/summary/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-summary.html
+install -Dm644 %{artefacts}/export/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-export.html
+install -Dm644 %{artefacts}/send/THIRD-PARTY-NOTICES.html %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-send.html
+install -Dm644 %{llm}/THIRD-PARTY-NOTICES-kitokey-llm.txt %{buildroot}%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-llm.txt
 
 %files
-%if 0%{?from_source}
-%license LICENSE
-%endif
+%{_datadir}/licenses/kitokey/LICENSE.txt
+%{_datadir}/licenses/kitokey/MPL-SOURCES.txt
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-transcription.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-summary.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-export.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-send.html
+%{_datadir}/licenses/kitokey/THIRD-PARTY-NOTICES-kitokey-llm.txt
 %{_bindir}/kitokey
 %{_bindir}/kitokey-capture
 %{_bindir}/kitokey-transcription
 %{_bindir}/kitokey-summary
+%{_bindir}/kitokey-export
+%{_bindir}/kitokey-send
+%{_bindir}/kitokey-llm
 %{_datadir}/applications/com.napkinstack.Kitokey.desktop
 %{_datadir}/icons/hicolor/512x512/apps/com.napkinstack.Kitokey.png

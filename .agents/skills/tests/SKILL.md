@@ -103,6 +103,44 @@ evidence:
   sealed: true   # every row of the table above holds: runs beside any other
 ```
 
+**Heavy checks beyond `nstack e2e`: one rule, a named lock, the project's command.** Several
+agents on one machine also run builds, browser-driven tests, whole test suites, a full
+`nstack attest`. Two of them that hold what the machine has once — memory, a display, a browser
+driver's sessions, the user's file watchers — fail for no reason of their own: an out-of-memory
+kill, a lost session, file watchers run out. Once two such checks run at once have failed on this
+machine for one of those reasons, each runs under a **named machine lock**, one name per
+resource — never by precaution: a machine with room for both would queue for nothing, and how
+much one run does in parallel is its test tool's (its workers, sized to the machine), not the
+lock's. `nstack e2e` keeps its own rule above. A check that shares nothing stays free, as a
+sealed run does. The lock is the project's: the command its manifest declares (`commands.test`,
+`commands.check`…) takes it with the machine's own tool — `flock` on Linux, a service manager's
+limit, a CI runner's resource group —; nstack ships none and checks none. A full `nstack attest`
+is kept apart by the module commands it runs, each under its own lock. The command that takes
+the lock:
+
+- **waits, and says for whom** — a second check queues behind the first, never dropped;
+- **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
+  released by the system with the process;
+- **never waits for itself** — a locked command that runs another under the same name finds it
+  already held (a variable it sets) and runs without it: re-entering its own lock is a deadlock.
+
+```sh
+#!/bin/sh
+# scripts/locked.sh <name> <command…> — e.g. commands.test: scripts/locked.sh browser npm test
+name=$1; shift
+held=LOCK_HELD_$(printf %s "$name" | tr -c 'A-Za-z0-9_' _)
+[ -n "$(printenv "$held")" ] && exec "$@"   # the caller holds it: never wait for yourself
+export "$held=1"
+lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/$(printf %s "$name" | tr / _)-$(id -u).lock"
+exec 9>>"$lock"                             # the lock is this open file: it goes with the process
+if ! flock -n 9; then
+  echo "waiting for the $name lock, held by: $(cat "$lock")" >&2
+  flock 9
+fi
+echo "$$ $*" > "$lock"                      # whom the next one waits for
+exec "$@"
+```
+
 ---
 
 ## 2. The oracle
@@ -185,8 +223,42 @@ flowchart TD
 
 **Legend** — green: back to a trustworthy suite · red: the test is not worth keeping.
 
-**Never "re-run until it passes".** A disabled test carries an issue and a date to pick
-it back up; without that, it never comes back.
+**One retry, bounded and named; never "re-run until it passes".** The module's test runner
+may retry a failed test **once**, and only the failed tests (Playwright `retries: 1`, pytest
+`--reruns 1`, nextest `--retries 1`, Gradle's test-retry plugin with `maxRetries = 1`). A test
+that passes on its retry is green and **named**: the module's `e2e` command writes its name, one per
+line, to `$NSTACK_EVIDENCE/flaky.txt` — converting the runner's report is one line of that command
+(Playwright's JSON report gives such a test the status `flaky`). `nstack e2e` prints
+`FLAKY [e2e] <module>: <names>`, keeps them in the run's `audit.json`, and `nstack attest`'s record
+carries them; name them in the pull request's description too, where the reviewer reads them.
+Two failures stay red. What stays forbidden: a retry without a bound,
+one nobody names, a whole run started again until it passes — nstack never re-runs a check
+— and any retry at criticality `critical`, whose runner keeps retries off: there `nstack e2e`
+fails a run that names one. nstack sees only what the `e2e` command writes: a retry in the unit
+suite (`nstack test`), or a runner that retries and writes no `flaky.txt`, is the reviewer's to
+catch.
+
+**The second flake: quarantine, owned and dated.** A test named flaky on two commits within 30
+days is said by `nstack attest`: `quarantine due: <module>: <name> (flaky at <c1>, <c2>)`. The
+team then fixes it, or quarantines it in the module's manifest, where the reviewer reads it:
+
+```yaml
+evidence:
+  quarantined:
+    - test: "sign-in › keeps the email typed"   # the name the runner writes
+      issue: "#214"                              # where its fix is tracked
+      owner: "@alice"                            # who brings it back
+      until: 2027-01-15                          # at most 30 days after the commit that sets it
+```
+
+`nstack manifests` (M14) fails an entry without one of the four, or with an `until` more than 30
+days after the commit that sets it. Past its `until`, the entry is said with its owner by
+`nstack fitness` on every pull request and in `nstack plan`'s *Needs you*, and the cycle cannot
+close (C12) until it is renewed — a new `until`, within 30 days of that change — or removed. A
+delivery is never red by the date alone. The module's runner skips a quarantined test, by its own
+means (Playwright's `test.fixme`, pytest's `skip` marker, a filter in the `e2e` command): nstack
+cannot see that it does, and the reviewer checks it. Without its entry, a disabled test never comes
+back.
 
 Fixed waits (`sleep`) are the most widespread cause of flakiness: wait for an
 **observable state**, never for a duration.

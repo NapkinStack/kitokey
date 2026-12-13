@@ -2,7 +2,7 @@
 decision: proposed          # proposed | go | clarify | kill — the decider decides
 decider: "@<github-handle>" # the human who decides, recorded at intake
 decided_on:                 # YYYY-MM-DD, with the decision
-challenger: ""              # stage 5: @human, or the agent session — required for a go
+challenger: ""              # stage 5: a person's handle with its at-sign, or the agent session — required for a go
 idea: "<idea file>"         # the idea as given, kept in docs/project/inputs/
 round: 1
 ---
@@ -51,11 +51,13 @@ the decider confirms it.>
 
 **No-gos:** <the decider's; the framer's, marked proposed>
 
+**Product tools:** <what the product needs the project to run — the review's proposal, none included; the decider's answer>
+
 **Open questions:**
 
 ## 5. Challenge
 
-**Challenger:** <@human, or the agent session> · <date>
+**Challenger:** <a person's handle with its at-sign, or the agent session> · <date>
 
 **Pre-mortem:** <the reasons, each tagged with its risk>
 

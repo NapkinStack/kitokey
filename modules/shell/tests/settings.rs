@@ -3,7 +3,9 @@
 use std::{fs, path::Path};
 
 use kitokey_shell::{
-    settings::{After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write},
+    settings::{
+        self, AUTO_HEARING, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write, write_clearing,
+    },
     words::Language,
 };
 
@@ -26,8 +28,13 @@ fn no_file_and_an_empty_one_are_every_default() {
     // The reminder is shown unless the user says otherwise; sessions go to a folder named Kitokey.
     assert!(defaults.reminder && defaults.sessions.is_absolute() && defaults.sessions.ends_with("Kitokey"));
     assert_eq!(read(Path::new("/nowhere/settings.toml")), Ok(defaults.clone()));
+    // A file already there is from an install before D126: the transcript alone followed.
+    let before = Settings {
+        after: After::Transcript,
+        ..defaults
+    };
     for nothing in ["", "\n\n", "# only a comment\n"] {
-        assert_eq!(written(nothing), Ok(defaults.clone()), "{nothing:?}");
+        assert_eq!(written(nothing), Ok(before.clone()), "{nothing:?}");
     }
     assert!(file().is_some_and(|path| path.ends_with("kitokey/settings.toml")));
 }
@@ -43,7 +50,10 @@ fn a_file_names_what_it_changes_and_leaves_the_rest() {
     // A key of a later version is left alone: the file is not refused for it.
     assert_eq!(
         written("after_recording = \"minutes\"\n[provider]\nhost = \"x\"\n"),
-        Ok(Settings::default())
+        Ok(Settings {
+            after: After::Transcript,
+            ..Settings::default()
+        })
     );
     // A folder from the user's home, as people write it.
     let home = written(&format!("sessions = \"{}/Réunions/Kitokey\"\n", '~')).unwrap().sessions;
@@ -153,9 +163,9 @@ fn a_file_refused_names_the_setting_and_its_line() {
 
 #[test]
 fn the_transcript_follows_a_recording_with_the_model_the_settings_name() {
-    // Out of the box the transcript is made, with the default model in Kitokey's data folder.
+    // Out of the box the transcript is made, then its minutes (D126), with the default model in Kitokey's data folder.
     let defaults = Settings::default();
-    assert!(defaults.after == After::Transcript && defaults.model.is_absolute());
+    assert!(defaults.after == After::Minutes && defaults.model.is_absolute());
     assert!(
         defaults
             .model
@@ -459,7 +469,8 @@ fn the_logs_level_is_the_usual_one_until_the_user_asks_for_more() {
         ..Settings::default()
     };
     write(&path, &settings).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), "log = \"debug\"\n");
+    // The first write says what follows a recording too (D126).
+    assert_eq!(fs::read_to_string(&path).unwrap(), "log = \"debug\"\nafter = \"minutes\"\n");
     assert_eq!(read(&path).unwrap().log, Log::Debug);
 }
 
@@ -727,7 +738,7 @@ fn a_microphone_chosen_is_kept_and_auto_takes_it_away() {
     let mut auto = again;
     auto.microphone = None;
     auto.microphone_description = None;
-    write(&path, &auto).unwrap();
+    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
     let text = fs::read_to_string(&path).unwrap();
     assert!(!text.contains("microphone"), "{text}");
     assert!(text.contains("# mine"), "{text}");
@@ -739,4 +750,131 @@ fn a_microphone_written_blank_is_auto() {
     let path = folder.path().join("settings.toml");
     fs::write(&path, "microphone = \"  \"\n").unwrap();
     assert_eq!(read(&path).unwrap().microphone, None);
+}
+
+#[test]
+fn a_new_install_writes_the_minutes_after_a_recording_and_a_file_already_there_keeps_its_choice() {
+    // A new install: no file yet. Its first meeting gets its summary without a click (D126).
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let mut first = read(&path).unwrap();
+    assert_eq!(first.after, After::Minutes);
+    // Written first for anything else, the choice is written with it: read again, it holds.
+    first.welcomed = true;
+    write(&path, &first).unwrap();
+    assert!(fs::read_to_string(&path).unwrap().contains("after = \"minutes\""));
+    assert_eq!(read(&path).unwrap().after, After::Minutes);
+    // A file written before D126 that names no choice kept the transcript alone: it still does.
+    assert_eq!(written("welcomed = true\n").unwrap().after, After::Transcript);
+    // A choice already written is kept, through a write of another setting.
+    for (said, kept) in [("nothing", After::Nothing), ("transcript", After::Transcript)] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settings.toml");
+        fs::write(&path, format!("after = \"{said}\"\n")).unwrap();
+        let mut settings = read(&path).unwrap();
+        assert_eq!(settings.after, kept);
+        settings.reminder = false;
+        write(&path, &settings).unwrap();
+        assert_eq!(read(&path).unwrap().after, kept, "{said}");
+    }
+}
+
+/// What the bar kept for the next recording before D125 — its models, its language — removed at
+/// start, named once; nothing else of the folder touched, and nothing to say when they are gone.
+#[test]
+fn the_bars_next_choices_left_by_an_earlier_kitokey_are_removed_at_start_and_nothing_else() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["next-models.json", "next-language.txt", "settings.toml", "next-context.txt"] {
+        std::fs::write(folder.path().join(name), "kept before").unwrap();
+    }
+    let mut removed = settings::leftovers_removed(folder.path());
+    removed.sort_unstable();
+    assert_eq!(removed, ["next-language.txt", "next-models.json"]);
+    let mut left: Vec<String> = std::fs::read_dir(folder.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["next-context.txt", "settings.toml"]);
+    assert!(
+        settings::leftovers_removed(folder.path()).is_empty(),
+        "removed once, then nothing to say"
+    );
+    assert!(
+        settings::leftovers_removed(&folder.path().join("none")).is_empty(),
+        "no folder, nothing to do"
+    );
+}
+
+/// « Auto » (D122, PDR-0008) is Settings naming no engine, both ways: chosen in Settings, nothing of the
+/// choice is left in the file — no `model` nor `engine` to hear, no `minutes_provider` nor `minutes_model`
+/// to write —, and a file without them reads as « Auto ». The rest of the file is left as it was.
+#[test]
+fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_auto_the_default_model_named_is_written() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.toml");
+    let other = folder.path().join("ggml-medium.bin");
+    fs::write(&other, b"model").unwrap();
+    fs::write(
+        &path,
+        format!(
+            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:11434/v1\"\nminutes_model = \"mistral\"\n",
+            other.display()
+        ),
+    )
+    .unwrap();
+    let chosen = read(&path).unwrap();
+    assert_eq!(
+        (chosen.engine, chosen.minutes_model.as_deref()),
+        (Engine::SpeechAnalyzer, Some("mistral"))
+    );
+    // « Auto » for both jobs: Settings' defaults for what hears, nothing for what writes.
+    let defaults = Settings::default();
+    let auto = Settings {
+        engine: defaults.engine,
+        model: defaults.model.clone(),
+        minutes_provider: None,
+        minutes_model: None,
+        ..chosen
+    };
+    write_clearing(&path, &auto, AUTO_HEARING).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    let keys: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.split_once('=').map(|(key, _)| key.trim()))
+        .collect();
+    for engine in ["engine", "model", "minutes_provider", "minutes_model"] {
+        assert!(!keys.contains(&engine), "« Auto » left `{engine}` in the file:\n{text}");
+    }
+    assert!(keys.contains(&"reminder"), "the rest of the file is left as it was:\n{text}");
+    // Read again: « Auto » both ways.
+    let again = read(&path).unwrap();
+    assert_eq!(
+        (again.engine, again.model, again.minutes_provider, again.minutes_model),
+        (defaults.engine, defaults.model.clone(), None, None)
+    );
+    // From another model, the default one chosen by name, not « Auto »: written, as any model chosen.
+    write(
+        &path,
+        &Settings {
+            model: other.clone(),
+            ..read(&path).unwrap()
+        },
+    )
+    .unwrap();
+    write(
+        &path,
+        &Settings {
+            model: defaults.model.clone(),
+            ..read(&path).unwrap()
+        },
+    )
+    .unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        text.lines()
+            .any(|line| line.split_once('=').is_some_and(|(key, _)| key.trim() == "model")),
+        "the default model chosen by name is written:\n{text}"
+    );
+    assert_eq!(read(&path).unwrap().model, defaults.model);
 }
