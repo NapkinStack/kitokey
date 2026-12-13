@@ -2062,7 +2062,10 @@ fn what_axe_leaves_to_a_person_is_judged_here_and_every_ratio_recorded() {
     }
     assert_eq!(below, Vec::<String>::new());
     let said = contrasts_recorded();
-    let kept = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contrasts.txt")).unwrap_or_default();
+    // Checked out with CRLF on Windows (as tests/design.rs reads its files): compared with Unix line ends.
+    let kept = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contrasts.txt"))
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
     assert!(kept == said, "tests/contrasts.txt is not what the tokens give: write it as\n{said}");
 }
 
