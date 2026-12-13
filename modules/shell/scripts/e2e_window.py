@@ -20034,8 +20034,8 @@ def store_shots(now: dt.datetime) -> None:
             # the who-spoke area, both meters (#1076, #1112). Taken last, so that no other shot shows it.
             live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
             press(browser, "record")
-            wait_for(browser, lambda b: live(b) and any(f.name not in names and (f / "session.json").exists() for f in meetings.iterdir()), 10)
-            recording = next(f for f in meetings.iterdir() if f.name not in names)
+            wait_for(browser, lambda b: live(b) and any(f.is_dir() and f.name not in names and (f / "session.json").exists() for f in meetings.iterdir()), 10)
+            recording = next(f for f in meetings.iterdir() if f.is_dir() and f.name not in names)
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{recording.name}")
             wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting')?.dataset.name") == recording.name
                      and b.find_elements(By.ID, "rename"), 10)
