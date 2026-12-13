@@ -5525,6 +5525,8 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const hereSave = guidedButton("transcription-here-save", words.save, false, locked);
   hereSave.hidden = shown.engine !== "service";
   const chooseHere = () => {
+    // The way the person took stays theirs (D149): Auto's own model chosen here keeps « Sur cet ordinateur » shown.
+    if (engines) guided.transcription.chosen.way = "here";
     if (pick.value !== "speechanalyzer") return save({ model: pick.value });
     if (appleHere) return save({ engine: "speechanalyzer" });
     // Not chosen until its model is on the Mac: the gesture comes first, never the download.
@@ -5774,7 +5776,8 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   paintModel(state);
   const hereBox = element("div");
   hereBox.id = "transcription-on-computer";
-  hereBox.append(row, speech, here);
+  // The segmented choice already says « Sur cet ordinateur » (D149): no status repeating it under it.
+  hereBox.append(row, speech, ...(engines ? [] : [here]));
   // The model's state under Auto too: its download offered there when Auto's model is not here yet.
   const drawWhere = () => {
     hereBox.hidden = !hereRadio.checked;

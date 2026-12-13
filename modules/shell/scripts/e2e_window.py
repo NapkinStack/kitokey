@@ -822,14 +822,16 @@ def press(browser, element_id: str) -> None:
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510). Still covered
     after the last try, a FAIL says what covered it, and the scenario goes on (#1402)."""
     tab_for(browser, element_id)
+    # A segmented control's radio is clicked as a person does, on its label: the radio itself is not drawn (D149).
+    clicked = (By.CSS_SELECTOR, f".seg > label:has(> #{element_id}), #{element_id}")
     for _ in range(10):
         try:
-            browser.find_element(By.ID, element_id).click()
+            browser.find_element(*clicked).click()
             return
         except (StaleElementReferenceException, ElementNotInteractableException, ElementClickInterceptedException):
             time.sleep(0.2)
     try:
-        browser.find_element(By.ID, element_id).click()
+        browser.find_element(*clicked).click()
     except ElementClickInterceptedException:
         # WebKitGTK's driver names nothing (`Message: ;`): the page says what took the click.
         check(f"« {element_id} » pressed, not covered", False, browser.execute_script(COVERED, element_id))
@@ -2258,7 +2260,9 @@ def service_named(now: dt.datetime) -> None:
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "model"))
-        check("the service's fields are hidden until it is chosen", not browser.find_element(By.ID, "transcription-away").is_displayed())
+        check("the service's fields are hidden until it is chosen", not browser.find_element(By.ID, "transcription-away").is_displayed(),
+              browser.execute_script("const a = document.getElementById('transcription-away'); return [a.hidden, a.checkVisibility(),"
+                                     " document.querySelector('#transcription-where :checked')?.id]"))
         press(browser, "transcription-online")
         shown = wait_for(browser, lambda b: b.find_element(By.ID, "transcription-away").is_displayed(), 5)
         check("chosen, a service named and its key are asked", shown and browser.find_element(By.ID, "transcription-key").is_displayed())
@@ -19728,8 +19732,9 @@ def disclosures_alike(now: dt.datetime) -> None:
 
 
 # What a person reads of « Écoute et rédaction » at rest (D149, from D123's oracle on #1397): the visible text of the
-# tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold.
-LISTENING_AT_REST = """const out = [], seen = (e) => e.getClientRects().length > 0 && !e.closest('[hidden]');
+# tab shown — a list's chosen option alone, a field's value —, each element drawn and not under a closed fold
+# (checkVisibility: WebKitGTK gives a closed <details>' content boxes).
+LISTENING_AT_REST = """const out = [], seen = (e) => e.checkVisibility() && !e.closest('[hidden]');
 const root = document.getElementById('settings-panel-listening');
 if (!root) return null;
 const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -19784,6 +19789,8 @@ def settings_engine_cards(now: dt.datetime) -> None:
     data = WORK / "data-settings-engine-cards"
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
+    # At rest as v5 draws it: Auto's model here, ready (its download, an empty state, is not the page at rest).
+    (models / "ggml-large-v3-turbo-q8_0.bin").write_bytes(b"\0" * 16)
     (models / "ggml-small.bin").write_bytes(b"\0" * 16)
     # Each job's choice as the page holds it: its group, its radios' values in order, the one checked, and its line.
     read = """
