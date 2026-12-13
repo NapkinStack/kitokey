@@ -1593,6 +1593,22 @@ RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = docum
          " return {focused: all.length, accent, tint, off}")
 
 
+def drawn_ring(browser) -> dict:
+    """The focused control's inside ring as the page draws it, read on a screenshot by ImageMagick, not from the computed
+    style (#1582: a style read was not what was drawn): at its middle height, the ring 1 px in from its box's left edge,
+    the tint 3.5 px in, the ground 2 px out; with each contrast of the ring (WCAG 2.2 SC 1.4.11, 2.4.13)."""
+    x, y, d = browser.execute_script("const r = document.activeElement.getBoundingClientRect(); return [r.left, r.top + r.height / 2, devicePixelRatio]")
+    png = WORK / "drawn-ring.png"
+    browser.save_screenshot(str(png))
+    channel = lambda at, c: f"%[fx:int(255*p{{{round(at * d)},{round(y * d)}}}.{c}+0.5)]"
+    said = {name: subprocess.run(["magick", str(png), "-format", ",".join(channel(at, c) for c in "rgb"), "info:"],
+                                 capture_output=True, text=True).stdout.strip() for name, at in (("ring", x + 1), ("tint", x + 3.5), ("ground", x - 2))}
+    rgb = {name: [float(n) for n in value.split(",")] if value.count(",") == 2 else None for name, value in said.items()}
+    if None in rgb.values():
+        return {"read": said}
+    return {"read": said, "on_tint": round(contrast(rgb["ring"], rgb["tint"]), 2), "on_ground": round(contrast(rgb["ring"], rgb["ground"]), 2)}
+
+
 def rings_off(browser, scope: str) -> dict:
     """RINGS read in `scope`, after a Tab: the keyboard used, so a script's focus is drawn as the keyboard's (D155)."""
     ActionChains(browser).send_keys(Keys.TAB).perform()
@@ -5817,6 +5833,22 @@ def toast_kinds(now: dt.datetime) -> None:
         ringed = [[r[0], round(contrast(rgb(r[3]), rgb(r[4])), 2), round(contrast(rgb(r[5]), rgb(r[4])), 2)] for r in rings if r and r[1] and r[2] == "solid"]
         check("its action and its « Fermer » reached by Tab: each ringed, the ring 3:1 and its words 4.5:1 at least against the ground under them (D161, criterion 2; D162; WCAG 1.4.3, 1.4.11, 2.4.7)",
               [r[0] for r in ringed] == ["Annuler", "Fermer"] and all(r[1] >= 3 and r[2] >= 4.5 for r in ringed), [ringed, rings])
+        # The same rings as drawn, light then dark (D169; lina, #1582: the dark toast's ring was never measured): each 3:1
+        # at least against the tint inside it and the toast's ground outside it, on the screenshot's pixels.
+        drawn = {}
+        for theme in ("light", "dark"):
+            forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+            ActionChains(browser).send_keys(Keys.SHIFT).perform()
+            for name in ("Annuler", "Fermer"):
+                browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => (b.textContent.trim() || b.getAttribute('aria-label')) === arguments[0])?.focus()", name)
+                time.sleep(0.3)
+                drawn[f"{theme} {name}"] = drawn_ring(browser)
+            if forced:
+                browser.execute_script("document.documentElement.style.cssText = ''")
+        check("its action and its « Fermer » focused, light and dark: each ring as drawn 3:1 at least against the tint inside it and the toast's ground outside it (D169; D161; WCAG 1.4.11, 2.4.13)",
+              len(drawn) == 4 and all(r.get("on_tint", 0) >= 3 and r.get("on_ground", 0) >= 3 for r in drawn.values()), drawn)
         on = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? (a.textContent.trim() || a.getAttribute('aria-label')) : null")
         if on != "Annuler":
             browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.focus()")
@@ -20707,6 +20739,53 @@ def rest_technical(text: str, ids: set[str]) -> list[str]:
     return [f"{one}: {text}" for one in found]
 
 
+def fields_ringed(now: dt.datetime) -> None:
+    """RF. D169: every field and every choice card of Settings — a select, a check box, an engine card, a segmented
+    control, a kind tile, a text area — focused by the keyboard at 1100 px, light then dark: its family's ring (RINGS,
+    D162) and no ring cut by its container nor reaching a neighbour (the shot's box check, D157)."""
+    print("RF. Settings' fields and choice cards focused at 1100 px, both themes (D169): each ringed as a button, whole, apart")
+    meetings = WORK / "fields-ringed"
+    meetings.mkdir()
+    kinds = {"select": "#settings select", "checkbox": "#settings input[type=checkbox]", "card": "#settings .engine-card input",
+             "seg": "#settings .seg input", "tile": "#settings .kinds .tile input", "textarea": "#settings textarea"}
+    first = ("return [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
+             " && getComputedStyle(e).visibility !== 'hidden' && e.tabIndex >= 0) ? true : false")
+    focus = ("const e = [...document.querySelectorAll(arguments[0])].find((e) => e.getClientRects().length && !e.disabled"
+             " && getComputedStyle(e).visibility !== 'hidden' && e.tabIndex >= 0); e.scrollIntoView({block: 'center'}); e.focus()")
+    unfold = ("document.querySelectorAll('#settings details:not([open])').forEach((d) => { d.open = true; });"
+              " document.querySelectorAll('#settings .disclose-advanced[aria-expanded=false]').forEach((b) => b.click())")
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.set_window_size(1100, 800)
+        browser.find_element(By.ID, "settings-link").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "settings-tab-listening"))
+        for theme in ("light", "dark"):
+            forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
+            shown, off = set(), {}
+            for tab in ("recording", "listening", "sharing", "storage", "general"):
+                browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
+                time.sleep(0.4)
+                browser.execute_script(unfold)
+                time.sleep(0.3)
+                if forced:
+                    browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
+                    time.sleep(0.3)
+                got = rings_in(browser, "#settings")
+                if got["off"]:
+                    off[tab] = got["off"]
+                for kind, selector in kinds.items():
+                    if kind in shown or not browser.execute_script(first, selector):
+                        continue
+                    ActionChains(browser).send_keys(Keys.SHIFT).perform()
+                    browser.execute_script(focus, selector)
+                    time.sleep(0.3)
+                    shot(browser, f"d169-{kind}-{theme}")
+                    shown.add(kind)
+                if forced:
+                    browser.execute_script("document.documentElement.style.cssText = ''")
+            check(f"{theme}: Settings' fields and choice cards, each focused by the keyboard at 1100 px, ringed as their family (D169, criterion 2; D162)",
+                  not off and shown == set(kinds), [sorted(set(kinds) - shown), off])
+
+
 def settings_engine_cards(now: dt.datetime) -> None:
     """EC. D149, Settings › « Écoute et rédaction » as v5 draws it: a section « Moteurs »; listening one choice among
     three (Auto, Sur cet ordinateur, Service en ligne), a segmented control of native radios; writing one row of three
@@ -23052,6 +23131,7 @@ def main() -> int:
     formats_redone(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
+    fields_ringed(now)
     disclosures_alike(now)
     bar_after_stop(now)
     summaries_to_a_folder(now)

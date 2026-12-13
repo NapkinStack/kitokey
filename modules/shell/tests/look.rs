@@ -1310,6 +1310,49 @@ fn a_buttons_focus_ring_is_the_design_systems() {
     );
 }
 
+/// D169: every field and every choice card is ringed as a button is, `--ring-width` of the accent (WCAG 2.2 SC 2.4.7,
+/// 2.4.13; one ring for every control, as Apple's and libadwaita's): a check box and a card 2 px off, a field by its
+/// border turned the accent, its 1 px and a 1 px inset shadow, so nothing in it moves. No rule draws a 3 px ring, a
+/// checked card's halo included (cycle 14's backlog): checked is said by the card's border, not by a second ring.
+#[test]
+fn every_field_and_choice_card_is_ringed_as_a_button() {
+    let width = declared(STYLE, ":root", "--ring-width").expect("--ring-width");
+    let ring = format!("{width} solid var(--color-accent)");
+    let mut missing: Vec<String> = [
+        "input[type=checkbox]:focus-visible",
+        ".engine-card:has(input:focus-visible)",
+        ".option-card:has(input:focus-visible)",
+        ".seg:has(input:focus-visible)",
+        ".choice:has(input:focus-visible)",
+        ".kinds .tile:has(input:focus-visible)",
+        ".setting:has(select:focus-visible)",
+    ]
+    .into_iter()
+    .filter(|selector| declared(STYLE, selector, "outline").as_deref() != Some(ring.as_str()))
+    .map(|selector| format!("{selector} outline: {:?}, not {ring}", declared(STYLE, selector, "outline")))
+    .collect();
+    for field in ["select:focus", "textarea:focus"] {
+        for (name, value) in [
+            ("border-color", "var(--color-accent)"),
+            ("box-shadow", "inset 0 0 0 1px var(--color-accent)"),
+        ] {
+            if declared(STYLE, field, name).as_deref() != Some(value) {
+                missing.push(format!("{field} {name}: {:?}, not {value}", declared(STYLE, field, name)));
+            }
+        }
+    }
+    for (selectors, body) in rules(STYLE) {
+        for (name, value) in body.split(';').filter_map(|one| one.split_once(':')) {
+            let (name, value) = (name.trim(), value.trim());
+            let thick = (name.starts_with("outline") && value.contains("3px")) || (name == "box-shadow" && value.contains("0 0 0 3px"));
+            if thick {
+                missing.push(format!("{selectors} {{ {name}: {value} }}: a 3 px ring"));
+            }
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new());
+}
+
 /// D155: the classes the window's buttons wore before the design system's `.button` and its variants.
 const OLD_BUTTONS: [&str; 3] = ["open", "primary", "link"];
 

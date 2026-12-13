@@ -553,9 +553,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome-eyebrow { margin: 0 0 -8px; font-size: 15px; }
 .welcome > .says { margin-top: -6px; }
 .welcome-choices { display: flex; flex-direction: column; gap: 10px; }
-.welcome .choice { padding: 10px 14px; gap: 10px; border-width: 1.5px; transition: border-color var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out); }
+.welcome .choice { padding: 10px 14px; gap: 10px; border-width: 1.5px; transition: border-color var(--d-fast) var(--ease-out); }
 .welcome .choice:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
-.welcome .choice:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+/* Checked said by its border in the accent, never by a second ring beside the focus's (D169). */
+.welcome .choice:has(input:checked) { background: var(--surface); border-color: var(--color-accent); }
 /* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
 .choice input:focus { outline: none; }
 .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
