@@ -276,6 +276,11 @@ me='"Mic"'
 # No microphone to open, when the scenario says so (D49).
 if [ -e "$2/waiting-me" ]; then echo '{"event":"unavailable","source":"me","reason":"none"}'; me='"unavailable"'; fi
 echo '{"event":"started","folder":"'"$folder"'","sources":{"me":'"$me"',"others":"Speaker"}}'
+# Both sides' levels drawn from a seed, where the scenario gives one (`store-levels`, D176): a call's voices, never
+# a fixed level, the same at each run of it. A linear congruential generator's (glibc's constants).
+seed=""
+[ -e "$2/store-levels" ] && seed=$(cat "$2/store-levels")
+level() { seed=$(( (seed * 1103515245 + 12345) % 2147483648 )); echo '{"event":"level","source":"'"$1"'","level":0.'$(( seed / 65536 % 9 + 1 ))'}'; }
 n=0
 while :; do
   read -t 0.1 line; got=$?
@@ -285,6 +290,7 @@ while :; do
   n=$((n + 1))
   # Levels at silence as long as the scenario says so; what capture says of a silence, when it does (D49).
   if [ -e "$2/hush" ]; then echo '{"event":"level","source":"me","level":0}'; echo '{"event":"level","source":"others","level":0}'
+  elif [ -n "$seed" ]; then level me; level others
   else
     [ -e "$2/waiting-me" ] || echo '{"event":"level","source":"me","level":0.'$((n % 9 + 1))'}'
     echo '{"event":"level","source":"others","level":0.5}'
@@ -19812,6 +19818,8 @@ def store_audio(folder: Path, segments: list) -> None:
 
 # Microsoft's least for a desktop screenshot: « 1366 x 768 pixels or larger », a .png of at most 50 MB (D103).
 STORE_LEAST, STORE_MOST = (1366, 768), 50 * 1024 * 1024
+# The seeds of the recording shot's levels, a language each (D176): the shots made again show the same meters.
+STORE_SEEDS = {"fr": 1126, "en": 1076}
 # Settings' boxes, in the viewport (D137): each shown control and leaf, and each line of text — a text beside other
 # elements, as in an engine card's hint, has no leaf of its own: its lines are read from its text node.
 STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select')))"
@@ -19964,6 +19972,9 @@ def store_shots(now: dt.datetime) -> None:
         window.env.update(KITOKEY_E2E_RECORDED_AT=now.isoformat(timespec="seconds"),
                           KITOKEY_E2E_RECORDED_UNTIL=(now + dt.timedelta(seconds=5)).isoformat(timespec="seconds"),
                           KITOKEY_E2E_RECORDED=now.strftime("%Y-%m-%d_%H-%M"))
+        # The recording's levels from a seed of the language's own (D176): its meters move as a call's, the same at each run.
+        seed = STORE_SEEDS[short]
+        (meetings / "store-levels").write_text(str(seed))
         with window as browser:
             browser.set_window_size(1920, 1080)
             if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 3):
@@ -20008,10 +20019,10 @@ def store_shots(now: dt.datetime) -> None:
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
                 STORE_BOXES +
-                "const crosses = y => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
+                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
-                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight));"
+                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight, 8));"
                 "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
@@ -20037,8 +20048,9 @@ def store_shots(now: dt.datetime) -> None:
             # Both sides heard a moment, so that each meter shows a level.
             wait_for(browser, lambda b: b.execute_script("const m = [...document.querySelectorAll('#meeting .page-level')];"
                                                          " return m.length === 2 && m.every(e => Number(e.getAttribute('aria-valuenow')) > 0)"), 10)
-            # Its time past 00:00:00, as a recording under way shows it.
-            wait_for(browser, lambda b: re.search(r"[1-9]", b.execute_script("return document.getElementById('page-time')?.textContent || ''")), 10)
+            # A minute in at least, as a meeting under way is (D176): its time read from the shell's clock, so waited for.
+            wait_for(browser, lambda b: (lambda t: bool(re.fullmatch(r"\d+:\d\d:\d\d", t)) and not re.match(r"0*:00:", t))(
+                b.execute_script("return document.getElementById('page-time')?.textContent || ''")), 90)
             browser.execute_script("document.activeElement.blur(); scrollTo(0, 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.6)
             taken[f"{short}/2-recording.png"] = browser.execute_script(
@@ -20046,13 +20058,16 @@ def store_shots(now: dt.datetime) -> None:
                 " meters: [...document.querySelectorAll('#meeting .page-level')].map(e => Number(e.getAttribute('aria-valuenow'))),"
                 " bars: [...document.querySelectorAll('#meeting .page-level')].map(e => [...e.children].map(i => i.style.height)),"
                 " first: document.querySelector('#groups .session')?.getAttribute('href') ?? null, name: arguments[0]}",
-                f"#/meeting/{recording.name}")
+                f"#/meeting/{recording.name}") | {"seed": seed}
             nothing_private(browser, f"{short}/2-recording")
             browser.save_screenshot(str(store / short / "2-recording.png"))
             seen(browser, f"{short}/2-recording.png")
             browser.execute_script("document.documentElement.style.overflow = ''")
             press(browser, "record")
             wait_for(browser, lambda b: "stopped" in (recording / "session.json").read_text() and not live(b), 10)
+    # Each shot's words as its page drew them, beside it (D176): committed with the shots, `tests/words.rs` reads them.
+    for shot, page in shown.items():
+        (store / shot).with_suffix(".txt").write_text(page["text"].rstrip("\n") + "\n", encoding="utf-8")
     made = sorted(store.glob("*/*.png"))
     sizes = {f"{file.parent.name}/{file.name}": (png_size(file), file.stat().st_size) for file in made}
     check("the Store's screenshots: four a language, French and English, in the Store's order (D103)",
