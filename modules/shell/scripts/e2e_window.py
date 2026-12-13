@@ -20158,6 +20158,8 @@ def store_shots(now: dt.datetime) -> None:
     check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge",
           len(hinted) == 2 and all(said and all(h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8 for h in said) for said in hinted.values()),
           hinted)
+    # What D176's criterion is held by, said green too: each recording shot's time, trace heights and seed, each Auto hint's gap.
+    print(f"        D176 measured: {minute} {({shot: [h['gap'] for h in said] for shot, said in hinted.items()})}")
     # The word sought marked where it is found, in each line or row kept (#1078): accents and case aside, as the search.
     fold = lambda text: "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
     marks = {shot: page["marked"][1] for shot, page in shown.items() if shot.endswith("3-list.png")}
