@@ -191,9 +191,11 @@ button.who:hover { text-decoration: underline; }
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); }
-/* « Avancé »'s panel holds what the step held (D122b-1): drawn in the step's own rhythm, so the model's note is not
-   glued under its list's ring (D157). */
-.step > .engine-advanced { display: flex; flex-direction: column; gap: inherit; }
+/* Listening's choice as wide as its three segments (D149), never stretched by the step's column. Writing's three cards on
+   one line while each has 170 px, as v5's p-settings draws them; narrower, one under the other. */
+.step > .seg { align-self: flex-start; }
+#engine-cards-write { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+#engine-cards-write .engine-card { align-content: start; }
 .step select, .step input { background: var(--surface); }
 .status { margin: 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 8px; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--soft); flex: none; }

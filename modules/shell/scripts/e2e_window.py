@@ -905,10 +905,13 @@ REVEAL = ("let found = [];"
           " if (p && p.hidden && shown) document.getElementById(p.getAttribute('aria-labelledby'))?.click();"
           " const fold = !arguments[2] && shown && found[0]?.closest('#general-advanced-panel[hidden]');"
           " if (fold) document.getElementById('general-advanced')?.click();"
-          # A job's setup, folded under its engine cards (D122): its « Avancé » unfolded, as a person would — for a
-          # list of its controls too, read as they are shown.
-          " for (const engine of new Set(shown ? found.map((e) => e.closest('.engine-advanced[hidden]')).filter(Boolean) : []))"
-          " document.querySelector(`[aria-controls=\"${engine.id}\"]`)?.click();")
+          # A job's setup, shown by its choice (D149): « Sur cet ordinateur » or « Service en ligne » chosen, as a person
+          # would — never Auto, which saves —; the meetings' language unfolded from its own disclosure.
+          " const ways = {'transcription-on-computer': 'transcription-here', 'transcription-away': 'transcription-online',"
+          " 'minutes-on-computer': 'minutes-here', 'minutes-away': 'minutes-online'};"
+          " for (const box of new Set(shown ? found.map((e) => e.closest(Object.keys(ways).map((id) => `#${id}[hidden]`).join(', '))).filter(Boolean) : []))"
+          " document.getElementById(ways[box.id])?.click();"
+          " if (shown && found.some((e) => e.closest('#meetings-language-panel[hidden]'))) document.getElementById('meetings-language-toggle')?.click();")
 
 
 def free(browser, element_id: str, case: str) -> None:
@@ -1520,9 +1523,9 @@ RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructi
 # the page's ground under it.
 RING_PANEL = "[role=tabpanel]"
 RING_FIELD = "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), select:not(.setting select), textarea"
-# What holds the ring of a control drawn inside another's shape: a radio's card, row or tile (D157, one ring per focus),
+# What holds the ring of a control drawn inside another's shape: a radio's card, row, tile or segmented control (D157, D149),
 # a setting's select its pill.
-RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .setting"
+RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .seg, .setting"
 
 # Every control shown and enabled in `arguments[0]`, focused in turn after a key (the keyboard's modality), in the
 # page's current theme: its family's ring (WCAG 2.2 SC 2.4.7, 2.4.11, 2.4.13), at least 3:1 against the ground under it
@@ -2598,10 +2601,10 @@ def models_guided(now: dt.datetime) -> None:
     addresses = "return [...document.querySelectorAll('#settings input[type=url]')].filter(i => i.getClientRects().length > 0).map(i => i.id)"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
-        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-where"), 5)
-        group = browser.execute_script("const g = document.getElementById('minutes-where'); return [g.getAttribute('role'), [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-        check("the summary, first step: on this computer or a service, one choice (D95)",
-              group == ["radiogroup", ["minutes-here", "minutes-online"]], group)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-write"), 5)
+        group = browser.execute_script("const g = document.getElementById('engine-cards-write'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
+        check("the summary, first step: Auto, on this computer or a service, one choice of three cards (D95, D149)",
+              group == ["FIELDSET", ["minutes-auto", "minutes-here", "minutes-online"]], group)
         press(browser, "minutes-here")
         here = wait_for(browser, lambda b: b.execute_script(options, "minutes") == ["Mistral", "Qwen3 14b"], 5)
         check("on this computer: Ollama's models, each said as people say it — no tag, no « : »",
@@ -2761,8 +2764,8 @@ def transcription_guided(now: dt.datetime) -> None:
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-where"), 5)
             group = browser.execute_script("const g = document.getElementById('transcription-where'); return [g.getAttribute('role'), [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-            check("the transcription, first step: on this computer or a service, one choice (D95)",
-                  group == ["radiogroup", ["transcription-here", "transcription-online"]], group)
+            check("the transcription, first step: Auto, on this computer or a service, one choice (D95, D149)",
+                  group == ["radiogroup", ["transcription-auto", "transcription-here", "transcription-online"]], group)
             press(browser, "transcription-here")
             here = wait_for(browser, lambda b: b.find_element(By.ID, "model").is_displayed(), 5)
             local = browser.execute_script(options, "model")
@@ -8670,7 +8673,7 @@ KEY_MARK = ("window.__ce ??= 0; for (const e of document.querySelectorAll(argume
 # card's « Détails » too, on itself.
 KEY_STOP = (
     "const done = arguments[arguments.length - 1];"
-    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
+    "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || e);"
     "if (e !== document.body && !e.dataset.ce) e.dataset.ce = 'late ' + String(++window.__ce);"
     "const mine = (h) => !!h && (h === e || n.contains(h) || h.contains(e) || [...(e.labels ?? [])].some((l) => l.contains(h)));"
     "const bounds = () => { const r = n.getBoundingClientRect(); return [r, Math.max(r.left, 0) + 1, Math.min(r.right, innerWidth) - 1,"
@@ -15608,7 +15611,7 @@ def two_panes(now: dt.datetime) -> None:
             # card, a kind's tile) — differs from the same
             # element's at rest, measured blurred; an outline at rest, or a shadow it always has, is no focus.
             stops.append(browser.execute_script(
-                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile')) || e);"
+                "const e = document.activeElement, n = e.closest('.choice') ?? ((e.type === 'radio' && e.closest('.engine-card, .option-card, .kinds .tile, .seg')) || e);"
                 "const look = () => { const s = getComputedStyle(n); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join('|'); };"
                 "const focused = look(); e.blur(); const rest = look(); e.focus({focusVisible: true});"
                 "const s = getComputedStyle(n), drawn = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';"
@@ -18764,13 +18767,13 @@ def store_shots(now: dt.datetime) -> None:
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
         " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
-        " models: top(h.find(e => ['Modèles', 'Models'].includes(e.textContent)))}; })(),"
+        " models: top(h.find(e => ['Moteurs', 'Engines'].includes(e.textContent)))}; })(),"
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
         " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => r.top < innerHeight && r.bottom > innerHeight).map(r => r.what); })(),"
         " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
-        " && ![...s.querySelectorAll('h2')].some(h => ['Modèles', 'Models'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
+        " && ![...s.querySelectorAll('h2')].some(h => ['Moteurs', 'Engines'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
         " ...[...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
         " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)],"
         " fit: window.storeFit ?? null,"

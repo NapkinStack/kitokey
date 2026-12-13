@@ -4846,8 +4846,6 @@ function choice(name, value, [label, says], checked, disabled) {
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
-// Each job's « Avancé » under its engine cards (D122): its setup folded at first, kept over the page's drawings.
-const engineAdvanced = { transcribe: false, write: false };
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
@@ -4912,6 +4910,52 @@ function guidedWhere(path, words, way, locked) {
   away.querySelector("input").id = `${path}-online`;
   group.append(here, away);
   return [group, here.querySelector("input"), away.querySelector("input")];
+}
+
+// D149: Auto, on this computer or a service — one choice among three, as v5 draws listening: a segmented control
+// (`.seg`) of native radios, the group and the arrow keys theirs (WAI-ARIA APG, Radio Group); the chosen one checked.
+function guidedSeg(path, words, way, locked) {
+  const group = element("div", "seg");
+  group.id = `${path}-where`;
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-labelledby", `${path}-title`);
+  const radios = [["auto", words.engine_auto], ["here", words.engine_here], ["online", words.engine_online_kind]].map(([value, text]) => {
+    const label = element("label");
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = `${path}-where`;
+    radio.value = value;
+    radio.id = `${path}-${value}`;
+    radio.checked = way === value;
+    radio.disabled = locked;
+    label.append(radio, icon("check"), element("span", "", text));
+    group.append(label);
+    return radio;
+  });
+  return [group, ...radios];
+}
+
+// D149: the meetings' language behind its own disclosure, its value in its button (GNOME's AdwExpanderRow), apart
+// from « Avancé »; kept unfolded over the page's drawings as the user leaves it. `row`: its label and its list.
+let languageOpen = false;
+function languageFolded(words, row, pick) {
+  const toggle = element("button", "disclose-advanced");
+  toggle.type = "button";
+  toggle.id = "meetings-language-toggle";
+  toggle.setAttribute("aria-controls", "meetings-language-panel");
+  toggle.append(icon("chevron-right"), element("span", "", `${words.meetings_language} · ${pick.selectedOptions[0]?.textContent ?? ""}`));
+  const panel = element("div", "fields");
+  panel.id = "meetings-language-panel";
+  panel.append(row);
+  const unfold = (now) => {
+    languageOpen = now;
+    toggle.setAttribute("aria-expanded", String(now));
+    toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
+    panel.hidden = !now;
+  };
+  toggle.addEventListener("click", () => unfold(!languageOpen));
+  unfold(languageOpen);
+  return [toggle, panel];
 }
 
 // « Vérifier la clé »: the service's models asked with the key typed — or the one kept —, its
@@ -5012,15 +5056,38 @@ function chosenKeeps(path, list, key) {
   });
 }
 
-function minutesRow(minutes, words, locked) {
+function minutesRow(minutes, words, locked, engines = null, services = [], autoChosen = null) {
   const box = element("div", "step");
   const title = element("span", "name", words.minutes_step);
   title.id = "minutes-title";
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
   const savedHere = !!minutes.provider && minutes.provider === minutes.ollama_address;
   const own = !!minutes.provider && !savedHere && online < 0;
-  // First (D95): on this computer, or a service — one choice; an address of one's own under « Avancé ».
-  const [way, hereRadio, awayRadio] = guidedWhere("minutes", words, guided.minutes.chosen.way ?? (savedHere ? "here" : minutes.provider ? "online" : null), locked);
+  // First (D95): on this computer, or a service — one choice; an address of one's own under « Avancé ». With the engines
+  // read (D149, v5's p-settings): one row of three engine cards, Auto first — Auto chosen is saved at once, the others
+  // show their setup, saved by its « Enregistrer »; else the two ways as before.
+  const savedWay = savedHere ? "here" : minutes.provider ? "online" : engines ? "auto" : null;
+  let way, autoRadio = null, hereRadio, awayRadio;
+  if (engines) {
+    const cards = engineCards({ job: "write", offered: engines, words, scope: "first", services });
+    way = cards.box;
+    way.id = "engine-cards-write";
+    [autoRadio, hereRadio, awayRadio] = [...way.querySelectorAll("input[type=radio]")];
+    for (const [radio, value] of [[autoRadio, "auto"], [hereRadio, "here"], [awayRadio, "online"]]) {
+      radio.value = value;
+      radio.id = `minutes-${value}`;
+      radio.name = "settings-engine-write";
+      radio.checked = (guided.minutes.chosen.way ?? savedWay) === value;
+      radio.disabled = locked;
+    }
+    way.querySelectorAll(".engine-card summary").forEach((summary, at) => (summary.id = `engine-write-${at}-details`));
+  } else {
+    [way, hereRadio, awayRadio] = guidedWhere("minutes", words, guided.minutes.chosen.way ?? savedWay, locked);
+  }
+  // Auto chosen: what it uses today, by where, never by its model (D149; D145: an id behind « Détails »).
+  const today = element("p", "says");
+  today.id = "minutes-today";
+  today.textContent = words.engine_auto_today;
   const where = element("p", "status");
   where.id = "minutes-status";
   const fields = element("div", "fields");
@@ -5125,8 +5192,10 @@ function minutesRow(minutes, words, locked) {
     keyed.shown();
   });
   const away = element("div", "fields");
+  away.id = "minutes-away";
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   const here = element("div", "fields");
+  here.id = "minutes-on-computer";
   // No model in Ollama, or no Ollama: said so, nothing to save.
   if (minutes.ollama.length > 0) here.append(hereWrap, hereSave);
   // Said once: Ollama saved here says it already, below the choice.
@@ -5136,6 +5205,7 @@ function minutesRow(minutes, words, locked) {
     const isAway = awayRadio.checked;
     here.hidden = !isHere;
     away.hidden = !isAway;
+    today.hidden = !autoRadio?.checked;
     unsaved.hidden = !(isHere && minutes.ollama.length > 0 && !(savedHere && herePick.value === minutes.model));
     // Where the text goes, as saved: here, nothing leaves; else the service's host.
     where.textContent = "";
@@ -5158,9 +5228,14 @@ function minutesRow(minutes, words, locked) {
       draw();
     });
   }
+  autoRadio?.addEventListener("change", () => {
+    delete guided.minutes.chosen.way;
+    draw();
+    autoChosen?.("write");
+  });
   draw();
   fields.append(here, away);
-  box.append(title, way, where);
+  box.append(title, way, today, where);
   // This computer's Ollama saved: a model it does not have named; not answering, or with no model
   // at all, said so — never "the model is missing" on a list that could not be read.
   if (savedHere && minutes.model && !minutes.ollama.includes(minutes.model)) {
@@ -5263,75 +5338,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     }
     notSaved = failed;
     await refresh();
-  };
-  // A card chosen (D122): « Auto » names nothing for its job; a Whisper model, SpeechAnalyzer or a service as their
-  // own controls save them — a service with its key kept, a transcription's host only once agreed to (D43).
-  const engineChosen = async (job, value) => {
-    if (value === "") return save({ auto: job });
-    const chosen = JSON.parse(value);
-    if (job === "transcribe" && chosen.engine === "whisper") {
-      const model = shown.models.find((one) => one.path.split(/[\\/]/).pop() === chosen.model);
-      return model ? save({ model: model.path }) : refresh();
-    }
-    if (job === "transcribe" && chosen.engine === "speechanalyzer") return save({ engine: "speechanalyzer" });
-    let failed = null;
-    try {
-      const host = (() => { try { return new URL(chosen.provider).host; } catch { return ""; } })();
-      const notKept = await settingsSaved(() => job === "write"
-        ? window.__TAURI__.core.invoke("minutes_saved", { provider: chosen.provider, model: chosen.model, key: null })
-        : window.__TAURI__.core.invoke("transcription_saved", { provider: chosen.provider, model: chosen.model, key: null, agreed: shown.transcription_agreed === host }));
-      if (notKept !== null) failed = fill(words.key_not_kept, notKept);
-    } catch (why) {
-      failed = fill(words.not_saved, why);
-    }
-    notSaved = failed;
-    await refresh();
-  };
-  // A job's engine cards first, its setup as it was — the way, the models, the service, the downloads — folded under
-  // « Avancé » (D122, D123: nothing technical at rest), a disclosure (ARIA APG) as « Général »'s. `kept` stays outside.
-  const engineFolded = (job, step, title, kept = []) => {
-    if (!engines) return;
-    const cards = engineCards({ job, offered: engines, words, scope: "settings", services: services[job === "write" ? "minutes" : "transcription"] ?? [] });
-    cards.box.id = `engine-cards-${job}`;
-    // To transcribe, the default Whisper model is « Auto »'s own, its card naming it: Settings hold no « Auto » apart
-    // from that model, so a card of its own would be a choice the page could never show checked.
-    if (job === "transcribe") {
-      for (const card of cards.box.querySelectorAll(".engine-card[data-engine=whisper]")) {
-        if (JSON.parse(card.querySelector("input").value).model === engines.auto_hearing.model) card.remove();
-      }
-    }
-    // Every control an id of its own (D101): each card's radio and its « Détails », by their place. The group one name
-    // over the page's drawings, Settings' only group for that job: the focus and the arrows find it again once saved.
-    cards.box.querySelectorAll(".engine-card").forEach((card, at) => {
-      const radio = card.querySelector("input[type=radio]");
-      radio.id = `engine-${job}-${at}`;
-      radio.name = `settings-engine-${job}`;
-      radio.disabled = locked;
-      card.querySelector("summary").id = `engine-${job}-${at}-details`;
-    });
-    cards.onChange(({ value }) => engineChosen(job, value));
-    const toggle = element("button", "disclose-advanced");
-    toggle.type = "button";
-    toggle.id = `engine-advanced-${job}`;
-    toggle.setAttribute("aria-controls", `engine-advanced-${job}-panel`);
-    // Two « Avancé » in one tab: each described by its job's title, so a screen reader tells them apart (WCAG 2.4.6).
-    if (title) {
-      title.id ||= `engine-${job}-title`;
-      toggle.setAttribute("aria-describedby", title.id);
-    }
-    toggle.append(icon("chevron-right"), element("span", "", words.advanced_title));
-    const panel = element("div", "engine-advanced");
-    panel.id = `engine-advanced-${job}-panel`;
-    panel.append(...[...step.childNodes].filter((node) => node !== title && !kept.includes(node)));
-    const unfold = (now) => {
-      engineAdvanced[job] = now;
-      toggle.setAttribute("aria-expanded", String(now));
-      toggle.firstChild.replaceWith(icon(now ? "chevron-down" : "chevron-right"));
-      panel.hidden = !now;
-    };
-    toggle.addEventListener("click", () => unfold(!engineAdvanced[job]));
-    unfold(engineAdvanced[job]);
-    step.replaceChildren(title, cards.box, toggle, panel, ...kept);
   };
   // The page's name, as the board heads every page (D151, the UX audit's m7).
   const top = element("div", "page-top");
@@ -5450,7 +5456,17 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const presetOf = (text) => shown.hearing.findIndex((hearing) => hearing.address === text);
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
   const own = shown.engine === "service" && preset < 0;
-  const [way, hereRadio, awayRadio] = guidedWhere("transcription", words, guided.transcription.chosen.way ?? (shown.engine === "service" ? "online" : "here"), locked);
+  // With the engines read (D149, v5's p-settings): Auto, on this computer or a service, one segmented choice — Auto
+  // chosen is saved at once; the others show their setup. Auto is the default Whisper model, named by no setting.
+  const isAuto = !!engines && shown.engine === "whisper" && engines.model === engines.auto_hearing.model;
+  const savedWay = shown.engine === "service" ? "online" : isAuto ? "auto" : "here";
+  const [way, autoRadio, hereRadio, awayRadio] = engines
+    ? guidedSeg("transcription", words, guided.transcription.chosen.way ?? savedWay, locked)
+    : [null, null, ...guidedWhere("transcription", words, guided.transcription.chosen.way ?? savedWay, locked).slice(1)];
+  const hearWay = engines ? way : hereRadio.closest(".choices");
+  const hearToday = element("p", "says");
+  hearToday.id = "transcription-today";
+  hearToday.textContent = words.engine_auto_today;
   const row = element("div", "row");
   const label = element("label", "name", words.model_name);
   label.htmlFor = "model";
@@ -5741,6 +5757,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   spokenPick.value = shown.meeting_language ?? "";
   spokenPick.addEventListener("change", () => save({ meeting_language: spokenPick.value }));
   spokenRow.append(spokenLabel, spokenPick);
+  const [spokenToggle, spokenPanel] = languageFolded(words, spokenRow, spokenPick);
   // The transcription model's state, under its choice: there and ready; else said, and offered, by
   // paintModel — a line of this step, no card of its own (D95, #782).
   const chosen = shown.models.find((model) => model.path === shown.model);
@@ -5757,10 +5774,13 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   paintModel(state);
   const hereBox = element("div");
   hereBox.id = "transcription-on-computer";
-  hereBox.append(row, state, speech, here);
+  hereBox.append(row, speech, here);
+  // The model's state under Auto too: its download offered there when Auto's model is not here yet.
   const drawWhere = () => {
     hereBox.hidden = !hereRadio.checked;
     service.hidden = !awayRadio.checked;
+    hearToday.hidden = !autoRadio?.checked;
+    state.hidden = awayRadio.checked;
   };
   for (const radio of [hereRadio, awayRadio]) {
     radio.addEventListener("change", () => {
@@ -5768,8 +5788,13 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
       drawWhere();
     });
   }
+  autoRadio?.addEventListener("change", () => {
+    delete guided.transcription.chosen.way;
+    drawWhere();
+    save({ auto: "transcribe" });
+  });
   drawWhere();
-  step.append(title, way, hereBox, service, spokenRow);
+  step.append(title, hearWay, hearToday, state, hereBox, service, spokenToggle, spokenPanel);
   // The short list of models to download, each said by what it is good for (D37).
   const offered = element("ul", "offered");
   offered.id = "offered";
@@ -5827,11 +5852,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   };
   offeredToggle.addEventListener("click", () => unfoldOffered(!offeredOpen));
   unfoldOffered(offeredOpen);
-  step.append(offeredToggle, ...offeredPanel);
+  hereBox.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
-  engineFolded("transcribe", step, title, [spokenRow]);
-  const minutesStep = minutesRow(minutes, words, locked);
-  engineFolded("write", minutesStep, minutesStep.querySelector("#minutes-title"));
+  const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
   models.append(step, minutesStep, element("p", "says", words.models_note));
 
 
@@ -6236,8 +6259,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   if (focusMinutes) {
     focusMinutes = false;
     tabs.choose("listening");
-    // The minutes' setup is folded under its engine cards (D122): unfolded first, as a person would.
-    if (!engineAdvanced.write) document.getElementById("engine-advanced-write")?.click();
     document.getElementById("minutes-online")?.click();
     const minutesPick = document.getElementById("minutes-service");
     minutesPick?.scrollIntoView({ block: "center" });
