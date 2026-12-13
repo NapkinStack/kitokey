@@ -2260,7 +2260,9 @@ def service_named(now: dt.datetime) -> None:
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "model"))
-        check("the service's fields are hidden until it is chosen", not browser.find_element(By.ID, "transcription-away").is_displayed(),
+        # Read in the page: the harness's find_element shows a job's setup by choosing its way (REVEAL, D149).
+        check("the service's fields are hidden until it is chosen",
+              browser.execute_script("return !document.getElementById('transcription-away').checkVisibility()"),
               [browser.execute_script("const a = document.getElementById('transcription-away'); return [a.hidden, a.checkVisibility(),"
                                       " document.querySelector('#transcription-where :checked')?.id]"),
                window.file.read_text() if window.file.exists() else "no settings.toml"])
