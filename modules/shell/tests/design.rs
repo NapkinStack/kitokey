@@ -80,6 +80,14 @@ fn the_tokens_are_v5s() {
         String::from_utf8_lossy(&aligned.stdout),
         String::from_utf8_lossy(&aligned.stderr)
     );
+    // The one token kept apart from v5 is named with its reason, WCAG 1.4.3 (the decider's choice (a), 2026-12-13;
+    // lina's mutant m177-reason on #1621).
+    let said = String::from_utf8_lossy(&aligned.stdout);
+    assert!(
+        said.lines()
+            .any(|line| line.starts_with("kept") && line.contains("--text-tertiary") && line.contains("1.4.3")),
+        "design-align.py does not name --text-tertiary as kept with its reason, WCAG 1.4.3\n{said}"
+    );
 }
 
 /// #1580: under `GITHUB_ACTIONS=true` without `GITHUB_ACTOR` — CI reproduced on a workstation, a runner that sets the
