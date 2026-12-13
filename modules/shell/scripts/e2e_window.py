@@ -11264,11 +11264,13 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
                 time.sleep(1.2)
                 browser.execute_script("const s = document.getElementById('meetings-language'); s.focus(); s.blur(); " + away + "; " + back)
                 time.sleep(1.5)
-                browser.execute_script(marked, "model")
-                browser.execute_script("document.getElementById('model').focus(); " + away + "; " + back)
+                # The return from a control that is no list, as Q1's: a list's focus is a menu's look (#944). #model was
+                # folded under « Avancé » until D149, its focus() taken by nothing; the language's disclosure, a button.
+                browser.execute_script(marked, "meetings-language-toggle")
+                browser.execute_script("document.getElementById('meetings-language-toggle').focus(); " + away + "; " + back)
                 time.sleep(1.5)
                 check(f"{short}: after a list's menu, a real return to the window: drawn anew (#944, Q3)",
-                      not kept_mark(browser, "model"), browser.execute_script(where))
+                      not kept_mark(browser, "meetings-language-toggle"), browser.execute_script(where))
                 settle(browser)
                 # P3 (ines, #951): a field left with the page's focus on nothing — « Garder … jours » typed, then Enter,
                 # which leaves it by itself — is found again by its change alone: once saved and drawn anew, the focus
