@@ -1,0 +1,80 @@
+Start recording
+
+This week
+Weekly product review
+Fri, Dec 11 · 2:30 PM 
+21 min
+Steering committee Q4
+Wed, Dec 9 · 11:00 AM 
+45 min
+Lumen Studio, quote call
+Mon, Dec 7 · 4:30 PM 
+29 min
+Last week
+Lumen Studio, project kickoff
+Sat, Dec 5 · 10:15 AM 
+24 min
+1:1 with Hugo
+Thu, Dec 3 · 2:00 PM 
+30 min
+Weekly team check-in
+Tue, Dec 1 · 9:30 AM 
+25 min
+143 MB
+·
+6 meetings
+Settings
+Recording
+Listening and writing
+Sharing
+Privacy
+General
+After a recording
+Do nothing
+The audio is kept. Transcribe it whenever you like.
+Transcribe
+On this computer, offline.
+Transcribe, then summarize
+One after the other. You’ll get a notification when the summary is ready.
+Engines
+
+For each step, choose what does the work: an engine on this computer, an online service, or your own server.
+
+Transcription
+Auto
+On this computer
+Online service
+
+Today, Auto uses an engine on this computer.
+
+Transcription model
+Installed · 874 MB · works offline
+ Ready
+Meeting language · Detect automatically
+Summary
+Summary engine
+Auto
+Default
+On this computer
+Ready
+Kitokey picks the best engine on this computer. Recommended. Nothing leaves.
+Details
+On this computer
+Ready
+Private and free. A little slower.
+Details
+Online service
+Online
+Key missing
+Faster. Only the text leaves, never the sound.
+Details
+
+On this computer, nothing is sent
+
+Model
+Save
+Test
+
+The test sends a short sentence to the engine on this computer, nothing from your meetings.
+
+“On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.

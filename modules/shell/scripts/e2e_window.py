@@ -276,6 +276,11 @@ me='"Mic"'
 # No microphone to open, when the scenario says so (D49).
 if [ -e "$2/waiting-me" ]; then echo '{"event":"unavailable","source":"me","reason":"none"}'; me='"unavailable"'; fi
 echo '{"event":"started","folder":"'"$folder"'","sources":{"me":'"$me"',"others":"Speaker"}}'
+# Both sides' levels drawn from a seed, where the scenario gives one (`store-levels`, D176): a call's voices, never
+# a fixed level, the same at each run of it. A linear congruential generator's (glibc's constants).
+seed=""
+[ -e "$2/store-levels" ] && seed=$(cat "$2/store-levels")
+level() { seed=$(( (seed * 1103515245 + 12345) % 2147483648 )); echo '{"event":"level","source":"'"$1"'","level":0.'$(( seed / 65536 % 9 + 1 ))'}'; }
 n=0
 while :; do
   read -t 0.1 line; got=$?
@@ -285,6 +290,7 @@ while :; do
   n=$((n + 1))
   # Levels at silence as long as the scenario says so; what capture says of a silence, when it does (D49).
   if [ -e "$2/hush" ]; then echo '{"event":"level","source":"me","level":0}'; echo '{"event":"level","source":"others","level":0}'
+  elif [ -n "$seed" ]; then level me; level others
   else
     [ -e "$2/waiting-me" ] || echo '{"event":"level","source":"me","level":0.'$((n % 9 + 1))'}'
     echo '{"event":"level","source":"others","level":0.5}'
@@ -19556,11 +19562,14 @@ def pages_seen(now: dt.datetime) -> None:
 # prospects puissent comprendre de manière intuitive en un coup d'œil »). Each language its own; three are kept
 # whole — minutes, transcript, sound —: the review shot 1 opens, the client's call shot 2 searches for its quote,
 # the kickoff shot 3 finds with that client's name. A summary cites a line as « [@n] », its n-th line, written as
-# the moment it starts. Who spoke is the page's own — « Vous », « Réunion · voix 1 » —: names are said, never labelled.
+# the moment it starts. Who spoke, in the review shot 1 opens, is named as its owner names it (D176): both sides in
+# `speakers.json` (#1205), and each voice of the call given its lines by hand (D131) — the app tells no voice apart on
+# its own (#1206), so no voice is the producer's, and the others' voices stay « 1 » and « 2 » until named.
 STORE_MEETINGS = {
     "fr": {
         "titles": ["Point d’équipe hebdo", "Point individuel avec Hugo", "Atelier Lumen, cadrage du projet",
                    "Atelier Lumen, devis et planning", "Comité de pilotage T4", "Revue produit de la semaine"],
+        "named": {"me": "Sarah", "others": "L’équipe produit", "voices": {"remote/#1": "Hugo", "remote/#2": "Camille"}},
         "minutes": ("## 1.\n\nLa 2.4 sort jeudi comme prévu ; l’export PDF suit la semaine d’après, le temps de couvrir deux cas. Les tickets du support baissent de 15\u00a0% ce mois-ci, la moitié encore sur la connexion SSO ; l’activation passe de 41 à 48\u00a0%.\n\n"
                     "## 2.\n\n- Prévenir le support du report de l’export — Hugo — demain [@190]\n"
                     "- Préparer les notes de version — Camille — mercredi [@192]\n"
@@ -19647,6 +19656,7 @@ STORE_MEETINGS = {
     "en": {
         "titles": ["Weekly team check-in", "1:1 with Hugo", "Lumen Studio, project kickoff",
                    "Lumen Studio, quote call", "Steering committee Q4", "Weekly product review"],
+        "named": {"me": "Sarah", "others": "Product team", "voices": {"remote/#1": "Hugo", "remote/#2": "Camille"}},
         "minutes": ("## 1.\n\n2.4 ships on Thursday as planned; the PDF export follows the week after, to cover two more cases. Support tickets are down 15% this month, half still about SSO sign-in; activation goes from 41 to 48%.\n\n"
                     "## 2.\n\n- Tell support the export is delayed — Hugo — tomorrow [@190]\n"
                     "- Write the release notes — Camille — Wednesday [@192]\n"
@@ -19812,6 +19822,8 @@ def store_audio(folder: Path, segments: list) -> None:
 
 # Microsoft's least for a desktop screenshot: « 1366 x 768 pixels or larger », a .png of at most 50 MB (D103).
 STORE_LEAST, STORE_MOST = (1366, 768), 50 * 1024 * 1024
+# The seeds of the recording shot's levels, a language each (D176): the shots made again show the same meters.
+STORE_SEEDS = {"fr": 1126, "en": 1076}
 # Settings' boxes, in the viewport (D137): each shown control and leaf, and each line of text — a text beside other
 # elements, as in an engine card's hint, has no leaf of its own: its lines are read from its text node.
 STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select')))"
@@ -19872,6 +19884,9 @@ def store_shots(now: dt.datetime) -> None:
         " lines: [shown('#meeting .transcript .lines li').length, document.querySelectorAll('#meeting .transcript .lines li').length],"
         " rows: [new Set(shown('#found a.found').map(a => a.getAttribute('href'))).size, document.querySelectorAll('#groups li').length],"
         " fetch: shown('#model-fetch').length, said: shown('#groups li').map(e => e.innerText),"
+        " groups: shown('#found .found-group > h2.found-head').map(h => h.textContent),"
+        " hint: shown('#settings .engine-card[data-engine=auto] .facts').map(f => { const r = [...f.getClientRects()], b = r.at(-1);"
+        " return {text: f.textContent, top: Math.round(r[0].top), bottom: b ? Math.round(b.bottom * 10) / 10 : null, gap: b ? Math.round((innerHeight - b.bottom) * 10) / 10 : null}; }),"
         " framed: (() => { const top = e => e ? Math.round(e.getBoundingClientRect().top) : null, h = shown('#settings h2');"
         " return {tabs: shown('#settings [role=tab]').map(t => [top(t), Math.round(t.getBoundingClientRect().bottom)]),"
         " after: top(h.find(e => ['Après un enregistrement', 'After a recording'].includes(e.textContent))),"
@@ -19932,7 +19947,11 @@ def store_shots(now: dt.datetime) -> None:
             folder, meeting = meetings / name, kept.get(index)
             segments = store_segments(store_said(meeting), 103 + index) if meeting else None
             minutes = (segments[-1][4] + 3) / 60 if segments else 25 + 5 * index
-            session(folder, starts[index], minutes, {} if segments else {"local.wav": 1000})
+            # The meeting its owner named holds its names as session-audio/v3 keeps them (#1205): one of its own form.
+            named = meeting.get("named") if meeting else None
+            session(folder, starts[index], minutes, {} if segments else {"local.wav": 1000}, form="v3" if named else "v2")
+            if named:
+                (folder / "speakers.json").write_text(json.dumps(named, ensure_ascii=False), encoding="utf-8")
             # A client's meetings said confidential, as their owner would (the decider, 2026-11-21 ~12:50): heard and
             # written here alone, the lock shown on where it matters; the team's own product review left as it is.
             if index in (2, 3):
@@ -19946,10 +19965,14 @@ def store_shots(now: dt.datetime) -> None:
                 continue
             lines = [{"type": "header", "contract": "transcript/v1", "engine": "whisper.cpp", "model": "ggml-large-v3-turbo-q8_0",
                       "language": short, "context": None},
-                     # No voice told (#1206): the app tells no voice apart yet — transcription writes « voice »: null —, so
-                     # the Store's screenshots show « Vous » and « Les autres » alone, never « voix 1 ».
-                     *({"type": "segment", "speaker": who, "track": "local" if who == "me" else "remote", "voice": None,
-                        "start": start, "end": end, "text": text} for who, _voice, text, start, end in segments),
+                     # No voice told (#1206): the app tells no voice apart on its own — transcription writes « voice »:
+                     # null —. In a meeting its owner named (D176), each voice of the call is the person's, given its
+                     # lines once the transcript was complete (#1244: a label of its own, « #1 », with when), its name in
+                     # `speakers.json` with both sides' (#1205); the one who records, named by its side.
+                     *({"type": "segment", "speaker": who, "track": "local" if who == "me" else "remote",
+                        **({"voice": f"#{voice}", "given": made.isoformat(timespec="seconds")}
+                           if meeting.get("named") and who == "others" else {"voice": None}),
+                        "start": start, "end": end, "text": text} for who, voice, text, start, end in segments),
                      {"type": "complete", "duration": segments[-1][4] + 3}]
             (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
             store_audio(folder, segments)
@@ -19961,6 +19984,9 @@ def store_shots(now: dt.datetime) -> None:
         window.env.update(KITOKEY_E2E_RECORDED_AT=now.isoformat(timespec="seconds"),
                           KITOKEY_E2E_RECORDED_UNTIL=(now + dt.timedelta(seconds=5)).isoformat(timespec="seconds"),
                           KITOKEY_E2E_RECORDED=now.strftime("%Y-%m-%d_%H-%M"))
+        # The recording's levels from a seed of the language's own (D176): its meters move as a call's, the same at each run.
+        seed = STORE_SEEDS[short]
+        (meetings / "store-levels").write_text(str(seed))
         with window as browser:
             browser.set_window_size(1920, 1080)
             if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 3):
@@ -19978,9 +20004,10 @@ def store_shots(now: dt.datetime) -> None:
                     browser.find_element(By.ID, "find").send_keys(kept[index]["sought"])
                     # Its meetings as the search shows them (D127a): found by the shell, drawn before the shot.
                     wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#found a.found').length") >= 2, 10)
-                # Its tracks read by the shell, its waveform drawn before the shot (#1201).
+                # Its tracks read by the shell, its waveform drawn before the shot (#1201), on each meeting's page shot:
+                # never who spoke from the turns, which holds the place until they are read (D158, D176).
+                wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
                 if shot_name == "1-meeting":
-                    wait_for(browser, lambda b: b.execute_script("return document.querySelectorAll('#meeting .drawing .wave .col').length") > 0, 60)
                     # D152 (the UX audit's M2): a summary's timecode a link that cues the player, never « [mm:ss] » written out.
                     cited = browser.execute_script(
                         "const m = document.querySelector('#meeting .minutes .body'); if (!m) return null;"
@@ -20005,10 +20032,10 @@ def store_shots(now: dt.datetime) -> None:
             # — where neither edge crosses a control or a line of text. None: `storeFit` names the band, for the edge check.
             browser.execute_script(
                 STORE_BOXES +
-                "const crosses = y => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
+                "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
-                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight));"
+                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight, 8));"
                 "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
@@ -20020,8 +20047,8 @@ def store_shots(now: dt.datetime) -> None:
             # the who-spoke area, both meters (#1076, #1112). Taken last, so that no other shot shows it.
             live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
             press(browser, "record")
-            wait_for(browser, lambda b: live(b) and any(f.name not in names and (f / "session.json").exists() for f in meetings.iterdir()), 10)
-            recording = next(f for f in meetings.iterdir() if f.name not in names)
+            wait_for(browser, lambda b: live(b) and any(f.is_dir() and f.name not in names and (f / "session.json").exists() for f in meetings.iterdir()), 10)
+            recording = next(f for f in meetings.iterdir() if f.is_dir() and f.name not in names)
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{recording.name}")
             wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting')?.dataset.name") == recording.name
                      and b.find_elements(By.ID, "rename"), 10)
@@ -20034,21 +20061,26 @@ def store_shots(now: dt.datetime) -> None:
             # Both sides heard a moment, so that each meter shows a level.
             wait_for(browser, lambda b: b.execute_script("const m = [...document.querySelectorAll('#meeting .page-level')];"
                                                          " return m.length === 2 && m.every(e => Number(e.getAttribute('aria-valuenow')) > 0)"), 10)
-            # Its time past 00:00:00, as a recording under way shows it.
-            wait_for(browser, lambda b: re.search(r"[1-9]", b.execute_script("return document.getElementById('page-time')?.textContent || ''")), 10)
+            # A minute in at least, as a meeting under way is (D176): its time read from the shell's clock, so waited for.
+            wait_for(browser, lambda b: (lambda t: bool(re.fullmatch(r"\d+:\d\d:\d\d", t)) and not re.match(r"0*:00:", t))(
+                b.execute_script("return document.getElementById('page-time')?.textContent || ''")), 90)
             browser.execute_script("document.activeElement.blur(); scrollTo(0, 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.6)
             taken[f"{short}/2-recording.png"] = browser.execute_script(
                 "return {time: document.getElementById('page-time')?.textContent ?? null,"
                 " meters: [...document.querySelectorAll('#meeting .page-level')].map(e => Number(e.getAttribute('aria-valuenow'))),"
+                " bars: [...document.querySelectorAll('#meeting .page-level')].map(e => [...e.children].map(i => i.style.height)),"
                 " first: document.querySelector('#groups .session')?.getAttribute('href') ?? null, name: arguments[0]}",
-                f"#/meeting/{recording.name}")
+                f"#/meeting/{recording.name}") | {"seed": seed}
             nothing_private(browser, f"{short}/2-recording")
             browser.save_screenshot(str(store / short / "2-recording.png"))
             seen(browser, f"{short}/2-recording.png")
             browser.execute_script("document.documentElement.style.overflow = ''")
             press(browser, "record")
             wait_for(browser, lambda b: "stopped" in (recording / "session.json").read_text() and not live(b), 10)
+    # Each shot's words as its page drew them, beside it (D176): committed with the shots, `tests/words.rs` reads them.
+    for shot, page in shown.items():
+        (store / shot).with_suffix(".txt").write_text(page["text"].rstrip("\n") + "\n", encoding="utf-8")
     made = sorted(store.glob("*/*.png"))
     sizes = {f"{file.parent.name}/{file.name}": (png_size(file), file.stat().st_size) for file in made}
     check("the Store's screenshots: four a language, French and English, in the Store's order (D103)",
@@ -20074,8 +20106,21 @@ def store_shots(now: dt.datetime) -> None:
           len(settings) == 2 and all(folder and not folder.startswith("/") for folder in settings.values()), settings)
     hours = {shot: store_hours(page["text"]) for shot, page in shown.items()}
     told = {shot: re.findall(r"·\s*(?:voix|voice)\s*\d", page["text"]) for shot, page in shown.items()}
-    check("no screenshot tells a voice apart — « Vous » and « Les autres » alone, as the app draws a real meeting (#1206)",
+    check("no screenshot tells a voice apart on its own — a side or a name the person gave, never « voix 1 » (#1206)",
           len(told) == 8 and not any(told.values()), {shot: said for shot, said in told.items() if said})
+    # D176: the review's shot says who spoke by name on its transcript's lines — the one who records, and each voice of
+    # the call the person named —, each a line of its own in the shot's words, as the page draws a line's speaker.
+    named = {shot: [name for name in [STORE_MEETINGS[shot[:2]]["named"]["me"], *STORE_MEETINGS[shot[:2]]["named"]["voices"].values()]
+                    if name not in page["text"].splitlines()] for shot, page in shown.items() if shot.endswith("1-meeting.png")}
+    check("D176: the meeting's shot names who spoke on its transcript's lines, the one who records and each voice named (#1205, D131)",
+          len(named) == 2 and not any(named.values()), named)
+    # D176: every shot of a meeting's page drawn from its tracks (#1201), never who spoke from the turns that holds the
+    # place until they are read (D158): two shots of one listing, one drawing. The recording's shot shows its time and
+    # meters instead (#1112): it has no tracks to read yet.
+    drawn = {shot: {"columns": len(page["wave"]), "turns": len(page["lanes"])} for shot, page in shown.items()
+             if shot.endswith(("1-meeting.png", "3-list.png"))}
+    check("D176: each shot of a meeting's page draws its sound's waveform, never the turns drawn while it is read (#1201, D158)",
+          len(drawn) == 4 and all(on["columns"] > 0 and on["turns"] == 0 for on in drawn.values()), drawn)
     check("every screenshot dates its meetings (D103)", len(hours) == 8 and all(hours.values()),
           [shot for shot, said in hours.items() if not said])
     check("every meeting and summary the screenshots date is of the working day, 8 h to 19 h (D103)",
@@ -20122,6 +20167,25 @@ def store_shots(now: dt.datetime) -> None:
           len(taken) == 2 and all(on["time"] and re.fullmatch(r"\d+:\d\d:\d\d", on["time"]) and re.search(r"[1-9]", on["time"])
                                   and len(on["meters"]) == 2 and all(level > 0 for level in on["meters"])
                                   and on["first"] == on["name"] for on in taken.values()), taken)
+    # D176: a recording a minute in, both meters moving — each side's trace of bars at several heights, its levels drawn
+    # from the seed the shot reports, so that a shot made again shows the same —, as a buyer's call would.
+    def seconds(said: str | None) -> int:
+        return sum(int(part) * 60 ** at for at, part in enumerate(reversed(said.split(":")))) if said and re.fullmatch(r"\d+:\d\d:\d\d", said) else -1
+    minute = {shot: {"time": on["time"], "heights": [len(set(bars)) for bars in on.get("bars", [])], "seed": on.get("seed")} for shot, on in taken.items()}
+    check("D176: the recording shot, a minute in at least, both meters moving at several heights, from the seed it reports",
+          len(minute) == 2 and all(seconds(on["time"]) >= 60 and len(on["heights"]) == 2 and min(on["heights"]) >= 3
+                                   and isinstance(on["seed"], int) for on in minute.values()), minute)
+    # D176: the list's search shows its results grouped, as D127a draws them (titles, minutes, transcripts): two groups at least.
+    grouped = {shot: page["groups"] for shot, page in shown.items() if shot.endswith("3-list.png")}
+    check("D176: the list shot shows the search's results grouped, two groups at least, each under its heading (D127a)",
+          len(grouped) == 2 and all(len(heads) >= 2 for heads in grouped.values()), grouped)
+    # D176: Settings' Auto hint whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
+    hinted = {shot: page["hint"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
+    check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge",
+          len(hinted) == 2 and all(said and all(h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8 for h in said) for said in hinted.values()),
+          hinted)
+    # What D176's criterion is held by, said green too: each recording shot's time, trace heights and seed, each Auto hint's gap.
+    print(f"        D176 measured: {minute} {({shot: [h['gap'] for h in said] for shot, said in hinted.items()})}")
     # The word sought marked where it is found, in each line or row kept (#1078): accents and case aside, as the search.
     fold = lambda text: "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
     marks = {shot: page["marked"][1] for shot, page in shown.items() if shot.endswith("3-list.png")}

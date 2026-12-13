@@ -2169,6 +2169,55 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
     );
 }
 
+/// The names a meeting's page shows in its cards' chips (D160, accepted after D145: « the meta line is a
+/// chip […] with the model's name »): the one technical word a Store shot may show, a line of its own.
+const STORE_CHIPS: [&str; 2] = ["Qwen3 8b", "Whisper large v3 turbo"];
+
+/// D176: the Store shots, as each page drew them — their words beside them in `docs/store/shots/<en|fr>/`,
+/// written by the e2e's `store_shots` — say no technical word of D145 but a model's chip (D160), no « — »
+/// (D137), no « [mm:ss] » written out (D152), and no « Refaire ▾ » in a header (D160 left each card its own).
+#[test]
+fn the_store_shots_say_no_technical_word_nor_a_retired_control() {
+    let shots = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/store/shots");
+    let mut wrong = Vec::new();
+    for language in ["en", "fr"] {
+        for shot in ["1-meeting", "2-recording", "3-list", "4-settings"] {
+            let file = shots.join(language).join(format!("{shot}.txt"));
+            let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            assert!(text.lines().count() > 5, "{} holds almost nothing", file.display());
+            for line in text.lines() {
+                // A time (« 2:30 PM », « 0:00 / 21:56 ») is no port: a port follows a host, never a digit.
+                let timed = |at: usize| line[..at].chars().next_back().is_some_and(|c| c.is_ascii_digit());
+                let times_only = line
+                    .match_indices(':')
+                    .all(|(at, _)| timed(at) || !line[at + 1..].starts_with(|c: char| c.is_ascii_digit()));
+                let found: Vec<_> = technical(line)
+                    .into_iter()
+                    .filter(|kind| !(*kind == "port" && times_only))
+                    .collect();
+                let chip = STORE_CHIPS.contains(&line.trim());
+                let bracketed = line.contains('[')
+                    && line.split('[').skip(1).any(|after| {
+                        after
+                            .split(']')
+                            .next()
+                            .is_some_and(|inside| inside.contains(':') && inside.chars().all(|c| c.is_ascii_digit() || c == ':'))
+                    });
+                if (!found.is_empty() && !chip) || line.contains('—') || bracketed || line.contains("Refaire ▾") || line.contains("Redo ▾")
+                {
+                    wrong.push(format!("{language}/{shot}: {found:?} {line}"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} lines of the Store shots say what D176 retires:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
 /// Each of D145's patterns tells its case from what it must leave alone.
 #[test]
 fn each_pattern_of_d145_tells_its_case_apart() {
