@@ -61,6 +61,14 @@ deliverables:
       - "Given sherpa-onnx at a pinned release with the decider's models (pyannote segmentation 3.0 as ONNX, 3D-Speaker's eres2net), and the call track as the transcription step really reads it, the spike's input diffed with the module's first, when it runs on the bench's four listening conditions (whose truth gives each turn its voice and its instants, `render.py:151-172`) and on the decider's call of 2026-10-17 kept in `temp/real-calls` against the decider's own marking of who speaks when, then the transcription's log issue (#129) records, for each: the diarization error rate scored with no collar and overlapped speech counted (pyannote.metrics), the voices found against the voices there, the time against the recording's length on the processor and, where sherpa-onnx offers it, on the graphics card, the models' sizes and their licences; nothing of the call leaves the machine: figures only, never its sound, its words or its people's names"
       - "Given that record, when it is read against the threshold *(framer, to confirm at acceptance)*: an error rate of 20 % or less on the bench's median and on the decider's call (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
       - "Given the spike's program, when it runs, then no voice embedding is written to disk (the decider, 2026-11-25, #1230) and what it writes stays in `temp/` (ignored by git, `.gitignore:7`); held by the spike's program read in the log issue's line"
+  - id: D188
+    title: "A meeting's waveform drawn once, already there on its first opening: no drawing of the turns replaced by another"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting whose recording has just ended, when the transcription starts (`transcribe`, `main.rs:5685`), then its peaks are read in the background and kept in its `derived/` (`peaks::of`, `peaks.rs`), so that its page opened afterwards draws the waveform at once, never the turns first (`relief`, `window.js:4774-4790`); held by the shell's tests (the peaks kept before any `peaks_of`) and by the e2e (the first opening after a recording: no `.relief` drawn before `.wave`)"
+      - "Given a meeting whose peaks are not kept yet (recorded before this change, or still being read), when its page opens, then the drawing's place holds one neutral placeholder at the waveform's own height (`.wave-waiting`, 88 px, `window.css:329-330`) until the waveform arrives with its fade (`wave-arrives`), its motion off under `prefers-reduced-motion`; nothing on the page moves when it arrives (the elements below it keep their place, measured by the e2e); held by the e2e"
+      - "Given a meeting none of whose tracks reads (its sound deleted, or a format Kitokey cannot play), when its page opens, then who spoke is still drawn from its transcript (`relief`), as today; held by the e2e"
 ---
 
 # Cycle 16 — Kitokey on the graphics card
@@ -98,9 +106,9 @@ practice since cycle 15). Sizes are the framer's estimates.
 | Lot | Deliverables | Module | What they share | Expected size |
 |---|---|---|---|---|
 | L1 | D185, D182, D183 | transcription | where Whisper runs: said, then Metal, then Vulkan on Windows | 750 lines |
-| L2 | D184, D186 | shell | kitokey-llm's fallback, then the page saying where each engine ran | 500 lines |
-| none | D181 | summary | the wait of one request | 150 lines |
-| none | D187 | none | a measure; no merge carries it | the spike's program, outside the repository |
+| L2 | D184, D186, D188 | shell | kitokey-llm's fallback, the page saying where each engine ran, the waveform there at its first opening | 650 lines |
+| alone (one pull request) | D181 | summary | the wait of one request | 150 lines |
+| spike (no pull request) | D187 | none | a measure; no merge carries it | the spike's program, outside the repository |
 
 Order: D181, D184 and D187 start on the first day, independent of the rest. In L1, D185 comes first: D182's and
 D183's criteria read the field it adds. L2's D186 reads D185's field, so L2 takes the default branch in after L1
@@ -167,6 +175,15 @@ number of voices found and the time alone, and the threshold is read on the benc
 record: `module: null`, held by a line of the transcription's log issue (#129), as cycle 09's spikes were; its
 program stays outside the repository. Per-line attribution by hand (#1230 option A) and naming (#1205) do not wait
 for it. `security.md` applies: the call is personal data; it stays where it is kept today, and the spike adds only figures and the decider's marking beside it.
+
+### D188
+
+The decider, 2026-12-14, on cycle 15's Store shots: the page of a meeting first draws who spoke from its transcript
+(two rows of flat bars), then replaces it with the waveform once its tracks are read (`window.js:4768-4790`), a
+change of drawing a person sees on the first opening of every new meeting, since the peaks are read only then
+(`peaks_of`, `main.rs:2648-2660`). Descript, Riverside and Voice Memos open a recording with its waveform already
+drawn; a placeholder, when one is needed, holds the drawing's place and nothing else. This reverses D158's choice
+of the turns as the waiting state: the turns stay only where no track reads. Lot L2, independent of D184 and D186.
 
 ## Risks and dated dependencies
 
