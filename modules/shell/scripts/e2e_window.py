@@ -10329,8 +10329,10 @@ def meeting_actions_bar(now: dt.datetime) -> None:
             chevrons = browser.execute_script(
                 "return ['share-open', 'more-open'].map((id) => { const b = document.getElementById(id);"
                 " const last = b?.lastElementChild; return !!last && last.matches('svg.glyph') && last.previousElementSibling?.matches('.words') === true; })")
-            check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none (v5)",
-                  chevrons == [True, False], chevrons)
+            # « ⋯ » holds one glyph, its ellipsis, and no chevron beside it (D144b, ines' mutant mM1 on #1587).
+            glyphs = browser.execute_script("return document.querySelectorAll('#more-open svg').length")
+            check(f"{short}: « {said['share']} » a chevron after its words, « {said['more']} » none, its ellipsis its only glyph (v5)",
+                  chevrons == [True, False] and glyphs == 1, [chevrons, glyphs])
             # Before the cards in the focus order, and no positive tabindex anywhere.
             order = browser.execute_script(
                 "const b = document.getElementById('meeting-actions'), c = document.querySelector('#meeting .card');"
@@ -10464,6 +10466,15 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                   [c["id"] or c["at"] for c in controls])
             check(f"{short}, {width} px: each icon-only control named, its name its tooltip's words, none a native title (D144 3)",
                   bool(controls) and all(c["name"] and c["tip"] == c["name"] and not c["title"] for c in controls), controls)
+            # Its shortcut shown in its tooltip and kept out of its name: the name is the words alone (WCAG 2.5.3, D144b,
+            # ines' mutant mT2 on #1587).
+            copy = browser.execute_script(
+                "const b = document.getElementById('copy-minutes'), l = b?.getAttribute('aria-labelledby'), t = l && document.getElementById(l);"
+                " const k = t?.querySelector('.tip-keys'); return [k ? k.textContent.trim() : null, k?.getAttribute('aria-hidden') ?? null]")
+            words_only = "Copier le compte rendu" if short == "fr" else "Copy summary"
+            check(f"{short}, {width} px: « {words_only} » named by its words alone, its shortcut in its tooltip and out of its name (WCAG 2.5.3)",
+                  next((c["name"] for c in controls if c["id"] == "copy-minutes"), None) == words_only
+                  and bool(copy[0]) and copy[1] == "true", [copy, [c["name"] for c in controls if c["id"] == "copy-minutes"]])
             for control in controls:
                 label = control["id"] or f"#{control['at']}"
                 element_ = browser.find_element(*pick(control))
