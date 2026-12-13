@@ -715,10 +715,11 @@ def layout_audit(browser, name: str) -> None:
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
-def shot(browser, name: str) -> None:
+def shot(browser, name: str, outside: str | None = None) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
-    lightness read by ImageMagick, 0 black to 1 white. Never one showing a folder of the machine's."""
+    lightness read by ImageMagick, 0 black to 1 white — outside the box of `outside` when given, a part drawn
+    in the other theme's colours on purpose (the toast, D120). Never one showing a folder of the machine's."""
     folder = os.environ.get("KITOKEY_SCREENSHOTS")
     if folder:
         nothing_private(browser, name)
@@ -730,6 +731,18 @@ def shot(browser, name: str) -> None:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
                                   capture_output=True, text=True).stdout.strip()
             mean = float(said) if said.replace(".", "", 1).isdigit() else None
+            box = browser.execute_script(
+                "const e = arguments[0] && document.querySelector(arguments[0]); if (!e || !e.getClientRects().length) return null;"
+                " const r = e.getBoundingClientRect(), d = devicePixelRatio; return [r.x * d, r.y * d, r.width * d, r.height * d].map(Math.round)", outside)
+            if mean is not None and box:
+                # The whole image's mean less the box's, weighed by their pixels (#1582: the toast's own ground, at
+                # whatever moment of its pop-in, no longer moves the page's).
+                size = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-format", "%w %h", "info:"], capture_output=True, text=True).stdout.split()
+                part = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage",
+                                       "-colorspace", "Gray", "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
+                whole, cut = int(size[0]) * int(size[1]), int(part[1]) * int(part[2])
+                mean = (mean * whole - float(part[0]) * cut) / (whole - cut) if whole > cut else None
+                said = f"{mean} outside {outside} {box}"
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
 
@@ -5661,25 +5674,212 @@ def toasts_said(now: dt.datetime) -> None:
         check("the minutes' Enregistrer: written, nothing said by the toast, the page not moved (#1472)",
               written and toast_said(browser) == [] and browser.execute_script("return Math.round(scrollY)") == at,
               (window.file.read_text(), toast_said(browser), at, browser.execute_script("return Math.round(scrollY)")))
-        # A window full of controls, no band free (the coordinator, #1329): the toast keeps the foot, or the top when
-        # the focus is at the foot — never over the focus, never in a band of its own over a control.
-        wait_for(browser, lambda b: toast_now(b)[1] == "", 8)
-        browser.execute_script(
-            "const f = document.createElement('div'); f.id = 'probe-full'; f.style.cssText = 'position:fixed;inset:0;display:grid;grid-template-columns:repeat(4,1fr);z-index:1';"
-            " for (let i = 0; i < 120; i++) { const b = document.createElement('button'); b.textContent = i; b.id = 'probe-' + i; f.append(b); } document.body.append(f);")
-        placed = ("const t = document.getElementById('toast'), r = t.getBoundingClientRect(), f = document.activeElement.getBoundingClientRect();"
-                  " return [t.classList.contains('high'), t.style.top, !t.hidden && r.top >= 0 && r.bottom <= innerHeight,"
-                  " r.left < f.right && f.left < r.right && r.top < f.bottom && f.top < r.bottom]")
-        full = []
-        # The focus in the middle, then on the button where the toast says it at the foot.
-        at_foot = browser.execute_script("const t = document.getElementById('toast'); t.classList.remove('high'); t.style.top = t.style.bottom = ''; t.hidden = false; t.textContent = 'x'; const r = t.getBoundingClientRect();"
-                                         " t.hidden = true; t.textContent = ''; return document.elementFromPoint(innerWidth / 2, r.top + r.height / 2)?.id ?? ''")
-        for where in ("probe-58", at_foot):
-            browser.execute_script("document.getElementById(arguments[0])?.focus(); say('Enregistré')", where)
-            full.append(browser.execute_script(placed))
-        browser.execute_script("document.getElementById('probe-full').remove()")
-        check("a window full of controls: the toast at the foot, at the top when the focus is at the foot, never over the focus (D120)",
-              at_foot.startswith("probe-") and full == [[False, "", True, False], [True, "", True, False]], (at_foot, full))
+        # Where the toast stands, and that it is never over a control nor the focus: DT (D161), one place, no other.
+
+# D161, criterion 1: where the toast stands — its box against the content pane's visible box (the window's when no
+# pane shows): its foot 12 px above the pane's visible foot, its centre the pane's; and what its box meets: a visible
+# control (placeToast()'s own predicate, kept here as the check) or the focus.
+TOAST_PLACE = """
+const t = document.getElementById('toast');
+if (!t || t.hidden || !t.getClientRects().length || getComputedStyle(t).visibility === 'hidden') return null;
+const r = t.getBoundingClientRect();
+const pane = document.getElementById('pane');
+const seen = pane && pane.getClientRects().length ? pane.getBoundingClientRect() : null;
+const left = seen ? Math.max(seen.left, 0) : 0, right = seen ? Math.min(seen.right, innerWidth) : innerWidth;
+const bottom = seen ? Math.min(seen.bottom, innerHeight) : innerHeight;
+const over = (c) => { const b = c.getBoundingClientRect();
+  return b.width > 0 && b.height > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; };
+const controls = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]):not([role=tabpanel])')]
+  .filter((c) => !t.contains(c) && c.getClientRects().length && getComputedStyle(c).visibility !== 'hidden' && over(c));
+const focused = document.activeElement && document.activeElement !== document.body && !t.contains(document.activeElement) && over(document.activeElement);
+return { foot: Math.round((bottom - r.bottom) * 10) / 10, centre: Math.round(((r.left + r.right) / 2 - (left + right) / 2) * 10) / 10,
+         met: controls.map((c) => c.id || c.className || c.tagName), focused: focused ? (document.activeElement.id || document.activeElement.tagName) : null };"""
+
+
+def toast_kinds(now: dt.datetime) -> None:
+    """DT. D161: each kind of message in one place. A success is said at the foot of the content pane, centred on it,
+    the same on every screen, over no control and not over the focus (criterion 1); it waits while the pointer rests on
+    it or the focus is in it, goes after 5 s at rest, 10 s with an action, and can be closed by « Fermer » or Escape
+    (criterion 2, GNOME HIG's toast, AdwToast's close button, WAI-ARIA APG); a failure is never the toast's: an undo
+    that fails is said in the page's banner (criterion 3, Apple HIG); a making that ends while another screen is shown
+    is said with « Ouvrir » (criterion 4). In French."""
+    print("DT. the toast: one place at the pane's foot, waits while read, can be closed; failures in the banner; a making ended elsewhere said with « Ouvrir » (D161)")
+    meetings = WORK / "toast-kinds"
+    shown, other = meetings / "2026-10-18_12-00", meetings / "2026-10-19_09-00"
+    transcript = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+                  '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+    minutes = lambda said: ("---\ncontract: minutes/v4\nmade: 2026-10-18T13:00:00+02:00\nprovider: local\nmodel: qwen3:14b\ncontext: null\n---\n\n"
+                            f"## Points saillants\n\n{said}\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    for meeting, started in ((shown, now - dt.timedelta(hours=2)), (other, now - dt.timedelta(hours=1))):
+        session(meeting, started, 10, {"local.wav": 1000})
+        (meeting / "transcript.jsonl").write_text(transcript)
+        (meeting / "minutes.md").write_text(minutes("La version actuelle."))
+    (shown / "minutes-previous.md").write_text(minutes("La version gardée."))
+    settings = 'after = "nothing"\nreminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n'
+    idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null"
+            " && m.minutes_waiting.length === 0)")
+    shown_now = lambda b: toast_now(b)[2]
+    # Criterion 2: `#toast` a status from the first paint — in the page as it is served, never added by the script.
+    served = (Path(__file__).parent.parent / "ui" / "index.html").read_text()
+    host = re.search(r"<[a-z]+\b[^>]*\bid=\"toast\"[^>]*>", served)
+    check("`#toast` is in index.html, a status, there from the first paint (D161, criterion 2; WCAG 4.1.3)",
+          host is not None and 'role="status"' in host.group(0), host.group(0) if host else None)
+    with Window(meetings, "fr_FR.UTF-8", settings) as browser:
+        size = browser.get_window_size()
+        go = lambda where, ready: (browser.execute_script("location.hash = arguments[0]", where), wait_for(browser, ready, 15), time.sleep(0.4))
+        on_meeting = lambda b: b.find_elements(By.ID, "minutes-state") and b.execute_script(idle)
+        on_list = lambda b: b.find_elements(By.CSS_SELECTOR, "#list a.card.session")
+        on_settings = lambda b: b.find_elements(By.ID, "reminder")
+        fold = lambda folded: browser.execute_script(
+            "if (document.body.classList.contains('folded') !== arguments[0]) document.getElementById(arguments[0] ? 'fold' : 'unfold').click()", folded)
+        # Criterion 1: one place on every screen, the sidebar open and folded.
+        places = []
+        for name, where, ready, width, folded in (
+                ("list", "#/", on_list, 1100, False), ("list-folded", "#/", on_list, 1100, True),
+                ("meeting-1100", f"#/meeting/{shown.name}", on_meeting, 1100, False), ("meeting-1100-folded", f"#/meeting/{shown.name}", on_meeting, 1100, True),
+                ("meeting-420", f"#/meeting/{shown.name}", on_meeting, 420, False),
+                ("settings", "#/settings", on_settings, 1100, False), ("settings-folded", "#/settings", on_settings, 1100, True)):
+            browser.set_window_size(width, 800)
+            time.sleep(0.4)
+            go(where, ready)
+            if width > 840:
+                fold(folded)
+                time.sleep(0.4)
+            browser.execute_script("scrollTo(0, 0); say('Copié.')")
+            wait_for(browser, shown_now, 3)
+            place = browser.execute_script(TOAST_PLACE)
+            shot(browser, f"d161-toast-{name}")
+            places.append((name, place))
+            check(f"{name}: the toast's foot 12 px ± 1 above the content pane's visible foot, its centre the pane's ± 1 px, over no visible control and not over the focus (D161, criterion 1)",
+                  place is not None and abs(place["foot"] - 12) <= 1 and abs(place["centre"]) <= 1 and place["met"] == [] and place["focused"] is None, place)
+        fold(False)
+        browser.set_window_size(size["width"], size["height"])
+        time.sleep(0.4)
+        # placeToast()'s three places gone: the toast never moved up (`.high`) nor set at a band of its own.
+        source = (Path(__file__).parent.parent / "ui" / "window.js").read_text()
+        check("placeToast() and its other places are gone from window.js (D161, criterion 1)",
+              "placeToast" not in source and "classList.add(\"high\")" not in source, [line for line in source.splitlines() if "placeToast" in line][:3])
+        # Criterion 2: it waits while it is read, goes at rest, and can be closed.
+        go(f"#/meeting/{shown.name}", on_meeting)
+        browser.execute_script(TOAST_WATCH)
+        away = lambda: ActionChains(browser).move_to_element_with_offset(browser.find_element(By.TAG_NAME, "body"), 0, 0).move_by_offset(4, 4).perform()
+        away()
+        browser.execute_script("say('Copié au repos.')")
+        wait_for(browser, lambda b: toast_said(b)[:1] and toast_said(b)[-1][1] is not None, 8)
+        rest = toast_said(browser)
+        check("at rest, without an action: shown 5 s, then gone (D161, criterion 2)", rest[-1:] and rest[-1][0] == "Copié au repos." and rest[-1][1] is not None and 4500 <= rest[-1][1] <= 6000, rest)
+        browser.execute_script("window.__acted = 0; say('Fait avec action.', {label: 'Annuler', act: () => { window.__acted += 1; }})")
+        wait_for(browser, lambda b: toast_said(b)[-1:] and toast_said(b)[-1][0].startswith("Fait avec action.") and toast_said(b)[-1][1] is not None, 13)
+        rest = toast_said(browser)
+        check("at rest, with an action: shown 10 s, then gone (D161, criterion 2)", rest[-1:] and rest[-1][1] is not None and 9500 <= rest[-1][1] <= 11000, rest)
+        browser.execute_script("say('Survolé.')")
+        wait_for(browser, shown_now, 3)
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "toast")).perform()
+        time.sleep(6.2)
+        hovered = toast_now(browser)
+        away()
+        check("the pointer resting on it: still shown at 6 s (D161, criterion 2; WCAG 2.2.1)", hovered[2] and hovered[1].startswith("Survolé."), hovered)
+        gone = wait_for(browser, lambda b: not shown_now(b), 7)
+        check("the pointer gone from it: it goes, at rest (D161, criterion 2)", gone, toast_now(browser))
+        # The action reached by Tab from the page's last control, the focus kept in it 6 s, then the action run.
+        browser.execute_script("window.__acted = 0; say('Version rétablie.', {label: 'Annuler', act: () => { window.__acted += 1; }})")
+        wait_for(browser, shown_now, 3)
+        last_before = ("const t = document.getElementById('toast'); const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                       ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]')"
+                       " && (t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING)); all[all.length - 1]?.focus(); window.__from = document.activeElement")
+        browser.execute_script(last_before)
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        reached = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? a.textContent.trim() || a.getAttribute('aria-label') : null")
+        if reached not in ("Annuler", None):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+        time.sleep(6.2)
+        focused = toast_now(browser)
+        check("its action reached by Tab; the focus in it: still shown at 6 s (D161, criterion 2; WCAG 2.1.1, 2.2.1)",
+              reached is not None and focused[2] and focused[1].startswith("Version rétablie."), [reached, focused])
+        # Its rings drawn on its own ground, 3:1 at least against it (lina, #1582; WCAG 1.4.11): the action, then « Fermer » by Tab.
+        ring = ("const a = document.activeElement, t = document.getElementById('toast'), s = getComputedStyle(a), own = (s.backgroundColor.match(/[\\d.]+/g) || []).map(Number);"
+                " return t.contains(a) ? [a.getAttribute('aria-label') ?? a.textContent.trim(), a.matches(':focus-visible'), s.outlineStyle, s.outlineColor,"
+                "  own.length === 3 || own[3] >= 1 ? s.backgroundColor : getComputedStyle(t).backgroundColor, s.color] : null")
+        rings = [browser.execute_script(ring)]
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        rings.append(browser.execute_script(ring))
+        rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+        ringed = [[r[0], round(contrast(rgb(r[3]), rgb(r[4])), 2), round(contrast(rgb(r[5]), rgb(r[4])), 2)] for r in rings if r and r[1] and r[2] == "solid"]
+        check("its action and its « Fermer » reached by Tab: each ringed, the ring 3:1 and its words 4.5:1 at least against the ground under them (D161, criterion 2; D162; WCAG 1.4.3, 1.4.11, 2.4.7)",
+              [r[0] for r in ringed] == ["Annuler", "Fermer"] and all(r[1] >= 3 and r[2] >= 4.5 for r in ringed), [ringed, rings])
+        on = browser.execute_script("const a = document.activeElement; return document.getElementById('toast').contains(a) ? (a.textContent.trim() || a.getAttribute('aria-label')) : null")
+        if on != "Annuler":
+            browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        ran = wait_for(browser, lambda b: b.execute_script("return window.__acted") == 1 and not shown_now(b), 3)
+        check("its action, pressed from the keyboard, runs once and the toast goes (D161, criterion 2)", ran, [browser.execute_script("return window.__acted"), toast_now(browser)])
+        closer = ("return [...document.querySelectorAll('#toast button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === 'Fermer')"
+                  ".map((b) => b.getClientRects().length > 0)")
+        browser.execute_script("say('À fermer.')")
+        wait_for(browser, shown_now, 3)
+        named = browser.execute_script(closer)
+        browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === 'Fermer')?.click()")
+        check("its close button, named « Fermer », shown and pressed: the toast goes (D161, criterion 2; AdwToast)",
+              named == [True] and wait_for(browser, lambda b: not shown_now(b), 2), [named, toast_now(browser)])
+        # Another toast said while the focus is in the one shown (lina, #1582; WCAG 2.4.3): the focus kept in the toast, on
+        # its « Fermer », and given back where it came from when it goes.
+        browser.execute_script("say('Premier.')")
+        wait_for(browser, shown_now, 3)
+        browser.execute_script(last_before)
+        ActionChains(browser).send_keys(Keys.TAB).perform()
+        browser.execute_script("say('Second.')")
+        kept = browser.execute_script("const a = document.activeElement, t = document.getElementById('toast');"
+                                      " return [t.contains(a), a.getAttribute('aria-label'), t.textContent.trim()]")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        back = wait_for(browser, lambda b: not shown_now(b) and b.execute_script("return document.activeElement === window.__from"), 2)
+        check("a toast said while the focus is in the one shown: the focus kept in it, on « Fermer », given back where it came from when it goes (D161, criterion 2; WCAG 2.4.3)",
+              kept[0] and kept[1] == "Fermer" and kept[2] == "Second." and back, [kept, back, browser.execute_script("const a = document.activeElement; return a.id || a.className || a.tagName")])
+        browser.execute_script("say('À fermer par Échap.')")
+        wait_for(browser, shown_now, 3)
+        browser.execute_script("document.querySelector('#toast button')?.focus()")
+        inside = browser.execute_script("return document.getElementById('toast').contains(document.activeElement)")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        check("Escape with the focus in it: the toast goes (D161, criterion 2)", inside and wait_for(browser, lambda b: not shown_now(b), 2), [inside, toast_now(browser)])
+        # Criterion 3: a version made current, its « Annuler » refused: said in the page's banner, the toast hidden.
+        go(f"#/meeting/{shown.name}", on_meeting)
+        version_back(browser, "minutes")
+        wait_for(browser, lambda b: toast_now(b)[1].startswith("Version précédente rétablie."), 10)
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " asked === 'previous_back' ? Promise.reject('REFUS') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
+        browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Annuler')?.click()")
+        bannered = wait_for(browser, lambda b: b.execute_script("const p = document.getElementById('page-said'); return !!p && !p.hidden && p.textContent.includes('REFUS')"), 5)
+        time.sleep(0.5)
+        check("an undo refused: said in the page's banner with its reason, the toast hidden (D161, criterion 3; Apple HIG: an error is an alert)",
+              bannered and not shown_now(browser) and "REFUS" not in toast_now(browser)[1],
+              [browser.execute_script("const p = document.getElementById('page-said'); return p ? [p.hidden, p.textContent] : null"), toast_now(browser)])
+        browser.execute_script("window.restore()")
+        # Criterion 4: Settings shown, the window focused, a making ends for another meeting: said with « Ouvrir ».
+        go("#/settings", on_settings)
+        browser.execute_script(TOAST_WATCH)
+        heading = browser.execute_script(
+            "const a = document.querySelector(`#list a[href=\"#/meeting/${arguments[0]}\"]`); return a?.querySelector('.day')?.textContent ?? a?.querySelector('.when')?.firstChild?.textContent ?? null", other.name)
+        before = (other / "minutes.md").read_text()
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", other.name)
+        made = wait_for(None, lambda b: (other / "minutes.md").read_text() != before, 20) and wait_for(browser, lambda b: b.execute_script(idle), 15)
+        told = wait_for(browser, lambda b: b.execute_script(
+            "return [...document.querySelectorAll('#toast button')].some((b) => b.textContent.trim() === 'Ouvrir')"), 5)
+        said_now = toast_now(browser)
+        check("Settings shown, a making of another meeting ended: the toast names it with « Ouvrir » (D161, criterion 4)",
+              made and told and heading is not None and heading in said_now[1], [made, heading, said_now, toast_said(browser)])
+        browser.execute_script("[...document.querySelectorAll('#toast button')].find((b) => b.textContent.trim() === 'Ouvrir')?.click()")
+        opened = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/meeting/{other.name}", 5)
+        check("« Ouvrir » opens that meeting's page (D161, criterion 4)", opened, browser.execute_script("return location.hash"))
+        # That meeting shown: its card says it, no toast.
+        wait_for(browser, on_meeting, 15)
+        browser.execute_script(TOAST_WATCH)
+        # The stood-in summary writes the same words again: the file rewritten, not its words, says the making ended.
+        before = (other / "minutes.md").stat().st_mtime_ns
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", other.name)
+        made = wait_for(None, lambda b: (other / "minutes.md").stat().st_mtime_ns != before, 20) and wait_for(browser, lambda b: b.execute_script(idle), 15)
+        time.sleep(2)
+        check("that meeting shown, its making ended: no toast, its card says it (D161, criterion 4)",
+              made and not [s for s, _ in toast_said(browser) if "Ouvrir" in s], [made, toast_said(browser)])
+
 
 def minutes_copied(now: dt.datetime) -> None:
     """AJ. A meeting's minutes copied in one click, ready to paste where the user writes (D45)."""
@@ -5811,12 +6011,12 @@ def announced(now: dt.datetime) -> None:
             browser.find_element(By.ID, "small-announce-copy").click()
             copied = wait_for(browser, lambda b: toast_now(b) == ["status", "Copié", True, True], 3)
             if copied:
-                shot(browser, f"d120-toast-bar-{theme}")
+                shot(browser, f"d120-toast-bar-{theme}", "#toast")
             text = browser.execute_script("return window.copied_for_test")
             room = browser.execute_script(
                 "const h = document.getElementById('toast'), e = document.scrollingElement; if (!h) return [e.scrollHeight <= e.clientHeight, null];"
                 " const t = h.getBoundingClientRect();"
-                " const over = [...document.querySelectorAll('button, [role=button], a[href]')].filter((c) => c.getClientRects().length)"
+                " const over = [...document.querySelectorAll('button, [role=button], a[href]')].filter((c) => !h.contains(c) && c.getClientRects().length)"
                 ".filter((c) => { const r = c.getBoundingClientRect(); return r.left < t.right && t.left < r.right && r.top < t.bottom && t.top < r.bottom; }).map((c) => c.id);"
                 " return [e.scrollHeight <= e.clientHeight, over]")
             check("in the bar, « Copié » said by its toast inside the window, over none of its buttons, nothing to scroll, nothing in place (D120)",
@@ -9239,7 +9439,8 @@ def versions_kept(now: dt.datetime) -> None:
     rows = ("const d = document.querySelector('dialog.versions-dialog[open]'); return d ? [...d.querySelectorAll('.version')]"
             ".map((r) => [r.dataset.step, r.dataset.which, r.querySelector('.title').textContent, r.querySelector('.provenance').textContent,"
             " [...r.querySelectorAll('button')].map((b) => b.textContent.trim())]) : null")
-    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button')].map((b) => b.textContent.trim())] : null"
+    # Its buttons with a word: « Fermer », an icon button named by its aria-label (D161), is DT's.
+    toast = "const t = document.getElementById('toast'); return t && !t.hidden ? [t.textContent.trim(), [...t.querySelectorAll('button:not(.toast-close)')].map((b) => b.textContent.trim())] : null"
     # The kept version of a step unfolded by its « Voir » (part 4b-2c): the button's state, then its panel — shown, its
     # heading, its line, its text, what in it can be typed into, its buttons — and the summary on the page behind.
     seen = ("const b = document.getElementById(`${arguments[0]}-seen`); const p = b && document.getElementById(b.getAttribute('aria-controls'));"
@@ -10941,8 +11142,24 @@ def focus_kept(now: dt.datetime) -> None:
                 check(f"{size[0]}×{size[1]}: a copy said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
                       shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Diagnostic copié", "overName": False, "overControl": False, "inside": True}
                       and after[:2] == before[:2], {"said": got, "before": before, "after": after})
-                check(f"{size[0]}×{size[1]}: no control of the page under the toast, which goes up instead (#1329's audit, D120)",
-                      shown and got is not None and got["under"] == [], got)
+                # D161 amends #1329's « it goes up instead »: the toast lies over the content (AdwToastOverlay); a control
+                # that takes the focus under it, by Tab, is scrolled above it, 8 px clear (WCAG 2.4.11, C43).
+                target = got["under"][0] if got and got["under"] else None
+                if target:
+                    browser.execute_script(
+                        "const t = document.getElementById('toast'), to = document.getElementById(arguments[0]);"
+                        " const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                        ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]'));"
+                        " all[all.indexOf(to) - 1]?.focus({preventScroll: true})", target)
+                    ActionChains(browser).send_keys(Keys.TAB).perform()
+                    time.sleep(0.3)
+                clear_of = browser.execute_script(
+                    "const t = document.getElementById('toast'), a = document.activeElement; if (t.hidden) return null;"
+                    " const s = t.getBoundingClientRect(), r = a.getBoundingClientRect();"
+                    " return [a.id || a.tagName.toLowerCase(), Math.round(s.top - r.bottom), r.left < s.right && s.left < r.right]")
+                check(f"{size[0]}×{size[1]}: a control reached by Tab under the toast is scrolled above it, 8 px clear (D161 criterion 1, amending #1329's audit; WCAG 2.4.11)",
+                      shown and (target is not None or size[0] != 420) and (target is None or (clear_of is not None and clear_of[0] == target and clear_of[1] >= 7)),
+                      {"under": got["under"] if got else None, "focus": clear_of})
             browser.set_window_size(1100, 700)
             # #906: a drawing already under way when the user moves the focus — its page read, then held —
             # gives it back, once it ends, to the control the user went to, never to the one left. `listed`,
@@ -10988,6 +11205,8 @@ def focus_kept(now: dt.datetime) -> None:
                  lambda b: keys(b, Keys.ARROW_DOWN), lambda: "keep" in settings())
             if browser.execute_script("const p = document.getElementById('general-advanced-panel'); return !!p && p.hidden"):
                 press(browser, "general-advanced")
+            # The toast closed first, as a user would before clicking under it (D161: it lies over the content).
+            browser.execute_script("document.querySelector('#toast .toast-close')?.click()")
             kept(browser, "Settings, the developer mode turned by a click", "developer",
                  lambda b: ActionChains(b).click(b.find_element(By.ID, "developer")).perform(), lambda: "developer = true" in settings(), mouse=True)
             kept(browser, "Settings, the logs' level chosen by the arrows", "log-level",
@@ -22663,6 +22882,7 @@ def main() -> int:
     meeting_told_once(now)
     minutes_copied(now)
     toasts_said(now)
+    toast_kinds(now)
     nothing_silent(now)
     gestures_answer(now)
     window_looks(now)
