@@ -134,8 +134,9 @@ const ICONS = {
   hash: ["M4 9h16", "M4 15h16", "M10 3 8 21", "M16 3l-2 18"],
   globe: [["circle", { cx: 12, cy: 12, r: 10 }], "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20"],
   "folder-open": ["m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"],
-  // Lucide's share-2: the summary's sends, its copy and its files (D121).
-  "share-2": [["circle", { cx: 18, cy: 5, r: 3 }], ["circle", { cx: 6, cy: 12, r: 3 }], ["circle", { cx: 18, cy: 19, r: 3 }], "M8.59 13.51l6.83 3.98", "M15.41 6.51l-6.82 3.98"],
+  // Lucide's share: the summary's sends, its copy and its files (D121) — the platform's shape, a box and an arrow up
+  // (macOS's `square.and.arrow.up`), not Android's three linked nodes (D159).
+  share: ["M12 2v13", "m16 6-4-4-4 4", "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"],
   ellipsis: [["circle", { cx: 12, cy: 12, r: 1 }], ["circle", { cx: 19, cy: 12, r: 1 }], ["circle", { cx: 5, cy: 12, r: 1 }]],
   "message-square-text": ["M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z", "M7 11h10", "M7 15h6", "M7 7h8"],
   languages: ["m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6"],
@@ -149,6 +150,8 @@ const ICONS = {
   // Lucide's user-pen (ISC): the speakers named (#1205).
   "user-pen": ["M11.5 15H7a4 4 0 0 0-4 4v2", "M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z", ["circle", { cx: 10, cy: 7, r: 4 }]],
   info: [["circle", { cx: 12, cy: 12, r: 10 }], "M12 16v-4", "M12 8h.01"],
+  // A disc, Lucide's `dot` drawn filled and larger: the recording's mark on a row (D159).
+  dot: [["circle", { cx: 12, cy: 12, r: 5 }]],
   "triangle-alert": ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
   // Lucide's sparkles (ISC): the first run's picture, a summary written (D126).
   sparkles: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3"],
@@ -694,9 +697,16 @@ function actionButton(glyph, label, id, name) {
 // on its first item, ↑ on its last; ↑ ↓ Home End move in it; Escape closes it, the focus back on its button; Tab or
 // a click elsewhere closes it; an item chosen closes it, the focus back on the button before the item acts. An item
 // marked destructive comes last, after a separator, as the platforms' menus put a deletion.
-function moreActions(items, words, { id = "more-open", menuId = "more-menu", glyph = "ellipsis", label = words.meeting_more, name = words.more_actions, chevron = false } = {}) {
+// With no words (D144, criterion 2: « ⋯ »), an icon button of the bar, named « Plus d'actions » by its tooltip.
+function moreActions(items, words, { id = "more-open", menuId = "more-menu", glyph = "ellipsis", label = null, name = words.more_actions, chevron = false } = {}) {
   const more = element("div", "more");
-  const button = actionButton(glyph, label, id, name);
+  const button = label ? actionButton(glyph, label, id, name) : element("button", "button secondary icon bar-action");
+  if (!label) {
+    button.type = "button";
+    button.id = id;
+    button.setAttribute("aria-label", name);
+    button.append(icon(glyph));
+  }
   // A button that opens a menu says it with a chevron after its words (v5, « Partager ▾ »), as the platforms' menu buttons do.
   if (chevron) button.append(icon("chevron-down"));
   button.setAttribute("aria-haspopup", "menu");
@@ -771,7 +781,7 @@ function moreActions(items, words, { id = "more-open", menuId = "more-menu", gly
     }
     menu.append(entry);
   }
-  more.append(button, menu);
+  more.append(label ? button : tipped(button, name), menu);
   return more;
 }
 
@@ -785,12 +795,20 @@ function disclosureGlyph() {
 
 // An icon button's name in its tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): the button named by the
 // tooltip's words — `aria-labelledby`, as GitHub Primer's label tooltip, so that the name is never said twice —, shown on
-// hover and on the keyboard's focus at once (components.css); Escape hides it, the focus kept. Returned wrapped.
-function tipped(button, name) {
+// hover and on the keyboard's focus at once (components.css); Escape hides it, the focus kept. Returned wrapped. No
+// native title beside it (D144, criterion 3): the platform's own would show a second tooltip, late, never by the keyboard.
+// A shortcut shown after the name, as a menu entry shows it (D128), hidden from the name: aria-keyshortcuts says it.
+function tipped(button, name, keys) {
   const holder = element("span", "tipped");
   const tip = element("span", "tooltip", name);
   tip.id = `${button.id}-tip`;
   tip.setAttribute("role", "tooltip");
+  if (keys) {
+    const kbd = element("kbd", "tip-keys", keys);
+    kbd.setAttribute("aria-hidden", "true");
+    tip.append(" ", kbd);
+  }
+  button.removeAttribute("title");
   button.setAttribute("aria-labelledby", tip.id);
   const wake = () => holder.classList.remove("hushed");
   button.addEventListener("blur", wake);
@@ -803,7 +821,10 @@ function tipped(button, name) {
 // waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  // A modal dialog open: the page under it is inert, its tooltips left alone — its Escape is the dialog's.
+  const modal = document.querySelector("dialog:modal");
   for (const holder of document.querySelectorAll(".tipped:not(.hushed)")) {
+    if (modal && !modal.contains(holder)) continue;
     const tip = holder.querySelector(":scope > .tooltip");
     if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
     event.preventDefault();
@@ -912,9 +933,49 @@ function readySaid(text) {
 }
 
 function lockedChip(words) {
-  const said = chip(words.confidential_chip, "locked");
-  said.prepend(lock());
+  return stateChip(chip(words.confidential_chip, "locked"), lock());
+}
+
+// A state said by its role's colour and a shape of its own (D159, WCAG 2.2 SC 1.4.1): an image, its word its name and
+// tooltip; its glyph first.
+function stateChip(said, glyph) {
+  said.setAttribute("role", "img");
+  said.setAttribute("aria-label", said.textContent);
+  said.title = said.textContent;
+  if (glyph) said.prepend(glyph);
   return said;
+}
+
+// What a meeting holds, on its page's header (D159): an icon, its words its name and tooltip.
+function iconChip(said, glyph) {
+  const held = chip("");
+  held.setAttribute("role", "img");
+  held.setAttribute("aria-label", said);
+  held.title = said;
+  held.append(icon(glyph));
+  return held;
+}
+
+// A row's ring while its minutes are written (D159 3): a track in the edge's colour, an arc in the accent's.
+function makingRing() {
+  const ns = "http://www.w3.org/2000/svg";
+  const ring = document.createElementNS(ns, "svg");
+  ring.setAttribute("viewBox", "0 0 16 16");
+  ring.setAttribute("aria-hidden", "true");
+  ring.classList.add("ring");
+  for (const part of ["track", "arc"]) {
+    const circle = document.createElementNS(ns, "circle");
+    for (const [key, value] of Object.entries({ cx: 8, cy: 8, r: 6, class: part })) circle.setAttribute(key, String(value));
+    ring.append(circle);
+  }
+  return ring;
+}
+
+// The recording's dot (D159): a disc of its own, beating while it records.
+function recordDot() {
+  const svg = icon("dot");
+  svg.classList.add("dot");
+  return svg;
 }
 
 // What had left before the meeting was said confidential, and to which host.
@@ -1007,15 +1068,19 @@ function confidentialCard(session, confidential, words) {
   const card = element("button", "privpill");
   card.type = "button";
   card.id = "confidential-switch";
-  // Its name first in its tooltip, its word hidden under 1400 px as a control folded to its icon (GNOME HIG, Material).
-  card.title = `${words.confidential_chip}. ${words.confidential_says}`;
   // What it means, read with it by a screen reader as the tooltip shows it to the pointer; outside the button, which
   // would make it part of its name.
   const described = element("span", "unseen", words.confidential_says);
   described.id = "confidential-described";
   card.setAttribute("aria-describedby", described.id);
-  const left = element("p", "left");
-  left.id = "confidential-left";
+  // What had left (D159 4): a chip of 24 px, the cloud alone, its sentence its name in the design system's tooltip (APG
+  // Tooltip, WCAG 2.2 SC 1.4.13); focusable, so that the keyboard reads it too, and no native title, never shown on focus.
+  const cloud = element("button", "button ghost icon");
+  cloud.type = "button";
+  cloud.id = "confidential-left";
+  cloud.append(icon("cloud"));
+  const left = tipped(cloud, "");
+  const leftTip = left.querySelector(":scope > .tooltip");
   const paint = (shown) => {
     card.setAttribute("aria-pressed", String(shown.on));
     card.classList.toggle("on", shown.on);
@@ -1023,8 +1088,9 @@ function confidentialCard(session, confidential, words) {
     const drawn = shown.on ? lock() : icon("lock-open");
     drawn.classList.add("lock");
     card.prepend(drawn);
-    left.textContent = leftSaid(words, shown.left);
-    left.hidden = left.textContent === "";
+    // Its sentence wrapped at 32ch, as the switch's meaning: whole inside a window of 420 px (WCAG 2.2 SC 1.4.10).
+    leftTip.replaceChildren(element("span", "tip-says", leftSaid(words, shown.left)));
+    left.hidden = leftTip.textContent === "";
   };
   card.addEventListener("click", async () => {
     const on = card.getAttribute("aria-pressed") !== "true";
@@ -1046,13 +1112,24 @@ function confidentialCard(session, confidential, words) {
     waiting(card, false);
     readMakings();
   });
-  // Its little switch after its word (mock-up v5), drawn only: the button's aria-pressed says the state.
-  const sw = element("span", "sw");
-  sw.setAttribute("aria-hidden", "true");
-  card.append(element("span", "name", words.confidential_chip), sw);
+  // D144, criterion 2: on, a chip, its padlock and its word; off, its padlock alone, its word kept as its name (window.css).
+  card.append(element("span", "name", words.confidential_chip));
   paint(confidential);
   confidentialShown = { name, paint };
-  return [card, left, described];
+  // Its name in the design system's tooltip, what it means after it, shown only: a screen reader hears it as the
+  // description (D144, criterion 3; no native title).
+  const held = tipped(card, words.confidential_chip);
+  held.classList.add("private-tip");
+  // Named by the tooltip's name alone, its meaning outside the name: computed with it, glued to it, the name would no
+  // longer hold the word shown on the chip (WCAG 2.5.3, axe's label-content-name-mismatch).
+  const tip = held.querySelector(":scope > .tooltip");
+  const named = element("span", "tip-name", words.confidential_chip);
+  named.id = "confidential-switch-name";
+  const means = element("span", "tip-says", words.confidential_says);
+  means.setAttribute("aria-hidden", "true");
+  tip.replaceChildren(named, means);
+  card.setAttribute("aria-labelledby", named.id);
+  return [held, left, described];
 }
 
 // A session's folder name: what the window calls it, and the only date it says when its start
@@ -1101,16 +1178,16 @@ function holdings(session, words, compact = false) {
   holds.className = "holds";
   // Said confidential (D60): the lock and its word, first — never the lock alone.
   if (session.confidential && !compact) holds.append(lockedChip(words));
-  if (session.state === "recording") holds.append(chip(words.recording, "live"));
-  if (session.state === "interrupted") holds.append(chip(words.interrupted, "cut"));
+  if (session.state === "recording") holds.append(stateChip(chip(words.recording, "live"), recordDot()));
+  if (session.state === "interrupted") holds.append(stateChip(chip(words.interrupted, "cut"), icon("triangle-alert")));
   if (session.minutes && !compact) {
-    const made = chip(words.minutes);
+    const made = iconChip(words.minutes, "file-text");
     // Turned from what was being made: said by one small pop, once (D69).
     if (chipsMaking.delete(nameOf(session))) made.classList.add("turned");
     holds.append(made);
   }
-  if (session.transcript && !compact) holds.append(chip(words.transcript));
-  if (session.audio > 0 && !compact) holds.append(chip(fill(words.audio, size(session.audio, words))));
+  if (session.transcript && !compact) holds.append(iconChip(words.transcript, "captions"));
+  if (session.audio > 0 && !compact) holds.append(iconChip(fill(words.audio, size(session.audio, words)), "audio-lines"));
   // Freed is said of a meeting no longer recorded: one being recorded may have no track written yet, its
   // microphone waiting (`session-audio/v2`, a track gained later) — nothing was deleted (#1054).
   if (session.audio === 0 && session.state !== "recording") holds.append(chip(words.audio_freed, "gone"));
@@ -1519,12 +1596,37 @@ function paintMakings() {
     chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
     if (state === null) continue;
     if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
+    // On a row, minutes being written: a ring, not words (D159 3), as Linear's status icons; its name in its label
+    // and the design system's tooltip. No share in the listing: the ring turns, it does not fill. Drawn once, so
+    // that the header's reads do not start its turn over.
+    const ringed = minutes?.kind === "making" && chip_.closest("#meeting") === null;
+    chip_.classList.toggle("tipped", ringed);
+    if (ringed) {
+      // Among the row's marks, on its first line: the row keeps its height (± 0 px).
+      const marks_ = chip_.closest(".session")?.querySelector(".marks");
+      if (marks_ && chip_.parentElement !== marks_) marks_.append(chip_);
+      if (!chip_.querySelector(":scope > .ring")) {
+        chip_.replaceChildren(makingRing(), element("span", "tooltip", words.ring_making));
+        chip_.setAttribute("role", "img");
+        chip_.setAttribute("aria-label", words.ring_making);
+        chip_.removeAttribute("title");
+        // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
+        const wake = () => chip_.classList.remove("hushed");
+        chip_.addEventListener("mouseleave", wake);
+        chip_.closest(".session")?.addEventListener("blur", wake);
+      }
+      continue;
+    }
+    // Back among the row's states once the ring is gone.
+    if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
     chip_.textContent = minutes
       ? { making: words.chip_making, waiting: words.chip_waiting, ollama: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
+    // Being made, its role's colour; failed, the warning's and its triangle (D159).
+    stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
   }
   const minutes = document.getElementById("minutes-state");
   if (minutes) {
@@ -1545,7 +1647,7 @@ function paintMakings() {
   }
   // No line corrected while the transcript is made or waits to be (D62): its pencils hidden.
   for (const pencil of document.querySelectorAll("#meeting .lines .edit")) {
-    if (pencil.parentElement.querySelector(".correcting")) continue;
+    if (pencil.closest("li").querySelector(".correcting")) continue;
     const kind = transcriptState(pencil.dataset.name)?.kind;
     // Nor while its minutes are written: they read the transcript before (#528's verification).
     pencil.hidden = (kind !== undefined && kind !== "failed" && kind !== "stopped") || minutesState(pencil.dataset.name)?.kind === "making";
@@ -2581,10 +2683,13 @@ function waveform(peaks, total) {
   const [here, remote] = [most(peaks.local), most(peaks.remote)];
   const tip = element("span", "tip");
   tip.hidden = true;
+  // Where the pointer would seek, a ghost of the playhead (D164), its time in the tip.
+  const ghost = element("span", "ghost");
+  ghost.hidden = true;
   const draw = () => {
     const width = wave.getBoundingClientRect().width;
-    // Bars of 4 px and gaps of 2 px, as the mock-up; never more than the bins read.
-    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 6)));
+    // Columns of 3 px and gaps of 2 px, as v5's `wave()` (D164); never more than the bins read.
+    const count = Math.max(1, Math.min(bins, Math.floor((width + 2) / 5)));
     if (!width || wave.querySelectorAll(".col").length === count) return;
     const columns = [];
     for (let index = 0; index < count; index++) {
@@ -2602,7 +2707,7 @@ function waveform(peaks, total) {
       column.append(up, down);
       columns.push(column);
     }
-    wave.replaceChildren(...columns, tip);
+    wave.replaceChildren(...columns, ghost, tip);
     wave.played(wave.at ?? 0);
   };
   // What was played, whole: called as the playhead moves.
@@ -2614,10 +2719,12 @@ function waveform(peaks, total) {
     const box = wave.getBoundingClientRect();
     const x = Math.min(Math.max(0, event.clientX - box.left), box.width);
     tip.style.left = `${x}px`;
+    ghost.style.left = `${x}px`;
     tip.textContent = clock((x / box.width) * total);
     tip.hidden = false;
+    ghost.hidden = false;
   });
-  wave.addEventListener("pointerleave", () => (tip.hidden = true));
+  wave.addEventListener("pointerleave", () => (tip.hidden = ghost.hidden = true));
   new ResizeObserver(() => requestAnimationFrame(draw)).observe(wave);
   return wave;
 }
@@ -3121,7 +3228,7 @@ function sendPart(card, top, actions, session, words) {
     const open = iconButton("send", sendName(), "send-open");
     open.setAttribute("aria-expanded", "false");
     open.setAttribute("aria-controls", "send-panel");
-    actions.prepend(open);
+    actions.prepend(tipped(open, sendName()));
     const close = () => {
       document.getElementById("send-panel")?.remove();
       open.setAttribute("aria-expanded", "false");
@@ -3138,8 +3245,8 @@ function sendPart(card, top, actions, session, words) {
         const result = await window.__TAURI__.core.invoke("summary_sent", { name, destination, confirmed });
         said.textContent = outcome(result, destination);
         offered = result.sending.destinations;
-        open.title = sendName();
-        open.setAttribute("aria-label", open.title);
+        open.setAttribute("aria-label", sendName());
+        document.getElementById("send-open-tip").textContent = sendName();
         secret = result.sending.confidential;
         if (confidentialShown?.name === name) confidentialShown.paint(result.confidential);
         listSends(result.sending);
@@ -3266,7 +3373,6 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   // rich text and as Markdown together, so that a document or a chat keeps its headings and lists, and
   // a plain field takes the Markdown (D109). Without ClipboardItem, the Markdown alone, as before.
   const copy = iconButton("copy", words.copy_minutes, "copy-minutes");
-  copy.title = `${words.copy_minutes} (${keysHeld()[3]})`;
   copy.setAttribute("aria-keyshortcuts", "Control+Shift+C");
   const copied = element("span", "says copied");
   copied.id = "minutes-copied";
@@ -3290,7 +3396,7 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
     }
   });
   const actions = element("span", "minutes-actions");
-  actions.append(copied, copy);
+  actions.append(copied, tipped(copy, words.copy_minutes, keysHeld()[3]));
   top.append(actions);
   sendPart(card, top, actions, session, words);
   // When they were made first, then who wrote them, the model as people say it (D93); what is not
@@ -3400,7 +3506,7 @@ function datesPanel(mentioned, session, transcript, words, back) {
   const title = element("h2", "", words.dates_open);
   title.id = "dates-title";
   const close = iconButton("x", words.check_close, "dates-close");
-  head.append(title, close);
+  head.append(title, tipped(close, words.check_close));
   const day = element("input");
   day.type = "date";
   day.id = "dates-day";
@@ -3907,7 +4013,7 @@ function speakersButton(card, names, read, words, session) {
     open.setAttribute("aria-expanded", "true");
     me.focus();
   });
-  return open;
+  return tipped(open, words.speakers_open);
 }
 
 function transcriptCard(read, words, session, previous, speakers, voices, voicesLost) {
@@ -3961,7 +4067,7 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
       copied.textContent = words.transcript_not_copied;
     }
   });
-  top.append(finding, copied, copy);
+  top.append(finding, copied, tipped(copy, words.copy_transcript));
   // Nommer les intervenants… (#1205), once complete: the two sides' names in two labelled fields, as Otter and
   // Zoom rename a speaker from the transcript; kept with the meeting, every line following at once.
   if (names && read.complete) top.append(speakersButton(card, names, read, words, session));
@@ -4065,7 +4171,6 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
       pencil.id = `correct-${segment.track}-${segment.start}`;
       pencil.dataset.name = nameOf(session);
       pencil.setAttribute("aria-label", fill(words.correct_line, clock(segment.start)));
-      pencil.title = pencil.getAttribute("aria-label");
       pencil.tabIndex = time.tagName === "BUTTON" ? time.tabIndex : 0;
       // Its own keys: Enter on it opens the field, never plays the line it sits in.
       pencil.addEventListener("keydown", (event) => event.stopPropagation());
@@ -4125,7 +4230,7 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
         pencil.hidden = true;
         field.focus();
       });
-      line.append(pencil);
+      line.append(tipped(pencil, pencil.getAttribute("aria-label")));
     }
     lines.append(line);
   }
@@ -4243,6 +4348,9 @@ function playerBar(session, listened, total, words, drawing) {
   const toggle = element("button", "button secondary icon", "");
   toggle.type = "button";
   toggle.id = "play";
+  // Its name in the design system's tooltip, said anew as it plays or pauses (D144 3).
+  const toggleHeld = tipped(toggle, words.play);
+  const toggleTip = toggleHeld.querySelector(":scope > .tooltip");
   const at = element("span", "at", "");
   at.id = "played";
   // A track the window could not play, said where a screen reader hears it.
@@ -4263,7 +4371,7 @@ function playerBar(session, listened, total, words, drawing) {
     const said = shown.playing() ? words.pause : words.play;
     if (toggle.getAttribute("aria-label") !== said) {
       toggle.setAttribute("aria-label", said);
-      toggle.title = said;
+      toggleTip.firstChild.textContent = said;
       toggle.replaceChildren(icon(shown.playing() ? "pause" : "play"));
     }
     at.textContent = `${playClock(time)} / ${playClock(span())}`;
@@ -4282,15 +4390,26 @@ function playerBar(session, listened, total, words, drawing) {
     says.textContent = "";
     shown.play();
   });
-  drawing.addEventListener("click", (event) => {
+  const pointed = (event) => {
     const box = drawing.getBoundingClientRect();
-    shown.seek(((event.clientX - box.left) / box.width) * total);
+    shown.seek((Math.min(Math.max(0, event.clientX - box.left), box.width) / box.width) * total);
+  };
+  drawing.addEventListener("click", pointed);
+  // Dragged, the playhead follows the pointer (D164), as a media player's bar: captured, so that it keeps following
+  // once the pointer leaves the drawing, as a range input's thumb (ines F4, #1584).
+  drawing.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) drawing.setPointerCapture(event.pointerId);
+  });
+  drawing.addEventListener("pointermove", (event) => {
+    if (event.buttons & 1) pointed(event);
   });
   // A slider's keys: five seconds back or on, the start, the end.
   drawing.addEventListener("keydown", (event) => {
     // From where the last key asked, not from where the player still is.
     const at = shown.wanted ?? shown.time();
-    const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
+    // With Shift, 30 s, as PageUp and PageDown (D164).
+    const step = event.shiftKey ? 30 : 5;
+    const to = { ArrowLeft: at - step, ArrowDown: at - step, ArrowRight: at + step, ArrowUp: at + step, PageDown: at - 30, PageUp: at + 30, Home: 0, End: span() }[
       event.key
     ];
     if (to === undefined) return;
@@ -4298,7 +4417,7 @@ function playerBar(session, listened, total, words, drawing) {
     shown.seek(to);
   });
   paint(shown.time());
-  bar.append(toggle, at, says);
+  bar.append(toggleHeld, at, says);
   return bar;
 }
 
@@ -4478,7 +4597,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   };
   const share = moreActions([["share-send", words.send_open, shareSend], ["share-copy", words.copy_minutes, press("copy-minutes"), false, [keysHeld()[3], "Control+Shift+C"]],
     ["share-pdf", words.export_pdf, exportTo("pdf")], ["share-md", words.export_md, exportTo("md")]], words,
-    { id: "share-open", menuId: "share-menu", glyph: "share-2", label: words.meeting_share, name: words.meeting_share, chevron: true });
+    { id: "share-open", menuId: "share-menu", glyph: "share", label: words.meeting_share, name: words.meeting_share, chevron: true });
   // A confidential meeting is shared explicitly, and the menu says how (PDR-0007, amended 2026-11-24): its line heard
   // as the menu's description, never a menu item.
   if (session.confidential) {
@@ -4503,16 +4622,17 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     const copy = card.querySelector(step === "minutes" ? "#copy-minutes" : "#copy-transcript");
     if (!copy) return card;
     const own = kept.filter((part) => part.step === step);
+    // Each its name in the design system's tooltip (D144 3), before the copy's own.
     const tools = [];
     if (own.length) {
       const versions = iconButton("history", words.versions, `${step}-versions`);
       versions.addEventListener("click", () => versionsDialog(session, words, own, speakers));
-      tools.push(versions);
+      tools.push(tipped(versions, words.versions));
     }
     const again = iconButton("rotate-ccw", words.meeting_redo, `${step}-redo`);
     again.addEventListener("click", redo);
-    tools.push(again);
-    copy.before(...tools);
+    tools.push(tipped(again, words.meeting_redo));
+    (copy.closest(".tipped") ?? copy).before(...tools);
     return card;
   };
   // The rarer actions, behind « Plus » (D89, board 4; D121): the name, as its heading clicked; the trash
@@ -4750,7 +4870,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const pencil = correction && document.getElementById(correction.pencil);
   if (pencil && !pencil.hidden) {
     pencil.click();
-    const field = pencil.parentElement.querySelector(".correcting");
+    const field = pencil.closest("li").querySelector(".correcting");
     field.value = correction.value;
     field.setSelectionRange(correction.caret, correction.end);
   }
