@@ -8390,11 +8390,15 @@ def waveform_at_first_opening(now: dt.datetime) -> None:
     with asking_less_motion(Window(calm, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')) as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/'")
+        unkept = not (watched / "derived" / "peaks.json").exists()
         still = arrival(browser, watched.name)
         fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave'); return w ? getComputedStyle(w).animationName : null")
+        # `arrives` is put only on a shape that replaced the placeholder (ui/window.js): its peaks ready within the
+        # page's first frame, the placeholder is gone before a frame samples it (#1674, as i-d188-green1 for `flat`).
         check("less motion asked: the placeholder, then the waveform with no fade, nothing moving (D188, WCAG 2.3.3)",
-              browser.execute_script(LESS_MOTION) and still.get("kinds") == ["wave-waiting", "wave arrives"] and fade == "none"
-              and still.get("shifts") == [], [browser.execute_script(LESS_MOTION), still.get("kinds"), fade, still.get("shifts")])
+              browser.execute_script(LESS_MOTION) and unkept and still.get("kinds") in (["wave-waiting", "wave arrives"], ["wave arrives"])
+              and fade == "none" and still.get("shifts") == [],
+              [browser.execute_script(LESS_MOTION), unkept, still.get("kinds"), fade, still.get("shifts")])
 
 
 def destinations_kept(now: dt.datetime) -> None:
