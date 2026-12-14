@@ -50,6 +50,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # What cargo check last read on main, module by module.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            modules/capture -> target
+            modules/summary -> target
+            modules/export -> target
+            modules/send -> target
+            modules/transcription -> target
+            modules/shell -> target
+          key: macos-check
+          # The measure of #1664: saved on its branch for the warm run; on main alone once measured.
+          save-if: true
+
       # Compared with the pull request's base, or on main with the commit before the push; on demand,
       # or with no commit to compare with, every module. A change to this file alone checks none.
       - name: the modules this change touches
