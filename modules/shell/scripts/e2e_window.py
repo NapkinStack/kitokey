@@ -10002,7 +10002,9 @@ def versions_tidied(now: dt.datetime) -> None:
     print("VT. « Versions » stays open after a delete, the focus on the next row, what was deleted said (D194)")
     state = ("const d = document.querySelector('dialog.versions-dialog[open]'); const t = document.getElementById('versions-said');"
              " return d ? {lines: [...d.querySelectorAll('.version[data-which=previous] .provenance')].map((p) => p.textContent),"
-             " said: t && !t.hidden ? t.textContent : null, live: t ? [t.getAttribute('role'), t.getAttribute('aria-live')] : null,"
+             " said: t && t.textContent ? t.textContent : null, live: t ? [t.getAttribute('role'), t.getAttribute('aria-live')] : null,"
+             " region: t ? {hidden: t.hidden, shown: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden',"
+             " text: t.textContent, inDialog: d.contains(t)} : null,"
              " focused: document.activeElement?.id ?? null} : null")
     made = lambda hour: ("---\ncontract: minutes/v4\nmade: 2026-10-18T" + f"{hour}" + ":00:00+02:00\nprovider: local\nmodel: qwen3:14b\ncontext: null\n---\n\n"
                          "## Points saillants\n\nLa version de " + f"{hour}" + " h.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
@@ -10040,6 +10042,14 @@ def versions_tidied(now: dt.datetime) -> None:
                          and len(b.execute_script(state)["lines"]) == len(left), 5)
                 return browser.execute_script(state), sorted(kept_versions(meeting, "minutes")) == sorted(texts[h] for h in left)
 
+            # The live region is in the accessibility tree before its first change, empty: one added or unhidden with its
+            # text is not reliably announced (MDN's ARIA live regions; Orca, VoiceOver).
+            opened = browser.execute_script(state) or {}
+            check(f"{short}: before any delete, the status line is drawn in the dialog, empty, neither hidden nor display:none,"
+                  " role=status and aria-live=polite (D194)",
+                  opened.get("region") == {"hidden": False, "shown": True, "text": "", "inDialog": True}
+                  and opened.get("live") == ["status", "polite"] and opened.get("said") is None,
+                  {"region": opened.get("region"), "live": opened.get("live")})
             # Newest first: place 0 at 16 h, 1 at 15 h, 2 at 14 h. The middle one first.
             middle, on_disk = forget(1, (14, 16))
             check(f"{short}: three kept, the middle one deleted: the dialog open without its row, its status line saying which, announced,"

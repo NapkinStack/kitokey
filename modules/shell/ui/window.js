@@ -3112,12 +3112,13 @@ function versionsDialog(session, words, kept, names) {
   const failed = element("p", "note warn");
   failed.setAttribute("role", "status");
   failed.hidden = true;
-  // What was deleted, said where the dialog stays open for the next (D194): a polite live region, never a move.
+  // What was deleted, said where the dialog stays open for the next (D194): a polite live region, never a move. It is
+  // drawn from the start, empty, and only its text changes: a region not in the accessibility tree before its change is
+  // not reliably announced (MDN's ARIA live regions, WAI-ARIA 1.2 § aria-live; Orca and VoiceOver).
   const told = element("p", "note");
   told.id = "versions-said";
   told.setAttribute("role", "status");
   told.setAttribute("aria-live", "polite");
-  told.hidden = true;
   // The focus back on the card's « Versions » that opened it, or, once no version is kept, on its « Refaire… » (D160):
   // found again by id, the page drawn again meanwhile.
   const opener = document.activeElement?.id ?? "";
@@ -3226,7 +3227,6 @@ function versionsDialog(session, words, kept, names) {
           await refresh();
           failed.hidden = true;
           told.textContent = fill(words.version_forgotten_said, line);
-          told.hidden = false;
           (next?.querySelector("button") ?? shut).focus();
         });
         forget.type = "button";
