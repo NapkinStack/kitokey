@@ -3052,7 +3052,12 @@ function fitToChoice(pick, frames = 10) {
 // model's name, then the date in the line's secondary colour. The whole sentence is the chip's name and tooltip, read
 // as one (WCAG 1.1.1), the date silent beside it; nothing in the line to focus: the model is chosen in Refaire's dialog.
 // `where`: "here", "service", or null when the file does not say, no icon then claiming either.
-function metaLine(sentence, model, where, host, when) {
+// Where this computer's engine ran (D186), in the voice guide's words, never the device's name; not said, nothing.
+function ranOn(words, place) {
+  return place ? (place === "processor" ? words.on_processor : words.on_graphics_card) : "";
+}
+
+function metaLine(sentence, model, where, host, when, ran = "") {
   const line = element("p", "maker");
   const chip = element("span", `model-chip${where ? ` ${where}` : ""}`);
   chip.setAttribute("role", "img");
@@ -3065,6 +3070,12 @@ function metaLine(sentence, model, where, host, when) {
     const date = element("span", "when", when);
     date.setAttribute("aria-hidden", "true");
     line.append(date);
+  }
+  // Last, as its sentence ends: read with the chip's label, shown beside it (D186).
+  if (ran) {
+    const place = element("span", "ran-on", ran);
+    place.setAttribute("aria-hidden", "true");
+    line.append(place);
   }
   return line;
 }
@@ -3467,9 +3478,9 @@ function minutesCard(read, words, session, transcript, onPage, previous, otherVe
   const by = read.model ? modelSaid(read.model) + from : "";
   // A chip once its model is named (D160); none named, the line alone.
   const sentence = (when ? fill(words.minutes_of, when) + (by ? ` · ${by}` : "") : by ? fill(words.written_by, by) : fill(words.written_by, "—") + from)
-    + tookAndCost(read, words);
+    + tookAndCost(read, words) + (ranOn(words, read.ran_on) ? ` · ${ranOn(words, read.ran_on)}` : "");
   const where = read.provider === "local" ? "here" : read.provider ? "service" : null;
-  card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when) : element("p", "maker", sentence));
+  card.append(by ? metaLine(sentence, modelSaid(read.model), where, where === "service" ? read.provider : "", when, ranOn(words, read.ran_on)) : element("p", "maker", sentence));
   // The format they were written in, named (D130): v5 names it; v1 to v4, none; one deleted since, none.
   // Read with the meeting (D158): drawn with its page, never shown later over the summary it would push down.
   const format = read.structure ? formatsRead?.find((format) => format.structure === read.structure) : null;
@@ -4142,9 +4153,9 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
   const by = service ? (read.model || "—") + fill(words.written_via, read.engine) : read.model ? spoken(read.model) : read.engine || "";
   // A chip once its model is named (D160); none named, the line alone.
   const heardSaid = (when ? fill(words.transcribed_on, when) + (by ? ` · ${by}` : "") : fill(service ? words.written_by : words.heard_by, by || "—"))
-    + tookAndCost(read, words);
+    + tookAndCost(read, words) + (ranOn(words, read.ran_on) ? ` · ${ranOn(words, read.ran_on)}` : "");
   const model = service ? read.model || "—" : read.model ? spoken(read.model) : read.engine;
-  heard.append(by ? metaLine(heardSaid, model, service ? "service" : "here", service ? read.engine : "", when) : element("p", "maker", heardSaid));
+  heard.append(by ? metaLine(heardSaid, model, service ? "service" : "here", service ? read.engine : "", when, ranOn(words, read.ran_on)) : element("p", "maker", heardSaid));
   card.append(heard);
   if (!read.complete) card.append(element("p", "note", words.being_made));
   if (read.unread > 0) card.append(element("p", "note", fill(words.unread, read.unread)));
@@ -4624,7 +4635,7 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices, voices_lost }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices, voices_lost, minutes_ran_on }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -4811,7 +4822,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
   meetingTabs(columns, nameOf(session), words,
-    cardTools(minutesCard(minutes, words, session, transcript, onPage, previous_minutes, minutes_other_version), "minutes",
+    cardTools(minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version), "minutes",
       () => redoDialog(session, words, "minutes")),
     cardTools(transcriptCard(transcript, words, session, previous_transcript, speakers, voices, voices_lost), "transcript",
       () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent");
