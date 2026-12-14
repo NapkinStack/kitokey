@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     outputs:
-      french: ${{ steps.status.outputs.french }}
+      french: ${{ steps.status.outputs.french || steps.again.outputs.french }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +41,16 @@ jobs:
             echo "french=true" >>"$GITHUB_OUTPUT"
           else
             echo "::warning::D193: this runner's SpeechTranscriber does not hear fr-FR: French not measured"
+          fi
+
+      - name: AssetInventory asked, past the guard, then the status again
+        id: again
+        run: |
+          swift spike/d193/probe.swift 2>&1 || echo "::warning::D193: the probe itself failed"
+          status=$(modules/transcription/speech/.build/release/kitokey-speech status fr-FR || true)
+          echo "fr-FR after: $status"
+          if grep -q '"available":true' <<<"$status" && grep -q '"supported":true' <<<"$status"; then
+            echo "french=true" >>"$GITHUB_OUTPUT"
           fi
 
   bench:
