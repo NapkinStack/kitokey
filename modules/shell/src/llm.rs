@@ -1,7 +1,8 @@
 //! `kitokey-llm` (D143, ADR-0020): llama.cpp's server, built with the package, writes the minutes on
 //! this computer when Ollama does not answer and its model is here. The shell starts it on
 //! 127.0.0.1 when a summary needs it, checks it ready (`GET /health`, as llama.cpp's server
-//! answers it), and stops it once idle — Ollama's own `keep_alive` default, five minutes
+//! answers it) — once more with `--device none`, on the processor, when it ended before it was
+//! ready, as a graphics card that fails it makes it do (D184) —, and stops it once idle — Ollama's own `keep_alive` default, five minutes
 //! (docs.ollama.com/faq, read on 2026-12-04) — and when Kitokey ends.
 //!
 //! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
@@ -59,7 +60,7 @@ pub struct Launch {
 }
 
 enum Ask {
-    Address(Sender<Result<String, String>>),
+    Address(Sender<Result<(String, String), String>>),
     Release,
     Pid(Sender<(Option<u32>, Option<u32>)>),
     Stop(Sender<()>),
@@ -79,10 +80,21 @@ type Starting = Arc<Mutex<Option<u32>>>;
 /// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
 const STOPPED: &str = "kitokey-llm was stopped before it was ready";
 
+/// How `start`'s refusal begins when the engine ended before it was ready: a graphics card that
+/// fails it does so, and the engine is then started once more on the processor (D184).
+const ENDED: &str = "kitokey-llm ended before it was ready";
+
+/// What keeps the engine off the graphics card: llama.cpp's switch for no offload (b12774,
+/// `kitokey-llm --help`).
+const ON_PROCESSOR: [&str; 2] = ["--device", "none"];
+
 /// A making that writes with the engine: while one is held, the engine is never idle.
 #[derive(Debug)]
 pub struct Held {
     asks: Sender<Ask>,
+    /// Where the engine runs, as it said it while it loaded its model: the graphics device it took
+    /// (`Vulkan0`, `MTL0`), or `processor` where it named none — after D184's fallback too (D186).
+    pub ran_on: Option<String>,
 }
 
 impl Drop for Held {
@@ -112,8 +124,14 @@ impl Engine {
     pub fn address(&self) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
         self.asks.send(Ask::Address(reply)).map_err(|_| gone())?;
-        let address = answer.recv().map_err(|_| gone())??;
-        Ok((address, Held { asks: self.asks.clone() }))
+        let (address, ran_on) = answer.recv().map_err(|_| gone())??;
+        Ok((
+            address,
+            Held {
+                asks: self.asks.clone(),
+                ran_on: Some(ran_on),
+            },
+        ))
     }
 
     fn pids(&self) -> (Option<u32>, Option<u32>) {
@@ -160,6 +178,7 @@ impl Engine {
 struct Running {
     child: Child,
     port: u16,
+    ran_on: String,
     holders: usize,
     idle_since: Instant,
     #[cfg(windows)]
@@ -178,11 +197,17 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                     stop(&mut running, launch);
                 }
                 if running.is_none() {
-                    match start(launch, &mut last_pid, starting) {
+                    let mut started = start(launch, &[], &mut last_pid, starting);
+                    if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
+                        // Once, never a third start: what ends on the processor too is said.
+                        tracing::warn!(pid = last_pid, "shell.llm_on_processor");
+                        started = start(launch, &ON_PROCESSOR, &mut last_pid, starting);
+                    }
+                    match started {
                         Ok(engine) => running = Some(engine),
                         Err(why) => {
                             if why != STOPPED {
-                                tracing::warn!(detail = %why, "shell.llm_refused");
+                                tracing::warn!(pid = last_pid, detail = %why, "shell.llm_refused");
                             }
                             let _ = reply.send(Err(why));
                             continue;
@@ -191,7 +216,7 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                 }
                 if let Some(engine) = running.as_mut() {
                     engine.holders += 1;
-                    let _ = reply.send(Ok(format!("http://127.0.0.1:{}/v1", engine.port)));
+                    let _ = reply.send(Ok((format!("http://127.0.0.1:{}/v1", engine.port), engine.ran_on.clone())));
                 }
             }
             Ok(Ask::Release) => {
@@ -235,13 +260,14 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
     let mut command = Command::new(&launch.program);
     command
         .args(&launch.before)
         .arg("-m")
         .arg(&launch.model)
+        .args(device)
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
@@ -272,7 +298,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Re
         .map_err(|error| format!("kitokey-llm could not be started ({error})"))?;
     *last_pid = Some(child.id());
     *starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child.id());
-    let said = listening(child.stderr.take());
+    let (said, device) = listening(child.stderr.take());
     #[cfg(windows)]
     let job = job::bind(&child);
     let program = running_program(child.id()).unwrap_or_else(|| fs::canonicalize(&launch.program).unwrap_or(launch.program.clone()));
@@ -292,7 +318,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Re
             }
             if let Ok(Some(status)) = child.try_wait() {
                 *held = None;
-                break format!("kitokey-llm ended before it was ready ({status})");
+                break format!("{ENDED} ({status})");
             }
         }
         port = port.or_else(|| said.try_recv().ok());
@@ -305,10 +331,17 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Re
             if starting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take().is_none() {
                 break STOPPED.to_string();
             }
-            tracing::info!(pid = child.id(), port, "shell.llm_ready");
+            // Ready, its model loaded: the device it said it took, else the processor (D186).
+            let ran_on = device
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone()
+                .unwrap_or_else(|| PROCESSOR.into());
+            tracing::info!(pid = child.id(), port, ran_on, "shell.llm_ready");
             return Ok(Running {
                 child,
                 port,
+                ran_on,
                 holders: 0,
                 idle_since: Instant::now(),
                 #[cfg(windows)]
@@ -333,15 +366,33 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Re
 /// What llama.cpp's server writes once it listens (b12774, `server.cpp`, `server_on_listening`).
 const LISTENING: &str = "listening on http://127.0.0.1:";
 
-/// The port the engine says it listens on, read from what it writes; the rest is read to its end
-/// all the same, so that the engine never waits on a full pipe.
-fn listening(said: Option<ChildStderr>) -> Receiver<u16> {
+/// What llama.cpp writes for each device it takes as it loads its model (b12774, `src/llama.cpp`,
+/// `llama_prepare_model_devices`): « using device Vulkan0 (…) (…) - … MiB free ». Told `--device
+/// none`, or finding no device, it writes none. Its count of layers « offloaded » is no witness: it
+/// counts the layers asked for, a device taken or not.
+const USING_DEVICE: &str = ": using device ";
+
+/// Where an engine that named no device ran: the transcript's own word (`transcript/v1`, D185).
+const PROCESSOR: &str = "processor";
+
+/// The port the engine says it listens on, and the first device it says it takes, read from what
+/// it writes; the rest is read to its end all the same, so that the engine never waits on a full pipe.
+fn listening(said: Option<ChildStderr>) -> (Receiver<u16>, Arc<Mutex<Option<String>>>) {
     let (port, read) = mpsc::channel();
+    let device: Arc<Mutex<Option<String>>> = Arc::default();
+    let took = device.clone();
     if let Some(said) = said {
         let _ = thread::Builder::new().name("kitokey-llm-said".into()).spawn(move || {
             let (mut said, mut line) = (BufReader::new(said), Vec::new());
             while said.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
                 let text = String::from_utf8_lossy(&line);
+                if let Some(at) = text.find(USING_DEVICE) {
+                    let name: String = text[at + USING_DEVICE.len()..].chars().take_while(|c| !c.is_whitespace()).collect();
+                    let mut first = took.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if first.is_none() && !name.is_empty() {
+                        *first = Some(name);
+                    }
+                }
                 if let Some(at) = text.find(LISTENING) {
                     let digits: String = text[at + LISTENING.len()..].chars().take_while(char::is_ascii_digit).collect();
                     if let Ok(number) = digits.parse() {
@@ -352,7 +403,7 @@ fn listening(said: Option<ChildStderr>) -> Receiver<u16> {
             }
         });
     }
-    read
+    (read, device)
 }
 
 /// An engine an earlier Kitokey left, named by its pid file, stopped — only when that pid still
@@ -520,4 +571,51 @@ pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.
 pub fn is_marker(provider: &str) -> bool {
     provider == MARKER
+}
+
+/// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine
+/// said. The shell's own data, one file beside its settings, each meeting by its folder's name, as its
+/// sends are kept (`sending`): no file is added to the session's folder, whose files `session-audio` lists.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Ran {
+    made: String,
+    ran_on: String,
+}
+
+fn ran(file: &Path) -> std::collections::BTreeMap<String, Ran> {
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Keeps where the engine wrote a meeting's minutes, made at `made`, in place of what was kept for it:
+/// written whole, beside then in place.
+pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io::Result<()> {
+    let mut all = ran(file);
+    all.insert(
+        meeting.to_string(),
+        Ran {
+            made: made.to_string(),
+            ran_on: ran_on.to_string(),
+        },
+    );
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let beside = file.with_extension("json.part");
+    fs::write(&beside, serde_json::to_string_pretty(&all).map_err(std::io::Error::other)?)?;
+    fs::rename(&beside, file)
+}
+
+/// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the
+/// meeting — made again elsewhere, restored, or saying no time, nothing; a place empty or holding a
+/// control character, nothing.
+pub fn ran_on(file: &Path, meeting: &str, made: Option<&str>) -> Option<String> {
+    let made = made?;
+    ran(file)
+        .remove(meeting)
+        .filter(|kept| kept.made == made)
+        .map(|kept| kept.ran_on)
+        .filter(|place| !place.is_empty() && !place.chars().any(char::is_control))
 }

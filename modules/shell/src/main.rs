@@ -1992,6 +1992,8 @@ struct Opened {
     session: Listed,
     transcript: Read<Transcript>,
     minutes: Read<Minutes>,
+    /// Where kitokey-llm wrote the minutes shown, when it wrote them (D186): none for others.
+    minutes_ran_on: Option<String>,
     /// The developer mode is on: the page offers a diagnostic of this meeting (D29).
     developer: bool,
     /// Where the page plays it from: its tracks as one sound, from the loopback server — never
@@ -2133,10 +2135,16 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         said.minutes_sections,
         &minutes::named_by_id(said.minutes_sections, said.structure_sections),
     );
+    let minutes = read_minutes(&folder, shell.language());
+    let minutes_ran_on = match &minutes {
+        Read::Present(shown) => llm::ran_on(&minutes_ran_file(), &name, shown.made.as_deref()),
+        _ => None,
+    };
     Ok(Opened {
         session,
         transcript: meeting::transcript(&folder),
-        minutes: read_minutes(&folder, shell.language()),
+        minutes,
+        minutes_ran_on,
         developer: shell.settings().developer,
         listen: playable(&shell, &folder),
         context: context_of(&shell, &folder),
@@ -3764,6 +3772,11 @@ fn sends_file() -> PathBuf {
     settings::file().map_or_else(|| PathBuf::from("sends.json"), |file| file.with_file_name("sends.json"))
 }
 
+/// Where kitokey-llm wrote each meeting's minutes: `minutes-ran.json` beside the settings, the shell's own (D186, `llm`).
+fn minutes_ran_file() -> PathBuf {
+    settings::file().map_or_else(|| PathBuf::from("minutes-ran.json"), |file| file.with_file_name("minutes-ran.json"))
+}
+
 /// What a meeting's page offers to send (D110, PDR-0007 §2–§4): nothing for a meeting said confidential, with
 /// no summary, or with no destination set up; else each destination by its name, and whether it was ever sent
 /// to — before its first send, the page says what leaves and where. Its sends, listed; its last send to each
@@ -4981,6 +4994,14 @@ fn write_minutes_from(
         // Written all the same, said confidential as it ended: written again here, next — decided
         // as it is freed (`minutes_next`).
         if matches!(made, summarising::Made::Written(_)) {
+            // Written by kitokey-llm: where it ran, kept with the minutes' own time (D186).
+            if let Some(Ok((_, llm::Held { ran_on: Some(ran_on), .. }))) = &engine
+                && let Read::Present(written) = minutes::minutes(&folder, words::window(shell.language()).minutes_sections)
+                && let (Some(made), Some(meeting)) = (written.made, folder.file_name().and_then(|name| name.to_str()))
+                && let Err(error) = llm::keep_ran(&minutes_ran_file(), meeting, &made, ran_on)
+            {
+                tracing::warn!(%error, "shell.minutes_ran_unkept");
+            }
             export_written(&shell, &folder);
         }
         minutes_ended(
@@ -5769,6 +5790,8 @@ fn hearer_now(shell: &Shell, settings: &Settings, folder: &Path) -> (Hearer, Opt
 /// missing — the model, the program — is said in one sentence, and on its page; the recording is
 /// never touched. Whether it began.
 fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
+    // Its waveform read meanwhile and kept, so that its page draws it at once (D188).
+    kitokey_shell::peaks::keep(folder.clone());
     let shell = app.state::<Shell>();
     let mut running = shell.transcription.lock().unwrap();
     // Cancelled before it began: nothing begins (D92).

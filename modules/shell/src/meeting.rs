@@ -30,6 +30,9 @@ pub struct Transcript {
     pub made_in: Option<f64>,
     pub cost: Option<f64>,
     pub currency: Option<String>,
+    /// Where its engine ran, as its `complete` line says it (D185): `processor`, or the device it
+    /// took, one line of text; else none. The maker line says it (D186).
+    pub ran_on: Option<String>,
     pub segments: Vec<Segment>,
     /// Lines that were not lines of the contract, left out.
     pub unread: usize,
@@ -95,6 +98,7 @@ fn read_from(file: &Path) -> Read<Transcript> {
         complete: false,
         made: None,
         made_in: None,
+        ran_on: None,
         cost: None,
         currency: None,
         segments: Vec::new(),
@@ -123,6 +127,7 @@ fn read_from(file: &Path) -> Read<Transcript> {
                         .map(f64::abs)
                 };
                 read.made_in = at_least_zero("made_in");
+                read.ran_on = text_of(&value, "ran_on").filter(|place| !place.is_empty() && !place.chars().any(char::is_control));
                 let currency = text_of(&value, "currency").filter(|code| code.len() == 3 && code.bytes().all(|c| c.is_ascii_uppercase()));
                 if let (Some(cost), Some(currency)) = (at_least_zero("cost"), currency) {
                     (read.cost, read.currency) = (Some(cost), Some(currency));
