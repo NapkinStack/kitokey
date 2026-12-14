@@ -44,6 +44,20 @@ jobs:
           # The commit before, to see what changed (main is merged by squash; a pull request's ref is its merge).
           fetch-depth: 2
 
+      # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            modules/capture -> target
+            modules/summary -> target
+            modules/export -> target
+            modules/send -> target
+            modules/transcription -> target
+            modules/shell -> target
+          key: macos-app
+          # Saved on main alone, restored everywhere (#1664).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: NapkinStack, the project version
@@ -105,6 +119,29 @@ jobs:
           test "$(read_key CFBundleExecutable)" = kitokey
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -q '^Signature=adhoc'
+
+      # D197 (#426's first steps, up to Gatekeeper's refusal, a person's): the app opened as Finder opens it,
+      # its first window shown — its log says so —, and still running 15 s later. Unzipped here, never
+      # downloaded: no quarantine, so Gatekeeper does not ask.
+      - name: The app, opened and still running
+        run: |
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          logs=$HOME/Library/Logs/Kitokey
+          shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
+          before=$(shown)
+          open "$unpacked/Kitokey.app"
+          for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
+          if [ "$(shown)" -le "$before" ]; then
+            echo "::error::no first window within 60 s"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
+          echo "its first window shown"
+          sleep 15
+          if ! pgrep -xl kitokey; then
+            echo "::error::Kitokey ended after its first window"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
+          echo "still running 15 s later"
+          pkill -x kitokey
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
