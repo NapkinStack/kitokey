@@ -924,15 +924,24 @@ mod tests {
             assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "{name}");
 
             std::fs::write(&aside, "new").unwrap();
+            // A crash after the second name left it behind, the same file as the one kept: replaced, never emptied.
+            std::fs::create_dir_all(folder.join(".replaced")).unwrap();
+            std::fs::hard_link(&kept, folder.join(".replaced").join(name)).unwrap();
             // What the trash is given, and what a reader of the kept version finds at that moment.
             let seen = RefCell::new(Vec::new());
             replace_kept(&folder, &aside, name, |gone| {
                 let at_kept = std::fs::read_to_string(&kept).ok();
-                seen.borrow_mut().push((std::fs::read_to_string(gone).unwrap(), at_kept));
+                let called = gone.file_name().map(|called| called.to_string_lossy().into_owned());
+                seen.borrow_mut().push((called, std::fs::read_to_string(gone).unwrap(), at_kept));
                 std::fs::remove_file(gone)
             })
             .unwrap();
-            assert_eq!(seen.into_inner(), [("old".to_string(), Some("new".to_string()))], "{name}");
+            // In the trash under its own name, as before (D113; e2e « Try again after a Refaire… »).
+            assert_eq!(
+                seen.into_inner(),
+                [(Some(name.to_string()), "old".to_string(), Some("new".to_string()))],
+                "{name}"
+            );
             let left: Vec<_> = std::fs::read_dir(&folder)
                 .unwrap()
                 .map(|entry| entry.unwrap().file_name())
@@ -5013,19 +5022,27 @@ fn replace_kept(folder: &Path, aside: &Path, name: &str, put_away: impl Fn(&Path
     if !kept.exists() {
         return std::fs::rename(aside, kept);
     }
-    // Its extension kept, so that the one found in the trash still opens as it did.
-    let replaced = folder.join(format!("replaced-{name}"));
-    // A copy where the folder takes no second name (FAT); one left by a crash is overwritten.
+    // Under its own name in a folder of its own, so that the trash shows it as before (D113); no
+    // meeting, a folder without `session.json`. One a crash left goes first: a copy onto it would empty the one kept.
+    let beside = folder.join(".replaced");
+    let replaced = beside.join(name);
+    std::fs::create_dir_all(&beside)?;
+    // A copy where the folder takes no second name (FAT).
+    let _ = std::fs::remove_file(&replaced);
     std::fs::hard_link(&kept, &replaced).or_else(|_| std::fs::copy(&kept, &replaced).map(drop))?;
-    if let Err(error) = std::fs::rename(aside, &kept) {
-        let _ = std::fs::remove_file(&replaced);
-        return Err(error);
-    }
-    put_away(&replaced).inspect_err(|_| {
-        // Refused, each goes back where it was: the new one set aside, the one kept before in its place.
-        let _ = std::fs::rename(&kept, aside);
-        let _ = std::fs::rename(&replaced, &kept);
-    })
+    let done = match std::fs::rename(aside, &kept) {
+        Err(error) => {
+            let _ = std::fs::remove_file(&replaced);
+            Err(error)
+        }
+        Ok(()) => put_away(&replaced).inspect_err(|_| {
+            // Refused, each goes back where it was: the new one set aside, the one kept before in its place.
+            let _ = std::fs::rename(&kept, aside);
+            let _ = std::fs::rename(&replaced, &kept);
+        }),
+    };
+    let _ = std::fs::remove_dir(&beside);
+    done
 }
 
 /// « Revenir à la version précédente » (D113): the version shown and the one kept swap, so the
