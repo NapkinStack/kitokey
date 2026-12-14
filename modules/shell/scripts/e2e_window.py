@@ -3743,6 +3743,118 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             os.kill(pid, signal.SIGKILL)
 
 
+def engines_ran_on(now: dt.datetime) -> None:
+    """RO. D186: a meeting's page says where each engine on this computer ran, last on the maker line of its transcript
+    (D185's `ran_on`) and of minutes kitokey-llm wrote (the device it said as it loaded), in the voice guide's words —
+    « sur la carte graphique », « sur le processeur » —; nothing for a transcript without the field, nor for minutes it
+    did not write or made since. Read with the chip's sentence; axe-core finds no violation. French, then English."""
+    print("RO. where each engine ran, said last on the transcript's and the minutes' maker lines: carte graphique, processeur (D186)")
+    meetings = WORK / "ran-on"
+    said = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n')
+    card, cpu, none = meetings / "2026-10-21_10-00", meetings / "2026-10-21_11-00", meetings / "2026-10-21_12-00"
+    for hours, folder, field in ((3, card, ',"ran_on":"Vulkan0"'), (2, cpu, ',"ran_on":"processor"'), (1, none, "")):
+        session(folder, now - dt.timedelta(hours=hours), 10, {"local.wav": 1000})
+        (folder / "transcript.jsonl").write_text(said + '{"type":"complete","duration":2.0' + field + "}\n")
+    # Minutes there before, made by no engine of this run: nothing said of where.
+    (cpu / "minutes.md").write_text("---\ncontract: minutes/v1\nmade: 2026-10-21T11:30:00+02:00\nprovider: local\nmodel: qwen3:8b\n"
+                                    "context: null\n---\n\n## A\n\nUn point.\n\n## B\n\n## C\n")
+    data = WORK / "data-ran-on"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
+    # The engine stood in: as it loads, it says the device it takes as llama.cpp b12774 does, then listens.
+    engine = WORK / "kitokey-llm-ran-on"
+    engine.write_text(
+        "#!/usr/bin/env python3\n"
+        "import http.server, sys\n"
+        "print('llama_prepare_model_devices: using device Vulkan0 (Some GPU) (0000:03:00.0) - 7000 MiB free', file=sys.stderr, flush=True)\n"
+        "class Health(http.server.BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health' else 404)\n"
+        "        self.send_header('content-length', '0')\n"
+        "        self.end_headers()\n"
+        "    def log_message(self, *_):\n"
+        "        pass\n"
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
+    engine.chmod(0o755)
+    # kitokey-summary stood in as the real one writes: the minutes say when they were made (`made`, minutes/v1).
+    summary = WORK / "kitokey-summary-ran-on"
+    summary.write_text(
+        "#!/bin/sh\n"
+        "printf -- '---\\ncontract: minutes/v1\\nmade: 2026-10-21T10:40:00+02:00\\nprovider: local\\nmodel: qwen3:8b\\ncontext: null\\n---\\n\\n"
+        "## A\\n\\nUn point.\\n\\n## B\\n\\n## C\\n' > \"$1/minutes.md\"\n"
+        "echo '{\"event\": \"sending\", \"host\": \"h\", \"model\": \"m\", \"characters\": 1}'\n"
+        "echo '{\"event\": \"written\", \"file\": \"x\"}'\n")
+    summary.chmod(0o755)
+    idle = "return window.__TAURI__.core.invoke('makings').then(m => m.minutes === null && m.minutes_waiting.length === 0)"
+    # Each card's maker line as it is read and shown: its chip's sentence, and the place drawn beside it.
+    lines = ("const p = document.querySelector('#meeting .card.' + arguments[0] + ' .maker');"
+             " if (!p || p.getClientRects().length === 0) return null;"
+             " const c = p.querySelector('.model-chip'), r = p.querySelector('.ran-on');"
+             " return {label: c ? c.getAttribute('aria-label') : p.textContent, shown: r ? r.textContent : null,"
+             " hidden: r ? r.getAttribute('aria-hidden') : null}")
+
+    def makers(browser, meeting: Path, minutes: bool) -> dict:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(
+            "return document.getElementById('minutes-state')?.dataset.name === arguments[0]", meeting.name), 10)
+        read = {}
+        for tab in ("transcript", "minutes") if minutes else ("transcript",):
+            show_tab(browser, tab)
+            read[tab] = wait_for(browser, lambda b, tab=tab: b.execute_script(lines, tab), 10) and browser.execute_script(lines, tab)
+        return read
+
+    def ends(read: dict | None, place: str | None) -> bool:
+        # Said last, read with its sentence, shown beside the chip and never read twice; none, nothing.
+        if not read:
+            return False
+        if place is None:
+            return read["shown"] is None and not any(word in read["label"] for word in ("graphique", "processeur", "graphics card", "processor"))
+        return read["label"].endswith(f" · {place}") and read["shown"] == place and read["hidden"] == "true"
+
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        before = sorted(p.name for p in card.iterdir())
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", card.name)
+        written = wait_for(browser, lambda b: (card / "minutes.md").is_file() and b.execute_script(idle), 20)
+        on_card = makers(browser, card, True)
+        check("a transcript Whisper made on a graphics device: its maker line ends « sur la carte graphique » (D186)",
+              ends(on_card.get("transcript"), "sur la carte graphique"), on_card.get("transcript"))
+        check("minutes kitokey-llm wrote on the device it said as it loaded: their maker line ends « sur la carte graphique » (D186)",
+              written and ends(on_card.get("minutes"), "sur la carte graphique"), [written, on_card.get("minutes")])
+        check("where kitokey-llm ran kept in the shell's own file, nothing added to the meeting's folder but its minutes (D186)",
+              sorted(p.name for p in card.iterdir()) == sorted(before + ["minutes.md"]), [before, sorted(p.name for p in card.iterdir())])
+        violations = axe_violations(browser)
+        check("a page saying where its engines ran: axe-core finds no violation (WCAG 2.2 A and AA, D186)", violations == [], violations)
+        on_cpu = makers(browser, cpu, True)
+        check("a transcript Whisper made on no graphics device: its maker line ends « sur le processeur » (D186)",
+              ends(on_cpu.get("transcript"), "sur le processeur"), on_cpu.get("transcript"))
+        check("minutes kitokey-llm did not write: nothing said of where (D186)", ends(on_cpu.get("minutes"), None), on_cpu.get("minutes"))
+        bare = makers(browser, none, False)
+        check("a transcript that says nothing of where: nothing added to its maker line (D186, D185)",
+              ends(bare.get("transcript"), None), bare.get("transcript"))
+    window = Window(meetings, "en_US.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        on_card, on_cpu = makers(browser, card, True), makers(browser, cpu, False)
+        check("in English: « on the graphics card » on both lines, « on the processor » on the transcript made there (D186)",
+              ends(on_card.get("transcript"), "on the graphics card") and ends(on_card.get("minutes"), "on the graphics card")
+              and ends(on_cpu.get("transcript"), "on the processor"), [on_card, on_cpu])
+        violations = axe_violations(browser)
+        check("in English: axe-core finds no violation (D186)", violations == [], violations)
+        # Minutes made since by something else: the place kept was theirs, not these minutes', and nothing is said.
+        (card / "minutes.md").write_text((cpu / "minutes.md").read_text())
+        browser.execute_script("location.hash = '#/'")
+        again = makers(browser, card, True)
+        check("minutes made since by something else: nothing said of where (D186)", ends(again.get("minutes"), None), again.get("minutes"))
+
+
 def kitokey_llm_fetched(now: dt.datetime) -> None:
     """DR. D143: no Ollama, `kitokey-llm` shipped, its model absent — offered where Ollama was: a confidential
     meeting's summary card and Settings' list, never Ollama's install. Fetched on a click: how far and how long said,
@@ -23528,6 +23640,7 @@ def main() -> int:
     transcription_guided(now)
     ollama_pulled(now)
     kitokey_llm_written(now)
+    engines_ran_on(now)
     kitokey_llm_fetched(now)
     first_run(now)
     first_run_ready(now)
