@@ -688,7 +688,8 @@ for (const label of root.querySelectorAll('label')) {
 }
 // Gaps: an open dialog's rows.
 if (dialog) {
-  const rows = [...dialog.children].filter((e) => shown(e));
+  // Rows are laid out in the flow: one taken out of it (a screen-reader-only line, absolute) holds no row's place (D194).
+  const rows = [...dialog.children].filter((e) => shown(e) && !['absolute', 'fixed'].includes(getComputedStyle(e).position));
   for (let i = 1; i < rows.length; i++) {
     const gap = rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
     out.gaps.push([name(rows[i - 1]), name(rows[i]), px(gap)]);
@@ -10038,7 +10039,9 @@ def versions_tidied(now: dt.datetime) -> None:
                     browser.execute_script("[...document.getElementById('ask-title').closest('dialog').querySelectorAll('button')]"
                                            ".find((b) => b.textContent.trim() === arguments[0]).click()", confirm)
                 wait_for(None, lambda b: sorted(kept_versions(meeting, "minutes")) == sorted(texts[h] for h in left), 10)
-                wait_for(browser, lambda b: (b.execute_script(state) or {}).get("said") is not None
+                # This delete's own sentence: the one before it is still there until the list is drawn again, and the
+                # focus moves with this one, in the same task.
+                wait_for(browser, lambda b: (b.execute_script(state) or {}).get("said") == said.format(lines[place])
                          and len(b.execute_script(state)["lines"]) == len(left), 5)
                 return browser.execute_script(state), sorted(kept_versions(meeting, "minutes")) == sorted(texts[h] for h in left)
 
