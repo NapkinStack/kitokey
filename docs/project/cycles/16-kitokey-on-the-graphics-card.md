@@ -1,8 +1,8 @@
 ---
 goal: "Kitokey's two engines run on the graphics card by default on every system it ships to (Metal on macOS, Vulkan on Linux and Windows), fall back to the processor without losing a meeting, say where they ran, and the team knows from a measure whether voices can be told apart on this computer"
-status: proposed          # the decider's word of 2026-12-13 gave the goal and the appetite; accepted by their approval of this pull request
+status: accepted          # the decider's word of 2026-12-13 gave the goal and the appetite; started by cycle 15's early closure, 2026-12-14 (C5)
 appetite_days: 5          # the decider, 2026-12-13, relayed by the coordinator
-start: 2026-12-14         # cycle 15's closure (D176, its last deliverable, in progress): moves with that closure
+start: 2026-12-14         # cycle 15's early closure
 end: 2026-12-19           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-13   # the decider approved this pull request on 2026-12-13 (D187's proposed threshold with it); started by cycle 15's closure (C5)
 deliverables:
@@ -59,17 +59,27 @@ deliverables:
     state: ready
     acceptance:
       - "Given sherpa-onnx at a pinned release with the decider's models (pyannote segmentation 3.0 as ONNX, 3D-Speaker's eres2net), and the call track as the transcription step really reads it, the spike's input diffed with the module's first, when it runs on the bench's four listening conditions (whose truth gives each turn its voice and its instants, `render.py:151-172`) and on the decider's call of 2026-10-17 kept in `temp/real-calls` against the decider's own marking of who speaks when, then the transcription's log issue (#129) records, for each: the diarization error rate scored with no collar and overlapped speech counted (pyannote.metrics), the voices found against the voices there, the time against the recording's length on the processor and, where sherpa-onnx offers it, on the graphics card, the models' sizes and their licences; nothing of the call leaves the machine: figures only, never its sound, its words or its people's names"
-      - "Given that record, when it is read against the threshold *(framer, to confirm at acceptance)*: an error rate of 20 % or less on the bench's median and on the decider's call (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
+      - "Given that record, when it is read against the threshold (the decider's, by their approval of #1623 on 2026-12-13): an error rate of 20 % or less on the bench's median and on the decider's call (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
       - "Given the spike's program, when it runs, then no voice embedding is written to disk (the decider, 2026-11-25, #1230) and what it writes stays in `temp/` (ignored by git, `.gitignore:7`); held by the spike's program read in the log issue's line"
+  - id: D188
+    title: "A meeting's waveform drawn once, already there on its first opening: no drawing of the turns replaced by another"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting whose recording has just ended, when the transcription starts (`transcribe`, `main.rs:5685`), then its peaks are read in the background and kept in its `derived/` (`peaks::of`, `peaks.rs`), so that its page opened afterwards draws the waveform at once, never the turns first (`relief`, `window.js:4774-4790`); held by the shell's tests (the peaks kept before any `peaks_of`) and by the e2e (the first opening after a recording: no `.relief` drawn before `.wave`)"
+      - "Given a meeting whose peaks are not kept yet (recorded before this change, or still being read), when its page opens, then the drawing's place holds one neutral placeholder at the waveform's own height (`.wave-waiting`, 88 px, `window.css:329-330`) until the waveform arrives with its fade (`wave-arrives`), its motion off under `prefers-reduced-motion`; nothing on the page moves when it arrives (the elements below it keep their place, measured by the e2e); held by the e2e"
+      - "Given a meeting none of whose tracks reads (its sound deleted, or a format Kitokey cannot play), when its page opens, then who spoke is still drawn from its transcript (`relief`), as today; held by the e2e"
 ---
 
 # Cycle 16 — Kitokey on the graphics card
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-> Proposed while cycle 15 runs (one accepted cycle at a time, C5), on the decider's word of 2026-12-13 relayed by
-> the coordinator: the goal and the appetite. `*(framer, to confirm)*` marks what the framer proposes and the decider
-> has not confirmed. `accepted_on` is written when the decider gives their word on this page.
+> Proposed while cycle 15 ran (one accepted cycle at a time, C5), on the decider's word of 2026-12-13 relayed by
+> the coordinator: the goal and the appetite. Accepted by the decider's approval of #1623 on 2026-12-13, D187's
+> threshold with it, and started by cycle 15's early closure, 2026-12-14. D188 entered on the decider's word of
+> 2026-12-14 (its section), the end date unchanged. `*(framer, to confirm)*` marks what the framer proposes and the
+> decider has not confirmed.
 
 ## Goal
 
@@ -98,9 +108,9 @@ practice since cycle 15). Sizes are the framer's estimates.
 | Lot | Deliverables | Module | What they share | Expected size |
 |---|---|---|---|---|
 | L1 | D185, D182, D183 | transcription | where Whisper runs: said, then Metal, then Vulkan on Windows | 750 lines |
-| L2 | D184, D186 | shell | kitokey-llm's fallback, then the page saying where each engine ran | 500 lines |
-| none | D181 | summary | the wait of one request | 150 lines |
-| none | D187 | none | a measure; no merge carries it | the spike's program, outside the repository |
+| L2 | D184, D186, D188 | shell | kitokey-llm's fallback, the page saying where each engine ran, the waveform there at its first opening | 650 lines |
+| alone (one pull request) | D181 | summary | the wait of one request | 150 lines |
+| spike (no pull request) | D187 | none | a measure; no merge carries it | the spike's program, outside the repository |
 
 Order: D181, D184 and D187 start on the first day, independent of the rest. In L1, D185 comes first: D182's and
 D183's criteria read the field it adds. L2's D186 reads D185's field, so L2 takes the default branch in after L1
@@ -168,6 +178,15 @@ record: `module: null`, held by a line of the transcription's log issue (#129), 
 program stays outside the repository. Per-line attribution by hand (#1230 option A) and naming (#1205) do not wait
 for it. `security.md` applies: the call is personal data; it stays where it is kept today, and the spike adds only figures and the decider's marking beside it.
 
+### D188
+
+The decider, 2026-12-14, on cycle 15's Store shots: the page of a meeting first draws who spoke from its transcript
+(two rows of flat bars), then replaces it with the waveform once its tracks are read (`window.js:4768-4790`), a
+change of drawing a person sees on the first opening of every new meeting, since the peaks are read only then
+(`peaks_of`, `main.rs:2648-2660`). Descript, Riverside and Voice Memos open a recording with its waveform already
+drawn; a placeholder, when one is needed, holds the drawing's place and nothing else. This reverses D158's choice
+of the turns as the waiting state: the turns stay only where no track reads. Lot L2, independent of D184 and D186.
+
 ## Risks and dated dependencies
 
 None of these is a deliverable; the cycle does not wait for them.
@@ -219,8 +238,7 @@ does not set Ollama's environment); a model, a quantisation or a setting chosen 
 2. Diarization is a spike this cycle, a measure read against a threshold; its integration and #1205's naming go to
    *Later*; R2 downloads, the Mac's engine bench and gemma against Qwen go to *Later* (settled by the coordinator,
    2026-12-13).
-3. D187's threshold *(framer, to confirm)*: the decider confirms or changes it by accepting the cycle. The discovery's
-   challenge asked that the decider set it.
+3. D187's threshold: confirmed by the decider's approval of #1623 on 2026-12-13, as the discovery's challenge asked.
 4. D185 adds an optional field to `transcript/v1` in place, as earlier fields were; its name is the author's, written
    in the contract's page.
 5. D183's way to start without a driver (delay-loaded loader, or a processor build beside the Vulkan one) is the
