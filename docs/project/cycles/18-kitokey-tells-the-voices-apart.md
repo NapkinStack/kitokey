@@ -114,22 +114,22 @@ licences readable offline and the .deb lintian accepts.
 ## Lots proposed
 
 A lot is up to 4 deliverables of one module, one pull request inside the 800-line budget, one verifier (the team's
-practice since cycle 15). Sizes and owners are the framer's estimates.
+practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a hold (`nstack claim`), never written here.
 
-| Lot | Deliverables | Module | Owner | What they share | Expected size |
-|---|---|---|---|---|---|
-| C1 | D198 | contracts | nora | `voices/v1`, first | 250 lines |
-| T1 | D199 | transcription | marc | the voices step; two pull requests if it passes 800 lines (binding and turns, then alignment and file) | 900 lines |
-| T2 | D203 | transcription | marc | Whisper on the processor on demand | 100 lines |
-| S1 | D200, D204 | shell | nora | the shell starting a step and starting it again | 650 lines |
-| drawing (no pull request of code) | D201 | none | lina | the screens after a recording | a drawing |
-| S2 | D202, D208 | shell | sam | the window's voices, the licences opened locally | 600 lines |
-| S3 | D205, D206, D207 | shell | lina | one rule each: focus, primary action, tooltip | 450 lines |
-| I1 | D209 | install | sam | the .deb's changelog | 80 lines |
+| Lot | Deliverables | Module | What they share | Expected size |
+|---|---|---|---|---|
+| C1 | D198 | contracts | `voices/v1`, first | 250 lines |
+| T1 | D199 | transcription | the voices step; two pull requests if it passes 800 lines (binding and turns, then alignment and file) | 900 lines |
+| T2 | D203 | transcription | Whisper on the processor on demand | 100 lines |
+| S1 | D200, D204 | shell | the shell starting a step and starting it again | 650 lines |
+| drawing (no pull request of code) | D201 | none | the screens after a recording | a drawing |
+| S2 | D202, D208 | shell | the window's voices, the licences opened locally | 600 lines |
+| S3 | D205, D206, D207 | shell | one rule each: focus, primary action, tooltip | 450 lines |
+| I1 | D209 | install | the .deb's changelog | 80 lines |
 
 Order: D198 first; D199 and D200 start once its pull request is open, against its schema, and merge after it. D201
 starts the first day; D202 needs D200 merged and D201 answered. D203 merges before D204. S3, D208 and D209 are
-independent. Verifiers: ines and lina, never on their own lot.
+independent. A lot's verifier is never its author.
 
 ## Deliverables
 
