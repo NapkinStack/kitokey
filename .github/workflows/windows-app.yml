@@ -109,6 +109,20 @@ jobs:
           echo "$said"
           grep -qF "(build ${tag#b}, commit " <<<"$said"
 
+      # The Server Core proof below needs Docker's engine; GitHub's Windows runner may leave its service stopped.
+      - name: Docker's engine, started
+        shell: pwsh
+        run: |
+          if ((Get-Service docker).Status -ne 'Running') { Start-Service docker }
+          $deadline = (Get-Date).AddSeconds(60)
+          while ($true) {
+            docker version *> $null
+            if ($LASTEXITCODE -eq 0) { break }
+            if ((Get-Date) -gt $deadline) { Write-Error "Docker's engine did not answer within 60 s"; exit 1 }
+            Start-Sleep -Seconds 2
+          }
+          docker version --format 'Docker engine {{.Server.Version}}'
+
       # D183's second and third criteria: the zip's Whisper hears a sound on GitHub's runner, which has no
       # graphics card, and says it heard on the processor (D185); then where Vulkan's loader is absent —
       # the runner, if it has none, else a Windows Server Core container — it still starts and hears.
