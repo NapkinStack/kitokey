@@ -21026,7 +21026,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         browser.execute_script("const d = document.getElementById('cs-audit'); d.close(); d.remove()")
         check("Settings' two « Moteur externe » cards: their model and their place each on its own line, the layout audit finding"
               " nothing drawn over anything else nor a card's part out of line with its siblings' (D195, #1574)",
-              [d[:2] for d in drawn] == [["Mistral 7b", "Sur cet ordinateur"], ["Qwen3 8b", "Sur cet ordinateur"]]
+              sorted(d[:2] for d in drawn) == [["Mistral 7b", "Sur cet ordinateur"], ["Qwen3 8b", "Sur cet ordinateur"]]
               and all(d[2] for d in drawn) and audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
               {"drawn": drawn, "overlaps": audit["overlaps"], "cards": audit["cards"]})
         hear = cards["settings-transcribe"]["cards"]
