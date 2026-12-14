@@ -688,8 +688,7 @@ for (const label of root.querySelectorAll('label')) {
 }
 // Gaps: an open dialog's rows.
 if (dialog) {
-  // Rows are laid out in the flow: one taken out of it (a screen-reader-only line, absolute) holds no row's place (D194).
-  const rows = [...dialog.children].filter((e) => shown(e) && !['absolute', 'fixed'].includes(getComputedStyle(e).position));
+  const rows = [...dialog.children].filter((e) => shown(e));
   for (let i = 1; i < rows.length; i++) {
     const gap = rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
     out.gaps.push([name(rows[i - 1]), name(rows[i]), px(gap)]);

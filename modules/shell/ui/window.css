@@ -950,8 +950,8 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 
 /* « Versions » (D121 4a): each version a row — its title and its line, its buttons at its end —, as GNOME's boxed list. */
 .versions-dialog h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-title-sm); }
-/* Empty until a delete, still in the accessibility tree (D194), out of the grid so it adds no gap. */
-.versions-dialog > #versions-said:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Empty until a delete, still in the accessibility tree (D194): out of the grid, so it adds no gap; nothing to hide. */
+.versions-dialog > #versions-said:empty { position: absolute; }
 .versions-dialog .version { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-divider); }
 .versions-dialog .version .title { margin: 0; font-weight: 600; }
 .versions-dialog .version .provenance { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
