@@ -3743,6 +3743,123 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             os.kill(pid, signal.SIGKILL)
 
 
+def engines_ran_on(now: dt.datetime) -> None:
+    """RO. D186: a meeting's page says where each engine on this computer ran, last on the maker line of its transcript
+    (D185's `ran_on`) and of minutes kitokey-llm wrote (the device it said as it loaded), in the voice guide's words —
+    « sur la carte graphique », « sur le processeur » —; nothing for a transcript without the field, nor for minutes it
+    did not write or made since. Read with the chip's sentence; axe-core finds no violation. French, then English."""
+    print("RO. where each engine ran, said last on the transcript's and the minutes' maker lines: carte graphique, processeur (D186)")
+    meetings = WORK / "ran-on"
+    said = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n')
+    card, cpu, none = meetings / "2026-10-21_10-00", meetings / "2026-10-21_11-00", meetings / "2026-10-21_12-00"
+    for hours, folder, field in ((3, card, ',"ran_on":"Vulkan0"'), (2, cpu, ',"ran_on":"processor"'), (1, none, "")):
+        session(folder, now - dt.timedelta(hours=hours), 10, {"local.wav": 1000})
+        (folder / "transcript.jsonl").write_text(said + '{"type":"complete","duration":2.0' + field + "}\n")
+    # Minutes there before, made by no engine of this run: nothing said of where.
+    (cpu / "minutes.md").write_text("---\ncontract: minutes/v1\nmade: 2026-10-21T11:30:00+02:00\nprovider: local\nmodel: qwen3:8b\n"
+                                    "context: null\n---\n\n## A\n\nUn point.\n\n## B\n\n## C\n")
+    data = WORK / "data-ran-on"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
+    # The engine stood in: as it loads, it says the device it takes as llama.cpp b12774 does, then listens.
+    engine = WORK / "kitokey-llm-ran-on"
+    engine.write_text(
+        "#!/usr/bin/env python3\n"
+        "import http.server, sys\n"
+        "print('llama_prepare_model_devices: using device Vulkan0 (Some GPU) (0000:03:00.0) - 7000 MiB free', file=sys.stderr, flush=True)\n"
+        "class Health(http.server.BaseHTTPRequestHandler):\n"
+        "    def do_GET(self):\n"
+        "        self.send_response(200 if self.path == '/health' else 404)\n"
+        "        self.send_header('content-length', '0')\n"
+        "        self.end_headers()\n"
+        "    def log_message(self, *_):\n"
+        "        pass\n"
+        "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+        "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+        "served.serve_forever()\n")
+    engine.chmod(0o755)
+    # kitokey-summary stood in as the real one writes: the minutes say when they were made (`made`, minutes/v1).
+    summary = WORK / "kitokey-summary-ran-on"
+    summary.write_text(
+        "#!/bin/sh\n"
+        "printf -- '---\\ncontract: minutes/v1\\nmade: 2026-10-21T10:40:00+02:00\\nprovider: local\\nmodel: qwen3:8b\\ncontext: null\\n---\\n\\n"
+        "## A\\n\\nUn point.\\n\\n## B\\n\\n## C\\n' > \"$1/minutes.md\"\n"
+        "echo '{\"event\": \"sending\", \"host\": \"h\", \"model\": \"m\", \"characters\": 1}'\n"
+        "echo '{\"event\": \"written\", \"file\": \"x\"}'\n")
+    summary.chmod(0o755)
+    idle = "return window.__TAURI__.core.invoke('makings').then(m => m.minutes === null && m.minutes_waiting.length === 0)"
+    # Each card's maker line as it is read and shown: its chip's sentence, and the place drawn beside it.
+    lines = ("const p = document.querySelector('#meeting .card.' + arguments[0] + ' .maker');"
+             " if (!p || p.getClientRects().length === 0) return null;"
+             " const c = p.querySelector('.model-chip'), r = p.querySelector('.ran-on');"
+             " return {label: c ? c.getAttribute('aria-label') : p.textContent, shown: r ? r.textContent : null,"
+             " hidden: r ? r.getAttribute('aria-hidden') : null}")
+
+    def makers(browser, meeting: Path, minutes: bool) -> dict:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(
+            "return document.getElementById('minutes-state')?.dataset.name === arguments[0]", meeting.name), 10)
+        read = {}
+        for tab in ("transcript", "minutes") if minutes else ("transcript",):
+            show_tab(browser, tab)
+            read[tab] = wait_for(browser, lambda b, tab=tab: b.execute_script(lines, tab), 10) and browser.execute_script(lines, tab)
+        return read
+
+    def ends(read: dict | None, place: str | None) -> bool:
+        # Said last, read with its sentence, shown beside the chip and never read twice; none, nothing.
+        if not read:
+            return False
+        if place is None:
+            return read["shown"] is None and not any(word in read["label"] for word in ("graphique", "processeur", "graphics card", "processor"))
+        return read["label"].endswith(f" · {place}") and read["shown"] == place and read["hidden"] == "true"
+
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    kept = window.file.with_name("minutes-ran.json")
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        before = sorted(p.name for p in card.iterdir())
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", card.name)
+        written = wait_for(browser, lambda b: (card / "minutes.md").is_file() and b.execute_script(idle), 20)
+        on_card = makers(browser, card, True)
+        check("a transcript Whisper made on a graphics device: its maker line ends « sur la carte graphique » (D186)",
+              ends(on_card.get("transcript"), "sur la carte graphique"), on_card.get("transcript"))
+        check("minutes kitokey-llm wrote on the device it said as it loaded: their maker line ends « sur la carte graphique » (D186)",
+              written and ends(on_card.get("minutes"), "sur la carte graphique"), [written, on_card.get("minutes")])
+        check("where kitokey-llm ran kept in the shell's own file beside its settings, nothing added to the meeting's folder but its"
+              " minutes (D186)", kept.is_file() and sorted(p.name for p in card.iterdir()) == sorted(before + ["minutes.md"]),
+              [kept.is_file(), before, sorted(p.name for p in card.iterdir())])
+        violations = axe_violations(browser)
+        check("a page saying where its engines ran: axe-core finds no violation (WCAG 2.2 A and AA, D186)", violations == [], violations)
+        on_cpu = makers(browser, cpu, True)
+        check("a transcript Whisper made on no graphics device: its maker line ends « sur le processeur » (D186)",
+              ends(on_cpu.get("transcript"), "sur le processeur"), on_cpu.get("transcript"))
+        check("minutes kitokey-llm did not write: nothing said of where (D186)", ends(on_cpu.get("minutes"), None), on_cpu.get("minutes"))
+        bare = makers(browser, none, False)
+        check("a transcript that says nothing of where: nothing added to its maker line (D186, D185)",
+              ends(bare.get("transcript"), None), bare.get("transcript"))
+    window = Window(meetings, "en_US.UTF-8", "reminder = false\n")
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    # Each language has settings of its own here (`Window`): the same person's shell file, as a change of language keeps it.
+    if kept.is_file():
+        shutil.copy(kept, window.file.with_name("minutes-ran.json"))
+    with window as browser:
+        browser.set_window_size(1100, 800)
+        on_card, on_cpu = makers(browser, card, True), makers(browser, cpu, False)
+        check("in English: « on the graphics card » on both lines, « on the processor » on the transcript made there (D186)",
+              ends(on_card.get("transcript"), "on the graphics card") and ends(on_card.get("minutes"), "on the graphics card")
+              and ends(on_cpu.get("transcript"), "on the processor"), [on_card, on_cpu])
+        violations = axe_violations(browser)
+        check("in English: axe-core finds no violation (D186)", violations == [], violations)
+        # Minutes made since by something else: the place kept was theirs, not these minutes', and nothing is said.
+        (card / "minutes.md").write_text((cpu / "minutes.md").read_text())
+        browser.execute_script("location.hash = '#/'")
+        again = makers(browser, card, True)
+        check("minutes made since by something else: nothing said of where (D186)", ends(again.get("minutes"), None), again.get("minutes"))
+
+
 def kitokey_llm_fetched(now: dt.datetime) -> None:
     """DR. D143: no Ollama, `kitokey-llm` shipped, its model absent — offered where Ollama was: a confidential
     meeting's summary card and Settings' list, never Ollama's install. Fetched on a click: how far and how long said,
@@ -8116,9 +8233,9 @@ def waveform_drawn(now: dt.datetime) -> None:
               " the legend, the player, the tabs, Partager (D158)",
               opened.get("settled") and opened.get("arrived") and opened.get("shifts") == []
               and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
-        check("before its data, the waveform's place holds who spoke, drawn from the transcript, then the waveform: no"
-              " placeholder over real content (D158, NN/g Skeleton Screens 101)",
-              opened.get("kinds") == ["relief", "wave arrives"] and opened.get("waiting") is None,
+        check("its peaks not kept yet: the waveform's place holds one neutral placeholder — 6 px bars on --color-sunken, no"
+              " spinner —, then the waveform; who spoke never drawn first, then replaced (D188, reversing D158)",
+              opened.get("kinds") == ["wave-waiting", "wave arrives"] and opened.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
               [opened.get("kinds"), opened.get("waiting"), opened.get("pages")])
         # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
         fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
@@ -8135,8 +8252,11 @@ def waveform_drawn(now: dt.datetime) -> None:
         # ines on #1555: its tracks play but give no peak — who spoke stays as it was drawn, never drawn again over itself.
         browser.execute_script("location.hash = '#/'")
         flat = arrival(browser, hollow.name)
-        check("tracks that play but give no peak: who spoke stays, drawn once, no fade and no block moving (D158, ines on #1555)",
-              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["relief"],
+        check("tracks that play but give no peak: who spoke drawn from the transcript in the placeholder's place, once, no block"
+              " moving (D188, ines on #1555)",
+              # Its tracks giving no peak at once, the placeholder can be gone before a frame paints it (i-d188-green1).
+              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == []
+              and flat.get("kinds") in (["wave-waiting", "relief arrives"], ["relief arrives"]),
               [flat.get("kinds"), flat.get("shifts"), flat.get("settled"), flat.get("pages")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
@@ -8149,10 +8269,10 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
               up and min(up[:half - 1]) >= 30 and max(up[half + 1:]) <= 2.5 and max(down[:half - 1]) <= 2.5 and min(down[half + 1:]) >= 30,
               [up[:3], up[-3:], down[:3], down[-3:]])
-        check("the drawing keeps its height: the turns' before its data, the waveform's after, 88 px (D158)",
+        check("the drawing keeps its height: the placeholder's before its data, the waveform's after, 88 px (D188)",
               opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
               [opened.get("height"), got.get("height")])
-        check("the waveform fades in over the turns it replaces, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
+        check("the waveform fades in over the placeholder it replaces, --d-base: 200 ms (D188)", fade == "wave-arrives 0.2s", fade)
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
         before = kept.stat().st_mtime_ns if kept.is_file() else None
@@ -8202,6 +8322,71 @@ def waveform_drawn(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(drawn), 15)
         check("opened again, its peaks read from derived/, not written again", kept.is_file() and kept.stat().st_mtime_ns == before,
               [before, kept.stat().st_mtime_ns if kept.is_file() else None])
+
+
+def waveform_at_first_opening(now: dt.datetime) -> None:
+    """DU. D188: a meeting just recorded has its peaks read as its transcript begins and kept in its derived/, so that
+    its page, opened afterwards, draws its waveform at once — never who spoke first, replaced by it. In French."""
+    print("DU. a meeting just recorded: its peaks kept as its transcript begins, its page opened with its waveform, never the turns first (D188)")
+    meetings = WORK / "first-opening"
+    meetings.mkdir(parents=True)
+    model = meetings / "m.bin"
+    model.write_bytes(b"model")
+    # What the played recorder stops with (`playable-track`): 6 s that speak, 16 bits at 16 kHz.
+    rate = 16_000
+    with wave.open(str(meetings / "playable-track"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(rate)
+        made.writeframes(b"".join(struct.pack("<h", 12000 if (frame // 40) % 2 == 0 else -12000) for frame in range(6 * rate)))
+    recording = meetings / "2026-10-18_12-00"
+    live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+    with Window(meetings, "fr_FR.UTF-8", f'after = "transcript"\nreminder = false\nmodel = "{model}"\n') as browser:
+        browser.set_window_size(1100, 800)
+        # Recorded from Settings: `#/` would show the meeting beside the list (D61) and ask its peaks itself, so a
+        # peaks file found below would prove nothing of the transcription's own (i-d188-red1 at 95909f84).
+        browser.execute_script("location.hash = '#/settings'")
+        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
+        browser.find_element(By.ID, "record").click()
+        started = wait_for(browser, lambda b: (recording / "session.json").exists() and live(b), 10)
+        # A press within half a second is the start's own (D68).
+        time.sleep(0.6)
+        browser.find_element(By.ID, "record").click()
+        transcript = recording / "transcript.jsonl"
+        kept = recording / "derived" / "peaks.json"
+        made = wait_for(browser, lambda b: transcript.is_file() and '"complete"' in transcript.read_text() and kept.is_file(), 20)
+        # Its transcription over in the shell too: its card, still on a page opened before, would leave it (i-d188-green1).
+        made = made and wait_for(browser, lambda b: b.execute_script(
+            "return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.transcripts_waiting.length === 0)"), 15)
+        check("a meeting just recorded: its transcript made, its peaks kept in its derived/ before its page asks for them (D188)",
+              started and made, sorted(p.name for p in recording.iterdir()) if recording.exists() else None)
+        opened = arrival(browser, recording.name)
+        kinds = opened.get("kinds", [])
+        check("its page opened for the first time: the waveform drawn, never who spoke first — no .relief before .wave (D188)",
+              opened.get("settled") and opened.get("arrived") and kinds and "relief" not in kinds and kinds[-1].startswith("wave")
+              and not kinds[-1].startswith("wave-waiting") and opened.get("shifts") == [],
+              [kinds, opened.get("shifts"), opened.get("pages")])
+    # Less motion asked: a meeting whose peaks are not kept yet — its placeholder, then its waveform with no fade.
+    calm = WORK / "first-opening-calm"
+    calm.mkdir(parents=True)
+    for folder in (calm / "2026-10-19_09-00", calm / "2026-10-17_09-00"):
+        session(folder, now - dt.timedelta(days=1), 1, {})
+        shutil.copy(recording / "local.wav", folder / "local.wav")
+        shutil.copy(recording / "clock.jsonl", folder / "clock.jsonl")
+        shutil.copy(transcript, folder / "transcript.jsonl")
+        record = json.loads((folder / "session.json").read_text())
+        record["tracks"] = {"local": {"device": "Mic"}}
+        (folder / "session.json").write_text(json.dumps(record))
+    # The older one watched: `#/` shows the newer beside the list (D61), whose peaks it reads.
+    watched = calm / "2026-10-17_09-00"
+    with asking_less_motion(Window(calm, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')) as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/'")
+        still = arrival(browser, watched.name)
+        fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave'); return w ? getComputedStyle(w).animationName : null")
+        check("less motion asked: the placeholder, then the waveform with no fade, nothing moving (D188, WCAG 2.3.3)",
+              browser.execute_script(LESS_MOTION) and still.get("kinds") == ["wave-waiting", "wave arrives"] and fade == "none"
+              and still.get("shifts") == [], [browser.execute_script(LESS_MOTION), still.get("kinds"), fade, still.get("shifts")])
 
 
 def destinations_kept(now: dt.datetime) -> None:
@@ -16870,8 +17055,16 @@ def player_drawn(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(stub)
         browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
-        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("max", 0) >= 79, 15)
-        got = browser.execute_script(READ) or {}
+        # The read that held is the one checked: a redraw gives a new .wave, its columns only at its next frame, on
+        # main as here (i-dm2-main1, i-dm2-head2), and a second read could land in it (i-l2-wide1 at 312d5f65).
+        held = [{}]
+
+        def ready(b) -> bool:
+            held[0] = b.execute_script(READ) or {}
+            return held[0].get("max", 0) >= 79
+
+        drawn = wait_for(browser, ready, 15)
+        got = held[0]
         check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
               drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
         themed = []
@@ -23452,6 +23645,7 @@ def main() -> int:
     transcription_guided(now)
     ollama_pulled(now)
     kitokey_llm_written(now)
+    engines_ran_on(now)
     kitokey_llm_fetched(now)
     first_run(now)
     first_run_ready(now)
@@ -23512,6 +23706,7 @@ def main() -> int:
     speakers_named(now)
     speakers_by_line(now)
     waveform_drawn(now)
+    waveform_at_first_opening(now)
     settings_version(now)
     settings_narrow_without_model(now)
     appearance_chosen(now)

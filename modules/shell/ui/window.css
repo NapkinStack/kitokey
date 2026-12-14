@@ -320,12 +320,14 @@ select:hover { border-color: var(--edge); }
 .drawn .drawing.bare:not([role="slider"]) { display: none; }
 /* A meeting's waveform per voice (#1201, #1179 B, ines's m1179b): yours above the line, the meeting's below, bars of
    4 px at most; what was played whole, what remains at 0.7 — still 3:1 on the card in both themes (WCAG 2.2 1.4.11),
-   where the mock-up's 0.38 fell to 1.75:1. Its height that of the turns it replaces: nothing moves when it comes. */
+   where the mock-up's 0.38 fell to 1.75:1. Its height that of the placeholder it replaces: nothing moves when it comes. */
 .drawn .wave { position: relative; display: flex; align-items: stretch; gap: 2px; height: 88px; padding: 8px 0; }
-.drawn .wave.arrives { animation: wave-arrives var(--d-base) var(--ease-out); }
+.drawn .wave.arrives, .drawn .relief.arrives { animation: wave-arrives var(--d-base) var(--ease-out); }
 @keyframes wave-arrives { from { opacity: 0; } }
-/* Its place before its data when no turn is drawn (D158): the waveform's height, 6 px bars at its pitch on
-   --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform fades in over it, as over the turns. */
+@media (prefers-reduced-motion: reduce) { .drawn .wave.arrives, .drawn .relief.arrives { animation: none; } }
+/* Its place before its data, whether turns are said or not (D188, reversing D158): the waveform's height, 6 px bars at
+   its pitch on --color-sunken, no spinner (NN/g: a read under a second needs none); the waveform, or the turns where no
+   track reads, fades in over it. */
 .drawn .wave-waiting { display: flex; align-items: center; height: 88px; }
 .wave-waiting i { width: 100%; height: 6px; background: repeating-linear-gradient(90deg, var(--color-sunken) 0 4px, transparent 4px 6px); }
 /* D164, v5's `wave()` and the site's: columns of 3 px, 2 px apart; « Vous » above the centre line in its voice's colour,
