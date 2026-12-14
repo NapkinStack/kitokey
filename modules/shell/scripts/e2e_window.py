@@ -23290,18 +23290,13 @@ def main() -> int:
             sought = wait_for(browser, lambda b: abs(at(b) - 2.4) < 0.6, 5)
             check("a click on who spoke moves the playback there", sought, at(browser))
             # Space for a meeting playing, its seek over — not one still under way (#710's verifier):
-            # the seek settled and the sound flowing again, then the pause it gives waited for. Flowing
-            # is the time moving between two reads, not readyState: WebKitGTK may leave it under 3 while
-            # it plays on, and the track then ran to its end before the space bar was pressed (#716).
-            times = []
-
-            def flowing(b):
-                seeking, paused, now = b.execute_script(
-                    "const a = document.querySelector('audio.track'); return [a.seeking, a.paused, a.currentTime]")
-                times.append(now)
-                return not seeking and not paused and len(times) > 1 and times[-1] > times[-2]
-
-            settled = wait_for(browser, flowing, 5)
+            # its « seeked » said, the sound not seeking nor paused, then the pause it gives waited for.
+            # Never readyState: WebKitGTK may leave it under 3 while it plays on (#716). Never the time
+            # moving either: the run's null sink may hold it still after a seek while the sound says
+            # « playing », and the space bar must pause that sound too (#1567).
+            settled = wait_for(browser, lambda b: b.execute_script(
+                "const a = document.querySelector('audio.track');"
+                " return !a.seeking && !a.paused && window.__heard.some(([, e]) => e === 'seeked')"), 5)
             browser.execute_script("window.__paused = false; document.querySelector('audio.track')"
                                    ".addEventListener('pause', () => (window.__paused = true), {once: true})")
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
@@ -23310,13 +23305,7 @@ def main() -> int:
                 "return window.__paused && [...document.querySelectorAll('audio.track')].every(a => a.paused && !a.ended)"
                 " && document.getElementById('play').getAttribute('aria-label') === 'Écouter'"), 5)
             got = (settled, browser.find_element(By.ID, "play").get_attribute("aria-label"), browser.execute_script("return window.__heard"))
-            if settled:
-                check("the space bar pauses", paused, got)
-            else:
-                # Quarantined 2026-12-08, to look at again by 2026-12-22 (#1567, tests.md): the sound may stall after its
-                # seek (currentTime still while « playing »), and the space bar then had no flowing sound to pause — 6
-                # in 380 runs. Said, never a failure; the space bar is still judged on every run where the sound flowed.
-                print(f"  QUAR  the space bar pauses — the sound did not flow again after its seek (#1567)\n        got: {got}")
+            check("the space bar pauses", settled and paused, got)
             # Pause clicked with the mouse, held as a hand holds it: playing, the button's words are
             # read ten times a second, and a press on words written again is no click in WebKitGTK.
             browser.find_element(By.TAG_NAME, "body").send_keys(Keys.SPACE)
