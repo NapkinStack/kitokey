@@ -407,7 +407,7 @@ PRIVATE = sorted({str(STARTED_HOME), "/ " + " / ".join(STARTED_HOME.parts[1:]), 
 # domain or an engine's name; the source in a caption, the id behind « Détails », a select's options aside.
 FACE = ("const root = document.querySelector(arguments[0]); if (!root) return null;"
         " const aside = 'details, .caption, .llm-from, .welcome-from, select';"
-        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .chip')]"
+        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .engine-card .place, .chip')]"
         ".filter((e) => e.getClientRects().length && !e.closest(aside))"
         ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"
         " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
@@ -576,7 +576,7 @@ def nothing_private(browser, name: str) -> None:
 
 # D157: nothing drawn over anything else. After every `shot()`, the page as drawn is measured with getBoundingClientRect,
 # the approach of Galen Framework's « near / inside / no overlap » layout specs (axe has no such rule):
-#  - overlaps: two visible boxes (controls, labels, chips, headings, paragraphs) that intersect, neither inside the
+#  - overlaps: two visible boxes (controls, labels, chips, headings, paragraphs, the text a card draws: D195) that intersect, neither inside the
 #    other nor a label and its own control, both on the same layer (a menu, a toast, a tooltip over the page is meant);
 #  - rings: in an open dialog, each focusable focused in turn under the keyboard's [data-keys], its outline box
 #    (width + offset, on the card that draws it) against the boxes around it, and against an ancestor that clips it;
@@ -592,7 +592,7 @@ const dialog = document.querySelector('dialog[open]');
 const root = dialog || document.body;
 const LAYERED = '.menu, .toast, [role=tooltip], .tip, dialog[open], [role=menu], [role=listbox]';
 const SEL = 'button, a[href], input:not([type=hidden]), select, textarea, label, [role=tab], [role=radio], [role=slider],'
-  + ' summary, .chip, h1, h2, h3, h4, p';
+  + ' summary, .chip, h1, h2, h3, h4, p, :is(.engine-card, .option-card) span';
 const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase()
     + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : ''))
   + ' «' + (e.getAttribute('aria-label') || e.textContent || e.value || '').trim().replace(/\s+/g, ' ').slice(0, 32) + '»';
@@ -20918,6 +20918,25 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         check("then each model Ollama holds, on this computer, and the service set up, online",
               [c["engine"] for c in write[1:]] == ["ollama", "ollama", "service"] and [c["at"] for c in write[1:]] == ["here", "here", "online"],
               write)
+        # D195 (#1574): a card told apart by its model says it and its place, each on its own line. Settings' cards drawn
+        # again in a dialog as Refaire's, so that the layout audit (D157) reads them as it reads that dialog: none of
+        # the text a card draws over another, its spans measured too.
+        drawn = browser.execute_script("""
+            const dialog = document.createElement('dialog'); dialog.className = 'dialog redo-dialog'; dialog.id = 'cs-audit';
+            dialog.append(document.querySelector('#cs-cards [data-cs="settings-write"]').cloneNode(true));
+            document.body.append(dialog); dialog.showModal();
+            return [...dialog.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.place')).map((c) => {
+              const box = (e) => e.getBoundingClientRect();
+              const model = box(c.querySelector('.where')), place = box(c.querySelector('.place'));
+              return [c.querySelector('.where').textContent, c.querySelector('.place').textContent, place.top >= model.bottom - 0.5];
+            })""")
+        audit = browser.execute_script(LAYOUT_AUDIT)
+        browser.execute_script("const d = document.getElementById('cs-audit'); d.close(); d.remove()")
+        check("Settings' two « Moteur externe » cards: their model and their place each on its own line, the layout audit finding"
+              " nothing drawn over anything else nor a card's part out of line with its siblings' (D195, #1574)",
+              [d[:2] for d in drawn] == [["Mistral 7b", "Sur cet ordinateur"], ["Qwen3 8b", "Sur cet ordinateur"]]
+              and all(d[2] for d in drawn) and audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
+              {"drawn": drawn, "overlaps": audit["overlaps"], "cards": audit["cards"]})
         hear = cards["settings-transcribe"]["cards"]
         check("to transcribe, no Whisper model in the scenario's folder: « Auto » the default one, to download at its size",
               hear[0]["engine"] == "auto" and hear[0]["state"] == "download" and hear[0]["said"] == "À télécharger · 874 Mo".replace(" ", " ")
