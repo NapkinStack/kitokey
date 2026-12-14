@@ -56,13 +56,13 @@ pub fn minutes_named(folder: &Path, sections: [&str; 3], by_id: &[(&str, &str)])
     read_from(&folder.join("minutes.md"), sections, by_id)
 }
 
-/// The last minutes a redo replaced, kept beside them under a name no step reads (D113,
-/// `session-audio/v3`): what « Revenir à la version précédente » brings back.
+/// The last minutes a redo replaced before D189, kept beside them under a name no step reads (D113,
+/// `session-audio/v3`): a meeting's oldest kept version (`versions`).
 pub const PREVIOUS: &str = "minutes-previous.md";
 
-/// Those minutes, read as the others are.
-pub fn previous(folder: &Path, sections: [&str; 3], by_id: &[(&str, &str)]) -> Read<Minutes> {
-    read_from(&folder.join(PREVIOUS), sections, by_id)
+/// A kept version of the minutes (`versions`), read as the ones shown are.
+pub fn kept(file: &Path, sections: [&str; 3], by_id: &[(&str, &str)]) -> Read<Minutes> {
+    read_from(file, sections, by_id)
 }
 
 fn read_from(file: &Path, sections: [&str; 3], by_id: &[(&str, &str)]) -> Read<Minutes> {

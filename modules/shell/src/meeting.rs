@@ -63,13 +63,13 @@ pub fn transcript(folder: &Path) -> Read<Transcript> {
     read_from(&folder.join("transcript.jsonl"))
 }
 
-/// The last transcript a redo replaced, kept beside it under a name no step reads (D113,
-/// `session-audio/v3`): what « Revenir à la version précédente » brings back.
+/// The last transcript a redo replaced before D189, kept beside it under a name no step reads (D113,
+/// `session-audio/v3`): a meeting's oldest kept version (`versions`).
 pub const PREVIOUS: &str = "transcript-previous.jsonl";
 
-/// That transcript, read as the other is.
-pub fn previous(folder: &Path) -> Read<Transcript> {
-    read_from(&folder.join(PREVIOUS))
+/// A kept version of a transcript (`versions`), read as the one shown is.
+pub fn kept(file: &Path) -> Read<Transcript> {
+    read_from(file)
 }
 
 fn read_from(file: &Path) -> Read<Transcript> {
