@@ -47,6 +47,7 @@ pub mod spoken;
 pub mod summarising;
 pub mod transcription;
 pub mod trial;
+pub mod versions;
 pub mod voices;
 pub mod words;
 pub mod zoom;
