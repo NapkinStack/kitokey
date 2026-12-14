@@ -36,7 +36,7 @@ jobs:
   app:
     name: macOS — the app
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,6 +116,57 @@ jobs:
           ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
           python3 modules/transcription/scripts/where_it_ran.py \
             "$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription" "$model" --want card
+
+      # D182's third criterion, where the runner's Metal answers: the same WAV and one draw of the bench's
+      # headset condition, heard by the Metal build and by the processor build — the module built without
+      # `metal` — then words wrong (bench/counts.py), Metal at most one point above, each word at its time.
+      - name: Whisper on Metal against the processor, words wrong and their times
+        run: |
+          model=$RUNNER_TEMP/ggml-small-q8_0.bin
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          metal=$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription
+          (cd modules/platform && uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium \
+            fr_FR-upmc-medium fr_FR-gilles-low --download-dir "$RUNNER_TEMP/voices" &&
+            uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
+          cp -R "$RUNNER_TEMP/bench/headset/0" "$RUNNER_TEMP/on-metal"
+          "$metal" "$RUNNER_TEMP/on-metal" --model "$model" --language fr
+          if [ "$(tail -n 1 "$RUNNER_TEMP/on-metal/transcript.jsonl" | jq -r '.ran_on')" = processor ]; then
+            echo "::warning::Whisper ran on the processor: no Metal device here, the comparison is a person's run"
+            exit 0
+          fi
+          (cd modules/transcription && CARGO_TARGET_DIR=$RUNNER_TEMP/cpu cargo build --locked --release -q)
+          processor=$RUNNER_TEMP/cpu/release/kitokey-transcription
+          cp -R "$RUNNER_TEMP/bench/headset/0" "$RUNNER_TEMP/on-processor"
+          "$processor" "$RUNNER_TEMP/on-processor" --model "$model" --language fr
+          # The WAV has no truth to count against: its two texts are printed, side by side in the log.
+          python3 modules/transcription/scripts/where_it_ran.py "$processor" "$model" --want processor
+          for place in metal processor; do
+            (cd modules/platform && uv run python -m bench.counts "$RUNNER_TEMP/on-$place") |
+              tee "$RUNNER_TEMP/$place.counts"
+          done
+          python3 - "$RUNNER_TEMP" <<'EOF'
+          import json, pathlib, re, statistics, sys
+          folder = pathlib.Path(sys.argv[1])
+          def wrong(place):
+              said = (folder / f"{place}.counts").read_text()
+              found = re.findall(r"^words wrong, (?:local|remote): (\d+) of (\d+)$", said, re.M)
+              return 100 * sum(int(n) for n, _ in found) / sum(int(of) for _, of in found)
+          metal, processor = wrong("metal"), wrong("processor")
+          print(f"words wrong: Metal {metal:.2f} %, processor {processor:.2f} %")
+          # Each word's time, DTW's: a segment starts at its first word, so the segments both builds
+          # wrote alike start at the same instant, to a tenth or two, unless one build lost DTW.
+          def segments(place):
+              lines = (folder / f"on-{place}" / "transcript.jsonl").read_text("utf-8").splitlines()
+              return {(s["speaker"], s["text"]): s["start"] for s in map(json.loads, lines) if s["type"] == "segment"}
+          a, b = segments("metal"), segments("processor")
+          moved = [abs(a[key] - b[key]) for key in a.keys() & b.keys()]
+          median = statistics.median(moved) if moved else float("inf")
+          print(f"word times: {len(moved)} segments written alike by both builds")
+          print(f"Metal's starts from the processor's: {median:.2f} s at the median")
+          print(f"and {max(moved, default=0):.2f} s at most")
+          sys.exit(metal > processor + 1 or len(moved) < 10 or median > 0.2)
+          EOF
 
       - name: The app, kept for the colleagues
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
