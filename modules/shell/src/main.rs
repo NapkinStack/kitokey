@@ -908,7 +908,21 @@ mod tests {
             let _ = std::fs::remove_dir_all(&folder);
             std::fs::create_dir_all(&folder).unwrap();
             let (kept, aside) = (folder.join(name), folder.join("before"));
-            std::fs::write(&kept, "old").unwrap();
+            // A meeting's first redo, none kept yet: the one replaced becomes the one kept, nothing goes to the trash.
+            std::fs::write(&aside, "old").unwrap();
+            let trashed = RefCell::new(0);
+            replace_kept(&folder, &aside, name, |_| {
+                *trashed.borrow_mut() += 1;
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(
+                (std::fs::read_to_string(&kept).unwrap(), trashed.into_inner()),
+                ("old".to_string(), 0),
+                "{name}"
+            );
+            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "{name}");
+
             std::fs::write(&aside, "new").unwrap();
             // What the trash is given, and what a reader of the kept version finds at that moment.
             let seen = RefCell::new(Vec::new());
