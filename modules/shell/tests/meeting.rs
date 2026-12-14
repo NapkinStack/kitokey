@@ -389,3 +389,33 @@ fn a_transcript_says_how_long_it_took_and_what_it_cost_only_as_its_complete_line
         assert_eq!(took(complete), (none.clone(), none.clone(), none.clone()), "{complete}");
     }
 }
+
+/// Where the transcript's engine ran (D185, `transcript/v1`'s optional `ran_on`), as the window reads
+/// it off its `complete` line for its maker line (D186): `processor` or the device it took, one line
+/// of text; anything else, or nothing, is no place, and the transcript still reads.
+#[test]
+fn a_transcript_says_where_its_engine_ran_only_as_its_complete_line_writes_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let header =
+        r#"{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"large-v3-turbo","language":"fr","context":null}"#;
+    let ran = |complete: &str| {
+        fs::write(folder.path().join("transcript.jsonl"), format!("{header}\n{complete}\n")).unwrap();
+        let Read::Present(transcript) = meeting::transcript(folder.path()) else {
+            panic!("not read")
+        };
+        let read = serde_json::to_value(&transcript).unwrap();
+        assert_eq!(read["complete"], true, "{complete}");
+        read["ran_on"].clone()
+    };
+    assert_eq!(ran(r#"{"type":"complete","duration":1.0,"ran_on":"Vulkan0"}"#), "Vulkan0");
+    assert_eq!(ran(r#"{"type":"complete","duration":1.0,"ran_on":"processor"}"#), "processor");
+    for complete in [
+        r#"{"type":"complete","duration":1.0}"#,
+        r#"{"type":"complete","duration":1.0,"ran_on":""}"#,
+        r#"{"type":"complete","duration":1.0,"ran_on":"Vulkan0\n"}"#,
+        r#"{"type":"complete","duration":1.0,"ran_on":null}"#,
+        r#"{"type":"complete","duration":1.0,"ran_on":0}"#,
+    ] {
+        assert_eq!(ran(complete), serde_json::Value::Null, "{complete}");
+    }
+}
