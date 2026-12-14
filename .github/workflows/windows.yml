@@ -46,6 +46,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # What this module's check and tests last built on main.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: modules/${{ matrix.module }} -> target
+          key: windows-${{ matrix.module }}
+          # Saved on main alone, restored everywhere (#1664).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: cargo check
         working-directory: modules/${{ matrix.module }}
         run: cargo check --locked --all-targets --keep-going
