@@ -9559,6 +9559,10 @@ def previous_summary_back(now: dt.datetime) -> None:
     settings = 'after = "nothing"\nreminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n'
     kept = lambda: kept_versions(meeting, "minutes")
     asides = lambda: sorted(p.name for p in meeting.iterdir() if p.name.startswith("minutes") and p.name not in ("minutes.md", "minutes-previous.md"))
+    # The trash is shared with the scenarios before: what this one sends there is read against what it held at its start.
+    trash = WORK / "data" / "Trash" / "files"
+    binned = lambda: sorted(p.name for p in trash.iterdir()) if trash.exists() else []
+    binned_before = binned()
     with Window(meetings, "fr_FR.UTF-8", settings) as browser:
         page = lambda: (browser.execute_script("location.hash = '#/'"),
                         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}"),
@@ -9587,10 +9591,8 @@ def previous_summary_back(now: dt.datetime) -> None:
               swapped and shown and named, [version_kept(browser, "minutes") or "the button absent", asides()])
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
         again = wait_for(browser, lambda b: held(meeting / "minutes.md") != first and b.execute_script(idle), 15)
-        trash = WORK / "data" / "Trash" / "files"
-        binned = lambda: sorted(p.name for p in trash.iterdir()) if trash.exists() else []
         check("the next redo: both earlier ones kept, none sent to the trash (D189)",
-              again and kept() == sorted([first, second]) and asides() == [] and binned() == [], [len(kept()), asides(), binned()])
+              again and kept() == sorted([first, second]) and asides() == [] and binned() == binned_before, [len(kept()), asides(), binned()])
         # A third: three kept, « Versions » lists them all, newest first, the oldest made current; the
         # files on disk read after each gesture (D189, criterion 2).
         third = held(meeting / "minutes.md")
@@ -9610,7 +9612,7 @@ def previous_summary_back(now: dt.datetime) -> None:
         version_back(browser, "minutes", 2)
         oldest = wait_for(None, lambda b: held(meeting / "minutes.md") == first and kept() == sorted([second, third, fourth]), 10)
         check("the oldest made current: shown, the one shown kept among the three, nothing to the trash (D189)",
-              oldest and binned() == [], [held(meeting / "minutes.md")[:60], len(kept()), binned()])
+              oldest and binned() == binned_before, [held(meeting / "minutes.md")[:60], len(kept()), binned()])
         # One deleted among three (D189, criterion 2): each kept one rewritten with its own text and time, so the row
         # listed in the middle is known; pressed, that one goes to the trash and the other two stay (ines, #1645 F2).
         files = sorted((meeting / "versions").glob("minutes-*.md"))
