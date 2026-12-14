@@ -1,6 +1,7 @@
 ---
 goal: "Diarization is decided as an engine like the others and measured again with models trained on many languages; Kitokey's models come from its own store with Hugging Face behind it; the Mac's two engines are compared on numbers; the window's last rough edges are closed; and every step of the old device trials that a runner can hold runs in CI, leaving a person only what needs one"
 status: accepted          # on the decider's word of 2026-12-14; started by cycle 16's early closure, 2026-12-14 (C5)
+# TODO(closure): after #1673 merges and `nstack deliver --write-states` runs, the coordinator sets status: closed, outcome: completed, ended_on, and cycle 18's status: accepted with its start and end
 appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, accepted by the decider the same day
 start: 2026-12-14         # cycle 16's early closure
 end: 2026-12-21           # start + appetite: the circuit breaker, where the cycle is re-planned
@@ -17,7 +18,7 @@ deliverables:
   - id: D191
     title: "Spike: does an embedding trained on many languages, with or without the number of voices given, tell voices apart on French calls well enough to name them?"
     module: null
-    state: ready
+    state: accepted          # at the closure, 2026-12-14, by hand: held by #129's line, comment 7706417473 (the processor's part read as the median, comment 7706464171); a result that goes is a delivered one
     acceptance:
       - "Given D187's program and its sets unchanged (the bench's four listening conditions, Simsamu at its pinned revision, the same excerpt of SUMM-RE, the decider's call of 2026-10-17 counted by voices and time alone), and the scoring unchanged (pyannote.metrics, no collar, overlapped speech counted), when it runs with sherpa-onnx's segmentation 3.0 and each of two embeddings trained on VoxCeleb, WeSpeaker ResNet34-LM and CAM++, each once with its clustering threshold fixed before the run and once with the reference's number of voices given (`num_clusters`), then #129 records for each combination and each set: the error rate, the voices found against the voices there, the time against the length, the models' sizes and licences"
       - "Given the local embeddings that can run through ONNX on the processor (at least those sherpa-onnx publishes: 3D-Speaker's ERes2Net and ERes2NetV2, NeMo's TitaNet, and WeSpeaker's other sizes), when a sourced analysis reads, for each, its training languages and corpora, its published speaker-verification or diarization error, its size, its time on a processor and its licence, then #129 records a ranked short list with its sources, and the two best not yet measured run under the first criterion's protocol; online services are not measured (the decider, 2026-12-14: Kitokey speaks to any OpenAI-compatible service, proven online models stay reachable, and the choice that matters is the local one)"
@@ -35,7 +36,7 @@ deliverables:
   - id: D193
     title: "Spike: on a Mac, is Apple's SpeechAnalyzer as good as Whisper on Metal, so that it could be the default?"
     module: null
-    state: ready
+    state: accepted          # at the closure, 2026-12-14, by hand: not measured, held by #129's line, comment 7705889378; a result not measured is recorded, never guessed, and the default stays Whisper
     acceptance:
       - "Given GitHub's macOS runner with Whisper on Metal (D182) and SpeechAnalyzer through kitokey-speech, when both transcribe the bench's sessions (`modules/platform/bench`) in each language the runner offers to SpeechAnalyzer, then #129 records for each engine, language and listening condition: the words wrong (`bench/counts.py`), the words added on silence, and the time against the length; a language the runner does not offer is recorded as not measured, never guessed"
       - "Given that record, when it is read against the threshold set before the runs (the engines framing of 2026-12-12: SpeechAnalyzer the default only if its median words wrong is at most Whisper's plus one point in every language measured, no condition more than two points worse, and its time at most 0.25 of the length), then the default stays Whisper unless every measured language passes and French was measured; below it, what was missing is recorded. A refuted result is a delivered one"
@@ -230,6 +231,43 @@ than Qwen3-8B; voiceprints; a person's real meetings in D193; the device trials'
 
 ## Closure
 
-<Written at the end.>
+**Closed early, 2026-12-14**, 7 days before its end, at the coordinator's request, under the decider's standing
+decision of 2026-10-29: dates are estimates, and a cycle whose deliverables are all delivered is closed and the next
+one accepted. The decider accepted cycle 18 on 2026-12-14, in their conversation with the coordinator; their approval
+of this pull request is their word for this closure. Outcome **completed**. Closed by the coordinator.
 
-**Documents brought current:** <at closure>
+**Delivered and accepted (9 of 9)**: seven from their records (`nstack deliver --write-states`), D191 and D193 by hand
+from the transcription's log issue. Each line says only what the records did not prove.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D190 | Diarization decided as an engine | #1662 (PDR-0011), #1671 (ADR-0023, PDR-0011 amended after D191) | — |
+| D191 | Spike: embeddings trained on many languages | none: #129, comments 7706417473 and 7706464171 (the first pair, 7703960148; the ranked list, 7701312980) | Goes with the number of voices given: all four embeddings find it exactly in every run of the bench, Simsamu and SUMM-RE, median error rate on Simsamu 15.3 to 16.2 %; the processor's time read as the median, at most 5 % of the length, three single runs above 11 % (two with the number given) under a load of 9 to 29 from other sessions. None goes without it: the best, CAM++ zh_en advanced, reads 39.6 % on Simsamu. CAM++ zh_en advanced is the default candidate (Apache-2.0, 28 MB), which cycle 18 integrates |
+| D192 | Models from Kitokey's store, Hugging Face behind it | #1672 | The real worker and bucket are never asked by a test; a release build reading the secrets is seen on main's first build after they exist. The worker allows one of the registry's three files; the other two come from Hugging Face until the decider adds them |
+| D193 | Spike: SpeechAnalyzer against Whisper on Metal | none: #129, comment 7705889378 (the first run, 7704909150) | Not measured: GitHub's macOS runner offers SpeechTranscriber no locale (0 supported, assets refused as « not subscribed »), French and English alike. The default stays Whisper. Replayed on the internal Mac mini once ADR-0024's runner is reopened (cycle 18, *Later*) |
+| D194 | « Versions » stays open after a delete | #1673 | — |
+| D124 | No « — » in the window's sentences | #1673 | — |
+| D195 | An engine card's place and model on two lines | #1673 | The widened audit on every shot: the attest's full e2e alone reaches them |
+| D196 | A field's focus in forced colours | #1673 | A real Windows contrast theme: no forced colours in the e2e's WebKitGTK (the sheet's human row) |
+| D197 | The device trials' runner steps in CI | #1661 | What a runner cannot do stays in #255, #482, #795 and #426: a real call, the tray, a sign-out, Gatekeeper's and SmartScreen's first refusal. #449 left as it is |
+
+**Cycle 16's person's rows** (D182, D183) stay in #1648 and #1649, as cycle 16's closure set them, and do not hold
+this closure; nor does D196's Windows contrast theme, a person's later on the decider's word of 2026-12-14.
+
+**Deferred**: none. **Carried into cycle 18**: D191's result, as the voices' contract, step and screen (D198 to D202);
+*Later*'s Whisper started again on the processor (D203, D204); D193's replay on the Mac mini, in cycle 18's *Later*.
+
+**Success criteria moved**: none recorded at this closure.
+
+**Due at this closure**: none (`nstack plan`, C10). No accepted record's criterion names cycle 17; ADR-0017's
+**2026-12-18** belongs to a superseded record (ADR-0022); the next dates are **2026-12-31** (ADR-0014, ADR-0020),
+then **2027-01-31** (ADR-0022, ADR-0024, PDR-0007) and **2027-03-31** (PDR-0011, ADR-0023, PDR-0008).
+
+**Documents brought current:** PDR-0011, telling the voices apart is an engine the person chooses (D190, #1662,
+amended in #1671); ADR-0023, the voices told apart behind one interface (D190, #1671); ADR-0024, the macOS jobs of
+main on the internal Mac mini (#1669), where D193 is replayed; `docs/pdr/README.md` and `docs/adr/README.md`, their
+rows (#1662, #1669, #1671); `docs/privacy.md`'s « What leaves your computer », the worker's, the bucket's and Hugging
+Face's hosts and the IP address each receives, in both languages (D192, #1672, which closes #1506);
+`modules/shell/MANIFEST.yaml`, its `hmac` dependency (D192, #1672); the device trials' bodies, each naming what CI
+holds instead (D197, #1661). The front page and the module map did not change: no module was created or moved.
+Cycle 18's file, started by this pull request.
