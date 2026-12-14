@@ -29,6 +29,7 @@ use crate::{
     confidential::Wait,
     engines::{State, Writing},
     model::{self, Failed, Published},
+    store::{self, Store},
 };
 
 /// Who writes, until the engine is asked its address: this computer's, so that no agreement is
@@ -566,6 +567,13 @@ pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut
     let to = models.join(MODEL);
     model::room(published, &to)?;
     model::fetch_checked(published, address, &to, progress)
+}
+
+/// As `fetch`, asked of Kitokey's store first when one is given, its published address after (D192).
+pub fn fetch_from(published: &Published, store: Option<&Store>, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let to = models.join(MODEL);
+    model::room(published, &to)?;
+    store::fetch(published, store, &to, progress)
 }
 
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.

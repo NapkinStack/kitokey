@@ -51,7 +51,7 @@ use kitokey_shell::{
     speakers::{self, Speakers},
     speech,
     speeds::{self, Speeds, Step},
-    spoken,
+    spoken, store,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
     trial, versions, voices,
@@ -5918,7 +5918,7 @@ fn published() -> Published {
 fn published_at(index: usize) -> Published {
     // The list may have been read again since the index was taken: none there is the default.
     let listed = offered().get(index).map_or(model::DEFAULT, |listed| listed.published);
-    published_named(index).unwrap_or(listed)
+    published_named(index).unwrap_or_else(|| store::shown(listed, store::BUILT.as_ref()))
 }
 
 /// What `KITOKEY_MODEL_PUBLISHED` says of one of the models offered, if it says it.
@@ -6089,7 +6089,9 @@ fn llm_published() -> Option<Published> {
             sha256: leaked(sha256),
         });
     }
-    registry::engine(registry::SHIPPED).ok()
+    registry::engine(registry::SHIPPED)
+        .ok()
+        .map(|listed| store::shown(listed, store::BUILT.as_ref()))
 }
 
 /// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
@@ -6122,7 +6124,13 @@ fn llm_fetch(app: AppHandle) {
     *shell.llm_failed.lock().unwrap() = None;
     let app = app.clone();
     std::thread::spawn(move || {
-        let outcome = llm::fetch(&wanted, wanted.address, &models_folder(), &mut |held| {
+        // A model named for a trial (the e2e's fakes) is never asked of the store (D192).
+        let shop = if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
+            None
+        } else {
+            store::BUILT
+        };
+        let outcome = llm::fetch_from(&wanted, shop.as_ref(), &models_folder(), &mut |held| {
             if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
                 *far = held;
             }
@@ -6170,7 +6178,10 @@ fn fetch(app: &AppHandle, index: usize) {
     // The list read once: its address and the file it is kept as are one model's, whatever is
     // read again meanwhile.
     let listed = offered().get(index).map_or(model::DEFAULT, |listed| listed.published);
-    let wanted = published_named(index).unwrap_or(listed);
+    // A model named for a trial (the e2e's fakes) is never asked of the store (D192).
+    let named = published_named(index);
+    let shop = if named.is_some() { None } else { store::BUILT };
+    let wanted = named.unwrap_or_else(|| store::shown(listed, shop.as_ref()));
     let file = model::file(&listed);
     let to = models_folder().join(file);
     // The tray's entry is the default model's: it says how far that one is, and waits while
@@ -6192,7 +6203,7 @@ fn fetch(app: &AppHandle, index: usize) {
     let app = app.clone();
     std::thread::spawn(move || {
         let mut shown = String::new();
-        let outcome = model::fetch(&wanted, wanted.address, &to, &mut |held| {
+        let outcome = store::fetch(&wanted, shop.as_ref(), &to, &mut |held| {
             if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
                 *far = held;
             }
@@ -6201,7 +6212,8 @@ fn fetch(app: &AppHandle, index: usize) {
                 shown.clone_from(&text);
                 label(&app, said(&app, held), false);
             }
-        });
+        })
+        .map_err(|failed| failed.to_string());
         let shell = app.state::<Shell>();
         *shell.fetched.lock().unwrap() = None;
         *shell.fetching.lock().unwrap() = false;
