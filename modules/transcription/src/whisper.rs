@@ -93,7 +93,10 @@ impl<S: tracing::Subscriber> Layer<S> for Said {
 fn ran_on(lines: impl IntoIterator<Item = String>) -> Option<(String, String)> {
     let mut place = None;
     for line in lines {
-        let said = line.split_once(": ").map_or(line.as_str(), |(_, said)| said).trim();
+        // Only the device's choice: `whisper_backend_init` then names the processor's helpers.
+        let Some(said) = line.trim().strip_prefix("whisper_backend_init_gpu: ") else {
+            continue;
+        };
         if let Some(device) = said.strip_prefix("using ").and_then(|rest| rest.strip_suffix(" backend")) {
             place = Some((device.to_string(), line.clone()));
         } else if said == "no GPU found" || said.starts_with("failed to initialize ") {
@@ -560,6 +563,18 @@ mod tests {
         );
         assert_eq!(said(&["whisper_init_state: kv self size = 6.29 MB", found]), None);
         assert_eq!(said(&[]), None);
+        // After the device, `whisper_backend_init` names the processor's helpers (BLAS on a Mac):
+        // they are not where it ran (the Mac's app job read « BLAS », #1634).
+        let blas = "whisper_backend_init: using BLAS backend";
+        assert_eq!(
+            said(&["whisper_backend_init_gpu: using MTL0 backend", blas]).as_deref(),
+            Some("MTL0")
+        );
+        assert_eq!(
+            said(&["whisper_backend_init_gpu: no GPU found", blas]).as_deref(),
+            Some("processor")
+        );
+        assert_eq!(said(&["whisper_backend_init: failed to initialize BLAS backend"]), None);
     }
 
     use super::*;
