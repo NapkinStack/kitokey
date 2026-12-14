@@ -29,6 +29,7 @@ getrandom = "0.3.4"
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 icu_properties = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 sha2 = "0.10.9"
+hmac = "0.12.1"
 sys-locale = "0.3.2"
 tauri = { version = "2.12.3", features = ["tray-icon", "image-png"] }
 tauri-plugin-notification = "2"

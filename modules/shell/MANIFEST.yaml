@@ -175,6 +175,14 @@ dependencies:
     purpose: Checks a fetched model against its published SHA-256 before it is used
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, fingerprint, in src/model.rs; any SHA-256.
+  - name: hmac
+    purpose: >
+      Signs what the shell asks the decider's signing worker for a model's address in Kitokey's store (D192):
+      HMAC-SHA256, RustCrypto's, already in the tree at 0.12.1 beside sha2
+    adr: docs/adr/0010-the-models-offered-are-a-list-kept-in-the-repository.md
+    exit_strategy: >
+      One function, signature in src/store.rs; any HMAC-SHA256. Without it a build asks no worker and
+      downloads from Hugging Face alone.
   - name: pulldown-cmark
     purpose: >
       Renders a session's minutes from CommonMark, the reader kitokey-summary judged them with, and reads their

@@ -44,6 +44,7 @@ pub mod speakers;
 pub mod speech;
 pub mod speeds;
 pub mod spoken;
+pub mod store;
 pub mod summarising;
 pub mod transcription;
 pub mod trial;
