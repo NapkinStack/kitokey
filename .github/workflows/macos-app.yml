@@ -65,6 +65,12 @@ jobs:
 
       - name: Every program, then the app
         run: nstack release
+        env:
+          # D192: the decider's signing worker, its address and its secret, built into the shell; only on
+          # main, never on a pull request nor a run started on another branch: there the build downloads
+          # from Hugging Face alone, as a build without them does.
+          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D38's first criterion, read on the zip a colleague downloads.
       - name: The app, judged

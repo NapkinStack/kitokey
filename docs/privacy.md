@@ -1,13 +1,13 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-07. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-14. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
 flowchart LR
     M["Your microphone,<br/>your computer's sound"]:::here --> W["Kitokey,<br/>on your computer"]:::here --> F["Your meetings folder"]:::here
     W -. "only for the service you chose" .-> S["A service you named"]:::out
-    W -. "only when you click" .-> D["huggingface.co,<br/>raw.githubusercontent.com"]:::out
+    W -. "only when you click" .-> D["Kitokey's store on Cloudflare,<br/>huggingface.co,<br/>raw.githubusercontent.com"]:::out
     W -. "only when you send it" .-> C["A channel you set up:<br/>Slack, Discord, a webhook"]:::out
     classDef here fill:#065f46,color:#fff
     classDef out fill:#7c2d12,color:#fff
@@ -49,12 +49,16 @@ only when you do one of these:
 | A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.openai.com` |
 | A service to write the minutes | The transcript, the names you gave its speakers and the context | The service you chose: `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, or the address you typed |
 | Test the service chosen for the minutes (« Test », a click) | A short sentence, nothing from your meetings | That service |
-| Download a speech model (a click) | A request for that file | `huggingface.co` |
-| Download the summary engine's model (a click) | A request for that file | `huggingface.co` |
+| Download a speech model (a click) | A request for that file | Kitokey's signing service on Cloudflare Workers (the host the button names), then Kitokey's store, `*.r2.cloudflarestorage.com` (Cloudflare R2); when they refuse, `huggingface.co`, then its file host after the redirect, `*.hf.co` |
+| Download the summary engine's model (a click) | A request for that file | The same hosts, in the same order |
 | Read the list of models again (a click) | A request for that file | `raw.githubusercontent.com` |
 | Download a model through Ollama (a click) | Ollama's own request | Ollama, a program of its own, from its registry |
 | Send a summary to a channel (« Send… » on a meeting's page, then its name; before a first send to it, and every time for a confidential meeting, « Send » once more) | The meeting's title, its summary and its actions, never the sound, never the transcript | The webhook address you pasted for that channel in Settings: Slack, Discord, or another webhook |
 | Add a date to Google Calendar (« Dates mentioned », a date ticked, then « Open in Google Calendar ») | The action's words and who, its date, the passage and the meeting's name, in the link | `calendar.google.com`, in your browser, under Google's own policy; never for a confidential meeting |
+
+Each of these requests carries your computer's IP address, as any request on the Internet does:
+the hosts it reaches receive it, under their own policy (Cloudflare's, Hugging Face's, GitHub's for
+`raw.githubusercontent.com`). Nothing of a meeting goes with a download: only the name of the file.
 
 On Windows, Kitokey asks the Microsoft Store whether you bought it, each time you start a
 recording: the Store answers, under Microsoft's own policy; nothing of a meeting goes with it.
@@ -147,12 +151,17 @@ part que si vous faites l'un de ces choix :
 | Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.openai.com` |
 | Un service pour écrire le compte rendu | La transcription, les noms que vous avez donnés aux intervenants et le contexte | Le service choisi : `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, ou l'adresse saisie |
 | Tester le service choisi pour le compte rendu (« Tester », un clic) | Une courte phrase, rien de vos réunions | Ce service |
-| Télécharger un modèle de parole (un clic) | La demande de ce fichier | `huggingface.co` |
-| Télécharger le modèle du moteur de rédaction (un clic) | La demande de ce fichier | `huggingface.co` |
+| Télécharger un modèle de parole (un clic) | La demande de ce fichier | Le service de signature de Kitokey sur Cloudflare Workers (l'hôte que nomme le bouton), puis le stockage de Kitokey, `*.r2.cloudflarestorage.com` (Cloudflare R2) ; s'ils refusent, `huggingface.co`, puis son hôte de fichiers après la redirection, `*.hf.co` |
+| Télécharger le modèle du moteur de rédaction (un clic) | La demande de ce fichier | Les mêmes hôtes, dans le même ordre |
 | Relire la liste des modèles (un clic) | La demande de ce fichier | `raw.githubusercontent.com` |
 | Télécharger un modèle par Ollama (un clic) | La demande d'Ollama elle-même | Ollama, un programme à part, depuis son registre |
 | Envoyer un compte rendu vers un canal (« Envoyer… » sur la page d'une réunion, puis son nom ; avant un premier envoi vers lui, et à chaque fois pour une réunion confidentielle, « Envoyer » une fois de plus) | Le titre de la réunion, son compte rendu et ses actions, jamais le son, jamais la transcription | L'adresse de webhook collée pour ce canal dans les Réglages : Slack, Discord ou un autre webhook |
 | Ajouter une date à Google Agenda (« Dates mentionnées », une date cochée, puis « Ouvrir dans Google Agenda ») | Les mots de l'action et le « qui », sa date, le passage et le nom de la réunion, dans le lien | `calendar.google.com`, dans votre navigateur, sous la politique de Google ; jamais pour une réunion confidentielle |
+
+Chacune de ces demandes porte l'adresse IP de votre ordinateur, comme toute demande sur Internet :
+les hôtes qu'elle atteint la reçoivent, selon leur propre politique (celle de Cloudflare, de Hugging
+Face, de GitHub pour `raw.githubusercontent.com`). Rien d'une réunion ne part avec un téléchargement :
+seulement le nom du fichier.
 
 Sous Windows, Kitokey demande au Microsoft Store si vous l'avez acheté, à chaque enregistrement
 lancé : le Store répond, selon la politique de Microsoft ; rien d'une réunion ne part avec.
