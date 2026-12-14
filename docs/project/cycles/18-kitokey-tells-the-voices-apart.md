@@ -151,8 +151,8 @@ on 8 threads).
 
 The shell starts the step as it starts transcription (ADR-0013) and passes the engine, the model's files and the
 number. The registry's hosts stay those D192 allows; if the first entry's files live only on GitHub's release host,
-they are fetched from their Hugging Face mirror, or the host is added with `security.md`'s review *(framer, to
-confirm)*.
+they are fetched from their Hugging Face mirror; no host is added (the coordinator's choice of 2026-12-15: the
+allowed hosts stay D192's).
 
 ### D201
 
@@ -223,8 +223,8 @@ meeting recorded before its transcript had a `made`, except through « Refaire �
 **Not blocking:**
 1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D202's fourth criterion, then
    D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
-2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does; `--device none` would repeat
-   kitokey-llm's *(framer, to confirm)*.
+2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does (the coordinator's choice of
+   2026-12-15; `--device none` would repeat kitokey-llm's).
 3. D199 in two pull requests if it passes the budget; the lot stays one deliverable.
 
 ## Closure
