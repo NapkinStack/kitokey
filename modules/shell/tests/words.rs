@@ -3466,5 +3466,10 @@ fn where_an_engine_ran_is_said_as_the_graphics_card_or_the_processor() {
 #[test]
 fn no_sentence_waits_for_its_dash_to_be_rewritten() {
     let waiting: Vec<_> = STILL_WRONG.lines().filter(|line| line.starts_with("dash ")).collect();
-    assert!(waiting.is_empty(), "{} sentences still hold « — »:\n{}", waiting.len(), waiting.join("\n"));
+    assert!(
+        waiting.is_empty(),
+        "{} sentences still hold « — »:\n{}",
+        waiting.len(),
+        waiting.join("\n")
+    );
 }
