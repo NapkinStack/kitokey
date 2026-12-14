@@ -16938,8 +16938,16 @@ def player_drawn(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         browser.execute_script(stub)
         browser.execute_script(f"location.hash = '#/meeting/{playable.name}'")
-        drawn = wait_for(browser, lambda b: (b.execute_script(READ) or {}).get("max", 0) >= 79, 15)
-        got = browser.execute_script(READ) or {}
+        # The read that held is the one checked: a redraw gives a new .wave, its columns only at its next frame, on
+        # main as here (i-dm2-main1, i-dm2-head2), and a second read could land in it (i-l2-wide1 at 312d5f65).
+        held = [{}]
+
+        def ready(b) -> bool:
+            held[0] = b.execute_script(READ) or {}
+            return held[0].get("max", 0) >= 79
+
+        drawn = wait_for(browser, ready, 15)
+        got = held[0]
         check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
               drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
         themed = []
