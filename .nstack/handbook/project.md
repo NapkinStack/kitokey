@@ -60,7 +60,7 @@ missing.
 | Check | When | Rules |
 |---|---|---|
 | The plan, a fitness function | Every push | Formats; one accepted cycle at a time, under an accepted charter; `end` = `start` + the appetite; acceptance criteria once a deliverable is ready; closures recorded; a discovery decided with its decider and date, a charter only after a go. A charter, a cycle or a deliverable still holding the template's words — a `<placeholder>`, or an opening TODO — is refused; code in backticks, such as `` `<select>` ``, is code, never the template's words. A decision record due at a closure and not yet read is warned of, never refused (C10) |
-| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — each of a lot's, one `Deliverable:` line each, at most `lot_size` of one module —, in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, naming none without its `Deliverable:` line, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
+| The pull request check | Every pull request changing a module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/`, unless the manifest moves its criticality or its user-visible surface; not a framework update — **once the charter is accepted** | An accepted cycle; not past its end date; a ready or in-progress deliverable named — each of a lot's, one `Deliverable:` line each, at most `lot_size` of one module, one of no module on its own —, in the title too, as the squash leaves it: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, naming none without its `Deliverable:` line, and on GitHub the one commit's subject of a single-commit pull request —, and, when someone holds it, delivered by its holder — or the `out-of-cycle` label with its justification. An accepted charter changed with no decision record is warned of (C9); on any pull request, a cycle it leaves `proposed` with no `accepted_on`, which its approval does not accept (C11) |
 
 ## A cycle's progress
 
@@ -131,9 +131,28 @@ hand from the plan moving: the plan is edited in the cycle files, in a pull requ
 finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
 repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
 is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
-made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
+made, is never touched — but one a deliverable names as taken up, below —, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.
+
+**An issue filed before the cycle.** A deliverable that takes up an open issue names it in the cycle
+file — `issues: ["#40"]` —, so that the subject is counted once. When the cycle is shown, the board
+closes that issue as a duplicate (*not planned* where the forge refuses that reason), once, and
+comments on it — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if anyone,
+told to claim the deliverable. It never closes one tied to a deliverable dropped or deferred, and reopens
+the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
+cycle — never while another deliverable still planned takes it up: then it stays closed and a
+comment hands it over to that deliverable, the usual case of work carried over under a new id. A
+person who reopens a taken issue is left alone, whichever deliverable took it, and one they then
+close as completed stays closed — closed again as duplicate or not planned, it reads as the board's
+close. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
+it by hand. Only a person's open issue is taken: a pull request or the display's own issue is said
+and left. `nstack board --dry-run`, and the preview of a proposed cycle in its framing pull request,
+list every issue the board would close; `nstack plan` shows `takes #40` beside the deliverable. On a
+public repository the comment and the closing are public, on a stranger's issue too: the cycle file
+names it in a pull request the decider approves.
+A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
+already closed, as a duplicate of the deliverable.
 
 ## The project across its cycles
 
@@ -209,6 +228,22 @@ of one agent are therefore one holder. The hold keeps every session put on it, w
 `session <it> (+N earlier)`, and a renewal from an earlier session makes it the latest again. K5's
 failure lists them all: the sessions it accepts. A renewed
 hold with no work branch left gets its first one again, unless the deliverable is merged.
+What is said of a hold also names its **agent** — `held by @alice, agent shop-dev[bot], session …` —:
+the GitHub App account its events were committed as, so that five agents of one person read apart.
+A person's own address names no agent, and nothing is said.
+
+`nstack plan --json` gives the same reading as one JSON object, for a team's own status page or script,
+so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed without a
+new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you` (the lines, or
+null) and `needs_you_unknown` (why they cannot be said, or null); `checks` (`passed`, and `said`, the
+findings' text); `cycle` (`name`, `progress`, or null); `project` (its lines); `holds` (null with no
+accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` — why the holds were not read, or
+null —, `held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says
+it —, `shallow`); `issues`. Each of `deliverables` and `issues` is `{id, state, person, agents,
+sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
+(`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
+times in UTC (`2026-12-14T08:00:00Z`); a deliverable's also has `takes`, the issue numbers its `issues:` names (`[40]`, or `[]`). The exit is
+the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
