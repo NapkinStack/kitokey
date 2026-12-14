@@ -8224,6 +8224,10 @@ def waveform_at_first_opening(now: dt.datetime) -> None:
     live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
     with Window(meetings, "fr_FR.UTF-8", f'after = "transcript"\nreminder = false\nmodel = "{model}"\n') as browser:
         browser.set_window_size(1100, 800)
+        # Recorded from Settings: `#/` would show the meeting beside the list (D61) and ask its peaks itself, so a
+        # peaks file found below would prove nothing of the transcription's own (i-d188-red1 at 95909f84).
+        browser.execute_script("location.hash = '#/settings'")
+        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
         browser.find_element(By.ID, "record").click()
         started = wait_for(browser, lambda b: (recording / "session.json").exists() and live(b), 10)
         # A press within half a second is the start's own (D68).
@@ -8234,8 +8238,6 @@ def waveform_at_first_opening(now: dt.datetime) -> None:
         made = wait_for(browser, lambda b: transcript.is_file() and '"complete"' in transcript.read_text() and kept.is_file(), 20)
         check("a meeting just recorded: its transcript made, its peaks kept in its derived/ before its page asks for them (D188)",
               started and made, sorted(p.name for p in recording.iterdir()) if recording.exists() else None)
-        browser.execute_script("location.hash = '#/settings'")
-        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
         opened = arrival(browser, recording.name)
         kinds = opened.get("kinds", [])
         check("its page opened for the first time: the waveform drawn, never who spoke first — no .relief before .wave (D188)",
