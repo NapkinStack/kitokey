@@ -148,22 +148,77 @@ fn a_worker_that_refuses_or_does_not_answer_gives_the_same_file_from_hugging_fac
     }
 }
 
+/// Asks a played server once, after the download: the request lines it then gives say whether
+/// the download asked it before. A server whose answers were all taken refuses the probe: the
+/// test fails at once rather than waiting.
+fn probed(root: &str, asked: thread::JoinHandle<Vec<String>>) -> Vec<String> {
+    let mut stream = std::net::TcpStream::connect(root.trim_start_matches("http://").trim_end_matches('/')).unwrap();
+    stream.write_all(b"GET /probe HTTP/1.1\r\nHost: probe\r\n\r\n").unwrap();
+    asked.join().unwrap()
+}
+
 #[test]
 fn an_address_outside_the_bucket_is_never_asked_and_hugging_face_is() {
-    for elsewhere in ["https://elsewhere.example/kitokey-models/", "not an address"] {
+    // Another server serving the right file: only the bucket check keeps it from being asked.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (elsewhere, elsewhere_asked) = played(vec![(200, file())]);
+    let (bucket, bucket_asked) = played(vec![(200, file())]);
+    let (worker, _) = played(vec![(200, signed(&format!("{elsewhere}kitokey-models/{FILE}")))]);
+    let (hugging_face, asked) = played(vec![(200, file()), (200, Vec::new())]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    store::fetch(&published(&hugging_face, &file()), Some(&store), &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(probed(&elsewhere, elsewhere_asked), ["GET /probe HTTP/1.1"]);
+    assert_eq!(probed(&bucket, bucket_asked), ["GET /probe HTTP/1.1"]);
+    assert_eq!(
+        probed(&hugging_face, asked),
+        [format!("GET /{FILE} HTTP/1.1"), "GET /probe HTTP/1.1".into()]
+    );
+    // An answer that is no address at all.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (worker, _) = played(vec![(200, signed("not an address"))]);
+    let (hugging_face, asked) = played(vec![(200, file())]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: "https://bucket.invalid/kitokey-models/",
+    };
+    store::fetch(&published(&hugging_face, &file()), Some(&store), &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(asked.join().unwrap().len(), 1);
+}
+
+#[test]
+fn an_address_in_the_bucket_for_another_file_is_never_asked_and_hugging_face_is() {
+    for other in [
+        "ggml-small-q8_0.bin",
+        "ggml-large-v3-turbo-q8_0.bin.part",
+        "x/ggml-large-v3-turbo-q8_0.bin",
+    ] {
         let folder = tempfile::tempdir().unwrap();
         let to = folder.path().join(FILE);
-        let (worker, _) = played(vec![(200, signed(&format!("{elsewhere}{FILE}")))]);
-        let (hugging_face, asked) = played(vec![(200, file())]);
-        let bucket = "https://bucket.invalid/kitokey-models/";
+        let (bucket, bucket_asked) = played(vec![(200, file())]);
+        let (worker, _) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{other}")))]);
+        let (hugging_face, asked) = played(vec![(200, file()), (200, Vec::new())]);
         let store = Store {
             worker: &worker,
             secret: FAKE_SECRET,
-            bucket,
+            bucket: &format!("{bucket}kitokey-models/"),
         };
         store::fetch(&published(&hugging_face, &file()), Some(&store), &to, &mut |_| {}).unwrap();
-        assert_eq!(fs::read(&to).unwrap(), file());
-        assert_eq!(asked.join().unwrap().len(), 1);
+        assert_eq!(fs::read(&to).unwrap(), file(), "{other}");
+        assert_eq!(probed(&bucket, bucket_asked), ["GET /probe HTTP/1.1"], "{other}");
+        assert_eq!(
+            probed(&hugging_face, asked),
+            [format!("GET /{FILE} HTTP/1.1"), "GET /probe HTTP/1.1".into()],
+            "{other}"
+        );
     }
 }
 
