@@ -1,0 +1,66 @@
+name: Ubuntu app
+
+# The .deb an Ubuntu 24.04 colleague installs (D27), made by `nstack release` — every program built in an
+# Ubuntu 24.04 container, as for the PPA's users' system — and held by install's e2e (D197): installed with
+# apt in an Ubuntu 24.04 that never saw Kitokey, its desktop entry and icon in place, Kitokey started as its
+# user under a virtual display (Xvfb), removed with the meetings and settings kept, installed again. Kept
+# 7 days on the run, as the Mac's and Windows' builds. Built on main and on a pull request that changes
+# install, which makes it, and on demand; what compiles is each module's own check, on every change.
+
+on:
+  pull_request:
+    paths:
+      - "modules/install/**"
+      - ".github/workflows/ubuntu-app.yml"
+  push:
+    branches: [main]
+    paths:
+      - "modules/capture/**"
+      - "modules/summary/**"
+      - "modules/export/**"
+      - "modules/send/**"
+      - "modules/transcription/**"
+      - "modules/shell/**"
+      - "modules/install/**"
+      - ".github/workflows/ubuntu-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Ubuntu — the .deb, installed and started
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      KITOKEY_TARGET: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: NapkinStack, the project version
+        run: bash .nstack/install-engine.sh
+
+      - name: Every program, then the .deb
+        run: nstack release
+
+      # D197 (#255's steps 1, 2 and 5 up to the desktop a person sees): e2e.sh, given the package.
+      - name: Installed with apt, started under a virtual display, removed and installed again
+        run: bash modules/install/scripts/e2e.sh dist/install/kitokey_*_amd64.deb
+
+      - name: The .deb, kept for the colleagues
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-ubuntu-24.04-amd64
+          path: dist/install/kitokey_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 7

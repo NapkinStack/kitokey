@@ -109,6 +109,39 @@ jobs:
           echo "$said"
           grep -qF "(build ${tag#b}, commit " <<<"$said"
 
+      # D197 (#482's first steps, SmartScreen's refusal a person's): the zip's Kitokey.exe started as a
+      # double-click starts it, its first window open, and still running 15 s later. Its logs in a folder of
+      # the step's own; trial.ps1's package below starts with no settings of this start (its own data).
+      - name: The zip's Kitokey, started and still running
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $unpacked = Join-Path $env:RUNNER_TEMP 'zip-started'
+          Expand-Archive (Get-Item dist/install/Kitokey-*-windows-x64.zip).FullName $unpacked
+          $env:KITOKEY_LOG_DIR = Join-Path $env:RUNNER_TEMP 'zip-started-logs'
+          $program = Join-Path $unpacked 'Kitokey\kitokey.exe'
+          $started = Start-Process $program -WorkingDirectory (Split-Path $program) -PassThru
+          $deadline = (Get-Date).AddSeconds(60)
+          do {
+            Start-Sleep -Seconds 1
+            $started.Refresh()
+            if ($started.HasExited) { throw "Kitokey ended before its first window, code $($started.ExitCode)" }
+          } until ($started.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+          if ($started.MainWindowHandle -eq 0) { throw 'no first window within 60 s' }
+          "its first window open: $($started.MainWindowTitle)"
+          $deadline = (Get-Date).AddSeconds(30)
+          do {
+            $shown = Get-ChildItem $env:KITOKEY_LOG_DIR -Filter 'shell.*.jsonl' -ErrorAction SilentlyContinue |
+              Get-Content | Where-Object { $_ -like '*"message":"shell.welcome_shown"*' }
+            if (-not $shown) { Start-Sleep -Seconds 1 }
+          } until ($shown -or (Get-Date) -gt $deadline)
+          if (-not $shown) { throw 'the log does not say the first window was shown' }
+          Start-Sleep -Seconds 15
+          $started.Refresh()
+          if ($started.HasExited) { throw "Kitokey ended after its first window, code $($started.ExitCode)" }
+          'still running 15 s later'
+          Stop-Process -Id $started.Id -Force
+
       # The Server Core proof below needs Docker's engine; GitHub's Windows runner may leave its service stopped.
       - name: Docker's engine, started
         shell: pwsh

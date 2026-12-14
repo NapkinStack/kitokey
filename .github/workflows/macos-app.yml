@@ -106,6 +106,29 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -q '^Signature=adhoc'
 
+      # D197 (#426's first steps, up to Gatekeeper's refusal, a person's): the app opened as Finder opens it,
+      # its first window shown — its log says so —, and still running 15 s later. Unzipped here, never
+      # downloaded: no quarantine, so Gatekeeper does not ask.
+      - name: The app, opened and still running
+        run: |
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          logs=$HOME/Library/Logs/Kitokey
+          shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
+          before=$(shown)
+          open "$unpacked/Kitokey.app"
+          for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
+          if [ "$(shown)" -le "$before" ]; then
+            echo "::error::no first window within 60 s"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
+          echo "its first window shown"
+          sleep 15
+          if ! pgrep -xl kitokey; then
+            echo "::error::Kitokey ended after its first window"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
+          echo "still running 15 s later"
+          pkill -x kitokey
+
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
       - name: Whisper on the Mac, and where it ran
