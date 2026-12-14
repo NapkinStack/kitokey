@@ -50,7 +50,7 @@ use kitokey_shell::{
     spoken,
     summarising::{self, Summarising},
     transcription::{self, Hearer, Made, Transcription},
-    trial, voices,
+    trial, versions, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
 };
 
@@ -898,65 +898,34 @@ fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{meeting, minutes, replace_kept, system_dark};
-    use std::cell::RefCell;
+    use super::{Versions, system_dark};
+    use std::path::PathBuf;
 
     #[test]
-    fn the_version_kept_is_replaced_in_one_step_never_missing_and_the_one_replaced_goes_to_the_trash_after() {
-        let folder = std::env::temp_dir().join(format!("kitokey-kept-{}", std::process::id()));
-        for name in [minutes::PREVIOUS, meeting::PREVIOUS] {
-            let _ = std::fs::remove_dir_all(&folder);
-            std::fs::create_dir_all(&folder).unwrap();
-            let (kept, aside) = (folder.join(name), folder.join("before"));
-            // A meeting's first redo, none kept yet: the one replaced becomes the one kept, nothing goes to the trash.
-            std::fs::write(&aside, "old").unwrap();
-            let trashed = RefCell::new(0);
-            replace_kept(&folder, &aside, name, |_| {
-                *trashed.borrow_mut() += 1;
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(
-                (std::fs::read_to_string(&kept).unwrap(), trashed.into_inner()),
-                ("old".to_string(), 0),
-                "{name}"
-            );
-            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "{name}");
-
-            std::fs::write(&aside, "new").unwrap();
-            // A crash after the second name left it behind, the same file as the one kept: replaced, never emptied.
-            std::fs::create_dir_all(folder.join(".replaced")).unwrap();
-            std::fs::hard_link(&kept, folder.join(".replaced").join(name)).unwrap();
-            // What the trash is given, and what a reader of the kept version finds at that moment.
-            let seen = RefCell::new(Vec::new());
-            replace_kept(&folder, &aside, name, |gone| {
-                let at_kept = std::fs::read_to_string(&kept).ok();
-                let called = gone.file_name().map(|called| called.to_string_lossy().into_owned());
-                seen.borrow_mut().push((called, std::fs::read_to_string(gone).unwrap(), at_kept));
-                std::fs::remove_file(gone)
-            })
-            .unwrap();
-            // In the trash under its own name, as before (D113; e2e « Try again after a Refaire… »).
-            assert_eq!(
-                seen.into_inner(),
-                [(Some(name.to_string()), "old".to_string(), Some("new".to_string()))],
-                "{name}"
-            );
-            let left: Vec<_> = std::fs::read_dir(&folder)
-                .unwrap()
-                .map(|entry| entry.unwrap().file_name())
-                .collect();
-            assert_eq!(left, [name], "{name}");
-
-            // The trash refused: each stays where it was, the new one set aside, the one kept before in its place.
-            std::fs::write(&aside, "newer").unwrap();
-            let refused = replace_kept(&folder, &aside, name, |_| Err(std::io::Error::other("no trash")));
-            assert!(refused.is_err(), "{name}");
-            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "new", "{name}");
-            assert_eq!(std::fs::read_to_string(&aside).unwrap(), "newer", "{name}");
-            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "{name}");
-        }
-        let _ = std::fs::remove_dir_all(&folder);
+    fn a_kept_transcript_comes_back_with_the_summary_made_on_it_among_three() {
+        let at = |hour: u32| Some(chrono::DateTime::parse_from_rfc3339(&format!("2026-12-14T{hour:02}:00:00+01:00")).unwrap());
+        let file = |name: &str| PathBuf::from(name);
+        // Three transcripts made at 9, 11 and 13 h, the one shown the newest; a summary made after each.
+        let all = Versions {
+            transcripts: vec![(file("t13"), at(13)), (file("t9"), at(9)), (file("t11"), at(11))],
+            minutes: vec![(file("m14"), at(14)), (file("m12"), at(12)), (file("m10"), at(10))],
+        };
+        assert_eq!(all.paired(&file("t9")), Some(file("m10")));
+        assert_eq!(all.paired(&file("t11")), Some(file("m12")));
+        assert!(!all.minutes_on_other());
+        // The summary shown made on the transcript of 11 h: none comes back with a kept one, and the page says so.
+        let other = Versions {
+            minutes: vec![(file("m12"), at(12)), (file("m10"), at(10))],
+            ..all
+        };
+        assert_eq!(other.paired(&file("t9")), None);
+        assert!(other.minutes_on_other());
+        // A kept transcript no summary was made on comes back alone.
+        let alone = Versions {
+            transcripts: vec![(file("t13"), at(13)), (file("t11"), at(11))],
+            minutes: vec![(file("m14"), at(14))],
+        };
+        assert_eq!(alone.paired(&file("t11")), None);
     }
 
     #[test]
@@ -2012,84 +1981,105 @@ struct Opened {
     system_language: &'static str,
     /// The steps whose own model is gone (D91): Settings' choice makes them, said on the page.
     models_gone: Vec<meeting_models::Step>,
-    /// The last summary a redo replaced, kept beside it (D113): when it was made, and by what.
-    previous_minutes: Option<Previous>,
+    /// Every summary a redo or a version made current replaced, kept (D113, D189), newest first: when each
+    /// was made, and by what.
+    kept_minutes: Vec<Previous>,
     /// The names the user gave its two sides (#1205); none where the meeting cannot hold them — before
     /// session-audio/v3 —: the page then offers no naming.
     speakers: Option<SpeakersShown>,
     /// The voices a person gave lines, keyed `<track>/<voice>`: their names (D131).
     voices: std::collections::BTreeMap<String, String>,
-    /// The lines given a voice in the transcript a redo replaced that the one shown holds no line for (D131):
+    /// The lines given a voice in the newest transcript kept that the one shown holds no line for (D131):
     /// the page says how many, the earlier version keeping them.
     voices_lost: usize,
-    /// The last transcript a redo replaced, the same way (D113).
-    previous_transcript: Option<Previous>,
+    /// Every transcript kept, the same way (D113, D189).
+    kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
     /// the page says so beside it, never presenting it as this one's.
     minutes_other_version: bool,
 }
 
-/// When each file of a meeting's two versions was made (D113, #1070): the transcript shown and the one
-/// kept, the summary shown and the one kept — none where the file is absent or says no time.
+type MadeAt = Option<chrono::DateTime<chrono::FixedOffset>>;
+
+/// When each version of a meeting's transcript and summary was made (D113, D189, #1070): the one shown first,
+/// then each kept (`versions`) — none where the file is absent or says no time.
 struct Versions {
-    transcript: Option<chrono::DateTime<chrono::FixedOffset>>,
-    transcript_kept: Option<chrono::DateTime<chrono::FixedOffset>>,
-    minutes: Option<chrono::DateTime<chrono::FixedOffset>>,
-    minutes_kept: Option<chrono::DateTime<chrono::FixedOffset>>,
+    transcripts: Vec<(PathBuf, MadeAt)>,
+    minutes: Vec<(PathBuf, MadeAt)>,
 }
 
 fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
     let at = |made: Option<String>| made.and_then(|made| chrono::DateTime::parse_from_rfc3339(&made).ok());
-    let of_transcript = |read: Read<Transcript>| match read {
-        Read::Present(made) => at(made.made),
-        _ => None,
+    let of_transcript = |file: PathBuf| match meeting::kept(&file) {
+        Read::Present(made) => (file, at(made.made)),
+        _ => (file, None),
     };
-    let of_minutes = |read: Read<Minutes>| match read {
-        Read::Present(made) => at(made.made),
-        _ => None,
+    let of_minutes = |file: PathBuf| match minutes::kept(&file, sections, &[]) {
+        Read::Present(made) => (file, at(made.made)),
+        _ => (file, None),
     };
+    let every = |step: versions::Step| std::iter::once(folder.join(step.shown())).chain(versions::kept(folder, step));
     Versions {
-        transcript: of_transcript(meeting::transcript(folder)),
-        transcript_kept: of_transcript(meeting::previous(folder)),
-        minutes: of_minutes(minutes::minutes(folder, sections)),
-        minutes_kept: of_minutes(minutes::previous(folder, sections, &[])),
+        transcripts: every(versions::Step::Transcript).map(of_transcript).collect(),
+        minutes: every(versions::Step::Minutes).map(of_minutes).collect(),
     }
 }
 
-/// Whether a summary made at `summary` was made on the transcript made at `transcript`, the other
-/// version of it made at `other` (#1070): after it, and before the other when the other came later.
-fn made_on(
-    summary: chrono::DateTime<chrono::FixedOffset>,
-    transcript: chrono::DateTime<chrono::FixedOffset>,
-    other: Option<chrono::DateTime<chrono::FixedOffset>>,
-) -> bool {
+/// Whether a summary made at `summary` was made on the transcript made at `transcript`, the next version of it
+/// made at `other` (#1070): after it, and before the next when there is one.
+fn made_on(summary: chrono::DateTime<chrono::FixedOffset>, transcript: chrono::DateTime<chrono::FixedOffset>, other: MadeAt) -> bool {
     summary >= transcript && !other.is_some_and(|other| other > transcript && summary >= other)
 }
 
 impl Versions {
-    /// A transcript and the summary made from it are one version (#1070, the coordinator's decision,
-    /// 2026-11-21): going back swaps both pairs when each summary was made on its transcript.
-    fn paired(&self) -> bool {
-        match (self.transcript, self.transcript_kept, self.minutes, self.minutes_kept) {
-            (Some(shown), Some(kept), Some(minutes), Some(minutes_kept)) => {
-                made_on(minutes, shown, Some(kept)) && made_on(minutes_kept, kept, Some(shown))
-            }
-            _ => false,
-        }
+    /// Whether the summary made at `summary` was made on the transcript made at `transcript`, among all of them.
+    fn on(&self, summary: MadeAt, transcript: MadeAt) -> bool {
+        let (Some(summary), Some(transcript)) = (summary, transcript) else {
+            return false;
+        };
+        let next = self
+            .transcripts
+            .iter()
+            .filter_map(|(_, made)| *made)
+            .filter(|made| *made > transcript)
+            .min();
+        made_on(summary, transcript, next)
     }
 
-    /// The summary shown was made on the transcript kept, not on the one shown.
+    /// A transcript and the summary made from it are one version (#1070, the coordinator's decision,
+    /// 2026-11-21): the kept summary made on the kept transcript at `kept`, the newest, that comes back with it
+    /// when the one shown was made on the transcript shown.
+    fn paired(&self, kept: &Path) -> Option<PathBuf> {
+        let made = self.transcripts.iter().find(|(file, _)| file == kept)?.1;
+        let shown = self.transcripts.first()?.1;
+        self.on(self.minutes.first()?.1, shown).then_some(())?;
+        self.summary_of(made)
+    }
+
+    /// The kept summary made on the transcript made at `transcript`, the newest.
+    fn summary_of(&self, transcript: MadeAt) -> Option<PathBuf> {
+        self.minutes
+            .iter()
+            .skip(1)
+            .filter(|(_, made)| self.on(*made, transcript))
+            .max_by_key(|(_, made)| *made)
+            .map(|(file, _)| file.clone())
+    }
+
+    /// The summary shown was made on a transcript kept, not on the one shown.
     fn minutes_on_other(&self) -> bool {
-        match (self.transcript, self.transcript_kept, self.minutes) {
-            (Some(shown), Some(kept), Some(minutes)) => made_on(minutes, kept, Some(shown)) && !made_on(minutes, shown, Some(kept)),
-            _ => false,
-        }
+        let (Some((_, shown)), Some((_, minutes))) = (self.transcripts.first(), self.minutes.first()) else {
+            return false;
+        };
+        !self.on(*minutes, *shown) && self.transcripts.iter().skip(1).any(|(_, kept)| self.on(*minutes, *kept))
     }
 }
 
-/// A version kept beside the one shown (D113), as its page names it.
+/// A version kept beside the one shown (D113, D189), as its page names it.
 #[derive(serde::Serialize)]
 struct Previous {
+    // What the page names it by to make it current or delete it (`versions::resolve`).
+    id: String,
     made: Option<String>,
     provider: Option<String>,
     model: Option<String>,
@@ -2101,6 +2091,22 @@ struct Previous {
     // transcript's lines; the other none.
     body: Option<String>,
     segments: Option<Vec<meeting::Segment>>,
+}
+
+/// The versions kept in `folder`, the newest made first: when its file says, else when it was last written — a
+/// version is kept by a rename, which keeps that time.
+fn newest_first(folder: &Path, mut kept: Vec<Previous>) -> Vec<Previous> {
+    let at = |kept: &Previous| {
+        kept.made
+            .as_deref()
+            .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
+            .or_else(|| {
+                let written = folder.join(&kept.id).metadata().and_then(|file| file.modified()).ok()?;
+                Some(chrono::DateTime::<chrono::Local>::from(written).fixed_offset())
+            })
+    };
+    kept.sort_by_cached_key(|kept| std::cmp::Reverse(at(kept)));
+    kept
 }
 
 /// The two sides' names as the page shows them (#1205): the user's own words, none where a side keeps the page's.
@@ -2128,13 +2134,52 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         .into_iter()
         .find(|listed| listed.folder == folder)
         .ok_or_else(gone)?;
-    // The last minutes a redo replaced (D113), named by id as the page names v5's sections.
+    // The minutes kept (D113, D189), named by id as the page names v5's sections.
     let said = words::window(shell.language());
-    let kept_minutes = minutes::previous(
+    let by_id = minutes::named_by_id(said.minutes_sections, said.structure_sections);
+    let kept_minutes = newest_first(
         &folder,
-        said.minutes_sections,
-        &minutes::named_by_id(said.minutes_sections, said.structure_sections),
+        versions::kept(&folder, versions::Step::Minutes)
+            .into_iter()
+            .filter_map(|file| match minutes::kept(&file, said.minutes_sections, &by_id) {
+                Read::Present(kept) => Some(Previous {
+                    id: versions::id(&folder, &file),
+                    made: kept.made,
+                    provider: kept.provider,
+                    model: kept.model,
+                    made_in: kept.made_in,
+                    cost: kept.cost,
+                    currency: kept.currency,
+                    body: Some(kept.body),
+                    segments: None,
+                }),
+                _ => None,
+            })
+            .collect(),
     );
+    let kept_transcripts = newest_first(
+        &folder,
+        versions::kept(&folder, versions::Step::Transcript)
+            .into_iter()
+            .filter_map(|file| match meeting::kept(&file) {
+                Read::Present(kept) => Some(Previous {
+                    id: versions::id(&folder, &file),
+                    made: kept.made,
+                    provider: kept.engine,
+                    model: kept.model,
+                    made_in: kept.made_in,
+                    cost: kept.cost,
+                    currency: kept.currency,
+                    body: None,
+                    segments: Some(kept.segments),
+                }),
+                _ => None,
+            })
+            .collect(),
+    );
+    let voices_lost = kept_transcripts
+        .first()
+        .map_or(0, |newest| voices::lost(&folder.join(&newest.id), &folder.join(voices::TRANSCRIPT)));
     let minutes = read_minutes(&folder, shell.language());
     let minutes_ran_on = match &minutes {
         Read::Present(shown) => llm::ran_on(&minutes_ran_file(), &name, shown.made.as_deref()),
@@ -2155,35 +2200,11 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
         models_gone: gone_of(&shell.settings(), &folder),
-        previous_minutes: match kept_minutes {
-            Read::Present(kept) => Some(Previous {
-                made: kept.made,
-                provider: kept.provider,
-                model: kept.model,
-                made_in: kept.made_in,
-                cost: kept.cost,
-                currency: kept.currency,
-                body: Some(kept.body),
-                segments: None,
-            }),
-            _ => None,
-        },
+        kept_minutes,
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
-        voices_lost: voices::lost(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)),
-        previous_transcript: match meeting::previous(&folder) {
-            Read::Present(kept) => Some(Previous {
-                made: kept.made,
-                provider: kept.engine,
-                model: kept.model,
-                made_in: kept.made_in,
-                cost: kept.cost,
-                currency: kept.currency,
-                body: None,
-                segments: Some(kept.segments),
-            }),
-            _ => None,
-        },
+        voices_lost,
+        kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
     })
 }
@@ -4971,12 +4992,12 @@ fn write_minutes_from(
         // Cancelled by the user (D92), and not written meanwhile: no failure, nothing told.
         let cancelled = cancel.cancelled() && matches!(made, summarising::Made::Failed(..));
         let ended_here = matches!(made, summarising::Made::Failed(..)) && !cancelled && here();
-        // Replaced, the earlier minutes are kept beside as the previous version, the one kept before
-        // going to the trash (D113) — refused, they stay where they were set aside, and it is said.
+        // Replaced, the earlier minutes are kept in `versions/`, whatever the number kept before (D113, D189) —
+        // refused, they stay where they were set aside, and it is said.
         let mut kept_beside = None;
         if let Some(previous) = previous {
             match made {
-                summarising::Made::Written(_) if keep_previous(&folder, &previous, minutes::PREVIOUS).is_err() => {
+                summarising::Made::Written(_) if versions::keep(&folder, versions::Step::Minutes, &previous).is_err() => {
                     kept_beside = previous.file_name().map(|name| name.to_string_lossy().into_owned());
                 }
                 summarising::Made::Written(_) => {}
@@ -5029,108 +5050,80 @@ fn write_minutes_from(
     });
 }
 
-/// A version a redo replaced, set aside at `aside`, kept beside the new one under `name` in place of
-/// the trash (D113): the one kept there before goes to the trash first, so that one alone is kept.
-fn keep_previous(folder: &Path, aside: &Path, name: &str) -> std::io::Result<()> {
-    replace_kept(folder, aside, name, |gone| trash::delete(gone).map_err(std::io::Error::other))
-}
-
-/// `keep_previous`, with `put_away` sending the version replaced to the trash. The one kept is
-/// replaced in one step, a rename onto it, so it is never missing (#1639); a second name of the one
-/// replaced goes to the trash after.
-fn replace_kept(folder: &Path, aside: &Path, name: &str, put_away: impl Fn(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
-    let kept = folder.join(name);
-    if !kept.exists() {
-        return std::fs::rename(aside, kept);
-    }
-    // Under its own name in a folder of its own, so that the trash shows it as before (D113); no
-    // meeting, a folder without `session.json`. One a crash left goes first: a copy onto it would empty the one kept.
-    let beside = folder.join(".replaced");
-    let replaced = beside.join(name);
-    std::fs::create_dir_all(&beside)?;
-    // A copy where the folder takes no second name (FAT).
-    let _ = std::fs::remove_file(&replaced);
-    std::fs::hard_link(&kept, &replaced).or_else(|_| std::fs::copy(&kept, &replaced).map(drop))?;
-    let done = match std::fs::rename(aside, &kept) {
-        Err(error) => {
-            let _ = std::fs::remove_file(&replaced);
-            Err(error)
-        }
-        Ok(()) => put_away(&replaced).inspect_err(|_| {
-            // Refused, each goes back where it was: the new one set aside, the one kept before in its place.
-            let _ = std::fs::rename(&kept, aside);
-            let _ = std::fs::rename(&replaced, &kept);
-        }),
-    };
-    let _ = std::fs::remove_dir(&beside);
-    done
-}
-
-/// « Revenir à la version précédente » (D113): the version shown and the one kept swap, so the
-/// same gesture brings back the one left; a person's corrections are in each file, kept with it.
+/// « Revenir à cette version » (D113, D189): the kept version the page names by `id` made the one shown, the one
+/// shown kept in its place — never missing meanwhile (`versions::make_current`, #1641) —; the name it is kept under
+/// returned, so that « Annuler » brings it back the same way. A person's corrections are in each file, kept with it.
 /// Refused while the meeting is being made.
 #[tauri::command]
-fn previous_back(shell: State<'_, Shell>, name: String, step: String) -> Result<(), Told> {
+fn previous_back(shell: State<'_, Shell>, name: String, step: String, id: String) -> Result<KeptAs, Told> {
     let folder = session_folder(&shell, &name)?;
-    let (shown, kept) = match step.as_str() {
-        "minutes" => (folder.join("minutes.md"), folder.join(minutes::PREVIOUS)),
-        "transcript" => (folder.join("transcript.jsonl"), folder.join(meeting::PREVIOUS)),
-        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
-    };
+    let (step, kept) = kept_named(&shell, &folder, &step, &id)?;
     if making(&shell, &folder) {
         return Err(shell.told(Failure::Busy, format!("{name} is being made")));
     }
-    // A transcript and the summary made from it are one version (#1070): they go back together.
-    let paired = step == "transcript" && versions(&folder, words::window(shell.language()).minutes_sections).paired();
+    // A transcript and the summary made from it are one version (#1070): they come back together.
+    let paired = match step {
+        versions::Step::Transcript => versions(&folder, words::window(shell.language()).minutes_sections).paired(&kept),
+        versions::Step::Minutes => None,
+    };
     let unwritten = |error: std::io::Error| shell.told(Failure::MeetingFile, error);
-    swap(&shown, &kept).map_err(unwritten)?;
-    // The summary not swapped, the transcript goes back as it was: never one half of a version.
-    if paired && let Err(error) = swap(&folder.join("minutes.md"), &folder.join(minutes::PREVIOUS)) {
-        let _ = swap(&shown, &kept);
+    let replaced = versions::make_current(&folder, step, &kept).map_err(unwritten)?;
+    // The summary not made current, the transcript goes back as it was: never one half of a version.
+    if let Some(summary) = &paired
+        && let Err(error) = versions::make_current(&folder, versions::Step::Minutes, summary)
+    {
+        let _ = versions::make_current(&folder, step, &replaced);
         return Err(unwritten(error));
     }
-    tracing::info!(step, paired, "shell.previous_back");
-    Ok(())
+    tracing::info!(?step, paired = paired.is_some(), "shell.previous_back");
+    Ok(KeptAs {
+        id: versions::id(&folder, &replaced),
+    })
 }
 
-/// The version kept beside a meeting's summary or transcript (D113) sent to the trash on the user's
-/// confirmation, from « Versions » (D121): the one shown stays. A transcript's goes with the summary
-/// kept with it, one version (#1070). Refused while the meeting is being made.
+/// The name the version replaced is kept under (D189): what « Annuler » makes current again.
+#[derive(serde::Serialize)]
+struct KeptAs {
+    id: String,
+}
+
+/// A kept version of a meeting's summary or transcript sent to the trash on the user's confirmation, from
+/// « Versions » (D121, D189): the one shown stays. A transcript's goes with the summary kept made on it, one version
+/// (#1070). Refused while the meeting is being made.
 #[tauri::command]
-fn previous_forgotten(shell: State<'_, Shell>, name: String, step: String) -> Result<(), Told> {
+fn previous_forgotten(shell: State<'_, Shell>, name: String, step: String, id: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    let kept = match step.as_str() {
-        "minutes" => folder.join(minutes::PREVIOUS),
-        "transcript" => folder.join(meeting::PREVIOUS),
-        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
-    };
+    let (step, kept) = kept_named(&shell, &folder, &step, &id)?;
     if making(&shell, &folder) {
         return Err(shell.told(Failure::Busy, format!("{name} is being made")));
     }
-    let paired = step == "transcript" && versions(&folder, words::window(shell.language()).minutes_sections).paired();
+    let paired = match step {
+        versions::Step::Transcript => {
+            let all = versions(&folder, words::window(shell.language()).minutes_sections);
+            all.transcripts
+                .iter()
+                .find(|(file, _)| *file == kept)
+                .and_then(|(_, made)| all.summary_of(*made))
+        }
+        versions::Step::Minutes => None,
+    };
     trash::delete(&kept).map_err(|error| shell.told(Failure::MeetingFile, error))?;
-    if paired {
-        trash::delete(folder.join(minutes::PREVIOUS)).map_err(|error| shell.told(Failure::MeetingFile, error))?;
+    if let Some(summary) = &paired {
+        trash::delete(summary).map_err(|error| shell.told(Failure::MeetingFile, error))?;
     }
-    tracing::info!(step, paired, "shell.previous_forgotten");
+    tracing::info!(?step, paired = paired.is_some(), "shell.previous_forgotten");
     Ok(())
 }
 
-/// The version shown and the one kept beside it trade places, through a third name; on a failure,
-/// each is put back where it was.
-fn swap(shown: &Path, kept: &Path) -> std::io::Result<()> {
-    let between = kept.with_extension("swap");
-    std::fs::rename(kept, &between)?;
-    if let Err(error) = std::fs::rename(shown, kept) {
-        let _ = std::fs::rename(&between, kept);
-        return Err(error);
-    }
-    if let Err(error) = std::fs::rename(&between, shown) {
-        let _ = std::fs::rename(kept, shown);
-        let _ = std::fs::rename(&between, kept);
-        return Err(error);
-    }
-    Ok(())
+/// The step and the kept version the page names: only one `versions::kept` lists, never a path from the page.
+fn kept_named(shell: &Shell, folder: &Path, step: &str, id: &str) -> Result<(versions::Step, PathBuf), Told> {
+    let step = match step {
+        "minutes" => versions::Step::Minutes,
+        "transcript" => versions::Step::Transcript,
+        _ => return Err(shell.told(Failure::Unexpected, "no step of that name")),
+    };
+    let kept = versions::resolve(folder, step, id).ok_or_else(|| shell.told(Failure::Unexpected, "no version kept of that name"))?;
+    Ok((step, kept))
 }
 
 /// « Exporter chaque compte rendu » (D109): the summary just written, written to the folder chosen
@@ -5669,8 +5662,8 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         let here = heard(&shell, &folder, &made, cancel.cancelled());
         drop(running);
         transcribing(&app, false);
-        // Replaced, the earlier transcript is kept beside as the previous version, the one kept before
-        // going to the trash (D113) — refused, it stays where it was set aside, and it is said; not
+        // Replaced, the earlier transcript is kept in `versions/`, whatever the number kept before (D113, D189)
+        // — refused, it stays where it was set aside, and it is said; not
         // replaced, it is put back — failing that, it is said where it is.
         let mut kept_beside = None;
         let redoing = shell.redoing.lock().unwrap().take();
@@ -5682,8 +5675,9 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         if let Some((current, previous)) = redoing {
             let name = previous.file_name().map(|name| name.to_string_lossy().into_owned());
             let written = matches!(made, Made::Written(_));
+            let mut kept_at = None;
             if let Some(not_put_back) = sessions::settle(&current, &previous, written, |previous| {
-                keep_previous(&folder, previous, meeting::PREVIOUS)
+                versions::keep(&folder, versions::Step::Transcript, previous).map(|kept| kept_at = Some(kept))
             }) {
                 kept_beside = name.map(|name| (name, not_put_back));
             }
@@ -5692,7 +5686,7 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
             // no line for stay in the previous version, and its page says how many.
             if written {
                 let _writing = shell.transcription.lock().unwrap();
-                match voices::carried(&folder.join(meeting::PREVIOUS), &folder.join(voices::TRANSCRIPT)) {
+                match voices::carried(kept_at.as_deref().unwrap_or(&previous), &folder.join(voices::TRANSCRIPT)) {
                     Ok(lost) => tracing::info!(lost = lost.len(), "shell.voices_carried"),
                     Err(refused) => tracing::warn!(?refused, "shell.voices_not_carried"),
                 }

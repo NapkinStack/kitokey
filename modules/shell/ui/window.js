@@ -3094,8 +3094,9 @@ function heardBy(words, engine, model) {
   return elsewhere ? (model || "—") + fill(words.written_via, engine) : model ? spoken(model) : engine || "";
 }
 
-// « Refaire ▾ › Versions » (D121 4a): for the summary and the transcript, the version shown and the one kept beside
-// it (D113), each its line. The kept one is made current — said in the toast with « Annuler », which swaps them back —
+// « Refaire ▾ › Versions » (D121 4a): for the summary and the transcript, the version shown and every one kept (D113,
+// D189), newest first, each its line; a kept row's buttons end with its place, `-0` the newest. A kept one is made
+// current — said in the toast with « Annuler », which makes the one it replaced current again —
 // or sent to the trash once asked, « Annuler » focused, its button destructive (PDR-0008); the current one is never
 // deleted. A dialog of rows, each its title, its line and its buttons (GNOME HIG's boxed list); Escape closes it.
 // The kept one is seen before it is made current (4b-2c, as Google Docs' and Notion's histories preview one): « Voir »,
@@ -3126,27 +3127,30 @@ function versionsDialog(session, words, kept, names) {
     failed.hidden = false;
   };
   dialog.append(heading);
-  for (const { step, title, current, previous, seen } of kept) {
+  for (const { step, title, current, previous } of kept) {
     const part = element("section", "versions-part");
     part.append(element("h3", "", title));
-    for (const [which, line] of [["current", current], ["previous", previous]]) {
+    const rows = [{ which: "current", line: current }, ...previous.map((one, place) => ({ which: "previous", place, ...one }))];
+    for (const { which, line, seen, place } of rows) {
       const row = element("div", "version");
       row.dataset.step = step;
       row.dataset.which = which;
       const what = element("div", "what");
-      what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), element("p", "provenance", line));
+      const provenance = element("p", "provenance", line);
+      what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), provenance);
       row.append(what);
       let panel = null;
       if (which === "previous") {
-        const swap = () => window.__TAURI__.core.invoke("previous_back", { name, step });
+        const back = (id) => window.__TAURI__.core.invoke("previous_back", { name, step, id });
         const madeCurrent = (id, label) => {
           const made = element("button", "button secondary", label);
           made.id = id;
           made.type = "button";
           made.addEventListener("click", async () => {
             waiting(made, true);
+            let replaced;
             try {
-              await swap();
+              replaced = await back(seen.id);
             } catch (why) {
               waiting(made, false);
               return said(words.previous_failed, why);
@@ -3154,16 +3158,16 @@ function versionsDialog(session, words, kept, names) {
             close();
             await refresh();
             refocus();
-            say(words.version_back_said, { label: words.undo, act: () => swap().then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
+            say(words.version_back_said, { label: words.undo, act: () => back(replaced.id).then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
           });
           return made;
         };
-        const made = madeCurrent(`${step}-made-current`, words.version_made_current);
+        const made = madeCurrent(`${step}-made-current-${place}`, words.version_made_current);
         panel = element("section", "version-seen");
-        panel.id = `${step}-seen-panel`;
+        panel.id = `${step}-seen-panel-${place}`;
         panel.hidden = true;
         const heading = element("h4", "", words.version_seen);
-        heading.id = `${step}-seen-title`;
+        heading.id = `${step}-seen-title-${place}`;
         panel.setAttribute("aria-labelledby", heading.id);
         const text = element("div", "seen-text");
         // Long, it scrolls in its own frame, reached by the keyboard too (WCAG 2.1.1).
@@ -3183,10 +3187,10 @@ function versionsDialog(session, words, kept, names) {
         } else for (const segment of seen.segments ?? [])
           text.append(element("p", "", fill(words.transcript_copied_line, clock(segment.start), whoSaid(segment, words, names), segment.text)));
         const foot = element("div", "actions");
-        foot.append(madeCurrent(`${step}-seen-made-current`, words.version_seen_made_current));
+        foot.append(madeCurrent(`${step}-seen-made-current-${place}`, words.version_seen_made_current));
         panel.append(heading, element("p", "provenance", line), text, foot);
         const see = element("button", "button secondary", words.version_see);
-        see.id = `${step}-seen`;
+        see.id = `${step}-seen-${place}`;
         see.type = "button";
         see.setAttribute("aria-expanded", "false");
         see.setAttribute("aria-controls", panel.id);
@@ -3195,13 +3199,13 @@ function versionsDialog(session, words, kept, names) {
           see.setAttribute("aria-expanded", String(!panel.hidden));
         });
         const forget = element("button", "button secondary", words.version_forget);
-        forget.id = `${step}-forget`;
+        forget.id = `${step}-forget-${place}`;
         forget.addEventListener("click", async () => {
           const yes = await ask({ title: words.version_forget_title, says: words.version_forget_says,
             cancel: words.send_cancel, confirm: words.version_forget_confirm, destructive: true });
           if (!yes) return;
           try {
-            await window.__TAURI__.core.invoke("previous_forgotten", { name, step });
+            await window.__TAURI__.core.invoke("previous_forgotten", { name, step, id: seen.id });
           } catch (why) {
             return said(words.version_forget_failed, why);
           }
@@ -3210,6 +3214,10 @@ function versionsDialog(session, words, kept, names) {
           refocus();
         });
         forget.type = "button";
+        // With N rows, « Voir », « Revenir à cette version » and « Supprimer… » repeat: each button is described by
+        // its own row's provenance line, its short visible name kept (WCAG 2.4.6, 2.5.3; WAI-ARIA APG).
+        provenance.id = `${step}-line-${place}`;
+        for (const button of [see, made, forget]) button.setAttribute("aria-describedby", provenance.id);
         const actions = element("div", "actions");
         actions.append(see, made, forget);
         row.append(actions);
@@ -4635,7 +4643,7 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, previous_minutes, previous_transcript, minutes_other_version, speakers, voices, voices_lost, minutes_ran_on }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, minutes_ran_on }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -4687,14 +4695,17 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     menu.setAttribute("aria-describedby", note.id);
   }
   // One way to redo (D160): each card its own « Refaire… », opening D122's dialog set to its step, and its « Versions »
-  // once a version is kept beside the one shown (D121 4a, D113) — never in the bar, never a button that lists nothing.
+  // once a version is kept beside the one shown (D121 4a, D113, D189: every one, newest first) — never in the bar,
+  // never a button that lists nothing.
+  const previous_minutes = kept_minutes[0] ?? null;
+  const previous_transcript = kept_transcripts[0] ?? null;
   const kept = [];
-  if (previous_minutes && minutes.state === "present")
+  if (kept_minutes.length && minutes.state === "present")
     kept.push({ step: "minutes", title: words.minutes_title, current: versionSaid(words, minutes, minutes.model ? modelSaid(minutes.model) : ""),
-      previous: versionSaid(words, previous_minutes, previous_minutes.model ? modelSaid(previous_minutes.model) : ""), seen: previous_minutes });
-  if (previous_transcript && transcript.state === "present")
+      previous: kept_minutes.map((seen) => ({ line: versionSaid(words, seen, seen.model ? modelSaid(seen.model) : ""), seen })) });
+  if (kept_transcripts.length && transcript.state === "present")
     kept.push({ step: "transcript", title: words.transcript_title, current: versionSaid(words, transcript, heardBy(words, transcript.engine, transcript.model)),
-      previous: versionSaid(words, previous_transcript, heardBy(words, previous_transcript.provider, previous_transcript.model)), seen: previous_transcript });
+      previous: kept_transcripts.map((seen) => ({ line: versionSaid(words, seen, heardBy(words, seen.provider, seen.model)), seen })) });
   const cardTools = (card, step, redo) => {
     const copy = card.querySelector(step === "minutes" ? "#copy-minutes" : "#copy-transcript");
     if (!copy) return card;
