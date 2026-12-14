@@ -298,8 +298,8 @@ one accepted. The decider's approval of this pull request is their word for this
 deliverable is accepted from its records (`nstack deliver --write-states`). Closed by marc.
 
 **Delivered and accepted (15 of 15)**: from their records. Each line says only what the records did not prove. The
-person-only rows (Orca, a 200 % monitor, a throttled network, Windows' contrast themes, the decider's look at the
-shots) stay in *What needs a person* and do not hold this closure, as the decider set for cycle 14's.
+person-only rows (Orca, a 200 % monitor, a throttled network, Windows' contrast themes) stay in *What needs a
+person* and do not hold this closure, as the decider set for cycle 14's.
 
 | | Deliverable | Its pull requests | Not proven |
 |---|---|---|---|
@@ -312,12 +312,16 @@ shots) stay in *What needs a person* and do not hold this closure, as the decide
 | D173 | The redo and versions dialogs | #1618 | — |
 | D174 | A download shown where it is pressed | #1597 | No person pressed it on a slow connection (S7); WebKitGTK only (#1597) |
 | D175 | The text size kept | #1597 | Not tried on a 200 % monitor (S8); macOS and Windows read no system size; no packaged Flatpak or Snap run through the portal (#1597) |
-| D176 | The Store shots of the finished product | #1622 | The decider has not looked at the four shots in each language; the upload to Partner Center waits on the accounts (#1622) |
+| D176 | The Store shots of the finished product | #1622 | The upload to Partner Center waits on the accounts (#1622). Its four shots in each language: seen by the decider (below) |
 | D177 | More screens drawn from v5's tokens | #1621 | `--text-tertiary` kept at #5F6777 for WCAG 1.4.3, on the decider's choice (a) (#1620); `--mark-edge` amber in the dark theme, a token v5 does not have (#1621) |
 | D178 | The keyboard probe covers every menu | #1597 | Orca not heard on « Partager ▾ » or Settings' tabs (S9); axe's `aria-valid-attr-value` on `#share-open` and `#more-open` left to a person, axe's own rule (#1597) |
 | D179 | Contrasts computed, forced colours | #1619 | No Windows contrast theme shown (c2h): the rules read by `look.rs`, never drawn; a selected segment or engine card under forced colours left out (#1619) |
 | D102 | The Microsoft Store package | #1084 | The certification kit's optional test 88, *Blocked executables*, fails, as `windows/certification.md` reports; the submission is the decider's gesture (#1084) |
 | D180 | Ubuntu 24.04 from a PPA | #1615 | Criteria 1 and 2 against the PPA itself run at the first tag; criterion 2 (upgrade) only from the second (#1615) |
+
+**D176's human row**: the decider looked at the shots in both languages, asked on 2026-12-14 that the speakers be
+named (#1205, D131, criterion 3) and that every meeting shot show the waveform, then approved #1622 at 096cb6f7 the
+same day. That is the answer for its criterion.
 
 **Deferred**: none. **Carried into cycle 16**: nothing; *Later* above is the next framing's.
 
