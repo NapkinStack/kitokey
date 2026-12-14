@@ -1,8 +1,8 @@
 //! Vulkan's loader found when Whisper first asks for it, not when the program starts (D183,
-//! ADR-0003). ggml reaches Vulkan through one function alone, `vkGetInstanceProcAddr`, every other
-//! one through what it answers (Vulkan-Hpp's dynamic dispatch, `ggml-vulkan.cpp:9`). On Windows this
-//! program defines that function itself: linked by name, `vulkan-1.dll` — which a graphics driver
-//! installs — would stop the program before it starts on a machine with no driver. Here it is
+//! ADR-0003). ggml reaches Vulkan through `vkGetInstanceProcAddr` and what it answers (Vulkan-Hpp's
+//! dynamic dispatch, `ggml-vulkan.cpp:9`), and calls two more by name once a device is there. On
+//! Windows this program defines those three itself: linked by name, `vulkan-1.dll` — which a graphics
+//! driver installs — would stop the program before it starts on a machine with no driver. Here it is
 //! loaded from the system's folder when asked for; where it is not there, Vulkan is said to fail
 //! to start, ggml leaves it out, and whisper.cpp hears on the processor and says it found no GPU.
 
@@ -43,7 +43,7 @@ pub unsafe fn answer(loader: Option<GetInstanceProcAddr>, instance: *mut c_void,
 #[cfg(all(windows, feature = "vulkan"))]
 mod windows {
     use std::{
-        ffi::{c_char, c_void},
+        ffi::{CStr, c_char, c_void},
         sync::OnceLock,
     };
 
@@ -59,22 +59,76 @@ mod windows {
     /// program or in the folder it was started from (Khronos's loader guide, « Windows » section).
     const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x0000_0800;
 
-    /// The loader's `vkGetInstanceProcAddr`, looked for once.
-    fn loader() -> Option<GetInstanceProcAddr> {
-        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
-        let found = FOUND.get_or_init(|| {
+    /// The address of a function the system's loader exports, the loader loaded once; `None`
+    /// where there is no loader or it exports no such function.
+    fn exported(name: &CStr) -> Option<usize> {
+        static MODULE: OnceLock<Option<usize>> = OnceLock::new();
+        let module = (*MODULE.get_or_init(|| {
             let name: Vec<u16> = "vulkan-1.dll".encode_utf16().chain([0]).collect();
             // SAFETY: a file name ended by a zero, no file handle, a documented flag.
             let module = unsafe { LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
-            if module.is_null() {
-                return None;
-            }
-            // SAFETY: a module just loaded, a C string.
-            let function = unsafe { GetProcAddress(module, c"vkGetInstanceProcAddr".as_ptr()) };
-            (!function.is_null()).then_some(function as usize)
-        });
+            (!module.is_null()).then_some(module as usize)
+        }))?;
+        // SAFETY: a module loaded and never freed, a C string.
+        let function = unsafe { GetProcAddress(module as *mut c_void, name.as_ptr()) };
+        (!function.is_null()).then_some(function as usize)
+    }
+
+    /// The loader's `vkGetInstanceProcAddr`, looked for once.
+    fn loader() -> Option<GetInstanceProcAddr> {
+        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
+        let found = *FOUND.get_or_init(|| exported(c"vkGetInstanceProcAddr"));
         // SAFETY: the address of the loader's `vkGetInstanceProcAddr`, of that very signature.
         found.map(|address| unsafe { std::mem::transmute::<usize, GetInstanceProcAddr>(address) })
+    }
+
+    /// The loader's own function for one ggml calls by name, looked for once. ggml calls it only on
+    /// a device Vulkan gave, so the loader is there; were it not, the program stops rather than
+    /// call nothing.
+    fn forwarded(found: &OnceLock<Option<usize>>, name: &CStr) -> usize {
+        found
+            .get_or_init(|| exported(name))
+            .unwrap_or_else(|| panic!("Vulkan's loader has no {name:?}, which ggml called"))
+    }
+
+    /// ggml calls two more Vulkan functions by name, beside `vkGetInstanceProcAddr`
+    /// (`ggml-vulkan.cpp`, whisper-rs-sys 0.15.0: `vkGetPhysicalDeviceFeatures2` at 4862, 5348 and
+    /// 15171, `vkCmdCopyBuffer` at 6313, 6384 and 6535), seen in the zip's program's imports (#1634).
+    /// Defined here, each hands the call to the loader's own.
+    ///
+    /// # Safety
+    /// As Vulkan's own.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "system" fn vkGetPhysicalDeviceFeatures2(device: *mut c_void, features: *mut c_void) {
+        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
+        let address = forwarded(&FOUND, c"vkGetPhysicalDeviceFeatures2");
+        // SAFETY: the loader's function of that name, of the signature Vulkan declares for it.
+        let real = unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(*mut c_void, *mut c_void)>(address) };
+        // SAFETY: as the caller promised.
+        unsafe { real(device, features) }
+    }
+
+    /// See `vkGetPhysicalDeviceFeatures2`.
+    ///
+    /// # Safety
+    /// As Vulkan's own.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "system" fn vkCmdCopyBuffer(
+        command: *mut c_void,
+        source: *mut c_void,
+        destination: *mut c_void,
+        count: u32,
+        regions: *const c_void,
+    ) {
+        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
+        let address = forwarded(&FOUND, c"vkCmdCopyBuffer");
+        // SAFETY: the loader's function of that name, of the signature Vulkan declares for it on a
+        // 64-bit system, where a VkBuffer is a pointer.
+        let real = unsafe {
+            std::mem::transmute::<usize, unsafe extern "system" fn(*mut c_void, *mut c_void, *mut c_void, u32, *const c_void)>(address)
+        };
+        // SAFETY: as the caller promised.
+        unsafe { real(command, source, destination, count, regions) }
     }
 
     /// The function ggml links to by name: this program's, so that the system's loader is not.

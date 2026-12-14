@@ -71,5 +71,5 @@ Turns the audio of a session into a timestamped transcript.
 ## Non-standard commands
 
 - The graphics card: `cargo build --locked --release --features vulkan`, where the system has Vulkan and its headers. The standard verbs build for the processor.
-- On a Mac, `--features metal`; on Windows, `--features vulkan` with `VULKAN_SDK` set, and `src/loader.rs` defines `vkGetInstanceProcAddr` so that the program imports nothing of `vulkan-1.dll` (ADR-0003's amendment, D183): a Vulkan function ggml would call by name brings the import back, and a Windows without a graphics driver no longer starts it.
+- On a Mac, `--features metal`; on Windows, `--features vulkan` with `VULKAN_SDK` set, and `src/loader.rs` defines `vkGetInstanceProcAddr` and the two Vulkan functions ggml calls by name, so that the program imports nothing of `vulkan-1.dll` (ADR-0003's amendment, D183): a Vulkan function ggml would call by name brings the import back, and a Windows without a graphics driver no longer starts it.
 - Where Whisper ran is read from whisper.cpp's own log as it starts a state (`ran_on` in `src/whisper.rs`), heard through whisper-rs's tracing for that call alone: never from the features the program was built with (D185). `scripts/where_it_ran.py` is what the Mac's and Windows's app jobs run.

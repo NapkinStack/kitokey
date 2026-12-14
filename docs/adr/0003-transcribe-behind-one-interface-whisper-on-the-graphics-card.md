@@ -180,9 +180,11 @@ application load `vulkan-1.dll` itself, from the system's folder.
    instead of sooner, unless a failure hook stands in for the loader — option 4 with more machinery.
 3. *A processor build beside the Vulkan one*, chosen at start: twice the engine in the package and
    in the build's time, a second program for the install module and the certification kit to read.
-4. *The program defines `vkGetInstanceProcAddr`* — chosen. ggml calls Vulkan through that one function
-   (Vulkan-Hpp's dynamic dispatch, `ggml-vulkan.cpp:9`), every other through what it answers. The
-   program's own definition resolves ggml's reference before the import library does, so the
+4. *The program defines `vkGetInstanceProcAddr`* — chosen. ggml calls Vulkan through that function
+   (Vulkan-Hpp's dynamic dispatch, `ggml-vulkan.cpp:9`), every other through what it answers, except
+   two it calls by name once a device is there, `vkGetPhysicalDeviceFeatures2` and `vkCmdCopyBuffer`
+   (seen in the zip's imports, #1634): the program defines them too, each handing the call to the
+   loader's own. The program's own definitions resolve ggml's references before the import library does, so the
    executable imports nothing of `vulkan-1.dll`; it loads the loader from the system's folder when
    first asked (`LOAD_LIBRARY_SEARCH_SYSTEM32`), and without one answers that Vulkan cannot start
    (`VK_ERROR_INITIALIZATION_FAILED`): ggml registers no Vulkan device, whisper.cpp says « no GPU
