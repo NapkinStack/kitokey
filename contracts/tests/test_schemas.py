@@ -139,7 +139,8 @@ def test_the_comparator_refuses_a_schemas_breaks_wherever_they_are(path, tmp_pat
 # `track` and `voice`, in a transcript written before they were; a `silent`'s `nothing`, said by
 # a capture that knows it (#361); a `device`'s `headset`, said by a capture that listens (D88); a
 # `complete`'s `made`, in a transcript written before it was (D93); its `made_in`, `cost` and
-# `currency`, said only when the producer knows them (D97); a `failed`'s `retry_after`, said when the
+# `currency`, said only when the producer knows them (D97); its `ran_on`, said when the engine said
+# where it ran (D185); a `failed`'s `retry_after`, said when the
 # destination said it (posting/v1); a segment's `given`, when a person gave its voice (#1244); a format's
 # `actions`, absent when it has none (summarising/v1, D129) — posting's payload's `actions` stays required by
 # its own refused example.
@@ -154,6 +155,7 @@ OPTIONAL = {
     "made_in",
     "cost",
     "currency",
+    "ran_on",
     "retry_after",
     "given",
 }
@@ -225,6 +227,8 @@ EXAMPLES = {
             {"type": "complete", "duration": 1912.4, "made": "2026-11-13T09:42:10+01:00", "made_in": 40.2},
             {"type": "complete", "duration": 1912.4, "made_in": 0, "cost": 0.0021, "currency": "USD"},
             {"type": "complete", "duration": 1912.4, "cost": 1.2e-6, "currency": "EUR"},
+            {"type": "complete", "duration": 1912.4, "made_in": 207.5, "ran_on": "Vulkan0"},
+            {"type": "complete", "duration": 1912.4, "ran_on": "processor"},
             {"type": "a type of a later version", "anything": 1},
         ],
         [
@@ -294,6 +298,10 @@ EXAMPLES = {
             {"type": "complete", "duration": 1.0, "cost": 0.002, "currency": "usd"},
             {"type": "complete", "duration": 1.0, "cost": 0.002, "currency": "US"},
             {"type": "complete", "duration": 1.0, "cost": 0.002, "currency": "USD\n"},
+            {"type": "complete", "duration": 1.0, "ran_on": ""},
+            {"type": "complete", "duration": 1.0, "ran_on": "Vulkan0\n"},
+            {"type": "complete", "duration": 1.0, "ran_on": None},
+            {"type": "complete", "duration": 1.0, "ran_on": 0},
             {
                 "type": "header",
                 "contract": "transcript/v2",

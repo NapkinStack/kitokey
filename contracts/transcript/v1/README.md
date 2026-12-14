@@ -38,7 +38,7 @@ may rewrite a segment's `text` (below). Every line has a `type`.
 | `header` | First line, once | `contract`: `transcript/v1` · `engine` and `model`: what transcribed · `language`: the language asked for, or `null` when detected · `context`: the text the engine received, or `null` |
 | `segment` | Each stretch of speech | `speaker`: `me` or `others` · `track`: the track it was heard on, `local` for `me`, `remote` for `others` · `voice`: which voice within the track, `null` until voices are told apart · `start` and `end`: seconds from the session's `started`, to the hundredth · `text`: what was said, one line · `edited`, optional: when a person corrected `text`, RFC 3339 with its offset · `given`, optional: when a person gave this segment its `voice`, RFC 3339 with its offset; it comes with `voice`, never without |
 | `covered` | After each span is done | `speaker` · `until`: seconds; every segment of that speaker that starts before `until` is in the file |
-| `complete` | Last line, once | `duration`: seconds of audio transcribed · `made`, optional: when the transcript was made whole, RFC 3339 with its offset — absent in a transcript made before it was written · `made_in`, optional: the time the one step that made it whole took, in seconds, from its start to its last line — absent when it was made in several steps (live) or not measured · `cost`, optional: the price the service reported for the making, a JSON number at least zero, as it reported it — never an estimate, absent when it reported none · `currency`, optional: that price's currency, an ISO 4217 code; `cost` and `currency` come both or neither |
+| `complete` | Last line, once | `duration`: seconds of audio transcribed · `made`, optional: when the transcript was made whole, RFC 3339 with its offset — absent in a transcript made before it was written · `made_in`, optional: the time the one step that made it whole took, in seconds, from its start to its last line — absent when it was made in several steps (live) or not measured · `cost`, optional: the price the service reported for the making, a JSON number at least zero, as it reported it — never an estimate, absent when it reported none · `currency`, optional: that price's currency, an ISO 4217 code; `cost` and `currency` come both or neither · `ran_on`, optional: where the engine ran, as the engine itself said it — `processor`, or the name of the graphics device it took (`Vulkan0`, `MTL0`) — absent when the engine said nothing of it |
 
 - **Order.** Lines come in the order they were made, not the order of the meeting: a reader
   that wants the meeting sorts the segments by `start`.
@@ -83,6 +83,12 @@ may rewrite a segment's `text` (below). Every line has a `type`.
   transcript never had. A reader takes a `cost` that is not
   a JSON number at least zero, a `currency` that is not three capital letters, or either one without
   the other, as neither, as `minutes/v3` reads them: the transcript still reads.
+- **Where the engine ran is the engine's own word** (D185). `ran_on` says where the step that wrote
+  `complete` heard the sound: `processor`, or the name the engine gives the graphics device it took —
+  whisper.cpp's, read from what it says as it starts, never guessed from how the program was built. A
+  name is the engine's and may change with it: a reader tells only `processor` from any other value.
+  A service, SpeechAnalyzer, or a step that heard nothing (all of it heard before) writes none, and a
+  transcript made before it was written has none: a reader reads it as before.
 
 ## A test of a service
 
@@ -141,6 +147,12 @@ Valid, and complete — its last line:
 
 ```json
 {"type": "complete", "duration": 1912.4, "made": "2026-11-13T09:42:10+01:00"}
+```
+
+Valid, and complete — made on this computer's graphics card:
+
+```json
+{"type": "complete", "duration": 1912.4, "made": "2026-12-14T09:42:10+01:00", "made_in": 207.5, "ran_on": "Vulkan0"}
 ```
 
 Valid, and complete — made by a service that said what it cost:
