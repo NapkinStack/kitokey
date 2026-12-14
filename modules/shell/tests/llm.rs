@@ -60,6 +60,12 @@ fn stand_in() {
     // What it says, an argument of its own: « nothing » never says its port; « much » goes on
     // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers.
     let say = args.iter().find_map(|arg| arg.strip_prefix("say=")).unwrap_or("port");
+    // The graphics device it takes, an argument of its own (`gpu=Vulkan0`), said as llama.cpp says it while it
+    // loads its model (b12774, `src/llama.cpp`, `llama_prepare_model_devices`); told `--device none`, it takes none
+    // and says nothing of one (D186).
+    if let Some(gpu) = args.iter().find_map(|arg| arg.strip_prefix("gpu=")).filter(|_| device != "none") {
+        eprintln!("llama_prepare_model_devices: using device {gpu} (Stand-in Graphics) (unknown id) - 1024 MiB free");
+    }
     if say != "nothing" {
         eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
     }
@@ -725,4 +731,46 @@ fn an_engine_that_ends_after_it_was_ready_is_not_started_again_on_the_processor(
         started.iter().map(|(_, device)| device.as_str()).collect::<Vec<_>>(),
         ["default", "default"]
     );
+}
+
+/// The same launch, the stand-in taking the graphics device `gpu` unless told `--device none`, and
+/// ending as `ends` says (see `stand_in`).
+fn launch_on(folder: &Folder, gpu: Option<&str>, ends: &str) -> Launch {
+    let mut on = launch_ending(folder, ends);
+    if let Some(gpu) = gpu {
+        on.before.push(format!("gpu={gpu}").into());
+    }
+    on
+}
+
+#[test]
+fn the_engine_says_the_graphics_device_it_took_and_the_making_holds_it() {
+    // D186: where kitokey-llm ran is the engine's own word, read from what it writes as it loads.
+    let folder = Folder::new("on-card");
+    let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "never"));
+    let (_address, held) = engine.address().expect("ready");
+    assert_eq!(held.ran_on.as_deref(), Some("Vulkan0"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn an_engine_that_names_no_device_ran_on_the_processor() {
+    let folder = Folder::new("on-processor");
+    let engine = Engine::new(launch_on(&folder, None, "never"));
+    let (_address, held) = engine.address().expect("ready");
+    assert_eq!(held.ran_on.as_deref(), Some("processor"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn after_the_fallback_the_making_holds_the_processor() {
+    // D186 with D184: the card's start ended, the second, `--device none`, takes no device.
+    let folder = Folder::new("fallen-back");
+    let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "unless-processor"));
+    let (_address, held) = engine.address().expect("ready on the processor");
+    assert_eq!(held.ran_on.as_deref(), Some("processor"));
+    drop(held);
+    engine.stop();
 }
