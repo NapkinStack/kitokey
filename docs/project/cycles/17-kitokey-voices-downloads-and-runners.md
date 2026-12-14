@@ -20,7 +20,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given D187's program and its sets unchanged (the bench's four listening conditions, Simsamu at its pinned revision, the same excerpt of SUMM-RE, the decider's call of 2026-10-17 counted by voices and time alone), and the scoring unchanged (pyannote.metrics, no collar, overlapped speech counted), when it runs with sherpa-onnx's segmentation 3.0 and each of two embeddings trained on VoxCeleb, WeSpeaker ResNet34-LM and CAM++, each once with its clustering threshold fixed before the run and once with the reference's number of voices given (`num_clusters`), then #129 records for each combination and each set: the error rate, the voices found against the voices there, the time against the length, the models' sizes and licences"
-      - "Given the same public sets only, never the decider's call nor any recording of a person who did not consent, when pyannoteAI's diarization (its EU hosting, its number of speakers given and not given) is measured the same way, then #129 records the same figures, its price per hour and its retention terms as its pages state them on the day; the API key is read from a file outside the repository and never printed"
+      - "Given the local embeddings that can run through ONNX on the processor (at least those sherpa-onnx publishes: 3D-Speaker's ERes2Net and ERes2NetV2, NeMo's TitaNet, and WeSpeaker's other sizes), when a sourced analysis reads, for each, its training languages and corpora, its published speaker-verification or diarization error, its size, its time on a processor and its licence, then #129 records a ranked short list with its sources, and the two best not yet measured run under the first criterion's protocol; online services are not measured (the decider, 2026-12-14: Kitokey speaks to any OpenAI-compatible service, proven online models stay reachable, and the choice that matters is the local one)"
       - "Given that record, when it is read against the threshold set before the runs (a combination goes when, with the number of voices given, it finds it exactly in at least 80 % of the runs on the bench and on each annotated set, and its median error rate on Simsamu is 20 % or less; on the processor, at most 11 % of the length, as D187; every licence compatible with Kitokey's GPL, PDR-0001), then the framer proposes integrating the best that goes at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
       - "Given the spike's program, when it runs, then no voice embedding is written to disk and what it writes stays in `temp/`; held by the program read in #129's line"
   - id: D192
@@ -134,9 +134,9 @@ model, which D191 measures. A record whose product is a decision: `module: null`
 
 D187's program and sets, with the one thing changed that the research isolated: the embedding. WeSpeaker ResNet34-LM
 is the one pyannote 3.1 and community-1 use; CAM++ is the next sherpa-onnx publishes; both are trained on VoxCeleb,
-CC BY 4.0, which the FSF lists as compatible with every GPL. pyannoteAI is measured on the public sets alone, so no
-person's voice leaves the machine. Held by a line of #129, as D187 was. `security.md` applies: an API key read from
-a file, never printed nor committed.
+CC BY 4.0, which the FSF lists as compatible with every GPL. Amended on the decider's word of 2026-12-14: no online
+service is measured (any OpenAI-compatible one is reachable, and proven ones exist); a sourced analysis of the local
+embeddings picks the next two to measure instead. Nothing leaves the machine. Held by a line of #129, as D187 was.
 
 ### D192
 
@@ -188,7 +188,6 @@ None of these is a deliverable; the cycle does not wait for them.
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
 | The signing worker's secret as a CI secret | the decider | D192's first criterion (the tests use a fake; the build needs the secret) | before D192's pull request is ready |
-| pyannoteAI's account and API key | the decider | D191's second criterion (the local measures do not wait) | before D191's online run |
 | GitHub's Mac runner offers no French to SpeechAnalyzer | GitHub | D193's French row, not its delivery | at D193's first run |
 | A virtual display on `ubuntu-24.04` may not start the app's tray | the runner | part of D197's second criterion, recorded as a person's | at D197's first run |
 | No French diarization error rate is published for any candidate | the measure | D191's result, not its delivery | at the spike |
@@ -200,7 +199,6 @@ None of these is a deliverable; the cycle does not wait for them.
 | this cycle | the decider | approve this pull request on the forge: it closes cycle 16 and starts cycle 17 |
 | D190 | the decider | approve the PDR's and the ADR's pull request on the forge |
 | D192 | the decider | create the Actions secret the pull request names (Settings › Secrets and variables › Actions › New repository secret), with the worker's signing key as its value; then approve the pull request: it changes `.github/workflows/` |
-| D191 | the decider | create a pyannoteAI account in its EU region and put its API key in the file the spike's line names, outside the repository |
 | D197 | the decider | approve the pull request on the forge: it changes `.github/workflows/` |
 | D182, D183 (cycle 16) | a person with a Mac on Apple silicon, a person with a Windows PC and a graphics card | later, on the decider's word: #1648 and #1649 |
 
