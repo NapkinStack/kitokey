@@ -9499,11 +9499,12 @@ def previous_summary_back(now: dt.datetime) -> None:
               [said_kept, len(kept()), aside_now])
         for name in aside_now:
             (meeting / name).unlink()
-        # Kept, it is the meeting's: in its text's weight, and in the trash with it (ines, #1062).
+        # Kept, it is the meeting's: in its text's weight, and in the trash with it (ines, #1062). Two left, the
+        # middle one of three deleted above.
         text = browser.execute_script("return window.__TAURI__.core.invoke('listed')"
                                       ".then((l) => l.sessions.filter((s) => s.folder.endsWith(arguments[0])).map((s) => s.text))", meeting.name)
         sizes = len((meeting / "minutes.md").read_bytes()) + sum(len(text.encode()) for text in kept())
-        check("the kept versions count in the meeting's text weight (D113, D189)", len(kept()) == 3 and len(text) == 1 and text[0] >= sizes, [text, sizes])
+        check("the kept versions count in the meeting's text weight (D113, D189)", len(kept()) == 2 and len(text) == 1 and text[0] >= sizes, [text, sizes])
         browser.execute_script("window.__TAURI__.core.invoke('freed', {names: [arguments[0]], whole: true})", meeting.name)
         trashed = WORK / "data" / "Trash" / "files" / meeting.name
         gone = wait_for(None, lambda b: not meeting.exists(), 10)
