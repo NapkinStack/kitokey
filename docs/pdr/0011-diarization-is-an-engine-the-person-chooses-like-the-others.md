@@ -8,6 +8,13 @@
   (cycle 17, D190). The decider's approval of the pull request that carries it accepts it, the forge recording its
   day.
 - **Date**: 2026-12-14
+- **Amended, 2026-12-14**: decisions 2 and 4, and the criteria they carry, after D191 (#129,
+  [the four embeddings](https://github.com/NapkinStack/kitokey/issues/129#issuecomment-7706417473),
+  [the processor read as the median](https://github.com/NapkinStack/kitokey/issues/129#issuecomment-7706464171)):
+  every local embedding met the threshold with the exact number of voices and none without it, and sherpa-onnx
+  takes no range. « Auto » separates with the number the person gave, and without it at the default threshold,
+  said less reliable; the hint is an exact number or nothing. Settled by the coordinator on lina's review of
+  ADR-0023 (#1671); the decider's approval of that pull request accepts it. Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (it fills each line's
   voice). No contract changes (`transcript/v1` already carries `voice` and `given`).
@@ -72,7 +79,7 @@ person's explicit choice.
 | Otter — *third-party source only, Otter's help centre not reached* ([summarizemeeting.com](https://summarizemeeting.com/en/faq/does-otter-ai-identify-speakers)) | Automatic split; a « Speaker 1 » renamed once is renamed everywhere; voices remembered across meetings | Rename once, everywhere. **Not** the remembered voices (#1230) |
 | Fireflies, [How to change the names of speakers](https://guide.fireflies.ai/hc/en-us/articles/360020248198-How-to-Change-the-Names-of-Speakers) | In the call by its bot, names from the platform; an imported file gets « Speaker 1, 2… », renamed one or all, then the notes rewritten | Anonymous labels when no platform names them; rename one line or all its lines (D113 already does) |
 | Microsoft Teams, [Rooms voice recognition](https://learn.microsoft.com/microsoftteams/rooms/voice-recognition) | Online: names from the accounts; in a room, voices enrolled in profiles, an organisation's licence | Names come from a person or an account, never from the sound alone. Enrolment is out of scope |
-| pyannote, its own practice: [community-1's card](https://huggingface.co/pyannote/speaker-diarization-community-1) (`num_speakers`, `min_speakers`, `max_speakers`) and pyannoteAI's [features](https://docs.pyannote.ai/features.md) (`numSpeakers`, `minSpeakers`, `maxSpeakers`, a warning when not met) | The open reference: anonymous turns out; the number of voices an optional hint, exact or a range; told when the engine cannot honour it | Anonymous voices; the number an optional hint, exact or a range; said when ignored |
+| pyannote, its own practice: [community-1's card](https://huggingface.co/pyannote/speaker-diarization-community-1) (`num_speakers`, `min_speakers`, `max_speakers`) and pyannoteAI's [features](https://docs.pyannote.ai/features.md) (`numSpeakers`, `minSpeakers`, `maxSpeakers`, a warning when not met) | The open reference: anonymous turns out; the number of voices an optional hint, exact or a range; told when the engine cannot honour it | Anonymous voices; the number an optional hint, exact (no range since 2026-12-14); said when ignored |
 | Granola, [speaker attribution](https://docs.granola.ai/help-center/taking-notes/speaker-attribution) | « Me » / « Them » from the microphone and the system's sound, no split of « Them » | Kitokey's two tracks, which this decision splits further on the call's side only |
 | MacWhisper, [automatic speaker recognition](https://macwhisper.helpscoutdocs.com/article/32-automatic-speaker-recognition-in-macwhisper) | On this computer or online (ElevenLabs, Deepgram), the person's choice; rename and merge | Local or online, chosen like any engine |
 
@@ -97,14 +104,16 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
    offer an engine for the voices, drawn as the others are (D122's cards): **« Auto »** first and by default, the
    engines on this computer, the services the person named, and **« Ne pas séparer les voix »**. A meeting's
    « Refaire » offers the same choice for that meeting.
-2. **« Auto » stays on this computer and sends nothing**, as for the other engines. It separates the voices only with
-   a local engine that met the threshold a spike measured on French calls (D191's, or a later one's), recorded in
-   #129. Until one has, « Auto » does not separate the voices and says so on its card; the person may choose a
-   service.
+2. **« Auto » stays on this computer and sends nothing**, as for the other engines. It separates the voices with a
+   local engine that met the threshold a spike measured on French calls (D191's, or a later one's), recorded in
+   #129, under the hint it met it with. Given the number of voices, it uses it; without it, it still separates, at
+   the engine's default threshold, and its card and the meeting's page say the voices are less reliable without
+   the number (amended 2026-12-14). Until a local engine has met a threshold, « Auto » does not separate the voices
+   and says so on its card; the person may choose a service.
 3. **The call's track only.** The voices of « Les autres » become « Voix 1 », « Voix 2 »…; « Vous » is never split.
 4. **The number of voices is a hint, never asked first.** On a meeting's « Refaire », the person may give it: an
-   exact number, a range (« de 3 à 5 »), or nothing (the default). An engine that cannot take it says so beside the
-   field (« Ce moteur ne tient pas compte du nombre de voix »), and the voices are still separated.
+   exact number, or nothing (the default) — no range (amended 2026-12-14). An engine that cannot take it says so
+   beside the field (« Ce moteur ne tient pas compte du nombre de voix »), and the voices are still separated.
 5. **Names come from a person only.** No name is ever sent to an engine as a hint. A voice is named by the person's
    gesture, one line or all its lines (D113, `given`), and kept across a redo where the line is found again (#1244).
 6. **Online is a warned, explicit choice.** Choosing a service says, before it is chosen, that the call's sound —
@@ -128,9 +137,12 @@ applies to this engine too).
   checked by default, the local engines, the services named, and « Ne pas séparer les voix »
 - [ ] Given « Auto » with no local engine that met a spike's threshold, when a meeting is transcribed, then its lines
   keep « Les autres » and Auto's card says that the voices are not separated yet
+- [ ] Given « Auto » with a local engine that met it with the number of voices, when a meeting is transcribed without
+  the number, then its voices are separated and the meeting's page says they are less reliable without it
 - [ ] Given an engine that separates, when a meeting of the call's track is transcribed, then each line of the call's
-  track bears « Voix n » and no line of the microphone's track does
-- [ ] Given a number of voices or a range given on « Refaire », when the engine cannot take it, then the field says so
+  track that a turn of the engine covers bears « Voix n », a line no turn covers is shown with no label, and no line
+  of the microphone's track bears a voice
+- [ ] Given a number of voices given on « Refaire », when the engine cannot take it, then the field says so
   and the meeting is still transcribed
 - [ ] Given a service chosen for the voices, when it is chosen, then the warning names the service, its hosting and
   what is sent, before the choice is kept; and a meeting marked « Confidentielle » sends nothing
