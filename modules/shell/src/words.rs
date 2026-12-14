@@ -716,6 +716,14 @@ pub struct Window {
     /// "in 31 min 52 s" (D97). When: the version says how long its making took. At most: one line.
     /// Placeholders: `{}`, the time taken, its units the window's.
     pub made_in: &'static str,
+    /// Shows: a meeting's page, the line of its transcript and of its minutes, last — "sur la carte graphique"
+    /// (D186). When: the engine on this computer said it ran on a graphics device. At most: one line.
+    /// Placeholders: none.
+    pub on_graphics_card: &'static str,
+    /// Shows: a meeting's page, the line of its transcript and of its minutes, last — "sur le processeur"
+    /// (D186). When: the engine on this computer said it ran on no graphics device. At most: one line.
+    /// Placeholders: none.
+    pub on_processor: &'static str,
     /// Shows: a meeting's page, as a label. When: speaker side in the transcript: the user's
     /// microphone. At most: about 12 characters. Placeholders: none.
     pub here: &'static str,
@@ -2412,6 +2420,8 @@ pub fn window(language: Language) -> Window {
             transcribed_on: "Transcribed on {}",
             minutes_of: "Summary of {}",
             made_in: "in {}",
+            on_graphics_card: "on the graphics card",
+            on_processor: "on the processor",
             here: "You",
             remote: "Others",
             voice: "voice {}",
@@ -3052,6 +3062,8 @@ pub fn window(language: Language) -> Window {
             transcribed_on: "Transcrit le {}",
             minutes_of: "Compte rendu du {}",
             made_in: "en {}",
+            on_graphics_card: "sur la carte graphique",
+            on_processor: "sur le processeur",
             here: "Vous",
             remote: "Les autres",
             voice: "voix {}",

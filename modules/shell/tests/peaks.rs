@@ -240,3 +240,17 @@ fn two_hours_are_read_in_seconds() {
     assert!((drawn.seconds - hours).abs() < 1.0);
     assert!(kept.as_millis() < 100, "{kept:?}");
 }
+
+#[test]
+fn a_meeting_just_recorded_has_its_peaks_kept_in_the_background_before_its_page_asks() {
+    // D188: read when its transcript begins, away from the caller's thread, so that its page opened
+    // afterwards draws its waveform at once — kept before any `peaks::of` is asked by the page.
+    let folder = tempfile::tempdir().unwrap();
+    halves(folder.path());
+    let reading = peaks::keep(folder.path().to_path_buf());
+    reading.join().expect("read to its end");
+    let kept = folder.path().join(peaks::KEPT);
+    assert!(kept.is_file(), "kept in derived/ before the page asks");
+    let found: serde_json::Value = serde_json::from_str(&fs::read_to_string(&kept).unwrap()).unwrap();
+    assert_eq!(found["local"].as_array().map(Vec::len), Some(BINS));
+}

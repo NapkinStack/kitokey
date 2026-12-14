@@ -76,6 +76,17 @@ pub fn of(folder: &Path) -> Option<Peaks> {
     Some(peaks)
 }
 
+/// The meeting's peaks read and kept on a thread of their own (D188): asked when its transcript
+/// begins, so that its page, opened afterwards, finds them kept and draws its waveform at once.
+pub fn keep(folder: PathBuf) -> std::thread::JoinHandle<()> {
+    std::thread::Builder::new()
+        .name("kitokey-peaks".into())
+        .spawn(move || {
+            let _ = of(&folder);
+        })
+        .expect("a thread for the peaks")
+}
+
 /// Whether the session's version names a `derived/` for its consumers: 2 and 3.
 fn derived_allowed(folder: &Path) -> bool {
     let contract = fs::read_to_string(folder.join("session.json"))

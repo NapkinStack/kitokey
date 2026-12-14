@@ -32,6 +32,24 @@ fn stand_in() {
     assert_eq!(after("--host").as_deref(), Some("127.0.0.1"), "{args:?}");
     assert!(after("-m").is_some_and(|model| Path::new(&model).is_file()), "{args:?}");
     let port = after("--port").unwrap();
+    // Each start written beside its model, its pid and its device (D184): `none` when told to keep
+    // off the graphics card (`--device none`), `default` when told nothing.
+    let device = after("--device").unwrap_or_else(|| "default".into());
+    let model = PathBuf::from(after("-m").unwrap());
+    let mut starts = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(model.with_file_name("starts"))
+        .unwrap();
+    writeln!(starts, "{} {device}", std::process::id()).unwrap();
+    drop(starts);
+    // When it ends, an argument of its own: « unless-processor » before it is ready unless told
+    // `--device none`, as an engine whose graphics card fails it does; « always » before it is
+    // ready whatever it is told; « after-ready » once it has answered ready once.
+    let ends = args.iter().find_map(|arg| arg.strip_prefix("ends=")).unwrap_or("never");
+    if ends == "always" || (ends == "unless-processor" && device != "none") {
+        std::process::exit(1);
+    }
     // How long it answers 503 before 200, an argument of its own: « never » never answers 200.
     let ready_after = args.iter().find_map(|arg| arg.strip_prefix("ready-after=")).unwrap_or("0");
     let ready_at = ready_after.parse::<u64>().ok().map(|ms| Instant::now() + Duration::from_millis(ms));
@@ -42,6 +60,12 @@ fn stand_in() {
     // What it says, an argument of its own: « nothing » never says its port; « much » goes on
     // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers.
     let say = args.iter().find_map(|arg| arg.strip_prefix("say=")).unwrap_or("port");
+    // The graphics device it takes, an argument of its own (`gpu=Vulkan0`), said as llama.cpp says it while it
+    // loads its model (b12774, `src/llama.cpp`, `llama_prepare_model_devices`); told `--device none`, it takes none
+    // and says nothing of one (D186).
+    if let Some(gpu) = args.iter().find_map(|arg| arg.strip_prefix("gpu=")).filter(|_| device != "none") {
+        eprintln!("llama_prepare_model_devices: using device {gpu} (Stand-in Graphics) (unknown id) - 1024 MiB free");
+    }
     if say != "nothing" {
         eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
     }
@@ -67,6 +91,10 @@ fn stand_in() {
             _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         };
         let _ = stream.write_all(answer.as_bytes());
+        if ends == "after-ready" && line.starts_with("GET /health ") && ready {
+            drop(stream);
+            std::process::exit(0);
+        }
     }
 }
 
@@ -111,6 +139,62 @@ fn launch_saying(folder: &Folder, say: &str, ready_within: Duration) -> Launch {
     let mut saying = launch(folder, "0", ready_within, Duration::from_secs(300));
     saying.before.push(format!("say={say}").into());
     saying
+}
+
+/// The same launch, the stand-in ending as `ends` says (see `stand_in`).
+fn launch_ending(folder: &Folder, ends: &str) -> Launch {
+    let mut ending = launch(folder, "0", Duration::from_secs(10), Duration::from_secs(300));
+    ending.before.push(format!("ends={ends}").into());
+    ending
+}
+
+/// Each start the stand-in wrote: its pid and its device.
+fn starts(folder: &Folder) -> Vec<(u32, String)> {
+    std::fs::read_to_string(folder.0.join("starts"))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| {
+            let (pid, device) = line.split_once(' ').unwrap();
+            (pid.parse().unwrap(), device.to_string())
+        })
+        .collect()
+}
+
+/// The log, kept for the tests to read: one subscriber for this program, its engines' threads included.
+#[derive(Clone, Default)]
+struct Kept(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl Write for Kept {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn kept_log() -> &'static Kept {
+    static KEPT: std::sync::OnceLock<Kept> = std::sync::OnceLock::new();
+    KEPT.get_or_init(|| {
+        let kept = Kept::default();
+        let writer = kept.clone();
+        let _ = tracing_subscriber::fmt()
+            .json()
+            .flatten_event(true)
+            .with_writer(move || writer.clone())
+            .try_init();
+        kept
+    })
+}
+
+/// The log's lines with this message.
+fn logged(message: &str) -> Vec<serde_json::Value> {
+    let text = String::from_utf8(kept_log().0.lock().unwrap().clone()).unwrap();
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|line| line["message"] == message)
+        .collect()
 }
 
 #[cfg(unix)]
@@ -587,4 +671,142 @@ mod fetched {
         assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");
         assert!(!to.exists() && !model::part(&to).exists(), "nothing of it kept");
     }
+}
+
+#[test]
+fn an_engine_that_ends_before_it_is_ready_is_started_once_more_on_the_processor() {
+    // D184: its graphics card failing it, kitokey-llm ends before `/health` answers; started again
+    // with `--device none` (llama.cpp b12774's switch for no offload), the minutes are still written.
+    kept_log();
+    let folder = Folder::new("fallback");
+    let engine = Engine::new(launch_ending(&folder, "unless-processor"));
+    let (address, _held) = engine.address().expect("ready on the processor");
+    assert_eq!(health(&address), 200);
+    let started = starts(&folder);
+    assert_eq!(
+        started.iter().map(|(_, device)| device.as_str()).collect::<Vec<_>>(),
+        ["default", "none"]
+    );
+    assert_eq!(engine.pid(), Some(started[1].0), "the engine running is the second");
+    let first = started[0].0;
+    assert!(
+        logged("shell.llm_on_processor").iter().any(|line| line["pid"] == first),
+        "its fallback to the processor logged, under the pid that ended"
+    );
+    engine.stop();
+}
+
+#[test]
+fn a_second_start_that_ends_as_well_is_said_once_and_no_third_is_made() {
+    kept_log();
+    let folder = Folder::new("twice");
+    let engine = Engine::new(launch_ending(&folder, "always"));
+    let refused = engine.address().expect_err("ended twice");
+    assert!(refused.contains("kitokey-llm ended before it was ready"), "{refused}");
+    let started = starts(&folder);
+    assert_eq!(
+        started.iter().map(|(_, device)| device.as_str()).collect::<Vec<_>>(),
+        ["default", "none"]
+    );
+    let pids: Vec<_> = started.iter().map(|(pid, _)| serde_json::json!(pid)).collect();
+    let said = logged("shell.llm_refused")
+        .into_iter()
+        .filter(|line| pids.contains(&line["pid"]))
+        .count();
+    assert_eq!(said, 1, "the failure said once");
+}
+
+#[test]
+fn an_engine_that_ends_after_it_was_ready_is_not_started_again_on_the_processor() {
+    let folder = Folder::new("after");
+    let engine = Engine::new(launch_ending(&folder, "after-ready"));
+    let (_address, held) = engine.address().expect("ready");
+    let first = engine.last_pid().unwrap();
+    drop(held);
+    assert!(gone_within(first, Duration::from_secs(5)), "it ended once ready");
+    let _ = engine.address().expect("started again");
+    engine.stop();
+    let started = starts(&folder);
+    assert_eq!(
+        started.iter().map(|(_, device)| device.as_str()).collect::<Vec<_>>(),
+        ["default", "default"]
+    );
+}
+
+/// The same launch, the stand-in taking the graphics device `gpu` unless told `--device none`, and
+/// ending as `ends` says (see `stand_in`).
+fn launch_on(folder: &Folder, gpu: Option<&str>, ends: &str) -> Launch {
+    let mut on = launch_ending(folder, ends);
+    if let Some(gpu) = gpu {
+        on.before.push(format!("gpu={gpu}").into());
+    }
+    on
+}
+
+#[test]
+fn the_engine_says_the_graphics_device_it_took_and_the_making_holds_it() {
+    // D186: where kitokey-llm ran is the engine's own word, read from what it writes as it loads.
+    let folder = Folder::new("on-card");
+    let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "never"));
+    let (_address, held) = engine.address().expect("ready");
+    assert_eq!(held.ran_on.as_deref(), Some("Vulkan0"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn an_engine_that_names_no_device_ran_on_the_processor() {
+    let folder = Folder::new("on-processor");
+    let engine = Engine::new(launch_on(&folder, None, "never"));
+    let (_address, held) = engine.address().expect("ready");
+    assert_eq!(held.ran_on.as_deref(), Some("processor"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn after_the_fallback_the_making_holds_the_processor() {
+    // D186 with D184: the card's start ended, the second, `--device none`, takes no device.
+    let folder = Folder::new("fallen-back");
+    let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "unless-processor"));
+    let (_address, held) = engine.address().expect("ready on the processor");
+    assert_eq!(held.ran_on.as_deref(), Some("processor"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn where_the_minutes_were_made_is_kept_beside_the_settings_for_the_minutes_it_made_alone() {
+    // D186: the place is kept in the shell's own file, each meeting by its folder's name with the `made`
+    // of the minutes the engine wrote; minutes made again, or restored, say nothing.
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("state").join("minutes-ran.json");
+    let made = "2026-12-14T10:00:00+01:00";
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None, "no file, nothing said");
+    llm::keep_ran(&file, "standup", made, "Vulkan0").unwrap();
+    llm::keep_ran(&file, "retro", made, "processor").unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)).as_deref(), Some("Vulkan0"));
+    assert_eq!(llm::ran_on(&file, "retro", Some(made)).as_deref(), Some("processor"));
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some("2026-12-14T11:00:00+01:00")),
+        None,
+        "other minutes"
+    );
+    assert_eq!(llm::ran_on(&file, "standup", None), None, "minutes that say no time");
+    assert_eq!(llm::ran_on(&file, "planning", Some(made)), None, "another meeting");
+    llm::keep_ran(&file, "standup", "2026-12-14T11:00:00+01:00", "processor").unwrap();
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some(made)),
+        None,
+        "made again: the earlier place is gone"
+    );
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some("2026-12-14T11:00:00+01:00")).as_deref(),
+        Some("processor")
+    );
+    // Unreadable, or a place out of bounds: nothing said, never a meeting lost.
+    std::fs::write(&file, "{").unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None);
+    std::fs::write(&file, format!(r#"{{"standup":{{"made":"{made}","ran_on":"Vulkan0\n"}}}}"#)).unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None);
 }

@@ -2,6 +2,9 @@
 
 - **Status**: Accepted
 - **Read on 2026-10-26, a day before its date, a review of the documents; cycle 01's closure (stopped 2026-10-13) did not read it**: Half met. This engine is the step's on Fedora — D4 deferred at cycle 01's closure, its transcript accepted with D10 in cycle 02. No second engine was added: `Whisper` is the product's one implementation of `Engine`, beside the tests' doubles (`modules/transcription/src/step.rs`). The interface is untried by a second; the fallback waits for one.
+- **Amended**: 2026-12-14, D182 and D183 — Whisper on the graphics card on every system: Metal on a
+  Mac, Vulkan on Windows, where the program still starts and hears on the processor with no graphics
+  driver (*Amendment of 2026-12-14*)
 - **Date**: 2026-10-13
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `transcription`
@@ -147,3 +150,57 @@ the model in its header.
 - **The Python engine**: as exact and fast enough, at the price of a second runtime on three
   systems and of a library that phones home.
 - **The processor only**: fails D4's time criterion on the machine it must first work on.
+
+---
+
+## Amendment of 2026-12-14 — the graphics card on every system (D182, D183)
+
+**Context.** Whisper ran on the card on Linux alone; on a Mac and on Windows it was built for the
+processor (`scripts/release.sh`, before D182), at 82 % of the meeting's length against 9 to 11 % on
+the card, the same words (*Decision*). The decider set the card as the default on every system,
+the processor as the fallback where no card answers (cycle 16, 2026-12-13).
+
+**Mac.** whisper-rs's `metal` feature: whisper.cpp built with Metal, its shaders inside the program
+(`GGML_METAL_EMBED_LIBRARY`), linking Apple's frameworks alone. MacWhisper runs whisper.cpp on Metal.
+
+**Windows — the problem.** whisper-rs-sys links Vulkan's loader by name (`vulkan-1.dll`), which a
+graphics driver installs: a program that imports it does not start on a Windows without one — a
+virtual machine, a server, a computer with Microsoft's basic display driver.
+
+**Prior art.** llama.cpp's Windows build loads each backend as a library at run time and skips the
+one that does not load (`ggml_backend_load_all`; kitokey-llm, `modules/install/windows/llm.py`).
+Buzz and Handy ship Vulkan builds and fall back to the processor. Khronos's loader guide has an
+application load `vulkan-1.dll` itself, from the system's folder.
+
+**Options.**
+1. *ggml's backends as libraries loaded at run time* (`GGML_BACKEND_DL`): what llama.cpp does.
+   Measured on whisper-rs-sys 0.15.0 (#1634, 2026-12-14): its build forces `BUILD_SHARED_LIBS=OFF`
+   (`build.rs:185`) and does not pass it from the environment, and a real build with
+   `GGML_BACKEND_DL=ON` stops on « GGML_BACKEND_DL requires BUILD_SHARED_LIBS »
+   (`ggml/src/CMakeLists.txt:189`). It also links `ggml-cpu` and `ggml-vulkan` as static libraries
+   (`build.rs:309–326`), and whisper.cpp never calls `ggml_backend_load_all`: a fork of the crate,
+   and libraries added to the package — the install module's.
+2. *The linker's delayed load* (`/DELAYLOAD:vulkan-1.dll`, with `delayimp.lib`) and MSVC's
+   delay-load hooks — chosen. `ggml_backend_vk_reg` runs as ggml builds its registry, even when no
+   card is asked for, so without a loader the first call raises a structured exception that ggml's
+   `catch` does not take (`/EHsc`): the hooks stand in. `__pfnDliNotifyHook2` loads `vulkan-1.dll`
+   from the system's folder only (`LOAD_LIBRARY_SEARCH_SYSTEM32`, Khronos's loader guide), and
+   where there is none gives the program's own module, which exports no Vulkan function;
+   `__pfnDliFailureHook2` then answers `vulkan-1.dll`'s `vkGetInstanceProcAddr` alone, with one
+   that says Vulkan cannot start (`VK_ERROR_INITIALIZATION_FAILED`): ggml registers no Vulkan
+   device, whisper.cpp says « no GPU found » and hears on the processor. Any other library or
+   function gets the helper's own failure. With a loader, every function resolves through it,
+   whichever ggml calls by name (`modules/transcription/build.rs`, `src/loader.rs`).
+3. *A processor build beside the Vulkan one*, chosen at start: twice the engine in the package and
+   in the build's time, a second program for the install module and the certification kit to read.
+4. *The program defines `vkGetInstanceProcAddr`*, the first choice, left: ggml calls two more
+   Vulkan functions by name, `vkGetPhysicalDeviceFeatures2` and `vkCmdCopyBuffer`, seen in the
+   zip's imports only on Windows CI (#1634), and any whisper.cpp to come may call another. A
+   hand-written loader breaks at each; the delayed load does not.
+
+**Success criterion.** By L1's merge, `windows-app.yml` shows the zip's program hearing on the
+processor where Vulkan's loader is absent — on the runner, or in a Windows Server Core container —
+and where it is present, and the certification kit passing what it passed before (D183).
+
+**Reversibility.** Easy: one build script and one file of the module, on Windows with the `vulkan`
+feature only.

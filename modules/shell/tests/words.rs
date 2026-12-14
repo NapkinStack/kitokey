@@ -3434,3 +3434,27 @@ fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
     assert_eq!(french.check_record, french.ready_record);
     assert_eq!(words::window(Language::English).check_record, "Start recording");
 }
+
+/// D186: where an engine ran, said after a maker line in the voice guide's words — « carte graphique »,
+/// « processeur » —, never the device's name.
+#[test]
+fn where_an_engine_ran_is_said_as_the_graphics_card_or_the_processor() {
+    let french = words::window(Language::French);
+    let english = words::window(Language::English);
+    assert_eq!(
+        (french.on_graphics_card, french.on_processor),
+        ("sur la carte graphique", "sur le processeur")
+    );
+    assert_eq!(
+        (english.on_graphics_card, english.on_processor),
+        ("on the graphics card", "on the processor")
+    );
+    for said in [
+        french.on_graphics_card,
+        french.on_processor,
+        english.on_graphics_card,
+        english.on_processor,
+    ] {
+        assert_eq!(technical(said), Vec::<&str>::new(), "{said}");
+    }
+}
