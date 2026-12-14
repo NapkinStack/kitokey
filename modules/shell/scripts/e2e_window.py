@@ -8137,7 +8137,9 @@ def waveform_drawn(now: dt.datetime) -> None:
         flat = arrival(browser, hollow.name)
         check("tracks that play but give no peak: who spoke drawn from the transcript in the placeholder's place, once, no block"
               " moving (D188, ines on #1555)",
-              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["wave-waiting", "relief arrives"],
+              # Its tracks giving no peak at once, the placeholder can be gone before a frame paints it (i-d188-green1).
+              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == []
+              and flat.get("kinds") in (["wave-waiting", "relief arrives"], ["relief arrives"]),
               [flat.get("kinds"), flat.get("shifts"), flat.get("settled"), flat.get("pages")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
@@ -8236,6 +8238,9 @@ def waveform_at_first_opening(now: dt.datetime) -> None:
         transcript = recording / "transcript.jsonl"
         kept = recording / "derived" / "peaks.json"
         made = wait_for(browser, lambda b: transcript.is_file() and '"complete"' in transcript.read_text() and kept.is_file(), 20)
+        # Its transcription over in the shell too: its card, still on a page opened before, would leave it (i-d188-green1).
+        made = made and wait_for(browser, lambda b: b.execute_script(
+            "return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.transcripts_waiting.length === 0)"), 15)
         check("a meeting just recorded: its transcript made, its peaks kept in its derived/ before its page asks for them (D188)",
               started and made, sorted(p.name for p in recording.iterdir()) if recording.exists() else None)
         opened = arrival(browser, recording.name)
