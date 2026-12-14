@@ -56,9 +56,10 @@ kept D187's program and changed only the embedding:
 With the number of voices given, all four meet D191's threshold (≥ 80 % voices exact on every set, median DER on
 Simsamu ≤ 20 %, processor ≤ 11 % of the length read as the median, a licence the GPL accepts); without it, none does.
 This record fixes how any engine is held and which model is the first entry. Since no embedding meets the threshold
-without the number, and sherpa-onnx takes no range, it amends PDR-0011's decisions 2 and 4 (that record's *Amended*
-line, 2026-12-14): « Auto » separates with the number the person gave, and without it at the default threshold,
-said less reliable; the hint is an exact number or nothing.
+without the number, and sherpa-onnx takes no range, it states PDR-0011's decisions 2 and 4 precisely (that record's
+*Amended* line, 2026-12-14): « Auto » separates under the hint its engine met the threshold with — for the first
+entry, the number the person gave — and otherwise writes no voice and offers the number; the hint is an exact number
+or nothing.
 
 ## Problem
 
@@ -138,14 +139,16 @@ alignment written once, as ADR-0003 did for the words.
 |---|---|
 | **The interface**: `Diarizer::voices(track, hint) -> turns` — the call's track whole (`others.wav`, as the step reads it), a hint `exact(n) · none`; out, turns `{start, end, label}` that never overlap, labels anonymous, plus where it ran (`ran_on`, D185) and a cost when a service reports one | — |
 | **The hint is an exact number or nothing**, no range: sherpa-onnx takes `num_clusters` and no bounds, and D191 met the threshold only with the exact number (PDR-0011, decision 4 as amended). An engine that cannot take the number ignores it and says so: the engine answers whether it honoured it, and the shell says the rest | The page's words for it: the integrating deliverable, with the shell's words tests |
-| **The turns are kept in `derived/`** (`derived/turns.json`, as the shell keeps `derived/peaks.json`): anonymous turns of the track, with the engine, the model, the hint and the track's length they were made from. A step run again after a kill, or a « Refaire » with the same engine, model and hint, reads them back instead of computing them; another engine, model or hint computes them and replaces the file. That keeps D93 whatever the clustering does; turns are times and labels, not embeddings (#1230 holds) | A module test that the same track gives the same turns N times: a criterion of the integrating deliverable, not of this record |
+| **The turns are kept in `derived/`** (`derived/turns.json`, as the shell keeps `derived/peaks.json`): anonymous turns of the track, with the engine, the model, the hint and the track's length they were made from. A step run again after a kill, or a « Refaire » with the same engine, model and hint, reads them back instead of computing them; another engine, model or hint computes them and replaces the file, written beside and then renamed, so a kill
+never leaves half a file to read back. That keeps D93 whatever the clustering does; turns are times and labels, not embeddings (#1230 holds) | A module test that the same track gives the same turns N times: a criterion of the integrating deliverable, not of this record |
 | **The alignment, written once** in `transcription`: a segment of track `remote` takes the label of the turn that covers it most; none covering it, `null`. Labels renumbered `1`, `2`… in order of first speech, never starting with `#` | Splitting a segment across two turns by word times: not done; a segment is one voice |
 | **When**: the call's text is written live, as today, its segments with `voice: null`; nothing of the text waits for the voices. Once the call's track is whole (the session stopped), the step asks for the turns, then adds **one line** `{"type": "voices", "track": "remote", "told": [{"start": …, "voice": "1"}, …]}` after the track's last `covered` and before `complete`: each entry names a segment of that track by its `start` (a segment is known by `speaker` and `start`, the contract) and the voice told. A segment not named keeps `voice: null`. A « Refaire » (D189, a new version) writes its segments and its own `voices` line the same way | Live diarization during a call: out (PDR-0011) |
-| **Reading it**: a reader applies a `voices` line over the segments it names, unless a segment carries `given` — a person's voice always wins, and the shell sets `given` only after `complete`, so the two never race. The file only grows: a live reader stays right, and the producer never meets a rewrite of the shell's | Each reader's code that draws voices (the page, search, export, the minutes): the integrating deliverable |
+| **The step knows its own line**: on a resume it reads a `voices` line as it reads `covered` and `complete` (today it skips every other type, `modules/transcription/src/lib.rs:203-205`), so a step killed between `voices` and `complete` writes `complete` alone on its rerun, never a second `voices` (D93) | — |
+| **Reading it**: a reader applies a `voices` line over the segments it names, unless a segment carries `given` — a person's voice always wins, and the shell sets `given` only after `complete`, so the two never race. The file only grows: a live reader stays right, and the producer never meets a rewrite of the shell's | Each reader's code that draws voices (export, the minutes): the integrating deliverable. The shell reads `voices` in the same deliverable as the first producer that writes it, or before: until then it counts the line as unreadable and the page says so (below) |
 | **`me` is never diarized**: its segments keep `voice: null` | A shared room microphone: later |
 | **A transcription service that tells voices** declares it beside its name; its segments come with their label and the step asks no `Diarizer` | Which services: their deliverable, each with its host agreed (ADR-0013) |
 | **The local engine's model is configuration**: a list `voices` in `modules/shell/registry/models.json`, each entry the segmentation file, the embedding file (address, bytes, sha256, as ADR-0010's), its clustering threshold, and the hint under which it met a spike's threshold (#129). Another model is an entry, not code | The native binding to sherpa-onnx (its C API, or a Rust crate over it), and the segmentation file's licence: checked at integration, as ADR-0003 did for whisper.cpp |
-| **The first entry**: sherpa-onnx's pyannote segmentation 3.0 export (D187, D191) and 3D-Speaker CAM++ zh_en common advanced, threshold 0.5, met with `exact` only (D191). « Auto » runs it with the number when the person gave one, and otherwise at threshold 0.5, its card and the meeting's page saying the voices are less reliable without the number (PDR-0011, decision 2 as amended; Simsamu 39.6 % against 15.3 %) | A model that meets the threshold without a hint: a later spike, then an entry |
+| **The first entry**: sherpa-onnx's pyannote segmentation 3.0 export (D187, D191) and 3D-Speaker CAM++ zh_en common advanced, threshold 0.5, met with `exact` only (D191). « Auto » runs it only with the number the person gave; without it, the step writes no `voices` line, every segment keeps `voice: null`, and the meeting's page offers to give the number (PDR-0011, decision 2 as amended; without the number, Simsamu 39.6 % and 5 voices exact of 61, against 15.3 % and 61 of 61) | A model that meets the threshold without a hint: a later spike, then an entry |
 | **A segment with no voice**: a `remote` segment that no turn covers keeps `voice: null` and is shown with no label, as « Les autres » today. The integrating deliverable's criterion reads « each line of the call's track that a turn covers bears Voix n » (PDR-0011's criterion, as amended) | — |
 | **No embedding leaves memory**: the interface has no method that returns one, and nothing under the meeting's folder or Kitokey's data holds one (#1230) | — |
 | **Time and cost** go where `transcript/v1` already puts a making's: `made_in` includes the diarization; `cost` adds a service's reported cost when its currency is the transcription's, else is left absent, never converted (the contract: « never an estimate ») | A field of its own for the diarization's cost: a contract change, if a person ever needs it |
@@ -156,15 +159,16 @@ production code only, no reader run against such a file):
 
 | Reader | What it does | Where |
 |---|---|---|
-| The step itself, resuming (D93) | skips it; appends only | `modules/transcription/src/lib.rs:203-205` |
-| The meeting's page, search, the shell's other reads (`meeting::transcript`) | skips it, counted as unread | `modules/shell/src/meeting.rs:136` |
+| The step itself, resuming (D93) | skips it, so it would write its own `voices` line again after a kill: it must know it (above) | `modules/transcription/src/lib.rs:203-205` |
+| The meeting's page, search, the shell's other reads (`meeting::transcript`) | skips it, but counts it as unread, and the page shows « 1 ligne(s) illisible(s) ignorée(s). »: the shell must read `voices` before or with the first producer (above) | `modules/shell/src/meeting.rs:136`, `modules/shell/ui/window.js:4169`, `modules/shell/src/words.rs:3093` |
 | A voice given, a correction (the shell's two rewrites) | keeps it byte for byte | `modules/shell/src/voices.rs:79`, `correction.rs:41-70` |
 | The minutes | skips every line but `segment` | `modules/summary/src/lib.rs:60-62` |
 | Export | skips it | `modules/export/src/lib.rs:178` |
 | The bench (`counts.py`, `real.py`), `where_it_ran.py` | reads `segment` and the first and last lines only | `modules/platform/bench/counts.py:217,232`, `real.py:186-187`, `modules/transcription/scripts/where_it_ran.py:75` |
 
-None fails, so a line is added rather than the file replaced once before `complete`: that would have been a
-contract change too, and one against the « only grows » rule that live readers and D93 rely on.
+None refuses the file, and the two that would misbehave are the producer and the shell, which this record makes
+read the line first. So a line is added rather than the file replaced once before `complete`: that would have been
+a contract change too, and one against the « only grows » rule that live readers and D93 rely on.
 
 No deviation from the convention: the turns, the hints and the local pipeline are the field's; the alignment is the
 product's own, and the convention leaves it to the product.
@@ -193,7 +197,8 @@ entry signed with the rest (ADR-0010).
 **Negative and accepted debt:** diarization waits for the whole call's track, so a meeting's voices appear after
 the call, not during it; the processor's time adds to the transcription's, 4.7 % of the length for the first entry
 as D191 measured it on 8 threads, to be measured again at integration on a buyer's processor. The first local model separates well
-only with the number of voices given; without it, « Auto » separates less reliably and says so. `derived/turns.json`
+only with the number of voices given; without it, « Auto » writes no voice, and a person who wants voices gives
+the number and makes it again. `derived/turns.json`
 is one more file in a meeting's folder, deleted with it.
 
 **Impacts on other modules or contracts:** `shell` passes the chosen engine and the hint to `transcription` as it
@@ -204,8 +209,8 @@ wherever no engine separates, and today's transcripts read as before.
 **Context files this changes:** none — `modules/transcription/AGENTS.md` gains the `Diarizer` sentence in the
 integrating deliverable, with the code.
 
-**Rule to automate:** the transcription module's tests hold that a step killed after the turns were kept and run
-again writes the same transcript (D93), that no file the step writes contains an embedding
+**Rule to automate:** the transcription module's tests hold that a step killed after the turns were kept, or
+between its `voices` line and `complete`, and run again writes the same transcript byte for byte (D93), that no file the step writes contains an embedding
 (#1230), and that a segment of track `local` never carries a voice; the registry's tests refuse a `voices` entry
 without sha256 or hint, as they do for `whisper` (ADR-0010).
 

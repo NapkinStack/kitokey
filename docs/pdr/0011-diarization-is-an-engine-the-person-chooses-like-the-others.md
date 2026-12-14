@@ -12,12 +12,14 @@
   [the four embeddings](https://github.com/NapkinStack/kitokey/issues/129#issuecomment-7706417473),
   [the processor read as the median](https://github.com/NapkinStack/kitokey/issues/129#issuecomment-7706464171)):
   every local embedding met the threshold with the exact number of voices and none without it, and sherpa-onnx
-  takes no range. « Auto » separates with the number the person gave, and without it at the default threshold,
-  said less reliable; the hint is an exact number or nothing. Settled by the coordinator on lina's review of
-  ADR-0023 (#1671); the decider's approval of that pull request accepts it. Everything else is unchanged.
+  takes no range. « Auto » separates under the hint its engine met the threshold with — for D191's, the number the
+  person gave — and otherwise writes no voice and offers the number; the hint is an exact number or nothing. The
+  voices reach the transcript in a line added to `transcript/v1` (ADR-0023). Written on lina's review of ADR-0023
+  (#1671); the decider's approval of that pull request accepts it. Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (it fills each line's
-  voice). No contract changes (`transcript/v1` already carries `voice` and `given`).
+  voice). `transcript/v1` already carries `voice` and `given`; the voices reach it through one added line, an
+  additive extension of that contract (ADR-0023, amended 2026-12-14).
 
 > The PDR describes **what the product must do and why**, never its implementation. The interface behind it is
 > the ADR that D190 writes next.
@@ -106,10 +108,10 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
    « Refaire » offers the same choice for that meeting.
 2. **« Auto » stays on this computer and sends nothing**, as for the other engines. It separates the voices with a
    local engine that met the threshold a spike measured on French calls (D191's, or a later one's), recorded in
-   #129, under the hint it met it with. Given the number of voices, it uses it; without it, it still separates, at
-   the engine's default threshold, and its card and the meeting's page say the voices are less reliable without
-   the number (amended 2026-12-14). Until a local engine has met a threshold, « Auto » does not separate the voices
-   and says so on its card; the person may choose a service.
+   #129, and only under the hint it met it with: for D191's engines, the number of voices the person gave. Without
+   that hint, « Auto » does not separate the voices, and the meeting's page offers to give the number (amended
+   2026-12-14). Until a local engine has met a threshold, « Auto » does not separate the voices and says so on its
+   card; the person may choose a service.
 3. **The call's track only.** The voices of « Les autres » become « Voix 1 », « Voix 2 »…; « Vous » is never split.
 4. **The number of voices is a hint, never asked first.** On a meeting's « Refaire », the person may give it: an
    exact number, or nothing (the default) — no range (amended 2026-12-14). An engine that cannot take it says so
@@ -137,8 +139,8 @@ applies to this engine too).
   checked by default, the local engines, the services named, and « Ne pas séparer les voix »
 - [ ] Given « Auto » with no local engine that met a spike's threshold, when a meeting is transcribed, then its lines
   keep « Les autres » and Auto's card says that the voices are not separated yet
-- [ ] Given « Auto » with a local engine that met it with the number of voices, when a meeting is transcribed without
-  the number, then its voices are separated and the meeting's page says they are less reliable without it
+- [ ] Given « Auto » with a local engine that met it only with the number of voices, when a meeting is transcribed
+  without the number, then its lines keep « Les autres » and the meeting's page offers to give the number
 - [ ] Given an engine that separates, when a meeting of the call's track is transcribed, then each line of the call's
   track that a turn of the engine covers bears « Voix n », a line no turn covers is shown with no label, and no line
   of the microphone's track bears a voice
@@ -177,7 +179,8 @@ PDR, since an online default would change Kitokey's promise.
 
 - **Existing users**: nothing changes until an engine separates the voices; « Auto » says why.
 - **Modules and contracts**: `transcription` fills `voice`; `shell` draws the engine and the hint. `transcript/v1`'s
-  `voice` and `given` are read as they are: no contract change.
+  `voice` and `given` are read as they are; the voices reach them through one added line, an additive extension of
+  `transcript/v1` in its own pull request under `contracts/` (ADR-0023).
 - **Support and documentation**: `docs/privacy.md` « What leaves your computer » names each diarization service when
   one is offered.
 - **Data**: no new file holds a voice; `speakers.json`'s `voices` keeps the names a person gave (`session-audio/v3`).
