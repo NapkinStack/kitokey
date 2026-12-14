@@ -3146,7 +3146,7 @@ function versionsDialog(session, words, kept, names) {
             close();
             await refresh();
             refocus();
-            say(words.version_back_said, { label: words.undo, act: () => back(replaced).then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
+            say(words.version_back_said, { label: words.undo, act: () => back(replaced.id).then(() => refresh(), (why) => pageRefused(fill(words.previous_failed, why))) });
           });
           return made;
         };

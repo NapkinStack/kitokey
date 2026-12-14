@@ -2025,11 +2025,7 @@ fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
 
 /// Whether a summary made at `summary` was made on the transcript made at `transcript`, the next version of it
 /// made at `other` (#1070): after it, and before the next when there is one.
-fn made_on(
-    summary: chrono::DateTime<chrono::FixedOffset>,
-    transcript: chrono::DateTime<chrono::FixedOffset>,
-    other: MadeAt,
-) -> bool {
+fn made_on(summary: chrono::DateTime<chrono::FixedOffset>, transcript: chrono::DateTime<chrono::FixedOffset>, other: MadeAt) -> bool {
     summary >= transcript && !other.is_some_and(|other| other > transcript && summary >= other)
 }
 
@@ -2039,7 +2035,12 @@ impl Versions {
         let (Some(summary), Some(transcript)) = (summary, transcript) else {
             return false;
         };
-        let next = self.transcripts.iter().filter_map(|(_, made)| *made).filter(|made| *made > transcript).min();
+        let next = self
+            .transcripts
+            .iter()
+            .filter_map(|(_, made)| *made)
+            .filter(|made| *made > transcript)
+            .min();
         made_on(summary, transcript, next)
     }
 
@@ -2090,10 +2091,19 @@ struct Previous {
     segments: Option<Vec<meeting::Segment>>,
 }
 
-/// The versions kept, the newest made first; one that says no time last.
-fn newest_first(mut kept: Vec<Previous>) -> Vec<Previous> {
-    let at = |kept: &Previous| kept.made.as_deref().and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok());
-    kept.sort_by_key(|kept| std::cmp::Reverse(at(kept)));
+/// The versions kept in `folder`, the newest made first: when its file says, else when it was last written — a
+/// version is kept by a rename, which keeps that time.
+fn newest_first(folder: &Path, mut kept: Vec<Previous>) -> Vec<Previous> {
+    let at = |kept: &Previous| {
+        kept.made
+            .as_deref()
+            .and_then(|made| chrono::DateTime::parse_from_rfc3339(made).ok())
+            .or_else(|| {
+                let written = folder.join(&kept.id).metadata().and_then(|file| file.modified()).ok()?;
+                Some(chrono::DateTime::<chrono::Local>::from(written).fixed_offset())
+            })
+    };
+    kept.sort_by_cached_key(|kept| std::cmp::Reverse(at(kept)));
     kept
 }
 
@@ -2126,6 +2136,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
     let said = words::window(shell.language());
     let by_id = minutes::named_by_id(said.minutes_sections, said.structure_sections);
     let kept_minutes = newest_first(
+        &folder,
         versions::kept(&folder, versions::Step::Minutes)
             .into_iter()
             .filter_map(|file| match minutes::kept(&file, said.minutes_sections, &by_id) {
@@ -2145,6 +2156,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
             .collect(),
     );
     let kept_transcripts = newest_first(
+        &folder,
         versions::kept(&folder, versions::Step::Transcript)
             .into_iter()
             .filter_map(|file| match meeting::kept(&file) {
@@ -5022,7 +5034,7 @@ fn write_minutes_from(
 /// returned, so that « Annuler » brings it back the same way. A person's corrections are in each file, kept with it.
 /// Refused while the meeting is being made.
 #[tauri::command]
-fn previous_back(shell: State<'_, Shell>, name: String, step: String, id: String) -> Result<String, Told> {
+fn previous_back(shell: State<'_, Shell>, name: String, step: String, id: String) -> Result<KeptAs, Told> {
     let folder = session_folder(&shell, &name)?;
     let (step, kept) = kept_named(&shell, &folder, &step, &id)?;
     if making(&shell, &folder) {
@@ -5043,7 +5055,15 @@ fn previous_back(shell: State<'_, Shell>, name: String, step: String, id: String
         return Err(unwritten(error));
     }
     tracing::info!(?step, paired = paired.is_some(), "shell.previous_back");
-    Ok(versions::id(&folder, &replaced))
+    Ok(KeptAs {
+        id: versions::id(&folder, &replaced),
+    })
+}
+
+/// The name the version replaced is kept under (D189): what « Annuler » makes current again.
+#[derive(serde::Serialize)]
+struct KeptAs {
+    id: String,
 }
 
 /// A kept version of a meeting's summary or transcript sent to the trash on the user's confirmation, from
@@ -5059,7 +5079,10 @@ fn previous_forgotten(shell: State<'_, Shell>, name: String, step: String, id: S
     let paired = match step {
         versions::Step::Transcript => {
             let all = versions(&folder, words::window(shell.language()).minutes_sections);
-            all.transcripts.iter().find(|(file, _)| *file == kept).and_then(|(_, made)| all.summary_of(*made))
+            all.transcripts
+                .iter()
+                .find(|(file, _)| *file == kept)
+                .and_then(|(_, made)| all.summary_of(*made))
         }
         versions::Step::Minutes => None,
     };

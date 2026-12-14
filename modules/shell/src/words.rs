@@ -4232,7 +4232,7 @@ pub fn made(made: &Made, language: Language) -> Notice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Minutes {
     Ready,
-    /// Ready, and the minutes they replace could not go to the trash: kept beside them, by this name.
+    /// Ready, and the minutes they replace could not join `versions/` (D189): kept beside them, by this name.
     ReadyKeptBeside(String),
     /// Not made, and why when kitokey-summary named a cause this version knows.
     Failed(Option<Cause>),
@@ -4301,11 +4301,11 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
         ),
         (Minutes::ReadyKeptBeside(name), English) => (
             "Summary ready",
-            format!("The previous summary couldn’t be moved to the trash. It’s kept alongside as {name}."),
+            format!("The previous summary couldn’t join the other versions. It’s kept alongside as {name}."),
         ),
         (Minutes::ReadyKeptBeside(name), French) => (
             "Compte rendu prêt",
-            format!("L’ancien compte rendu n’a pas pu aller à la corbeille\u{a0}: il est conservé à côté, sous le nom {name}."),
+            format!("L’ancien compte rendu n’a pas pu rejoindre les autres versions\u{a0}: il est conservé à côté, sous le nom {name}."),
         ),
         (Minutes::Ready, French) => (
             "Compte rendu prêt",
@@ -4447,20 +4447,20 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
     notice(title, body).expect("the minutes' end is always said")
 }
 
-/// Said when a transcript made again replaced one the trash refused: kept beside it; or, the
+/// Said when a transcript made again replaced one `versions/` refused (D189): kept beside it; or, the
 /// new one failed (`not_put_back`), when the one there could not be put back: where it is.
 pub fn transcript_kept_beside(language: Language, name: &str, not_put_back: bool) -> Notice {
-    // Shows: a notification, its title then its body. When: a transcript made again could not send
-    // the old one to the trash, or put it back. At most: the title, 50 characters; the body, no
+    // Shows: a notification, its title then its body. When: a transcript made again could not keep
+    // the old one in `versions/` (D189), or put it back. At most: the title, 50 characters; the body, no
     // limit. Placeholders: {name} the name it is kept under.
     let (title, body) = match (language, not_put_back) {
         (Language::English, false) => (
             "Previous transcript kept",
-            format!("It couldn’t be moved to the trash. It’s next to the new one, as {name}."),
+            format!("It couldn’t join the other versions. It’s next to the new one, as {name}."),
         ),
         (Language::French, false) => (
             "Ancienne transcription conservée",
-            format!("Elle n’a pas pu aller à la corbeille\u{a0}: elle est à côté de la nouvelle, sous le nom {name}."),
+            format!("Elle n’a pas pu rejoindre les autres versions\u{a0}: elle est à côté de la nouvelle, sous le nom {name}."),
         ),
         (Language::English, true) => (
             "Couldn’t restore the transcript",
