@@ -122,7 +122,10 @@ Option 1.
 `"macos-latest"`. On `push` to main or `workflow_dispatch` it mints an installation token of a GitHub App given the
 organization permission « Self-hosted runners: read » and nothing else, reads
 `GET /orgs/NapkinStack/actions/runners`, and writes `{"group": "kitokey-public", "labels": ["kitokey-macos"]}` if
-`MacMiniARM64-2` has `status: online`, `"macos-latest"` otherwise. Each macOS job reads it:
+`MacMiniARM64-2` has `status: online`, `"macos-latest"` otherwise. If the token cannot be minted, or the call fails
+or takes more than 30 s, it writes `"macos-latest"`: a failure of the API sends the job to a hosted runner, never
+to a wait. The App holds the organization permission « Self-hosted runners » at read, and no other permission
+[R3]. Each macOS job reads it:
 `runs-on: ${{ fromJSON(needs.where.outputs.runner) }}`. A group and labels together require both [R9].
 
 **On the Mac.** `actions/checkout`'s `clean` (default true) runs `git clean -ffdx` before each job [R10]: the
