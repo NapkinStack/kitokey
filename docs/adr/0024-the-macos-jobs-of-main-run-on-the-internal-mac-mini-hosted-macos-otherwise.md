@@ -151,12 +151,12 @@ echo "kitokey-runner-gate: $verdict ($repo, $ref, $event)"
 ```
 
 The runner starts it with `bash -e`, so any failure of the script itself also refuses the job (it fails closed).
-Its line appears in the job's log under *Set up runner* [R18]. It runs « in the security context of the service
+The script is listed under *Set up runner* in the job's log [R18]; that its line is printed there too is expected, and checked at step 4. It runs « in the security context of the service
 account » [R18], so what protects it is that this account cannot write it. Installed remotely, over SSH, by a
 person with admin rights on the Mac, before the runner takes any job (`<runner>` is the runner's folder):
 
 1. `sudo install -o root -g wheel -m 755 kitokey-runner-gate.sh /usr/local/libexec/kitokey-runner-gate.sh` — outside
-   the runner's folder, as GitHub asks [R18];
+   the runner's folder, as GitHub advises [R18];
 2. `echo 'ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/libexec/kitokey-runner-gate.sh' | sudo tee -a <runner>/.env`,
    then `sudo chown root:wheel <runner>/.env && sudo chmod 644 <runner>/.env && sudo chflags schg <runner>/.env`:
    owned by root and immutable, so the runner's account can neither rewrite, rename nor delete it;
@@ -181,7 +181,7 @@ reads `GET /orgs/NapkinStack/actions/runners` [R3], and writes
 `"macos-latest"` for any other value: the REST schema gives `status` as a string with no documented enum [R3]. If
 the token cannot be minted, or the call fails or takes more than 30 s, it writes `"macos-latest"`: a failure of
 the API sends the job to a hosted runner, never to a wait. The App's private key is kept as a secret of an
-environment that only `main` may deploy to, so a branch's workflow cannot read it. Each macOS job reads the answer:
+environment that only `main` may deploy to. That a branch's workflow then cannot read it is an inference from the docs, not their words: the workflow pull request checks it (a job of another branch naming that environment is refused). Each macOS job reads the answer:
 `runs-on: ${{ fromJSON(needs.where.outputs.runner) }}`. A group and labels together require both [R9]. The routing
 job is a convenience, not the boundary: a branch can rewrite it, and the gate then refuses its job.
 
@@ -193,7 +193,7 @@ repository's 10 GB of caches.
 **The account: `kitokey-ci`, recommended before the first job.** Today `MacMiniARM64-2` runs under the same macOS
 user as `MacMiniARM64`. A job on it, main's included, can read that user's files: the private runner's
 registration (`.runner`, `.credentials`), its working folders, and any key or token in that home. A merged
-dependency's build script would run there. **Recommended option, the decider's choice:** create `kitokey-ci`
+dependency's build script would run there. If that account is an administrator, or may `sudo` without a password, the gate is only indicative there: a job could rewrite it. **Recommended option, the decider's choice:** create `kitokey-ci`
 before the first job on the Mac, which removes that window; the other option is to run main's jobs under the
 shared account until then, knowingly.
 
@@ -265,7 +265,7 @@ the decider chooses to run jobs before `kitokey-ci` exists, they share a user wi
 
 **Rule to automate:** the gate is the enforcement. A check in the workflow pull request adds a review aid: no job
 on main whose `runs-on` can name `kitokey-macos` is reachable from `pull_request` or `pull_request_target`, so that
-main's own workflows never send a job to a refusal; `pull_request_target` is used by no workflow [R17].
+main's own workflows never send a job to a refusal; `pull_request_target` is used by no workflow [R17]; and no job that can reach `kitokey-macos` checks out anything but `github.sha`, or takes an input that names code (a ref, a branch, a path to run), since a dispatch on main would otherwise carry unreviewed code through the gate. D193's dispatch job is the first one this applies to.
 
 ---
 
