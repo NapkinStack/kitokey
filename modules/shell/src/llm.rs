@@ -572,3 +572,50 @@ pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut
 pub fn is_marker(provider: &str) -> bool {
     provider == MARKER
 }
+
+/// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine
+/// said. The shell's own data, one file beside its settings, each meeting by its folder's name, as its
+/// sends are kept (`sending`): no file is added to the session's folder, whose files `session-audio` lists.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Ran {
+    made: String,
+    ran_on: String,
+}
+
+fn ran(file: &Path) -> std::collections::BTreeMap<String, Ran> {
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Keeps where the engine wrote a meeting's minutes, made at `made`, in place of what was kept for it:
+/// written whole, beside then in place.
+pub fn keep_ran(file: &Path, meeting: &str, made: &str, ran_on: &str) -> std::io::Result<()> {
+    let mut all = ran(file);
+    all.insert(
+        meeting.to_string(),
+        Ran {
+            made: made.to_string(),
+            ran_on: ran_on.to_string(),
+        },
+    );
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let beside = file.with_extension("json.part");
+    fs::write(&beside, serde_json::to_string_pretty(&all).map_err(std::io::Error::other)?)?;
+    fs::rename(&beside, file)
+}
+
+/// Where the engine wrote the minutes made at `made`: only when those are the minutes kept for the
+/// meeting — made again elsewhere, restored, or saying no time, nothing; a place empty or holding a
+/// control character, nothing.
+pub fn ran_on(file: &Path, meeting: &str, made: Option<&str>) -> Option<String> {
+    let made = made?;
+    ran(file)
+        .remove(meeting)
+        .filter(|kept| kept.made == made)
+        .map(|kept| kept.ran_on)
+        .filter(|place| !place.is_empty() && !place.chars().any(char::is_control))
+}

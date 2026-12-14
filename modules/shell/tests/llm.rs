@@ -774,3 +774,39 @@ fn after_the_fallback_the_making_holds_the_processor() {
     drop(held);
     engine.stop();
 }
+
+#[test]
+fn where_the_minutes_were_made_is_kept_beside_the_settings_for_the_minutes_it_made_alone() {
+    // D186: the place is kept in the shell's own file, each meeting by its folder's name with the `made`
+    // of the minutes the engine wrote; minutes made again, or restored, say nothing.
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("state").join("minutes-ran.json");
+    let made = "2026-12-14T10:00:00+01:00";
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None, "no file, nothing said");
+    llm::keep_ran(&file, "standup", made, "Vulkan0").unwrap();
+    llm::keep_ran(&file, "retro", made, "processor").unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)).as_deref(), Some("Vulkan0"));
+    assert_eq!(llm::ran_on(&file, "retro", Some(made)).as_deref(), Some("processor"));
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some("2026-12-14T11:00:00+01:00")),
+        None,
+        "other minutes"
+    );
+    assert_eq!(llm::ran_on(&file, "standup", None), None, "minutes that say no time");
+    assert_eq!(llm::ran_on(&file, "planning", Some(made)), None, "another meeting");
+    llm::keep_ran(&file, "standup", "2026-12-14T11:00:00+01:00", "processor").unwrap();
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some(made)),
+        None,
+        "made again: the earlier place is gone"
+    );
+    assert_eq!(
+        llm::ran_on(&file, "standup", Some("2026-12-14T11:00:00+01:00")).as_deref(),
+        Some("processor")
+    );
+    // Unreadable, or a place out of bounds: nothing said, never a meeting lost.
+    std::fs::write(&file, "{").unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None);
+    std::fs::write(&file, format!(r#"{{"standup":{{"made":"{made}","ran_on":"Vulkan0\n"}}}}"#)).unwrap();
+    assert_eq!(llm::ran_on(&file, "standup", Some(made)), None);
+}
