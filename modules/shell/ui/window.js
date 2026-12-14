@@ -4764,25 +4764,23 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     now.append(time, pageLevels(nameOf(session), time, words));
     drawing.append(now);
   } else if (transcript.state === "present" && session.audio > 0) {
-    // Its sound's own shape once the shell has read it (#1201); until then who spoke, from the transcript, holds its
-    // place at its height (D158): real content, never a placeholder over it (NN/g, Skeleton Screens 101) — the
-    // placeholder only where no turn is drawn. Who spoke stays for good when no track reads.
+    // Its sound's own shape (#1201), read by the shell as its transcript began and kept (D188): drawn at once, as
+    // Descript, Riverside and Voice Memos open a recording. Not kept yet — recorded before, or still being read —, one
+    // neutral placeholder holds the drawing's place at its height until the shape fades in; who spoke, from the
+    // transcript, only where no track reads — never one drawing replaced by another (D188, reversing D158).
     // Read once for this page's life (ines, #1555): drawn again where it stands, its shape is there at once, no
     // fade again — the fade says the content arrived, not that the page was redrawn.
     const known = `${nameOf(session)}\n${session.audio}`;
     const shape = (peaks) => (peaks ? waveform(peaks, total) : relief(said, total, words));
-    const turns = said.some((segment) => segment.track === "local" || segment.track === "remote");
     if (peaksRead.has(known)) drawing.append(shape(peaksRead.get(known)));
     else {
-      const waiting = turns ? relief(said, total, words) : element("div", "wave-waiting");
-      if (!turns) {
-        waiting.setAttribute("aria-hidden", "true");
-        waiting.append(element("i"));
-      }
+      const waiting = element("div", "wave-waiting");
+      waiting.setAttribute("aria-hidden", "true");
+      waiting.append(element("i"));
       drawing.append(waiting);
       const read = (peaks) => {
         if (peaks !== undefined) peaksRead.set(known, peaks);
-        if (!waiting.isConnected || (!peaks && turns)) return;
+        if (!waiting.isConnected) return;
         const drawn = shape(peaks ?? null);
         drawn.classList.add("arrives");
         waiting.replaceWith(drawn);

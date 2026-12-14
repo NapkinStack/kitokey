@@ -5683,6 +5683,8 @@ fn hearer_now(shell: &Shell, settings: &Settings, folder: &Path) -> (Hearer, Opt
 /// missing — the model, the program — is said in one sentence, and on its page; the recording is
 /// never touched. Whether it began.
 fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
+    // Its waveform read meanwhile and kept, so that its page draws it at once (D188).
+    kitokey_shell::peaks::keep(folder.clone());
     let shell = app.state::<Shell>();
     let mut running = shell.transcription.lock().unwrap();
     // Cancelled before it began: nothing begins (D92).

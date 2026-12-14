@@ -8116,9 +8116,9 @@ def waveform_drawn(now: dt.datetime) -> None:
               " the legend, the player, the tabs, Partager (D158)",
               opened.get("settled") and opened.get("arrived") and opened.get("shifts") == []
               and {ANCHORS_MEETING[i] for i in (0, 1, 2, 6)} <= set(opened.get("seen", [])), opened)
-        check("before its data, the waveform's place holds who spoke, drawn from the transcript, then the waveform: no"
-              " placeholder over real content (D158, NN/g Skeleton Screens 101)",
-              opened.get("kinds") == ["relief", "wave arrives"] and opened.get("waiting") is None,
+        check("its peaks not kept yet: the waveform's place holds one neutral placeholder — 6 px bars on --color-sunken, no"
+              " spinner —, then the waveform; who spoke never drawn first, then replaced (D188, reversing D158)",
+              opened.get("kinds") == ["wave-waiting", "wave arrives"] and opened.get("waiting") == {"height": 6, "sunken": True, "spinner": 0},
               [opened.get("kinds"), opened.get("waiting"), opened.get("pages")])
         # Its fade read on the waveform that came over the placeholder: one drawn again later has none.
         fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave');"
@@ -8135,8 +8135,9 @@ def waveform_drawn(now: dt.datetime) -> None:
         # ines on #1555: its tracks play but give no peak — who spoke stays as it was drawn, never drawn again over itself.
         browser.execute_script("location.hash = '#/'")
         flat = arrival(browser, hollow.name)
-        check("tracks that play but give no peak: who spoke stays, drawn once, no fade and no block moving (D158, ines on #1555)",
-              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["relief"],
+        check("tracks that play but give no peak: who spoke drawn from the transcript in the placeholder's place, once, no block"
+              " moving (D188, ines on #1555)",
+              flat.get("settled") and flat.get("arrived") and flat.get("shifts") == [] and flat.get("kinds") == ["wave-waiting", "relief arrives"],
               [flat.get("kinds"), flat.get("shifts"), flat.get("settled"), flat.get("pages")])
         page(v3)
         # Its columns drawn at its first frame, once its width is known: waited for, not only its box.
@@ -8149,10 +8150,10 @@ def waveform_drawn(now: dt.datetime) -> None:
         check("you above the line where you speak, the meeting below where it does; a voice silent a 2 px stub (#1201)",
               up and min(up[:half - 1]) >= 30 and max(up[half + 1:]) <= 2.5 and max(down[:half - 1]) <= 2.5 and min(down[half + 1:]) >= 30,
               [up[:3], up[-3:], down[:3], down[-3:]])
-        check("the drawing keeps its height: the turns' before its data, the waveform's after, 88 px (D158)",
+        check("the drawing keeps its height: the placeholder's before its data, the waveform's after, 88 px (D188)",
               opened.get("height", {}).get("first") == opened.get("height", {}).get("last") == got.get("height") == 88,
               [opened.get("height"), got.get("height")])
-        check("the waveform fades in over the turns it replaces, --d-base: 200 ms (D158)", fade == "wave-arrives 0.2s", fade)
+        check("the waveform fades in over the placeholder it replaces, --d-base: 200 ms (D188)", fade == "wave-arrives 0.2s", fade)
         kept = v3 / "derived" / "peaks.json"
         check("its peaks kept in the session's derived/ (session-audio/v3)", kept.is_file(), sorted(p.name for p in v3.iterdir()))
         before = kept.stat().st_mtime_ns if kept.is_file() else None
@@ -8202,6 +8203,66 @@ def waveform_drawn(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(drawn), 15)
         check("opened again, its peaks read from derived/, not written again", kept.is_file() and kept.stat().st_mtime_ns == before,
               [before, kept.stat().st_mtime_ns if kept.is_file() else None])
+
+
+def waveform_at_first_opening(now: dt.datetime) -> None:
+    """DU. D188: a meeting just recorded has its peaks read as its transcript begins and kept in its derived/, so that
+    its page, opened afterwards, draws its waveform at once — never who spoke first, replaced by it. In French."""
+    print("DU. a meeting just recorded: its peaks kept as its transcript begins, its page opened with its waveform, never the turns first (D188)")
+    meetings = WORK / "first-opening"
+    meetings.mkdir(parents=True)
+    model = meetings / "m.bin"
+    model.write_bytes(b"model")
+    # What the played recorder stops with (`playable-track`): 6 s that speak, 16 bits at 16 kHz.
+    rate = 16_000
+    with wave.open(str(meetings / "playable-track"), "wb") as made:
+        made.setnchannels(1)
+        made.setsampwidth(2)
+        made.setframerate(rate)
+        made.writeframes(b"".join(struct.pack("<h", 12000 if (frame // 40) % 2 == 0 else -12000) for frame in range(6 * rate)))
+    recording = meetings / "2026-10-18_12-00"
+    live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
+    with Window(meetings, "fr_FR.UTF-8", f'after = "transcript"\nreminder = false\nmodel = "{model}"\n') as browser:
+        browser.set_window_size(1100, 800)
+        browser.find_element(By.ID, "record").click()
+        started = wait_for(browser, lambda b: (recording / "session.json").exists() and live(b), 10)
+        # A press within half a second is the start's own (D68).
+        time.sleep(0.6)
+        browser.find_element(By.ID, "record").click()
+        transcript = recording / "transcript.jsonl"
+        kept = recording / "derived" / "peaks.json"
+        made = wait_for(browser, lambda b: transcript.is_file() and '"complete"' in transcript.read_text() and kept.is_file(), 20)
+        check("a meeting just recorded: its transcript made, its peaks kept in its derived/ before its page asks for them (D188)",
+              started and made, sorted(p.name for p in recording.iterdir()) if recording.exists() else None)
+        browser.execute_script("location.hash = '#/settings'")
+        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "#meeting .drawing"), 10)
+        opened = arrival(browser, recording.name)
+        kinds = opened.get("kinds", [])
+        check("its page opened for the first time: the waveform drawn, never who spoke first — no .relief before .wave (D188)",
+              opened.get("settled") and opened.get("arrived") and kinds and "relief" not in kinds and kinds[-1].startswith("wave")
+              and not kinds[-1].startswith("wave-waiting") and opened.get("shifts") == [],
+              [kinds, opened.get("shifts"), opened.get("pages")])
+    # Less motion asked: a meeting whose peaks are not kept yet — its placeholder, then its waveform with no fade.
+    calm = WORK / "first-opening-calm"
+    calm.mkdir(parents=True)
+    for folder in (calm / "2026-10-19_09-00", calm / "2026-10-17_09-00"):
+        session(folder, now - dt.timedelta(days=1), 1, {})
+        shutil.copy(recording / "local.wav", folder / "local.wav")
+        shutil.copy(recording / "clock.jsonl", folder / "clock.jsonl")
+        shutil.copy(transcript, folder / "transcript.jsonl")
+        record = json.loads((folder / "session.json").read_text())
+        record["tracks"] = {"local": {"device": "Mic"}}
+        (folder / "session.json").write_text(json.dumps(record))
+    # The older one watched: `#/` shows the newer beside the list (D61), whose peaks it reads.
+    watched = calm / "2026-10-17_09-00"
+    with asking_less_motion(Window(calm, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')) as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script("location.hash = '#/'")
+        still = arrival(browser, watched.name)
+        fade = browser.execute_script("const w = document.querySelector('#meeting .drawing .wave'); return w ? getComputedStyle(w).animationName : null")
+        check("less motion asked: the placeholder, then the waveform with no fade, nothing moving (D188, WCAG 2.3.3)",
+              browser.execute_script(LESS_MOTION) and still.get("kinds") == ["wave-waiting", "wave arrives"] and fade == "none"
+              and still.get("shifts") == [], [browser.execute_script(LESS_MOTION), still.get("kinds"), fade, still.get("shifts")])
 
 
 def destinations_kept(now: dt.datetime) -> None:
@@ -23523,6 +23584,7 @@ def main() -> int:
     speakers_named(now)
     speakers_by_line(now)
     waveform_drawn(now)
+    waveform_at_first_opening(now)
     settings_version(now)
     settings_narrow_without_model(now)
     appearance_chosen(now)
