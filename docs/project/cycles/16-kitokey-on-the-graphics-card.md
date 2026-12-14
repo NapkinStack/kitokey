@@ -69,6 +69,15 @@ deliverables:
       - "Given a meeting whose recording has just ended, when the transcription starts (`transcribe`, `main.rs:5685`), then its peaks are read in the background and kept in its `derived/` (`peaks::of`, `peaks.rs`), so that its page opened afterwards draws the waveform at once, never the turns first (`relief`, `window.js:4774-4790`); held by the shell's tests (the peaks kept before any `peaks_of`) and by the e2e (the first opening after a recording: no `.relief` drawn before `.wave`)"
       - "Given a meeting whose peaks are not kept yet (recorded before this change, or still being read), when its page opens, then the drawing's place holds one neutral placeholder at the waveform's own height (`.wave-waiting`, 88 px, `window.css:329-330`) until the waveform arrives with its fade (`wave-arrives`), its motion off under `prefers-reduced-motion`; nothing on the page moves when it arrives (the elements below it keep their place, measured by the e2e); held by the e2e"
       - "Given a meeting none of whose tracks reads (its sound deleted, or a format Kitokey cannot play), when its page opens, then who spoke is still drawn from its transcript (`relief`), as today; held by the e2e"
+  - id: D189
+    title: "Every version of a meeting's transcript and summary is kept: « Refaire » never sends one to the trash, « Versions » lists them all"
+    module: shell
+    state: ready             # entered on the decider's word of 2026-12-14 (its section), the end date unchanged
+    acceptance:
+      - "Given a meeting whose transcript or summary is made again (« Refaire »), when the new one is written, then the one it replaces is kept in the meeting's `versions/` folder and never sent to the trash, whatever the number kept before it (no cap: a 46-minute meeting's transcript is 160 kB and its summary 5 kB, beside 1.6 GB for its two tracks); `contracts/session-audio/v3`'s page gains the `versions/` row (written by the shell, optional, read by the shell alone, what each file holds left undescribed as for the files it replaces) in a pull request of its own before the shell's, an expand: the `*-previous` row stays, read for older meetings; held by the shell's tests (three redos leave three kept versions on disk) and the contract's page"
+      - "Given a meeting with several kept versions, when « Versions » opens (D121), then it lists every one, newest first, each with its line of provenance (when it was made, its engine and its model, how long it took, its cost when known), and each can be seen, made current or deleted as today; a transcript and the summary made from it are one version (#1070): making a transcript current brings its summary back with it; held by the e2e with three kept versions, the files on disk read after each gesture"
+      - "Given a version made current, when the gesture ends, then the one shown before is among the kept versions, and at no moment is the meeting's `transcript.jsonl` or `minutes.md` missing: a crash between any two steps leaves the shown file and every kept one readable, which closes #1641 (`swap`, `main.rs:5014`) by the same change; held by the shell's tests, a failure injected between each step"
+      - "Given a meeting recorded before this change, holding `transcript-previous.jsonl` or `minutes-previous.md`, when its page opens or it is made again, then that file is listed as its oldest kept version and nothing is lost; held by the shell's tests on such a folder"
 ---
 
 # Cycle 16 — Kitokey on the graphics card
@@ -77,8 +86,8 @@ deliverables:
 
 > Proposed while cycle 15 ran (one accepted cycle at a time, C5), on the decider's word of 2026-12-13 relayed by
 > the coordinator: the goal and the appetite. Accepted by the decider's approval of #1623 on 2026-12-13, D187's
-> threshold with it, and started by cycle 15's early closure, 2026-12-14. D188 entered on the decider's word of
-> 2026-12-14 (its section), the end date unchanged. `*(framer, to confirm)*` marks what the framer proposes and the
+> threshold with it, and started by cycle 15's early closure, 2026-12-14. D188 and D189 entered on the decider's word
+> of 2026-12-14 (their sections), the end date unchanged. `*(framer, to confirm)*` marks what the framer proposes and the
 > decider has not confirmed.
 
 ## Goal
@@ -110,6 +119,7 @@ practice since cycle 15). Sizes are the framer's estimates.
 | L1 | D185, D182, D183 | transcription | where Whisper runs: said, then Metal, then Vulkan on Windows | 750 lines |
 | L2 | D184, D186, D188 | shell | kitokey-llm's fallback, the page saying where each engine ran, the waveform there at its first opening | 650 lines |
 | alone (one pull request) | D181 | summary | the wait of one request | 150 lines |
+| alone (two pull requests) | D189 | shell, its contract row first | every version kept, listed and made current without a gap | 400 lines, the contract's row 10 |
 | spike (no pull request) | D187 | none | a measure; no merge carries it | the spike's program, outside the repository |
 
 Order: D181, D184 and D187 start on the first day, independent of the rest. In L1, D185 comes first: D182's and
@@ -187,6 +197,19 @@ change of drawing a person sees on the first opening of every new meeting, since
 drawn; a placeholder, when one is needed, holds the drawing's place and nothing else. This reverses D158's choice
 of the turns as the waiting state: the turns stay only where no track reads. Lot L2, independent of D184 and D186.
 
+### D189
+
+The decider, 2026-12-14, after asking whether « Refaire » limits the versions kept: today a meeting keeps two per
+step, the one shown and the last one replaced (`*-previous`, D113), and each new « Refaire » sends the older one to
+the system's trash (`keep_previous`, `main.rs:4954`), where Kitokey no longer shows it. The decider judged keeping
+them all cheap enough to enter this cycle: a version is a few hundred kilobytes beside the meeting's tracks, so no
+cap and no setting. Google Docs, Notion and Descript keep every version of a document, list it with when and how it
+was made, and restore any without losing the current one; « Versions » (D121) already lists, shows, restores and
+deletes, for one kept version. The versions live in the meeting's folder and go with it to the trash or at the end
+of its retention. #1641 (the shown file missing for a moment while « Revenir » swaps) is closed by this change rather
+than fixed in `swap` first. Alone, in two pull requests: the contract's row (`contracts/` is `high`: the decider
+approves it), then the shell's change.
+
 ## Risks and dated dependencies
 
 None of these is a deliverable; the cycle does not wait for them.
@@ -207,13 +230,14 @@ None of these is a deliverable; the cycle does not wait for them.
 | D183 | a person with a Windows PC with a graphics card and its driver | from the Windows app run of L1's merge (Actions → Windows app → the run → `kitokey-windows-x64`), unpack the zip, start `Kitokey.exe`, record one minute, let it transcribe: the maker line ends « sur la carte graphique » |
 | D187 | the decider, alone, on their machine | open the call of 2026-10-17 from `temp/real-calls/` in Audacity, add a label track (Tracks → Add New → Label Track), select each turn of the call's side and press Ctrl+B with a first letter for its speaker, then File → Export → Export Labels to that folder as `reference.txt`; it is never committed, never sent |
 | L1 | the decider | approve L1's pull request on the forge: it changes `.github/workflows/`, which `CODEOWNERS` names |
+| D189 | the decider | approve D189's contract pull request on the forge: it changes `contracts/session-audio/v3/`, a module of criticality `high` |
 | D187 | the decider | at acceptance, keep or change the spike's threshold (D187's second criterion) |
 
 ## Out of scope
 
 Downloads through the R2 worker; the Mac's engine bench (Whisper on Metal against SpeechAnalyzer); a summary model
 other than Qwen3-8B; diarization in the product, and naming voices (#1205); Ollama's own use of the card (Kitokey
-does not set Ollama's environment); a model, a quantisation or a setting chosen for the decider's workstation.
+does not set Ollama's environment); a model, a quantisation or a setting chosen for the decider's workstation; for D189, two versions compared side by side, a limit on how many are kept, a name given to a version.
 
 ## Later
 
@@ -232,8 +256,8 @@ does not set Ollama's environment); a model, a quantisation or a setting chosen 
 **Blocking:** none for the criteria.
 
 **Not blocking:**
-1. The appetite: 5 days, the decider's (2026-12-13). At the circuit breaker, cut in this order: D184, then D186's
-   minutes criterion, then D181 (the decider's principle puts the graphics card first, the processor's robustness
+1. The appetite: 5 days, the decider's (2026-12-13). At the circuit breaker, cut in this order: D184, then D189,
+   then D186's minutes criterion, then D181 (the decider's principle puts the graphics card first, the processor's robustness
    after) *(framer, to confirm)*.
 2. Diarization is a spike this cycle, a measure read against a threshold; its integration and #1205's naming go to
    *Later*; R2 downloads, the Mac's engine bench and gemma against Qwen go to *Later* (settled by the coordinator,
