@@ -3,6 +3,7 @@
 //! the shortcut and the window are built on this, and hold none of it.
 
 pub mod autostart;
+pub mod background;
 pub mod cancel;
 pub mod canvas;
 pub mod confidential;

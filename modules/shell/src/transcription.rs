@@ -5,7 +5,7 @@
 use std::{
     io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{
         Arc, Mutex,
         mpsc::{self, Receiver},
@@ -143,7 +143,7 @@ impl Transcription {
     ) -> io::Result<(Self, Receiver<Made>)> {
         let (trace, making) = crate::log::making();
         let _making = making.enter();
-        let mut command = Command::new(program);
+        let mut command = crate::background::command(program);
         command.arg(folder).env("KITOKEY_TRACE", &trace);
         let model = match hearer {
             Hearer::Model(model) => {

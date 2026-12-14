@@ -4,7 +4,7 @@
 
 use std::{
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
@@ -43,7 +43,7 @@ pub fn install(program: &Path, language: &str) -> Result<(), String> {
 
 /// The program run with `args`, its output once it ended well — or its own sentence.
 fn run(program: &Path, args: &[&str], within: Duration) -> Result<String, String> {
-    let mut child = Command::new(program)
+    let mut child = crate::background::command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

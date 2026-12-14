@@ -16,7 +16,7 @@ use std::{
     fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Child, ChildStderr, Command, Stdio},
+    process::{Child, ChildStderr, Stdio},
     sync::{
         Arc, Mutex,
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
@@ -263,7 +263,7 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
 
 fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
-    let mut command = Command::new(&launch.program);
+    let mut command = crate::background::command(&launch.program);
     command
         .args(&launch.before)
         .arg("-m")

@@ -5,7 +5,7 @@
 use std::{
     io::{Read, Write},
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
@@ -120,7 +120,7 @@ pub fn ics(program: &Path, folder: &Path, language: &str, input: &Input) -> Resu
 }
 
 fn exported(program: &Path, folder: &Path, args: &[&str], input: &Input) -> Result<(), String> {
-    let mut child = Command::new(program)
+    let mut child = crate::background::command(program)
         .arg(folder)
         .args(args)
         .stdin(Stdio::piped())

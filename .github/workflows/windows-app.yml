@@ -129,6 +129,27 @@ jobs:
           echo "$said"
           grep -qF "(build ${tag#b}, commit " <<<"$said"
 
+      # #1666: Kitokey's own program is a window program (PE subsystem 2), so Windows opens no console beside
+      # it; the programs it starts stay console programs (3), which a person may also run in a terminal.
+      - name: Each program's Windows subsystem
+        run: |
+          python - dist/install/Kitokey-*-windows-x64.zip <<'PY'
+          import struct, sys, zipfile
+          wanted = {"kitokey": 2, "kitokey-capture": 3, "kitokey-transcription": 3, "kitokey-summary": 3,
+                    "kitokey-export": 3, "kitokey-send": 3}
+          archive = zipfile.ZipFile(sys.argv[1])
+          wrong = []
+          for program, subsystem in wanted.items():
+              image = archive.read(f"Kitokey/{program}.exe")
+              pe = struct.unpack_from("<I", image, 0x3C)[0]
+              assert image[pe:pe + 4] == b"PE\0\0", program
+              found = struct.unpack_from("<H", image, pe + 24 + 68)[0]  # the Optional Header's Subsystem
+              print(f"{program}.exe: subsystem {found}, wanted {subsystem}")
+              if found != subsystem:
+                  wrong.append(program)
+          sys.exit(1 if wrong else 0)
+          PY
+
       # D197 (#482's first steps, SmartScreen's refusal a person's): the zip's Kitokey.exe started as a
       # double-click starts it, its first window open, and still running 15 s later. Its logs in a folder of
       # the step's own; trial.ps1's package below starts with no settings of this start (its own data).
@@ -136,6 +157,31 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # #1666: the visible console windows (conhost's, or Windows Terminal's), before and after Kitokey starts.
+          Add-Type @'
+          using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+          public static class Consoles {
+            delegate bool Each(IntPtr window, IntPtr data);
+            [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+            static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+            public static List<long> Visible() {
+              var found = new List<long>();
+              EnumWindows((window, data) => {
+                var name = new StringBuilder(256);
+                GetClassName(window, name, 256);
+                var kind = name.ToString();
+                var console = kind == "ConsoleWindowClass" || kind == "CASCADIA_HOSTING_WINDOW_CLASS";
+                if (console && IsWindowVisible(window)) found.Add(window.ToInt64());
+                return true;
+              }, IntPtr.Zero);
+              return found;
+            }
+          }
+          '@
+          $before = [Consoles]::Visible()
+          "visible console windows before Kitokey: $($before.Count)"
           $unpacked = Join-Path $env:RUNNER_TEMP 'zip-started'
           Expand-Archive (Get-Item dist/install/Kitokey-*-windows-x64.zip).FullName $unpacked
           $env:KITOKEY_LOG_DIR = Join-Path $env:RUNNER_TEMP 'zip-started-logs'
@@ -160,7 +206,10 @@ jobs:
           $started.Refresh()
           if ($started.HasExited) { throw "Kitokey ended after its first window, code $($started.ExitCode)" }
           'still running 15 s later'
+          $opened = @([Consoles]::Visible() | Where-Object { $before -notcontains $_ })
           Stop-Process -Id $started.Id -Force
+          if ($opened.Count -gt 0) { throw "a console window opened beside Kitokey ($($opened.Count))" }
+          'no console window opened beside it'
 
       # The Server Core proof below needs Docker's engine; GitHub's Windows runner may leave its service stopped.
       - name: Docker's engine, started

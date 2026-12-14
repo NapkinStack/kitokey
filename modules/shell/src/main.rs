@@ -8,6 +8,10 @@
 //! `transcription`, `words` —
 //! and tried there. Here is only what needs a desktop.
 
+// On Windows a window program, so that no console opens beside Kitokey (#1666); a debug build keeps
+// its console for its developer.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::{
     collections::HashMap,
     collections::VecDeque,
@@ -1382,7 +1386,7 @@ fn owner(app: &AppHandle) -> licence::Owner {
 
 /// Opens the Store's page for Kitokey, the way a folder is opened on Windows (`opening`).
 fn opening_page(page: &str) {
-    match std::process::Command::new("explorer").arg(page).spawn() {
+    match kitokey_shell::background::command("explorer").arg(page).spawn() {
         Ok(mut started) => {
             std::thread::spawn(move || started.wait());
         }
@@ -3068,7 +3072,7 @@ fn browsing(shell: &Shell, address: &str) -> Result<(), Told> {
             "xdg-open"
         })
     });
-    let mut started = std::process::Command::new(opener)
+    let mut started = kitokey_shell::background::command(opener)
         .arg(address)
         .spawn()
         .map_err(|error| shell.told(Failure::LinkNotOpened, error))?;
@@ -3092,7 +3096,7 @@ fn opening(shell: &Shell, folder: &Path) -> Result<(), Told> {
         "xdg-open"
     };
     // Waited for on a thread of its own, so that nothing of it is left in the system's table.
-    let mut started = std::process::Command::new(opener)
+    let mut started = kitokey_shell::background::command(opener)
         .arg(folder)
         .spawn()
         .map_err(|error| shell.told(Failure::FolderNotOpened, error))?;
@@ -3564,7 +3568,7 @@ fn keyboard_settings() -> Option<PathBuf> {
 fn shortcut_settings(shell: State<'_, Shell>) -> Result<(), Told> {
     let program =
         keyboard_settings().ok_or_else(|| shell.told(Failure::KeyboardSettings, "no keyboard settings to open on this desktop"))?;
-    let mut started = std::process::Command::new(program)
+    let mut started = kitokey_shell::background::command(program)
         .arg("keyboard")
         .spawn()
         .map_err(|error| shell.told(Failure::KeyboardSettings, error))?;
@@ -3695,7 +3699,7 @@ enum Judged {
 /// never among its arguments, which every user of the machine can read (`posting/v1`).
 fn judged(address: &str, name: &str) -> Judged {
     use std::io::Write as _;
-    let started = std::process::Command::new(program("kitokey-send", "KITOKEY_SEND"))
+    let started = kitokey_shell::background::command(program("kitokey-send", "KITOKEY_SEND"))
         .arg("--check")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -3940,7 +3944,7 @@ fn sent(folder: &Path, kind: &str, address: &str, meeting: &str, confirmed_confi
         code: None,
         retry_after: None,
     };
-    let started = std::process::Command::new(program("kitokey-send", "KITOKEY_SEND"))
+    let started = kitokey_shell::background::command(program("kitokey-send", "KITOKEY_SEND"))
         .arg(folder)
         .args(["--kind", kind])
         .stdin(std::process::Stdio::piped())
@@ -4195,7 +4199,7 @@ async fn transcription_tested(shell: State<'_, Shell>) -> Result<(), Told> {
         let host = providers::host(&provider).unwrap_or_default();
         let key = keys::key(&transcription::key_account(&host)).ok().flatten();
         tracing::info!(host = %host, model = %model, key = key.is_some(), "shell.transcription_testing");
-        let mut command = std::process::Command::new(&hearing);
+        let mut command = kitokey_shell::background::command(&hearing);
         command.args(["--test", "--provider", &provider, "--model", &model]);
         command.env_remove("KITOKEY_PROVIDER_KEY");
         if let Some(key) = key {
@@ -4245,7 +4249,7 @@ async fn minutes_tested(shell: State<'_, Shell>) -> Result<(), Told> {
             key = key.is_some(),
             "shell.testing"
         );
-        let mut command = std::process::Command::new(&summary);
+        let mut command = kitokey_shell::background::command(&summary);
         command
             .args(["--test", "--provider", &provider, "--model", &model])
             .env("KITOKEY_TRACE", &trace);
