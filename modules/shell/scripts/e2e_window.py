@@ -9426,6 +9426,34 @@ def previous_summary_back(now: dt.datetime) -> None:
         oldest = wait_for(None, lambda b: held(meeting / "minutes.md") == first and kept() == sorted([second, third, fourth]), 10)
         check("the oldest made current: shown, the one shown kept among the three, nothing to the trash (D189)",
               oldest and binned() == [], [held(meeting / "minutes.md")[:60], len(kept()), binned()])
+        # One deleted among three (D189, criterion 2): each kept one rewritten with its own text and time, so the row
+        # listed in the middle is known; pressed, that one goes to the trash and the other two stay (ines, #1645 F2).
+        files = sorted((meeting / "versions").glob("minutes-*.md"))
+        by_hour = {}
+        for hour, path in zip((14, 15, 16), files):
+            by_hour[hour] = first.replace("T13:00:00", f"T{hour}:00:00").replace("La première version.", f"La version de {hour} h.")
+            path.write_text(by_hour[hour])
+        page()
+        press(browser, "minutes-versions")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-forget-2"), 3)
+        # Each row's buttons described by their own row's line, so « Voir, Voir, Voir » are told apart (WCAG 2.4.6, #1645 F3).
+        described = browser.execute_script(
+            "return [0, 1, 2].map((p) => ['seen', 'made-current', 'forget'].map((k) => {"
+            " const b = document.getElementById(`minutes-${k}-${p}`);"
+            " const d = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');"
+            " return d && d.closest('.version') === b.closest('.version') ? d.textContent : null; }))")
+        lines = [row[2] for row in browser.execute_script(VERSIONS_ROWS) or [] if row[1] == "previous"]
+        check("three kept: each row's « Voir », « Revenir à cette version » and « Supprimer… » described by its own row's line (WCAG 2.4.6)",
+              len(files) == 3 and len(lines) == 3 and described == [[line] * 3 for line in lines], [described, lines])
+        trashed_before = binned()
+        if browser.find_elements(By.ID, "minutes-forget-1"):
+            press(browser, "minutes-forget-1")
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
+            browser.execute_script("[...document.getElementById('ask-title').closest('dialog').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Supprimer').click()")
+        middle = wait_for(None, lambda b: kept() == sorted([by_hour[14], by_hour[16]]), 10)
+        trashed = [(trash / name).read_text() for name in binned() if name not in trashed_before and (trash / name).is_file()]
+        check("one deleted among three: the row pressed, the middle one, to the trash, the other two kept on disk (D189)",
+              middle and trashed == [by_hour[15]], [[text[-60:-30] for text in kept()], [text[-60:-30] for text in trashed]])
         # ines' pre-read of #1065, the summary's mirrors of #1070's T8 and T9. A redo that fails, or is cancelled, leaves every
         # version as it was, nothing set aside, nothing in the trash.
         page()

@@ -3125,7 +3125,8 @@ function versionsDialog(session, words, kept, names) {
       row.dataset.step = step;
       row.dataset.which = which;
       const what = element("div", "what");
-      what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), element("p", "provenance", line));
+      const provenance = element("p", "provenance", line);
+      what.append(element("p", "title", which === "current" ? words.version_current : words.version_previous), provenance);
       row.append(what);
       let panel = null;
       if (which === "previous") {
@@ -3202,6 +3203,10 @@ function versionsDialog(session, words, kept, names) {
           refocus();
         });
         forget.type = "button";
+        // With N rows, « Voir », « Revenir à cette version » and « Supprimer… » repeat: each button is described by
+        // its own row's provenance line, its short visible name kept (WCAG 2.4.6, 2.5.3; WAI-ARIA APG).
+        provenance.id = `${step}-line-${place}`;
+        for (const button of [see, made, forget]) button.setAttribute("aria-describedby", provenance.id);
         const actions = element("div", "actions");
         actions.append(see, made, forget);
         row.append(actions);
