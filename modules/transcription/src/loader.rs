@@ -1,10 +1,11 @@
 //! Vulkan's loader found when Whisper first asks for it, not when the program starts (D183,
-//! ADR-0003). ggml reaches Vulkan through `vkGetInstanceProcAddr` and what it answers (Vulkan-Hpp's
-//! dynamic dispatch, `ggml-vulkan.cpp:9`), and calls two more by name once a device is there. On
-//! Windows this program defines those three itself: linked by name, `vulkan-1.dll` — which a graphics
-//! driver installs — would stop the program before it starts on a machine with no driver. Here it is
-//! loaded from the system's folder when asked for; where it is not there, Vulkan is said to fail
-//! to start, ggml leaves it out, and whisper.cpp hears on the processor and says it found no GPU.
+//! ADR-0003). On Windows the linker delays `vulkan-1.dll` (`/DELAYLOAD`, `build.rs`): linked by
+//! name, the loader — which a graphics driver installs — would stop the program before it starts on
+//! a machine with no driver. Delayed, it is loaded at Vulkan's first call, from the system's folder
+//! only; where it is not there, MSVC's delay-load hooks stand in for one function alone,
+//! `vkGetInstanceProcAddr`, which says Vulkan cannot start: ggml leaves Vulkan out, and whisper.cpp
+//! hears on the processor and says it found no GPU. Every other function resolves through the
+//! loader itself, whichever ggml calls by name.
 
 use std::ffi::{CStr, c_char, c_void};
 
@@ -40,106 +41,102 @@ pub unsafe fn answer(loader: Option<GetInstanceProcAddr>, instance: *mut c_void,
     }
 }
 
+/// The one function the delay-load hooks stand in for, where `vulkan-1.dll` is not there; any
+/// other library or function is left to the linker's own failure (ADR-0003).
+pub fn stood_in_for(library: &CStr, function: &CStr) -> bool {
+    library.to_bytes().eq_ignore_ascii_case(b"vulkan-1.dll") && function == c"vkGetInstanceProcAddr"
+}
+
 #[cfg(all(windows, feature = "vulkan"))]
 mod windows {
-    use std::{
-        ffi::{CStr, c_char, c_void},
-        sync::OnceLock,
-    };
+    use std::ffi::{CStr, c_char, c_void};
 
-    use super::{Function, GetInstanceProcAddr, answer};
+    use super::{Function, answer, stood_in_for};
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn LoadLibraryExW(name: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const c_char) -> *mut c_void;
+        fn GetModuleHandleW(name: *const u16) -> *mut c_void;
     }
 
     /// From the system's folder only, where a driver installs the loader: never one beside the
     /// program or in the folder it was started from (Khronos's loader guide, « Windows » section).
     const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x0000_0800;
+    /// `delayimp.h`'s events: before a delayed library is loaded; a function it does not have.
+    const BEFORE_LOAD_LIBRARY: u32 = 1;
+    const FAILED_GET_PROC: u32 = 4;
 
-    /// The address of a function the system's loader exports, the loader loaded once; `None`
-    /// where there is no loader or it exports no such function.
-    fn exported(name: &CStr) -> Option<usize> {
-        static MODULE: OnceLock<Option<usize>> = OnceLock::new();
-        let module = (*MODULE.get_or_init(|| {
-            let name: Vec<u16> = "vulkan-1.dll".encode_utf16().chain([0]).collect();
-            // SAFETY: a file name ended by a zero, no file handle, a documented flag.
-            let module = unsafe { LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
-            (!module.is_null()).then_some(module as usize)
-        }))?;
-        // SAFETY: a module loaded and never freed, a C string.
-        let function = unsafe { GetProcAddress(module as *mut c_void, name.as_ptr()) };
-        (!function.is_null()).then_some(function as usize)
+    /// `delayimp.h`'s `DelayLoadProc`: a function asked by name, or by number.
+    #[repr(C)]
+    pub struct Proc {
+        by_name: i32,
+        name: *const c_char,
     }
 
-    /// The loader's `vkGetInstanceProcAddr`, looked for once.
-    fn loader() -> Option<GetInstanceProcAddr> {
-        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
-        let found = *FOUND.get_or_init(|| exported(c"vkGetInstanceProcAddr"));
-        // SAFETY: the address of the loader's `vkGetInstanceProcAddr`, of that very signature.
-        found.map(|address| unsafe { std::mem::transmute::<usize, GetInstanceProcAddr>(address) })
+    /// `delayimp.h`'s `DelayLoadInfo`, as the delay-load helper gives it to a hook.
+    #[repr(C)]
+    pub struct Info {
+        size: u32,
+        descriptor: *const c_void,
+        slot: *mut *mut c_void,
+        library: *const c_char,
+        function: Proc,
+        module: *mut c_void,
+        found: *mut c_void,
+        last_error: u32,
     }
 
-    /// The loader's own function for one ggml calls by name, looked for once. ggml calls it only on
-    /// a device Vulkan gave, so the loader is there; were it not, the program stops rather than
-    /// call nothing.
-    fn forwarded(found: &OnceLock<Option<usize>>, name: &CStr) -> usize {
-        found
-            .get_or_init(|| exported(name))
-            .unwrap_or_else(|| panic!("Vulkan's loader has no {name:?}, which ggml called"))
+    type Hook = unsafe extern "system" fn(u32, *mut Info) -> *mut c_void;
+
+    /// Before `vulkan-1.dll` is loaded: the system's own, and where there is none, this program —
+    /// which exports no Vulkan function, so that each one asked fails to the hook below. Any other
+    /// library: the helper's own load.
+    unsafe extern "system" fn before(event: u32, info: *mut Info) -> *mut c_void {
+        // SAFETY: the helper gives a filled `DelayLoadInfo`, its library's name a C string.
+        let library = unsafe { CStr::from_ptr((*info).library) };
+        if event != BEFORE_LOAD_LIBRARY || !library.to_bytes().eq_ignore_ascii_case(b"vulkan-1.dll") {
+            return std::ptr::null_mut();
+        }
+        let name: Vec<u16> = "vulkan-1.dll".encode_utf16().chain([0]).collect();
+        // SAFETY: a file name ended by a zero, no file handle, a documented flag.
+        let module = unsafe { LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        if module.is_null() {
+            // SAFETY: no name: this program's own module.
+            unsafe { GetModuleHandleW(std::ptr::null()) }
+        } else {
+            module
+        }
     }
 
-    /// ggml calls two more Vulkan functions by name, beside `vkGetInstanceProcAddr`
-    /// (`ggml-vulkan.cpp`, whisper-rs-sys 0.15.0: `vkGetPhysicalDeviceFeatures2` at 4862, 5348 and
-    /// 15171, `vkCmdCopyBuffer` at 6313, 6384 and 6535), seen in the zip's program's imports (#1634).
-    /// Defined here, each hands the call to the loader's own.
-    ///
-    /// # Safety
-    /// As Vulkan's own.
+    /// Where there is no loader, `vkGetInstanceProcAddr` says Vulkan cannot start.
+    unsafe extern "system" fn no_loader(instance: *mut c_void, name: *const c_char) -> Function {
+        // SAFETY: as Vulkan's callers give it.
+        unsafe { answer(None, instance, name) }
+    }
+
+    /// A function of a delayed library not found: `vkGetInstanceProcAddr` of `vulkan-1.dll` is
+    /// answered; anything else gets 0, and the helper's exception, as without this hook.
+    unsafe extern "system" fn failed(event: u32, info: *mut Info) -> *mut c_void {
+        // SAFETY: the helper gives a filled `DelayLoadInfo`; a function asked by name has a C string.
+        let (library, function) = unsafe { (CStr::from_ptr((*info).library), &(*info).function) };
+        if event != FAILED_GET_PROC || function.by_name == 0 {
+            return std::ptr::null_mut();
+        }
+        // SAFETY: asked by name, so a C string.
+        if stood_in_for(library, unsafe { CStr::from_ptr(function.name) }) {
+            no_loader as *mut c_void
+        } else {
+            std::ptr::null_mut()
+        }
+    }
+
+    /// MSVC's delay-load helper reads these two by name (`delayimp.h`).
     #[unsafe(no_mangle)]
-    pub unsafe extern "system" fn vkGetPhysicalDeviceFeatures2(device: *mut c_void, features: *mut c_void) {
-        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
-        let address = forwarded(&FOUND, c"vkGetPhysicalDeviceFeatures2");
-        // SAFETY: the loader's function of that name, of the signature Vulkan declares for it.
-        let real = unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(*mut c_void, *mut c_void)>(address) };
-        // SAFETY: as the caller promised.
-        unsafe { real(device, features) }
-    }
-
-    /// See `vkGetPhysicalDeviceFeatures2`.
-    ///
-    /// # Safety
-    /// As Vulkan's own.
+    #[used]
+    pub static __pfnDliNotifyHook2: Hook = before;
     #[unsafe(no_mangle)]
-    pub unsafe extern "system" fn vkCmdCopyBuffer(
-        command: *mut c_void,
-        source: *mut c_void,
-        destination: *mut c_void,
-        count: u32,
-        regions: *const c_void,
-    ) {
-        static FOUND: OnceLock<Option<usize>> = OnceLock::new();
-        let address = forwarded(&FOUND, c"vkCmdCopyBuffer");
-        // SAFETY: the loader's function of that name, of the signature Vulkan declares for it on a
-        // 64-bit system, where a VkBuffer is a pointer.
-        let real = unsafe {
-            std::mem::transmute::<usize, unsafe extern "system" fn(*mut c_void, *mut c_void, *mut c_void, u32, *const c_void)>(address)
-        };
-        // SAFETY: as the caller promised.
-        unsafe { real(command, source, destination, count, regions) }
-    }
-
-    /// The function ggml links to by name: this program's, so that the system's loader is not.
-    ///
-    /// # Safety
-    /// As Vulkan's own: `name` is null or a C string.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "system" fn vkGetInstanceProcAddr(instance: *mut c_void, name: *const c_char) -> Function {
-        // SAFETY: as the caller promised.
-        unsafe { answer(loader(), instance, name) }
-    }
+    #[used]
+    pub static __pfnDliFailureHook2: Hook = failed;
 }
 
 #[cfg(test)]
@@ -163,6 +160,17 @@ mod tests {
             assert!(asked(name).is_none(), "{name:?} is answered");
         }
         assert!(unsafe { answer(None, std::ptr::null_mut(), std::ptr::null()) }.is_none());
+    }
+
+    /// The hooks stand in for `vulkan-1.dll`'s `vkGetInstanceProcAddr` alone, whatever the case of
+    /// the library's name; any other function or library is the linker's own failure.
+    #[test]
+    fn only_the_loaders_first_function_is_stood_in_for() {
+        assert!(stood_in_for(c"vulkan-1.dll", c"vkGetInstanceProcAddr"));
+        assert!(stood_in_for(c"VULKAN-1.DLL", c"vkGetInstanceProcAddr"));
+        assert!(!stood_in_for(c"vulkan-1.dll", c"vkCmdCopyBuffer"));
+        assert!(!stood_in_for(c"vulkan-1.dll", c"vkGetPhysicalDeviceFeatures2"));
+        assert!(!stood_in_for(c"other.dll", c"vkGetInstanceProcAddr"));
     }
 
     /// With a loader, its own answer, whatever is asked.

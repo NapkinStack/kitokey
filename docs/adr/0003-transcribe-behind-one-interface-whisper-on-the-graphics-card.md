@@ -173,28 +173,34 @@ Buzz and Handy ship Vulkan builds and fall back to the processor. Khronos's load
 application load `vulkan-1.dll` itself, from the system's folder.
 
 **Options.**
-1. *ggml's backends as libraries loaded at run time* (`GGML_BACKEND_DL`): what llama.cpp does, but
-   whisper-rs-sys does not build it, and it adds libraries to the package — the install module's.
-2. *The linker's delayed load* (`/DELAYLOAD:vulkan-1.dll`): the first call into a missing library
-   raises a structured exception that ggml's `catch` does not take (`/EHsc`): the program crashes later
-   instead of sooner, unless a failure hook stands in for the loader — option 4 with more machinery.
+1. *ggml's backends as libraries loaded at run time* (`GGML_BACKEND_DL`): what llama.cpp does.
+   Measured on whisper-rs-sys 0.15.0 (#1634, 2026-12-14): its build forces `BUILD_SHARED_LIBS=OFF`
+   (`build.rs:185`) and does not pass it from the environment, and a real build with
+   `GGML_BACKEND_DL=ON` stops on « GGML_BACKEND_DL requires BUILD_SHARED_LIBS »
+   (`ggml/src/CMakeLists.txt:189`). It also links `ggml-cpu` and `ggml-vulkan` as static libraries
+   (`build.rs:309–326`), and whisper.cpp never calls `ggml_backend_load_all`: a fork of the crate,
+   and libraries added to the package — the install module's.
+2. *The linker's delayed load* (`/DELAYLOAD:vulkan-1.dll`, with `delayimp.lib`) and MSVC's
+   delay-load hooks — chosen. `ggml_backend_vk_reg` runs as ggml builds its registry, even when no
+   card is asked for, so without a loader the first call raises a structured exception that ggml's
+   `catch` does not take (`/EHsc`): the hooks stand in. `__pfnDliNotifyHook2` loads `vulkan-1.dll`
+   from the system's folder only (`LOAD_LIBRARY_SEARCH_SYSTEM32`, Khronos's loader guide), and
+   where there is none gives the program's own module, which exports no Vulkan function;
+   `__pfnDliFailureHook2` then answers `vulkan-1.dll`'s `vkGetInstanceProcAddr` alone, with one
+   that says Vulkan cannot start (`VK_ERROR_INITIALIZATION_FAILED`): ggml registers no Vulkan
+   device, whisper.cpp says « no GPU found » and hears on the processor. Any other library or
+   function gets the helper's own failure. With a loader, every function resolves through it,
+   whichever ggml calls by name (`modules/transcription/build.rs`, `src/loader.rs`).
 3. *A processor build beside the Vulkan one*, chosen at start: twice the engine in the package and
    in the build's time, a second program for the install module and the certification kit to read.
-4. *The program defines `vkGetInstanceProcAddr`* — chosen. ggml calls Vulkan through that function
-   (Vulkan-Hpp's dynamic dispatch, `ggml-vulkan.cpp:9`), every other through what it answers, except
-   two it calls by name once a device is there, `vkGetPhysicalDeviceFeatures2` and `vkCmdCopyBuffer`
-   (seen in the zip's imports, #1634): the program defines them too, each handing the call to the
-   loader's own. The program's own definitions resolve ggml's references before the import library does, so the
-   executable imports nothing of `vulkan-1.dll`; it loads the loader from the system's folder when
-   first asked (`LOAD_LIBRARY_SEARCH_SYSTEM32`), and without one answers that Vulkan cannot start
-   (`VK_ERROR_INITIALIZATION_FAILED`): ggml registers no Vulkan device, whisper.cpp says « no GPU
-   found » and hears on the processor (`modules/transcription/src/loader.rs`). One program, nothing
-   added to the package.
+4. *The program defines `vkGetInstanceProcAddr`*, the first choice, left: ggml calls two more
+   Vulkan functions by name, `vkGetPhysicalDeviceFeatures2` and `vkCmdCopyBuffer`, seen in the
+   zip's imports only on Windows CI (#1634), and any whisper.cpp to come may call another. A
+   hand-written loader breaks at each; the delayed load does not.
 
 **Success criterion.** By L1's merge, `windows-app.yml` shows the zip's program hearing on the
 processor where Vulkan's loader is absent — on the runner, or in a Windows Server Core container —
-and the certification kit passing what it passed before (D183). If a later whisper.cpp calls another
-Vulkan function by name, the executable imports `vulkan-1.dll` again: the zip's run without a loader
-turns red in CI, before a user's computer sees it.
+and where it is present, and the certification kit passing what it passed before (D183).
 
-**Reversibility.** Easy: one file of the module, compiled on Windows with the `vulkan` feature only.
+**Reversibility.** Easy: one build script and one file of the module, on Windows with the `vulkan`
+feature only.
