@@ -22321,9 +22321,13 @@ def main() -> int:
             browser.execute_script("window.scrollTo(0, 0)")
             checked = browser.execute_script("return document.querySelector('input[name=after]:checked').value")
             check("out of the box, the transcript follows", checked == "transcript", checked)
-            names = [o.text.split(" — ")[0] for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
+            offered = [o.text for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
+            names = [text.split(" (")[0] for text in offered]
             # The services are no longer in this list: « Un service », a step of its own (D95, BG).
             check("the models on this computer are offered, by the names people say", names == ["Whisper large v3 turbo", "Whisper small"], names)
+            # Its state and size after it, in brackets, never after a « — » (D124): each file here is 1000 bytes.
+            check("each model's option says it installed and its size in brackets, no « — » (D124)",
+                  offered == ["Whisper large v3 turbo (installé, 1 ko)", "Whisper small (installé, 1 ko)"], offered)
             ready = browser.find_element(By.ID, "model-state").text
             check("the transcription model's state is said at the page's end", "Prêt" in ready and "hors connexion" in ready, ready)
             # Each change is saved, then the page is drawn again: the next acts on the new one.
