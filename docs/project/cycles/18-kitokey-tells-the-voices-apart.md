@@ -74,13 +74,13 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given each view the e2e opens (the empty window, a meeting, Settings' tabs, each dialog), when its buttons are counted, then at most one is drawn as primary; the empty window's two « Démarrer un enregistrement » become one primary and one that is not; held by the e2e, which counts primary buttons in every view it shoots, red on main today"
+      - "Given each view the e2e opens (the empty window, a meeting, Settings' tabs, each dialog), when its buttons are counted, then at most one is drawn as primary; the empty window's two « Démarrer un enregistrement » become one primary and one that is not; held by the e2e, which counts primary buttons in every view it shoots, red on main today; closes #1236"
   - id: D207
     title: "One tooltip at a time"
     module: shell
     state: ready
     acceptance:
-      - "Given a tooltip shown by the keyboard's focus on one control, when the pointer rests on another, then only the pointer's tooltip shows, and Escape hides the one shown without moving the focus (WCAG 1.4.13); held by the e2e, which counts visible tooltips, red on main today"
+      - "Given a tooltip shown by the keyboard's focus on one control, when the pointer rests on another, then only the pointer's tooltip shows, and Escape hides the one shown without moving the focus (WCAG 1.4.13); held by the e2e, which counts visible tooltips, red on main today; closes #1588"
   - id: D208
     title: "« À propos » opens the components' licences shipped with Kitokey, with no network"
     module: shell
@@ -273,7 +273,7 @@ A program that already wrote segments is not restarted: its transcript is resume
 ### D205
 
 D155 left the fields' and the radio cards' rings to the design audit (`design-backlog.md`, 2026-12-07 and
-2026-12-08). #1314's marker joins it: both are « the ring follows the keyboard ». `keyed` is also the name of an
+2026-12-08). #1314's marker joins it: both are « the ring follows the keyboard ». It holds the focus rings of #1237, which stays open for its buttons and times. `keyed` is also the name of an
 unrelated variable in `window.js` (`guidedKeyTested`); the criterion names the class.
 
 ### D210 to D213
