@@ -8,15 +8,19 @@ dist=${NSTACK_DIST:?run through nstack release, which names this module\'s artef
 target=${KITOKEY_TARGET:-}
 # Windows names a program with its .exe (D53).
 exe=; [ "${OS:-}" = Windows_NT ] && exe=.exe
+# On Windows, ggml's Vulkan shader tool is a CMake project nested deep in the build: under
+# modules/transcription/target its paths reach 278 characters, past cl.exe's 260, and it fails
+# with C1083 « Cannot open compiler generated file: '' » (#1634). A short build folder, then.
+[ -n "$exe" ] && export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-C:/kt}
 # What the program owes its crates' authors goes beside it, for the package to ship (D102).
 cp "$here/THIRD-PARTY-NOTICES.html" "$dist/"
 # The processors it is built for: .cargo/config.toml, read by every build of the module.
-# On the graphics card through Vulkan where the machine has it — a tenth of the meeting's
-# length on the decider's laptop —, on the processor where it has not (ADR-0003). A Mac has no
-# Vulkan: there, Whisper on the processor, and Apple's own engine beside it (D42). Windows, on the
-# processor for now: GitHub's runner has no Vulkan SDK to build with (D53).
+# On the graphics card — a tenth of the meeting's length on the decider's laptop —, on the
+# processor where no card answers (ADR-0003): Vulkan on Linux and on Windows, where windows-app.yml
+# installs its SDK (D183) and the program finds Vulkan's loader only when it asks for it
+# (src/loader.rs); Metal on a Mac, Apple's own engine beside it (D42, D182).
 features=(--features vulkan)
-{ [ "$(uname -s)" = Darwin ] || [ -n "$exe" ]; } && features=()
+[ "$(uname -s)" = Darwin ] && features=(--features metal)
 if [ -z "$target" ]; then
   (cd "$here" && cargo build --locked --release ${features[@]+"${features[@]}"})
   # whisper-rs-sys does not build again when the flags change: a whisper.cpp built before them,

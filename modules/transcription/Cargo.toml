@@ -17,12 +17,15 @@ sonora = "0.2.0"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
-whisper-rs = "0.16.0"
+# whisper.cpp's own log, through tracing: where it says it runs is read from it (D185).
+whisper-rs = { version = "0.16.0", features = ["tracing_backend"] }
 
 # The graphics card, where the system has Vulkan and its headers: a tenth of the meeting's
 # length on the laptop the engine was chosen on, against most of it on the processor (ADR-0003).
+# On a Mac, Metal: whisper.cpp built with its shaders inside the program (D182).
 [features]
 vulkan = ["whisper-rs/vulkan"]
+metal = ["whisper-rs/metal"]
 
 [dev-dependencies]
 # The FLAC a test keeps a track in, as capture writes it (ADR-0016).
