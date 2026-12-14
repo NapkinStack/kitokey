@@ -61,8 +61,8 @@ jobs:
             modules/transcription -> target
             modules/shell -> target
           key: macos-check
-          # The measure of #1664: saved on its branch for the warm run; on main alone once measured.
-          save-if: true
+          # Saved on main alone, restored everywhere (#1664).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Compared with the pull request's base, or on main with the commit before the push; on demand,
       # or with no commit to compare with, every module. A change to this file alone checks none.

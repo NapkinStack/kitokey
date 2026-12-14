@@ -55,8 +55,8 @@ jobs:
             modules/transcription -> target
             modules/shell -> target
           key: macos-app
-          # The measure of #1664: saved on its branch for the warm run; on main alone once measured.
-          save-if: true
+          # Saved on main alone, restored everywhere (#1664).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
