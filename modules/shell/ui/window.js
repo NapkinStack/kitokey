@@ -5766,7 +5766,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     pick.title = missing.textContent;
   }
   for (const model of shown.models) {
-    const option = element("option", "", `${spoken(model.name)} — ${fill(words.installed, size(model.bytes, words))}`);
+    const option = element("option", "", `${spoken(model.name)} (${fill(words.installed, size(model.bytes, words))})`);
     option.value = model.path;
     option.selected = model.path === shown.model;
     pick.append(option);
@@ -5798,7 +5798,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   window.__TAURI__.core.invoke("speech_shown").then((status) => {
     if (!status?.offered) return;
     appleHere = status.installed;
-    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} — ${words.speech_missing}`);
+    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} (${words.speech_missing})`);
     option.value = "speechanalyzer";
     option.selected = shown.engine === "speechanalyzer";
     pick.append(option);
