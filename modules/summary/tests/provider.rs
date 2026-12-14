@@ -376,10 +376,12 @@ fn a_provider_reached_with_a_key_is_given_the_patience_it_was_given() {
     let address = format!("http://{}/v1", listener.local_addr().unwrap());
     let provider = Provider::new(&address, "m", Some("a-key"), Duration::from_secs(1)).unwrap();
     // A question of its version unanswered waits as long as the answer: both under the given patience.
-    let began = std::time::Instant::now();
-    let refused = provider.ask(&"a".repeat(1_000_000)).unwrap_err();
+    // Asked aside, so that a wait grown with the request fails this test instead of holding it.
+    let (said, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || said.send(provider.ask(&"a".repeat(1_000_000))));
+    let answered = heard.recv_timeout(Duration::from_secs(10));
+    let refused = answered.expect("still waiting after 10 s").unwrap_err();
     assert_eq!(refused.1, Some("provider.too_slow"));
-    assert!(began.elapsed() < Duration::from_secs(10), "{:?}", began.elapsed());
     drop(listener);
 }
 
