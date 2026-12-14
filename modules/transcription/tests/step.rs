@@ -20,6 +20,8 @@ struct Played {
     calls: usize,
     fails_at: Option<usize>,
     asked: Vec<(usize, Option<String>, Option<String>)>,
+    /// Where it says it ran (D185).
+    ran_on: Option<String>,
 }
 
 impl Engine for Played {
@@ -51,6 +53,10 @@ impl Engine for Played {
             }
         }
         Ok(segments)
+    }
+
+    fn ran_on(&self) -> Option<String> {
+        self.ran_on.clone()
     }
 }
 
@@ -316,4 +322,21 @@ fn a_session_heard_whole_in_one_step_says_how_long_the_step_took_and_one_heard_l
     let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
     assert_eq!(last["type"], "complete", "{text}");
     assert!(last.get("made_in").is_none(), "{last}");
+}
+
+#[test]
+fn the_last_line_says_where_the_engine_said_it_ran_and_nothing_when_it_said_nothing() {
+    // The wiring from the engine to `complete` (D185): without it, only the app jobs would see it.
+    for (said, written) in [(Some("MTL0"), Some("MTL0")), (None, None)] {
+        let folder = session();
+        let mut engine = Played {
+            ran_on: said.map(Into::into),
+            ..Played::default()
+        };
+        transcribe(folder.path(), &mut engine, None, 30).unwrap();
+        let text = fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap();
+        let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+        assert_eq!(last["type"], "complete", "{text}");
+        assert_eq!(last.get("ran_on").and_then(|place| place.as_str()), written, "{last}");
+    }
 }

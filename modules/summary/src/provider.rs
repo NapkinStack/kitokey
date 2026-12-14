@@ -53,8 +53,9 @@ fn cut_by_its_window(read: usize, window: usize) -> bool {
     [4, 5].iter().any(|keep| read == window - (window - keep) / 2)
 }
 
-/// The patience Ollama is given: what any provider gets, and a second for each 20 bytes it has to
-/// read, a laptop's processor taking some 14 tokens a second (measured on `qwen3:8b`, 2026-10-31).
+/// The patience Ollama and an engine asked with no key are given: what any provider gets, and a
+/// second for each 20 bytes it has to read, a laptop's processor taking some 14 tokens a second
+/// (measured on `qwen3:8b`, 2026-10-31).
 pub fn patience(given: Duration, request: &str) -> Duration {
     given + Duration::from_secs((request.len() / 20) as u64)
 }
@@ -245,6 +246,17 @@ impl Provider {
             .flatten()
     }
 
+    /// How long a request is waited for: Ollama, and an engine on this computer reached with no key
+    /// such as kitokey-llm on a processor (D181), as long as `patience` says; a provider reached with
+    /// a key, the patience it was given.
+    pub fn waits(&self, request: &str, ollama: bool) -> Duration {
+        if ollama || self.key.is_none() {
+            patience(self.patience, request)
+        } else {
+            self.patience
+        }
+    }
+
     /// Asks once, and gives the answer's text — or what failed, in one sentence.
     pub fn ask(&self, request: &str) -> Result<Answer, Refused> {
         let host = self.named();
@@ -259,11 +271,7 @@ impl Provider {
         let ollama = self.ollama(&agent);
         // An Ollama that did not say what it is goes the cut way: the logs say which way it went.
         tracing::info!(ollama = ollama.is_some(), "summary.route");
-        let waited = if ollama.is_some() {
-            patience(self.patience, request)
-        } else {
-            self.patience
-        };
+        let waited = self.waits(request, ollama.is_some());
         let mut call = agent
             .post(ollama.as_ref().unwrap_or(&self.uri))
             .config()

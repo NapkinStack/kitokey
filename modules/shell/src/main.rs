@@ -898,7 +898,66 @@ fn system_dark(theme: tauri::Result<tauri::Theme>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::system_dark;
+    use super::{meeting, minutes, replace_kept, system_dark};
+    use std::cell::RefCell;
+
+    #[test]
+    fn the_version_kept_is_replaced_in_one_step_never_missing_and_the_one_replaced_goes_to_the_trash_after() {
+        let folder = std::env::temp_dir().join(format!("kitokey-kept-{}", std::process::id()));
+        for name in [minutes::PREVIOUS, meeting::PREVIOUS] {
+            let _ = std::fs::remove_dir_all(&folder);
+            std::fs::create_dir_all(&folder).unwrap();
+            let (kept, aside) = (folder.join(name), folder.join("before"));
+            // A meeting's first redo, none kept yet: the one replaced becomes the one kept, nothing goes to the trash.
+            std::fs::write(&aside, "old").unwrap();
+            let trashed = RefCell::new(0);
+            replace_kept(&folder, &aside, name, |_| {
+                *trashed.borrow_mut() += 1;
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(
+                (std::fs::read_to_string(&kept).unwrap(), trashed.into_inner()),
+                ("old".to_string(), 0),
+                "{name}"
+            );
+            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "{name}");
+
+            std::fs::write(&aside, "new").unwrap();
+            // A crash after the second name left it behind, the same file as the one kept: replaced, never emptied.
+            std::fs::create_dir_all(folder.join(".replaced")).unwrap();
+            std::fs::hard_link(&kept, folder.join(".replaced").join(name)).unwrap();
+            // What the trash is given, and what a reader of the kept version finds at that moment.
+            let seen = RefCell::new(Vec::new());
+            replace_kept(&folder, &aside, name, |gone| {
+                let at_kept = std::fs::read_to_string(&kept).ok();
+                let called = gone.file_name().map(|called| called.to_string_lossy().into_owned());
+                seen.borrow_mut().push((called, std::fs::read_to_string(gone).unwrap(), at_kept));
+                std::fs::remove_file(gone)
+            })
+            .unwrap();
+            // In the trash under its own name, as before (D113; e2e « Try again after a Refaire… »).
+            assert_eq!(
+                seen.into_inner(),
+                [(Some(name.to_string()), "old".to_string(), Some("new".to_string()))],
+                "{name}"
+            );
+            let left: Vec<_> = std::fs::read_dir(&folder)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name())
+                .collect();
+            assert_eq!(left, [name], "{name}");
+
+            // The trash refused: each stays where it was, the new one set aside, the one kept before in its place.
+            std::fs::write(&aside, "newer").unwrap();
+            let refused = replace_kept(&folder, &aside, name, |_| Err(std::io::Error::other("no trash")));
+            assert!(refused.is_err(), "{name}");
+            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "new", "{name}");
+            assert_eq!(std::fs::read_to_string(&aside).unwrap(), "newer", "{name}");
+            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "{name}");
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     #[test]
     fn the_system_is_dark_only_when_the_window_reads_it_dark() {
@@ -4952,11 +5011,38 @@ fn write_minutes_from(
 /// A version a redo replaced, set aside at `aside`, kept beside the new one under `name` in place of
 /// the trash (D113): the one kept there before goes to the trash first, so that one alone is kept.
 fn keep_previous(folder: &Path, aside: &Path, name: &str) -> std::io::Result<()> {
+    replace_kept(folder, aside, name, |gone| trash::delete(gone).map_err(std::io::Error::other))
+}
+
+/// `keep_previous`, with `put_away` sending the version replaced to the trash. The one kept is
+/// replaced in one step, a rename onto it, so it is never missing (#1639); a second name of the one
+/// replaced goes to the trash after.
+fn replace_kept(folder: &Path, aside: &Path, name: &str, put_away: impl Fn(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
     let kept = folder.join(name);
-    if kept.exists() {
-        trash::delete(&kept).map_err(std::io::Error::other)?;
+    if !kept.exists() {
+        return std::fs::rename(aside, kept);
     }
-    std::fs::rename(aside, kept)
+    // Under its own name in a folder of its own, so that the trash shows it as before (D113); no
+    // meeting, a folder without `session.json`. One a crash left goes first: a copy onto it would empty the one kept.
+    let beside = folder.join(".replaced");
+    let replaced = beside.join(name);
+    std::fs::create_dir_all(&beside)?;
+    // A copy where the folder takes no second name (FAT).
+    let _ = std::fs::remove_file(&replaced);
+    std::fs::hard_link(&kept, &replaced).or_else(|_| std::fs::copy(&kept, &replaced).map(drop))?;
+    let done = match std::fs::rename(aside, &kept) {
+        Err(error) => {
+            let _ = std::fs::remove_file(&replaced);
+            Err(error)
+        }
+        Ok(()) => put_away(&replaced).inspect_err(|_| {
+            // Refused, each goes back where it was: the new one set aside, the one kept before in its place.
+            let _ = std::fs::rename(&kept, aside);
+            let _ = std::fs::rename(&replaced, &kept);
+        }),
+    };
+    let _ = std::fs::remove_dir(&beside);
+    done
 }
 
 /// « Revenir à la version précédente » (D113): the version shown and the one kept swap, so the

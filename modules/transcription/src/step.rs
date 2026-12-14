@@ -25,6 +25,11 @@ pub trait Engine {
     /// A span of one speaker's sound — one channel, [`RATE`] samples a second — heard in a
     /// language, or the engine's guess, with the context the user attached.
     fn hear(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> io::Result<Vec<Segment>>;
+    /// Where it ran, as it said it: the processor, or the device it took; `None` for an engine
+    /// that says nothing of it, or one that heard nothing yet (D185).
+    fn ran_on(&self) -> Option<String> {
+        None
+    }
 }
 
 fn refused<T>(why: String) -> io::Result<T> {
@@ -356,6 +361,7 @@ fn heard(
         return Ok(());
     }
     let longest = sounds.iter().map(|(_, heard)| heard.len()).max().unwrap_or(0);
+    transcript.ran_on(engine.ran_on());
     // The length as the last `covered` says it: counted the same way, to the nearest hundredth.
     transcript.complete(((longest + HUNDREDTH / 2) / HUNDREDTH) as f64 / 100.0)
 }
