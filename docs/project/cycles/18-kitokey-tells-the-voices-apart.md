@@ -52,7 +52,7 @@ deliverables:
     module: transcription
     state: ready
     acceptance:
-      - "Given the program started with `--processor` beside `--model`, when it transcribes, then whisper.cpp is started without a graphics device and the transcript's `ran_on` says the processor; without the option, it runs as today; held by the module's tests, the argument forms listed in `main.rs`'s match *(framer, to confirm: the option's name)*"
+      - "Given the program started with `--processor` beside `--model`, when it transcribes, then whisper.cpp is started without a graphics device and the transcript's `ran_on` says the processor; without the option, it runs as today; held by the module's tests, the argument forms listed in `main.rs`'s match"
   - id: D204
     title: "If Whisper ends on the graphics card before it wrote a line, Kitokey starts it once more on the processor and the transcript is still written"
     module: shell
@@ -91,6 +91,55 @@ deliverables:
     state: ready
     acceptance:
       - "Given the .deb built by `deb/build.sh`, when lintian reads it on `ubuntu-24.04`, then it reports no `no-changelog`: `usr/share/doc/kitokey/changelog.gz` is there in the form Debian Policy §12.7 asks for a native package, compressed with `gzip -9n`; held by `scripts/test.sh` on the install line and lintian in the PPA's run; closes #1128"
+  - id: D210
+    title: "A Word document says its language, so a screen reader reads it in that language"
+    module: export
+    state: ready
+    acceptance:
+      - "Given `kitokey-export <folder> --format docx --lang fr` (and `en`), when the file's `word/styles.xml` is read back, then `w:docDefaults/w:rPrDefault/w:rPr` holds `<w:lang w:val=\"fr-FR\"/>` (`en-US` for `en`), the language `--lang` already gives `html` and `pdf` (`exporting/v1`); held by `tests/docx.rs`, red on main today; closes #1024"
+  - id: D211
+    title: "A Word document's lists are Word lists, announced as lists by a screen reader"
+    module: export
+    state: ready
+    acceptance:
+      - "Given a summary whose Markdown holds a bulleted list, a numbered list and a list nested in one, when `docx` writes it, then each item is a paragraph with `w:numPr` (a bullet level and a decimal level, the nested item one level deeper) and no item's text begins with a literal « • » or « 1. »; held by `tests/docx.rs`, which reads `word/document.xml` and `word/numbering.xml` back, red on main today; closes #1152"
+  - id: D212
+    title: "A subtitle shows at most two lines of 42 characters, a long segment split into several cues"
+    module: export
+    state: ready
+    acceptance:
+      - "Given a segment of 200 characters lasting 30 seconds, when `srt` and `vtt` write it, then it becomes several cues, each of at most two lines of at most 42 characters (the speaker's name counted where the cue carries it), lines broken between words, the cues in order and their times inside the segment's, in proportion to their characters; held by `tests/subtitles.rs`, read back by aspasia, red on main today; closes #1029"
+      - "Given a segment that fits in one cue, when it is written, then its cue is as today; held by the existing tests of `tests/subtitles.rs`, unchanged"
+  - id: D213
+    title: "An export leaves its log under the making's id, as the contract promises"
+    module: export
+    state: ready
+    acceptance:
+      - "Given `KITOKEY_TRACE` and a log's id in the environment (ADR-0007), when `kitokey-export` writes a file in any format, or fails, then a line under that id says the format and the outcome (`exporting/v1`'s error codes on failure), with no word of the meeting and no path beyond its folder's name; without `KITOKEY_TRACE`, nothing is logged; held by `tests/program.rs`, the log read back, red on main today; closes #1176"
+  - id: D214
+    title: "The transcription program says when a transcript was already whole and nothing was written"
+    module: transcription
+    state: ready
+    acceptance:
+      - "Given a session whose transcript is already complete, when `kitokey-transcription` runs on it, then its output says the transcript was already whole (an event of its own, or `written` with a field saying nothing was written, the shell's reading of it unchanged) and its log line is not `transcription.written`; held by the module's tests, red on main today; closes #848"
+  - id: D215
+    title: "The step test tells a start passed down from one taken late"
+    module: transcription
+    state: ready
+    acceptance:
+      - "Given `step::hear_since` handed a start 1.5 s in the past, when the step ends, then its `made_in` is at least 1.5; the mutant where `heard` takes its own `Instant::now()` fails the test and main passes it; held by `tests/step.rs`, the mutant's run listed in the pull request; closes #898"
+  - id: D216
+    title: "The install test catches kitokey-llm's notices losing llama.cpp's licence at their head"
+    module: install
+    state: ready
+    acceptance:
+      - "Given `llm/build.sh`'s notices block, when `scripts/test.sh` reads it, then it finds llama.cpp's MIT statement and `$work/LICENSE` first; the mutant that removes that lead (A7 on #1445) fails `test.sh` without podman and main passes it; held by `scripts/test.sh`, the mutant's run listed in the pull request; closes #1451"
+  - id: D217
+    title: "A meeting whose audio was deleted says only what it still holds"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given a meeting not recording whose audio was deleted, when its page is drawn, then the note says the audio was deleted and names the transcript, the summary, both or neither as the meeting holds them, in both languages (`words.no_player`, `playerBar()` in `ui/window.js`); with neither, it promises nothing; held by the e2e on a meeting with no audio, no transcript and no summary, red on main today; closes #1229"
 ---
 
 # Cycle 18 — Kitokey tells the voices apart
@@ -109,7 +158,8 @@ cycle builds it, from the contract to the window, so a call with four colleagues
 
 Beside it, the rest of what the window still does in two ways (two focus rings, two primary buttons, two tooltips at
 once), Whisper's fallback to the processor that D184 gave kitokey-llm, and two small items a paid release needs: the
-licences readable offline and the .deb lintian accepts.
+licences readable offline and the .deb lintian accepts. And, in modules whose checks need no slot of the window's
+end-to-end run (the team's bottleneck), what the export and transcription still owe their contracts and their tests.
 
 ## Lots proposed
 
@@ -120,16 +170,18 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 |---|---|---|---|---|
 | C1 | D198 | contracts | `voices/v1`, first | 250 lines |
 | T1 | D199 | transcription | the voices step; two pull requests if it passes 800 lines (binding and turns, then alignment and file) | 900 lines |
-| T2 | D203 | transcription | Whisper on the processor on demand | 100 lines |
+| T2 | D203, D214, D215 | transcription | Whisper on the processor on demand, what a run says, a step's start tested | 250 lines |
 | S1 | D200, D204 | shell | the shell starting a step and starting it again | 650 lines |
 | drawing (no pull request of code) | D201 | none | the screens after a recording | a drawing |
 | S2 | D202, D208 | shell | the window's voices, the licences opened locally | 600 lines |
-| S3 | D205, D206, D207 | shell | one rule each: focus, primary action, tooltip | 450 lines |
-| I1 | D209 | install | the .deb's changelog | 80 lines |
+| S3 | D205, D206, D207, D217 | shell | one rule each: focus, primary action, tooltip; a note that promises only what is there | 500 lines |
+| I1 | D209, D216 | install | the .deb's changelog, kitokey-llm's notices tested | 150 lines |
+| E1 | D210, D211, D212, D213 | export | the Word document, the subtitles and the log the contract promises | 600 lines |
 
 Order: D198 first; D199 and D200 start once its pull request is open, against its schema, and merge after it. D201
-starts the first day; D202 needs D200 merged and D201 answered. D203 merges before D204. S3, D208 and D209 are
-independent. A lot's verifier is never its author.
+starts the first day; D202 needs D200 merged and D201 answered. D203 merges before D204. S3, D208, I1 and E1 are
+independent; T2 may ride on D199's first pull request when that one stays inside the budget. T2, I1 and E1 need no
+slot of the window's end-to-end run: they go while the shell's lots wait for theirs. A lot's verifier is never its author.
 
 ## Deliverables
 
@@ -176,6 +228,20 @@ D155 left the fields' and the radio cards' rings to the design audit (`design-ba
 2026-12-08). #1314's marker joins it: both are « the ring follows the keyboard ». `keyed` is also the name of an
 unrelated variable in `window.js` (`guidedKeyTested`); the criterion names the class.
 
+### D210 to D213
+
+Four debts the export kept since D108, each a few dozen lines: #1024 and #1152 make the Word document as accessible as
+the page; #1029 follows the subtitle convention (two lines a cue; 42 characters a line is Netflix's Timed Text Style
+Guide for French and English, which the author reads and links before the test pins it, as #1029 asks); #1176 is a
+defect against `exporting/v1`. The module's own tests hold each; none needs the window.
+
+### D214 to D217
+
+#848 and #898 are a run's wording and a test gap a verifier found; #1451 is a test gap a verifier's mutant found on
+#1445, in the notices a paid release ships. #1229 joins S3: the window saying one thing one way includes not
+promising a transcript a meeting does not hold. #780 is mostly done on main (the cards say what comes at the stop)
+and #642 is the Mac's start-up item, not the window: both stay out.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -221,8 +287,8 @@ meeting recorded before its transcript had a `made`, except through « Refaire �
 **Blocking:** none for the criteria.
 
 **Not blocking:**
-1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D202's fourth criterion, then
-   D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
+1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D212, D211, D202's fourth
+   criterion, then D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
 2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does (the coordinator's choice of
    2026-12-15; `--device none` would repeat kitokey-llm's).
 3. D199 in two pull requests if it passes the budget; the lot stays one deliverable.
