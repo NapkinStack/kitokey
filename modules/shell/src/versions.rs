@@ -109,9 +109,15 @@ pub fn resolve(folder: &Path, step: Step, id: &str) -> Option<PathBuf> {
 /// is never missing — its second name made first, then `kept` renamed onto it —, so a crash between the two leaves
 /// the one shown also kept, every file whole.
 pub fn make_current(folder: &Path, step: Step, kept: &Path) -> std::io::Result<PathBuf> {
+    make_current_with(folder, step, kept, || {})
+}
+
+/// `make_current`, `between` called after its first step and before its second: the moment a crash would stop it.
+fn make_current_with(folder: &Path, step: Step, kept: &Path, between: impl FnOnce()) -> std::io::Result<PathBuf> {
     let shown = folder.join(step.shown());
     let replaced = free_name(folder, step)?;
     second_name(&shown, &replaced)?;
+    between();
     if let Err(error) = fs::rename(kept, &shown) {
         let _ = fs::remove_file(&replaced);
         return Err(error);
@@ -212,7 +218,18 @@ mod tests {
         let folder = folder.path();
         fs::write(folder.join("minutes.md"), "shown").unwrap();
         let kept = keep(folder, Step::Minutes, &aside(folder, "kept")).unwrap();
-        // The first step alone, as a crash after it leaves it: the one shown has its second name.
+        // Between make_current's two steps, as a crash there leaves it: the one shown still whole at its name, and
+        // already kept under its second name.
+        let mut seen = false;
+        let replaced = make_current_with(folder, Step::Minutes, &kept, || {
+            assert_eq!(fs::read_to_string(folder.join("minutes.md")).unwrap(), "shown");
+            assert_eq!(texts(folder, Step::Minutes), ["kept", "shown"]);
+            seen = true;
+        })
+        .unwrap();
+        assert!(seen, "make_current never reached the moment between its steps");
+        // Made current back, then the first step alone, as a crash after it leaves it.
+        let kept = make_current(folder, Step::Minutes, &replaced).unwrap();
         second_name(&folder.join("minutes.md"), &free_name(folder, Step::Minutes).unwrap()).unwrap();
         assert_eq!(fs::read_to_string(folder.join("minutes.md")).unwrap(), "shown");
         assert_eq!(texts(folder, Step::Minutes), ["kept", "shown"]);
