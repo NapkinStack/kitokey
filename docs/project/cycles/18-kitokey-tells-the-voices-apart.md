@@ -32,12 +32,13 @@ deliverables:
       - "Given a segment's voice, when the meeting's page reads it, then it reads a `given` voice of `transcript.jsonl` first, then `voices.json` when it names the transcript's own `made`, then nothing, and a `voices.json` made on another transcript is not read; held by the shell's tests"
       - "Given the step turned off in Settings, or a meeting whose call's track holds no segment, when a recording ends, then no number is asked and no step runs; and in every case the minutes start without waiting for the voices; held by the shell's tests"
   - id: D201
-    title: "Spike: how do the steps after a recording, the question of the number of people and the voices on the lines look, before they are built?"
+    title: "Spike: how do the steps after a recording, the question of the number of people, the voices on the lines and the formats' screen look, before they are built?"
     module: null
     state: ready
     acceptance:
       - "Given PDR-0011 and ADR-0023, when the drawing is made, then `docs/project/drawings/D201-after-a-recording/` holds, dated, the screens of: the end of a recording with its steps drawn as joined pills (transcript, voices, minutes) and the question of the number of people (1, 2, 3, 4, 5 or more; 1 splitting nothing), answered or ignored; a meeting's lines with « Voix 1 », « Voix 2 » and the naming of a voice (D113); Settings' voices step on and off; each in both languages and both themes, with the states `ux.md` names that apply (empty, running, done, failed)"
-      - "Given the drawing, when the decider reads it, then their answer is recorded in the pull request that carries it, accepted or amended, and what they accept becomes D202's layout; held by that answer. A drawing refused is a delivered one: D202 is then built to the design system as it is"
+      - "Given the formats' store (#1324) and « Refaire… »'s choice (#1340), when the drawing is made, then `docs/project/drawings/D201-the-formats/` holds, dated, Settings' « Écoute et rédaction › Formats »: the list (the six built-in ones, the person's own, the default marked, a hidden one shown again), the editor (a name, one to six sections each a title and what it holds, the one holding the actions, the note on judging a person), the confirmation before a delete, no format of one's own yet, and a refused field; each in both languages and both themes"
+      - "Given the drawing, when the decider reads it, then their answer is recorded in the pull request that carries it, accepted or amended, and what they accept becomes D202's layout (`D201-after-a-recording/`) and D130's (`D201-the-formats/`); held by that answer. A drawing refused is a delivered one: D202 and D130 are then built to the design system as it is"
   - id: D202
     title: "After a call, one tap gives the number of people who spoke, and the meeting's lines show « Voix 1 », « Voix 2 »"
     module: shell
@@ -140,6 +141,17 @@ deliverables:
     state: ready
     acceptance:
       - "Given a meeting not recording whose audio was deleted, when its page is drawn, then the note says the audio was deleted and names the transcript, the summary, both or neither as the meeting holds them, in both languages (`words.no_player`, `playerBar()` in `ui/window.js`); with neither, it promises nothing; held by the e2e on a meeting with no audio, no transcript and no summary, red on main today; closes #1229"
+  - id: D130
+    title: "The formats a summary is written in are managed in Settings: made, duplicated, renamed, changed, deleted, the built-in ones hidden only, one the default"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given the shell's commands for the formats, when each change `formats.rs` keeps is asked (made, duplicated, renamed, changed, deleted, hidden, shown again, made the default), then it is written to the settings file, read back after a restart, and `formats_offered` returns it at once; a change `formats::Refused` refuses returns its reason and changes nothing; held by the shell's tests, red on main today (no command changes a format)"
+      - "Given Settings' « Écoute et rédaction » tab, when it opens, then a « Formats » section lists the six built-in formats and the person's own in the order « Refaire… » offers them, the default marked, a hidden built-in one shown as hidden; with no format of their own, it says in one line what a format is and offers to make one; held by the e2e, red on main today"
+      - "Given that section, when the person makes, duplicates, renames or changes a format (a name; one to six sections, each a title and what it holds; the one holding the actions), or deletes one after a confirmation (PDR-0008), then the list follows and « Refaire… » offers the result without a restart; a built-in format is duplicated, hidden and shown again, never renamed, changed or deleted; one is made the default, and the default is never hidden; a refused field is named beside it in both languages and what was typed is kept; held by the e2e"
+      - "Given the editor, when a format is made or changed, then it says, without refusing the format, that a summary should not judge a person, as the built-in « Entretien » never does (#1309's follow-up: assessing a candidate or an employee is high-risk under the AI Act, Annex III 4); held by the e2e"
+      - "Given the section, the editor and the confirmation, when axe-core reads them in both languages and both themes, then it finds no violation, every action is reached and done by keyboard, the confirmation holds the focus and Escape cancels it, and the layout audit finds no overlap (D157); held by the e2e"
+      - "Given D201's formats drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request *(framer, to confirm)*"
 ---
 
 # Cycle 18 — Kitokey tells the voices apart
@@ -160,6 +172,7 @@ Beside it, the rest of what the window still does in two ways (two focus rings, 
 once), Whisper's fallback to the processor that D184 gave kitokey-llm, and two small items a paid release needs: the
 licences readable offline and the .deb lintian accepts. And, in modules whose checks need no slot of the window's
 end-to-end run (the team's bottleneck), what the export and transcription still owe their contracts and their tests.
+And D130, deferred by cycle 12: the screen where a person manages the formats a summary is written in.
 
 ## Lots proposed
 
@@ -177,11 +190,14 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | S3 | D205, D206, D207, D217 | shell | one rule each: focus, primary action, tooltip; a note that promises only what is there | 500 lines |
 | I1 | D209, D216 | install | the .deb's changelog, kitokey-llm's notices tested | 150 lines |
 | E1 | D210, D211, D212, D213 | export | the Word document, the subtitles and the log the contract promises | 600 lines |
+| S4 | D130 | shell | the formats' screen over the store #1324 keeps; two pull requests if it passes 800 lines (the commands, then the screen) | 750 lines |
 
 Order: D198 first; D199 and D200 start once its pull request is open, against its schema, and merge after it. D201
 starts the first day; D202 needs D200 merged and D201 answered. D203 merges before D204. S3, D208, I1 and E1 are
 independent; T2 may ride on D199's first pull request when that one stays inside the budget. T2, I1 and E1 need no
-slot of the window's end-to-end run: they go while the shell's lots wait for theirs. A lot's verifier is never its author.
+slot of the window's end-to-end run: they go while the shell's lots wait for theirs. S4 is independent of the voices
+work: its commands may start the first day, its screen once D201's formats drawing is answered. A lot's verifier is
+never its author.
 
 ## Deliverables
 
@@ -210,7 +226,37 @@ allowed hosts stay D192's).
 
 A drawing, frozen once answered (`framing.md` §2). It draws what ADR-0023 left to « the integrating deliverable, on a
 board »: the chain of steps as joined pills and the question after the stop. Judged on the decider's bar: modern,
-visual over text, no element over another, calm placeholders.
+visual over text, no element over another, calm placeholders. Its second folder, `D201-the-formats/`, draws D130's
+screen in the same round, so the decider reads both at once. A new round is a new folder, never an update of these
+two.
+
+### D130
+
+Back in this cycle under its id, on the decider's word of 2026-12-15. Cycle 12 deferred it at its closure
+(2026-12-04): its first criterion, the screen, was not built.
+
+What main already holds. #1324 keeps the formats in the settings file (`src/formats.rs`: `made`, `duplicated`,
+`renamed`, `changed`, `deleted`, `hide`, `default_to`, the checks `Refused` names; `src/settings.rs` reads and writes
+them). #1340 makes « Refaire… » offer them, the default marked, writes the summary in the one chosen through
+`summarising/v1`'s `--format` (D129) and names it on the summary's line. Only one command reads them,
+`formats_offered` (`src/main.rs`); none changes them, and no screen shows them. This deliverable adds the commands
+and the screen, and changes no contract: `format.schema.json` already holds what a person makes.
+
+The note on judging a person is #1309's follow-up: a format a person makes may hold a section that judges, which the
+built-in `interview` never does. The screen warns and does not refuse (the coordinator's choice of 2026-11-27).
+
+Prior art. Granola, Fireflies, tl;dv and Jamie all ship built-in templates by meeting type and let a person make
+their own; a template is named sections with one instruction each, one is the default, a change of template writes
+the summary again ([Jamie](https://docs.meetjamie.ai/getting-started/templates),
+[tl;dv](https://intercom.help/tldv/en/articles/9670088-meeting-templates), cycle 11's research;
+[Granola](https://docs.granola.ai/help-center/taking-notes/customise-notes-with-templates),
+[Fireflies](https://guide.fireflies.ai/articles/7796555530-how-to-create-and-manage-custom-summary-templates),
+cycle 10's). Kitokey follows it, with « format » for the shape (PDR-0008). Importing and exporting a format as a file,
+which cycle 11 named with the editor, does not fit this lot's budget: it goes to *Later*.
+
+Built to D201's formats drawing once the decider answered it; with no answer by the cycle's fourth day, built to the
+design system as it is, as D202 *(framer, to confirm)*. New code goes in a file of its own under `ui/`, as cycle 12
+planned for Settings' formats, to keep off the other shell lots' lines in `window.js`.
 
 ### D202
 
@@ -247,7 +293,7 @@ and #642 is the Mac's start-up item, not the window: both stay out.
 | Deliverable | Who | The literal gesture |
 |---|---|---|
 | this cycle | the decider | approve the pull request that closes cycle 17 and starts this one, on the forge |
-| D201 | the decider | read the drawing in its pull request and answer there: accepted, or what to change |
+| D201 | the decider | read the drawing's two folders in its pull request and answer there: accepted, or what to change |
 | D200 | the decider | once D200 is merged, put the voices model files in the bucket: with the upload script the coordinator hands you, in your own terminal, after the coordinator adds the two files to it; until then they come from Hugging Face |
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 
@@ -259,7 +305,7 @@ None of these is a deliverable; the cycle does not wait for them.
 |---|---|---|---|
 | sherpa-onnx's native binding does not build on one of the three runners | the build | D199 on that system | D199's first day |
 | The step's time on a runner's processor passes 11 % of the length | the measure | D199's fifth criterion; then recorded and the threshold read with the decider | at D199's first run |
-| D201's answer comes late | the decider | D202's layout, not its delivery | the cycle's fourth day |
+| D201's answer comes late | the decider | D202's and D130's layouts, not their delivery | the cycle's fourth day |
 | The first entry's files are hosted where the registry does not allow | the host | D200's first criterion | D200's first day |
 
 ## Out of scope
@@ -281,13 +327,14 @@ meeting recorded before its transcript had a `made`, except through « Refaire �
 - Open to outside contributors: `CONTRIBUTING.md`, lots written in the repository.
 - The decider's self-hosted runner with a graphics card, and the Mac mini's (ADR-0024), when the decider reopens it.
 - SpeechAnalyzer measured again on the Mac mini (D193 not measured on GitHub's runner).
+- A format imported and exported as a file (cycle 11's *Later*), after D130's screen: over S4's budget.
 
 ## Open questions
 
 **Blocking:** none for the criteria.
 
 **Not blocking:**
-1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D212, D211, D202's fourth
+1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D130, D212, D211, D202's fourth
    criterion, then D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
 2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does (the coordinator's choice of
    2026-12-15; `--device none` would repeat kitokey-llm's).
