@@ -6,7 +6,7 @@ use std::{
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
     time::{Duration, Instant},
@@ -258,7 +258,7 @@ const LISTED_WITHIN: Duration = Duration::from_secs(5);
 /// The microphones the system offers by name, as the program lists them (`recording/v1`); none, nothing
 /// to choose from. It reads the system and opens nothing. One that fails, or does not answer, is an error.
 pub fn microphones(program: &Path) -> io::Result<Vec<Listed>> {
-    let mut asked = Command::new(program)
+    let mut asked = crate::background::command(program)
         .arg("microphones")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -318,7 +318,7 @@ impl Recording {
         let (trace, making) = crate::log::making();
         let _making = making.enter();
         info!("shell.recording");
-        let mut program = Command::new(program)
+        let mut program = crate::background::command(program)
             .arg("record")
             .arg(sessions)
             .args(microphone.into_iter().flat_map(|name| ["--microphone", name]))

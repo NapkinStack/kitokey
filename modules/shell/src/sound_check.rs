@@ -6,7 +6,7 @@
 use std::{
     io::{BufRead, BufReader, Write},
     path::Path,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Stdio},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -60,7 +60,7 @@ impl SoundCheck {
     /// Starts the program listening — the microphone the user chose, or none for Auto. What it says is
     /// read on a thread of its own, to its end.
     pub fn start(program: &Path, microphone: Option<&str>) -> std::io::Result<Self> {
-        let mut program = Command::new(program)
+        let mut program = crate::background::command(program)
             .arg("listen")
             .args(microphone.into_iter().flat_map(|name| ["--microphone", name]))
             .stdin(Stdio::piped())

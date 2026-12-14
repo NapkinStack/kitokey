@@ -10,7 +10,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     io::BufReader,
-    process::{Command, Stdio},
+    process::Stdio,
     time::Duration,
 };
 
@@ -23,7 +23,7 @@ pub fn watch(tell: impl Fn(Change) + Send + 'static) {
     std::thread::spawn(move || {
         let mut takers = Takers::default();
         loop {
-            let mut command = Command::new("pw-dump");
+            let mut command = crate::background::command("pw-dump");
             command
                 .args(["--monitor", "--no-colors"])
                 .stdin(Stdio::null())
