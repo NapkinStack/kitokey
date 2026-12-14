@@ -1,15 +1,17 @@
 ---
 goal: "Kitokey's two engines run on the graphics card by default on every system it ships to (Metal on macOS, Vulkan on Linux and Windows), fall back to the processor without losing a meeting, say where they ran, and the team knows from a measure whether voices can be told apart on this computer"
-status: accepted          # the decider's word of 2026-12-13 gave the goal and the appetite; started by cycle 15's early closure, 2026-12-14 (C5)
+status: closed            # the decider's word of 2026-12-13 gave the goal and the appetite; started by cycle 15's early closure, 2026-12-14 (C5); closed early on 2026-12-14
 appetite_days: 5          # the decider, 2026-12-13, relayed by the coordinator
 start: 2026-12-14         # cycle 15's early closure
 end: 2026-12-19           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-13   # the decider approved this pull request on 2026-12-13 (D187's proposed threshold with it); started by cycle 15's closure (C5)
+outcome: completed        # closed early, 2026-12-14, 5 days before its end: 8 deliverables accepted from their records, D187 from its log line
+ended_on: 2026-12-14
 deliverables:
   - id: D181
     title: "A long meeting gets its minutes on the processor: kitokey-llm's wait grows with the request instead of stopping at 600 s"
     module: summary
-    state: ready
+    state: accepted
     acceptance:
       - "Given kitokey-summary asking the engine on this computer (kitokey-llm, no key, not Ollama), when it sends a request, then the time it waits is `patience(600 s, request)`, the rule Ollama's route already has (`provider.rs:56-60`, applied at `provider.rs:262-266`), never the fixed 600 s it gets today (`main.rs:191`, `provider.rs:265`); a provider reached with a key keeps its wait as today; held by a unit test of the summary module: a request the length of a 68-minute meeting (#1083 reckons 55 to 60 kB of request an hour) waits more than 600 s, red on main today"
       - "Given a local engine that answers after the fixed wait would have run out (a fake server in the test, the times scaled down), when the minutes are asked, then they are written and `summary.answered` is logged; held by the summary module's tests"
@@ -17,7 +19,7 @@ deliverables:
   - id: D182
     title: "On a Mac, Whisper transcribes on the graphics card through Metal"
     module: transcription
-    state: ready
+    state: accepted
     acceptance:
       - "Given the module's `scripts/release.sh` on a Mac, when it builds, then `kitokey-transcription` is built with whisper-rs 0.16.0's `metal` feature (whisper-rs-sys 0.15.0 then builds whisper.cpp with `GGML_METAL` and its shaders embedded, `build.rs:258-261`), no longer with none (`release.sh:17-19`), and `macos-app.yml`'s check that the programs link macOS's libraries alone still passes; held by `macos-app.yml`"
       - "Given GitHub's hosted Mac runner, when the built program transcribes a WAV of the module's `tests/sound/`, then the transcript says where it ran (D185) and the run keeps whisper.cpp's own line (`using <device> backend` or `no GPU found`, `whisper.cpp:1316-1320`); a runner whose virtual machine offers no Metal device passes on the processor and says so as a warning, never as the proof of Metal; held by the macOS workflow's job"
@@ -25,7 +27,7 @@ deliverables:
   - id: D183
     title: "On Windows, Whisper transcribes on the graphics card through Vulkan, and still starts and transcribes on a machine with no graphics driver"
     module: transcription
-    state: ready
+    state: accepted
     acceptance:
       - "Given `windows-app.yml` installing LunarG's Vulkan SDK at a pinned version, its sum checked, and `VULKAN_SDK` set (whisper-rs-sys 0.15.0 refuses to build Vulkan on Windows without it, `build.rs:219-231`), when `nstack release` builds, then `kitokey-transcription.exe` is built with the `vulkan` feature, no longer without it (`release.sh:17-19`), and the zip's own check still passes; held by `windows-app.yml`"
       - "Given GitHub's `windows-latest` (no graphics card in GitHub's table of standard runners), when the zip's `kitokey-transcription.exe` transcribes a WAV of the module's `tests/sound/`, then it completes and the transcript says it ran on the processor (D185); held by `windows-app.yml`"
@@ -34,21 +36,21 @@ deliverables:
   - id: D184
     title: "If kitokey-llm ends before it is ready on the graphics card, Kitokey starts it once more on the processor and the minutes are still written"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a kitokey-llm that ends before it answers `/health` (`llm.rs:293-296`), when a summary needs it, then the shell starts it once more with `--device none`, waits for it as for the first (`READY_WITHIN`, `llm.rs:44`), and logs that it fell back to the processor; held by `tests/llm.rs` with a fake engine that ends unless `--device none` is given, red on main today"
       - "Given the second start ending before ready as well, when it ends, then the failure is said once as today and no third start is made; and an engine that ends after it was ready is not restarted on the processor; held by `tests/llm.rs`"
   - id: D185
     title: "A transcript says where Whisper ran: on the processor, or on which graphics device"
     module: transcription
-    state: ready
+    state: accepted
     acceptance:
       - "Given Whisper transcribing on this computer, when the transcript is written, then a line of it carries a new optional field naming where Whisper ran: the processor, or the device whisper.cpp names when it takes one (`using %s backend`, `whisper.cpp:1320`; `no GPU found`, `:1316`); read from whisper.cpp itself (its log through whisper-rs's `tracing_backend` feature, or ggml's list of devices), never guessed from how the program was built; `contracts/transcript/v1`'s page and schema gain it as optional, as `made_in` and `cost` were added (`README.md:41`); held by the module's contract tests and the contract's comparator"
       - "Given a transcript made by a service or by SpeechAnalyzer, or made before this field, when it is read, then the field is absent and every reader reads it as before; held by the contract tests"
   - id: D186
     title: "A meeting's page says where each engine ran: the transcript and the minutes made on the graphics card or on the processor"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a transcript whose line says where Whisper ran (D185), when the meeting's page draws the transcript's maker line (`transcribed_on`, `words.rs:707-710`), then it ends with « sur la carte graphique » or « sur le processeur » (« on the graphics card », « on the processor »), its sentences in `src/words.rs` in both languages; without the field, nothing is added; held by the shell's tests and the e2e"
       - "Given minutes made by kitokey-llm, when their maker line is drawn (`minutes_of`, `words.rs:711-714`), then it says where kitokey-llm ran, as the engine itself said at its start on its error stream, which the shell already reads (`llm.rs:338-356`), the processor after D184's fallback included; minutes made before say nothing; kept in the shell's own files, never by a change to another module's contract (one that would need it stops the deliverable, kernel §4); held by `tests/llm.rs` with a fake engine and the e2e"
@@ -56,7 +58,7 @@ deliverables:
   - id: D187
     title: "Spike: can sherpa-onnx tell the call's voices apart on this computer well enough to name them?"
     module: null
-    state: ready
+    state: accepted          # at the closure, 2026-12-14, by hand: refuted, held by #129's lines (its section and the closure); a refuted result is a delivered one
     acceptance:
       - "Given sherpa-onnx at a pinned release with the decider's models (pyannote segmentation 3.0 as ONNX, 3D-Speaker's eres2net), and the call track as the transcription step really reads it, the spike's input diffed with the module's first, when it runs on the bench's four listening conditions (whose truth gives each turn its voice and its instants, `render.py:151-172`) on two annotated public French sets against their own references, Simsamu (`medkit/simsamu`, MIT: two-party calls, its RTTM) and an excerpt of SUMM-RE (`linagora/SUMM-RE`, CC BY-SA 4.0: meetings of three or four, its reference built from each speaker's own track), each fetched into `temp/` at a pinned revision and never committed, and on the decider's call of 2026-10-17 kept in `temp/real-calls` with no reference, then the transcription's log issue (#129) records, for each: the diarization error rate scored with no collar and overlapped speech counted (pyannote.metrics), the voices found against the voices there (on the decider's call, the voices found and the time alone), the time against the recording's length on the processor and, where sherpa-onnx offers it, on the graphics card, the models' sizes and their licences; nothing of the call leaves the machine: figures only, never its sound, its words or its people's names"
       - "Given that record, when it is read against the threshold (the decider's, by their approval of #1623 on 2026-12-13): an error rate of 20 % or less on the bench's median and on each annotated set's median (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
@@ -64,7 +66,7 @@ deliverables:
   - id: D188
     title: "A meeting's waveform drawn once, already there on its first opening: no drawing of the turns replaced by another"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a meeting whose recording has just ended, when the transcription starts (`transcribe`, `main.rs:5685`), then its peaks are read in the background and kept in its `derived/` (`peaks::of`, `peaks.rs`), so that its page opened afterwards draws the waveform at once, never the turns first (`relief`, `window.js:4774-4790`); held by the shell's tests (the peaks kept before any `peaks_of`) and by the e2e (the first opening after a recording: no `.relief` drawn before `.wave`)"
       - "Given a meeting whose peaks are not kept yet (recorded before this change, or still being read), when its page opens, then the drawing's place holds one neutral placeholder at the waveform's own height (`.wave-waiting`, 88 px, `window.css:329-330`) until the waveform arrives with its fade (`wave-arrives`), its motion off under `prefers-reduced-motion`; nothing on the page moves when it arrives (the elements below it keep their place, measured by the e2e); held by the e2e"
@@ -72,7 +74,7 @@ deliverables:
   - id: D189
     title: "Every version of a meeting's transcript and summary is kept: « Refaire » never sends one to the trash, « Versions » lists them all"
     module: shell
-    state: ready             # entered on the decider's word of 2026-12-14 (its section), the end date unchanged
+    state: accepted             # entered on the decider's word of 2026-12-14 (its section), the end date unchanged
     acceptance:
       - "Given a meeting whose transcript or summary is made again (« Refaire »), when the new one is written, then the one it replaces is kept in the meeting's `versions/` folder and never sent to the trash, whatever the number kept before it (no cap: a 46-minute meeting's transcript is 160 kB and its summary 5 kB, beside 1.6 GB for its two tracks); `contracts/session-audio/v3`'s page gains the `versions/` row (written by the shell, optional, read by the shell alone, what each file holds left undescribed as for the files it replaces) in a pull request of its own before the shell's, an expand: the `*-previous` row stays, read for older meetings; held by the shell's tests (three redos leave three kept versions on disk) and the contract's page"
       - "Given a meeting with several kept versions, when « Versions » opens (D121), then it lists every one, newest first, each with its line of provenance (when it was made, its engine and its model, how long it took, its cost when known), and each can be seen, made current or deleted as today; a transcript and the summary made from it are one version (#1070): making a transcript current brings its summary back with it; held by the e2e with three kept versions, the files on disk read after each gesture"
@@ -271,6 +273,40 @@ does not set Ollama's environment); a model, a quantisation or a setting chosen 
 
 ## Closure
 
-<Written at the end.>
+**Closed early, 2026-12-14**, 5 days before its end, at the coordinator's request, under the decider's standing
+decision of 2026-10-29: dates are estimates, and a cycle whose deliverables are all delivered is closed and the next
+one accepted. The decider agreed on 2026-12-14, in their conversation with the coordinator, to close it now and to
+run the trials that need a person later; their approval of this pull request is their word for this closure.
+Outcome **completed**. Closed by the coordinator.
 
-**Documents brought current:** <at closure>
+**Delivered and accepted (9 of 9)**: eight from their records (`nstack deliver --write-states`), D187 by hand from
+the transcription's log issue. Each line says only what the records did not prove.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D181 | A long meeting's minutes on the processor | #1625 | — |
+| D182 | Whisper on Metal on a Mac | #1634 (#1647 runs its comparison where Whisper or its job changed) | Metal answered on GitHub's Mac runner: 6.26 % words wrong against 5.90 % on the processor, run 49209002306. The app recording on a person's Mac and transcribing there: #1648, open |
+| D183 | Whisper on Vulkan on Windows, started without a driver | #1634 | No graphics card on GitHub's runners: the card's path on a person's PC is #1649, open |
+| D184 | kitokey-llm started again on the processor | #1638 | — |
+| D185 | The transcript says where Whisper ran | #1635, #1634 | — |
+| D186 | The page says where each engine ran | #1638 | — |
+| D187 | Spike: local diarization with sherpa-onnx | none: #129, comments 7683968578 and 7700493171 | Refuted on every set. Bench: voices found exactly in 7 of 24 runs, error rate 20.09 %. Simsamu: 0 of 61, median 65.5 %. SUMM-RE: 0 of 6, median 88.9 %. Processor time 4.5 to 8.8 % of the length, under its 11 %. The confusion between voices dominates; the segmentation holds. Probable cause, not tested: an embedding trained on Mandarin. The threshold is kept: the decider accepted the coordinator's recommendations on 2026-12-14 |
+| D188 | A meeting's waveform drawn once | #1638 | — |
+| D189 | Every version kept | #1644, #1645 | Closing « Versions » after each delete: #1646, cycle 17 |
+
+**D182's and D183's person's rows** stay in *What needs a person* and in #1648 and #1649 (their artefacts kept until
+2026-12-21). They do not hold this closure, as cycle 14's and cycle 15's person's rows did not, on the decider's word
+of 2026-12-14: the trials that need a person are run later.
+
+**Deferred**: none. **Carried into cycle 17**: D187's result, as two deliverables (a decision on diarization as an
+engine, a second measure with multilingual embeddings), and *Later*'s R2 downloads and Mac engine bench.
+
+**Success criteria moved**: none recorded at this closure.
+
+**Due at this closure**: none (`nstack plan`, C10). ADR-0017's **2026-12-18** belongs to a superseded record
+(ADR-0022); ADR-0020's criterion reads **2026-12-31**, ADR-0022's 2027-01-31.
+
+**Documents brought current:** `contracts/transcript/v1/README.md`, its optional `ran_on` (D185, #1635);
+`contracts/session-audio/v3/README.md`, its `versions/` row (D189, #1644); ADR-0003's amendment on the graphics card
+by default and the start without a driver, and `modules/transcription/AGENTS.md` (D182, D183, #1634). The front page
+and the module map did not change: no module was created or moved. Cycle 17's file, started by this pull request.
