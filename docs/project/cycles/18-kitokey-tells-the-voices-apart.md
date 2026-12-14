@@ -1,7 +1,7 @@
 ---
 goal: "After a call, the person gives the number of people who spoke and Kitokey tells their voices apart on the transcript, on this computer; Whisper still writes the transcript when a graphics driver fails; and the window's focus, primary actions and tooltips follow one rule each, with the licences readable offline"
 status: proposed          # the decider accepts
-appetite_weeks: 1         # the coordinator's proposal of 2026-12-15, as cycles 16 and 17 *(framer, to confirm)*
+appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, as cycles 16 and 17 *(framer, to confirm)*
 start: 2026-12-15         # moves to cycle 17's closure day when it is accepted while cycle 17 runs (C5)
 end: 2026-12-22           # start + appetite: the circuit breaker, where the cycle is re-planned
 deliverables:
@@ -158,7 +158,7 @@ deliverables:
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-> Proposed by the coordinator on 2026-12-15, when cycle 17's last lot was in verification. `*(framer, to confirm)*`
+> Proposed by the coordinator on 2026-12-14, when cycle 17's last lot was in verification. `*(framer, to confirm)*`
 > marks what the framer proposes and the decider has not confirmed.
 
 ## Goal
@@ -219,7 +219,7 @@ on 8 threads).
 
 The shell starts the step as it starts transcription (ADR-0013) and passes the engine, the model's files and the
 number. The registry's hosts stay those D192 allows; if the first entry's files live only on GitHub's release host,
-they are fetched from their Hugging Face mirror; no host is added (the coordinator's choice of 2026-12-15: the
+they are fetched from their Hugging Face mirror; no host is added (the coordinator's choice of 2026-12-14: the
 allowed hosts stay D192's).
 
 ### D201
@@ -232,7 +232,7 @@ two.
 
 ### D130
 
-Back in this cycle under its id, on the decider's word of 2026-12-15. Cycle 12 deferred it at its closure
+Back in this cycle under its id, on the decider's word of 2026-12-14. Cycle 12 deferred it at its closure
 (2026-12-04): its first criterion, the screen, was not built.
 
 What main already holds. #1324 keeps the formats in the settings file (`src/formats.rs`: `made`, `duplicated`,
@@ -337,7 +337,7 @@ meeting recorded before its transcript had a `made`, except through « Refaire �
 1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D130, D212, D211, D202's fourth
    criterion, then D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
 2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does (the coordinator's choice of
-   2026-12-15; `--device none` would repeat kitokey-llm's).
+   2026-12-14; `--device none` would repeat kitokey-llm's).
 3. D199 in two pull requests if it passes the budget; the lot stays one deliverable.
 
 ## Closure
