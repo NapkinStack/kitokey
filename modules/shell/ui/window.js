@@ -3112,6 +3112,12 @@ function versionsDialog(session, words, kept, names) {
   const failed = element("p", "note warn");
   failed.setAttribute("role", "status");
   failed.hidden = true;
+  // What was deleted, said where the dialog stays open for the next (D194): a polite live region, never a move.
+  const told = element("p", "note");
+  told.id = "versions-said";
+  told.setAttribute("role", "status");
+  told.setAttribute("aria-live", "polite");
+  told.hidden = true;
   // The focus back on the card's « Versions » that opened it, or, once no version is kept, on its « Refaire… » (D160):
   // found again by id, the page drawn again meanwhile.
   const opener = document.activeElement?.id ?? "";
@@ -3209,9 +3215,19 @@ function versionsDialog(session, words, kept, names) {
           } catch (why) {
             return said(words.version_forget_failed, why);
           }
-          close();
+          // The dialog stays open, so that several are tidied in one visit (D194, #1646): the row gone, the focus on
+          // the next row's first button, else the previous row's, else « Fermer » (WCAG 2.4.3; WAI-ARIA APG's listbox
+          // deletion keeps the focus in the list).
+          const deletable = [...dialog.querySelectorAll(".version[data-which=previous]")];
+          const at = deletable.indexOf(row);
+          const next = deletable[at + 1] ?? deletable[at - 1];
+          row.remove();
+          panel?.remove();
           await refresh();
-          refocus();
+          failed.hidden = true;
+          told.textContent = fill(words.version_forgotten_said, line);
+          told.hidden = false;
+          (next?.querySelector("button") ?? shut).focus();
         });
         forget.type = "button";
         // With N rows, « Voir », « Revenir à cette version » and « Supprimer… » repeat: each button is described by
@@ -3228,11 +3244,12 @@ function versionsDialog(session, words, kept, names) {
     dialog.append(part);
   }
   const shut = element("button", "button secondary", words.versions_close);
+  shut.id = "versions-close";
   shut.type = "button";
   shut.addEventListener("click", close);
   const actions = element("div", "actions");
   actions.append(shut);
-  dialog.append(failed, actions);
+  dialog.append(told, failed, actions);
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     close();

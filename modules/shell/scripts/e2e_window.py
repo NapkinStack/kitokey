@@ -9641,6 +9641,10 @@ def previous_summary_back(now: dt.datetime) -> None:
         trashed = [(trash / name).read_text() for name in binned() if name not in trashed_before and (trash / name).is_file()]
         check("one deleted among three: the row pressed, the middle one, to the trash, the other two kept on disk (D189)",
               middle and trashed == [by_hour[15]], [[text[-60:-30] for text in kept()], [text[-60:-30] for text in trashed]])
+        # « Versions » stays open after a delete (D194): closed here, the page behind it is what follows.
+        if wait_for(browser, lambda b: b.execute_script(VERSIONS_ROWS), 3):
+            press(browser, "versions-close")
+            wait_for(browser, lambda b: not b.execute_script(VERSIONS_ROWS), 3)
         # ines' pre-read of #1065, the summary's mirrors of #1070's T8 and T9. A redo that fails, or is cancelled, leaves every
         # version as it was, nothing set aside, nothing in the trash.
         page()
@@ -9923,10 +9927,15 @@ def versions_kept(now: dt.datetime) -> None:
         before = binned()
         forget("minutes")
         gone = wait_for(None, lambda b: kept_versions(meeting, "minutes") == [], 10)
-        # The card's « Versions » gone with the last version kept: the focus on its « Refaire… », never lost (D160, S4).
+        # The dialog stays open, none left in it: the focus on « Fermer » (D194). Closed, the card's « Versions » gone with
+        # the last version kept: the focus on its « Refaire… », never lost (D160, S4).
+        stays = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "versions-close", 5)
+        at_close = browser.execute_script("return [document.activeElement?.id, document.activeElement?.tagName]")
+        if stays:
+            press(browser, "versions-close")
         focused = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == "minutes-redo", 5)
-        check("the last version deleted: the focus on the summary's card's « Refaire… », its « Versions » gone (D160, WCAG 2.4.3)",
-              focused, browser.execute_script("return [document.activeElement?.id, document.activeElement?.tagName]"))
+        check("the last version deleted: the dialog open, the focus on « Fermer »; closed, on the summary's card's « Refaire… », its « Versions » gone (D194, D160, WCAG 2.4.3)",
+              stays and focused, [at_close, browser.execute_script("return [document.activeElement?.id, document.activeElement?.tagName]")])
         check("confirmed: the kept one to the trash, the current one untouched, « Versions » no longer offered",
               gone and held(current) == second and came(before, "minutes-") == [first] and (page(), versions(browser))[1] is None,
               [gone, sorted(binned())])
@@ -9982,6 +9991,85 @@ def versions_kept(now: dt.datetime) -> None:
               both and held(transcript) == pair[transcript] and held(current) == pair[current]
               and came(before, "transcript-previous") == [pair[transcript_kept]] and came(before, "minutes-previous") == [pair[kept]],
               [both, held(transcript_kept)[:60], held(kept)[:60], sorted(set(binned()) - set(before))])
+
+
+def versions_tidied(now: dt.datetime) -> None:
+    """VT. D194 (#1646): « Versions » stays open after a kept version is deleted, so several are tidied in one visit:
+    the row gone, its status line saying what was deleted, announced (`role=status`, `aria-live`), the focus on the next
+    row's first button, the previous row's when it was the last, « Fermer » when none is left; the files on disk read
+    after each delete; axe-core clean on the dialog after a delete, in French and English, light and dark. « Revenir à
+    cette version » still closes it, said with « Annuler »: VE's check."""
+    print("VT. « Versions » stays open after a delete, the focus on the next row, what was deleted said (D194)")
+    state = ("const d = document.querySelector('dialog.versions-dialog[open]'); const t = document.getElementById('versions-said');"
+             " return d ? {lines: [...d.querySelectorAll('.version[data-which=previous] .provenance')].map((p) => p.textContent),"
+             " said: t && !t.hidden ? t.textContent : null, live: t ? [t.getAttribute('role'), t.getAttribute('aria-live')] : null,"
+             " focused: document.activeElement?.id ?? null} : null")
+    made = lambda hour: ("---\ncontract: minutes/v4\nmade: 2026-10-18T" + f"{hour}" + ":00:00+02:00\nprovider: local\nmodel: qwen3:14b\ncontext: null\n---\n\n"
+                         "## Points saillants\n\nLa version de " + f"{hour}" + " h.\n\n## Actions\n\nAucune.\n\n## Points clés\n\nAucun.\n")
+    for language, short, confirm, said in (("fr_FR.UTF-8", "fr", "Supprimer", "Version précédente supprimée ({})."),
+                                           ("en_US.UTF-8", "en", "Delete", "Previous version deleted ({}).")):
+        meetings = WORK / f"versions-tidied-{short}"
+        meeting = meetings / "2026-10-18_12-00"
+        session(meeting, now - dt.timedelta(hours=1), 10, {"local.wav": 1000})
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":"fr","context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","voice":null,"start":0.5,"end":1.5,"text":"Bonjour."}\n{"type":"complete","duration":2.0}\n')
+        (meeting / "minutes.md").write_text(made(17))
+        (meeting / "versions").mkdir()
+        # Three kept, the oldest first by their names, as versions.rs names them (`minutes-<seconds>.md`).
+        texts = {hour: made(hour) for hour in (14, 15, 16)}
+        for hour, text in texts.items():
+            (meeting / "versions" / f"minutes-{1760788800 + hour * 3600}.md").write_text(text)
+        window = Window(meetings, language, 'after = "nothing"\nreminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n')
+        with window as browser:
+            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-versions"), 10)
+            press(browser, "minutes-versions")
+            wait_for(browser, lambda b: (b.execute_script(state) or {}).get("lines", []) and len(b.execute_script(state)["lines"]) == 3, 5)
+            lines = (browser.execute_script(state) or {"lines": []})["lines"]
+
+            def forget(place, left):
+                """The row at `place` deleted, confirmed; waited for until `left` kept ones are on disk and listed."""
+                if browser.find_elements(By.ID, f"minutes-forget-{place}"):
+                    press(browser, f"minutes-forget-{place}")
+                    wait_for(browser, lambda b: b.execute_script("return document.getElementById('ask-title')?.closest('dialog[open]')"), 3)
+                    browser.execute_script("[...document.getElementById('ask-title').closest('dialog').querySelectorAll('button')]"
+                                           ".find((b) => b.textContent.trim() === arguments[0]).click()", confirm)
+                wait_for(None, lambda b: sorted(kept_versions(meeting, "minutes")) == sorted(texts[h] for h in left), 10)
+                wait_for(browser, lambda b: (b.execute_script(state) or {}).get("said") is not None
+                         and len(b.execute_script(state)["lines"]) == len(left), 5)
+                return browser.execute_script(state), sorted(kept_versions(meeting, "minutes")) == sorted(texts[h] for h in left)
+
+            # Newest first: place 0 at 16 h, 1 at 15 h, 2 at 14 h. The middle one first.
+            middle, on_disk = forget(1, (14, 16))
+            check(f"{short}: three kept, the middle one deleted: the dialog open without its row, its status line saying which, announced,"
+                  " the focus on the next row's first button; on disk, the other two kept (D194)",
+                  len(lines) == 3 and on_disk and middle and middle["lines"] == [lines[0], lines[2]] and middle["said"] == said.format(lines[1])
+                  and middle["live"] == ["status", "polite"] and middle["focused"] == "minutes-seen-2",
+                  {"lines": lines, "after": middle, "on_disk": on_disk})
+            was = browser.execute_script("return document.documentElement.getAttribute('data-theme')")
+            found = {}
+            for theme in ("light", "dark"):
+                browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+                found[theme] = axe_violations(browser)
+            browser.execute_script("const r = document.documentElement; if (arguments[0] === null) r.removeAttribute('data-theme');"
+                                   " else r.setAttribute('data-theme', arguments[0])", was)
+            check(f"{short}: the dialog after a delete, light and dark: no violation of axe's WCAG 2.2 A and AA rules (D194)",
+                  found == {"light": [], "dark": []}, found)
+            last, on_disk = forget(2, (16,))
+            check(f"{short}: the last row deleted: the focus on the previous row's first button; on disk, one kept (D194)",
+                  on_disk and last and last["lines"] == [lines[0]] and last["said"] == said.format(lines[2]) and last["focused"] == "minutes-seen-0",
+                  {"after": last, "on_disk": on_disk})
+            none, on_disk = forget(0, ())
+            check(f"{short}: none left: the focus on « Fermer », the summary untouched on disk (D194)",
+                  on_disk and none and none["lines"] == [] and none["said"] == said.format(lines[0]) and none["focused"] == "versions-close"
+                  and (meeting / "minutes.md").read_text() == made(17),
+                  {"after": none, "on_disk": on_disk})
+            press(browser, "versions-close")
+            closed = wait_for(browser, lambda b: b.execute_script(state) is None and b.execute_script("return document.activeElement?.id") == "minutes-redo", 5)
+            check(f"{short}: « Fermer »: the dialog closed, the focus on the card's « Refaire… », its « Versions » gone with the last kept (D160)",
+                  closed and not browser.find_elements(By.ID, "minutes-versions"),
+                  [browser.execute_script(state), browser.execute_script("return document.activeElement?.id")])
 
 
 def previous_transcript_back(now: dt.datetime) -> None:
@@ -23828,6 +23916,7 @@ def main() -> int:
     redo_says_what_follows(now)
     previous_summary_back(now)
     versions_kept(now)
+    versions_tidied(now)
     meta_line_a_chip(now)
     marks_coloured(now)
     ring_on_row(now)

@@ -1761,6 +1761,9 @@ pub struct Window {
     /// Shows: « Versions »'s dialog, as an error (D121 4a). When: the kept version could not go to the trash.
     /// At most: no limit. Placeholders: {} what is wrong, as the failure says it.
     pub version_forget_failed: &'static str,
+    /// Shows: « Versions »'s dialog, its status line, announced (D194). When: a kept version went to the trash, the
+    /// dialog staying open for the next. At most: one line. Placeholders: {} the deleted version's line, as its row said it.
+    pub version_forgotten_said: &'static str,
     /// Shows: « Versions »'s dialog, its last button (D121 4a). When: always. At most: one word. Placeholders: none.
     pub versions_close: &'static str,
     /// Shows: « Versions »'s dialog, the kept version's first button, a disclosure (D121 4b-2c). When: one is kept.
@@ -2780,6 +2783,7 @@ pub fn window(language: Language) -> Window {
             minutes_ready_here: "Summary ready for {}.",
             transcript_ready_here: "Transcript ready for {}.",
             version_forget_failed: "Couldn’t delete the previous version: {}",
+            version_forgotten_said: "Previous version deleted ({}).",
             versions_close: "Close",
             version_see: "See",
             version_seen: "Previous version, read-only",
@@ -3443,6 +3447,7 @@ pub fn window(language: Language) -> Window {
             minutes_ready_here: "Compte rendu prêt pour {}.",
             transcript_ready_here: "Transcription prête pour {}.",
             version_forget_failed: "Impossible de supprimer la version précédente\u{a0}: {}",
+            version_forgotten_said: "Version précédente supprimée ({}).",
             versions_close: "Fermer",
             version_see: "Voir",
             version_seen: "Version précédente, en lecture seule",
