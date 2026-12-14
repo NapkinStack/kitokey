@@ -3817,6 +3817,7 @@ def engines_ran_on(now: dt.datetime) -> None:
 
     window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    kept = window.file.with_name("minutes-ran.json")
     with window as browser:
         browser.set_window_size(1100, 800)
         before = sorted(p.name for p in card.iterdir())
@@ -3827,8 +3828,9 @@ def engines_ran_on(now: dt.datetime) -> None:
               ends(on_card.get("transcript"), "sur la carte graphique"), on_card.get("transcript"))
         check("minutes kitokey-llm wrote on the device it said as it loaded: their maker line ends « sur la carte graphique » (D186)",
               written and ends(on_card.get("minutes"), "sur la carte graphique"), [written, on_card.get("minutes")])
-        check("where kitokey-llm ran kept in the shell's own file, nothing added to the meeting's folder but its minutes (D186)",
-              sorted(p.name for p in card.iterdir()) == sorted(before + ["minutes.md"]), [before, sorted(p.name for p in card.iterdir())])
+        check("where kitokey-llm ran kept in the shell's own file beside its settings, nothing added to the meeting's folder but its"
+              " minutes (D186)", kept.is_file() and sorted(p.name for p in card.iterdir()) == sorted(before + ["minutes.md"]),
+              [kept.is_file(), before, sorted(p.name for p in card.iterdir())])
         violations = axe_violations(browser)
         check("a page saying where its engines ran: axe-core finds no violation (WCAG 2.2 A and AA, D186)", violations == [], violations)
         on_cpu = makers(browser, cpu, True)
@@ -3840,6 +3842,9 @@ def engines_ran_on(now: dt.datetime) -> None:
               ends(bare.get("transcript"), None), bare.get("transcript"))
     window = Window(meetings, "en_US.UTF-8", "reminder = false\n")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_SUMMARY=str(summary))
+    # Each language has settings of its own here (`Window`): the same person's shell file, as a change of language keeps it.
+    if kept.is_file():
+        shutil.copy(kept, window.file.with_name("minutes-ran.json"))
     with window as browser:
         browser.set_window_size(1100, 800)
         on_card, on_cpu = makers(browser, card, True), makers(browser, cpu, False)
