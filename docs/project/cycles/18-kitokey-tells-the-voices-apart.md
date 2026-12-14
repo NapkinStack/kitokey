@@ -1,9 +1,10 @@
 ---
 goal: "After a call, the person gives the number of people who spoke and Kitokey tells their voices apart on the transcript, on this computer; Whisper still writes the transcript when a graphics driver fails; and the window's focus, primary actions and tooltips follow one rule each, with the licences readable offline"
-status: proposed          # the decider accepts
-appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, as cycles 16 and 17 *(framer, to confirm)*
+status: proposed          # accepted on the decider's word; set accepted by cycle 17's closure (C5)
+appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, accepted by the decider the same day
 start: 2026-12-15         # moves to cycle 17's closure day when it is accepted while cycle 17 runs (C5)
 end: 2026-12-22           # start + appetite: the circuit breaker, where the cycle is re-planned
+accepted_on: 2026-12-14   # the decider accepted the whole proposal, its appetite and its cut order, in their conversation with the coordinator; their approval of this pull request is the gesture
 deliverables:
   - id: D198
     title: "The voices a step tells have a contract of their own, `voices/v1`, before any program writes them"
@@ -47,7 +48,7 @@ deliverables:
       - "Given a recording just ended whose call's track holds a segment and whose voices step is on, when the window shows the meeting, then it asks once, without blocking anything, how many people spoke (1, 2, 3, 4, 5 or more), the answer kept with the meeting and changeable later from the meeting's page; ignored, nothing is split and the lines keep « Les autres »; held by the e2e"
       - "Given a `voices.json` read as D200 says, when the meeting's page draws the lines of the call's track, then each shows its voice as « Voix 1 », « Voix 2 »… in both languages, and naming one voice names all its lines (D113); held by the e2e with a fake voices step"
       - "Given the screens of the question, the lines and Settings' step, when axe-core reads them in both languages and themes, then it finds no violation, the question is reachable and answered by keyboard, and the layout audit finds no overlap (D157); held by the e2e"
-      - "Given D201's drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request *(framer, to confirm)*"
+      - "Given D201's drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request"
   - id: D203
     title: "The transcription program can be told to run Whisper on the processor"
     module: transcription
@@ -151,15 +152,16 @@ deliverables:
       - "Given that section, when the person makes, duplicates, renames or changes a format (a name; one to six sections, each a title and what it holds; the one holding the actions), or deletes one after a confirmation (PDR-0008), then the list follows and « Refaire… » offers the result without a restart; a built-in format is duplicated, hidden and shown again, never renamed, changed or deleted; one is made the default, and the default is never hidden; a refused field is named beside it in both languages and what was typed is kept; held by the e2e"
       - "Given the editor, when a format is made or changed, then it says, without refusing the format, that a summary should not judge a person, as the built-in « Entretien » never does (#1309's follow-up: assessing a candidate or an employee is high-risk under the AI Act, Annex III 4); held by the e2e"
       - "Given the section, the editor and the confirmation, when axe-core reads them in both languages and both themes, then it finds no violation, every action is reached and done by keyboard, the confirmation holds the focus and Escape cancels it, and the layout audit finds no overlap (D157); held by the e2e"
-      - "Given D201's formats drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request *(framer, to confirm)*"
+      - "Given D201's formats drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request"
 ---
 
 # Cycle 18 — Kitokey tells the voices apart
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-> Proposed by the coordinator on 2026-12-14, when cycle 17's last lot was in verification. `*(framer, to confirm)*`
-> marks what the framer proposes and the decider has not confirmed.
+> Proposed by the coordinator on 2026-12-14, when cycle 17's last lot was in verification. The decider accepted it
+> the same day in their conversation with the coordinator, with its appetite, its cut order and every point the
+> framer had marked to confirm.
 
 ## Goal
 
@@ -212,7 +214,7 @@ ADR-0023 leaves to this deliverable the program's name and arguments, the native
 or a Rust crate over it) and the segmentation file's licence, checked as ADR-0003 did for whisper.cpp. A new
 dependency: `security.md` applies (licence, advisories, what it reaches). The binding builds on the three systems'
 runners before the step is written; if it does not on one, the step ships where it does and the gap is recorded
-*(framer, to confirm)*. The processor's time is measured again on the runner, not the workstation (D191's 4.7 % was
+. The processor's time is measured again on the runner, not the workstation (D191's 4.7 % was
 on 8 threads).
 
 ### D200
@@ -255,13 +257,13 @@ cycle 10's). Kitokey follows it, with « format » for the shape (PDR-0008). Imp
 which cycle 11 named with the editor, does not fit this lot's budget: it goes to *Later*.
 
 Built to D201's formats drawing once the decider answered it; with no answer by the cycle's fourth day, built to the
-design system as it is, as D202 *(framer, to confirm)*. New code goes in a file of its own under `ui/`, as cycle 12
+design system as it is, as D202. New code goes in a file of its own under `ui/`, as cycle 12
 planned for Settings' formats, to keep off the other shell lots' lines in `window.js`.
 
 ### D202
 
 Built to D201's drawing once the decider answered it; if no answer comes by the cycle's fourth day, built to the
-design system as it is, and the drawing's differences go to *Later* *(framer, to confirm)*.
+design system as it is, and the drawing's differences go to *Later*.
 
 ### D204
 
@@ -335,7 +337,7 @@ meeting recorded before its transcript had a `made`, except through « Refaire �
 
 **Not blocking:**
 1. The appetite: one week. At the circuit breaker, cut in this order: D207, D206, D130, D212, D211, D202's fourth
-   criterion, then D202 itself (the step then runs only on a number given again from « Refaire ») *(framer, to confirm)*.
+   criterion, then D202 itself (the step then runs only on a number given again from « Refaire »).
 2. D203's option name, `--processor`, chosen to read as the transcript's `ran_on` does (the coordinator's choice of
    2026-12-14; `--device none` would repeat kitokey-llm's).
 3. D199 in two pull requests if it passes the budget; the lot stays one deliverable.
