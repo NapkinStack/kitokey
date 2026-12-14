@@ -1,7 +1,8 @@
 //! `kitokey-llm` (D143, ADR-0020): llama.cpp's server, built with the package, writes the minutes on
 //! this computer when Ollama does not answer and its model is here. The shell starts it on
 //! 127.0.0.1 when a summary needs it, checks it ready (`GET /health`, as llama.cpp's server
-//! answers it), and stops it once idle — Ollama's own `keep_alive` default, five minutes
+//! answers it) — once more with `--device none`, on the processor, when it ended before it was
+//! ready, as a graphics card that fails it makes it do (D184) —, and stops it once idle — Ollama's own `keep_alive` default, five minutes
 //! (docs.ollama.com/faq, read on 2026-12-04) — and when Kitokey ends.
 //!
 //! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
@@ -78,6 +79,14 @@ type Starting = Arc<Mutex<Option<u32>>>;
 
 /// Why `start` gave up when a stop took the engine still starting: said by `shell.llm_killed`.
 const STOPPED: &str = "kitokey-llm was stopped before it was ready";
+
+/// How `start`'s refusal begins when the engine ended before it was ready: a graphics card that
+/// fails it does so, and the engine is then started once more on the processor (D184).
+const ENDED: &str = "kitokey-llm ended before it was ready";
+
+/// What keeps the engine off the graphics card: llama.cpp's switch for no offload (b12774,
+/// `kitokey-llm --help`).
+const ON_PROCESSOR: [&str; 2] = ["--device", "none"];
 
 /// A making that writes with the engine: while one is held, the engine is never idle.
 #[derive(Debug)]
@@ -178,11 +187,17 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                     stop(&mut running, launch);
                 }
                 if running.is_none() {
-                    match start(launch, &mut last_pid, starting) {
+                    let mut started = start(launch, &[], &mut last_pid, starting);
+                    if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
+                        // Once, never a third start: what ends on the processor too is said.
+                        tracing::warn!(pid = last_pid, "shell.llm_on_processor");
+                        started = start(launch, &ON_PROCESSOR, &mut last_pid, starting);
+                    }
+                    match started {
                         Ok(engine) => running = Some(engine),
                         Err(why) => {
                             if why != STOPPED {
-                                tracing::warn!(detail = %why, "shell.llm_refused");
+                                tracing::warn!(pid = last_pid, detail = %why, "shell.llm_refused");
                             }
                             let _ = reply.send(Err(why));
                             continue;
@@ -235,13 +250,14 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
     let mut command = Command::new(&launch.program);
     command
         .args(&launch.before)
         .arg("-m")
         .arg(&launch.model)
+        .args(device)
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
@@ -292,7 +308,7 @@ fn start(launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) -> Re
             }
             if let Ok(Some(status)) = child.try_wait() {
                 *held = None;
-                break format!("kitokey-llm ended before it was ready ({status})");
+                break format!("{ENDED} ({status})");
             }
         }
         port = port.or_else(|| said.try_recv().ok());
