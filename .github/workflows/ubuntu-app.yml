@@ -51,6 +51,11 @@ jobs:
 
       - name: Every program, then the .deb
         run: nstack release
+        env:
+          # D192: the decider's signing worker, its address and its secret, built into the shell; never on a
+          # pull request, where the build downloads from Hugging Face alone, as a build without them does.
+          KITOKEY_SIGNER_URL: ${{ github.event_name != 'pull_request' && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: ${{ github.event_name != 'pull_request' && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D197 (#255's steps 1, 2 and 5 up to the desktop a person sees): e2e.sh, given the package.
       - name: Installed with apt, started under a virtual display, removed and installed again
