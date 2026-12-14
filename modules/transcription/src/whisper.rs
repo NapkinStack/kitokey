@@ -1,7 +1,15 @@
 //! The engine every system can run (ADR-0003): Whisper, through whisper.cpp, linked into
 //! this program. The model is a file the user has; nothing is fetched here.
 
-use std::{io, ops::Range, path::Path};
+use std::{
+    io,
+    ops::Range,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+
+use tracing::{Dispatch, info};
+use tracing_subscriber::{Layer, layer::SubscriberExt};
 
 use whisper_rs::{DtwMode, DtwModelPreset, DtwParameters, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
@@ -48,6 +56,51 @@ pub struct Whisper {
     threads: i32,
     /// Whether each word has its time, from the model's alignment heads.
     words: bool,
+    /// What whisper.cpp says, heard while it starts a state, and where it said it ran (D185).
+    said: Said,
+    listening: Dispatch,
+    ran_on: Option<String>,
+}
+
+/// whisper.cpp's lines, kept as it says them through whisper-rs's tracing: only while it starts
+/// a state, never while it hears — nothing it says then reaches the log (`log.rs` keeps this
+/// program's own lines alone).
+#[derive(Clone, Default)]
+struct Said(Arc<Mutex<Vec<String>>>);
+
+impl<S: tracing::Subscriber> Layer<S> for Said {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Message(Option<String>);
+        impl tracing::field::Visit for Message {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "message" {
+                    self.0 = Some(format!("{value:?}"));
+                }
+            }
+        }
+        let mut message = Message(None);
+        event.record(&mut message);
+        if let (Some(line), Ok(mut lines)) = (message.0, self.0.lock()) {
+            lines.push(line);
+        }
+    }
+}
+
+/// Where whisper.cpp says it runs, as it starts a state (`whisper_backend_init_gpu`): the device
+/// it takes, or the processor where it finds none or cannot start the one it took, with the line
+/// that said it; `None` where it said neither. Read from what it says, never from how this
+/// program was built (D185).
+fn ran_on(lines: impl IntoIterator<Item = String>) -> Option<(String, String)> {
+    let mut place = None;
+    for line in lines {
+        let said = line.split_once(": ").map_or(line.as_str(), |(_, said)| said).trim();
+        if let Some(device) = said.strip_prefix("using ").and_then(|rest| rest.strip_suffix(" backend")) {
+            place = Some((device.to_string(), line.clone()));
+        } else if said == "no GPU found" || said.starts_with("failed to initialize ") {
+            place = Some(("processor".to_string(), line.clone()));
+        }
+    }
+    place
 }
 
 /// The alignment heads whisper.cpp holds for a model, known by what its file's header says:
@@ -227,11 +280,16 @@ impl Whisper {
         // longer on the laptop this was measured on (cycle 01, D4).
         let logical = std::thread::available_parallelism().map_or(2, |n| n.get());
         let model = model.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let said = Said::default();
+        let listening = Dispatch::new(tracing_subscriber::registry().with(said.clone()));
         Ok(Self {
             engine,
             model,
             threads: (logical / 2).max(1) as i32,
             words,
+            said,
+            listening,
+            ran_on: None,
         })
     }
 
@@ -248,6 +306,10 @@ impl Engine for Whisper {
 
     fn hear(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> io::Result<Vec<Segment>> {
         listened(sound, &mut |stretch| self.heard(stretch, language, context))
+    }
+
+    fn ran_on(&self) -> Option<String> {
+        self.ran_on.clone()
     }
 }
 
@@ -419,10 +481,15 @@ fn heard_again(
 impl Whisper {
     /// What the engine heard of a stretch of sound, as it gave it: seconds from its start.
     fn heard(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> io::Result<Vec<Segment>> {
-        let mut state = self
-            .engine
-            .create_state()
-            .or_else(|error| failed("the engine could not start", error))?;
+        // whisper.cpp says where it runs as it starts a state: heard then, and said once (D185).
+        let started = tracing::dispatcher::with_default(&self.listening, || self.engine.create_state());
+        let lines = self.said.0.lock().map(|mut lines| std::mem::take(&mut *lines)).unwrap_or_default();
+        if let Some((place, said)) = ran_on(lines).filter(|(place, _)| self.ran_on.as_ref() != Some(place)) {
+            // whisper.cpp's own line, kept: what a verifier reads where the device was taken (D182).
+            info!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
+            self.ran_on = Some(place);
+        }
+        let mut state = started.or_else(|error| failed("the engine could not start", error))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(language);
         params.set_n_threads(self.threads);
@@ -473,6 +540,28 @@ impl Whisper {
 
 #[cfg(test)]
 mod tests {
+    /// whisper.cpp says where it runs as it starts a state (`whisper_backend_init_gpu`): the
+    /// device it takes, the processor when it finds none or cannot start the one it took, and
+    /// nothing is said when it said nothing (D185).
+    #[test]
+    fn where_whisper_ran_is_read_from_what_whisper_cpp_said() {
+        let said = |lines: &[&str]| super::ran_on(lines.iter().map(|line| line.to_string())).map(|(place, _)| place);
+        let found = "whisper_backend_init_gpu: found GPU device 0: Vulkan0 (type: 1, cnt: 0)";
+        assert_eq!(
+            said(&[found, "whisper_backend_init_gpu: using Vulkan0 backend"]).as_deref(),
+            Some("Vulkan0")
+        );
+        assert_eq!(said(&["whisper_backend_init_gpu: using MTL0 backend"]).as_deref(), Some("MTL0"));
+        assert_eq!(said(&["whisper_backend_init_gpu: no GPU found"]).as_deref(), Some("processor"));
+        let failed = "whisper_backend_init_gpu: failed to initialize Vulkan0 backend";
+        assert_eq!(
+            said(&["whisper_backend_init_gpu: using Vulkan0 backend", failed]).as_deref(),
+            Some("processor")
+        );
+        assert_eq!(said(&["whisper_init_state: kv self size = 6.29 MB", found]), None);
+        assert_eq!(said(&[]), None);
+    }
+
     use super::*;
 
     fn tokens(said: &[(i64, &str)]) -> Vec<(i64, Vec<u8>)> {

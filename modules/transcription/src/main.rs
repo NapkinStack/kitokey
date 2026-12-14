@@ -16,6 +16,11 @@
 
 use std::{io::Write, path::Path, process::ExitCode, time::Instant};
 
+// Vulkan's loader, found when Whisper asks for it: on Windows, a machine with no graphics driver
+// still starts the program, and hears on the processor (D183).
+#[cfg_attr(not(all(windows, feature = "vulkan")), allow(dead_code))]
+mod loader;
+
 use kitokey_transcription::{
     log,
     online::{Refused, Service},
