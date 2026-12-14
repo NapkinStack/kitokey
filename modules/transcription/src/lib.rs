@@ -99,6 +99,8 @@ pub struct Transcript {
     fresh: bool,
     /// When the step that holds it began, if it said so (D97).
     began: Option<std::time::Instant>,
+    /// Where the engine ran, as it said it: the processor, or the device it took (D185).
+    ran_on: Option<String>,
 }
 
 /// Cuts the transcript at `length`. Through a handle of its own: Windows lets a file opened to
@@ -121,6 +123,7 @@ impl Transcript {
             complete: false,
             fresh: true,
             began: None,
+            ran_on: None,
         };
         transcript.add(&[making.header()])?;
         Ok(transcript)
@@ -151,6 +154,7 @@ impl Transcript {
             complete: false,
             fresh: false,
             began: None,
+            ran_on: None,
         };
         let mut lines = text.lines();
         match lines.next().map(serde_json::from_str::<Value>) {
@@ -308,6 +312,12 @@ impl Transcript {
         self
     }
 
+    /// Where the engine ran, as it said it — the processor, or the device it took —, written on
+    /// the `complete` line; `None`, an engine that says nothing of it, and nothing is written (D185).
+    pub fn ran_on(&mut self, place: Option<String>) {
+        self.ran_on = place;
+    }
+
     /// Says the whole session was heard, once: `duration` seconds of sound, and when — this
     /// computer's time, its offset said, to the second. Made whole by the step that started it,
     /// it says how long that step took, to the hundredth (`made_in`); taken up from an earlier
@@ -319,6 +329,9 @@ impl Transcript {
             let mut line = json!({ "type": "complete", "duration": duration as f64 / 100.0, "made": made });
             if let (true, Some(began)) = (self.fresh, self.began) {
                 line["made_in"] = json!((began.elapsed().as_secs_f64() * 100.0).round() / 100.0);
+            }
+            if let Some(place) = &self.ran_on {
+                line["ran_on"] = json!(place);
             }
             self.add(&[line])?;
             self.complete = true;
