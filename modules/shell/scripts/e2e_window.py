@@ -21011,7 +21011,11 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         # the text a card draws over another, its spans measured too.
         drawn = browser.execute_script("""
             const dialog = document.createElement('dialog'); dialog.className = 'dialog redo-dialog'; dialog.id = 'cs-audit';
-            dialog.append(document.querySelector('#cs-cards [data-cs="settings-write"]').cloneNode(true));
+            const copy = document.querySelector('#cs-cards [data-cs="settings-write"]').cloneNode(true);
+            // A group of its own: radios sharing a name in one document are one group, and the copy's checked one would
+            // uncheck Settings' own.
+            for (const radio of copy.querySelectorAll('input[type=radio]')) radio.name += '-audit';
+            dialog.append(copy);
             document.body.append(dialog); dialog.showModal();
             return [...dialog.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.place')).map((c) => {
               const box = (e) => e.getBoundingClientRect();
