@@ -58,8 +58,8 @@ deliverables:
     module: null
     state: ready
     acceptance:
-      - "Given sherpa-onnx at a pinned release with the decider's models (pyannote segmentation 3.0 as ONNX, 3D-Speaker's eres2net), and the call track as the transcription step really reads it, the spike's input diffed with the module's first, when it runs on the bench's four listening conditions (whose truth gives each turn its voice and its instants, `render.py:151-172`) and on the decider's call of 2026-10-17 kept in `temp/real-calls` against the decider's own marking of who speaks when, then the transcription's log issue (#129) records, for each: the diarization error rate scored with no collar and overlapped speech counted (pyannote.metrics), the voices found against the voices there, the time against the recording's length on the processor and, where sherpa-onnx offers it, on the graphics card, the models' sizes and their licences; nothing of the call leaves the machine: figures only, never its sound, its words or its people's names"
-      - "Given that record, when it is read against the threshold (the decider's, by their approval of #1623 on 2026-12-13): an error rate of 20 % or less on the bench's median and on the decider's call (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
+      - "Given sherpa-onnx at a pinned release with the decider's models (pyannote segmentation 3.0 as ONNX, 3D-Speaker's eres2net), and the call track as the transcription step really reads it, the spike's input diffed with the module's first, when it runs on the bench's four listening conditions (whose truth gives each turn its voice and its instants, `render.py:151-172`) on two annotated public French sets against their own references, Simsamu (`medkit/simsamu`, MIT: two-party calls, its RTTM) and an excerpt of SUMM-RE (`linagora/SUMM-RE`, CC BY-SA 4.0: meetings of three or four, its reference built from each speaker's own track), each fetched into `temp/` at a pinned revision and never committed, and on the decider's call of 2026-10-17 kept in `temp/real-calls` with no reference, then the transcription's log issue (#129) records, for each: the diarization error rate scored with no collar and overlapped speech counted (pyannote.metrics), the voices found against the voices there (on the decider's call, the voices found and the time alone), the time against the recording's length on the processor and, where sherpa-onnx offers it, on the graphics card, the models' sizes and their licences; nothing of the call leaves the machine: figures only, never its sound, its words or its people's names"
+      - "Given that record, when it is read against the threshold (the decider's, by their approval of #1623 on 2026-12-13): an error rate of 20 % or less on the bench's median and on each annotated set's median (pyannote 3.1, the reference pipeline, reads 18.8 % on AMI's headset mix and 22.4 % on its far microphone in the same least-forgiving setup), the bench's number of voices found exactly, the processor's time at most 11 % of the length (Whisper's own on the graphics card, ADR-0003), and every licence compatible with Kitokey's GPL (PDR-0001), then the framer proposes an ADR for its integration at the next framing; below it, what was missing is recorded. A refuted result is a delivered one"
       - "Given the spike's program, when it runs, then no voice embedding is written to disk (the decider, 2026-11-25, #1230) and what it writes stays in `temp/` (ignored by git, `.gitignore:7`); held by the spike's program read in the log issue's line"
   - id: D188
     title: "A meeting's waveform drawn once, already there on its first opening: no drawing of the turns replaced by another"
@@ -182,11 +182,13 @@ merges.
 
 Item 7, the decided part of #1230 (B, « go for the spike only », the decider, 2026-11-25): sherpa-onnx, its
 official API (the decider set it, `sherpa-rs` being archived), French measured, no embedding written. The real
-call's reference is the decider's to mark (*What needs a person*); without it, the real call is reported by the
-number of voices found and the time alone, and the threshold is read on the bench. A measure whose product is a
+call is reported by the number of voices found and the time alone: two people, each on their own track, French
+with Arabic words, a weak far-end microphone, so it says little about telling voices apart. The threshold is read on
+the bench and on two annotated public French sets, Simsamu and an excerpt of SUMM-RE, which replace the decider's
+marking of that call on the decider's word of 2026-12-14; they are measured on this machine, never redistributed. A measure whose product is a
 record: `module: null`, held by a line of the transcription's log issue (#129), as cycle 09's spikes were; its
 program stays outside the repository. Per-line attribution by hand (#1230 option A) and naming (#1205) do not wait
-for it. `security.md` applies: the call is personal data; it stays where it is kept today, and the spike adds only figures and the decider's marking beside it.
+for it. `security.md` applies: the call is personal data; it stays where it is kept today, and the spike adds only figures beside it.
 
 ### D188
 
@@ -228,7 +230,6 @@ None of these is a deliverable; the cycle does not wait for them.
 |---|---|---|
 | D182 | a person with a Mac on Apple silicon (the macOS colleague, or the decider) | from the macOS app run of L1's merge (Actions → macOS app → the run → its artefact), open Kitokey, record one minute of a call, let it transcribe: the transcript's maker line ends « sur la carte graphique » (after D186) |
 | D183 | a person with a Windows PC with a graphics card and its driver | from the Windows app run of L1's merge (Actions → Windows app → the run → `kitokey-windows-x64`), unpack the zip, start `Kitokey.exe`, record one minute, let it transcribe: the maker line ends « sur la carte graphique » |
-| D187 | the decider, alone, on their machine | open the call of 2026-10-17 from `temp/real-calls/` in Audacity, add a label track (Tracks → Add New → Label Track), select each turn of the call's side and press Ctrl+B with a first letter for its speaker, then File → Export → Export Labels to that folder as `reference.txt`; it is never committed, never sent |
 | L1 | the decider | approve L1's pull request on the forge: it changes `.github/workflows/`, which `CODEOWNERS` names |
 | D189 | the decider | approve D189's contract pull request on the forge: it changes `contracts/session-audio/v3/`, a module of criticality `high` |
 | D187 | the decider | at acceptance, keep or change the spike's threshold (D187's second criterion) |
