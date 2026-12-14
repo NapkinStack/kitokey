@@ -118,8 +118,10 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
 3. **The call's track only.** The voices of « Les autres » become « Voix 1 », « Voix 2 »…; « Vous » is never split.
 4. **The number of voices is asked after the call, never before, and never blocks** (amended 2026-12-14). Once
    the recording stops, the meeting's page asks « Combien de personnes vous parlaient ? », answered in one gesture:
-   **1 · 2 · 3 · 4 · 5+** (« 5+ » then takes the exact number: the engine needs one; no range). **1**, the most
-   frequent call, has nothing to separate: the lines keep « Les autres » and the question is done. **2 or more**
+   **1 · 2 · 3 · 4 · 5+** (« 5+ » then takes the exact number: the engine needs one; no range). It is asked only
+   when the call's track holds speech and the chosen engine takes the number; a meeting transcribed before
+   Kitokey dated its transcripts is not asked, its « Refaire » offers the number. **1** has nothing to separate:
+   the lines keep « Les autres » and the question is done. **2 or more**
    tells the voices on the audio already recorded, in about a twentieth of the call's length on the processor
    (D191: 4.7 %), never transcribing again; the person may give or change the number later, with the same effect.
    Leaving the question unanswered hinders nothing. An engine that cannot take the number says so beside the
@@ -147,8 +149,15 @@ applies to this engine too).
   checked by default, the local engines, the services named, and « Ne pas séparer les voix »
 - [ ] Given « Auto » with no local engine that met a spike's threshold, when a meeting is transcribed, then its lines
   keep « Les autres » and Auto's card says that the voices are not separated yet
-- [ ] Given a recording that stops, when its page opens, then it asks « Combien de personnes vous parlaient ? »
-  with 1 · 2 · 3 · 4 · 5+ in one gesture, and the transcript and the minutes are made whether it is answered or not
+- [ ] Given a recording that stops, whose call's track holds at least one segment and whose chosen engine takes the
+  number, when its page opens, then it asks « Combien de personnes vous parlaient ? » with 1 · 2 · 3 · 4 · 5+ in one
+  gesture, and the transcript and the minutes are made whether it is answered or not; otherwise nothing is asked
+- [ ] Given the question, when it appears, then it is a region of the meeting's page, not a dialog, that takes no
+  focus (WCAG 3.2.2) and is announced politely (`role="status"`, 4.1.3); its answers are a radio group with its
+  legend (WAI-ARIA APG: one Tab stop, arrows inside), each target at least 44 px; « 5+ » opens a number field in
+  the same place, focus moved there by the gesture; a hint under the legend reads « sans vous compter »
+- [ ] Given a number given before the transcript is complete, when Kitokey is quit and opened again, then the
+  number is kept and the voices are told once the transcript is complete
 - [ ] Given « Auto » with a local engine that met it only with the number of voices, when no number is given or
   « 1 » is, then the lines keep « Les autres »; when 2 or more is, then the voices are told without transcribing
   again (the transcript's file the same, byte for byte)
@@ -190,7 +199,9 @@ PDR, since an online default would change Kitokey's promise.
 
 ## Impacts
 
-- **Existing users**: nothing changes until an engine separates the voices; « Auto » says why.
+- **Existing users**: from the update on, a new question appears after each recording whose call's track holds
+  speech while the chosen engine takes the number (« Auto » by default); Settings' « Après un enregistrement »
+  turns the step, and the question, off.
 - **Modules and contracts**: `transcription` tells the voices in a step of its own; `shell` draws the engine, the
   question and the voices. `transcript/v1` is unchanged, its `voice` and `given` read as they are; the told voices
   are a new contract, `voices/v1`, in its own pull request under `contracts/` before the integration (ADR-0023).
