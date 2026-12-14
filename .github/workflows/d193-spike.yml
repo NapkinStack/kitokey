@@ -1,0 +1,119 @@
+name: D193 spike
+
+# D193, a spike: on GitHub's Mac runner, Apple's SpeechAnalyzer against Whisper on Metal (D182),
+# on the bench's sessions. On this branch alone, never merged; its record is a line of #129.
+# First a probe: which languages the runner's SpeechTranscriber hears. The bench is French, so the
+# bench runs only where fr-FR is heard; otherwise French is recorded as not measured.
+
+on:
+  push:
+    branches: [d193-spike-speechanalyzer-against-whisper]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: D193 — the languages SpeechAnalyzer hears here
+    runs-on: macos-latest
+    timeout-minutes: 20
+    outputs:
+      french: ${{ steps.status.outputs.french }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: kitokey-speech, built
+        working-directory: modules/transcription/speech
+        run: swift build -c release
+
+      - name: Each language's status
+        id: status
+        working-directory: modules/transcription/speech
+        run: |
+          sw_vers
+          for locale in fr-FR en-US; do
+            echo "== $locale"
+            .build/release/kitokey-speech status "$locale" | tee "status-$locale.json" || true
+          done
+          if grep -q '"available":true' status-fr-FR.json && grep -q '"supported":true' status-fr-FR.json; then
+            echo "french=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning::D193: this runner's SpeechTranscriber does not hear fr-FR: French not measured"
+          fi
+
+  bench:
+    name: D193 — the bench, heard by each engine
+    needs: probe
+    if: ${{ needs.probe.outputs.french == 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    env:
+      # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Both programs, built as the app builds them
+        run: |
+          (cd modules/transcription && cargo build --locked --release --features metal -q)
+          (cd modules/transcription/speech && swift build -c release)
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          cp modules/transcription/target/release/kitokey-transcription "$bin/"
+          cp modules/transcription/speech/.build/release/kitokey-speech "$bin/"
+          "$bin/kitokey-speech" status fr-FR | grep -q '"installed":true' || "$bin/kitokey-speech" install fr-FR
+
+      - name: The default model and the bench
+        run: |
+          model=$RUNNER_TEMP/ggml-large-v3-turbo-q8_0.bin
+          curl -fsSL -o "$model" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin
+          echo "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1  $model" | shasum -a 256 -c
+          cd modules/platform
+          uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium fr_FR-upmc-medium \
+            fr_FR-gilles-low --download-dir "$RUNNER_TEMP/voices"
+          uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 6
+
+      - name: Each session, heard by each engine, timed
+        run: |
+          bin=$RUNNER_TEMP/bin model=$RUNNER_TEMP/ggml-large-v3-turbo-q8_0.bin
+          for engine in whisper speechanalyzer; do
+            for session in "$RUNNER_TEMP"/bench/*/*/; do
+              condition=$(basename "$(dirname "$session")") draw=$(basename "$session")
+              out=$RUNNER_TEMP/heard/$engine/$condition/$draw
+              mkdir -p "$out"; cp "$session"/{me.wav,others.wav,session.json,truth.json} "$out/"
+              length=$(jq '.turns[-1].end' "$out/truth.json")
+              begun=$(python3 spike/d193/times.py now)
+              if [ "$engine" = whisper ]; then
+                "$bin/kitokey-transcription" "$out" --model "$model" --language fr
+              else
+                "$bin/kitokey-transcription" "$out" --engine speechanalyzer --language fr
+              fi
+              python3 spike/d193/times.py one "$begun" "$engine" "$condition" "$draw" "$length" |
+                tee -a "$RUNNER_TEMP/heard/times.tsv"
+              echo "ran on: $(jq -r 'select(.type == "complete") | .ran_on // "not said"' "$out/transcript.jsonl")"
+            done
+          done
+
+      - name: The counts, per engine and condition
+        run: |
+          for engine in whisper speechanalyzer; do
+            for condition in "$RUNNER_TEMP"/heard/$engine/*/; do
+              echo "=== $engine — $(basename "$condition")"
+              (cd modules/platform && uv run python -m bench.counts "$condition"*/)
+              python3 spike/d193/silence.py "$condition"*/
+              python3 spike/d193/times.py median "$RUNNER_TEMP/heard/times.tsv" "$engine" "$(basename "$condition")"
+            done
+          done
+
+      - name: The transcripts and times, kept
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: d193-heard
+          path: ${{ runner.temp }}/heard
+          retention-days: 7
