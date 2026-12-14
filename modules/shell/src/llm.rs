@@ -125,7 +125,13 @@ impl Engine {
         let (reply, answer) = mpsc::channel();
         self.asks.send(Ask::Address(reply)).map_err(|_| gone())?;
         let (address, ran_on) = answer.recv().map_err(|_| gone())??;
-        Ok((address, Held { asks: self.asks.clone(), ran_on: Some(ran_on) }))
+        Ok((
+            address,
+            Held {
+                asks: self.asks.clone(),
+                ran_on: Some(ran_on),
+            },
+        ))
     }
 
     fn pids(&self) -> (Option<u32>, Option<u32>) {
@@ -326,7 +332,11 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
                 break STOPPED.to_string();
             }
             // Ready, its model loaded: the device it said it took, else the processor (D186).
-            let ran_on = device.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone().unwrap_or_else(|| PROCESSOR.into());
+            let ran_on = device
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone()
+                .unwrap_or_else(|| PROCESSOR.into());
             tracing::info!(pid = child.id(), port, ran_on, "shell.llm_ready");
             return Ok(Running {
                 child,
