@@ -9410,7 +9410,8 @@ def previous_summary_back(now: dt.datetime) -> None:
         # files on disk read after each gesture (D189, criterion 2).
         third = held(meeting / "minutes.md")
         browser.execute_script("window.__TAURI__.core.invoke('minutes_redo', {name: arguments[0], provider: null, model: null})", meeting.name)
-        thrice = wait_for(browser, lambda b: held(meeting / "minutes.md") != third and b.execute_script(idle), 15)
+        # The stand-in writes the same minutes each time: waited for by the count kept.
+        thrice = wait_for(browser, lambda b: len(kept()) == 3 and not asides() and b.execute_script(idle), 15)
         fourth = held(meeting / "minutes.md")
         page()
         press(browser, "minutes-versions")
@@ -9577,7 +9578,7 @@ def versions_kept(now: dt.datetime) -> None:
     # Its outline (ines, #1462): the kept text's own headings — none at h2 beside « Versions », its titles at h5 under the
     # panel's h4 —, and its scrolling frame a region named by that h4 (WAI-ARIA APG's scrollable region), a Tab stop
     # however short its text (WCAG 2.1.1); the panel itself labelled by that h4 (APG's disclosure; ines's m6, m7).
-    outline = ("const p = document.getElementById(`${arguments[0]}-seen-panel`); const t = p?.querySelector('.seen-text');"
+    outline = ("const p = document.getElementById(`${arguments[0]}-seen-panel-0`); const t = p?.querySelector('.seen-text');"
                " return p ? [p.querySelectorAll('h1, h2, h3').length, [...p.querySelectorAll('h5')].map((h) => h.textContent),"
                " t?.getAttribute('role') ?? null, t?.getAttribute('aria-labelledby') === p.querySelector('h4')?.id,"
                " t?.tabIndex ?? null, p.getAttribute('aria-labelledby') === p.querySelector('h4')?.id] : null")
