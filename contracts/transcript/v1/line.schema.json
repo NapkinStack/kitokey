@@ -174,6 +174,14 @@
           "type": "string",
           "pattern": "^[A-Z]{3}",
           "maxLength": 3
+        },
+        "ran_on": {
+          "description": "Where the engine ran, as the engine itself said it: processor, or the name of the graphics device it took. Absent: the engine said nothing of it — a service, SpeechAnalyzer, or a transcript made before it was written.",
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\n\\r]"
+          }
         }
       },
       "required": [
