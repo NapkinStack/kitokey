@@ -6,7 +6,7 @@
 use std::{
     io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -105,7 +105,7 @@ impl Summarising {
     ) -> io::Result<(Self, Receiver<Event>)> {
         let (trace, making) = crate::log::making();
         let _making = making.enter();
-        let mut command = Command::new(program);
+        let mut command = crate::background::command(program);
         command
             .arg(folder)
             .args(["--provider", provider, "--model", model])
