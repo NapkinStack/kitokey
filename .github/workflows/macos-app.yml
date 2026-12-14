@@ -121,6 +121,9 @@ jobs:
       # headset condition, heard by the Metal build and by the processor build — the module built without
       # `metal` — then words wrong (bench/counts.py), Metal at most one point above, each word at its time.
       - name: Whisper on Metal against the processor, words wrong and their times
+        env:
+          # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
+          UV_PYTHON: "3.14"
         run: |
           model=$RUNNER_TEMP/ggml-small-q8_0.bin
           unpacked=$(mktemp -d)
