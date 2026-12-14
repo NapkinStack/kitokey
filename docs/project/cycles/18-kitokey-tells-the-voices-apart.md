@@ -182,7 +182,7 @@ unrelated variable in `window.js` (`guidedKeyTested`); the criterion names the c
 |---|---|---|
 | this cycle | the decider | approve the pull request that closes cycle 17 and starts this one, on the forge |
 | D201 | the decider | read the drawing in its pull request and answer there: accepted, or what to change |
-| D200 | the decider | once D200 is merged, put the voices model files in the bucket: `bash ~/Bureau/workspace/kitokey-team/r2-models-upload.sh` in your own terminal, after the coordinator adds the two files to it; until then they come from Hugging Face |
+| D200 | the decider | once D200 is merged, put the voices model files in the bucket: with the upload script the coordinator hands you, in your own terminal, after the coordinator adds the two files to it; until then they come from Hugging Face |
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 
 ## Risks and dated dependencies
