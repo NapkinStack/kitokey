@@ -5,7 +5,9 @@ name: macOS
 # required check: macOS is not yet a system the project ships to (charter).
 #
 # Run on a pull request that changes a program or its package, on main, and on demand
-# (Actions → macOS → Run workflow). `check`: what compiles; `speech`: Apple's SpeechAnalyzer (D42).
+# (Actions → macOS → Run workflow). `check`: what compiles; `speech`: Apple's SpeechAnalyzer (D42),
+# only where transcription changed or on demand — elsewhere it rebuilt an unchanged program and
+# heard nothing, and asked for a second runner that went missing (#1569).
 # `check` is one job that checks, one after the other, the modules the change touches: GitHub's
 # hosted macOS arm64 runners are short, and a job never given one fails the run (#1165: 26 of the
 # 200 runs on main, 2026-11-19 to 2026-12-08). One runner where the matrix asked for six.
@@ -40,6 +42,8 @@ jobs:
     name: macOS — cargo check
     runs-on: macos-latest
     timeout-minutes: 30
+    outputs:
+      speech: ${{ steps.touched.outputs.speech }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +78,11 @@ jobs:
           modules=${modules# }
           echo "modules=$modules" >> "$GITHUB_OUTPUT"
           echo "Modules to check: ${modules:-none}"
+          # `speech` hears transcription's Swift program: it runs where transcription is checked.
+          case " $modules " in
+            *" transcription "*) echo "speech=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "SpeechAnalyzer: not run — transcription unchanged (Run workflow runs it)" ;;
+          esac
 
       - name: cargo check, module by module
         env:
@@ -91,9 +100,14 @@ jobs:
 
   # D42's second criterion: Apple's SpeechAnalyzer through kitokey-speech, heard on a French
   # sentence `say` speaks. A runner that offers no SpeechTranscriber or no French voice says it was
-  # not run — as a warning, never as a pass of the criterion (ADR-0012).
+  # not run — as a warning, never as a pass of the criterion (ADR-0012). It runs where `check`
+  # checked transcription — a change to it, or on demand — even when another module failed to check,
+  # and never asks for a runner otherwise. No weekly run: macos-app.yml builds kitokey-speech on the
+  # current image at every merge that changes a program, and no runner hears fr-FR (#1569).
   speech:
     name: macOS — SpeechAnalyzer
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.speech == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
