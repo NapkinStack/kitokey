@@ -217,7 +217,10 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] Stale approvals dismissed when new commits are pushed
 - [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`, each from GitHub Actions
       — the source each check names in the ruleset: with *any source*, whoever may write commit
-      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned
+      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned.
+      On a pull request from this repository, `Test sheet and cycle` is a status the job
+      *Test sheet and cycle — judge* writes with its own token — from GitHub Actions still —, pending
+      while the sheet waits for its verifier; from a fork, the job itself carries the name
 - [ ] Bypass list empty: nobody merges around the rules, administrators included
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
