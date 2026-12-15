@@ -245,6 +245,36 @@ fn the_program_writes_the_transcript_from_the_service_its_host_in_the_header() {
         complete["made_in"].as_f64().is_some_and(|made_in| within_the_run(made_in, took)),
         "{complete}, the run took {took} s"
     );
+    let said = |output: &std::process::Output| -> Vec<serde_json::Value> {
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    };
+    assert_eq!(said(&output).last().unwrap().get("unchanged"), None, "{:?}", said(&output));
+
+    // Run again on the transcript it made whole: nothing is written, and the program says so,
+    // never that it wrote it (D214, #848).
+    let logs = tempfile::tempdir().unwrap();
+    let again = std::process::Command::new(env!("CARGO_BIN_EXE_kitokey-transcription"))
+        .arg(folder.path())
+        .args(["--provider", &address, "--model", "whisper-large-v3", "--language", "fr"])
+        .env("KITOKEY_LOG_DIR", logs.path())
+        .env_remove("KITOKEY_PROVIDER_KEY")
+        .output()
+        .unwrap();
+    assert!(again.status.success(), "{}", String::from_utf8_lossy(&again.stderr));
+    assert_eq!(std::fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), transcript);
+    let last = said(&again).pop().unwrap();
+    assert!(last["event"] == "written" && last["unchanged"] == true, "{last}");
+    let log: String = std::fs::read_dir(logs.path())
+        .unwrap()
+        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect();
+    assert!(
+        log.contains("\"transcription.unchanged\"") && !log.contains("\"transcription.written\""),
+        "{log}"
+    );
 }
 
 /// Whether a `made_in` says no more than the run took, as the test measured it around the program.

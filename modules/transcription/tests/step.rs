@@ -301,12 +301,17 @@ fn a_session_heard_whole_in_one_step_says_how_long_the_step_took_and_one_heard_l
     let folder = session();
     audio(&folder.path().join("me.wav"), 40.0, &[(3.0, 5.0)]);
     audio(&folder.path().join("others.wav"), 40.0, &[(0.5, 2.5)]);
-    let began = std::time::Instant::now();
+    // A start passed down 1.5 s before the step: the time says it, not the step's own start (#898).
+    let began = std::time::Instant::now() - std::time::Duration::from_millis(1500);
     let (_, whole) = read(folder.path()).unwrap();
-    hear_since(folder.path(), whole, &mut Played::default(), None, 30, began).unwrap();
+    assert!(!hear_since(folder.path(), whole, &mut Played::default(), None, 30, began).unwrap());
     let text = fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap();
     let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
-    assert!(last["made_in"].as_f64().is_some_and(|took| took >= 0.0), "{last}");
+    assert!(last["made_in"].as_f64().is_some_and(|took| took >= 1.5), "{last}");
+    // Run again on the transcript it made whole: nothing is written, and the step says so (D214).
+    let (_, again) = read(folder.path()).unwrap();
+    assert!(hear_since(folder.path(), again, &mut Played::default(), None, 30, began).unwrap());
+    assert_eq!(fs::read_to_string(folder.path().join("transcript.jsonl")).unwrap(), text);
 
     // Live: heard while recording, made whole by a later step — no time said.
     let folder = session();
@@ -314,7 +319,7 @@ fn a_session_heard_whole_in_one_step_says_how_long_the_step_took_and_one_heard_l
     audio(&folder.path().join("me.wav"), 40.0, &[(3.0, 5.0)]);
     audio(&folder.path().join("others.wav"), 40.0, &[(0.5, 2.5)]);
     let (_, going) = read(folder.path()).unwrap();
-    hear_since(folder.path(), going, &mut Played::default(), None, 30, std::time::Instant::now()).unwrap();
+    assert!(!hear_since(folder.path(), going, &mut Played::default(), None, 30, std::time::Instant::now()).unwrap());
     fs::write(folder.path().join("session.json"), STOPPED).unwrap();
     let (_, stopped) = read(folder.path()).unwrap();
     hear_since(folder.path(), stopped, &mut Played::default(), None, 30, std::time::Instant::now()).unwrap();

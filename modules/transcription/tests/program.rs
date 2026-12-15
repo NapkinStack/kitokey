@@ -29,6 +29,15 @@ fn what_cannot_be_heard_is_refused_in_one_sentence_before_anything_is_written() 
         (vec![folder, "--model", model], "is not a session"),
         (vec![folder], "usage: kitokey-transcription"),
         (vec![folder, "--model", model, "--language"], "usage: kitokey-transcription"),
+        // `--processor` is Whisper's alone, and comes last (D203).
+        (
+            vec![folder, "--model", model, "--processor", "--language", "fr"],
+            "usage: kitokey-transcription",
+        ),
+        (
+            vec![folder, "--engine", "speechanalyzer", "--language", "fr", "--processor"],
+            "usage: kitokey-transcription",
+        ),
     ] {
         let (ok, out, err) = run(&args);
         assert!(
@@ -47,6 +56,20 @@ fn what_cannot_be_heard_is_refused_in_one_sentence_before_anything_is_written() 
             "the model is not a file that can be read",
         ),
         (vec![folder, "--model", model], "the model could not be loaded"),
+        // Each form `main.rs` takes with `--processor` reaches the model (D203).
+        (vec![folder, "--model", model, "--processor"], "the model could not be loaded"),
+        (
+            vec![folder, "--model", model, "--language", "fr", "--processor"],
+            "the model could not be loaded",
+        ),
+        (
+            vec![folder, "--language", "fr", "--model", model, "--processor"],
+            "the model could not be loaded",
+        ),
+        (
+            vec![folder, "--model", model, "--language", "Français", "--processor"],
+            "the language is a code",
+        ),
         (vec![folder, "--model", model, "--language", "Français"], "the language is a code"),
         // A code the engine does not know, and its own word for "detect it", are refused too.
         (vec![folder, "--model", model, "--language", "zz"], "the language is a code"),
