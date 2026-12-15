@@ -24,6 +24,9 @@
   /* A pane of the window, cropped: the meeting's page as the window draws it beside the sidebar. */
   .pane { width: 1212px; background: var(--color-canvas); border: 1px solid var(--color-divider); border-radius: 12px; overflow: hidden; }
   .pane.half { width: 594px; }
+  /* Two states of the same page, one above the other at the page's own width: side by side, the chain would wrap where the window never does. */
+  .row.stack { flex-direction: column; }
+  .row.stack .pane.half { width: 1212px; }
   .head { display: flex; align-items: flex-end; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--color-divider); }
   .head .date { color: var(--color-text-soft); font-size: 13px; }
   .head h3 { margin: 0; font: 700 24px var(--font-display); }
@@ -142,7 +145,7 @@
 <!-- 2 · Answered, and « 5+ ». -->
 <section>
   <h2 data-en="2 · Answered « 3 », and « 5+ » asking the exact number (1:1)">2 · Répondu « 3 », et « 5+ » qui demande le nombre exact (1:1)</h2>
-  <div class="row">
+  <div class="row stack">
     <div class="pane half"><div class="body">
       <span class="tag" data-en="Answered">Répondu</span>
       <div class="card">
@@ -226,7 +229,7 @@
 <!-- 5 · Ignored, failed, and an engine that takes no number. -->
 <section>
   <h2 data-en="5 · Ignored, failed, and an engine that ignores the number (1:1)">5 · Ignorée, échouée, et un moteur qui ignore le nombre (1:1)</h2>
-  <div class="row">
+  <div class="row stack">
     <div class="pane half"><div class="body">
       <span class="tag" data-en="Ignored: the transcript and the summary made, the question still there">Ignorée : transcription et compte rendu faits, la question toujours là</span>
       <div class="card">

@@ -50,6 +50,8 @@
 
   /* The editor: a dialog of the design system, as « Refaire le compte rendu » is drawn. */
   .dialog.drawn { display: grid; gap: 16px; width: 640px; animation: none; }
+  /* The board's own h2 (the uppercase section labels) must not reach the dialog's title. */
+  .dialog.drawn h2 { margin: 0; text-transform: none; letter-spacing: 0; color: var(--color-text); font: 700 var(--fs-title) var(--font-display); }
   .field { display: grid; gap: 6px; }
   .field > span { font-weight: 600; font-size: 14px; }
   .field input, .field textarea { width: 100%; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--color-edge); background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text); resize: none; }
@@ -62,6 +64,7 @@
   .section .n { font: 600 13px var(--font-text); color: var(--color-text-soft); padding-top: 8px; text-align: center; }
   .section .in { display: grid; gap: 8px; }
   .section .acts { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--color-text); }
+  .section .acts input { width: auto; margin: 0; padding: 0; }
   .section .tools { display: grid; gap: 4px; align-content: start; color: var(--color-text-soft); }
   .add { justify-self: start; }
   .actions-of { font-size: 13px; color: var(--color-text-soft); }
