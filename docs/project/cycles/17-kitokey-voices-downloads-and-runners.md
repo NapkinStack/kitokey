@@ -1,16 +1,17 @@
 ---
 goal: "Diarization is decided as an engine like the others and measured again with models trained on many languages; Kitokey's models come from its own store with Hugging Face behind it; the Mac's two engines are compared on numbers; the window's last rough edges are closed; and every step of the old device trials that a runner can hold runs in CI, leaving a person only what needs one"
-status: accepted          # on the decider's word of 2026-12-14; started by cycle 16's early closure, 2026-12-14 (C5)
-# TODO(closure): after #1673 merges and `nstack deliver --write-states` runs, the coordinator sets status: closed, outcome: completed, ended_on, and cycle 18's status: accepted with its start and end
+status: closed            # on the decider's word of 2026-12-14; started by cycle 16's early closure, 2026-12-14 (C5); closed early on 2026-12-15
 appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, accepted by the decider the same day
 start: 2026-12-14         # cycle 16's early closure
 end: 2026-12-21           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-14   # the decider accepted the coordinator's recommendations in their conversation; their approval of this pull request is the gesture
+outcome: completed        # closed early, 2026-12-15, 6 days before its end: 7 deliverables accepted from their records, D191 and D193 from their log lines
+ended_on: 2026-12-15
 deliverables:
   - id: D190
     title: "Diarization is an engine like transcription and the minutes: on this computer or online by the person's choice, Auto by default, its local model chosen by configuration, the number of voices given as an optional hint"
     module: null
-    state: ready
+    state: accepted
     acceptance:
       - "Given the research of 2026-12-14 and D187's result (#129), when the decision is written, then a PDR records what the person chooses and sees: diarization on this computer, online, or Auto as for the other engines; the number of voices as an optional hint (exact, or a range, or none), passed to an engine that accepts it and said as ignored by one that does not; names never sent as a hint, used only for naming after a person's gesture (`given`, #1244); a name or a voice sent online is personal data, sent only on an explicit, warned choice; no voice embedding written to disk (#1230); its prior art names Otter, Fireflies, Teams and pyannote's practice, each with its source"
       - "Given that PDR, when the technique is written, then an ADR records one diarization interface beside transcription's (`docs/adr/0003-…`): a track and the hints in, anonymous turns `{start, end, label}` out with their time and cost as `transcript/v1` carries them, aligned to the transcript's lines in one module; a transcription service that diarizes itself declares it and fills `voice` directly; the local engine's models are files listed in the models' registry (ADR-0010), so another model is a configuration change, not code; `transcript/v1`'s `voice` and `given` are read as they are and no contract changes; its success criterion is dated"
@@ -27,7 +28,7 @@ deliverables:
   - id: D192
     title: "Kitokey downloads its models from its own store, behind the decider's signing worker, and falls back to Hugging Face for the same file when the store refuses"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a model of the registry (`registry/models.json`), when it is downloaded, then the shell asks the decider's signing worker for an address in the `kitokey-models` bucket and receives the file from there; the signing secret is set at build from a CI secret, never written in the repository, and a build without it downloads from Hugging Face alone; held by the shell's tests against a local fake worker, never the real one"
       - "Given the worker refusing (an address it denies, a clock too far off, no answer within the download's own wait), when the download starts, then the same file is received from its Hugging Face address and checked against the same SHA-256 (`fetch_checked`, `src/model.rs:123`); a file whose sum differs is refused whichever host sent it; held by the shell's tests with a fake worker that refuses and a fake host that sends a wrong file"
@@ -43,7 +44,7 @@ deliverables:
   - id: D194
     title: "« Versions » stays open after a version is deleted, the focus on the next row, so several are tidied in one visit"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given « Versions » open on a meeting with three kept versions, when « Supprimer… » is confirmed on one, then the dialog stays open without that row, its status line says what was deleted, and the focus is on the next row's first button, or the previous row's when it was the last, or « Fermer » when none is left; held by the e2e, the files on disk read after each delete"
       - "Given « Revenir à cette version », when it is pressed, then the dialog closes as today and the toast offers « Annuler »; held by the e2e"
@@ -51,28 +52,28 @@ deliverables:
   - id: D124
     title: "No sentence the window shows holds « — »: a period, a comma or parentheses in its place"
     module: shell
-    state: ready             # back from cycle 12, where it was deferred; its other criteria were held by #1277, #1286, #1366 and cycle 14's D145; only the dash is left
+    state: accepted             # back from cycle 12, where it was deferred; its other criteria were held by #1277, #1286, #1366 and cycle 14's D145; only the dash is left
     acceptance:
       - "Given every sentence of `src/words.rs` in both languages, when `tests/words.rs` reads them, then none holds « — » (U+2014); a title joined to its text is drawn by two elements, not joined by a dash; the exceptions, if any, named one by one with their reason (a window title the system draws, for instance); red on main today"
       - "Given the sentences rewritten, when they are read with the voice guide (`docs/voice.md`), then each keeps its meaning in both languages and the e2e that reads them still passes; held by the e2e and the verifier's reading of each rewrite listed in the pull request"
   - id: D195
     title: "An engine card draws its place and its model on two lines, never one over the other, and the layout audit measures the text cards draw"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given an engine card in Settings, the first run and « Refaire » (`engineCard`, `ui/engines.js`), when it shows both a place and a model, then each has its own line; held by the e2e's shots and the layout audit"
       - "Given the e2e's layout audit (`LAYOUT_AUDIT`, `scripts/e2e_window.py`), when it measures overlaps, then it also measures the elements that carry text inside a card or a row (their spans), so #1574's overlap is red on main's code and green after the fix; closes #1574"
   - id: D196
     title: "A field's focus stays visible in Windows' forced colours"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `forced-colors: active`, when a text field, a list or a text area takes the focus, then it draws an outline in the system's `Highlight` colour, since a border colour and a shadow are replaced or removed there (CSS Color Adjust 1 §3.1); held by `tests/look.rs`, which reads the rules as D179 does; closes #1589"
       - "Given GNOME and macOS, which have no forced colours, when a field takes the focus, then it is drawn as today; held by the e2e's shots"
   - id: D197
     title: "Every step of the old device trials that a runner can hold runs on GitHub's Ubuntu, Windows and macOS runners; each trial keeps only what needs a person"
     module: install
-    state: ready
+    state: accepted
     acceptance:
       - "Given #255 (Ubuntu 24.04, one .deb), #482 (Windows, the zip), #795 (Windows, the package started with the session) and #426 (a Mac, the app), when each step is read against what CI already runs (`ppa.yml`, `windows-app.yml` and `modules/install/windows/trial.ps1`, `macos-app.yml`), then the pull request lists each step as held already, held by this deliverable, or a person's, with the reason; held by that table, read by the verifier against the issues"
       - "Given GitHub's runners, when the workflows run on a change to a program or its package, then they hold, at least: the .deb installed with apt on `ubuntu-24.04`, its desktop entry and icon in place, the app started with no error under a virtual display; the zip's `Kitokey.exe` started on `windows-latest` and still running after its first window; the package installed, its start-up task registered with Windows (the row Settings › Apps › Startup reads); the app opened on `macos-latest` and still running; each a step that fails the job; held by the workflows' runs, linked in the pull request"
@@ -231,7 +232,7 @@ than Qwen3-8B; voiceprints; a person's real meetings in D193; the device trials'
 
 ## Closure
 
-**Closed early, 2026-12-14**, 7 days before its end, at the coordinator's request, under the decider's standing
+**Closed early, 2026-12-15**, 6 days before its end, at the coordinator's request, under the decider's standing
 decision of 2026-10-29: dates are estimates, and a cycle whose deliverables are all delivered is closed and the next
 one accepted. The decider accepted cycle 18 on 2026-12-14, in their conversation with the coordinator; their approval
 of this pull request is their word for this closure. Outcome **completed**. Closed by the coordinator.

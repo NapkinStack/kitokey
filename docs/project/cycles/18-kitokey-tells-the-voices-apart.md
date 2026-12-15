@@ -1,8 +1,8 @@
 ---
 goal: "After a call, the person gives the number of people who spoke and Kitokey tells their voices apart on the transcript, on this computer; Whisper still writes the transcript when a graphics driver fails; and the window's focus, primary actions and tooltips follow one rule each, with the licences readable offline"
-status: proposed          # accepted on the decider's word; set accepted by cycle 17's closure (C5)
+status: accepted          # on the decider's word of 2026-12-14; started by cycle 17's early closure, 2026-12-15 (C5)
 appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, accepted by the decider the same day
-start: 2026-12-15         # moves to cycle 17's closure day when it is accepted while cycle 17 runs (C5)
+start: 2026-12-15         # cycle 17's early closure
 end: 2026-12-22           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-14   # the decider accepted the whole proposal, its appetite and its cut order, in their conversation with the coordinator; their approval of this pull request is the gesture
 deliverables:
