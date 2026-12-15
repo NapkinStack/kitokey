@@ -11217,7 +11217,12 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             if tip is not None:
                 ActionChains(browser).move_to_element_with_offset(button, 0, button.size["height"] // 2 + 2).perform()
                 time.sleep(0.3)
-                ActionChains(browser).move_to_element(tip).perform()
+                # The pointer moved where the tooltip is drawn, as a hand moves it: whatever lies on top there gets it — never
+                # the driver's own move to the node, which raises on a tooltip another covers (i-l-d207-red-3911518).
+                by = browser.execute_script("const b = arguments[0].getBoundingClientRect(), t = arguments[1].getBoundingClientRect();"
+                                            " return [Math.round(t.x + t.width / 2 - b.x - b.width / 2), Math.round(t.y + t.height / 2 - b.y - b.height / 2)]",
+                                            button, tip)
+                ActionChains(browser).move_to_element_with_offset(button, by[0], by[1]).perform()
                 time.sleep(0.3)
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
