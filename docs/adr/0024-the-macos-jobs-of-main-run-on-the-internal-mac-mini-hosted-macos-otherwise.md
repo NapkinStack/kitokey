@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed
+- **Status**: Accepted — by the decider's approval of #1669, 2026-12-14
 - **Date**: 2026-12-14
 - **Decision makers**: the decider, `@napkinstack-admin`; proposed by an agent (sam, session 50f30de1-1f40-4d22-8349-d2b80d176f6c), at the coordinator's request
 - **Scope**: project — `.github/workflows/macos.yml` and `macos-app.yml`; no module's code

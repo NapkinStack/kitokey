@@ -1,15 +1,17 @@
 ---
 goal: "Diarization is decided as an engine like the others and measured again with models trained on many languages; Kitokey's models come from its own store with Hugging Face behind it; the Mac's two engines are compared on numbers; the window's last rough edges are closed; and every step of the old device trials that a runner can hold runs in CI, leaving a person only what needs one"
-status: accepted          # on the decider's word of 2026-12-14; started by cycle 16's early closure, 2026-12-14 (C5)
+status: closed            # on the decider's word of 2026-12-14; started by cycle 16's early closure, 2026-12-14 (C5); closed early on 2026-12-15
 appetite_weeks: 1         # the coordinator's proposal of 2026-12-14, accepted by the decider the same day
 start: 2026-12-14         # cycle 16's early closure
 end: 2026-12-21           # start + appetite: the circuit breaker, where the cycle is re-planned
 accepted_on: 2026-12-14   # the decider accepted the coordinator's recommendations in their conversation; their approval of this pull request is the gesture
+outcome: completed        # closed early, 2026-12-15, 6 days before its end: 7 deliverables accepted from their records, D191 and D193 from their log lines
+ended_on: 2026-12-15
 deliverables:
   - id: D190
     title: "Diarization is an engine like transcription and the minutes: on this computer or online by the person's choice, Auto by default, its local model chosen by configuration, the number of voices given as an optional hint"
     module: null
-    state: ready
+    state: accepted
     acceptance:
       - "Given the research of 2026-12-14 and D187's result (#129), when the decision is written, then a PDR records what the person chooses and sees: diarization on this computer, online, or Auto as for the other engines; the number of voices as an optional hint (exact, or a range, or none), passed to an engine that accepts it and said as ignored by one that does not; names never sent as a hint, used only for naming after a person's gesture (`given`, #1244); a name or a voice sent online is personal data, sent only on an explicit, warned choice; no voice embedding written to disk (#1230); its prior art names Otter, Fireflies, Teams and pyannote's practice, each with its source"
       - "Given that PDR, when the technique is written, then an ADR records one diarization interface beside transcription's (`docs/adr/0003-…`): a track and the hints in, anonymous turns `{start, end, label}` out with their time and cost as `transcript/v1` carries them, aligned to the transcript's lines in one module; a transcription service that diarizes itself declares it and fills `voice` directly; the local engine's models are files listed in the models' registry (ADR-0010), so another model is a configuration change, not code; `transcript/v1`'s `voice` and `given` are read as they are and no contract changes; its success criterion is dated"
@@ -17,7 +19,7 @@ deliverables:
   - id: D191
     title: "Spike: does an embedding trained on many languages, with or without the number of voices given, tell voices apart on French calls well enough to name them?"
     module: null
-    state: ready
+    state: accepted          # at the closure, 2026-12-14, by hand: held by #129's line, comment 7706417473 (the processor's part read as the median, comment 7706464171); a result that goes is a delivered one
     acceptance:
       - "Given D187's program and its sets unchanged (the bench's four listening conditions, Simsamu at its pinned revision, the same excerpt of SUMM-RE, the decider's call of 2026-10-17 counted by voices and time alone), and the scoring unchanged (pyannote.metrics, no collar, overlapped speech counted), when it runs with sherpa-onnx's segmentation 3.0 and each of two embeddings trained on VoxCeleb, WeSpeaker ResNet34-LM and CAM++, each once with its clustering threshold fixed before the run and once with the reference's number of voices given (`num_clusters`), then #129 records for each combination and each set: the error rate, the voices found against the voices there, the time against the length, the models' sizes and licences"
       - "Given the local embeddings that can run through ONNX on the processor (at least those sherpa-onnx publishes: 3D-Speaker's ERes2Net and ERes2NetV2, NeMo's TitaNet, and WeSpeaker's other sizes), when a sourced analysis reads, for each, its training languages and corpora, its published speaker-verification or diarization error, its size, its time on a processor and its licence, then #129 records a ranked short list with its sources, and the two best not yet measured run under the first criterion's protocol; online services are not measured (the decider, 2026-12-14: Kitokey speaks to any OpenAI-compatible service, proven online models stay reachable, and the choice that matters is the local one)"
@@ -26,7 +28,7 @@ deliverables:
   - id: D192
     title: "Kitokey downloads its models from its own store, behind the decider's signing worker, and falls back to Hugging Face for the same file when the store refuses"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given a model of the registry (`registry/models.json`), when it is downloaded, then the shell asks the decider's signing worker for an address in the `kitokey-models` bucket and receives the file from there; the signing secret is set at build from a CI secret, never written in the repository, and a build without it downloads from Hugging Face alone; held by the shell's tests against a local fake worker, never the real one"
       - "Given the worker refusing (an address it denies, a clock too far off, no answer within the download's own wait), when the download starts, then the same file is received from its Hugging Face address and checked against the same SHA-256 (`fetch_checked`, `src/model.rs:123`); a file whose sum differs is refused whichever host sent it; held by the shell's tests with a fake worker that refuses and a fake host that sends a wrong file"
@@ -35,14 +37,14 @@ deliverables:
   - id: D193
     title: "Spike: on a Mac, is Apple's SpeechAnalyzer as good as Whisper on Metal, so that it could be the default?"
     module: null
-    state: ready
+    state: accepted          # at the closure, 2026-12-14, by hand: not measured, held by #129's line, comment 7705889378; a result not measured is recorded, never guessed, and the default stays Whisper
     acceptance:
       - "Given GitHub's macOS runner with Whisper on Metal (D182) and SpeechAnalyzer through kitokey-speech, when both transcribe the bench's sessions (`modules/platform/bench`) in each language the runner offers to SpeechAnalyzer, then #129 records for each engine, language and listening condition: the words wrong (`bench/counts.py`), the words added on silence, and the time against the length; a language the runner does not offer is recorded as not measured, never guessed"
       - "Given that record, when it is read against the threshold set before the runs (the engines framing of 2026-12-12: SpeechAnalyzer the default only if its median words wrong is at most Whisper's plus one point in every language measured, no condition more than two points worse, and its time at most 0.25 of the length), then the default stays Whisper unless every measured language passes and French was measured; below it, what was missing is recorded. A refuted result is a delivered one"
   - id: D194
     title: "« Versions » stays open after a version is deleted, the focus on the next row, so several are tidied in one visit"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given « Versions » open on a meeting with three kept versions, when « Supprimer… » is confirmed on one, then the dialog stays open without that row, its status line says what was deleted, and the focus is on the next row's first button, or the previous row's when it was the last, or « Fermer » when none is left; held by the e2e, the files on disk read after each delete"
       - "Given « Revenir à cette version », when it is pressed, then the dialog closes as today and the toast offers « Annuler »; held by the e2e"
@@ -50,28 +52,28 @@ deliverables:
   - id: D124
     title: "No sentence the window shows holds « — »: a period, a comma or parentheses in its place"
     module: shell
-    state: ready             # back from cycle 12, where it was deferred; its other criteria were held by #1277, #1286, #1366 and cycle 14's D145; only the dash is left
+    state: accepted             # back from cycle 12, where it was deferred; its other criteria were held by #1277, #1286, #1366 and cycle 14's D145; only the dash is left
     acceptance:
       - "Given every sentence of `src/words.rs` in both languages, when `tests/words.rs` reads them, then none holds « — » (U+2014); a title joined to its text is drawn by two elements, not joined by a dash; the exceptions, if any, named one by one with their reason (a window title the system draws, for instance); red on main today"
       - "Given the sentences rewritten, when they are read with the voice guide (`docs/voice.md`), then each keeps its meaning in both languages and the e2e that reads them still passes; held by the e2e and the verifier's reading of each rewrite listed in the pull request"
   - id: D195
     title: "An engine card draws its place and its model on two lines, never one over the other, and the layout audit measures the text cards draw"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given an engine card in Settings, the first run and « Refaire » (`engineCard`, `ui/engines.js`), when it shows both a place and a model, then each has its own line; held by the e2e's shots and the layout audit"
       - "Given the e2e's layout audit (`LAYOUT_AUDIT`, `scripts/e2e_window.py`), when it measures overlaps, then it also measures the elements that carry text inside a card or a row (their spans), so #1574's overlap is red on main's code and green after the fix; closes #1574"
   - id: D196
     title: "A field's focus stays visible in Windows' forced colours"
     module: shell
-    state: ready
+    state: accepted
     acceptance:
       - "Given `forced-colors: active`, when a text field, a list or a text area takes the focus, then it draws an outline in the system's `Highlight` colour, since a border colour and a shadow are replaced or removed there (CSS Color Adjust 1 §3.1); held by `tests/look.rs`, which reads the rules as D179 does; closes #1589"
       - "Given GNOME and macOS, which have no forced colours, when a field takes the focus, then it is drawn as today; held by the e2e's shots"
   - id: D197
     title: "Every step of the old device trials that a runner can hold runs on GitHub's Ubuntu, Windows and macOS runners; each trial keeps only what needs a person"
     module: install
-    state: ready
+    state: accepted
     acceptance:
       - "Given #255 (Ubuntu 24.04, one .deb), #482 (Windows, the zip), #795 (Windows, the package started with the session) and #426 (a Mac, the app), when each step is read against what CI already runs (`ppa.yml`, `windows-app.yml` and `modules/install/windows/trial.ps1`, `macos-app.yml`), then the pull request lists each step as held already, held by this deliverable, or a person's, with the reason; held by that table, read by the verifier against the issues"
       - "Given GitHub's runners, when the workflows run on a change to a program or its package, then they hold, at least: the .deb installed with apt on `ubuntu-24.04`, its desktop entry and icon in place, the app started with no error under a virtual display; the zip's `Kitokey.exe` started on `windows-latest` and still running after its first window; the package installed, its start-up task registered with Windows (the row Settings › Apps › Startup reads); the app opened on `macos-latest` and still running; each a step that fails the job; held by the workflows' runs, linked in the pull request"
@@ -230,6 +232,43 @@ than Qwen3-8B; voiceprints; a person's real meetings in D193; the device trials'
 
 ## Closure
 
-<Written at the end.>
+**Closed early, 2026-12-15**, 6 days before its end, at the coordinator's request, under the decider's standing
+decision of 2026-10-29: dates are estimates, and a cycle whose deliverables are all delivered is closed and the next
+one accepted. The decider accepted cycle 18 on 2026-12-14, in their conversation with the coordinator; their approval
+of this pull request is their word for this closure. Outcome **completed**. Closed by the coordinator.
 
-**Documents brought current:** <at closure>
+**Delivered and accepted (9 of 9)**: seven from their records (`nstack deliver --write-states`), D191 and D193 by hand
+from the transcription's log issue. Each line says only what the records did not prove.
+
+| | Deliverable | Its pull requests | Not proven |
+|---|---|---|---|
+| D190 | Diarization decided as an engine | #1662 (PDR-0011), #1671 (ADR-0023, PDR-0011 amended after D191) | — |
+| D191 | Spike: embeddings trained on many languages | none: #129, comments 7706417473 and 7706464171 (the first pair, 7703960148; the ranked list, 7701312980) | Goes with the number of voices given: all four embeddings find it exactly in every run of the bench, Simsamu and SUMM-RE, median error rate on Simsamu 15.3 to 16.2 %; the processor's time read as the median, at most 5 % of the length, three single runs above 11 % (two with the number given) under a load of 9 to 29 from other sessions. None goes without it: the best, CAM++ zh_en advanced, reads 39.6 % on Simsamu. CAM++ zh_en advanced is the default candidate (Apache-2.0, 28 MB), which cycle 18 integrates |
+| D192 | Models from Kitokey's store, Hugging Face behind it | #1672 | The real worker and bucket are never asked by a test; a release build reading the secrets is seen on main's first build after they exist. The worker allows one of the registry's three files; the other two come from Hugging Face until the decider adds them |
+| D193 | Spike: SpeechAnalyzer against Whisper on Metal | none: #129, comment 7705889378 (the first run, 7704909150) | Not measured: GitHub's macOS runner offers SpeechTranscriber no locale (0 supported, assets refused as « not subscribed »), French and English alike. The default stays Whisper. Replayed on the internal Mac mini once ADR-0024's runner is reopened (cycle 18, *Later*) |
+| D194 | « Versions » stays open after a delete | #1673 | — |
+| D124 | No « — » in the window's sentences | #1673 | — |
+| D195 | An engine card's place and model on two lines | #1673 | The widened audit on every shot: the attest's full e2e alone reaches them |
+| D196 | A field's focus in forced colours | #1673 | A real Windows contrast theme: no forced colours in the e2e's WebKitGTK (the sheet's human row) |
+| D197 | The device trials' runner steps in CI | #1661 | What a runner cannot do stays in #255, #482, #795 and #426: a real call, the tray, a sign-out, Gatekeeper's and SmartScreen's first refusal. #449 left as it is |
+
+**Cycle 16's person's rows** (D182, D183) stay in #1648 and #1649, as cycle 16's closure set them, and do not hold
+this closure; nor does D196's Windows contrast theme, a person's later on the decider's word of 2026-12-14.
+
+**Deferred**: none. **Carried into cycle 18**: D191's result, as the voices' contract, step and screen (D198 to D202);
+*Later*'s Whisper started again on the processor (D203, D204); D193's replay on the Mac mini, in cycle 18's *Later*.
+
+**Success criteria moved**: none recorded at this closure.
+
+**Due at this closure**: none (`nstack plan`, C10). No accepted record's criterion names cycle 17; ADR-0017's
+**2026-12-18** belongs to a superseded record (ADR-0022); the next dates are **2026-12-31** (ADR-0014, ADR-0020),
+then **2027-01-31** (ADR-0022, ADR-0024, PDR-0007) and **2027-03-31** (PDR-0011, ADR-0023, PDR-0008).
+
+**Documents brought current:** PDR-0011, telling the voices apart is an engine the person chooses (D190, #1662,
+amended in #1671); ADR-0023, the voices told apart behind one interface (D190, #1671); ADR-0024, the macOS jobs of
+main on the internal Mac mini (#1669), where D193 is replayed; `docs/pdr/README.md` and `docs/adr/README.md`, their
+rows (#1662, #1669, #1671); `docs/privacy.md`'s « What leaves your computer », the worker's, the bucket's and Hugging
+Face's hosts and the IP address each receives, in both languages (D192, #1672, which closes #1506);
+`modules/shell/MANIFEST.yaml`, its `hmac` dependency (D192, #1672); the device trials' bodies, each naming what CI
+holds instead (D197, #1661). The front page and the module map did not change: no module was created or moved.
+Cycle 18's file, started by this pull request.

@@ -3,7 +3,7 @@
 > The framework's words: `.nstack/handbook/glossary.md`. *Diarization*: telling apart the voices of one
 > recording, « who speaks when », without knowing who they are.
 
-- **Status**: Proposed — the decider's direction of 2026-12-14 (diarization matters, not necessarily automatic
+- **Status**: Accepted — by the decider's approval of #1662, 2026-12-14. Proposed on the decider's direction of 2026-12-14 (diarization matters, not necessarily automatic
   nor local, handled like the other engines), relayed by the coordinator the same day, written here by marc
   (cycle 17, D190). The decider's approval of the pull request that carries it accepts it, the forge recording its
   day.

@@ -4,7 +4,7 @@
 > « who speaks when », without knowing who they are. *DER*: the diarization error rate, the share of the time
 > attributed to the wrong voice, missed or invented.
 
-- **Status**: Proposed — written by marc (cycle 17, D190) on [PDR-0011](../pdr/0011-diarization-is-an-engine-the-person-chooses-like-the-others.md).
+- **Status**: Accepted — by the decider's approval of #1671, 2026-12-14. Written for D190 (cycle 17) on [PDR-0011](../pdr/0011-diarization-is-an-engine-the-person-chooses-like-the-others.md).
   The decider's approval of the pull request that carries it accepts it, the forge recording its day.
 - **Date**: 2026-12-14
 - **Decision makers**: the decider, `@napkinstack-admin`
