@@ -61,7 +61,7 @@ pub enum Told {
 /// Fetches the model's files that are not in `models` yet, as Whisper's are (D192): the worker
 /// first when a store is built in, Hugging Face behind, each put in its place only with its SHA-256.
 pub fn fetch(voices: &Voices, store: Option<&Store>, models: &Path) -> Result<Model, Failed> {
-    let mut kept = |published: &model::Published| -> Result<PathBuf, Failed> {
+    let kept = |published: &model::Published| -> Result<PathBuf, Failed> {
         let to = models.join(model::file(published));
         if !to.is_file() {
             store::fetch(published, store, &to, &mut |_| {})?;
@@ -202,7 +202,8 @@ impl Steps {
 
     /// A number of voices given by the person: kept, and once the transcript is complete, the
     /// step started with it — the one running stopped first. Nothing when the number is not asked.
-    pub fn given(&self, folder: &Path, hint: u32, model: &Model, on: bool) -> io::Result<Option<Receiver<Told>>> {
+    /// Without a model (its files could not be fetched), the number is kept and nothing starts.
+    pub fn given(&self, folder: &Path, hint: u32, model: Option<&Model>, on: bool) -> io::Result<Option<Receiver<Told>>> {
         let complete = complete(folder);
         if !on || hint == 0 || (complete && !asked(folder, on)) {
             return Ok(None);
@@ -219,10 +220,10 @@ impl Steps {
             run.stop();
         }
         keep(folder, hint)?;
-        if !complete {
-            return Ok(None);
+        match model {
+            Some(model) if complete => self.start(folder, model).map(Some),
+            _ => Ok(None),
         }
-        self.start(folder, model).map(Some)
     }
 
     /// A transcript written: the step started when a number is kept and its voices are not made on

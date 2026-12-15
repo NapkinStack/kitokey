@@ -88,7 +88,7 @@ fn a_number_given_before_the_transcript_is_complete_is_kept_alone_and_starts_not
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), None);
     let steps = program(root.path(), WRITES);
-    assert!(steps.given(&folder, 3, &model(), true).unwrap().is_none());
+    assert!(steps.given(&folder, 3, Some(&model()), true).unwrap().is_none());
     assert_eq!(kept(&folder), serde_json::json!({"contract": "voices/v1", "hint": 3}));
     assert_eq!(telling::hint(&folder), Some(3));
     thread::sleep(Duration::from_millis(300));
@@ -100,7 +100,7 @@ fn once_the_transcript_is_complete_the_number_kept_starts_the_step_with_the_mode
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), None);
     let steps = program(root.path(), WRITES);
-    steps.given(&folder, 2, &model(), true).unwrap();
+    steps.given(&folder, 2, Some(&model()), true).unwrap();
     meeting(root.path(), Some(MADE));
     let told = steps.written(&folder, &model(), true).unwrap().expect("the step starts");
     assert_eq!(end(&told), Told::Made);
@@ -119,7 +119,7 @@ fn a_number_given_once_the_transcript_is_complete_starts_the_step_at_once() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let steps = program(root.path(), WRITES);
-    let told = steps.given(&folder, 2, &model(), true).unwrap().expect("the step starts");
+    let told = steps.given(&folder, 2, Some(&model()), true).unwrap().expect("the step starts");
     assert_eq!(end(&told), Told::Made);
     assert_eq!(runs(root.path()).len(), 1);
 }
@@ -129,9 +129,9 @@ fn a_number_given_while_the_step_runs_stops_it_and_starts_it_again_with_that_num
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let steps = program(root.path(), &format!("sleep 5\n{WRITES}"));
-    let first = steps.given(&folder, 2, &model(), true).unwrap().unwrap();
+    let first = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
     thread::sleep(Duration::from_millis(300));
-    let second = steps.given(&folder, 4, &model(), true).unwrap().unwrap();
+    let second = steps.given(&folder, 4, Some(&model()), true).unwrap().unwrap();
     assert_eq!(end(&first), Told::Stopped);
     assert_eq!(end(&second), Told::Made);
     let runs = runs(root.path());
@@ -146,8 +146,8 @@ fn a_number_given_again_later_runs_the_step_again_and_never_touches_the_transcri
     let folder = meeting(root.path(), Some(MADE));
     let transcript = fs::read(folder.join("transcript.jsonl")).unwrap();
     let steps = program(root.path(), WRITES);
-    assert_eq!(end(&steps.given(&folder, 2, &model(), true).unwrap().unwrap()), Told::Made);
-    assert_eq!(end(&steps.given(&folder, 3, &model(), true).unwrap().unwrap()), Told::Made);
+    assert_eq!(end(&steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap()), Told::Made);
+    assert_eq!(end(&steps.given(&folder, 3, Some(&model()), true).unwrap().unwrap()), Told::Made);
     let runs = runs(root.path());
     assert_eq!(runs.len(), 2);
     assert!(runs[1].ends_with("hint=3"), "{runs:?}");
@@ -160,7 +160,7 @@ fn the_step_that_ends_badly_says_why_with_its_last_line() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let steps = program(root.path(), "echo 'the models were refused' >&2; exit 1");
-    let told = steps.given(&folder, 2, &model(), true).unwrap().unwrap();
+    let told = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
     assert_eq!(end(&told), Told::Failed("the models were refused".into()));
 }
 
@@ -174,7 +174,7 @@ fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_no
     assert!(steps.written(&folder, &model(), true).unwrap().is_none());
     // Turned off: nothing asked, a number given is not kept, nothing runs.
     assert!(!telling::asked(&folder, false));
-    assert!(steps.given(&folder, 2, &model(), false).unwrap().is_none());
+    assert!(steps.given(&folder, 2, Some(&model()), false).unwrap().is_none());
     assert!(!folder.join(telling::FILE).exists());
     fs::write(folder.join(telling::FILE), r#"{"contract":"voices/v1","hint":2}"#).unwrap();
     assert!(steps.written(&folder, &model(), false).unwrap().is_none());
@@ -190,7 +190,7 @@ fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_no
     )
     .unwrap();
     assert!(!telling::asked(&only_me, true));
-    assert!(steps.given(&only_me, 2, &model(), true).unwrap().is_none());
+    assert!(steps.given(&only_me, 2, Some(&model()), true).unwrap().is_none());
     assert!(!only_me.join(telling::FILE).exists());
     thread::sleep(Duration::from_millis(300));
     assert!(runs(root.path()).is_empty());
@@ -201,7 +201,7 @@ fn the_step_once_made_on_this_transcript_is_not_run_again_when_it_is_said_writte
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let steps = program(root.path(), WRITES);
-    assert_eq!(end(&steps.given(&folder, 2, &model(), true).unwrap().unwrap()), Told::Made);
+    assert_eq!(end(&steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap()), Told::Made);
     assert!(steps.written(&folder, &model(), true).unwrap().is_none());
     // A transcript made again: another `made`, and the step runs again with the hint last given.
     meeting(root.path(), Some("2026-12-15T12:00:00+01:00"));
@@ -331,4 +331,28 @@ fn a_file_that_is_not_the_published_one_is_refused_and_not_kept() {
     let models = tempfile::tempdir().unwrap();
     assert!(telling::fetch(&entry, None, models.path()).is_err());
     assert!(!models.path().join("model.onnx").exists());
+}
+
+#[test]
+fn the_step_is_on_by_default_and_turned_off_in_the_settings_file() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("settings.toml");
+    assert!(kitokey_shell::settings::Settings::default().voices);
+    fs::write(&file, "voices = false\n").unwrap();
+    let off = kitokey_shell::settings::read(&file).unwrap();
+    assert!(!off.voices);
+    let on = kitokey_shell::settings::Settings { voices: true, ..off };
+    kitokey_shell::settings::write(&file, &on).unwrap();
+    assert!(kitokey_shell::settings::read(&file).unwrap().voices);
+}
+
+#[test]
+fn a_number_given_without_the_models_files_is_kept_and_starts_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let steps = program(root.path(), WRITES);
+    assert!(steps.given(&folder, 2, None, true).unwrap().is_none());
+    assert_eq!(telling::hint(&folder), Some(2));
+    thread::sleep(Duration::from_millis(300));
+    assert!(runs(root.path()).is_empty());
 }
