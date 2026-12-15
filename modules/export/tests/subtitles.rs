@@ -120,7 +120,8 @@ fn without_speakers_a_cue_is_its_text_alone_and_without_the_transcript_there_is_
 }
 
 /// D212 (#1029): a long segment as a player shows it — two lines a cue at most, 42 characters a line
-/// at most (Netflix's Timed Text Style Guide, French and English), the speaker's name counted where the
+/// at most (Netflix's English (USA) Timed Text Style Guide; its Subtitle Templates guide gives 42 for most
+/// Latin alphabet languages), the speaker's name counted where the
 /// cue carries it, lines broken between words —, split into cues in order, inside the segment's time,
 /// each lasting in proportion to its characters.
 #[test]
@@ -207,6 +208,47 @@ fn a_long_segment_becomes_cues_of_two_lines_of_42_characters_timed_in_proportion
                 "{format}: cue {at} lasts {share:.3} of the segment for {:.3} of its characters",
                 chars[at] / total
             );
+        }
+    }
+}
+
+/// D212 (#1029): the limit is 42 characters, the speaker's name counted: a segment of exactly 42 is one
+/// line of one cue, one of 43 two lines.
+#[test]
+fn a_segment_of_42_characters_with_its_speaker_is_one_line_and_of_43_two() {
+    for (said, lines) in [
+        ("Nous gardons le prix pour cette fois", 1),
+        ("Nous gardons le prix pour cette fois.", 2),
+    ] {
+        let line = serde_json::json!({"type": "segment", "speaker": "me", "track": "local", "voice": null,
+                                      "start": 1.0, "end": 4.0, "text": said});
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("transcript.jsonl"), format!("{line}\n")).unwrap();
+        let meeting = Meeting::read(dir.path()).unwrap();
+        let read_srt: SubRipSubtitle = srt(&meeting, Include::all(), &labels()).parse().unwrap();
+        let read_vtt: WebVttSubtitle = vtt(&meeting, Include::all(), &labels(), "fr").parse().unwrap();
+        let shown: Vec<(&str, usize, Vec<String>)> = read_srt
+            .events()
+            .iter()
+            .map(|e| ("srt", read_srt.events().len(), e.text.lines().map(str::to_string).collect()))
+            .chain(read_vtt.events().iter().map(|c| {
+                let text = c.text.replace("</v>", "");
+                let text = text
+                    .strip_prefix("<v ")
+                    .map_or(text.clone(), |rest| rest.split_once('>').unwrap().1.to_string());
+                ("vtt", read_vtt.events().len(), text.lines().map(str::to_string).collect())
+            }))
+            .collect();
+        assert_eq!(shown.len(), 2, "one cue each: {shown:?}");
+        for (format, cues, shown) in &shown {
+            assert_eq!(*cues, 1, "{format}: {said:?} in {cues} cues");
+            assert_eq!(
+                shown.len(),
+                lines,
+                "{format}: {} characters with the name: {shown:?}",
+                6 + said.chars().count()
+            );
+            assert!(shown.iter().all(|line| line.chars().count() <= 42), "{format}: {shown:?}");
         }
     }
 }

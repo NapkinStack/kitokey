@@ -364,3 +364,70 @@ fn a_summarys_lists_are_words_lists_bulleted_numbered_and_nested_one_level_deepe
         "two numbered lists share one count"
     );
 }
+
+/// D211 (#1152): a numbered list counts from where its Markdown starts it, at its own level — « 3. » is
+/// Word's 3, not a 1 — as `w:lvlOverride`/`w:startOverride` of its numbering. The nested list follows a
+/// blank line: in CommonMark one that does not start at 1 cannot interrupt its item's paragraph.
+#[test]
+fn a_numbered_list_counts_from_where_it_starts_at_its_own_level() {
+    let minutes = "---\ncontract: minutes/v4\nmade: 2026-11-20T10:05:00+01:00\nprovider: \"local\"\nmodel: \"qwen3:8b\"\ncontext: null\n---\n\n## Décisions\n\n3. Lancer lundi\n4. Tester\n\n## Actions\n\n- Relire\n\n  2. le prix\n  3. la date\n";
+    let document = part(Some(minutes), Include::all(), "word/document.xml");
+    let numbering = part(Some(minutes), Include::all(), "word/numbering.xml");
+    // The numbering id of the paragraph that says `said`.
+    let num = |said: &str| -> String {
+        let at = document
+            .find(&format!(">{said}</w:t>"))
+            .unwrap_or_else(|| panic!("no {said}: {document}"));
+        let paragraph = &document[document[..at].rfind("<w:p").unwrap()..at];
+        let (_, rest) = paragraph
+            .split_once("<w:numId w:val=\"")
+            .unwrap_or_else(|| panic!("{said} is no Word list item: {paragraph}"));
+        rest[..rest.find('"').unwrap()].to_string()
+    };
+    for (said, level, start) in [("Lancer lundi", "0", "3"), ("le prix", "1", "2")] {
+        let id = num(said);
+        let declared = numbering
+            .split("<w:num w:numId=\"")
+            .find(|n| n.starts_with(&format!("{id}\"")))
+            .map(|n| &n[..n.find("</w:num>").unwrap()])
+            .unwrap_or_else(|| panic!("no w:num {id}: {numbering}"));
+        let (_, at_level) = declared
+            .split_once(&format!("<w:lvlOverride w:ilvl=\"{level}\">"))
+            .unwrap_or_else(|| panic!("{said}: no override at level {level}: {declared}"));
+        let (_, rest) = at_level
+            .split_once("<w:startOverride w:val=\"")
+            .unwrap_or_else(|| panic!("{said}: no start at level {level}: {declared}"));
+        assert_eq!(&rest[..rest.find('"').unwrap()], start, "{said}: its list's start: {declared}");
+    }
+}
+
+/// D211 (#1152): a bulleted list shows its depth as Word's and LibreOffice's default bullets do — « • »,
+/// then « ◦ », then « ▪ » —, read in the `w:lvlText` of its numbering's first three levels.
+#[test]
+fn a_bulleted_lists_levels_are_bulleted_as_words_default_bullets() {
+    let minutes = "---\ncontract: minutes/v4\nmade: 2026-11-20T10:05:00+01:00\nprovider: \"local\"\nmodel: \"qwen3:8b\"\ncontext: null\n---\n\n## Actions\n\n- Relire\n";
+    let document = part(Some(minutes), Include::all(), "word/document.xml");
+    let numbering = part(Some(minutes), Include::all(), "word/numbering.xml");
+    let at = document.find(">Relire</w:t>").expect("the item");
+    let paragraph = &document[document[..at].rfind("<w:p").unwrap()..at];
+    let id = paragraph.split_once("<w:numId w:val=\"").expect("a Word list item").1;
+    let id = &id[..id.find('"').unwrap()];
+    let declared = numbering
+        .split("<w:num w:numId=\"")
+        .find(|n| n.starts_with(&format!("{id}\"")))
+        .unwrap();
+    let abstract_id = declared.split_once("<w:abstractNumId w:val=\"").unwrap().1;
+    let abstract_id = &abstract_id[..abstract_id.find('"').unwrap()];
+    let abstract_num = numbering
+        .split("<w:abstractNum ")
+        .find(|a| a.contains(&format!("w:abstractNumId=\"{abstract_id}\"")))
+        .unwrap();
+    for (level, bullet) in [("0", "•"), ("1", "◦"), ("2", "▪"), ("3", "•")] {
+        let at_level = abstract_num
+            .split("<w:lvl ")
+            .find(|l| l.starts_with(&format!("w:ilvl=\"{level}\"")))
+            .unwrap_or_else(|| panic!("no level {level}: {abstract_num}"));
+        let text = at_level.split_once("<w:lvlText w:val=\"").unwrap().1;
+        assert_eq!(&text[..text.find('"').unwrap()], bullet, "level {level}'s bullet");
+    }
+}

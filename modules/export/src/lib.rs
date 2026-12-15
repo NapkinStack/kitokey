@@ -369,7 +369,8 @@ pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str, la
                 .name("List Bullet")
                 .indent(Some(360), None, None, None),
         );
-    // Word's two kinds of list, nine levels each: a bullet, then a decimal counted at each level.
+    // Word's two kinds of list, nine levels each: a bullet — « • », « ◦ », « ▪ » in turn, as Word's and
+    // LibreOffice's default bullets show the depth —, then a decimal counted at each level.
     let list = |id: usize, format: &str, text: &dyn Fn(usize) -> String| {
         (0..9).fold(AbstractNumbering::new(id), |list, level| {
             list.add_level(
@@ -385,7 +386,9 @@ pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str, la
         })
     };
     doc = doc
-        .add_abstract_numbering(list(BULLETS, "bullet", &|_| "\u{2022}".to_string()))
+        .add_abstract_numbering(list(BULLETS, "bullet", &|level| {
+            ["\u{2022}", "\u{25e6}", "\u{25aa}"][level % 3].to_string()
+        }))
         .add_abstract_numbering(list(DECIMALS, "decimal", &|level| format!("%{}.", level + 1)))
         .add_numbering(Numbering::new(BULLETS, BULLETS));
     let line = |style: &str, said: &str| Paragraph::new().style(style).add_run(Run::new().add_text(said));
@@ -589,8 +592,8 @@ pub fn vtt(meeting: &Meeting, include: Include, labels: &Labels, lang: &str) -> 
 }
 
 /// What a line of subtitle holds at most, and a cue's lines: Netflix's English (USA) Timed Text Style
-/// Guide, its SDH rules included (« 42 characters per line », « Maximum two lines »), 42 its figure for
-/// Latin-alphabet languages.
+/// Guide, its SDH rules included (« 42 characters per line », « Maximum two lines »), and its Subtitle
+/// Templates guide, §5 (« 42 characters per line for most Latin alphabet languages »).
 const LINE: usize = 42;
 const LINES: usize = 2;
 
