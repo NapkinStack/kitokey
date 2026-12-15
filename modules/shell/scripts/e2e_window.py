@@ -11191,18 +11191,27 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 kept = seen(browser, control).get("focused")
                 check(f"{short}, {width} px: « {control['name']} » ({label}): its tooltip on hover and on focus; Escape hides it, the focus kept (D144 3, WCAG 1.4.13)",
                       hovered and keyed and hushed and kept, [hovered, keyed, hushed, kept, seen(browser, control)])
-            # Hoverable and persistent (SC 1.4.13): « ⋯ » hovered, the pointer moved onto its tooltip, and 5 s later still shown;
-            # the focus on another icon-only control, its tooltip shown 5 s later too.
+            # Persistent (SC 1.4.13): the focus on the switch beside « ⋯ » — its tooltip wide, the one #1588 saw lying over
+            # « ⋯ »'s —, its tooltip still shown 5 s later. One tooltip at a time (D207, #1588; GitHub Primer, MUI): the
+            # pointer resting on « ⋯ », only « ⋯ »'s shows; hoverable, the pointer moved onto it, and 5 s later still the one
+            # shown; Escape hides it, the focus kept on the switch (SC 1.4.13 Dismissible).
             more = next(c for c in controls if c["id"] == "more-open")
-            # The last one found, away from « ⋯ »: the switch beside it, its tooltip wide, would lie over « ⋯ »'s.
-            other = next((c for c in reversed(controls) if c["id"] not in ("more-open", "confidential-switch")), None)
+            other = next((c for c in controls if c["id"] == "confidential-switch"), None) \
+                or next((c for c in reversed(controls) if c["id"] != "more-open"), None)
+            TIPS = ("return [...document.querySelectorAll('.tooltip')].filter((t) => t.getClientRects().length"
+                    " && getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0').map((t) => t.id)")
             browser.execute_script("document.activeElement?.blur()")
+            ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+            focused = []
             if other:
                 ActionChains(browser).send_keys(Keys.SHIFT).perform()
                 browser.execute_script("arguments[0].focus()", browser.find_element(*pick(other)))
+                time.sleep(5)
+                focused = browser.execute_script(TIPS)
             button = browser.find_element(By.ID, "more-open")
             ActionChains(browser).move_to_element(button).perform()
             wait_for(browser, lambda b: seen(b, more).get("shown"), 2)
+            hovered = browser.execute_script(TIPS)
             tip = browser.execute_script("return document.getElementById('more-open').closest('.tipped')?.querySelector(':scope > .tooltip') ?? null")
             onto = False
             if tip is not None:
@@ -11212,9 +11221,17 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 time.sleep(0.3)
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
-            later = [bool(seen(browser, more).get("shown")), bool(seen(browser, other).get("shown")) if other else True]
-            check(f"{short}, {width} px: the pointer moves onto « ⋯ »'s tooltip, kept; 5 s later it and the focused control's still shown (D144 3, WCAG 1.4.13)",
-                  onto and later == [True, True], [onto, later])
+            later = browser.execute_script(TIPS)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
+            escaped = browser.execute_script(TIPS)
+            kept = bool(other) and bool(seen(browser, other).get("focused"))
+            alone = [more["id"] + "-tip"]
+            check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
+                  bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
+            check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
+                  " later; Escape hides it, the focus kept (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and kept, [hovered, onto, later, escaped, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
