@@ -5,7 +5,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
-import json, os, plistlib, re, subprocess, sys, tempfile, zipfile
+import gzip, json, os, plistlib, re, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
 macros = {"%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share", "%{buildroot}": ""}
 def expand(path):
@@ -85,6 +85,23 @@ check("Kitokey's licence, the GPL-3.0 only, referred to /usr/share/common-licens
       and "/usr/share/common-licenses/GPL-3" in copyright, stanzas)
 check("it names each notice laid beside it, which carries its third parties' licences",
       all(f"/usr/share/doc/kitokey/{name}" in copyright for name in OWED if name != "LICENSE.txt"), copyright)
+# Its changelog (#1128): a native package's — its version carries no Debian revision —, so
+# /usr/share/doc/kitokey/changelog.gz (Debian Policy 12.7), compressed with gzip -9n, an entry in 4.4's form.
+check("the .deb lays its changelog, written by deb/changelog.sh, in its documentation's folder (Debian Policy 12.7)",
+      re.search(r'^bash /deb/changelog\.sh "\$version" "\$\(\. /etc/os-release && echo "\$VERSION_CODENAME"\)" "\$root/usr/share/doc/kitokey/changelog\.gz"$', build, re.M) is not None, build)
+maintainer = (re.search(r"^Maintainer: (.+)$", control, re.M) or [None, ""])[1]
+with tempfile.TemporaryDirectory() as work:
+    laid = os.path.join(work, "changelog.gz")
+    ran = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[3]), "changelog.sh"), "1.2.3", "noble", laid], capture_output=True, text=True)
+    raw = open(laid, "rb").read() if os.path.exists(laid) else b""
+    gzipped = len(raw) > 10 and raw[:2] == b"\x1f\x8b"
+    check("compressed with gzip -9n: no name nor time in its header, the best compression",
+          ran.returncode == 0 and gzipped and raw[3] & 0x08 == 0 and raw[4:8] == bytes(4) and raw[8] == 2, (ran.returncode, ran.stderr[-300:], raw[:10]))
+    entry = gzip.decompress(raw).decode("utf-8") if gzipped else ""
+    check("one entry in Debian Policy 4.4's form: package, version, distribution; a change; the control's maintainer, two spaces, an RFC 5322 date",
+          maintainer != "" and re.fullmatch(r"kitokey \(1\.2\.3\) noble; urgency=medium\n\n  \* Kitokey 1\.2\.3\.\n\n -- " + re.escape(maintainer)
+                   + r"  (Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d\d:\d\d:\d\d [+-]\d{4}\n", entry) is not None,
+          (maintainer, entry))
 scripts = [f for f in os.listdir(os.path.dirname(sys.argv[3])) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")]
 check("no maintainer script: installing and removing touch nothing but the package's files", not scripts, scripts)
 check("the graphics card's Vulkan driver recommended by both: the transcript is made there",
@@ -130,6 +147,22 @@ with tempfile.TemporaryDirectory() as work:
     ran = subprocess.run(["bash", os.path.join(llm, "build.sh"), forged, os.path.join(work, "out")], capture_output=True, text=True)
     check("a source whose sum is not llm/PIN's is refused before anything is built, and said",
           ran.returncode == 2 and "sum" in ran.stderr and not os.path.exists(os.path.join(work, "out")), (ran.returncode, ran.stderr[-300:]))
+# What kitokey-llm owes opens with llama.cpp under MIT, then its own LICENSE, before any library's
+# (#1451: A7 on #1445 removed that lead and this file stayed green). llm/notices.sh, run on a stand-in source.
+with tempfile.TemporaryDirectory() as work:
+    source = os.path.join(work, "source")
+    for path, body in {"LICENSE": "MIT License\n\nCopyright (c) 2023-2026 The ggml authors\n", "licenses/LICENSE-linenoise": "linenoise\n",
+                       "vendor/cpp-httplib/LICENSE": "httplib\n", "vendor/hash/sha256/LICENSE": "sha256\n",
+                       "vendor/stb/stb_image.h": "This software is available under 2 licenses\n",
+                       "vendor/miniaudio/miniaudio.h": "ALTERNATIVE 1 - Public Domain\n"}.items():
+        os.makedirs(os.path.dirname(os.path.join(source, path)), exist_ok=True)
+        open(os.path.join(source, path), "w", encoding="utf-8").write(body)
+    ran = subprocess.run(["bash", os.path.join(llm, "notices.sh"), source, os.path.join(work, "out")], capture_output=True, text=True)
+    owed = text(os.path.join(work, "out", LLM_OWED)) if ran.returncode == 0 else ""
+    parts = owed.split("\n==== ")
+    check("kitokey-llm's notices open with llama.cpp under the MIT licence, then its LICENSE, before any library's (#1451)",
+          "llama.cpp" in parts[0].split("\n", 1)[0] and "under the MIT licence" in parts[0].split("\n", 1)[0]
+          and len(parts) > 1 and parts[1].startswith("LICENSE\n\nMIT License\n"), (ran.returncode, ran.stderr[-300:], owed[:400]))
 # One dist, several releases: a kitokey-llm built for another system is built again, never packed
 # (#1445: Fedora's, glibc 2.43, in Ubuntu's .deb), as one that does not say its system; one built
 # for this system, or the e2e's stand-in, is kept. podman and curl are stand-ins: a fetch is the build starting, refused on its sum.
