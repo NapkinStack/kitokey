@@ -1,6 +1,6 @@
 # design-system/
 
-Kitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `ac494f9493a5f289de4856e8a4002b2d090cdd19`. `tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.
+Kitokey's design system as `scripts/design-export.py` writes it from `ui/tokens.css` and `ui/components.css`, at commit `7ffdc44be279728defae4ccc147af4b44251e14c`. `tokens.css`: the code's own. `tokens.json`: the W3C Design Tokens format. `project/`: what Claude Design reads as it is. Never edited by hand.
 
 ## The screens' raw values
 
