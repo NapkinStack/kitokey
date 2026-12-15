@@ -36,7 +36,14 @@ fn read(minutes: Option<&str>, include: Include) -> Value {
         fs::write(dir.path().join("minutes.md"), minutes).unwrap();
     }
     fs::write(dir.path().join("transcript.jsonl"), TRANSCRIPT).unwrap();
-    let bytes = docx(&Meeting::read(dir.path()).unwrap(), include, &labels(), "Réunion du 20 nov. 2026").unwrap();
+    let bytes = docx(
+        &Meeting::read(dir.path()).unwrap(),
+        include,
+        &labels(),
+        "Réunion du 20 nov. 2026",
+        "fr",
+    )
+    .unwrap();
     serde_json::from_str(&docx_rs::read_docx(&bytes).expect("a document Word's format reads").json()).unwrap()
 }
 
@@ -234,7 +241,14 @@ fn part(minutes: Option<&str>, include: Include, name: &str) -> String {
         fs::write(dir.path().join("minutes.md"), minutes).unwrap();
     }
     fs::write(dir.path().join("transcript.jsonl"), TRANSCRIPT).unwrap();
-    let bytes = docx(&Meeting::read(dir.path()).unwrap(), include, &labels(), "Réunion du 20 nov. 2026").unwrap();
+    let bytes = docx(
+        &Meeting::read(dir.path()).unwrap(),
+        include,
+        &labels(),
+        "Réunion du 20 nov. 2026",
+        "fr",
+    )
+    .unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     std::io::read_to_string(archive.by_name(name).unwrap()).unwrap()
 }

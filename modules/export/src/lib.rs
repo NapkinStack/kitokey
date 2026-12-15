@@ -349,9 +349,13 @@ fn text(said: &str) -> String {
 /// The meeting as a Word document: Word's heading styles — « heading 1 » the meeting, « heading 2 » each
 /// section and the transcript, « heading 3 » a model's own headings —, the summary's Markdown as
 /// paragraphs and runs, the transcript a table its head in bold. As in the page, a model's raw HTML,
-/// links and images are said as their words.
-pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str) -> io::Result<Vec<u8>> {
-    use docx_rs::{Docx, Paragraph, Run, Style, StyleType, Table, TableCell, TableRow};
+/// links and images are said as their words. Its language is `lang`'s, in the defaults every run takes
+/// (`w:lang`): a screen reader reads it with that voice. A list is Word's (`w:numPr`), announced as one.
+pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str, lang: &str) -> io::Result<Vec<u8>> {
+    use docx_rs::{
+        AbstractNumbering, Docx, Level, LevelJc, LevelText, NumberFormat, Numbering, Paragraph, Run, SpecialIndentType, Start, Style,
+        StyleType, Table, TableCell, TableRow,
+    };
     // Each heading style at its outline level: what Word's navigation pane and a document's outline read.
     let heading = |id: &str, name: &str, size: usize, level: usize| {
         Style::new(id, StyleType::Paragraph).name(name).bold().size(size).outline_lvl(level)
@@ -365,14 +369,37 @@ pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str) ->
                 .name("List Bullet")
                 .indent(Some(360), None, None, None),
         );
+    // Word's two kinds of list, nine levels each: a bullet, then a decimal counted at each level.
+    let list = |id: usize, format: &str, text: &dyn Fn(usize) -> String| {
+        (0..9).fold(AbstractNumbering::new(id), |list, level| {
+            list.add_level(
+                Level::new(
+                    level,
+                    Start::new(1),
+                    NumberFormat::new(format),
+                    LevelText::new(text(level)),
+                    LevelJc::new("left"),
+                )
+                .indent(Some(720 * (level as i32 + 1)), Some(SpecialIndentType::Hanging(360)), None, None),
+            )
+        })
+    };
+    doc = doc
+        .add_abstract_numbering(list(BULLETS, "bullet", &|_| "\u{2022}".to_string()))
+        .add_abstract_numbering(list(DECIMALS, "decimal", &|level| format!("%{}.", level + 1)))
+        .add_numbering(Numbering::new(BULLETS, BULLETS));
     let line = |style: &str, said: &str| Paragraph::new().style(style).add_run(Run::new().add_text(said));
     doc = doc.add_paragraph(line("Heading1", meeting.title.as_deref().unwrap_or(name)));
     if include.summary {
+        let mut counted = vec![];
         for section in &meeting.sections {
             doc = doc.add_paragraph(line("Heading2", &section.title));
-            for paragraph in paragraphs(&section.body) {
+            for paragraph in paragraphs(&section.body, &mut counted) {
                 doc = doc.add_paragraph(paragraph);
             }
+        }
+        for numbering in counted {
+            doc = doc.add_numbering(numbering);
         }
     }
     if include.transcript && !meeting.segments.is_empty() {
@@ -417,23 +444,53 @@ pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str) ->
     built.document = document
         .replacen("<w:tr><w:trPr />", "<w:tr><w:trPr><w:tblHeader /></w:trPr>", 1)
         .into_bytes();
+    // Nor a language: it goes into the defaults' run, last of its properties as the schema orders them.
+    let styles = String::from_utf8(built.styles).map_err(io::Error::other)?;
+    let said = format!("<w:lang w:val=\"{}\" />", word_language(lang));
+    let styles = match (styles.find("<w:rPrDefault><w:rPr />"), styles.find("</w:rPr></w:rPrDefault>")) {
+        (Some(_), _) => styles.replacen("<w:rPrDefault><w:rPr />", &format!("<w:rPrDefault><w:rPr>{said}</w:rPr>"), 1),
+        (None, Some(at)) => format!("{}{said}{}", &styles[..at], &styles[at..]),
+        (None, None) => return Err(io::Error::other("docx-rs wrote no run defaults")),
+    };
+    built.styles = styles.into_bytes();
     let mut out = io::Cursor::new(vec![]);
     built.pack(&mut out).map_err(io::Error::other)?;
     Ok(out.into_inner())
 }
 
-/// A section's Markdown as Word's paragraphs: a list item a « List Bullet » paragraph, a heading a
-/// « heading 3 », bold and italics kept as runs; raw HTML, links and images said as their words.
-fn paragraphs(markdown: &str) -> Vec<docx_rs::Paragraph> {
-    use docx_rs::{Paragraph, Run};
+/// Word's numbering of bullets, and of numbered lists: each numbered list its own count from where it
+/// starts, numbered from `COUNTED` on.
+const BULLETS: usize = 2;
+const DECIMALS: usize = 3;
+const COUNTED: usize = 3;
+
+/// A language's tag as Word names it: a bare French or English with its main region, any other as given.
+fn word_language(lang: &str) -> String {
+    match lang {
+        "fr" => "fr-FR".to_string(),
+        "en" => "en-US".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// A section's Markdown as Word's paragraphs: a list item a « List Bullet » paragraph numbered as
+/// Word's list — a bullet or a count, one level deeper when nested, each numbered list's count pushed
+/// onto `counted` —, a heading a « heading 3 », bold and italics kept as runs; raw HTML, links and
+/// images said as their words.
+fn paragraphs(markdown: &str, counted: &mut Vec<docx_rs::Numbering>) -> Vec<docx_rs::Paragraph> {
+    use docx_rs::{IndentLevel, LevelOverride, Numbering, NumberingId, Paragraph, Run};
     use pulldown_cmark::{Event, Tag, TagEnd};
     let (mut out, mut runs, mut style): (Vec<Paragraph>, Vec<Run>, Option<&str>) = (vec![], vec![], None);
-    let (mut bold, mut italic, mut items) = (0, 0, vec![]);
-    let flush = |out: &mut Vec<Paragraph>, runs: &mut Vec<Run>, style: Option<&str>| {
+    // The lists open, each its numbering's id; the item whose words are being read, its id and level.
+    let (mut bold, mut italic, mut lists, mut item) = (0, 0, vec![], None::<(usize, usize)>);
+    let flush = |out: &mut Vec<Paragraph>, runs: &mut Vec<Run>, style: Option<&str>, item: Option<(usize, usize)>| {
         if !runs.is_empty() {
             let mut paragraph = Paragraph::new();
             if let Some(style) = style {
                 paragraph = paragraph.style(style);
+            }
+            if let Some((id, level)) = item {
+                paragraph = paragraph.numbering(NumberingId::new(id), IndentLevel::new(level));
             }
             out.push(runs.drain(..).fold(paragraph, Paragraph::add_run));
         }
@@ -441,28 +498,37 @@ fn paragraphs(markdown: &str) -> Vec<docx_rs::Paragraph> {
     for event in pulldown_cmark::Parser::new(markdown) {
         match event {
             Event::Start(Tag::Heading { .. }) => style = Some("Heading3"),
-            Event::Start(Tag::List(first)) => items.push(first),
+            Event::Start(Tag::List(first)) => {
+                // The item's own words, before the list nested in it.
+                flush(&mut out, &mut runs, style, item.take());
+                let id = match first {
+                    Some(start) => {
+                        let id = COUNTED + counted.len();
+                        let level = lists.len();
+                        counted.push(Numbering::new(id, DECIMALS).add_override(LevelOverride::new(level).start(start as usize)));
+                        id
+                    }
+                    None => BULLETS,
+                };
+                lists.push(id);
+            }
             Event::End(TagEnd::List(_)) => {
-                items.pop();
+                lists.pop();
+                item = None;
             }
             Event::Start(Tag::Item) => {
+                flush(&mut out, &mut runs, style, item.take());
                 style = Some("ListBullet");
-                let mark = match items.last_mut() {
-                    Some(Some(n)) => {
-                        *n += 1;
-                        format!("{}. ", *n - 1)
-                    }
-                    _ => "• ".to_string(),
-                };
-                runs.push(Run::new().add_text(mark));
+                item = lists.last().map(|id| (*id, lists.len() - 1));
             }
             Event::Start(Tag::Strong) => bold += 1,
             Event::End(TagEnd::Strong) => bold -= 1,
             Event::Start(Tag::Emphasis) => italic += 1,
             Event::End(TagEnd::Emphasis) => italic -= 1,
             Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item | TagEnd::CodeBlock) => {
-                flush(&mut out, &mut runs, style);
-                if items.is_empty() {
+                // A list item's first paragraph alone is counted: a second one goes on under it.
+                flush(&mut out, &mut runs, style, item.take());
+                if lists.is_empty() {
                     style = None;
                 }
             }
@@ -480,26 +546,25 @@ fn paragraphs(markdown: &str) -> Vec<docx_rs::Paragraph> {
             _ => {}
         }
     }
-    flush(&mut out, &mut runs, style);
+    flush(&mut out, &mut runs, style, item);
     out
 }
 
-/// The transcript as SubRip subtitles: each segment a numbered cue between its start and its end, its
-/// speaker in brackets before it — SDH's speaker identification. SubRip escapes nothing: the text is
+/// The transcript as SubRip subtitles: each segment numbered cues between its start and its end (`cues`),
+/// its speaker in brackets before it — SDH's speaker identification. SubRip escapes nothing: the text is
 /// written as said.
 pub fn srt(meeting: &Meeting, include: Include, labels: &Labels) -> String {
     let mut out = String::new();
-    for (number, (segment, end)) in cues(meeting, include).enumerate() {
-        let speaker = match include.speakers {
-            true => format!("[{}] ", speaker(segment, labels)),
-            false => String::new(),
-        };
+    for (number, cue) in cues(meeting, include, |segment| format!("[{}] ", speaker(segment, labels)))
+        .into_iter()
+        .enumerate()
+    {
         out += &format!(
-            "{}\n{} --> {}\n{speaker}{}\n\n",
+            "{}\n{} --> {}\n{}\n\n",
             number + 1,
-            stamp(segment.start, ','),
-            stamp(end, ','),
-            segment.text
+            stamp(cue.start, ','),
+            stamp(cue.end, ','),
+            cue.lines.join("\n")
         );
     }
     out
@@ -512,26 +577,95 @@ pub fn srt(meeting: &Meeting, include: Include, labels: &Labels) -> String {
 pub fn vtt(meeting: &Meeting, include: Include, labels: &Labels, lang: &str) -> String {
     let colon = if lang.split('-').next() == Some("fr") { "\u{a0}: " } else { ": " };
     let mut out = String::from("WEBVTT\n");
-    for (segment, end) in cues(meeting, include) {
-        let text = vtt_escaped(&segment.text);
+    for cue in cues(meeting, include, |segment| format!("{}{colon}", speaker(segment, labels))) {
+        let text = cue.lines.iter().map(|line| vtt_escaped(line)).collect::<Vec<_>>().join("\n");
         let said = match include.speakers {
-            true => {
-                let name = vtt_escaped(speaker(segment, labels));
-                format!("<v {name}>{name}{colon}{text}</v>")
-            }
+            true => format!("<v {name}>{text}</v>", name = vtt_escaped(speaker(cue.segment, labels))),
             false => text,
         };
-        out += &format!("\n{} --> {}\n{said}\n", stamp(segment.start, '.'), stamp(end, '.'));
+        out += &format!("\n{} --> {}\n{said}\n", stamp(cue.start, '.'), stamp(cue.end, '.'));
     }
     out
 }
 
-/// The segments a subtitle shows: those that end after they start, when the transcript is asked for.
-fn cues(meeting: &Meeting, include: Include) -> impl Iterator<Item = (&Segment, f64)> {
+/// What a line of subtitle holds at most, and a cue's lines: Netflix's English (USA) Timed Text Style
+/// Guide, its SDH rules included (« 42 characters per line », « Maximum two lines »), 42 its figure for
+/// Latin-alphabet languages.
+const LINE: usize = 42;
+const LINES: usize = 2;
+
+/// A cue a player shows: its segment, its time, its lines as they are shown.
+struct Cue<'a> {
+    segment: &'a Segment,
+    start: f64,
+    end: f64,
+    lines: Vec<String>,
+}
+
+/// The cues a subtitle shows: each segment that ends after it starts, when the transcript is asked for.
+/// Its speaker's `name` opens its first line, when speakers are asked for. A segment that fits one line
+/// is one cue as said; a longer one is broken between words into lines of at most `LINE` characters, the
+/// name counted, `LINES` a cue, each cue lasting the share of the segment's time its characters are.
+fn cues<'a>(meeting: &'a Meeting, include: Include, name: impl Fn(&Segment) -> String) -> Vec<Cue<'a>> {
     let segments = if include.transcript { &meeting.segments[..] } else { &[] };
-    segments
-        .iter()
-        .filter_map(|segment| segment.end.filter(|end| *end > segment.start).map(|end| (segment, end)))
+    let mut out = vec![];
+    for segment in segments {
+        let Some(end) = segment.end.filter(|end| *end > segment.start) else {
+            continue;
+        };
+        let name = if include.speakers { name(segment) } else { String::new() };
+        let width = |line: &str| line.chars().count();
+        if width(&name) + width(&segment.text) <= LINE && !segment.text.contains('\n') {
+            out.push(Cue {
+                segment,
+                start: segment.start,
+                end,
+                lines: vec![format!("{name}{}", segment.text)],
+            });
+            continue;
+        }
+        let mut lines: Vec<String> = vec![];
+        let mut line = String::new();
+        for word in segment.text.split_whitespace() {
+            let room = if lines.is_empty() {
+                LINE.saturating_sub(width(&name))
+            } else {
+                LINE
+            };
+            if !line.is_empty() && width(&line) + 1 + width(word) > room {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+        let chunks: Vec<&[String]> = lines.chunks(LINES).collect();
+        let size = |chunk: &[String]| width(&chunk.join(" ")) as f64;
+        let total: f64 = chunks.iter().map(|chunk| size(chunk)).sum();
+        let mut said = 0.0;
+        for (at, chunk) in chunks.iter().enumerate() {
+            let start = segment.start + (end - segment.start) * said / total;
+            said += size(chunk);
+            let stop = if at + 1 == chunks.len() {
+                end
+            } else {
+                segment.start + (end - segment.start) * said / total
+            };
+            let mut lines = chunk.to_vec();
+            if at == 0 {
+                lines[0] = format!("{name}{}", lines[0]);
+            }
+            out.push(Cue {
+                segment,
+                start,
+                end: stop,
+                lines,
+            });
+        }
+    }
+    out
 }
 
 fn speaker<'a>(segment: &Segment, labels: &'a Labels) -> &'a str {

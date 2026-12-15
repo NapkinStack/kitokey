@@ -155,6 +155,7 @@ fn docx_is_written_its_name_the_inputs_and_read_back_as_the_library_writes_it() 
         Include::all(),
         &labels(),
         "Réunion du 20 nov. 2026",
+        "fr",
     )
     .unwrap();
     let body = |bytes: &[u8]| -> Value {
