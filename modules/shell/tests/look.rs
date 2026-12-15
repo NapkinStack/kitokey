@@ -2604,5 +2604,15 @@ fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline(
         }
     }
     assert!(rings >= 3, "{rings} rings drawn by a shadow alone: the field's three are not read");
+    // D196 (#1589): a setting's select draws no outline of its own under forced colours (window.css, one ring per
+    // focus): its pill's ring is the field's, so it too is drawn in Highlight, not in the colour forced on the accent.
+    if !forced_gives(
+        &forced,
+        ".setting:has(select:focus-visible)",
+        &["outline", "outline-color"],
+        &["highlight"],
+    ) {
+        missing.push(".setting:has(select:focus-visible): its select's ring, no outline in Highlight".to_string());
+    }
     assert_eq!(missing, Vec::<String>::new());
 }

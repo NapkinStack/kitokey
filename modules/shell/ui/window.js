@@ -3112,6 +3112,13 @@ function versionsDialog(session, words, kept, names) {
   const failed = element("p", "note warn");
   failed.setAttribute("role", "status");
   failed.hidden = true;
+  // What was deleted, said where the dialog stays open for the next (D194): a polite live region, never a move. It is
+  // drawn from the start, empty, and only its text changes: a region not in the accessibility tree before its change is
+  // not reliably announced (MDN's ARIA live regions, WAI-ARIA 1.2 § aria-live; Orca and VoiceOver).
+  const told = element("p", "note");
+  told.id = "versions-said";
+  told.setAttribute("role", "status");
+  told.setAttribute("aria-live", "polite");
   // The focus back on the card's « Versions » that opened it, or, once no version is kept, on its « Refaire… » (D160):
   // found again by id, the page drawn again meanwhile.
   const opener = document.activeElement?.id ?? "";
@@ -3209,9 +3216,18 @@ function versionsDialog(session, words, kept, names) {
           } catch (why) {
             return said(words.version_forget_failed, why);
           }
-          close();
+          // The dialog stays open, so that several are tidied in one visit (D194, #1646): the row gone, the focus on
+          // the next row's first button, else the previous row's, else « Fermer » (WCAG 2.4.3; WAI-ARIA APG's listbox
+          // deletion keeps the focus in the list).
+          const deletable = [...dialog.querySelectorAll(".version[data-which=previous]")];
+          const at = deletable.indexOf(row);
+          const next = deletable[at + 1] ?? deletable[at - 1];
+          row.remove();
+          panel?.remove();
           await refresh();
-          refocus();
+          failed.hidden = true;
+          told.textContent = fill(words.version_forgotten_said, line);
+          (next?.querySelector("button") ?? shut).focus();
         });
         forget.type = "button";
         // With N rows, « Voir », « Revenir à cette version » and « Supprimer… » repeat: each button is described by
@@ -3228,11 +3244,12 @@ function versionsDialog(session, words, kept, names) {
     dialog.append(part);
   }
   const shut = element("button", "button secondary", words.versions_close);
+  shut.id = "versions-close";
   shut.type = "button";
   shut.addEventListener("click", close);
   const actions = element("div", "actions");
   actions.append(shut);
-  dialog.append(failed, actions);
+  dialog.append(told, failed, actions);
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     close();
@@ -5766,7 +5783,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     pick.title = missing.textContent;
   }
   for (const model of shown.models) {
-    const option = element("option", "", `${spoken(model.name)} — ${fill(words.installed, size(model.bytes, words))}`);
+    const option = element("option", "", `${spoken(model.name)} (${fill(words.installed, size(model.bytes, words))})`);
     option.value = model.path;
     option.selected = model.path === shown.model;
     pick.append(option);
@@ -5798,7 +5815,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   window.__TAURI__.core.invoke("speech_shown").then((status) => {
     if (!status?.offered) return;
     appleHere = status.installed;
-    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} — ${words.speech_missing}`);
+    const option = element("option", "", status.installed ? words.speech_option : `${words.speech_option} (${words.speech_missing})`);
     option.value = "speechanalyzer";
     option.selected = shown.engine === "speechanalyzer";
     pick.append(option);

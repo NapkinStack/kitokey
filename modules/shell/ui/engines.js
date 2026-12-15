@@ -26,7 +26,7 @@ function engineCard(job, group, { engine, value, name, at, state, said, facts, m
   const where = said.where ?? (at === "online" ? said.online : said.here);
   if (where !== name) label.append(element("span", said.caption ? "where caption" : "where", where));
   // A role told apart by its model still says where it runs (V8: « Moteur externe » alone reads as away from here).
-  if (said.place) label.append(element("span", "where", said.place));
+  if (said.place) label.append(element("span", "place", said.place));
   label.append(element("span", `state chip ${{ ready: "success", key: "warning" }[state] ?? "neutral"}`, said.state));
   if (facts) label.append(element("span", "facts", facts));
   const more = element("details");
