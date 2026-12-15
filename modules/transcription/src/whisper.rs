@@ -119,10 +119,9 @@ fn noted(ran_on: &mut Option<String>, lines: Vec<String>, tell: &mut dyn FnMut(&
     }
 }
 
-/// How whisper.cpp is started for a model: its alignment heads when they are known, and a
-/// graphics device unless `processor` asks for none (D203).
-fn settings(model: &Path, processor: bool) -> WhisperContextParameters<'static> {
-    let mut settings = WhisperContextParameters::default();
+/// How whisper.cpp is started for a model, from whisper-rs's own settings: its alignment heads
+/// when they are known, and a graphics device unless `processor` asks for none (D203).
+fn settings(mut settings: WhisperContextParameters<'static>, model: &Path, processor: bool) -> WhisperContextParameters<'static> {
     if processor {
         settings.use_gpu(false);
     }
@@ -292,7 +291,9 @@ impl Whisper {
             return failed("the model's path is not text", &named);
         };
         let words = heads(model).is_some();
-        let settings = settings(model, processor);
+        let settings = settings(WhisperContextParameters::default(), model, processor);
+        // Logged before the load, which a model whisper.cpp refuses ends: the flag reached it (D203).
+        info!(processor, "transcription.loading");
         let engine = match WhisperContext::new_with_params(path, settings) {
             Ok(engine) => engine,
             Err(error) => {
@@ -572,15 +573,19 @@ impl Whisper {
 #[cfg(test)]
 mod tests {
     /// `--processor` starts whisper.cpp with no graphics device; without it, as it was built
-    /// (D203). Read on a file that is no model: the settings, not a load.
+    /// (D203). Read on a file that is no model: the settings, not a load. From settings that take
+    /// the device, as a build with `vulkan` or `metal` has them: a build without one has
+    /// `use_gpu` false already, and would hold nothing.
     #[test]
     fn whisper_is_started_without_a_graphics_device_when_the_processor_is_asked() {
         let model = std::path::Path::new("/nowhere/a-model.bin");
-        assert!(!super::settings(model, true).use_gpu);
-        assert_eq!(
-            super::settings(model, false).use_gpu,
-            whisper_rs::WhisperContextParameters::default().use_gpu
-        );
+        let device = || {
+            let mut built = whisper_rs::WhisperContextParameters::default();
+            built.use_gpu(true);
+            built
+        };
+        assert!(!super::settings(device(), model, true).use_gpu);
+        assert!(super::settings(device(), model, false).use_gpu);
     }
 
     /// Where it runs is told the moment whisper.cpp says it, once for each place it says (D203):
