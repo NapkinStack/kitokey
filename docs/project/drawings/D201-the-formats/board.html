@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>D201 — les formats</title>
+<!-- The source of the images beside it, rendered at 1280 px wide by chromium-browser --headless.
+     Colours, chips, buttons, banners and the dialog are the shell's design system (modules/shell/ui/tokens.css,
+     components.css); only the board's layout is drawn here. ?dark: the dark theme; ?en: the English words.
+     Every pane is drawn at its size (1:1). -->
+<link rel="stylesheet" href="../../../../modules/shell/ui/tokens.css">
+<link rel="stylesheet" href="../../../../modules/shell/ui/components.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1280px; padding: 34px; background: var(--color-canvas); color: var(--color-text); font: var(--fs-body)/1.45 var(--font-text); }
+  section { margin-bottom: 40px; }
+  h1 { margin: 0 0 6px; font: 700 26px var(--font-display); }
+  .lead { margin: 0 0 30px; color: var(--color-text-soft); max-width: 900px; }
+  h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-soft); }
+  .note { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-warning-ground); color: var(--color-warning); font-size: 13px; line-height: 1.4; }
+  .note b { display: block; margin-bottom: 2px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; }
+  .tag { display: inline-block; margin-bottom: 8px; font: 600 12px var(--font-text); color: var(--color-text-faint); }
+  .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Settings' section, as Settings draws one: 720 px at most. */
+  .sec { width: 720px; background: var(--color-surface); border-radius: var(--r-xl); box-shadow: var(--e1); padding: 20px 24px; display: grid; gap: 12px; }
+  .sec.narrow { width: 520px; }
+  .sec h4 { margin: 0; font: 700 var(--fs-title-sm) var(--font-text); }
+  .sec .says { margin: -6px 0 0; color: var(--color-text-soft); font-size: 13.5px; }
+  .crumb { color: var(--color-text-soft); font-size: 13px; margin-bottom: 8px; }
+
+  /* The list: GNOME's boxed list, as « Versions » draws its rows (D121). */
+  .list { border: 1px solid var(--color-divider); border-radius: var(--r-lg); }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--color-divider); background: var(--color-surface); }
+  .item:first-child { border-top: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .item:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  .item:only-child { border-radius: var(--r-lg); }
+  .item .txt { flex: 1; min-width: 0; }
+  .item .name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .item .secs { color: var(--color-text-soft); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.hidden .name, .item.hidden .secs { color: var(--color-text-faint); }
+  .group { font: 600 12px var(--font-text); letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-soft); margin-top: 4px; }
+  .menu { position: absolute; right: 14px; top: 44px; z-index: 2; width: 240px; padding: 6px; border-radius: var(--r-md); background: var(--color-raised); box-shadow: var(--e3); }
+  .menu div { padding: 8px 10px; border-radius: var(--r-sm); font-size: 14px; }
+  .menu div.on { background: var(--color-hover); outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  .menu hr { border: 0; border-top: 1px solid var(--color-divider); margin: 4px 0; }
+  .menu .danger { color: var(--color-destructive); }
+  details.more summary { list-style: none; display: flex; align-items: center; gap: 6px; color: var(--color-text-soft); font-weight: 600; font-size: 14px; padding: 4px 0; }
+  .empty { padding: 18px; border: 1px dashed var(--color-edge); border-radius: var(--r-lg); color: var(--color-text-soft); font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+  /* The editor: a dialog of the design system, as « Refaire le compte rendu » is drawn. */
+  .dialog.drawn { display: grid; gap: 16px; width: 640px; animation: none; }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-weight: 600; font-size: 14px; }
+  .field input, .field textarea { width: 100%; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--color-edge); background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text); resize: none; }
+  .field textarea { height: 56px; }
+  .field .err { display: flex; gap: 6px; align-items: center; color: var(--color-warning); font-size: 13px; }
+  .field.bad input, .field.bad textarea { border: 2px solid var(--color-warning); }
+  .field .count { color: var(--color-text-faint); font-size: 12px; text-align: right; }
+  .sections { display: grid; gap: 10px; }
+  .section { display: grid; grid-template-columns: 28px 1fr 34px; gap: 10px; padding: 12px; border-radius: var(--r-md); background: var(--color-sunken); }
+  .section .n { font: 600 13px var(--font-text); color: var(--color-text-soft); padding-top: 8px; text-align: center; }
+  .section .in { display: grid; gap: 8px; }
+  .section .acts { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--color-text); }
+  .section .tools { display: grid; gap: 4px; align-content: start; color: var(--color-text-soft); }
+  .add { justify-self: start; }
+  .actions-of { font-size: 13px; color: var(--color-text-soft); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="eyeoff" viewBox="0 0 24 24"><path d="M10.7 5.1A10.4 10.4 0 0 1 22 12a13 13 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+</svg>
+
+<h1 data-en="D201 — the formats, drawn before they are built (D130)">D201 — les formats, dessinés avant d’être construits (D130)</h1>
+<p class="lead" data-en="Settings › Listening and writing › Formats: the list, the editor, a delete, no format of one's own yet, and a refused field. The store is #1324's; « Redo… » already offers what this screen keeps (#1340). Words are proposals; yellow notes are the author's proposals for the decider.">Réglages › Écoute et rédaction › Formats : la liste, l’éditeur, une suppression, aucun format à soi, et un champ refusé. Le stockage est celui de #1324 ; « Refaire… » propose déjà ce que cet écran conserve (#1340). Les mots sont des propositions ; les notes jaunes sont celles de l’autrice pour le décideur.</p>
+
+<!-- 1 · The list. -->
+<section>
+  <h2 data-en="1 · The list: the six built-in ones, the person's own, the default marked, a hidden one (1:1)">1 · La liste : les six intégrés, ceux de la personne, celui par défaut marqué, un masqué (1:1)</h2>
+  <div class="row">
+    <div class="sec" style="position:relative">
+      <div class="crumb" data-en="Listening and writing">Écoute et rédaction</div>
+      <h4 data-en="Formats">Formats</h4>
+      <p class="says" data-en="The shape a summary is written in: its sections, in their order. One is used by default; « Redo… » offers the others.">La forme dans laquelle un compte rendu est rédigé : ses sections, dans leur ordre. L’un sert par défaut ; « Refaire… » propose les autres.</p>
+      <div class="group" data-en="Yours">Les vôtres</div>
+      <div class="list">
+        <div class="item"><div class="txt"><div class="name"><span data-en="Client kickoff">Lancement client</span><span class="chip accent" data-en="Default">Par défaut</span></div><div class="secs" data-en="Context · Goals · Decisions · Actions · Risks">Contexte · Objectifs · Décisions · Actions · Risques</div></div><button class="button secondary small" data-en="Edit">Modifier</button><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+        <div class="item" style="position:relative;overflow:visible"><div class="txt"><div class="name" data-en="Hiring panel">Jury de recrutement</div><div class="secs" data-en="The role · What was asked · Answers · Next steps">Le poste · Questions posées · Réponses · Suites</div></div><button class="button secondary small" data-en="Edit">Modifier</button><button class="button icon" aria-label="Plus" title="Plus" style="outline:2px solid var(--color-accent);outline-offset:2px"><svg class="ico"><use href="#dots"/></svg></button><div class="menu">
+        <div class="on" data-en="Use by default">Utiliser par défaut</div>
+        <div data-en="Duplicate">Dupliquer</div>
+        <hr>
+        <div class="danger" data-en="Delete…">Supprimer…</div>
+      </div></div>
+      </div>
+      <div class="group" data-en="Built in">Intégrés</div>
+      <div class="list">
+        <div class="item"><div class="txt"><div class="name">Standard</div><div class="secs" data-en="Highlights · Actions · Key points">Points saillants · Actions · Points clés</div></div><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+        <div class="item"><div class="txt"><div class="name" data-en="One-to-one">Point individuel</div></div><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+        <div class="item"><div class="txt"><div class="name" data-en="Stand-up">Point d’équipe</div></div><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+        <div class="item"><div class="txt"><div class="name" data-en="Client call">Appel client</div></div><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+        <div class="item"><div class="txt"><div class="name" data-en="Project review">Revue de projet</div></div><button class="button icon" aria-label="Plus" title="Plus"><svg class="ico"><use href="#dots"/></svg></button></div>
+      </div>
+      <details class="more" open><summary><svg class="ico" style="transform:rotate(90deg)"><use href="#chev"/></svg><span data-en="1 hidden">1 masqué</span></summary>
+        <div class="list" style="margin-top:8px"><div class="item hidden"><svg class="ico" style="color:var(--color-text-faint)"><use href="#eyeoff"/></svg><div class="txt"><div class="name" data-en="Interview">Entretien</div><div class="secs" data-en="Hidden: not offered by « Redo… »">Masqué : non proposé par « Refaire… »</div></div><button class="button secondary small" data-en="Show">Afficher</button></div></div>
+      </details>
+      <button class="button primary add"><svg class="ico"><use href="#plus"/></svg><span data-en="New format">Nouveau format</span></button>
+    </div>
+  </div>
+  <div class="note" style="width:720px"><b data-en="Proposal — two groups, actions where they belong">Proposition — deux groupes, chaque action à sa place</b><span data-en="A person's own first (they made them for a reason), then the six built in, in minutes/v5's order. The default is said by a chip, not by order alone. « Edit » is the row's one visible action; the rest under ⋯: « Use by default », « Duplicate », « Delete… » for one's own; « Use by default », « Duplicate », « Hide » for a built-in one (never changed nor deleted, #1324). The default is never hidden: its « Hide » is absent, not disabled. Hidden ones fold under « 1 hidden », each with « Show ». Granola, Fireflies and tl;dv list templates the same way — the built-in ones apart from one's own (the cycle's prior art).">Les formats de la personne d’abord (elle les a faits pour une raison), puis les six intégrés, dans l’ordre de minutes/v5. Le format par défaut est signalé par une pastille, pas par l’ordre seul. « Modifier » est la seule action visible de la ligne ; le reste sous ⋯ : « Utiliser par défaut », « Dupliquer », « Supprimer… » pour les siens ; « Utiliser par défaut », « Dupliquer », « Masquer » pour un intégré (jamais modifié ni supprimé, #1324). Le format par défaut n’est jamais masqué : son « Masquer » est absent, pas grisé. Les masqués se replient sous « 1 masqué », chacun avec « Afficher ». Granola, Fireflies et tl;dv rangent leurs modèles de la même façon — les intégrés à part de ceux qu’on a faits (prior art du cycle).</span></div>
+</section>
+
+<!-- 2 · The editor. -->
+<section>
+  <h2 data-en="2 · The editor: a name, one to six sections, the one holding the actions, the note on judging a person (1:1)">2 · L’éditeur : un nom, une à six sections, celle qui porte les actions, la note sur le jugement d’une personne (1:1)</h2>
+  <div class="dialog drawn" role="dialog" aria-labelledby="ed-t">
+    <h2 id="ed-t" data-en="New format">Nouveau format</h2>
+    <label class="field"><span data-en="Name">Nom</span><input value="Jury de recrutement"></label>
+    <div class="field"><span data-en="Sections, in their order">Sections, dans leur ordre</span>
+      <div class="sections">
+        <div class="section"><div class="n">1</div><div class="in"><input class="t" value="Le poste" style="padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:600 15px var(--font-text)"><textarea style="height:48px;padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:14px var(--font-text);resize:none" data-en="The role, its team and what it asks for.">Le poste, son équipe et ce qu’il demande.</textarea><label class="acts"><input type="radio" name="a"> <span data-en="This section holds the actions">Cette section porte les actions</span></label></div><div class="tools"><button class="button icon" aria-label="Monter" disabled><svg class="ico"><use href="#up"/></svg></button><button class="button icon" aria-label="Descendre"><svg class="ico"><use href="#down"/></svg></button><button class="button icon" aria-label="Supprimer la section"><svg class="ico"><use href="#trash"/></svg></button></div></div>
+        <div class="section"><div class="n">2</div><div class="in"><input value="Réponses" style="padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:600 15px var(--font-text)"><textarea style="height:48px;padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:14px var(--font-text);resize:none" data-en="What the candidate said, question by question, in their words.">Ce que la personne candidate a dit, question par question, avec ses mots.</textarea><label class="acts"><input type="radio" name="a"> <span data-en="This section holds the actions">Cette section porte les actions</span></label></div><div class="tools"><button class="button icon" aria-label="Monter"><svg class="ico"><use href="#up"/></svg></button><button class="button icon" aria-label="Descendre"><svg class="ico"><use href="#down"/></svg></button><button class="button icon" aria-label="Supprimer la section"><svg class="ico"><use href="#trash"/></svg></button></div></div>
+        <div class="section"><div class="n">3</div><div class="in"><input value="Suites" style="padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:600 15px var(--font-text)"><textarea style="height:48px;padding:6px 10px;border-radius:8px;border:1px solid var(--color-edge);background:var(--color-surface);color:var(--color-text);font:14px var(--font-text);resize:none" data-en="Who does what next, and by when.">Qui fait quoi ensuite, et pour quand.</textarea><label class="acts"><input type="radio" name="a" checked> <span data-en="This section holds the actions">Cette section porte les actions</span></label></div><div class="tools"><button class="button icon" aria-label="Monter"><svg class="ico"><use href="#up"/></svg></button><button class="button icon" aria-label="Descendre" disabled><svg class="ico"><use href="#down"/></svg></button><button class="button icon" aria-label="Supprimer la section"><svg class="ico"><use href="#trash"/></svg></button></div></div>
+      </div>
+      <button class="button secondary small add"><svg class="ico"><use href="#plus"/></svg><span data-en="Add a section (3 of 6)">Ajouter une section (3 sur 6)</span></button>
+    </div>
+    <div class="banner info"><svg><use href="#info"/></svg><p data-en="A summary says what was said, not what a person is worth. A section that judges someone (« Candidate's assessment ») will be written, but reread it before sharing it.">Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge quelqu’un (« Évaluation du candidat ») sera rédigée, mais relisez-la avant de la partager.</p></div>
+    <div class="actions"><button class="button secondary" data-en="Cancel">Annuler</button><button class="button primary" data-en="Save the format">Enregistrer le format</button></div>
+  </div>
+  <div class="note" style="width:640px"><b data-en="Proposal — the editor is a dialog, as « Redo… » is">Proposition — l’éditeur est une boîte de dialogue, comme « Refaire… »</b><span data-en="One section is a title and what it holds, in the person's own words (40 and 200 characters, #1324's limits); « This section holds the actions » is one radio group across the sections, with none checked allowed (a format without actions). Sections move by ↑ ↓ buttons, never by dragging alone (WCAG 2.5.7). At six, « Add a section » is gone and the count says « 6 of 6 ». The note warns and never refuses (the coordinator's choice of 2026-11-27): an info banner, always shown, not a check of the words.">Une section, c’est un titre et ce qu’elle contient, avec les mots de la personne (40 et 200 caractères, les limites de #1324) ; « Cette section porte les actions » est un seul groupe radio à travers les sections, qui peut rester sans choix (un format sans actions). Les sections se déplacent par des boutons ↑ ↓, jamais par le seul glisser-déposer (WCAG 2.5.7). À six, « Ajouter une section » disparaît et le compteur dit « 6 sur 6 ». La note avertit et ne refuse jamais (choix du coordinateur du 2026-11-27) : une bannière d’information, toujours affichée, et non un contrôle des mots.</span></div>
+</section>
+
+<!-- 3 · Delete, empty, refused. -->
+<section>
+  <h2 data-en="3 · The confirmation before a delete · no format of one's own yet · a refused field (1:1)">3 · La confirmation avant une suppression · aucun format à soi · un champ refusé (1:1)</h2>
+  <div class="row">
+    <div class="dialog drawn" role="alertdialog" style="width:480px">
+      <h2 data-en="Delete the format « Hiring panel »?">Supprimer le format « Jury de recrutement » ?</h2>
+      <p data-en="The summaries already written in it stay as they are. If it was the default, « Standard » becomes the default.">Les comptes rendus déjà rédigés dans ce format restent tels quels. S’il était utilisé par défaut, « Standard » le devient.</p>
+      <div class="actions"><button class="button secondary" style="outline:2px solid var(--color-accent);outline-offset:2px" data-en="Cancel">Annuler</button><button class="button destructive" data-en="Delete">Supprimer</button></div>
+    </div>
+    <div style="display:grid;gap:24px">
+      <div class="sec narrow">
+        <span class="tag" style="margin:0" data-en="No format of one's own yet">Aucun format à soi</span>
+        <h4 data-en="Formats">Formats</h4>
+        <div class="empty"><span data-en="You have no format of your own yet. Start from a built-in one with « Duplicate », or from nothing.">Vous n’avez pas encore de format à vous. Partez d’un format intégré avec « Dupliquer », ou de zéro.</span><button class="button primary small"><svg class="ico"><use href="#plus"/></svg><span data-en="New format">Nouveau format</span></button></div>
+        <div class="group" data-en="Built in">Intégrés</div>
+        <div class="list"><div class="item"><div class="txt"><div class="name"><span>Standard</span><span class="chip accent" data-en="Default">Par défaut</span></div></div><button class="button icon" aria-label="Plus"><svg class="ico"><use href="#dots"/></svg></button></div><div class="item"><div class="txt"><div class="name" data-en="One-to-one">Point individuel</div></div><button class="button icon" aria-label="Plus"><svg class="ico"><use href="#dots"/></svg></button></div></div>
+      </div>
+      <div class="sec narrow">
+        <span class="tag" style="margin:0" data-en="A refused field: the name taken, a section empty">Un champ refusé : le nom déjà pris, une section vide</span>
+        <label class="field bad"><span data-en="Name">Nom</span><input value="Lancement client" aria-invalid="true" aria-describedby="e1"><span class="err" id="e1"><svg class="ico"><use href="#warn"/></svg><span data-en="Another of your formats is already called « Client kickoff ». Choose another name.">Un autre de vos formats s’appelle déjà « Lancement client ». Choisissez un autre nom.</span></span></label>
+        <label class="field bad"><span data-en="What section 2 holds">Ce que contient la section 2</span><textarea aria-invalid="true" aria-describedby="e2"></textarea><span class="err" id="e2"><svg class="ico"><use href="#warn"/></svg><span data-en="Say what goes in this section, in one line of 200 characters at most.">Dites ce que contient cette section, en une ligne de 200 caractères au plus.</span></span></label>
+      </div>
+    </div>
+  </div>
+  <div class="note" style="width:1212px"><b data-en="Proposal — refused where it is typed, kept as typed">Proposition — refusé là où c’est saisi, gardé tel que saisi</b><span data-en="Each refusal #1324's Refused names is said under its field, tied by aria-describedby, in the warning tone (never red), when « Save » is pressed; the focus goes to the first refused field and nothing typed is cleared. The delete is PDR-0008's confirmation: « Cancel » focused, « Delete » destructive; what happens to the summaries already written is said before it is done.">Chaque refus que nomme le Refused de #1324 est dit sous son champ, relié par aria-describedby, dans le ton d’avertissement (jamais rouge), à l’appui sur « Enregistrer » ; le focus va au premier champ refusé et rien de ce qui est saisi n’est effacé. La suppression suit la confirmation de la PDR-0008 : « Annuler » focalisé, « Supprimer » destructif ; ce qui arrive aux comptes rendus déjà rédigés est dit avant que ce soit fait.</span></div>
+</section>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.has("dark") ? "dark" : "light";
+  if (q.has("en")) {
+    document.documentElement.lang = "en";
+    document.querySelectorAll("[data-en]").forEach((e) => { if (e.tagName === "TEXTAREA") e.value = e.dataset.en; else e.textContent = e.dataset.en; });
+    const names = { "Jury de recrutement": "Hiring panel", "Le poste": "The role", "Réponses": "Answers", "Suites": "Next steps", "Lancement client": "Client kickoff" };
+    document.querySelectorAll("input[value]").forEach((e) => { if (names[e.value]) e.value = names[e.value]; });
+    document.title = "D201 — the formats";
+  }
+</script>
+</body>
+</html>
