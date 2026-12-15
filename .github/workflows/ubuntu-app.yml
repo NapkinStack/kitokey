@@ -59,11 +59,15 @@ jobs:
           KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D209: Debian's own check of the .deb, Ubuntu 24.04's lintian; no error, its changelog found.
+      # embedded-library is left out: a Rust program links its crates statically, and lintian reads
+      # kitokey-export's font and YAML crates (typst's: skrifa, ttf-parser; unsafe-libyaml, libyaml
+      # translated to Rust) as copies of freetype and libyaml (run 49431409620).
       - name: lintian, no error and its changelog found
         run: |
           set -o pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq lintian
-          lintian --fail-on error --no-tag-display-limit dist/install/kitokey_*_amd64.deb | tee lintian.txt
+          lintian --fail-on error --tag-display-limit 0 --suppress-tags embedded-library \
+            dist/install/kitokey_*_amd64.deb | tee lintian.txt
           ! grep -E '(no-changelog|debian-changelog-file-missing)' lintian.txt
 
       # D197 (#255's steps 1, 2 and 5 up to the desktop a person sees): e2e.sh, given the package.
