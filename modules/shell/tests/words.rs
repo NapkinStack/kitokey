@@ -2320,7 +2320,13 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         ),
         (
             french.no_player,
-            "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.",
+            "L’audio a été supprimé pour faire de la place.",
+        ),
+        (french.no_player_kept[0], "La transcription reste."),
+        (french.no_player_kept[1], "Le compte rendu reste."),
+        (
+            french.no_player_kept[2],
+            "La transcription et le compte rendu restent.",
         ),
         (french.time_listen, "Écouter à partir de {}"),
         (french.time_passage, "Voir le passage à {}"),

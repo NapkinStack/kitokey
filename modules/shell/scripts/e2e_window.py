@@ -17377,6 +17377,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
     session(unplayable, now - dt.timedelta(days=3), 1, {"local.wav": 4000})
     for folder in (playable, freed, unplayable):
         (folder / "transcript.jsonl").write_text(lines)
+    # Its audio freed, and neither a transcript nor a summary made (D217, #1229): the note promises nothing left.
+    bare = meetings / "2026-10-19_10-00"
+    session(bare, now - dt.timedelta(days=4), 1, {})
     PLAYER = ("const m = document.getElementById('meeting'), c = m.querySelector('.drawn'), n = document.getElementById('no-player'),"
               " cols = m.querySelector('.columns');"
               " return {name: m.dataset.name, card: !!c && c.getClientRects().length > 0, play: !!document.getElementById('play'),"
@@ -17428,6 +17431,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
+        # It holds its transcript and no summary: the note names the transcript alone (D217, #1229).
+        check("its audio freed, its transcript kept, no summary: the note names the transcript, never a summary (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. La transcription reste.", got["note"])
         violations = axe_violations(browser)
         check("the page with no player: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
         got = shown(browser, unplayable.name)
@@ -17435,6 +17441,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
               not got["card"] and not got["play"] and "ne peut pas être lu" in (got["note"] or "") and got["muted"] and got["above"], got)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-no-player-1100-{theme}", theme)
+        got = shown(browser, bare.name)
+        check("its audio freed, no transcript, no summary: the note says the audio was deleted and promises nothing left (D217)",
+              not got["card"] and not got["play"] and (got["note"] or "") == "L’audio a été supprimé pour faire de la place." and got["muted"] and got["above"], got)
         # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
         browser.set_window_size(420, 800)
         shown(browser, playable.name)
