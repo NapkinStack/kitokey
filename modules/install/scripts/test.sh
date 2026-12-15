@@ -92,8 +92,12 @@ check("the .deb lays its changelog, written by deb/changelog.sh, in its document
 maintainer = (re.search(r"^Maintainer: (.+)$", control, re.M) or [None, ""])[1]
 with tempfile.TemporaryDirectory() as work:
     laid = os.path.join(work, "changelog.gz")
-    ran = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[3]), "changelog.sh"), "1.2.3", "noble", laid], capture_output=True, text=True)
+    # Under a strict umask, as a builder's may be: dpkg-deb keeps the mode it finds (Debian Policy 10.9: 0644).
+    ran = subprocess.run(["bash", os.path.join(os.path.dirname(sys.argv[3]), "changelog.sh"), "1.2.3", "noble", laid],
+                         capture_output=True, text=True, preexec_fn=lambda: os.umask(0o077))
     raw = open(laid, "rb").read() if os.path.exists(laid) else b""
+    mode = oct(os.stat(laid).st_mode & 0o7777) if os.path.exists(laid) else None
+    check("its changelog readable by all, written by its owner alone, whatever the builder's umask (Debian Policy 10.9)", mode == "0o644", mode)
     gzipped = len(raw) > 10 and raw[:2] == b"\x1f\x8b"
     check("compressed with gzip -9n: no name nor time in its header, the best compression",
           ran.returncode == 0 and gzipped and raw[3] & 0x08 == 0 and raw[4:8] == bytes(4) and raw[8] == 2, (ran.returncode, ran.stderr[-300:], raw[:10]))
