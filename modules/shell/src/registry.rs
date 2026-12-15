@@ -180,6 +180,68 @@ pub fn engine(text: &str) -> Result<Published, String> {
         .map_err(|why| format!("the engine's model: {why}"))
 }
 
+/// How a voices model was found to meet a spike's threshold (ADR-0023): with the exact number of
+/// voices the person gave, or with none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hint {
+    Exact,
+    None,
+}
+
+/// A model of the voices step (ADR-0023, D200): its two files, named as a Whisper model is, the
+/// clustering threshold it was measured at, and the hint it met the threshold under.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Voices {
+    pub segmentation: Published,
+    pub embedding: Published,
+    pub threshold: f64,
+    pub hint: Hint,
+}
+
+/// The voices step's models, the list's `voices`, the first the one the step runs with. A list
+/// without it still reads for Whisper (`read`); an entry without its files' SHA-256, its threshold
+/// or its hint refuses it.
+pub fn voices(text: &str) -> Result<Vec<Voices>, String> {
+    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
+    let entries = list
+        .get("voices")
+        .and_then(serde_json::Value::as_array)
+        .filter(|entries| !entries.is_empty())
+        .ok_or("the list names no model for the voices")?;
+    let mut files = HashSet::new();
+    entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let said = |why: String| format!("voices {}: {why}", index + 1);
+            let file = |name: &str| {
+                listed(&entry[name])
+                    .map(|listed| listed.published)
+                    .map_err(|why| said(format!("its {name}: {why}")))
+            };
+            let (segmentation, embedding) = (file("segmentation")?, file("embedding")?);
+            for published in [&segmentation, &embedding] {
+                if !files.insert(model::file(published)) {
+                    return Err(said("a file is another's".into()));
+                }
+            }
+            let threshold = entry["threshold"].as_f64().filter(|threshold| (0.0..=1.0).contains(threshold));
+            let threshold = threshold.ok_or_else(|| said("no threshold between 0 and 1".into()))?;
+            let hint = match entry["hint"].as_str() {
+                Some("exact") => Hint::Exact,
+                Some("none") => Hint::None,
+                _ => return Err(said("no hint this build knows".into())),
+            };
+            Ok(Voices {
+                segmentation,
+                embedding,
+                threshold,
+                hint,
+            })
+        })
+        .collect()
+}
+
 fn listed(entry: &serde_json::Value) -> Result<Listed, String> {
     let text = |name: &str| entry.get(name).and_then(serde_json::Value::as_str);
     let address = text("address").ok_or("no address")?;
