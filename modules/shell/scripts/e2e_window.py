@@ -746,6 +746,16 @@ def layout_audit(browser, name: str) -> None:
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
+# D206 (#1236): the primary buttons a view shows — the top modal dialog's when one is open, else the page's outside any
+# modal dialog —, by their id or words; null on the gallery (#/gallery), which shows every variant on purpose.
+PRIMARIES = ("if (location.hash.startsWith('#/gallery')) return null;"
+             " const shown = (e) => e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true });"
+             " const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).pop();"
+             " return [...(modal || document).querySelectorAll('.button.primary')]"
+             "   .filter((b) => shown(b) && (modal || !b.closest('dialog[open]:modal')))"
+             "   .map((b) => b.id || b.textContent.trim())")
+
+
 def shot(browser, name: str, outside: str | None = None) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
@@ -757,6 +767,9 @@ def shot(browser, name: str, outside: str | None = None) -> None:
         Path(folder).mkdir(parents=True, exist_ok=True)
         browser.save_screenshot(str(Path(folder) / f"{name}.png"))
         layout_audit(browser, name)
+        primaries = browser.execute_script(PRIMARIES)
+        check(f"{name}: at most one primary action in the view — the open modal dialog, else the page (D206, #1236; GNOME HIG,"
+              " Apple HIG: one default action)", primaries is None or len(primaries) <= 1, primaries)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
