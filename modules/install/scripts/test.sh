@@ -106,6 +106,19 @@ with tempfile.TemporaryDirectory() as work:
           maintainer != "" and re.fullmatch(r"kitokey \(1\.2\.3\) noble; urgency=medium\n\n  \* Kitokey 1\.2\.3\.\n\n -- " + re.escape(maintainer)
                    + r"  (Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d\d:\d\d:\d\d [+-]\d{4}\n", entry) is not None,
           (maintainer, entry))
+# Its lintian overrides: kitokey-export's static crates, read by lintian as copies of freetype and libyaml,
+# and nothing else — an override wider than this would hide a real copy tomorrow. The .deb and the PPA's lay them.
+overrides_path = os.path.join(os.path.dirname(sys.argv[3]), "lintian-overrides")
+overrides = open(overrides_path, encoding="utf-8").read() if os.path.exists(overrides_path) else ""
+check("its lintian overrides name kitokey-export's two embedded-library alone, each with its reason",
+      [l for l in overrides.splitlines() if l and not l.startswith("#")]
+      == ["kitokey: embedded-library freetype [usr/bin/kitokey-export]", "kitokey: embedded-library libyaml [usr/bin/kitokey-export]"]
+      and "skrifa" in overrides and "unsafe-libyaml" in overrides, overrides)
+source_sh = open(os.path.join(os.path.dirname(sys.argv[1]), "ppa", "source.sh"), encoding="utf-8").read()
+check("the .deb and the PPA's package lay them where lintian looks",
+      re.search(r'^install -Dm644 /deb/lintian-overrides "\$root/usr/share/lintian/overrides/kitokey"$', build, re.M) is not None
+      and "cp debian/modules/install/deb/lintian-overrides kitokey-$version/debian/kitokey.lintian-overrides" in source_sh
+      and re.search(r"git -C \"\$root\" archive [^\n]* modules/install/deb/lintian-overrides ", source_sh) is not None, (build[-600:], source_sh[-600:]))
 scripts = [f for f in os.listdir(os.path.dirname(sys.argv[3])) if f in ("preinst", "postinst", "prerm", "postrm", "triggers")]
 check("no maintainer script: installing and removing touch nothing but the package's files", not scripts, scripts)
 check("the graphics card's Vulkan driver recommended by both: the transcript is made there",

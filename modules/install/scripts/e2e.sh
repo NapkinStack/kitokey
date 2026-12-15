@@ -49,8 +49,9 @@ fi
 # notices it owes among them (D102), which a .deb lays in its documentation's folder instead.
 files=$(sed -n '/^%files/,$p' "$here/kitokey.spec" \
   | sed '1d; /^$/d; /^%if/d; /^%endif/d; s|%{_bindir}|/usr/bin|; s|%{_datadir}|/usr/share|' | sort)
-# A .deb also lays its copyright file there (Debian Policy 12.5, #1118), and its changelog (12.7, D209).
-case $target in ubuntu-[0-9]*) files=$(sed 's|^/usr/share/licenses/kitokey/|/usr/share/doc/kitokey/|' <<< "$files"; echo /usr/share/doc/kitokey/copyright; echo /usr/share/doc/kitokey/changelog.gz) ;; esac
+# A .deb also lays its copyright file there (Debian Policy 12.5, #1118), its changelog (12.7, D209)
+# and its lintian overrides.
+case $target in ubuntu-[0-9]*) files=$(sed 's|^/usr/share/licenses/kitokey/|/usr/share/doc/kitokey/|' <<< "$files"; echo /usr/share/doc/kitokey/copyright; echo /usr/share/doc/kitokey/changelog.gz; echo /usr/share/lintian/overrides/kitokey) ;; esac
 optional=
 expected=$(tr '\n' ' ' <<< "$files")
 # What Kitokey may leave in a user's home on Linux, as docs/privacy.md says it: its Linux paths,
