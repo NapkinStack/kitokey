@@ -4434,7 +4434,7 @@ function listen(name, url) {
 
 // The player of a meeting's page: Écouter / Pause, where the playback is, and the drawing of who
 // spoke as its control — a click, or the arrows on it, put the playback there (D26).
-function playerBar(session, listened, total, words, drawing) {
+function playerBar(session, listened, total, words, drawing, kept = [false, false]) {
   if (!listened) {
     // Its audio freed while it played: nothing plays on.
     if (player?.name === nameOf(session)) {
@@ -4444,7 +4444,12 @@ function playerBar(session, listened, total, words, drawing) {
     // Being recorded, no track written yet: nothing to say, and nothing deleted (#1054).
     if (session.audio === 0 && session.state === "recording") return "";
     // Freed, said so; there and not playable, said so too — never one for the other.
-    const freed = element("p", "note", session.audio > 0 ? words.not_playable : words.no_player);
+    // Freed, it names only what the meeting still holds — its transcript, its summary, both —, and with neither
+    // promises nothing (D217, #1229).
+    const [script, summary] = kept;
+    const left = script && summary ? 2 : summary ? 1 : script ? 0 : -1;
+    const gone = left < 0 ? words.no_player : `${words.no_player} ${words.no_player_kept[left]}`;
+    const freed = element("p", "note", session.audio > 0 ? words.not_playable : gone);
     freed.id = "no-player";
     return freed;
   }
@@ -4855,7 +4860,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // made its slider, would make the meters inside it presentational (WAI-ARIA 1.2), and a press on the time a seek.
   // A sound that does not play has no card (D121 criterion 5, the audit of 2026-11-26: a card with nothing to play read
   // as a fault): one muted line says why in its place, above the tabs, as Otter and Granola draw no player without audio.
-  const sound = live || listened ? drawn : playerBar(session, listened, total, words, drawing);
+  const sound = live || listened ? drawn
+    : playerBar(session, listened, total, words, drawing, [transcript.state === "present", minutes.state === "present"]);
   if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing));
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
