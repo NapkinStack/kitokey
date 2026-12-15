@@ -49,3 +49,4 @@ def test_the_page_says_what_the_schema_cannot():
     assert "It never names a segment of `local`" in page
     assert "It never writes or keeps a voice's embedding" in page
     assert "It never starts with `#`" in page
+    assert "the voice's number, `1`, `2`…, counted in the order the voices first speak" in page

@@ -987,7 +987,7 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         # An engine that needs no number: no hint given.
         {**_TOLD, "hint": None},
         {**_TOLD, "cost": 0.02, "currency": "EUR"},
-        {**_TOLD, "told": [{**_SEGMENT, "voice": "Voix A"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "12"}]},
     ],
     [
         "a file that is no object",
@@ -1004,6 +1004,13 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_TOLD, "told": [{**_SEGMENT, "voice": "#Léa"}]},
         {**_TOLD, "told": [{**_SEGMENT, "voice": ""}]},
         {**_TOLD, "told": [{**_SEGMENT, "voice": "deux\nlignes"}]},
+        # A label is the voice's number, counted from 1: a service's own labels are renumbered (ADR-0023).
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "Voix A"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "0"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "01"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "1a"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "1\n"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": 1}]},
         {**_TOLD, "told": [{**_SEGMENT, "voice": None}]},
         {**_TOLD, "told": [{**_SEGMENT, "start": -1}]},
         {**_TOLD, "told": [{"track": "remote", "voice": "1"}]},
@@ -1019,6 +1026,12 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_TOLD, "currency": "eur", "cost": 1},
         {**_TOLD, "made_in": -1},
         {**_TOLD, "told": "1"},
+        # A field of one line holding a line break (ines, #1699 i15).
+        {**_TOLD, "aligned_on": "2026-12-15T10:42:07+01:00\n"},
+        {**_TOLD, "made": "2026-12-15T10:43:51+01:00\r"},
+        {**_TOLD, "engine": "sherpa-onnx\nx"},
+        {**_TOLD, "model": "a\nb"},
+        {**_TOLD, "ran_on": "processor\n"},
     ],
 )
 # What a voices.json holds only once made, or once an engine was asked (D198): absent before.

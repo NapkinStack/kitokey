@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "voices.json: the voices a step told apart on a transcript's call track",
-  "description": "voices/v1 — one JSON object, written beside then renamed, replaced whole when made again (ADR-0023). What a schema cannot say is on the contract's page: that a segment is known by its start on the remote track of the transcript whose made it names, that a label is the same for one voice throughout the file, and that a file naming another transcript's made is not read.",
+  "description": "voices/v1 — one JSON object, written beside then renamed, replaced whole when made again (ADR-0023). What a schema cannot say is on the contract's page: that a segment is known by its start on the remote track of the transcript whose made it names, that a label is the same for one voice throughout the file and numbered in the order the voices first speak, and that a file naming another transcript's made is not read.",
   "type": "object",
   "properties": {
     "contract": {
@@ -83,11 +83,11 @@
             "$ref": "#/$defs/seconds"
           },
           "voice": {
-            "description": "A producer's label of one line, never starting with #, which a person's label does (transcript/v1).",
+            "description": "A producer's label: the voice's number, counted from 1 in the order the voices first speak — never a person's label, which starts with # (transcript/v1).",
             "type": "string",
-            "minLength": 1,
+            "pattern": "^[1-9][0-9]*$",
             "not": {
-              "pattern": "^#|[\\n\\r]"
+              "pattern": "[\\n\\r]"
             }
           }
         },

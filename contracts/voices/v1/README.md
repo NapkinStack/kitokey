@@ -22,7 +22,7 @@ transcript is complete · grey: files in the meeting's folder · blue: the consu
 **For a machine**: [`voices.schema.json`](./voices.schema.json) says what the file is — and is what
 the project's comparator judges a change to this version by (ADR-0005). That a segment is known by
 its `start` on the transcript whose `made` the file names, and that a label is one voice throughout
-the file, are said here and nowhere else.
+the file, numbered in the order the voices first speak, are said here and nowhere else.
 
 ## What it carries
 
@@ -53,10 +53,12 @@ again, it replaces the one before whole.
   order: a `given` voice in `transcript.jsonl` first, a person's word; then this file, when
   `aligned_on` is the transcript's own `made`; then none. A transcript made again has another
   `made`, and the step runs again on it with the `hint` last given.
-- **A label is the producer's, of one line, the same for one voice throughout the file**, and holds
-  within that file only. It never starts with `#`: a person's labels do (`transcript/v1`), and the
-  two never meet. Naming a voice the producer told writes a person's label on each of its segments
-  in `transcript.jsonl`, never here.
+- **A label is the producer's: the voice's number, `1`, `2`…, counted in the order the voices first
+  speak, the same for one voice throughout the file**, and holds within that file only — an
+  engine's or a service's own labels are numbered again so (ADR-0023, the alignment). It never
+  starts with `#`: a person's labels do (`transcript/v1`), and the two never meet. Naming a voice
+  the producer told writes a person's label on each of its segments in `transcript.jsonl`, never
+  here.
 
 ## What it never does
 
@@ -89,5 +91,5 @@ Valid, a number kept before the transcript is complete — [`examples/number-kep
 ```
 
 To refuse: a file that is no object, or not of `voices/v1`; a `hint` that is not an integer of at
-least 1 or `null`; a `told` naming a segment of `local`, or a label starting with `#`; a `told`
-beside no `made` or no `aligned_on`.
+least 1 or `null`; a `told` naming a segment of `local`, or a label that is not a number counted
+from `1`; a field of one line holding a line break; a `told` beside no `made` or no `aligned_on`.
