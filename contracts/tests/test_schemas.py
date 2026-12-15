@@ -1002,6 +1002,7 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_TOLD, "told": [{"start": 0.0, "voice": "1"}]},
         # A person's label: a producer never writes one.
         {**_TOLD, "told": [{**_SEGMENT, "voice": "#Léa"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "#1"}]},
         {**_TOLD, "told": [{**_SEGMENT, "voice": ""}]},
         {**_TOLD, "told": [{**_SEGMENT, "voice": "deux\nlignes"}]},
         # A label is the voice's number, counted from 1: a service's own labels are renumbered (ADR-0023).
