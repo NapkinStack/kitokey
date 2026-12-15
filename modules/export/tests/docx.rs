@@ -134,7 +134,7 @@ fn the_summary_is_paragraphs_and_runs_its_raw_html_links_and_images_said_as_word
         body.iter().any(|t| t == "Le prix est fixé. <script>x</script> voir pixel"),
         "{body:?}"
     );
-    assert!(body.iter().any(|t| t == "• Écrire la page — Sam — vendredi [00:04]"), "{body:?}");
+    assert!(body.iter().any(|t| t == "Écrire la page — Sam — vendredi [00:04]"), "{body:?}");
     let all = doc.to_string();
     assert!(
         !all.contains("javascript:") && !all.contains("tracker.example") && !all.contains(r#""type":"hyperlink""#),
@@ -269,4 +269,84 @@ fn the_heading_styles_carry_their_outline_level_for_the_navigation_pane() {
             "{id} has no outline level {level}: {style}"
         );
     }
+}
+
+/// D211 (#1152): a summary's lists are Word's lists — each item a paragraph numbered (`w:numPr`), a
+/// bullet level and a decimal level, a nested item one level deeper —, which a screen reader announces
+/// as a list, its length and an item's place; no item's text begins with a mark of its own.
+#[test]
+fn a_summarys_lists_are_words_lists_bulleted_numbered_and_nested_one_level_deeper() {
+    let minutes = "---\ncontract: minutes/v4\nmade: 2026-11-20T10:05:00+01:00\nprovider: \"local\"\nmodel: \"qwen3:8b\"\ncontext: null\n---\n\n## Actions\n\n- Écrire la page\n- Relire\n  1. le prix\n  2. la date\n\n## Décisions\n\n1. Lancer lundi\n2. Tester\n";
+    let document = part(Some(minutes), Include::all(), "word/document.xml");
+    let numbering = part(Some(minutes), Include::all(), "word/numbering.xml");
+    // Each paragraph as (its text, its numbering: (num id, level)).
+    // docx-rs opens a paragraph `<w:p w14:paraId="…">`; `<w:pPr>` and `<w:pStyle` are not one.
+    let items: Vec<(String, Option<(String, String)>)> = document
+        .replace("<w:p>", "<w:p ")
+        .split("<w:p ")
+        .skip(1)
+        .map(|p| {
+            let p = &p[..p.find("</w:p>").unwrap_or(p.len())];
+            let text: String = p
+                .split("<w:t xml:space=\"preserve\">")
+                .skip(1)
+                .map(|t| &t[..t.find("</w:t>").unwrap()])
+                .collect();
+            let value = |tag: &str| {
+                p.split_once(&format!("<{tag} w:val=\""))
+                    .map(|(_, r)| r[..r.find('"').unwrap()].to_string())
+            };
+            (text, value("w:numId").zip(value("w:ilvl")))
+        })
+        .collect();
+    let of = |said: &str| {
+        items
+            .iter()
+            .find(|(t, _)| t == said)
+            .unwrap_or_else(|| panic!("no {said}: {items:?}"))
+            .1
+            .clone()
+    };
+    let format = |num: &str, level: &str| -> String {
+        let abstract_id = numbering
+            .split("<w:num w:numId=\"")
+            .find(|n| n.starts_with(&format!("{num}\"")))
+            .and_then(|n| n.split_once("<w:abstractNumId w:val=\""))
+            .map(|(_, r)| r[..r.find('"').unwrap()].to_string())
+            .unwrap_or_else(|| panic!("no w:num {num}: {numbering}"));
+        let abstract_num = numbering
+            .split("<w:abstractNum ")
+            .find(|a| a.contains(&format!("w:abstractNumId=\"{abstract_id}\"")))
+            .unwrap_or_else(|| panic!("no abstract {abstract_id}: {numbering}"));
+        let level = abstract_num
+            .split("<w:lvl ")
+            .find(|l| l.starts_with(&format!("w:ilvl=\"{level}\"")))
+            .unwrap_or_else(|| panic!("no level {level} in {abstract_id}: {abstract_num}"));
+        let (_, rest) = level.split_once("<w:numFmt w:val=\"").unwrap();
+        rest[..rest.find('"').unwrap()].to_string()
+    };
+    for (said, kind, level) in [
+        ("Écrire la page", "bullet", "0"),
+        ("Relire", "bullet", "0"),
+        ("le prix", "decimal", "1"),
+        ("la date", "decimal", "1"),
+        ("Lancer lundi", "decimal", "0"),
+        ("Tester", "decimal", "0"),
+    ] {
+        let (num, ilvl) = of(said).unwrap_or_else(|| panic!("{said} is no Word list item (no w:numPr): {document}"));
+        assert_eq!(ilvl, level, "{said}'s level");
+        assert_eq!(format(&num, &ilvl), kind, "{said}'s numbering");
+    }
+    assert!(
+        items
+            .iter()
+            .all(|(t, _)| !t.starts_with("• ") && !t.starts_with("1. ") && !t.starts_with("2. ")),
+        "an item begins with a mark of its own: {items:?}"
+    );
+    // Two numbered lists, each counted from one: the second one is not the first one going on.
+    assert_ne!(
+        of("le prix").unwrap().0,
+        of("Lancer lundi").unwrap().0,
+        "two numbered lists share one count"
+    );
 }
