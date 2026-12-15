@@ -817,6 +817,17 @@ function tipped(button, name, keys) {
   return holder;
 }
 
+// One tooltip at a time (D207, #1588; GitHub Primer, MUI): the pointer resting on a tooltip's control hushes any other
+// shown, as Escape does; a focus's comes back when its control is focused again, as after Escape.
+document.addEventListener("pointerover", (event) => {
+  const holder = event.target instanceof Element ? event.target.closest(".tipped") : null;
+  if (!holder) return;
+  for (const other of document.querySelectorAll(".tipped:not(.hushed)")) {
+    const tip = other !== holder && !other.contains(holder) && other.querySelector(":scope > .tooltip");
+    if (tip && getComputedStyle(tip).visibility === "visible") other.classList.add("hushed");
+  }
+}, true);
+
 // Escape hides a tooltip shown — by the focus or by the pointer alone — and does nothing else: the page's own Escape
 // waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
 document.addEventListener("keydown", (event) => {
