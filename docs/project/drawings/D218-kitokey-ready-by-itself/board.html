@@ -44,7 +44,7 @@
   /* The sidebar's download line (screen 9): one line, its share, its stop; a bar of 4 px. */
   .sidedl { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
   .sidedl .r { display: flex; align-items: center; gap: var(--sp-2); }
-  .sidedl .r > span { flex: 1; }
+  .sidedl .r > span:not(.tipped) { flex: 1; }
   .track { height: 4px; border-radius: var(--r-pill); background: var(--color-divider); overflow: hidden; }
   .track > i { display: block; height: 100%; background: var(--color-accent); }
 
@@ -119,8 +119,7 @@
   .dlrow:last-child { border-bottom: 0; }
   .dlrow .state { color: var(--color-text-faint); font: 600 var(--fs-caption) var(--font-text); text-transform: uppercase; letter-spacing: .04em; }
   .dlrow .box { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-  .dlrow .box .button.measured { width: 150px; }
-  .dlrow .said { color: var(--color-text-soft); font-size: var(--fs-small); }
+    .dlrow .said { color: var(--color-text-soft); font-size: var(--fs-small); }
 
   /* The meeting's page (screen 11). */
   .mhead { display: flex; align-items: flex-end; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-divider); margin-bottom: var(--sp-4); }
@@ -358,10 +357,10 @@
 <!-- ============================================================ 8 -->
 <section data-screen="8-download-control" data-h="900">
   <h1 class="board" data-en="8 · The download control, six states">8 · Le contrôle de téléchargement, six états</h1>
-  <p class="lead" data-en="One box per model row, never resized: its verb and pictogram with the size beside; pressed, the same box shows the share and the size, with « Cancel »; announced as a progress bar. No host, address or file name.">Une boîte par ligne de modèle, jamais redimensionnée : son verbe et son pictogramme, la taille à côté ; pressée, la même boîte montre la part et la taille, avec « Annuler » ; annoncée comme une barre de progression. Aucun hôte, adresse ou nom de fichier.</p>
+  <p class="lead" data-en="One box per model row, never resized: its verb and pictogram with the size beside; pressed, the same box shows the share, the bytes beside it, with « Cancel »; announced as a progress bar. No host, address or file name.">Une boîte par ligne de modèle, jamais redimensionnée : son verbe et son pictogramme, la taille à côté ; pressée, la même boîte montre la part, les octets à côté, avec « Annuler » ; annoncée comme une barre de progression. Aucun hôte, adresse ou nom de fichier.</p>
   <div class="dlrows">
     <div class="dlrow"><span><span class="state" data-en="To fetch">À télécharger</span><br><b>Whisper small</b> <span class="soft small" data-en="· faster on older computers">· plus rapide sur les ordinateurs anciens</span></span><span class="box"><span class="said num">466 Mo</span><button class="button secondary"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></button></span></div>
-    <div class="dlrow"><span><span class="state" data-en="Fetching">Téléchargement</span><br><b>Whisper large v3 turbo</b></span><span class="box"><button class="button secondary measured" role="progressbar" aria-valuenow="42" aria-valuetext="42 %, 111 sur 264 Mo"><span class="held"><svg><use href="#down"/></svg>Télécharger</span><span class="share num" data-en="42 % · 111 of 264 MB">42 % · 111 sur 264 Mo</span><span class="done" style="width:42%"></span></button><span class="tipped"><button class="button icon" aria-label="Annuler"><svg><use href="#x"/></svg></button></span></span></div>
+    <div class="dlrow"><span><span class="state" data-en="Fetching">Téléchargement</span><br><b>Whisper large v3 turbo</b></span><span class="box"><span class="said num" data-en="111 of 264 MB">111 sur 264 Mo</span><button class="button secondary measured" role="progressbar" aria-valuenow="42" aria-valuetext="42 %"><span class="held"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></span><span class="share num" data-en="42%">42 %</span><span class="done" style="width:42%"></span></button><span class="tipped"><button class="button icon" aria-label="Annuler"><svg><use href="#x"/></svg></button></span></span></div>
     <div class="dlrow"><span><span class="state" data-en="Cancelled">Annulé</span><br><b>Qwen3 8B</b> <span class="soft small" data-en="· nothing kept">· rien de gardé</span></span><span class="box"><span class="said num">5,0 Go</span><button class="button secondary"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></button></span></div>
     <div class="dlrow"><span><span class="state" data-en="Failed">Échec</span><br><b>Qwen3 4B</b> <span class="soft small" data-en="· the connection dropped at 1.2 GB">· la connexion a coupé à 1,2 Go</span></span><span class="box"><span class="chip warning"><svg><use href="#alert"/></svg><span data-en="Stopped">Arrêté</span></span><button class="button secondary" data-en="Try again">Réessayer</button></span></div>
     <div class="dlrow"><span><span class="state" data-en="On disk">Sur le disque</span><br><b>3D-Speaker CAM++</b></span><span class="box"><span class="said num">28 Mo</span><span class="chip success"><svg><use href="#check"/></svg><span data-en="In use">Utilisé</span></span><span class="tipped"><button class="button icon" aria-label="Supprimer"><svg><use href="#trash"/></svg></button></span></span></div>
