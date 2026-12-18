@@ -437,7 +437,9 @@ pub fn docx(meeting: &Meeting, include: Include, labels: &Labels, name: &str, la
             cells.push(cell(&segment.text, false));
             rows.push(TableRow::new(cells));
         }
-        doc = doc.add_table(Table::new(rows));
+        // A paragraph after the table, as Word always writes one: LibreOffice's text export of a body
+        // that ends on a table runs without end (#1707).
+        doc = doc.add_table(Table::new(rows)).add_paragraph(Paragraph::new());
     }
     let mut built = doc.build();
     // The transcript's head declared its table's header row (`w:tblHeader`): bold alone tells a screen

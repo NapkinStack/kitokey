@@ -269,6 +269,22 @@ fn the_tables_head_is_declared_its_header_row_for_a_screen_reader_and_word_s_che
     );
 }
 
+/// A body never ends on a table: Word always writes a paragraph after one, and LibreOffice 26.8's text
+/// export (`soffice --convert-to txt:Text`) of a body that ends on the transcript's table runs without
+/// end (#1707's S4: a 10 GB temporary file; the same document with one empty paragraph after the table
+/// converts in 2 s).
+#[test]
+fn the_body_ends_on_a_paragraph_after_the_transcripts_table() {
+    let document = part(Some(MINUTES), Include::all(), "word/document.xml");
+    let body = &document[..document.rfind("<w:sectPr").expect("a section's properties")];
+    assert!(body.contains("</w:tbl>"), "the transcript's table is written");
+    assert!(
+        body.trim_end().ends_with("</w:p>"),
+        "the body ends on its table, not a paragraph: …{}",
+        &body[body.len().saturating_sub(60)..]
+    );
+}
+
 #[test]
 fn the_heading_styles_carry_their_outline_level_for_the_navigation_pane() {
     let styles = part(Some(MINUTES), Include::all(), "word/styles.xml");
