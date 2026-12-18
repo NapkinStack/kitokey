@@ -172,6 +172,16 @@ fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_no
     assert!(telling::asked(&folder, true));
     // « Auto » and no number given: nothing runs.
     assert!(steps.written(&folder, &model(), true).unwrap().is_none());
+    // A voices.json whose number is no whole number, or is missing, keeps none: nothing runs.
+    for kept in [
+        r#"{"contract":"voices/v1","hint":"2"}"#,
+        r#"{"contract":"voices/v1"}"#,
+        r#"{"contract":"voices/v1","hint":-1}"#,
+    ] {
+        fs::write(folder.join(telling::FILE), kept).unwrap();
+        assert!(steps.written(&folder, &model(), true).unwrap().is_none(), "{kept}");
+    }
+    fs::remove_file(folder.join(telling::FILE)).unwrap();
     // Turned off: nothing asked, a number given is not kept, nothing runs.
     assert!(!telling::asked(&folder, false));
     assert!(steps.given(&folder, 2, Some(&model()), false).unwrap().is_none());
