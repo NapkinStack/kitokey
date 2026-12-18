@@ -95,7 +95,13 @@
           "track",
           "start",
           "voice"
-        ]
+        ],
+        "not": {
+          "description": "A voice's embedding is never kept in a file (#1230).",
+          "required": [
+            "embedding"
+          ]
+        }
       }
     }
   },
@@ -103,6 +109,12 @@
     "contract",
     "hint"
   ],
+  "not": {
+    "description": "A voice's embedding is never kept in a file (#1230).",
+    "required": [
+      "embedding"
+    ]
+  },
   "dependentRequired": {
     "told": [
       "made",

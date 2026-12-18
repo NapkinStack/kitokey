@@ -1033,6 +1033,11 @@ EXAMPLES["voices/v1/voices.schema.json"] = (
         {**_TOLD, "engine": "sherpa-onnx\nx"},
         {**_TOLD, "model": "a\nb"},
         {**_TOLD, "ran_on": "processor\n"},
+        # A voice's embedding is never kept in a file (#1230; ines, #1699): refused by its name, the objects
+        # left open so that a field added stays compatible (ADR-0005).
+        {**_TOLD, "told": [{**_SEGMENT, "embedding": [0.1]}]},
+        {**_TOLD, "embedding": [0.1]},
+        {**_KEPT, "embedding": None},
     ],
 )
 # What a voices.json holds only once made, or once an engine was asked (D198): absent before.
