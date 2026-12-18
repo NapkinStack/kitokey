@@ -21561,7 +21561,8 @@ def formats_managed(now: dt.datetime) -> None:
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         format_menu(browser, "quarterly", "duplicate")
         wait_for(browser, lambda b: len(b.execute_script(FORMAT_CARDS) or []) == len(listed) + 1, 5)
-        copy = (cards(browser) or [[None] * 3])[0][2]
+        before = {c[1] for c in listed}
+        copy = next((c[2] for c in cards(browser) or [] if c[1] not in before), None)
         check("D130 c3: one's own named near the limit duplicated: its copy's name cut to the limit's 40 characters, « copy » whole, no refusal",
               copy == "Quarterly review of the client acco copy" and len(copy) == 40 and browser.execute_script(wrong) is None,
               (copy, browser.execute_script(wrong)))
