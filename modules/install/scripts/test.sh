@@ -239,11 +239,32 @@ check("llm/build.sh on a Mac: Metal, its shaders embedded, no Vulkan, no OpenMP"
       and "Darwin" in recipe and "nproc" not in recipe, recipe)
 check("the Mac's app lays the same notices in its resources, before its seal (D102)",
       all(re.search(rf'^install -m644 \S+ "\$app/Contents/Resources/{re.escape(name)}"$', macbuild, re.M) for name in OWED)
-      and all(macbuild.index(f'"$app/Contents/Resources/{name}"') < macbuild.index('codesign --force --sign - "$app"') for name in OWED))
-each, bundle = "codesign --force --sign - \"$program\"", "codesign --force --sign - \"$app\""
+      and all(macbuild.index(f'"$app/Contents/Resources/{name}"') < macbuild.find('codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"') for name in OWED))
+each = 'codesign --force --sign - --entitlements "$here/helpers.entitlements" "$program"'
+bundle = 'codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"'
 check("signed ad hoc, each program then the bundle, last of all: its seal covers what is in it",
       each in macbuild and bundle in macbuild and macbuild.index(each) < macbuild.index(bundle)
-      and all(macbuild.index(step) < macbuild.index(bundle) for step in ("info.py", "iconutil")))
+      and all(macbuild.index(step) < macbuild.index(bundle) for step in ("info.py", "iconutil")), macbuild)
+# The Mac App Store's sandbox (D134, App Review 2.4.5 i): the app's entitlements and its helpers', each key
+# with its reason in an XML comment just before it, nothing true that is not named here.
+def entitled(name):
+    path = os.path.join(mac, name)
+    try:
+        text = open(path, encoding="utf-8").read()
+        held = plistlib.loads(text.encode())
+    except (OSError, ValueError) as error:
+        return {}, [f"{name}: {error}"]
+    unsaid = [key for key in held if not re.search(r"<!--[^>]*\w[^>]*-->\s*<key>" + re.escape(key) + "</key>", text)]
+    return held, unsaid
+SANDBOX = "com.apple.security.app-sandbox"
+app_held, app_unsaid = entitled("Kitokey.entitlements")
+check("the app is sandboxed with the microphone, the network as a client, and each key's reason beside it (D134 c1)",
+      app_held == {SANDBOX: True, "com.apple.security.device.audio-input": True, "com.apple.security.network.client": True,
+                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True}
+      and not app_unsaid, [app_held, app_unsaid])
+helpers_held, helpers_unsaid = entitled("helpers.entitlements")
+check("its helper programs inherit the app's sandbox and ask for nothing more, with their reasons (D134 c1)",
+      helpers_held == {SANDBOX: True, "com.apple.security.inherit": True} and not helpers_unsaid, [helpers_held, helpers_unsaid])
 with tempfile.TemporaryDirectory() as work:
     app = os.path.join(work, "Kitokey.app")
     subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
