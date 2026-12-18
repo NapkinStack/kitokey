@@ -781,6 +781,34 @@ pub struct Window {
     /// Shows: a meeting's page, as a status on the transcript. When: a redo left several lines a person named
     /// without a line in the new transcript; plural. At most: two lines. Placeholders: {} how many.
     pub voices_lost: &'static str,
+    /// The question after a call (PDR-0011 4, D202), its legend. Shows: a meeting's page, under its progress. When:
+    /// the voices step on, a dated transcript with a line of the call. At most: one line. Placeholders: none.
+    pub voices_asked: &'static str,
+    /// Shows: under the question's legend. When: with it. At most: one line. Placeholders: none.
+    pub voices_asked_hint: &'static str,
+    /// The last answer, the exact number asked next. Shows: an answer of the question. When: with it. At most: 3
+    /// characters. Placeholders: none.
+    pub voices_more: &'static str,
+    /// Shows: the exact number's field, its label. When: « 5+ » chosen. At most: 25 characters. Placeholders: none.
+    pub voices_exact: &'static str,
+    /// Shows: under the exact number's field. When: with it. At most: one line. Placeholders: none.
+    pub voices_exact_hint: &'static str,
+    /// Shows: the exact number's field, its buttons: keep it, then back to the answers. When: with it. At most: 12
+    /// characters each. Placeholders: none.
+    pub voices_exact_do: [&'static str; 2],
+    /// Shows: under the exact number's field, as an error. When: a number outside 5 to 20, or none. At most: one
+    /// line. Placeholders: none.
+    pub voices_exact_refused: &'static str,
+    /// Shows: the question answered « 1 ». When: kept. At most: one line. Placeholders: none.
+    pub voices_given_one: &'static str,
+    /// Shows: the question answered, 2 or more. When: kept. At most: one line. Placeholders: {} the number.
+    pub voices_given: &'static str,
+    /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
+    /// Placeholders: none.
+    pub voices_change: &'static str,
+    /// The voices step (ADR-0023, D202). Shows: Settings, « Après un enregistrement », a switch: its name, then its
+    /// line under it. When: always. At most: one line for the name, the line wraps. Placeholders: none.
+    pub voices_told: [&'static str; 2],
     /// Who spoke over the meeting, for whoever does not see the drawing.
     /// Shows: a meeting's page, as a name for a screen reader. When: screen reader: the
     /// speaking-time drawing. At most: no limit. Placeholders: none.
@@ -2443,6 +2471,20 @@ pub fn window(language: Language) -> Window {
             who_failed: "Name not saved: {}",
             voices_lost_one: "1 named line was not found in this version. The previous version keeps it.",
             voices_lost: "{} named lines were not found in this version. The previous version keeps them.",
+            voices_asked: "How many people were talking to you?",
+            voices_asked_hint: "not counting you · to tell their voices apart on the call’s lines",
+            voices_more: "5+",
+            voices_exact: "Number of people",
+            voices_exact_hint: "5 to 20, not counting you",
+            voices_exact_do: ["OK", "Back"],
+            voices_exact_refused: "Enter a number from 5 to 20.",
+            voices_given_one: "1 person was talking to you.",
+            voices_given: "{} people were talking to you.",
+            voices_change: "Change",
+            voices_told: [
+                "Tell the others’ voices apart",
+                "After the call, Kitokey asks how many people spoke, then shows “Voice 1”, “Voice 2”… on the call’s lines. On this computer, nothing leaves.",
+            ],
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
@@ -3086,6 +3128,20 @@ pub fn window(language: Language) -> Window {
             who_failed: "Nom non enregistré\u{a0}: {}",
             voices_lost_one: "1 ligne nommée n’a pas été retrouvée dans cette version. La version précédente la garde.",
             voices_lost: "{} lignes nommées n’ont pas été retrouvées dans cette version. La version précédente les garde.",
+            voices_asked: "Combien de personnes vous parlaient\u{202f}?",
+            voices_asked_hint: "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel",
+            voices_more: "5+",
+            voices_exact: "Nombre de personnes",
+            voices_exact_hint: "De 5 à 20, sans vous compter",
+            voices_exact_do: ["Valider", "Retour"],
+            voices_exact_refused: "Saisissez un nombre de 5 à 20.",
+            voices_given_one: "1 personne vous parlait.",
+            voices_given: "{} personnes vous parlaient.",
+            voices_change: "Modifier",
+            voices_told: [
+                "Distinguer les voix des autres",
+                "Après l’appel, Kitokey demande combien de personnes parlaient, puis affiche «\u{a0}Voix 1\u{a0}», «\u{a0}Voix 2\u{a0}»… sur les lignes de l’appel. Sur cet ordinateur, rien ne part.",
+            ],
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",

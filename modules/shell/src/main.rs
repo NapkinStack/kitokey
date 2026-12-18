@@ -1419,6 +1419,8 @@ fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: String) -> Resul
 fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
+    // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
+    shell.voices.given(&folder, hint, None, on).map_err(|error| shell.told(Failure::MeetingFile, error.to_string()))?;
     std::thread::spawn(move || voices_run(&app, &folder, on, Some(hint)));
     Ok(())
 }
@@ -2052,6 +2054,11 @@ struct Opened {
     /// The lines given a voice in the newest transcript kept that the one shown holds no line for (D131):
     /// the page says how many, the earlier version keeping them.
     voices_lost: usize,
+    /// The number of people who spoke on the call is asked on the page (PDR-0011 4, D202): the voices step on, a
+    /// dated transcript, a line on the call's track.
+    voices_asked: bool,
+    /// The number a person gave, as `voices.json` keeps it; none, not given.
+    voices_given: Option<u32>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -2264,6 +2271,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
         voices_lost,
+        voices_asked: telling::asked(&folder, shell.settings().voices),
+        voices_given: telling::hint(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
     })
@@ -3233,6 +3242,8 @@ struct SettingsShown {
     reminder: bool,
     /// J, K and « ? » taken as shortcuts (D128).
     single_keys: bool,
+    /// The voices step after a transcript, and its question (D202).
+    voices: bool,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -3354,6 +3365,7 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
         after: settings.after,
         reminder: settings.reminder,
         single_keys: settings.single_keys,
+        voices: settings.voices,
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -3427,6 +3439,8 @@ struct Change {
     folded: Option<bool>,
     /// J, K and « ? » taken as shortcuts or not (D128).
     single_keys: Option<bool>,
+    /// The voices step after a transcript, on or off (D202).
+    voices: Option<bool>,
     /// The language Kitokey speaks (D64): `fr`, `en`, or empty for the system's.
     language: Option<String>,
     /// Every window's look (D98).
@@ -3515,6 +3529,9 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     }
     if let Some(single_keys) = change.single_keys {
         settings.single_keys = single_keys;
+    }
+    if let Some(voices) = change.voices {
+        settings.voices = voices;
     }
     if let Some(appearance) = change.appearance {
         settings.appearance = appearance;
