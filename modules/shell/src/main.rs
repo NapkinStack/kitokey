@@ -436,6 +436,7 @@ fn main() {
             freed,
             minutes_redo,
             formats_offered,
+            format_changed,
             making_cancelled,
             context_shown,
             context_saved,
@@ -1444,35 +1445,44 @@ fn minutes_redo(
     Ok(())
 }
 
-/// A format as *Refaire…* offers it and the summary's line names it (D130): its structure, a
-/// person's own name — a built-in one is named by the page's words —, and whether it is the default.
-#[derive(serde::Serialize)]
-struct FormatOffered {
-    structure: String,
-    name: Option<String>,
-    default: bool,
-    shown: bool,
+/// The formats: those offered in Settings' order, then the built-in ones hidden (`formats::offered`).
+#[tauri::command]
+fn formats_offered(shell: State<'_, Shell>) -> Vec<formats::Offered> {
+    formats::offered(&shell.settings().formats)
 }
 
-/// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
-/// in one still names it.
+/// What Settings is told of a change to the formats (D130): the structure it concerns, or why it was
+/// refused — nothing changed then —, and the formats as they stand.
+#[derive(serde::Serialize)]
+struct FormatAnswer {
+    structure: Option<String>,
+    refused: Option<formats::Refused>,
+    formats: Vec<formats::Offered>,
+}
+
+/// A change to the formats, from Settings (D130): applied to the settings read again, written, and
+/// held, so « Refaire… » offers the result at once.
 #[tauri::command]
-fn formats_offered(shell: State<'_, Shell>) -> Vec<FormatOffered> {
-    let formats = shell.settings().formats;
-    let shown = formats.shown();
-    let hidden = formats::BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
-    shown
-        .iter()
-        .copied()
-        .map(|structure| (structure, true))
-        .chain(hidden.map(|structure| (structure, false)))
-        .map(|(structure, offered)| FormatOffered {
-            structure: structure.into(),
-            name: formats.own(structure).map(|format| format.name.clone()),
-            default: formats.default == structure,
-            shown: offered,
-        })
-        .collect()
+fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<FormatAnswer, Told> {
+    let _saving = shell.saving.lock().unwrap();
+    let mut settings = shell.read_or_told()?;
+    let answer = settings.formats.change(change, shell.language());
+    if let Err(refused) = answer {
+        return Ok(FormatAnswer {
+            structure: None,
+            refused: Some(refused),
+            formats: formats::offered(&settings.formats),
+        });
+    }
+    shell.write_or_told(&settings)?;
+    tracing::info!("shell.format_changed");
+    let formats = formats::offered(&settings.formats);
+    *shell.settings.lock().unwrap() = settings;
+    Ok(FormatAnswer {
+        structure: answer.ok(),
+        refused: None,
+        formats,
+    })
 }
 
 /// « Annuler » on a meeting's page (D92, the decider's word of 2026-11-13): what is being made of

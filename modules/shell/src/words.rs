@@ -1690,6 +1690,12 @@ pub struct Window {
     /// Shows: Redo…'s list of formats, and the summary's line naming its format. When: a built-in
     /// format is offered or named. At most: about 20 characters. Placeholders: none.
     pub format_names: [&'static str; 6],
+    /// What goes in each section of the six built-in formats, as a person's copy of one starts with
+    /// it (D130): in `formats::BUILT_IN`'s order, each its sections in `minutes/v5`'s order.
+    /// Shows: Settings, « Formats », the editor of a built-in format duplicated, in a section's
+    /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
+    /// line. Placeholders: none.
+    pub format_abouts: [&'static [&'static str]; 6],
     /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
     /// minutes. At most: about 12 characters. Placeholders: none.
     pub redo_format: &'static str,
@@ -2759,6 +2765,40 @@ pub fn window(language: Language) -> Window {
             free_done: "Done. Moved to the trash.",
             redo_title: "Write the summary again",
             format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            format_abouts: [
+                &[
+                    "What the meeting was for and what came out of it.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                    "What was decided, the figures, the dates, what stays open.",
+                ],
+                &[
+                    "What each person said of their work since last time.",
+                    "Feedback given or asked for, either way.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                ],
+                &[
+                    "What each person did and will do next.",
+                    "What stops someone, and who can help.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                ],
+                &[
+                    "The client’s situation and what they need.",
+                    "The client’s questions and objections, and the answers given.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                ],
+                &[
+                    "The candidate’s background, as said in the meeting.",
+                    "What the candidate answered, question by question.",
+                    "What the candidate asked, and the answers given.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                ],
+                &[
+                    "Where the project stands against its plan.",
+                    "Each risk or issue raised.",
+                    "What was decided.",
+                    "Every task agreed on or asked for: what — who — by when.",
+                ],
+            ],
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -3422,6 +3462,40 @@ pub fn window(language: Language) -> Window {
                 "Appel client",
                 "Entretien",
                 "Revue de projet",
+            ],
+            format_abouts: [
+                &[
+                    "À quoi servait la réunion, et ce qui en est sorti.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Ce qui a été décidé, les chiffres, les dates, ce qui reste ouvert.",
+                ],
+                &[
+                    "Ce que chacun a dit de son travail depuis la dernière fois.",
+                    "Les retours donnés ou demandés, dans un sens comme dans l’autre.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                ],
+                &[
+                    "Ce que chacun a fait, et ce qu’il fera ensuite.",
+                    "Ce qui bloque quelqu’un, et qui peut l’aider.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                ],
+                &[
+                    "La situation du client et ce dont il a besoin.",
+                    "Les questions et les objections du client, et les réponses données.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                ],
+                &[
+                    "Le parcours de la personne candidate, tel qu’il a été dit.",
+                    "Ce que la personne candidate a répondu, question par question.",
+                    "Ce que la personne candidate a demandé, et les réponses données.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                ],
+                &[
+                    "Où en est le projet par rapport à son plan.",
+                    "Chaque risque ou problème soulevé.",
+                    "Ce qui a été décidé.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                ],
             ],
             redo_format: "Format",
             format_default: "{} (par défaut)",
