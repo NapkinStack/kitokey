@@ -245,7 +245,7 @@ select:hover { border-color: var(--edge); }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover { border-color: var(--edge); }
 .folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
-.field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+.field input, #voices-exact { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
@@ -560,8 +560,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #voices-asked .seg > label { min-height: 44px; min-width: 52px; justify-content: center; }
 #voices-asked .seg > label > svg { display: none; }
 #voices-asked .voices-exact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-#voices-exact { width: 88px; min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid; border-color: var(--line);
-  border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+#voices-exact { width: 88px; }
 #voices-asked .note.warn { margin: 0; }
 #voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 #voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
