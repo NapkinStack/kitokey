@@ -40,6 +40,10 @@ provides:
     version: v1
     path: contracts/transcript/v1
     stability: experimental      # experimental | stable | deprecated
+  - contract: voices
+    version: v1
+    path: contracts/voices/v1
+    stability: experimental      # experimental | stable | deprecated
 #  - contract: transcription-api
 #    version: v1
 #    path: contracts/transcription-api/v1
@@ -79,6 +83,15 @@ dependencies:
     purpose: Whisper on this machine, through whisper.cpp built with the module — the engine every system can run
     adr: docs/adr/0003-transcribe-behind-one-interface-whisper-on-the-graphics-card.md
     exit_strategy: One file, src/whisper.rs, behind the Engine interface of src/step.rs; another engine is another file.
+  - name: sherpa-onnx
+    purpose: >
+      Tells the voices of the call's track apart on this machine — segmentation, embedding and
+      clustering as ONNX files — in the voices program (voices/), never linked with whisper.cpp (D199)
+    adr: docs/adr/0023-the-voices-told-apart-behind-one-interface-beside-transcription-s.md
+    exit_strategy: >
+      k2-fsa's own binding (Apache-2.0), pinned at 2.0.4, its prebuilt archive checked against
+      voices/sherpa-onnx.sha256 by voices/build.rs; one program, voices/, behind the Diarizer
+      interface; another engine is another type behind it.
   - name: rubato
     purpose: Brings a track of any rate to the 16,000 samples a second an engine hears
     adr: docs/adr/0004-the-audio-as-recorded-is-kept-everything-else-is-derived.md
@@ -140,8 +153,14 @@ dependencies:
 # description (fitness M7): declare them before its first file of code.
 commands:
   bootstrap: bash scripts/bootstrap.sh
-  check: bash -n scripts/release.sh && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-  test: cargo test --locked
+  check: >-
+    bash -n scripts/release.sh && bash -n voices/scripts/fetch-sherpa-onnx.sh
+    && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+    && (cd voices && bash scripts/fetch-sherpa-onnx.sh && cargo fmt --check
+    && cargo clippy --locked --all-targets -- -D warnings)
+  test: >-
+    cargo test --locked
+    && (cd voices && bash scripts/fetch-sherpa-onnx.sh && cargo test --locked)
   run: cargo run --locked --release --
   clean: cargo clean
   release: bash scripts/release.sh

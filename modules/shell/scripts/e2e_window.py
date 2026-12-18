@@ -21133,6 +21133,8 @@ def engine_cards_drawn(now: dt.datetime) -> None:
             for (const radio of copy.querySelectorAll('input[type=radio]')) radio.name += '-audit';
             dialog.append(copy);
             document.body.append(dialog); dialog.showModal();
+            // Its pop ended before it is measured: from opacity 0, its first frame is what the audit leaves out (#1713).
+            dialog.getAnimations({ subtree: true }).forEach((a) => a.finish());
             return [...dialog.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.place')).map((c) => {
               const box = (e) => e.getBoundingClientRect();
               const model = box(c.querySelector('.where')), place = box(c.querySelector('.place'));
@@ -21144,7 +21146,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               " nothing drawn over anything else nor a card's part out of line with its siblings' (D195, #1574)",
               sorted(d[:2] for d in drawn) == [["Mistral 7b", "Sur cet ordinateur"], ["Qwen3 8b", "Sur cet ordinateur"]]
               and all(d[2] for d in drawn) and audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
-              {"drawn": drawn, "overlaps": audit["overlaps"], "cards": audit["cards"]})
+              {"drawn": drawn, "boxes": audit["boxes"], "overlaps": audit["overlaps"], "cards": audit["cards"]})
         hear = cards["settings-transcribe"]["cards"]
         check("to transcribe, no Whisper model in the scenario's folder: « Auto » the default one, to download at its size",
               hear[0]["engine"] == "auto" and hear[0]["state"] == "download" and hear[0]["said"] == "À télécharger · 874 Mo".replace(" ", " ")

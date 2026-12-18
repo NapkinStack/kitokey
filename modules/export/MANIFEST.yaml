@@ -120,6 +120,18 @@ dependencies:
       and Windows; already built as typst's (MIT)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: system() in src/main.rs; a list of the system's font folders read by hand replaces it.
+  - name: tracing
+    purpose: The outcome the program logs, as an event of a run under the making's id (ADR-0007)
+    adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md
+    exit_strategy: The info! and error! calls of export() in src/main.rs; any logging facade replaces them.
+  - name: tracing-subscriber
+    purpose: Writes those events as JSON lines, at the level asked
+    adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md
+    exit_strategy: One function, start in src/log.rs.
+  - name: tracing-appender
+    purpose: A file a day
+    adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md
+    exit_strategy: One function, start in src/log.rs.
 #  - name:
 #    purpose:
 #    adr:

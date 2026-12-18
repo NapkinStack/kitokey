@@ -32,7 +32,7 @@ Turns the audio of a session into a timestamped transcript.
   One measure for both, a line from a span's first sample to its last, failed its
   verification: it changed what a first-form session gives, and was twice as strict away
   from zero.
-- It says who spoke only as the two files do — `me`, `others`, and each segment's `track`, `local` or `remote`. Telling several voices of one file apart is not done here: a segment's `voice` is written `null`, its place kept (ADR-0004, rule 6).
+- The transcript says who spoke only as the two files do — `me`, `others`, and each segment's `track`, `local` or `remote`: a segment's `voice` is written `null`, its place kept (ADR-0004, rule 6). The voices of the call's track are told apart after it, by the voices program (`voices/`, ADR-0023), into `voices.json` (`voices/v1`); it never writes `transcript.jsonl`, never names a segment of `local`, and keeps the engine's turns in `derived/turns.json` — times and labels, never an embedding (#1230) — read back when run again with the same engine, model and number (D93).
 - It fetches no model: the model file is the caller's to give. It contacts no host but the service named with `--provider` (D43, ADR-0013), sending each span there; the key comes from `KITOKEY_PROVIDER_KEY`, written nowhere, never logged.
 - It writes nothing beside the transcript but `derived/`: what the engine heard, made from the tracks, never the tracks themselves (ADR-0004, rule 4).
 
@@ -72,4 +72,5 @@ Turns the audio of a session into a timestamped transcript.
 
 - The graphics card: `cargo build --locked --release --features vulkan`, where the system has Vulkan and its headers. The standard verbs build for the processor.
 - On a Mac, `--features metal`; on Windows, `--features vulkan` with `VULKAN_SDK` set, and `build.rs` delays `vulkan-1.dll` (`/DELAYLOAD`) while `src/loader.rs`'s delay-load hooks stand in for its `vkGetInstanceProcAddr` where it is absent (ADR-0003's amendment, D183): a Windows without a graphics driver still starts the program, which hears on the processor.
+- The voices step's measure (D199's criteria 1 and 5): `voices/scripts/bench.py`, run by `.github/workflows/voices-bench.yml` on one draw of the bench's call — the transcript is the truth's turns, the Piper voices pinned in `voices/scripts/piper-voices.sha256`, the models the registry's first `voices` entry.
 - Where Whisper ran is read from whisper.cpp's own log as it starts a state (`ran_on` in `src/whisper.rs`), heard through whisper-rs's tracing for that call alone: never from the features the program was built with (D185). `scripts/where_it_ran.py` is what the Mac's and Windows's app jobs run.

@@ -30,6 +30,9 @@ if [ -z "$target" ]; then
     (cd "$here" && cargo clean --release -p whisper-rs-sys && cargo build --locked --release ${features[@]+"${features[@]}"})
   fi
   cp "${CARGO_TARGET_DIR:-$here/target}/release/kitokey-transcription$exe" "$dist/"
+  # The voices program (D199), a crate of its own: built and its binding tried on this system, its
+  # sherpa-onnx archive checked against voices/sherpa-onnx.sha256. Not shipped until the shell starts it (D200).
+  (cd "$here/voices" && bash scripts/fetch-sherpa-onnx.sh && CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/voices/target}/voices" cargo test --locked --release) || exit 1
   # On a Mac, Apple's SpeechAnalyzer through a Swift program of its own, beside it (D42, ADR-0012).
   if [ "$(uname -s)" = Darwin ]; then
     swift build -c release --package-path "$here/speech"
