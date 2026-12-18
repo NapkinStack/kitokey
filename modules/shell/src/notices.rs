@@ -1,6 +1,6 @@
 //! The components' licences « À propos » opens (D208, #1331): the shell's notice as its package laid it beside
-//! the program, read from the disk, with no network. Each package lays it in its own place (modules/install's
-//! README, « What every package owes its third parties »); a build run from the tree has none, and « À propos »
+//! the program, read from the disk, with no network. Each package lays it in its own place, as the packages' README
+//! says (« What every package owes its third parties »); a build run from the tree has none, and « À propos »
 //! then opens the repository's copy.
 use std::path::{Path, PathBuf};
 
