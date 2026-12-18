@@ -21476,10 +21476,20 @@ def formats_managed(now: dt.datetime) -> None:
         for _ in range(40):
             ActionChains(browser).send_keys(Keys.TAB).perform()
             stops.append(browser.execute_script("return document.activeElement?.closest('dialog.format-editor') ? document.activeElement.id || 'in' : 'out'"))
+        # Forty Tabs end on a section's icon button, its tooltip shown by the focus: the first Escape is the tooltip's
+        # (WCAG 2.2 SC 1.4.13 Dismissible, #1576), the editor kept; the second closes the editor.
+        tipped = ("const at = document.activeElement; const tip = at?.closest('.tipped')?.querySelector(':scope > .tooltip');"
+                  " return [at?.id ?? null, !!tip && getComputedStyle(tip).visibility === 'visible', !!document.querySelector('dialog.format-editor[open]')]")
+        before = browser.execute_script(tipped)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: not b.execute_script(tipped)[1], 3)
+        hushed = browser.execute_script(tipped)
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         back = wait_for(browser, lambda b: editor(b) is None and b.execute_script(focused) == "format-new", 3)
-        check("D130 c5: Tab goes round the editor's controls, never out (APG Dialog); Escape closes it, the focus back on « Nouveau format »",
-              "out" not in stops and "format-save" in stops and "format-add" in stops and back, (stops, browser.execute_script(focused)))
+        check("D130 c5: Tab goes round the editor's controls, never out (APG Dialog); a tooltip's Escape first, then Escape closes it, the focus back on « Nouveau format »",
+              "out" not in stops and "format-save" in stops and "format-add" in stops
+              and before[1:] == [True, True] and hushed == [before[0], False, True] and back,
+              (stops, before, hushed, browser.execute_script(focused)))
 
         # « Refaire… » offers the result at once, no restart.
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
