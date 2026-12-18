@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "voices.json: the voices a step told apart on a transcript's call track",
+  "description": "voices/v1 — one JSON object, written beside then renamed, replaced whole when made again (ADR-0023). What a schema cannot say is on the contract's page: that a segment is known by its start on the remote track of the transcript whose made it names, that a label is the same for one voice throughout the file and numbered in the order the voices first speak, and that a file naming another transcript's made is not read.",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "const": "voices/v1"
+    },
+    "hint": {
+      "description": "The number of voices the person gave, exact, which the engine was asked to find; null: none was given, for an engine that needs none.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "aligned_on": {
+      "description": "The transcript the voices were aligned on: its complete line's made, as transcript/v1 writes it. Absent: not made yet, a number kept until the transcript is complete.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    },
+    "engine": {
+      "description": "What told the voices apart. Absent: no engine was asked — a number of one, or not made yet.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    },
+    "model": {
+      "description": "The engine's models, as it names them. Absent with engine.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    },
+    "made": {
+      "description": "When the voices were made: RFC 3339 with its offset, as the page says — the page's promise, not this schema's. Absent: not made yet.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    },
+    "made_in": {
+      "description": "The time the step took, from its start to its writing, in seconds. Absent: not measured.",
+      "$ref": "#/$defs/seconds"
+    },
+    "cost": {
+      "description": "The price the service reported, as it reported it; never an estimate. With its currency, or neither.",
+      "type": "number",
+      "minimum": 0
+    },
+    "currency": {
+      "description": "That price's currency, an ISO 4217 code: three capital letters.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}",
+      "maxLength": 3
+    },
+    "ran_on": {
+      "description": "Where the engine ran, as the engine itself said it: processor, or the name of the graphics device it took. Absent: the engine said nothing of it.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "[\\n\\r]"
+      }
+    },
+    "told": {
+      "description": "Each segment of the remote track whose voice was told, known by its start, and its voice. A segment absent has no voice told. Absent: not made yet.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "const": "remote"
+          },
+          "start": {
+            "$ref": "#/$defs/seconds"
+          },
+          "voice": {
+            "description": "A producer's label: the voice's number, counted from 1 in the order the voices first speak — never a person's label, which starts with # (transcript/v1).",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "not": {
+              "pattern": "[\\n\\r]"
+            }
+          }
+        },
+        "required": [
+          "track",
+          "start",
+          "voice"
+        ],
+        "not": {
+          "description": "A voice's embedding is never kept in a file (#1230).",
+          "required": [
+            "embedding"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "contract",
+    "hint"
+  ],
+  "not": {
+    "description": "A voice's embedding is never kept in a file (#1230).",
+    "required": [
+      "embedding"
+    ]
+  },
+  "dependentRequired": {
+    "told": [
+      "made",
+      "aligned_on"
+    ],
+    "made": [
+      "told"
+    ],
+    "engine": [
+      "told",
+      "model"
+    ],
+    "model": [
+      "engine"
+    ],
+    "cost": [
+      "currency"
+    ],
+    "currency": [
+      "cost"
+    ]
+  },
+  "$defs": {
+    "seconds": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>D201 — après un enregistrement</title>
+<!-- The source of the images beside it, rendered at 1280 px wide by chromium-browser --headless.
+     Its colours, chips, buttons, segmented controls and banners are the shell's own design system,
+     read from modules/shell/ui/tokens.css and components.css; only the board's layout is drawn here.
+     ?dark draws the dark theme, ?en the English words. Every pane is drawn at its size (1:1). -->
+<link rel="stylesheet" href="../../../../modules/shell/ui/tokens.css">
+<link rel="stylesheet" href="../../../../modules/shell/ui/components.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1280px; padding: 34px; background: var(--color-canvas); color: var(--color-text); font: var(--fs-body)/1.45 var(--font-text); }
+  section { margin-bottom: 40px; }
+  h1 { margin: 0 0 6px; font: 700 26px var(--font-display); }
+  .lead { margin: 0 0 30px; color: var(--color-text-soft); max-width: 900px; }
+  h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-soft); }
+  .note { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--color-warning-ground); color: var(--color-warning); font-size: 13px; line-height: 1.4; max-width: 1212px; }
+  .note b { display: block; margin-bottom: 2px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; }
+  .tag { display: inline-block; margin-bottom: 8px; font: 600 12px var(--font-text); color: var(--color-text-faint); }
+
+  /* A pane of the window, cropped: the meeting's page as the window draws it beside the sidebar. */
+  .pane { width: 1212px; background: var(--color-canvas); border: 1px solid var(--color-divider); border-radius: 12px; overflow: hidden; }
+  .pane.half { width: 594px; }
+  /* Two states of the same page, one above the other at the page's own width: side by side, the chain would wrap where the window never does. */
+  .row.stack { flex-direction: column; }
+  .row.stack .pane.half { width: 1212px; }
+  .head { display: flex; align-items: flex-end; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--color-divider); }
+  .head .date { color: var(--color-text-soft); font-size: 13px; }
+  .head h3 { margin: 0; font: 700 24px var(--font-display); }
+  .head .len { color: var(--color-text-soft); font-size: 13px; margin-bottom: 4px; }
+  .body { padding: 20px 24px 24px; display: grid; gap: 16px; }
+  .card { background: var(--color-surface); border-radius: var(--r-xl); box-shadow: var(--e1); padding: 20px 24px; }
+  .card .title { font: 600 13px var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-soft); }
+
+  /* The chain of steps: joined pills, each its state said in words and drawn by its icon, never by colour alone. */
+  .chain { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+  .step { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text-soft); font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .step small { font-weight: 400; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+  .step.running { background: var(--color-tint); color: var(--color-accent); }
+  .step.done { background: var(--color-success-ground); color: var(--color-success); }
+  .step.failed { background: var(--color-warning-ground); color: var(--color-warning); }
+  .step.off { background: transparent; border: 1px dashed var(--color-edge); color: var(--color-text-faint); }
+  .join { width: 18px; height: 2px; background: var(--color-edge); flex: none; }
+  .step svg, .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .bar { height: 4px; border-radius: 2px; background: var(--color-sunken); overflow: hidden; margin-top: 14px; }
+  .bar i { display: block; height: 100%; width: 38%; background: var(--color-accent); }
+  .chainline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+  /* The question: a region of the page (role=status), never a dialog; a radio group, 44 px targets. */
+  .ask { margin-top: 16px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--color-sunken); display: grid; gap: 10px; }
+  .ask legend, .ask .legend { font-weight: 600; font-size: 15px; padding: 0; }
+  .ask .hint { color: var(--color-text-soft); font-size: 13px; margin-top: -8px; }
+  .count { display: inline-flex; gap: 6px; }
+  .count label { display: grid; place-items: center; min-width: 52px; height: 44px; padding: 0 14px; border-radius: var(--r-md); background: var(--color-surface); border: 1px solid var(--color-divider); font-weight: 600; font-size: 16px; color: var(--color-text); }
+  .count label.on { border: 2px solid var(--color-accent); background: var(--color-tint); color: var(--color-accent); }
+  .count label.ring { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .numfield { display: inline-flex; align-items: center; gap: 8px; }
+  .numfield input { width: 88px; height: 44px; padding: 0 12px; border-radius: var(--r-md); border: 2px solid var(--color-accent); background: var(--color-surface); color: var(--color-text); font: 600 16px var(--font-text); outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .said { display: flex; align-items: center; gap: 10px; color: var(--color-text); font-size: 14px; }
+  .said .button { min-height: 32px; }
+  .quiet { color: var(--color-text-soft); font-size: 13px; }
+
+  /* The transcript's lines, as the page draws them; a voice in its colour and its words. */
+  .lines { display: grid; gap: 14px; margin-top: 12px; }
+  .line { display: grid; grid-template-columns: 56px 1fr 28px; gap: 4px 12px; align-items: start; }
+  .line time { color: var(--color-text-soft); font: 13px ui-monospace, monospace; padding-top: 2px; }
+  .who { font-weight: 600; font-size: 13.5px; color: var(--color-voice-others); }
+  .who.you { color: var(--color-voice-you); }
+  .who.none { color: var(--color-text-faint); font-weight: 400; font-style: italic; }
+  .line p { margin: 2px 0 0; }
+  .line .pen { color: var(--color-text-faint); }
+  .vchip { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-voice-others); }
+  .dot.v2 { background: transparent; border: 2px solid var(--color-voice-others); }
+  .dot.v3 { border-radius: 2px; }
+  .naming { grid-column: 2 / 4; margin-top: 6px; padding: 12px 14px; border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e2); display: grid; gap: 10px; max-width: 520px; }
+  .naming input[type=text] { height: 36px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--color-edge); background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text); outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .naming .scope { display: flex; gap: 16px; font-size: 14px; }
+  .naming .actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Settings' « Après un enregistrement », as Settings draws a section. */
+  .settings { width: 680px; }
+  .sec { background: var(--color-surface); border-radius: var(--r-xl); box-shadow: var(--e1); padding: 20px 24px; display: grid; gap: 14px; }
+  .sec h4 { margin: 0; font: 700 var(--fs-title-sm) var(--font-text); }
+  .setrow { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-divider); }
+  .setrow:first-of-type { border-top: 0; }
+  .setrow .txt { flex: 1; }
+  .setrow .txt b { display: block; font-weight: 600; }
+  .setrow .txt span { color: var(--color-text-soft); font-size: 13.5px; }
+  .switch { width: 40px; height: 24px; border-radius: 12px; background: var(--color-sunken); border: 1px solid var(--color-edge); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-text-soft); }
+  .switch.on { background: var(--color-accent); border-color: var(--color-accent); }
+  .switch.on::after { left: 19px; background: var(--color-on-accent); }
+  .state { font-size: 13px; color: var(--color-text-soft); min-width: 92px; text-align: right; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
+  <symbol id="wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+  <symbol id="redo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+</svg>
+
+<h1 data-en="D201 — after a recording, drawn before it is built">D201 — après un enregistrement, dessiné avant d’être construit</h1>
+<p class="lead" data-en="The meeting's page once the recording stops: the steps as joined pills, the question of the number of people, the voices on the lines and naming one; then Settings' step. Words are proposals; yellow notes are the author's proposals for the decider.">La page de la réunion une fois l’enregistrement arrêté : les étapes en pastilles jointes, la question du nombre de personnes, les voix sur les lignes et le nommage d’une voix ; puis l’étape dans les Réglages. Les mots sont des propositions ; les notes jaunes sont celles de l’autrice pour le décideur.</p>
+
+<!-- 1 · Just stopped: transcribing, the question asked, not answered (running · empty). -->
+<section>
+  <h2 data-en="1 · Just stopped: the transcript running, the question asked (1:1)">1 · Juste arrêté : la transcription en cours, la question posée (1:1)</h2>
+  <div class="pane">
+    <div class="head"><div><div class="date" data-en="Mon 14 Dec · 10:30">lun. 14 déc. · 10:30</div><h3 data-en="Weekly with the agency">Point hebdo avec l’agence</h3></div><span class="len">42 min</span></div>
+    <div class="body">
+      <div class="card">
+        <div class="chainline">
+          <div class="chain" role="list">
+            <span class="step running" role="listitem"><svg><use href="#spin"/></svg><span data-en="Transcript">Transcription</span> <small>38 %</small></span>
+            <span class="join"></span>
+            <span class="step" role="listitem"><svg><use href="#users"/></svg><span data-en="Voices">Voix</span> <small data-en="waits for a number">attend un nombre</small></span>
+            <span class="join"></span>
+            <span class="step" role="listitem"><svg><use href="#wait"/></svg><span data-en="Summary">Compte rendu</span> <small data-en="next">ensuite</small></span>
+          </div>
+          <button class="button icon" aria-label="Arrêter" title="Arrêter"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="bar"><i></i></div>
+        <fieldset class="ask" role="status" aria-live="polite" style="border:0;margin-top:16px">
+          <legend class="legend" data-en="How many people were talking to you?">Combien de personnes vous parlaient ?</legend>
+          <div class="hint" data-en="not counting you · to tell their voices apart on the call's lines">sans vous compter · pour distinguer leurs voix sur les lignes de l’appel</div>
+          <div class="count" role="radiogroup"><label>1</label><label>2</label><label>3</label><label>4</label><label>5+</label></div>
+        </fieldset>
+      </div>
+      <div class="quiet" data-en="The transcript fills in below as it is written; nothing waits for the answer.">La transcription s’affiche ci-dessous au fil de l’écriture ; rien n’attend la réponse.</div>
+    </div>
+  </div>
+  <div class="note"><b data-en="Proposal — the question lives inside the progress card">Proposition — la question vit dans la carte de progression</b><span data-en="It is a region of the page, not a dialog (PDR-0011 4): it takes no focus and is announced politely once. Five answers in one radio group, one Tab stop, arrows inside, each 44 px high. The minutes pill never waits for the voices: the chain is read left to right, but « Summary » may finish first.">C’est une région de la page, pas une boîte de dialogue (PDR-0011, 4) : elle ne prend pas le focus et elle est annoncée poliment une fois. Cinq réponses en un groupe radio, un seul arrêt de Tab, les flèches à l’intérieur, 44 px de haut chacune. La pastille du compte rendu n’attend jamais les voix : la chaîne se lit de gauche à droite, mais « Compte rendu » peut finir le premier.</span></div>
+</section>
+
+<!-- 2 · Answered, and « 5+ ». -->
+<section>
+  <h2 data-en="2 · Answered « 3 », and « 5+ » asking the exact number (1:1)">2 · Répondu « 3 », et « 5+ » qui demande le nombre exact (1:1)</h2>
+  <div class="row stack">
+    <div class="pane half"><div class="body">
+      <span class="tag" data-en="Answered">Répondu</span>
+      <div class="card">
+        <div class="chain">
+          <span class="step running"><svg><use href="#spin"/></svg><span data-en="Transcript">Transcription</span> <small>61 %</small></span><span class="join"></span>
+          <span class="step"><svg><use href="#wait"/></svg><span data-en="3 voices">3 voix</span> <small data-en="next">ensuite</small></span><span class="join"></span>
+          <span class="step"><svg><use href="#wait"/></svg><span data-en="Summary">Compte rendu</span></span>
+        </div>
+        <div class="bar"><i style="width:61%"></i></div>
+        <div class="ask"><div class="said"><svg class="ico"><use href="#users"/></svg><span data-en="3 people were talking to you.">3 personnes vous parlaient.</span><button class="button secondary small" data-en="Change">Modifier</button></div></div>
+      </div>
+    </div></div>
+    <div class="pane half"><div class="body">
+      <span class="tag" data-en="« 5+ » chosen: the field in its place, focused">« 5+ » choisi : le champ à sa place, focalisé</span>
+      <div class="card">
+        <div class="chain">
+          <span class="step running"><svg><use href="#spin"/></svg><span data-en="Transcript">Transcription</span> <small>61 %</small></span><span class="join"></span>
+          <span class="step"><svg><use href="#users"/></svg><span data-en="Voices">Voix</span></span><span class="join"></span>
+          <span class="step"><svg><use href="#wait"/></svg><span data-en="Summary">Compte rendu</span></span>
+        </div>
+        <div class="ask">
+          <div class="legend" data-en="How many people were talking to you?">Combien de personnes vous parlaient ?</div>
+          <div class="numfield"><input value="7" aria-label="Nombre de personnes"><button class="button primary small" data-en="OK">Valider</button><button class="button secondary small" data-en="Back">Retour</button></div>
+          <div class="hint" style="margin-top:0" data-en="5 to 20, not counting you">De 5 à 20, sans vous compter</div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note"><b data-en="Proposal — an answer folds the question into one line">Proposition — une réponse replie la question en une ligne</b><span data-en="« 3 people were talking to you. Change »: the answer is said, and changing it runs the voices again, never the transcript (PDR-0011 4). « 1 » folds it the same way, and the « Voices » pill becomes « Not separated », dashed. « 5+ » opens a number field in the same place, the focus moved there by the gesture; 20 is the field's top (a proposal: the engine takes any number).">« 3 personnes vous parlaient. Modifier » : la réponse est dite, et la changer relance les voix, jamais la transcription (PDR-0011, 4). « 1 » la replie de même, et la pastille « Voix » devient « Non séparées », en pointillés. « 5+ » ouvre un champ numérique au même endroit, le focus y étant déplacé par le geste ; 20 est la borne du champ (une proposition : le moteur accepte n’importe quel nombre).</span></div>
+</section>
+
+<!-- 3 · Done: the chain, then the lines with their voices. -->
+<section>
+  <h2 data-en="3 · Done: every step made, the call's lines with « Voice 1 », « Voice 2 », « Voice 3 » (1:1)">3 · Terminé : chaque étape faite, les lignes de l’appel avec « Voix 1 », « Voix 2 », « Voix 3 » (1:1)</h2>
+  <div class="pane">
+    <div class="body">
+      <div class="card" style="padding:14px 24px">
+        <div class="chainline">
+          <div class="chain">
+            <span class="step done"><svg><use href="#check"/></svg><span data-en="Transcript">Transcription</span></span><span class="join"></span>
+            <span class="step done"><svg><use href="#check"/></svg><span data-en="3 voices">3 voix</span></span><span class="join"></span>
+            <span class="step done"><svg><use href="#check"/></svg><span data-en="Summary">Compte rendu</span></span>
+          </div>
+          <span class="quiet" data-en="Made on this computer · hidden when the page is left">Fait sur cet ordinateur · masqué en quittant la page</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="title" data-en="Transcript">Transcription</div>
+        <div class="lines">
+          <div class="line"><time>00:00</time><div><span class="who you" data-en="You">Vous</span><p data-en="Shall we start with the schedule?">On commence par le planning ?</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+          <div class="line"><time>00:04</time><div><span class="who vchip"><i class="dot"></i><span data-en="Voice 1">Voix 1</span></span><p data-en="Yes, the mock-ups are ready for Friday.">Oui, les maquettes sont prêtes pour vendredi.</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+          <div class="line"><time>00:11</time><div><span class="who vchip"><i class="dot v2"></i><span data-en="Voice 2">Voix 2</span></span><p data-en="I still need the client's logo.">Il me manque encore le logo du client.</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+          <div class="line"><time>00:15</time><div><span class="who vchip"><i class="dot v3"></i><span data-en="Voice 3">Voix 3</span></span><p data-en="I'll send it tonight.">Je vous l’envoie ce soir.</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+          <div class="line"><time>00:19</time><div><span class="who none" data-en="The others">Les autres</span><p data-en="(a line no turn covers: no voice drawn)">(une ligne qu’aucun tour ne couvre : aucune voix dessinée)</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b data-en="Proposal — one colour for « the others », a mark for each voice">Proposition — une couleur pour « les autres », une marque par voix</b><span data-en="The voices keep the colour of « The others » and differ by their words and a small mark (filled, ring, square): never by colour alone (WCAG 1.4.1), and no rainbow that would suggest more certainty than the engine has. A line no turn covers keeps « The others », in the faint tone (PDR-0011's criterion: shown with no voice).">Les voix gardent la couleur des « autres » et se distinguent par leurs mots et une petite marque (plein, anneau, carré) : jamais par la couleur seule (WCAG 1.4.1), et pas d’arc-en-ciel qui suggérerait plus de certitude que le moteur n’en a. Une ligne qu’aucun tour ne couvre garde « Les autres », en ton atténué (critère de la PDR-0011 : affichée sans voix).</span></div>
+</section>
+
+<!-- 4 · Naming a voice (D113). -->
+<section>
+  <h2 data-en="4 · Naming a voice: one line, or every line of that voice (D113) (1:1)">4 · Nommer une voix : une ligne, ou toutes les lignes de cette voix (D113) (1:1)</h2>
+  <div class="pane"><div class="body"><div class="card">
+    <div class="lines">
+      <div class="line"><time>00:11</time><div><span class="who vchip"><i class="dot v2"></i><span data-en="Voice 2">Voix 2</span></span><p data-en="I still need the client's logo.">Il me manque encore le logo du client.</p></div><svg class="ico pen" style="color:var(--color-accent)"><use href="#pen"/></svg>
+        <div class="naming">
+          <label class="legend" style="font-weight:600" data-en="Who speaks on this line?">Qui parle sur cette ligne ?</label>
+          <input type="text" value="Camille">
+          <div class="scope"><label><input type="radio" name="s"> <span data-en="This line only">Cette ligne seulement</span></label><label><input type="radio" name="s" checked> <span data-en="Every line of this voice (12)">Toutes les lignes de cette voix (12)</span></label></div>
+          <div class="actions"><button class="button secondary small" data-en="Cancel">Annuler</button><button class="button primary small" data-en="Name">Nommer</button></div>
+        </div>
+      </div>
+      <div class="line"><time>00:27</time><div><span class="who vchip"><i class="dot v2"></i><span>Camille</span></span><p data-en="And the sitemap, by Wednesday.">Et l’arborescence, d’ici mercredi.</p></div><svg class="ico pen"><use href="#pen"/></svg></div>
+    </div>
+  </div></div></div>
+  <div class="note"><b data-en="Proposal — « every line of this voice » checked when the line has a voice">Proposition — « toutes les lignes de cette voix » cochée quand la ligne a une voix</b><span data-en="D113's field as it is, its second choice counting the lines it will name. Checked by default when the line bears « Voice n »: naming a voice is why a person opens it (Otter, Fireflies and Descript all rename a speaker everywhere at once — PDR-0011's prior art). A name stays on this computer and is never sent to an engine.">Le champ de D113 tel qu’il est, son second choix comptant les lignes qu’il nommera. Cochée par défaut quand la ligne porte « Voix n » : nommer une voix est la raison pour laquelle on l’ouvre (Otter, Fireflies et Descript renomment un intervenant partout d’un coup — prior art de la PDR-0011). Un nom reste sur cet ordinateur et n’est jamais envoyé à un moteur.</span></div>
+</section>
+
+<!-- 5 · Ignored, failed, and an engine that takes no number. -->
+<section>
+  <h2 data-en="5 · Ignored, failed, and an engine that ignores the number (1:1)">5 · Ignorée, échouée, et un moteur qui ignore le nombre (1:1)</h2>
+  <div class="row stack">
+    <div class="pane half"><div class="body">
+      <span class="tag" data-en="Ignored: the transcript and the summary made, the question still there">Ignorée : transcription et compte rendu faits, la question toujours là</span>
+      <div class="card">
+        <div class="chain">
+          <span class="step done"><svg><use href="#check"/></svg><span data-en="Transcript">Transcription</span></span><span class="join"></span>
+          <span class="step"><svg><use href="#users"/></svg><span data-en="Voices">Voix</span> <small data-en="waits for a number">attend un nombre</small></span><span class="join"></span>
+          <span class="step done"><svg><use href="#check"/></svg><span data-en="Summary">Compte rendu</span></span>
+        </div>
+        <div class="ask">
+          <div class="legend" data-en="How many people were talking to you?">Combien de personnes vous parlaient ?</div>
+          <div class="hint" data-en="not counting you · the lines keep « The others » until then">sans vous compter · d’ici là, les lignes gardent « Les autres »</div>
+          <div class="count"><label>1</label><label>2</label><label>3</label><label>4</label><label>5+</label></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="pane half"><div class="body">
+      <span class="tag" data-en="Failed: the voices could not be told; the rest made">Échouée : les voix n’ont pas pu être séparées ; le reste est fait</span>
+      <div class="card">
+        <div class="chain">
+          <span class="step done"><svg><use href="#check"/></svg><span data-en="Transcript">Transcription</span></span><span class="join"></span>
+          <span class="step failed"><svg><use href="#warn"/></svg><span data-en="Voices not told">Voix non séparées</span></span><span class="join"></span>
+          <span class="step done"><svg><use href="#check"/></svg><span data-en="Summary">Compte rendu</span></span>
+        </div>
+        <div class="banner warning" style="margin-top:16px"><svg><use href="#warn"/></svg><p data-en="The voices could not be told apart: the model is missing. The lines keep « The others »; nothing is lost.">Les voix n’ont pas pu être séparées : le modèle manque. Les lignes gardent « Les autres » ; rien n’est perdu.</p><button class="button secondary small" data-en="Try again">Réessayer</button></div>
+      </div>
+      <span class="tag" style="margin-top:6px" data-en="An engine that ignores the number (PDR-0011 4)">Un moteur qui ignore le nombre (PDR-0011, 4)</span>
+      <div class="card"><div class="said"><svg class="ico"><use href="#users"/></svg><span data-en="3 people were talking to you.">3 personnes vous parlaient.</span><button class="button secondary small" data-en="Change">Modifier</button></div><div class="quiet" style="margin-top:6px" data-en="This engine does not take the number of voices into account.">Ce moteur ne tient pas compte du nombre de voix.</div></div>
+    </div></div>
+  </div>
+  <div class="note"><b data-en="Proposal — where an unanswered question goes">Proposition — où va une question sans réponse</b><span data-en="Left unanswered, the question stays in the meeting's card while the page is open, and afterwards in « Meeting details » as « People talking to you: not given · Give »: never a reminder, never a badge in the list. The failed state follows the banner's rule (never red: red is a recording's or a deletion's), says why and what to do, and keeps everything else.">Sans réponse, la question reste dans la carte de la réunion tant que la page est ouverte, puis dans « Détails de la réunion » sous la forme « Personnes qui vous parlaient : non indiqué · Indiquer » : jamais de rappel, jamais de pastille dans la liste. L’état échoué suit la règle des bannières (jamais rouge : le rouge est celui d’un enregistrement ou d’une suppression), dit pourquoi et quoi faire, et garde tout le reste.</span></div>
+</section>
+
+<!-- 6 · Settings: the voices step on and off. -->
+<section>
+  <h2 data-en="6 · Settings › Listening and writing › « After a recording »: the voices step on, then off (1:1)">6 · Réglages › Écoute et rédaction › « Après un enregistrement » : l’étape des voix activée, puis désactivée (1:1)</h2>
+  <div class="row">
+    <div class="settings"><div class="sec">
+      <h4 data-en="After a recording">Après un enregistrement</h4>
+      <div class="chain"><span class="step done"><svg><use href="#check"/></svg><span data-en="Transcript">Transcription</span></span><span class="join"></span><span class="step done"><svg><use href="#users"/></svg><span data-en="Voices">Voix</span></span><span class="join"></span><span class="step done"><svg><use href="#check"/></svg><span data-en="Summary">Compte rendu</span></span></div>
+      <div class="setrow"><div class="txt"><b data-en="Tell the others' voices apart">Distinguer les voix des autres</b><span data-en="After the call, Kitokey asks how many people spoke, then shows « Voice 1 », « Voice 2 »… on the call's lines. On this computer, nothing leaves.">Après l’appel, Kitokey demande combien de personnes parlaient, puis affiche « Voix 1 », « Voix 2 »… sur les lignes de l’appel. Sur cet ordinateur, rien ne part.</span></div><span class="state" data-en="On">Activé</span><span class="switch on" role="switch" aria-checked="true"></span></div>
+    </div></div>
+    <div class="settings" style="width:508px"><div class="sec">
+      <h4 data-en="After a recording">Après un enregistrement</h4>
+      <div class="chain"><span class="step done"><svg><use href="#check"/></svg><span data-en="Transcript">Transcription</span></span><span class="join"></span><span class="step off"><svg><use href="#off"/></svg><span data-en="Voices">Voix</span></span><span class="join"></span><span class="step done"><svg><use href="#check"/></svg><span data-en="Summary">Compte rendu</span></span></div>
+      <div class="setrow"><div class="txt"><b data-en="Tell the others' voices apart">Distinguer les voix des autres</b><span data-en="Off: no question after a call; the call's lines keep « The others ».">Désactivé : aucune question après un appel ; les lignes de l’appel gardent « Les autres ».</span></div><span class="state" data-en="Off">Désactivé</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    </div></div>
+  </div>
+  <div class="note"><b data-en="Proposal — a switch in the chain, not a fourth engine yet">Proposition — un interrupteur dans la chaîne, pas encore un quatrième moteur</b><span data-en="The section draws the chain it governs as the meeting's page does, so a person sees the same three pills in both places. One engine exists for the voices in this cycle (D200's registry): the engine cards PDR-0011 1 describes come with a second one; until then the switch is the whole choice. The minutes' own choice (« Transcribe » / « Transcribe, then write the summary ») stays above it as today.">La section dessine la chaîne qu’elle règle, comme la page de la réunion, pour que l’on voie les trois mêmes pastilles aux deux endroits. Un seul moteur de voix existe dans ce cycle (le registre de D200) : les cartes de moteur décrites par la PDR-0011 (1) viendront avec un second ; d’ici là, l’interrupteur est tout le choix. Le choix du compte rendu (« Transcrire » / « Transcrire, puis rédiger le compte rendu ») reste au-dessus, comme aujourd’hui.</span></div>
+</section>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.has("dark")) document.documentElement.dataset.theme = "dark"; else document.documentElement.dataset.theme = "light";
+  if (q.has("en")) {
+    document.documentElement.lang = "en";
+    document.querySelectorAll("[data-en]").forEach((e) => { e.textContent = e.dataset.en; });
+    document.querySelectorAll("[aria-label='Nombre de personnes']").forEach((e) => e.setAttribute("aria-label", "Number of people"));
+    document.title = "D201 — after a recording";
+  }
+</script>
+</body>
+</html>

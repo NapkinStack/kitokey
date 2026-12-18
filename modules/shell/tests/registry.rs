@@ -153,3 +153,94 @@ fn a_list_naming_no_model_for_the_engine_says_so_and_still_reads_for_whisper() {
     let no_size = r#"{"version": 1, "whisper": [], "llm": [{"address": "https://huggingface.co/q.gguf", "bytes": 0, "sha256": "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f"}]}"#;
     assert_eq!(registry::engine(no_size).unwrap_err(), "the engine's model: no size");
 }
+
+/// The voices step's models (ADR-0023, D200): the list's `voices`, each entry its segmentation file
+/// and its embedding file named as a Whisper model is, its clustering threshold and the hint under
+/// which it met a spike's threshold. The first is the one the step runs with.
+#[test]
+fn the_list_shipped_names_the_voices_step_s_models_first_entry() {
+    let voices = registry::voices(registry::SHIPPED).expect("the list in modules/shell/registry names the voices' models");
+    let first = &voices[0];
+    assert_eq!(
+        first.segmentation.address,
+        "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx"
+    );
+    assert_eq!(first.segmentation.bytes, 5_992_913);
+    assert_eq!(
+        first.segmentation.sha256,
+        "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"
+    );
+    assert_eq!(
+        first.embedding.address,
+        "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+    );
+    assert_eq!(first.embedding.bytes, 28_281_165);
+    assert_eq!(
+        first.embedding.sha256,
+        "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
+    );
+    assert_eq!(first.threshold, 0.5);
+    assert_eq!(first.hint, registry::Hint::Exact);
+    // Its files are no Whisper model's, nor each other's.
+    let whisper: Vec<_> = registry::shipped().iter().map(|listed| model::file(&listed.published)).collect();
+    for file in [model::file(&first.segmentation), model::file(&first.embedding)] {
+        assert!(!whisper.contains(&file), "{file}");
+    }
+    assert_ne!(model::file(&first.segmentation), model::file(&first.embedding));
+}
+
+fn voices_entry(segmentation_sha: &str, hint: &str) -> String {
+    format!(
+        r#"{{"version": 1, "whisper": [{{{}}}], "voices": [{{"segmentation": {{"address": "https://huggingface.co/s/model.onnx", "bytes": 5, "sha256": "{segmentation_sha}"}}, "embedding": {{"address": "https://huggingface.co/e/emb.onnx", "bytes": 7, "sha256": "{FINGERPRINT}"}}, "threshold": 0.5{hint}}}]}}"#,
+        entry("https://huggingface.co/m.bin", "1", FINGERPRINT)
+    )
+}
+
+#[test]
+fn a_voices_entry_reads_with_its_two_files_its_threshold_and_its_hint() {
+    let voices = registry::voices(&voices_entry(FINGERPRINT, r#", "hint": "exact""#)).unwrap();
+    assert_eq!(voices.len(), 1);
+    assert_eq!(model::file(&voices[0].segmentation), "model.onnx");
+    assert_eq!(model::file(&voices[0].embedding), "emb.onnx");
+    assert_eq!(voices[0].embedding.bytes, 7);
+    assert_eq!(voices[0].hint, registry::Hint::Exact);
+    let none = registry::voices(&voices_entry(FINGERPRINT, r#", "hint": "none""#)).unwrap();
+    assert_eq!(none[0].hint, registry::Hint::None);
+}
+
+#[test]
+fn a_voices_entry_without_its_sha256_or_its_hint_is_refused_and_whisper_still_reads() {
+    let refused = [
+        ("no SHA-256", voices_entry("", r#", "hint": "exact""#)),
+        ("a SHA-256 too short", voices_entry(&FINGERPRINT[1..], r#", "hint": "exact""#)),
+        ("no hint", voices_entry(FINGERPRINT, "")),
+        ("a hint unknown", voices_entry(FINGERPRINT, r#", "hint": "between 2 and 4""#)),
+        (
+            "another host",
+            voices_entry(FINGERPRINT, r#", "hint": "exact""#).replace("huggingface.co/s/", "example.com/s/"),
+        ),
+        (
+            "no threshold",
+            voices_entry(FINGERPRINT, r#", "hint": "exact""#).replace(r#", "threshold": 0.5"#, ""),
+        ),
+        (
+            "a threshold out of 0 to 1",
+            voices_entry(FINGERPRINT, r#", "hint": "exact""#).replace("0.5", "1.5"),
+        ),
+        (
+            "one file twice",
+            voices_entry(FINGERPRINT, r#", "hint": "exact""#).replace("e/emb.onnx", "e/model.onnx"),
+        ),
+        ("no entry", one(&entry("https://huggingface.co/m.bin", "1", FINGERPRINT))),
+        // An empty list names no model either: the step would run with none (lina, #1709 M1).
+        (
+            "an empty list",
+            one(&entry("https://huggingface.co/m.bin", "1", FINGERPRINT)).replacen('{', r#"{"voices": [], "#, 1),
+        ),
+    ];
+    for (what, text) in refused {
+        assert!(registry::voices(&text).is_err(), "{what} should be refused: {text}");
+        // A build that reads the list for Whisper reads past it.
+        assert!(registry::read(&text).is_ok(), "{what}");
+    }
+}
