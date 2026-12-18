@@ -13,6 +13,13 @@ kitokey-transcription = { path = "..", default-features = false }
 # SHERPA_ONNX_ARCHIVE_DIR (.cargo/config.toml), which build.rs checks against sherpa-onnx.sha256:
 # the exact version, since the sums are of its archives.
 sherpa-onnx = "=2.0.4"
+# As the transcription program writes its own: `made` (RFC 3339), the files, the log.
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+serde_json = "1.0.154"
+tracing = "0.1.44"
+
+[dev-dependencies]
+tempfile = "3"
 
 [build-dependencies]
 sha2 = "0.10"
