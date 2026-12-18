@@ -21449,7 +21449,7 @@ def formats_managed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(asked), 3)
         question = browser.execute_script(asked)
         check("D130 c3, c5: delete asks first, « Annuler » focused, what the summaries keep and the next default said",
-              question == ["Supprimer le format «\u00a0Suivi client\u00a0»\u00a0?",
+              question == ["Supprimer le format «\u00a0Suivi client\u00a0»\u202f?",
                            "Les comptes rendus déjà rédigés dans ce format restent tels quels. «\u00a0Point individuel\u00a0» devient le format par défaut.",
                            "Annuler"], question)
         found = axe_violations(browser)

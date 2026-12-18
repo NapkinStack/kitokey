@@ -939,8 +939,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, a status in place of that button.
     /// When: macOS downloads Apple's model. At most: one line. Placeholders: none.
     pub speech_fetching: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, an error under the choice. When:
-    /// macOS did not download Apple's model. At most: no limit. Placeholders: none.
+    /// Shows: Settings, « Modèles », the transcription's step, an error under the choice.
+    /// When: macOS did not download Apple's model. At most: no limit. Placeholders: none.
     pub speech_failed: &'static str,
     /// A service that hears (D43): its fields, the agreement before anything is sent to its host,
     /// the gestures, and what they say.
@@ -997,18 +997,18 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, its label. When: always. At most:
     /// one line. Placeholders: none.
     pub transcription: &'static str,
-    /// Shows: Settings, « Modèles », the line under a step's choice, and models to download. When:
-    /// a model of this computer is chosen. At most: one line. Placeholders: none.
+    /// Shows: Settings, « Modèles », the line under a step's choice, and models to download.
+    /// When: a model of this computer is chosen. At most: one line. Placeholders: none.
     pub on_this_computer: &'static str,
-    /// Shows: Settings, « Général », a switch: its name, then its line under it. When: always. At
-    /// most: one line for the name, the line wraps. Placeholders: none.
+    /// Shows: Settings, « Général », a switch: its name, then its line under it. When: always.
+    /// At most: one line for the name, the line wraps. Placeholders: none.
     pub reminder: [&'static str; 2],
     /// J, K and « ? » as shortcuts, a single key each (D128, WCAG 2.2 SC 2.1.4). Shows: Settings,
     /// « Général », a switch: its name, then its line under it. When: always. At most: one line for
     /// the name, the line wraps. Placeholders: none.
     pub single_keys: [&'static str; 2],
-    /// The sheet of the window's shortcuts (D128), its title. Shows: a dialog opened by « ? ». When:
-    /// asked. At most: about 30 characters. Placeholders: none.
+    /// The sheet of the window's shortcuts (D128), its title. Shows: a dialog opened by « ? ».
+    /// When: asked. At most: about 30 characters. Placeholders: none.
     pub keys_title: &'static str,
     /// What each shortcut does, in the sheet's order: Ctrl+R, Ctrl+F, Ctrl+, Ctrl+Maj+C, Ctrl+B, Ctrl+K,
     /// Échap, J, K, « ? » (D128). Shows: the sheet, a row each, after its keys. When: asked. At most: one
@@ -1086,8 +1086,8 @@ pub struct Window {
     /// Shows: Settings, a list's choices and each row. When: always. At most: two words each.
     /// Placeholders: none.
     pub destination_kinds: [&'static str; 3],
-    /// The three fields' labels: its kind, its name, its address. Shows: Settings, labels. When:
-    /// always. At most: a few words each. Placeholders: none.
+    /// The three fields' labels: its kind, its name, its address. Shows: Settings, labels.
+    /// When: always. At most: a few words each. Placeholders: none.
     pub destination_fields: [&'static str; 3],
     /// Under the address field: what to paste, and that it is kept in the keychain, never shown whole.
     /// Shows: Settings, secondary text. When: always. At most: two lines. Placeholders: none.
@@ -1096,8 +1096,8 @@ pub struct Window {
     /// Placeholders: none.
     pub destination_add: &'static str,
     /// The disclosure that unfolds the form adding a destination, folded at first (E5: no address
-    /// asked in the common case). Shows: Settings, « Envoi des comptes rendus », a button. When:
-    /// always. At most: three words. Placeholders: none.
+    /// asked in the common case). Shows: Settings, « Envoi des comptes rendus », a button.
+    /// When: always. At most: three words. Placeholders: none.
     pub destination_open: &'static str,
     /// Each destination's button that forgets it, its address out of the keychain. Shows: Settings,
     /// a button on each row. When: a destination is set up. At most: one word. Placeholders: none.
@@ -1119,8 +1119,8 @@ pub struct Window {
     /// (D67, #1333). Shows: a meeting's page, under the bar. When: `sending_of` not answered. At most: one sentence.
     /// Placeholders: none.
     pub send_unread: &'static str,
-    /// Each destination's button in the send panel (PDR-0007 §2). Shows: a meeting's page, the send panel. When:
-    /// the panel is open. At most: four words. Placeholders: {} the destination's name.
+    /// Each destination's button in the send panel (PDR-0007 §2). Shows: a meeting's page, the send panel.
+    /// When: the panel is open. At most: four words. Placeholders: {} the destination's name.
     pub send_to: &'static str,
     /// Before a destination's first send, what leaves and where, by its name, and that it cannot be taken back
     /// (PDR-0007 §3). Shows: a meeting's page, the send panel. When: the destination was never sent to. At most:
@@ -1176,8 +1176,8 @@ pub struct Window {
     /// page, as a status. When: the destination said 429 without Retry-After. At most: one line. Placeholders: {}
     /// the destination's name.
     pub send_busy_later: &'static str,
-    /// posting/v1's destination.refused: the kind may not match. Shows: a meeting's page, as a status. When:
-    /// another 3xx or 4xx. At most: two lines. Placeholders: {} the destination's name.
+    /// posting/v1's destination.refused: the kind may not match. Shows: a meeting's page, as a status.
+    /// When: another 3xx or 4xx. At most: two lines. Placeholders: {} the destination's name.
     pub send_refused: &'static str,
     /// posting/v1's destination.failed: try later. Shows: a meeting's page, as a status. When: a 5xx. At most: one
     /// line. Placeholders: {} the destination's name.
@@ -1284,15 +1284,15 @@ pub struct Window {
     /// Placeholders: none.
     pub diagnostic_not_copied: &'static str,
     /// The folder the sessions go to, and the button that opens the system's dialog for it.
-    /// Shows: Settings, « Après un enregistrement », a row: its name, then its line under it. When:
-    /// always. At most: one line for the name, the line wraps. Placeholders: none.
+    /// Shows: Settings, « Après un enregistrement », a row: its name, then its line under it.
+    /// When: always. At most: one line for the name, the line wraps. Placeholders: none.
     pub sessions_folder: [&'static str; 2],
     /// Shows: Settings, « Après un enregistrement », the folder's button: the system's dialog.
     /// When: always. At most: one line. Placeholders: none.
     pub choose: &'static str,
     /// « Exporter chaque compte rendu » (D109): the folder every new summary is written to too.
-    /// Shows: Settings, « Après un enregistrement », a row: its name, then its line under it. When:
-    /// always. At most: one line for the name, the line wraps. Placeholders: none.
+    /// Shows: Settings, « Après un enregistrement », a row: its name, then its line under it.
+    /// When: always. At most: one line for the name, the line wraps. Placeholders: none.
     pub export_folder: [&'static str; 2],
     /// Shows: Settings, « Après un enregistrement », the export row's folder, as its value. When: no
     /// folder chosen. At most: about 20 characters. Placeholders: none.
@@ -1415,8 +1415,8 @@ pub struct Window {
     /// The same, made (D92). Shows: the bar at rest, under its row, `bar_last_open` beside it. When: its
     /// last step written. At most: about 60 characters. Placeholders: {} the meeting.
     pub bar_last_ready: &'static str,
-    /// The same, cancelled from its page (D92). Shows: the bar at rest, `bar_last_open` beside it. When:
-    /// a step stopped by « Annuler ». At most: about 60 characters. Placeholders: {} the meeting.
+    /// The same, cancelled from its page (D92). Shows: the bar at rest, `bar_last_open` beside it.
+    /// When: a step stopped by « Annuler ». At most: about 60 characters. Placeholders: {} the meeting.
     pub bar_last_stopped: &'static str,
     /// The same, a step failed (D92). Shows: the bar at rest, `bar_last_open` beside it. When: its last
     /// step failed. At most: no limit. Placeholders: {} the meeting, then {} the cause as its page says it.
@@ -1510,11 +1510,11 @@ pub struct Window {
     /// Under the first run's title: what is asked, and that it is not final (D126). Shows: the first
     /// run, under its heading. When: Kitokey's first start. At most: two lines. Placeholders: none.
     pub first_lead: &'static str,
-    /// Leaves the choice to « Auto » and goes on (D126). Shows: the first run, as a button. When:
-    /// Kitokey's first start. At most: about 25 characters. Placeholders: none.
+    /// Leaves the choice to « Auto » and goes on (D126). Shows: the first run, as a button.
+    /// When: Kitokey's first start. At most: about 25 characters. Placeholders: none.
     pub first_later: &'static str,
-    /// Goes on with the engine chosen (D126). Shows: the first run, as its primary button. When:
-    /// Kitokey's first start. At most: 12 characters. Placeholders: none.
+    /// Goes on with the engine chosen (D126). Shows: the first run, as its primary button.
+    /// When: Kitokey's first start. At most: 12 characters. Placeholders: none.
     pub first_next: &'static str,
     /// Where the user is among the first run's screens, read by a screen reader on its three marks
     /// (D126, mock-up v5). Shows: the first run, its top right, as marks. When: Kitokey's first
@@ -1539,8 +1539,8 @@ pub struct Window {
     /// That it comes once (D126), before `welcome_fetch_from`, which says where from and that it is checked.
     /// Shows: under the progress. When: it downloads. At most: one line. Placeholders: none.
     pub first_once: &'static str,
-    /// Back to the first screen (D126). Shows: the first run's second screen, as a button. When:
-    /// always there. At most: 12 characters. Placeholders: none.
+    /// Back to the first screen (D126). Shows: the first run's second screen, as a button.
+    /// When: always there. At most: 12 characters. Placeholders: none.
     pub first_back: &'static str,
     /// The sound heard, on to the last screen (D126). Shows: the first run's second screen, as its
     /// primary button. When: always there. At most: 16 characters. Placeholders: none.
@@ -1566,8 +1566,8 @@ pub struct Window {
     /// Shows: « Vérifier le son » (D88), its title, opened from Settings, « Général » or the bar;
     /// and its row there. When: always. At most: one line. Placeholders: none.
     pub check_sound: &'static str,
-    /// Shows: Settings, « Général », the line under « Vérifier le son », and the bar's. When:
-    /// always. At most: no limit. Placeholders: none.
+    /// Shows: Settings, « Général », the line under « Vérifier le son », and the bar's.
+    /// When: always. At most: no limit. Placeholders: none.
     pub check_sound_says: &'static str,
     /// A source capture could not open; none named yet.
     /// Shows: « Vérifier le son », as a status. When: a source cannot be opened. At most: about 16
@@ -1696,6 +1696,82 @@ pub struct Window {
     /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
     /// line. Placeholders: none.
     pub format_abouts: [&'static [&'static str]; 6],
+    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub formats_title: &'static str,
+    /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140
+    /// characters. Placeholders: none.
+    pub formats_intro: &'static str,
+    /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
+    /// ones. When: always. At most: about 20 characters each. Placeholders: none.
+    pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the tile that makes a format, and the editor's title for it.
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub format_new: &'static str,
+    /// Shows: Settings, « Formats », under « New format ». When: the person has no format of their
+    /// own. At most: about 70 characters. Placeholders: none.
+    pub format_new_says: &'static str,
+    /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
+    /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
+    pub format_more: &'static str,
+    /// Shows: a format's ⋯ menu, its actions: edit (the person's own), use by default, duplicate,
+    /// delete (the person's own, asked first), hide (a built-in one). When: the menu is open.
+    /// At most: about 20 characters each. Placeholders: none.
+    pub format_actions: [&'static str; 5],
+    /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
+    /// At most: about 40 characters. Placeholders: none.
+    pub formats_hidden: &'static str,
+    /// Shows: Settings, « Formats », the button that shows a hidden format again. When: one is
+    /// hidden. At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_show: &'static str,
+    /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
+    /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
+    pub format_copy: &'static str,
+    /// Shows: the format editor's title, for one of the person's own. When: « Edit ». At most: about
+    /// 30 characters. Placeholders: none.
+    pub format_edit_title: &'static str,
+    /// Shows: the format editor, the labels of its name and of its list of sections. When: the
+    /// editor is open. At most: about 30 characters each. Placeholders: none.
+    pub format_fields: [&'static str; 2],
+    /// Shows: the format editor, a section's two fields: its title, and what goes in it. When: the
+    /// editor is open. At most: about 40 characters each. Placeholders: {} the section's place.
+    pub format_section_fields: [&'static str; 2],
+    /// Shows: the format editor, beside each section, the choice of the one holding the actions.
+    /// When: the editor is open. At most: about 40 characters. Placeholders: none.
+    pub format_holds_actions: &'static str,
+    /// Shows: the format editor, a section's buttons, read by a screen reader and in their tooltips:
+    /// up, down, removed. When: the editor is open. At most: about 40 characters each.
+    /// Placeholders: {} the section's place.
+    pub format_section_moves: [&'static str; 3],
+    /// Shows: the format editor, the button that adds a section. When: fewer than six sections.
+    /// At most: about 40 characters. Placeholders: {} the sections there are, then {} the most.
+    pub format_add: &'static str,
+    /// Shows: the format editor, an information banner: a summary does not judge a person (#1309's
+    /// follow-up; the AI Act, Annex III 4). When: always. At most: about 200 characters.
+    /// Placeholders: none.
+    pub format_judging: &'static str,
+    /// Shows: the format editor's button that saves it. When: always. At most: about 25 characters.
+    /// Placeholders: none.
+    pub format_save: &'static str,
+    /// Shows: the format editor, under the name. When: the name is refused, empty or too long.
+    /// At most: about 60 characters. Placeholders: none.
+    pub format_refused_name: &'static str,
+    /// Shows: the format editor, under the name. When: another of the person's formats has it.
+    /// At most: about 100 characters. Placeholders: {} the name typed.
+    pub format_refused_taken: &'static str,
+    /// Shows: the format editor, under a section. When: its title or what it holds is refused.
+    /// At most: about 140 characters. Placeholders: {} the section's place.
+    pub format_refused_section: &'static str,
+    /// Shows: Settings, « Formats », or the editor. When: a change is refused for a reason no field
+    /// names: the formats changed meanwhile. At most: about 110 characters. Placeholders: none.
+    pub format_refused_other: &'static str,
+    /// Shows: the question asked before a format is deleted (PDR-0008): its title, what it says, and
+    /// its button that deletes. When: « Delete… ». At most: about 60, 80 and 15 characters.
+    /// Placeholders: {} the format's name, in the title.
+    pub format_delete: [&'static str; 3],
+    /// Shows: the question asked before a format is deleted, after what it says. When: the format is
+    /// the default. At most: about 50 characters. Placeholders: {} the format that becomes it.
+    pub format_delete_default: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
     /// minutes. At most: about 12 characters. Placeholders: none.
     pub redo_format: &'static str,
@@ -1862,8 +1938,8 @@ pub struct Window {
     /// Shows: a meeting's chip, in the list and on its page (#772). When: its minutes are kept and the
     /// last Refaire… of them failed. At most: one line. Placeholders: none.
     pub chip_redo_failed: &'static str,
-    /// Shows: a meeting's page, the minutes' state, before the cause when there is one (#772). When:
-    /// its minutes are kept and the last Refaire… of them failed. At most: no limit. Placeholders: none.
+    /// Shows: a meeting's page, the minutes' state, before the cause when there is one (#772).
+    /// When: its minutes are kept and the last Refaire… of them failed. At most: no limit. Placeholders: none.
     pub minutes_redo_failed: &'static str,
     /// The same for the transcript: being made (by, for how long), not made ({} the reason).
     /// Shows: a meeting's page, as a status. When: transcript being made. At most: no limit.
@@ -1977,8 +2053,8 @@ pub struct Window {
     /// At most: about 30 characters. Placeholders: none.
     pub agree_local_write: &'static str,
     /// The global shortcut: its keys as granted, none granted, where it changes, the button there.
-    /// Shows: Settings, « Général », a row: its name, then its line under it. When: always. At
-    /// most: one line for the name, the line wraps. Placeholders: none.
+    /// Shows: Settings, « Général », a row: its name, then its line under it. When: always.
+    /// At most: one line for the name, the line wraps. Placeholders: none.
     pub shortcut: [&'static str; 2],
     /// Shows: Settings, « Général », the shortcut's keys, in their place. When: the desktop granted
     /// none. At most: one line. Placeholders: none.
@@ -1999,8 +2075,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the summary's step, beside « Tester » while it asks. When: the
     /// model is this computer's Ollama's (#1080): no address said. At most: no limit. Placeholders: none.
     pub test_sends_here: &'static str,
-    /// Shows: Settings, « Modèles », beside « Tester » or a key's test. When: while it asks. At
-    /// most: one line. Placeholders: none.
+    /// Shows: Settings, « Modèles », beside « Tester » or a key's test. When: while it asks.
+    /// At most: one line. Placeholders: none.
     pub testing: &'static str,
     /// Shows: Settings, « Modèles », the summary's step, beside « Tester ». When: the model
     /// answered. At most: one line. Placeholders: none.
@@ -2008,8 +2084,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the summary's step, beside « Tester », said by the shell.
     /// When: the model did not answer. At most: no limit. Placeholders: {} the failure's sentence.
     pub test_failed: &'static str,
-    /// Shows: Settings, « Après un enregistrement », that list's first choice. When: always. At
-    /// most: one line. Placeholders: none.
+    /// Shows: Settings, « Après un enregistrement », that list's first choice. When: always.
+    /// At most: one line. Placeholders: none.
     pub keep_always: &'static str,
     /// A number of days the audio is kept.
     /// Shows: Settings, « Après un enregistrement », that list's choices. When: always. At most:
@@ -2027,8 +2103,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the summary's step, its label. When: always. At most: one
     /// line. Placeholders: none.
     pub minutes_step: &'static str,
-    /// Shows: Settings, « Modèles », the summary's step, folded « Avancé »: a field's label. When:
-    /// an address of one's own. At most: one line. Placeholders: none.
+    /// Shows: Settings, « Modèles », the summary's step, folded « Avancé »: a field's label.
+    /// When: an address of one's own. At most: one line. Placeholders: none.
     pub address: &'static str,
     /// Shows: Settings, « Modèles », a model's list or field, its label. When: a step's model is
     /// chosen. At most: one line. Placeholders: none.
@@ -2075,8 +2151,8 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its first question, a heading. When: its first step.
     /// At most: one line. Placeholders: none.
     pub welcome_question: &'static str,
-    /// Shows: the first run's assistant (D58), under its first question. When: its first step. At
-    /// most: no limit. Placeholders: none.
+    /// Shows: the first run's assistant (D58), under its first question. When: its first step.
+    /// At most: no limit. Placeholders: none.
     pub welcome_examples: &'static str,
     /// Shows: the first run's assistant (D58), an answer to its first question: its name, then its
     /// line under it. When: its first step. At most: one line each. Placeholders: none.
@@ -2087,8 +2163,8 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), an answer to its first question: its name, then its
     /// line under it. When: its first step. At most: one line each. Placeholders: none.
     pub welcome_unsure: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), a link under its first step. When: the first run. At
-    /// most: one line. Placeholders: none.
+    /// Shows: the first run's assistant (D58), a link under its first step. When: the first run.
+    /// At most: one line. Placeholders: none.
     pub welcome_skip: &'static str,
     /// Shows: the first run's assistant (D58), a link under its first step. When: opened again from
     /// Settings, « Général ». At most: one line. Placeholders: none.
@@ -2115,8 +2191,8 @@ pub struct Window {
     /// under it. When: a service writes the summary. At most: one line each. Placeholders: none.
     pub welcome_connected: [&'static str; 2],
     /// The summary's rows: who transcribes, who writes the minutes, the reminder.
-    /// Shows: the first run's assistant (D58), its last step: the names of its three rows. When:
-    /// its last step. At most: one line each. Placeholders: none.
+    /// Shows: the first run's assistant (D58), its last step: the names of its three rows.
+    /// When: its last step. At most: one line each. Placeholders: none.
     pub welcome_rows: [&'static str; 3],
     /// Shows: the first run's assistant (D58), a row's value; and Settings, « Modèles », the
     /// summary's step, its first choice. When: a step is on this computer. At most: one line.
@@ -2129,11 +2205,11 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), the summary's row. When: a service is chosen
     /// already. At most: one line. Placeholders: none.
     pub welcome_online_chosen: &'static str,
-    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is on. At
-    /// most: one line. Placeholders: none.
+    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is on.
+    /// At most: one line. Placeholders: none.
     pub welcome_reminder_on: &'static str,
-    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is off. At
-    /// most: one line. Placeholders: none.
+    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is off.
+    /// At most: one line. Placeholders: none.
     pub welcome_reminder_off: &'static str,
     /// Shows: the first run's assistant and a meeting's page, as an error. When: Ollama not
     /// answering: minutes wait. At most: no limit. Placeholders: none.
@@ -2220,8 +2296,8 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, the language of the meetings, its
     /// first choice. When: Whisper or a service hears. At most: one line. Placeholders: none.
     pub language_detected: &'static str,
-    /// Shows: Settings, « Modèles », the transcription's step, a list's label. When: always. At
-    /// most: one line. Placeholders: none.
+    /// Shows: Settings, « Modèles », the transcription's step, a list's label. When: always.
+    /// At most: one line. Placeholders: none.
     pub meetings_language: &'static str,
     /// Shows: a meeting's page, as an error. When: always. At most: no limit. Placeholders: {}
     /// failure sentence.
@@ -2251,8 +2327,8 @@ pub struct Window {
     /// Shows: Settings, « Général », that list's first choice. When: always. At most: one line.
     /// Placeholders: none.
     pub app_language_system: &'static str,
-    /// Shows: Settings, « Général », the appearance's row (D98): its name, then what it changes. When:
-    /// always. At most: one line each. Placeholders: none.
+    /// Shows: Settings, « Général », the appearance's row (D98): its name, then what it changes.
+    /// When: always. At most: one line each. Placeholders: none.
     pub appearance: [&'static str; 2],
     /// Shows: Settings, « Général », the appearance's list, in that order (D98). When: always. At most:
     /// 18 characters each. Placeholders: none.
@@ -2289,8 +2365,8 @@ pub struct Window {
     /// Shows: a meeting's page, the transcript's copy button, as its name for a screen reader and its
     /// tooltip (D109). When: a transcript is there. At most: 24 characters. Placeholders: none.
     pub copy_transcript: &'static str,
-    /// Shows: a meeting's page, beside the transcript's copy button, in its live region (D109). When:
-    /// the clipboard refused the copy. At most: one line. Placeholders: none.
+    /// Shows: a meeting's page, beside the transcript's copy button, in its live region (D109).
+    /// When: the clipboard refused the copy. At most: one line. Placeholders: none.
     pub transcript_not_copied: &'static str,
     /// Shows: the clipboard, each line of a transcript copied (D109). When: the transcript's copy
     /// button is pressed. At most: no limit. Placeholders: `{}` the time it was said at, `{}` who said
@@ -2799,6 +2875,34 @@ pub fn window(language: Language) -> Window {
                     "Every task agreed on or asked for: what, who and by when.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
+            formats_groups: ["Yours", "Built in"],
+            format_new: "New format",
+            format_new_says: "Starts from Standard. Or duplicate a built-in one below.",
+            format_more: "More actions for {}",
+            format_actions: ["Edit", "Use by default", "Duplicate", "Delete", "Hide"],
+            formats_hidden: "Hidden, not offered on meetings:",
+            format_show: "Show {}",
+            format_copy: "{} copy",
+            format_edit_title: "Edit the format",
+            format_fields: ["Name", "Sections, in their order"],
+            format_section_fields: ["Title of section {}", "What section {} holds"],
+            format_holds_actions: "This section holds the actions",
+            format_section_moves: ["Move section {} up", "Move section {} down", "Remove section {}"],
+            format_add: "Add a section ({} of {})",
+            format_judging: "A summary says what was said, not what a person is worth. A section that judges someone (“Candidate’s assessment”) will be written, but reread it before sharing it.",
+            format_save: "Save the format",
+            format_refused_name: "Give the format a name, of 40 characters at most.",
+            format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_section: "Section {}: give it a title of 40 characters at most, and say what it holds in one line of 200 characters at most.",
+            format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
+            format_delete: [
+                "Delete the format “{}”?",
+                "The summaries already written in this format stay as they are.",
+                "Delete",
+            ],
+            format_delete_default: "“{}” becomes the default.",
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -3497,6 +3601,34 @@ pub fn window(language: Language) -> Window {
                     "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
+            formats_groups: ["Les vôtres", "Intégrés"],
+            format_new: "Nouveau format",
+            format_new_says: "Part du format Standard. Ou dupliquez un format intégré ci-dessous.",
+            format_more: "Plus d’actions pour {}",
+            format_actions: ["Modifier", "Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
+            format_show: "Afficher {}",
+            format_copy: "{} (copie)",
+            format_edit_title: "Modifier le format",
+            format_fields: ["Nom", "Sections, dans leur ordre"],
+            format_section_fields: ["Titre de la section {}", "Ce que contient la section {}"],
+            format_holds_actions: "Cette section porte les actions",
+            format_section_moves: ["Monter la section {}", "Descendre la section {}", "Retirer la section {}"],
+            format_add: "Ajouter une section ({} sur {})",
+            format_judging: "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge quelqu’un («\u{a0}Évaluation du candidat\u{a0}») sera rédigée, mais relisez-la avant de la partager.",
+            format_save: "Enregistrer le format",
+            format_refused_name: "Donnez un nom au format, en 40 caractères au plus.",
+            format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_section: "Section {}\u{a0}: donnez-lui un titre de 40 caractères au plus, et dites ce qu’elle contient en une ligne de 200 caractères au plus.",
+            format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
+            format_delete: [
+                "Supprimer le format «\u{a0}{}\u{a0}»\u{202f}?",
+                "Les comptes rendus déjà rédigés dans ce format restent tels quels.",
+                "Supprimer",
+            ],
+            format_delete_default: "«\u{a0}{}\u{a0}» devient le format par défaut.",
             redo_format: "Format",
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",

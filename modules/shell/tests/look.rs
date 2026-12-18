@@ -1539,11 +1539,16 @@ fn buttons_of_an_old_family(page: &str, html: &str) -> Vec<String> {
 /// `.button` with its variant, never one of the old `.open`, `.primary` or `.link`.
 #[test]
 fn every_button_is_the_design_systems() {
-    // The window's script, and the two it loads: its first run's and its engines' cards'.
-    let scripts = [PAGE, include_str!("../ui/first-run.js"), include_str!("../ui/engines.js")];
+    // The window's script, and those it loads: its first run's, its engines' cards' and its formats' (D130).
+    let scripts = [
+        PAGE,
+        include_str!("../ui/first-run.js"),
+        include_str!("../ui/engines.js"),
+        include_str!("../ui/formats.js"),
+    ];
     let found: Vec<String> = scripts
         .iter()
-        .zip(["window.js", "first-run.js", "engines.js"])
+        .zip(["window.js", "first-run.js", "engines.js", "formats.js"])
         .flat_map(|(script, name)| {
             buttons_of_an_old_family(script, if name == "window.js" { HTML } else { "" })
                 .into_iter()

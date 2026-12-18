@@ -6538,7 +6538,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, models]],
+      ["listening", listeningName, [after, formatsSection(words, locked), models]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],
