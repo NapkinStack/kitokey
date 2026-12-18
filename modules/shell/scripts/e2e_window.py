@@ -7710,8 +7710,9 @@ def speakers_by_line(now: dt.datetime) -> None:
 
 def voices_number_asked(now: dt.datetime) -> None:
     """DW. D202 (a), PDR-0011 4: a meeting whose transcript is dated (`made`) and whose call's track holds a segment, the
-    voices step on, asks on its page « Combien de personnes vous parlaient ? »: a region (`role="status"`), never a
-    dialog, that takes no focus; its answers 1 · 2 · 3 · 4 · 5+ a radio group under its legend, one Tab stop, 44 px each.
+    voices step on, asks on its page « Combien de personnes vous parlaient ? »: a region, never a dialog, that takes no
+    focus; its one live line (`role="status"`) asks, then says the answer, the same node throughout; the answers
+    1 · 2 · 3 · 4 · 5+ a radio group named by that line, one Tab stop, 44 px each.
     The arrows move the choice, Enter, Space or a click answers it: one answer, kept in `voices.json`'s hint, folds the
     question into « 3 personnes vous parlaient. Modifier »; « 5+ » takes the exact number, 5 to 20, in the same place.
     Ignored, nothing is split and the lines keep « Les autres ». Not asked with no call's line, a transcript not dated,
@@ -7741,7 +7742,9 @@ def voices_number_asked(now: dt.datetime) -> None:
     region = "return document.getElementById('voices-asked')"
     asked = ("const r = document.getElementById('voices-asked'); if (!r) return null;"
              " const f = r.querySelector('fieldset'); const radios = [...r.querySelectorAll('input[type=radio]')];"
-             " return {role: r.getAttribute('role'), legend: f?.querySelector('legend')?.textContent.trim() ?? null,"
+             " const l = document.getElementById('voices-line');"
+             " return {role: r.getAttribute('role'), status: [...r.querySelectorAll('[role=status]')].map((n) => n.id),"
+             " legend: f && f.getAttribute('aria-labelledby') === 'voices-line' && l ? l.textContent.trim() : null,"
              " hint: document.getElementById('voices-hint')?.textContent.trim() ?? null,"
              " described: f?.getAttribute('aria-describedby') ?? null,"
              " answers: radios.map((b) => b.labels[0]?.textContent.trim()), names: [...new Set(radios.map((b) => b.name))].length,"
@@ -7770,8 +7773,10 @@ def voices_number_asked(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(asked) is not None, 5)
         got = browser.execute_script(asked)
         check("a dated transcript with a call's line: the page asks « Combien de personnes vous parlaient ? », a status, its"
-              " answers 1 · 2 · 3 · 4 · 5+ one radio group under its legend and its hint, none chosen, no focus taken (PDR-0011 4)",
-              got is not None and got["role"] == "status" and got["legend"] == "Combien de personnes vous parlaient\u202f?"
+              " answers 1 · 2 · 3 · 4 · 5+ one radio group named by it and its hint, none chosen, no focus taken (PDR-0011 4);"
+              " the question its one live line, the region none",
+              got is not None and got["role"] is None and got["status"] == ["voices-line"]
+              and got["legend"] == "Combien de personnes vous parlaient\u202f?"
               and got["hint"] == "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel"
               and got["described"] == "voices-hint" and got["answers"] == ["1", "2", "3", "4", "5+"] and got["names"] == 1
               and got["checked"] == [] and not got["focused"], got)
@@ -7797,12 +7802,16 @@ def voices_number_asked(now: dt.datetime) -> None:
         time.sleep(1)
         moved = [browser.execute_script(focused), browser.execute_script(asked)["checked"], hint()]
         check("the arrows move the choice, never answering: « 3 » chosen, nothing kept yet", moved == ["voices-3", ["3"], None], moved)
+        browser.execute_script("const l = document.getElementById('voices-line'); if (l) l.dataset.dw = 'asked'")
         keys(Keys.ENTER)
         kept = wait_for(browser, lambda b: hint() == 3 and b.execute_script(said) == "3 personnes vous parlaient.", 5)
-        check("Enter answers: « 3 » kept in voices.json's hint, the question folded into « 3 personnes vous parlaient. », the"
-              " focus on « Modifier »", kept and browser.execute_script(asked) is not None and browser.execute_script(focused) == "voices-change"
+        live = browser.execute_script("const l = document.getElementById('voices-line'); return l ? [l.dataset.dw ?? null,"
+                                      " l.getAttribute('role'), l.contains(document.getElementById('voices-said'))] : null")
+        check("Enter answers: « 3 » kept in voices.json's hint, the question folded into « 3 personnes vous parlaient. », said"
+              " in the same live line that asked (a status announced on change, never a new one), the focus on « Modifier »",
+              kept and live == ["asked", "status", True] and browser.execute_script(focused) == "voices-change"
               and browser.execute_script("return document.getElementById('voices-change')?.textContent.trim()") == "Modifier",
-              [hint(), browser.execute_script(said), browser.execute_script(focused)])
+              [hint(), browser.execute_script(said), live, browser.execute_script(focused)])
         keys(Keys.ENTER)
         reopened = wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
         check("« Modifier » unfolds the answers, the one kept chosen and focused", reopened and browser.execute_script(asked)["checked"] == ["3"],
