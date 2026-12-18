@@ -169,7 +169,12 @@ function formatsSection(words, locked) {
       return answer;
     }, refocus);
   if (formatsLastOffered) draw(formatsLastOffered);
-  window.__TAURI__.core.invoke("formats_offered").then(draw, (why) => said(fill(words.not_saved, why)));
+  // The shell's answer the same as the list drawn: nothing drawn anew. Settings drawn again had just put the page back
+  // where it was; the section redrawn under it moved it again (#944, D101).
+  window.__TAURI__.core.invoke("formats_offered").then(
+    (formats) => JSON.stringify(formats) !== JSON.stringify(formatsNow) && draw(formats),
+    (why) => said(fill(words.not_saved, why)),
+  );
   return section;
 }
 
