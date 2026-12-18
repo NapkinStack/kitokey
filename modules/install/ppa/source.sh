@@ -36,7 +36,7 @@ git -C "$root" archive --format=tar "$ref" LICENSE modules/install/notices modul
 bash "$top/modules/install/llm/fetch.sh" "$top" >/dev/null
 # The package's recipe of that ref, and the Ubuntu revision: below Debian's own -1, above a bare .deb's version.
 mkdir -p "$work/debian"
-git -C "$root" archive --format=tar "$ref" modules/install/ppa/debian modules/install/deb/copyright | tar -x -C "$work/debian"
+git -C "$root" archive --format=tar "$ref" modules/install/ppa/debian modules/install/deb/copyright modules/install/deb/lintian-overrides | tar -x -C "$work/debian"
 podman run --rm --security-opt label=disable -v "$work:/work" -v "$out:/out" -w /work \
   -e version="$version" -e series="$series" \
   "docker.io/library/ubuntu:$release" bash -euo pipefail -c '
@@ -52,6 +52,7 @@ grep -q vendored-sources .cargo/config.toml
 cd .. && XZ_OPT=-T0 tar -cJf kitokey_$version.orig.tar.xz kitokey-$version
 cp -r debian/modules/install/ppa/debian kitokey-$version/debian
 cp debian/modules/install/deb/copyright kitokey-$version/debian/copyright
+cp debian/modules/install/deb/lintian-overrides kitokey-$version/debian/kitokey.lintian-overrides
 printf "kitokey (%s-%s) %s; urgency=medium\n\n  * Kitokey %s.\n\n -- Kitokey <Hello@c12c.com>  %s\n" \
   "$version" "$revision" "$series" "$version" "$(date -R)" > kitokey-$version/debian/changelog
 dpkg-source -b kitokey-$version >/dev/null

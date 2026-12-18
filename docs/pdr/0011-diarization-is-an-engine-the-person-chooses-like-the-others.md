@@ -18,6 +18,12 @@
   that day (« the most natural choice, without friction »); written by marc on the coordinator's call and lina's
   two reviews of ADR-0023 (#1671). `transcript/v1` does not change: the voices are a new contract, `voices/v1`
   (ADR-0023). The decider's approval of that pull request accepts it. Everything else is unchanged.
+- **Amended, 2026-12-18**: decision 1 and the first criterion, on the decider's word of 2026-12-18 in their
+  conversation with the coordinator: « Auto » is gone; the voices' engine is chosen as the two others, « On this
+  computer » by default, its model menu opening on « Recommended », or « Online service or your server »
+  ([PDR-0012](./0012-an-engine-is-chosen-in-two-places-the-same-way-everywhere.md)), and the first run asks no engine
+  question ([PDR-0013](./0013-the-first-run-is-three-screens-and-kitokey-gets-ready-by-itself.md)). Where this record
+  says « Auto », read « On this computer », « Recommended ». Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (a step that tells
   the voices of the call's lines). No contract changes: `transcript/v1` keeps `voice` and `given` as they are; the

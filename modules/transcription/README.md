@@ -149,6 +149,15 @@ ggml's MIT notice under whisper-rs-sys, which builds them in. It is made with ca
 `tests/notices.rs` is red once it no longer names the crates the program links, and `about.toml`'s
 header gives the two commands that make it again.
 
+The voices program, `kitokey-voices` (ADR-0023, D199), is a crate of its own in `voices/`, built
+on this crate's library without Whisper (`default-features = false`): whisper.cpp and sherpa-onnx
+are never linked into one program. It binds sherpa-onnx through k2-fsa's own crates
+(`sherpa-onnx` 2.0.4, Apache-2.0), whose build script links a prebuilt archive of sherpa-onnx and
+onnxruntime from k2-fsa's releases. That archive is taken from `voices/.archives/`, filled by
+`voices/scripts/fetch-sherpa-onnx.sh`, and `voices/build.rs` fails the build unless its SHA-256 is
+the one `voices/sherpa-onnx.sha256` records — as ADR-0003 pinned whisper.cpp. A new sherpa-onnx
+version changes the crate's version, the three sums and the archives' names together.
+
 ## Contracts
 
 - Provided: [`transcript/v1`](../../contracts/transcript/v1/README.md), `experimental`

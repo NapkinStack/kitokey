@@ -1,0 +1,5 @@
+# kitokey-export links its crates statically, as a Rust program does: lintian reads typst's font
+# crates (skrifa, ttf-parser) as a copy of freetype, and unsafe-libyaml (libyaml translated to Rust)
+# as a copy of libyaml. Neither library is linked or copied in C.
+kitokey: embedded-library freetype [usr/bin/kitokey-export]
+kitokey: embedded-library libyaml [usr/bin/kitokey-export]
