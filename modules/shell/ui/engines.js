@@ -9,7 +9,7 @@
 // It uses the window's own `element`, `fill`, `size`, `spoken`, `modelSaid` and `disclosureGlyph` (window.js).
 
 // One card. `value` is what its radio stands for — "" for « Auto » or « Par défaut » —, `state` one of
-// ready, download, install, key; `at`: here or online.
+// ready, download, key; `at`: here or online.
 function engineCard(job, group, { engine, value, name, at, state, said, facts, mark, details, checked }) {
   const card = element("div", "engine-card");
   Object.assign(card.dataset, { engine, job, state, where: at });
@@ -25,8 +25,6 @@ function engineCard(job, group, { engine, value, name, at, state, said, facts, m
   // Where it runs, unless the card's name already says it (« Sur cet ordinateur », the coordinator's audit of #1307).
   const where = said.where ?? (at === "online" ? said.online : said.here);
   if (where !== name) label.append(element("span", said.caption ? "where caption" : "where", where));
-  // A role told apart by its model still says where it runs (V8: « Moteur externe » alone reads as away from here).
-  if (said.place) label.append(element("span", "place", said.place));
   label.append(element("span", `state chip ${{ ready: "success", key: "warning" }[state] ?? "neutral"}`, said.state));
   if (facts) label.append(element("span", "facts", facts));
   const more = element("details");
@@ -51,15 +49,17 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   const stateSaid = (state, bytes) =>
     state === "ready" ? words.engine_ready
     : state === "download" ? (bytes ? fill(words.engine_download, size(bytes, words)) : words.engine_download_unsized)
-    : state === "install" ? words.engine_install
     : words.engine_key;
   const said = (state, bytes, where, caption = false) => ({
     here: words.engine_here, online: words.engine_online, where, caption, state: stateSaid(state, bytes), details: words.engine_details,
   });
   const auto = writing ? offered.auto_writing : offered.auto_hearing;
   const autoSaid = said(auto.state, auto.bytes, words.engine_here);
-  // A service by its role, its name in the caption; an address no service names is the person's own server.
+  // Kitokey's own engine on this computer (D219); a service by its role, its name in the caption; an address no
+  // service names is the person's own server.
+  const ownEngine = (address) => writing && address === auto.provider;
   const served = (address) => {
+    if (ownEngine(address)) return { name: words.engine_here, caption: null };
     const service = services.find((known) => known.address === address);
     return service ? { name: words.engine_online_kind, caption: service.name } : { name: words.engine_yours, caption: null };
   };
@@ -91,11 +91,11 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       cards.push({ engine, value, name, at, state, said: caption ? said(state, null, caption, true) : said(state), details, checked: value === chosen, ...extra });
     // Settings' own engine, by its role (D145).
     const settingsRole = !writing ? (offered.engine === "speechanalyzer" ? { name: words.engine_apple } : offered.engine === "service" ? served(offered.transcription_provider) : { name: words.engine_here })
-      : offered.minutes_provider === offered.ollama_address ? { name: words.engine_external } : served(offered.minutes_provider);
+      : served(offered.minutes_provider);
     if (scope === "meeting") {
       // Settings' own, first, marked: what the meeting is made by when it chose none.
       const named = settingsValue === "" ? words.engine_auto : settingsRole.name;
-      const at = writing && settingsValue !== "" && offered.minutes_provider !== offered.ollama_address ? "online" : "here";
+      const at = writing && settingsValue !== "" && !ownEngine(offered.minutes_provider) ? "online" : "here";
       const settingsDetails = writing ? [offered.minutes_model, offered.minutes_provider] : [offered.engine === "service" ? offered.transcription_model : offered.model];
       card(settingsValue === "" ? "auto" : "settings", "", named, at, settingsValue === "" ? auto.state : "ready", settingsValue === "" ? autoDetails : settingsDetails,
         { mark: words.engine_default, said: settingsValue === "" ? autoSaid : settingsRole.caption ? said("ready", null, settingsRole.caption, true) : said("ready") });
@@ -109,8 +109,9 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       if (!listed.has(value) && !(offered.confidential && at === "online")) { listed.add(value); card(engine, value, name, at, state, details, {}, caption); }
     };
     if (writing) {
-      for (const model of offered.ollama) add("ollama", modelValue("minutes", { provider: offered.ollama_address, model }), words.engine_external, "here", "ready", [model, offered.ollama_address]);
-      if (offered.minutes_provider && offered.minutes_model && offered.minutes_provider !== offered.ollama_address) {
+      // Kitokey's own engine, on this computer, once its model is here: the one engine here that writes (D219).
+      if (auto.state === "ready") add("local", modelValue("minutes", { provider: auto.provider, model: auto.model }), words.engine_here, "here", "ready", [auto.model]);
+      if (offered.minutes_provider && offered.minutes_model && !ownEngine(offered.minutes_provider)) {
         const role = served(offered.minutes_provider);
         add("service", settingsValue, role.name, "online", "ready", [offered.minutes_model, offered.minutes_provider], role.caption);
       }
@@ -141,8 +142,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     if (times.get(named(card)) < 2 || !card.details[0]) continue;
     // A Whisper file as Kitokey says it, any other id as people say a model (a service's « openai/whisper-… »).
     const id = card.details[0], model = !writing && spoken(id) !== id ? spoken(id) : modelSaid(id);
-    const place = card.said.caption ? null : card.at === "online" ? card.said.online : card.said.here;
-    card.said = { ...card.said, where: [model, card.said.caption ? card.said.where : null].filter(Boolean).join(" · "), caption: true, place: place !== card.name ? place : null };
+    card.said = { ...card.said, where: [model, card.said.caption ? card.said.where : null].filter(Boolean).join(" · "), caption: true };
   }
   for (const card of cards) box.append(engineCard(job, group, card));
   const told = [];

@@ -118,15 +118,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .engine-card .name { font-weight: 600; }
 .engine-card .where { grid-row: 2; }
 .engine-card .facts { grid-row: 4; }
-.engine-card .where, .engine-card .place, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
-/* A card told apart by its model says its place on a line of its own, under the model (D195, #1574): its group's cards
-   then span six rows, the others keeping five. */
-.engine-cards:has(.place) .engine-card { grid-row: span 6; }
-.engine-cards:has(.place) .engine-card label { grid-row: 1 / span 5; }
-.engine-cards:has(.place) .engine-card .place { grid-row: 3; }
-.engine-cards:has(.place) .engine-card .state { grid-row: 4; }
-.engine-cards:has(.place) .engine-card .facts { grid-row: 5; }
-.engine-cards:has(.place) .engine-card details { grid-row: 6; }
+.engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
 .engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
 .engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }

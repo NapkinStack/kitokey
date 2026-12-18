@@ -664,20 +664,19 @@ function galleryProgress(words) {
   return made;
 }
 
-// The engine cards as D122 draws them (`engines.js`), from invented offers: their four states, and three groups
+// The engine cards as D122 draws them (`engines.js`), from invented offers: their states, and three groups
 // side by side — a radio chosen in one leaves the others' as they were.
 function galleryEngines(words) {
-  const local = "http://127.0.0.1:11434";
   const offered = (writing) => ({
     auto_hearing: { model: "ggml-small.bin", state: "ready", bytes: 487601967 },
-    auto_writing: { model: "qwen3:8b", provider: local, state: writing, bytes: 5225376000 },
-    whisper: [], ollama: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
-    minutes_provider: null, minutes_model: null, ollama_address: local, confidential: false, chosen: {},
+    auto_writing: { model: "Qwen3-8B-Q4_K_M.gguf", provider: "http://127.0.0.1/kitokey-llm", state: writing, bytes: 5225376000 },
+    whisper: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
+    minutes_provider: null, minutes_model: null, confidential: false, chosen: {},
   });
   return [
     engineCards({ job: "transcribe", offered: offered("download"), words, scope: "first" }).box,
     engineCards({ job: "write", offered: offered("download"), words, scope: "first" }).box,
-    engineCards({ job: "write", offered: offered("install"), words, scope: "settings" }).box,
+    engineCards({ job: "write", offered: offered("ready"), words, scope: "settings" }).box,
   ];
 }
 
@@ -1228,11 +1227,9 @@ function minutesState(name) {
   const waiting = makings.minutes_waiting.indexOf(name);
   if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
-  // Confidential, waiting for Ollama: silent, or holding no model (D60).
-  if (makings.ollama_waiting[name] !== undefined) {
-    const silent = makings.ollama_waiting[name] === "silent";
-    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
-    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
+  // Confidential, waiting for Kitokey's own engine's model (D60, D219): offered when it can be fetched (#1461).
+  if (makings.llm_waiting.includes(name)) {
+    return { kind: "engine", busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1351,35 +1348,17 @@ function drawState(said, shown, of, offered) {
     if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
     else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
     else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
-  } else if (shown.kind === "ollama") {
-    // Silent: said where to get it, and tried again on a click; holding none: its model offered,
-    // as Settings offer it — once it is there, the minutes are made.
+  } else if (shown.kind === "engine") {
+    // Kitokey's own engine's model not here: offered, as Settings offer it — once it is there, the minutes are
+    // made (D143, D219); not offered (not shipped, or not listed), the wait is said.
     if (shown.llm) {
-      // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
       const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
       // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
       const held = said.contains(document.activeElement);
       said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
       // Become its progress, the focus on it (D101, D165): never left to the page's start.
       if (held) said.querySelector("button, .measured")?.focus();
-    } else if (shown.silent) {
-      const again = element("button", "button secondary", of.try_again);
-      again.type = "button";
-      again.id = of.again;
-      again.addEventListener("click", () => askAgain(of, said, again));
-      said.replaceChildren(element("span", "what", words.welcome_ollama_silent), again);
-    } else {
-      const fetch_ = element("button", "button secondary", words.minutes_fetch_then);
-      fetch_.type = "button";
-      fetch_.id = "ollama-fetch";
-      fetch_.disabled = shown.busy;
-      fetch_.addEventListener("click", async () => {
-        waiting(fetch_, true);
-        await window.__TAURI__.core.invoke("ollama_pull_offered").catch(() => {});
-        readMakings();
-      });
-      said.replaceChildren(element("span", "what", words.confidential_ollama_empty), fetch_);
-    }
+    } else said.replaceChildren(element("span", "what", words.confidential_engine_missing));
   } else if (shown.kind === "awaiting") {
     const agree = element("a", "button secondary", words.agree_open);
     agree.id = "minutes-agree";
@@ -1477,7 +1456,7 @@ function modelFetch(busy = false, said = words.model_offer, coming = null) {
   return [coming ? measured(fetch_, from, words.fetching_hearing, coming) : fetch_, from];
 }
 
-// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: measured in its button while it
+// `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
 // comes (D165), or why it failed.
 function llmShown() {
   const offer = makings?.llm_offer;
@@ -1519,31 +1498,28 @@ function paintOffered(list = document.getElementById("offered")) {
   const coming = makings.model_fetching;
   for (const item of list.children) {
     const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
-    const absent = item.dataset.by === "absent";
-    // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
-    const llm = absent ? llmShown() : null;
-    const here = item.dataset.here === "true" || (absent && makings.llm_here);
-    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? "far" : absent ? "absent" : coming ? "busy" : "offered";
+    // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
+    const engine = item.dataset.by === "engine";
+    const here = engine ? makings.llm_here : item.dataset.here === "true";
+    const llm = engine && !here ? llmShown() : null;
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) {
       measuredAgain(item.querySelector(".state"), coming);
       continue;
     }
     item.dataset.kind = kind;
-    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
-    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
   }
 }
 function drawOffered(item, state, kind, llm, far, coming) {
-  const absent = item.dataset.by === "absent";
   if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
   else if (llm) {
     const held = state.contains(document.activeElement);
     state.replaceChildren(...llmDrawn(llm, "offered-llm"));
     if (held) state.querySelector("button, .measured")?.focus();
   }
-  else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
+  else if (kind === "unoffered") state.replaceChildren();
   else {
     const fetch_ = element("button", "button secondary", words.offered_fetch);
     fetch_.type = "button";
@@ -1553,7 +1529,7 @@ function drawOffered(item, state, kind, llm, far, coming) {
     fetch_.addEventListener("click", async () => {
       waiting(fetch_, true);
       const { invoke } = window.__TAURI__.core;
-      const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
+      const asked = invoke("model_offered_fetch", { file: item.dataset.offered });
       await asked.catch(() => {});
       readMakings();
     });
@@ -1636,7 +1612,7 @@ function paintMakings() {
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
     chip_.textContent = minutes
-      ? { making: words.chip_making, waiting: words.chip_waiting, ollama: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
+      ? { making: words.chip_making, waiting: words.chip_waiting, engine: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
     // Being made, its role's colour; failed, the warning's and its triangle (D159).
@@ -2962,7 +2938,7 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
   let kept = "";
   const saidOf = (offered, value) => {
     const chosen = JSON.parse(value);
-    if (step === "minutes") return modelSaid(chosen.model) + (chosen.provider === offered.ollama_address ? "" : fill(words.written_via, via(chosen.provider)));
+    if (step === "minutes") return modelSaid(chosen.model) + (chosen.provider === offered.auto_writing.provider ? "" : fill(words.written_via, via(chosen.provider)));
     if (chosen.engine === "service") return `${chosen.model}${fill(words.written_via, via(chosen.provider))}`;
     return chosen.engine === "whisper" ? spoken(chosen.model) : "SpeechAnalyzer";
   };
@@ -2979,7 +2955,8 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
     pick.replaceChildren(first);
     const values = [];
     if (step === "minutes") {
-      values.push(...offered.ollama.map((model) => ({ provider: offered.ollama_address, model })));
+      // Kitokey's own engine, once its model is here, as Refaire offers it (D219).
+      if (offered.auto_writing.state === "ready") values.push({ provider: offered.auto_writing.provider, model: offered.auto_writing.model });
       if (offered.minutes_provider && offered.minutes_model) values.push({ provider: offered.minutes_provider, model: offered.minutes_model });
     } else {
       values.push(...offered.whisper.map((model) => ({ engine: "whisper", model })));
@@ -5154,8 +5131,8 @@ function choice(name, value, [label, says], checked, disabled) {
   return option;
 }
 
-// Who writes the minutes: picked from what Ollama holds, an online service, or the user's own
-// address; a key goes to the system's keyring, and the page never receives one back.
+// Who writes the minutes: Kitokey's own engine on this computer (D219), an online service, or the user's
+// own address; a key goes to the system's keyring, and the page never receives one back.
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
@@ -5410,7 +5387,7 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   const title = element("span", "name", words.minutes_step);
   title.id = "minutes-title";
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
-  const savedHere = !!minutes.provider && minutes.provider === minutes.ollama_address;
+  const savedHere = !!minutes.provider && minutes.provider === minutes.llm_provider;
   const own = !!minutes.provider && !savedHere && online < 0;
   // First (D95): on this computer, or a service — one choice; an address of one's own under « Avancé ». With the engines
   // read (D149, v5's p-settings): one row of three engine cards, Auto first — Auto chosen is saved at once, the others
@@ -5463,14 +5440,9 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   unsaved.id = "minutes-unsaved";
   unsaved.textContent = minutes.provider && minutes.model ? fill(words.minutes_unsaved, modelSaid(minutes.model)) : words.minutes_unsaved_none;
   unsaved.hidden = true;
-  // On this computer: Ollama's models, each said as people say it.
-  const [hereWrap, herePick] = listed("minutes", words.model_name);
-  for (const name of minutes.ollama) option(herePick, name, name === minutes.recommended ? fill(words.model_recommended, modelSaid(name)) : modelSaid(name));
-  chosenKept("minutes", herePick, "here", savedHere ? minutes.model : null);
-  chosenKeeps("minutes", herePick, () => "here");
+  // On this computer: Kitokey's own engine, saved by name — no other engine of this computer is looked for (D219).
   const hereSave = button("minutes-save", words.save, false);
-  hereSave.addEventListener("click", () => save(minutes.ollama_address, herePick.value, null));
-  herePick.addEventListener("change", () => (unsaved.hidden = savedHere && herePick.value === minutes.model));
+  hereSave.addEventListener("click", () => save(minutes.llm_provider, minutes.llm_model, null));
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
   minutes.online.forEach((service, index) => option(servicePick, String(index), service.name));
@@ -5545,17 +5517,16 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   const here = element("div", "fields");
   here.id = "minutes-on-computer";
-  // No model in Ollama, or no Ollama: said so, nothing to save.
-  if (minutes.ollama.length > 0) here.append(hereWrap, hereSave);
-  // Said once: Ollama saved here says it already, below the choice.
-  else if (!savedHere) here.append(element("p", "says", words.ollama_silent));
+  // Its model not here yet: said so, with where it is downloaded; nothing to save.
+  if (minutes.llm_here) here.append(element("p", "says", words.offered_llm_good), hereSave);
+  else here.append(element("p", "says", words.engine_not_here));
   const draw = () => {
     const isHere = hereRadio.checked;
     const isAway = awayRadio.checked;
     here.hidden = !isHere;
     away.hidden = !isAway;
     today.hidden = !autoRadio?.checked;
-    unsaved.hidden = !(isHere && minutes.ollama.length > 0 && !(savedHere && herePick.value === minutes.model));
+    unsaved.hidden = !(isHere && minutes.llm_here && !savedHere);
     // Where the text goes, as saved: here, nothing leaves; else the service's host.
     where.textContent = "";
     where.className = "status";
@@ -5587,18 +5558,11 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   draw();
   fields.append(here, away);
   box.append(title, way, today, where);
-  // This computer's Ollama saved: a model it does not have named; not answering, or with no model
-  // at all, said so — never "the model is missing" on a list that could not be read.
-  if (savedHere && minutes.model && !minutes.ollama.includes(minutes.model)) {
-    const answered = minutes.ollama.length > 0;
-    const said = element("p", "says warn", answered ? fill(words.ollama_lacks, minutes.model) : words.ollama_silent);
-    said.id = answered ? "minutes-lacking" : "minutes-silent";
-    box.append(said);
-  }
   box.append(fields, unsaved);
   // Tester: the choice saved, asked whether it answers — one sentence of Kitokey's, said first.
-  // One test at a time, the page drawn again meanwhile or not.
-  if (minutes.provider && minutes.model) {
+  // One test at a time, the page drawn again meanwhile or not. Kitokey's own engine is checked ready at
+  // each start: nothing to test (D143).
+  if (minutes.provider && minutes.model && !savedHere) {
     const test = element("div", "row");
     const button = element("button", "button secondary", words.test);
     button.type = "button";
@@ -5611,7 +5575,7 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
     try {
       host = new URL(minutes.provider).host;
     } catch {}
-    tested.textContent = testing ? words.testing : minutes.provider === minutes.ollama_address ? words.test_sends_here : fill(words.test_sends, host);
+    tested.textContent = testing ? words.testing : minutes.provider_local ? words.test_sends_here : fill(words.test_sends, host);
     button.dataset.locked = String(locked);
     button.addEventListener("click", async () => {
       testing = true;
@@ -6166,15 +6130,14 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     item.append(said_, element("span", "state"));
     offered.append(item);
   }
-  // The minutes' recommended model, fetched by Ollama — never Ollama itself (D37).
-  const pulled = element("li", "row");
-  pulled.dataset.offered = minutes.recommended;
-  pulled.dataset.here = String(minutes.ollama.includes(minutes.recommended));
-  pulled.dataset.by = minutes.ollama_answers ? "ollama" : "absent";
-  const pulledSaid = element("div", "said");
-  pulledSaid.append(element("span", "name", `${minutes.recommended} · ${words.offered_ollama_size}`), element("span", "says", words.offered_ollama_good));
-  pulled.append(pulledSaid, element("span", "state"));
-  offered.append(pulled);
+  // The model Kitokey's own engine writes the minutes with (D143, D219): here, or offered while it is not.
+  const engineRow = element("li", "row");
+  engineRow.dataset.offered = minutes.llm_model;
+  engineRow.dataset.by = "engine";
+  const engineSaid = element("div", "said");
+  engineSaid.append(element("span", "name", `${modelSaid(minutes.llm_model)} · ${words.offered_llm_size}`), element("span", "says", words.offered_llm_good));
+  engineRow.append(engineSaid, element("span", "state"));
+  offered.append(engineRow);
   // The list read again from where it is kept, only on this click, its host shown (D40): read,
   // the page is drawn with it; refused, the list above stays, and it is said — signed by the
   // decider's key alone, built in since D56.
@@ -6672,29 +6635,13 @@ function showAgreement(name, agreement, words, session) {
   not.id = "agree-not";
   choices.append(send, not);
   card.append(goes, to, remember, choices, failed);
-  if (agreement.ollama.length > 0) {
+  // Kitokey's own engine's model here: the minutes written on this computer instead, by it (D219).
+  if (agreement.here) {
     const instead = element("button", "button ghost", words.agree_local);
     instead.type = "button";
     instead.id = "agree-local-open";
-    const here = element("div", "choices");
-    here.hidden = true;
-    const pick = element("select");
-    pick.id = "agree-local";
-    for (const model of agreement.ollama) {
-      const option = element("option", "", model);
-      option.value = model;
-      pick.append(option);
-    }
-    const write = element("button", "button secondary", words.agree_local_write);
-    write.type = "button";
-    write.id = "agree-local-write";
-    write.addEventListener("click", () => act("local_instead", { model: pick.value }));
-    here.append(pick, write);
-    instead.addEventListener("click", () => {
-      here.hidden = false;
-      pick.focus();
-    });
-    card.append(instead, here);
+    instead.addEventListener("click", () => act("local_instead", {}));
+    card.append(instead);
   }
   page.replaceChildren(card);
   send.focus();
@@ -7665,16 +7612,13 @@ let focusLanguage = false;
 async function showWelcome(again, words) {
   const page = document.getElementById("welcome");
   const { invoke } = window.__TAURI__.core;
-  const [shown, minutesFirst] = await Promise.all([invoke("settings_shown"), invoke("minutes_shown")]);
-  // Asked again by « Réessayer » when Ollama does not answer (#781).
-  let minutes = minutesFirst;
+  const [shown, minutes] = await Promise.all([invoke("settings_shown"), invoke("minutes_shown")]);
   // Apple's SpeechAnalyzer, asked aside: only the summary needs it.
   const speech = invoke("speech_shown").catch(() => null);
   const local = !minutes.provider || minutes.provider_local;
   // From Settings, the setting as it stands; at the first run, nothing chosen for the user.
   const state = { step: "question", private: again && minutes.provider ? (local ? "often" : "rarely") : null, writer: again && minutes.provider && !local ? "service" : null };
   const connected = () => state.private === "rarely" && state.writer === "service";
-  const ollamaModel = minutes.provider === minutes.ollama_address && minutes.model ? minutes.model : minutes.recommended;
   const engine = shown.engine === "speechanalyzer" ? "speechanalyzer" : "whisper";
   const modelFile = shown.model.split(/[\\/]/).pop();
   const modelHere = shown.models.some((model) => model.path === shown.model);
@@ -7723,8 +7667,9 @@ async function showWelcome(again, words) {
   // Confirmed: what the summary said, saved with Settings' own commands; refused, said, nothing more.
   const save = async () => {
     try {
-      if (!connected() && (minutes.provider !== minutes.ollama_address || minutes.model !== ollamaModel)) {
-        await invoke("minutes_saved", { provider: minutes.ollama_address, model: ollamaModel, key: null });
+      // Private: a service saved gives way to Kitokey's own engine (D219); « Auto » and a server of this computer stay.
+      if (!connected() && minutes.provider && !minutes.provider_local) {
+        await invoke("minutes_saved", { provider: minutes.llm_provider, model: minutes.llm_model, key: null });
       }
       // Private: the transcription comes back to this computer, the engine alone. Connected
       // changes nothing by itself: the service is chosen in Settings.
@@ -7806,22 +7751,8 @@ async function showWelcome(again, words) {
     else fact(minutesRow_, words.welcome_on_this_computer);
     fact(reminder, shown.reminder ? words.welcome_reminder_on : words.welcome_reminder_off);
     made.append(mode, facts);
-    // The minutes wait for Ollama: said, with where it comes from — Kitokey never installs it.
-    if (!online && !minutes.ollama_answers) {
-      // Asked again on a click, as a meeting's page does: Ollama started meanwhile, the summary said anew (#781).
-      const again = button("welcome-ollama-again", "button secondary", words.try_again, async () => {
-        waiting(again, true);
-        // Read at the click, as the pages read it, not the `invoke` the welcome took at its start.
-        minutes = await window.__TAURI__.core.invoke("minutes_shown").catch((why) => {
-          pageFailed(why);
-          return minutes;
-        });
-        await draw();
-      });
-      const wait = element("p", "says welcome-wait", words.welcome_ollama_silent);
-      wait.append(" ", again);
-      made.append(wait);
-    } else if (!online && !minutes.ollama.includes(ollamaModel)) made.append(element("p", "says welcome-wait", words.welcome_ollama_lacks));
+    // The minutes wait for Kitokey's own engine's model: said, with where it is downloaded (D219).
+    if (!online && !minutes.llm_here) made.append(element("p", "says welcome-wait", words.engine_not_here));
     const actions = element("div", "welcome-actions");
     // The model still to fetch: « Plus tard » says the meetings will wait for it (#781).
     const waits = (engine === "speechanalyzer" && status?.offered && !status.installed) || (engine === "whisper" && fetchable);

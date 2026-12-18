@@ -228,7 +228,7 @@ fn the_settings_written_read_back_as_they_were_the_user_s_lines_kept() {
     .unwrap();
     let mut settings = read(&path).unwrap();
     settings.after = After::Minutes;
-    settings.minutes_provider = Some("ollama".into());
+    settings.minutes_provider = Some("local".into());
     settings.minutes_model = Some("mistral".into());
     settings.keep_audio = KeepAudio::Days(30);
     write(&path, &settings).unwrap();
@@ -818,7 +818,7 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     fs::write(
         &path,
         format!(
-            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:11434/v1\"\nminutes_model = \"mistral\"\n",
+            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:8080/v1\"\nminutes_model = \"mistral\"\n",
             other.display()
         ),
     )
