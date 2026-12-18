@@ -10,17 +10,17 @@ pub const NOTICE: &str = "THIRD-PARTY-NOTICES-kitokey.html";
 /// The repository's copy, opened only when no package laid one.
 pub const ON_THE_FORGE: &str = "https://github.com/NapkinStack/kitokey/blob/main/modules/shell/THIRD-PARTY-NOTICES.html";
 
-/// Where each package lays it, from the program's own folder: Windows' zip and package beside it, the Mac's app in
-/// Contents/Resources from Contents/MacOS, the rpm and the .deb under /usr/share from /usr/bin.
-const PLACES: [&str; 4] = [".", "../Resources", "../share/licenses/kitokey", "../share/doc/kitokey"];
+/// Where each package lays it: the folder of the program's folder it starts from (0 the program's own, 1 the one
+/// above), then the folders down to it. Windows' zip and package beside the program; the Mac's app in
+/// Contents/Resources, from Contents/MacOS; the rpm and the .deb under /usr/share, from /usr/bin.
+const PLACES: [(usize, &str); 4] = [(0, ""), (1, "Resources"), (1, "share/licenses/kitokey"), (1, "share/doc/kitokey")];
 
-/// The notice installed beside `program`, the shell's own file, if a package laid one.
+/// The notice installed beside `program`, the shell's own file, if a package laid one. Its path is built down from
+/// the program's, with no « .. » to resolve: never made canonical, which on Windows would hand `explorer` a
+/// `\\?\` path it does not open as a file.
 pub fn installed(program: &Path) -> Option<PathBuf> {
-    let beside = program.parent()?;
     PLACES
         .iter()
-        .map(|place| beside.join(place).join(NOTICE))
-        .find(|notice| notice.is_file())?
-        .canonicalize()
-        .ok()
+        .filter_map(|&(up, down)| Some(program.ancestors().nth(up + 1)?.join(down).join(NOTICE)))
+        .find(|notice| notice.is_file())
 }

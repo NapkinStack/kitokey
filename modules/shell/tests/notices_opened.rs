@@ -8,10 +8,12 @@ use std::{
 
 use kitokey_shell::notices::{self, NOTICE};
 
-/// A tree where `program` and `notice` (relative to its root) are laid, with a file each.
+/// A tree where `program` and `notice` (relative to its root, `/` between folders) are laid, with a file each; each
+/// path pushed folder by folder, so that it holds the system's own separator alone.
 fn laid(program: &str, notice: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
     let root = tempfile::tempdir().unwrap();
-    let (program, notice) = (root.path().join(program), root.path().join(notice));
+    let under = |path: &str| path.split('/').fold(root.path().to_path_buf(), |under, name| under.join(name));
+    let (program, notice) = (under(program), under(notice));
     for file in [&program, &notice] {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, "").unwrap();
@@ -19,11 +21,11 @@ fn laid(program: &str, notice: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
     (root, program, notice)
 }
 
-/// What `installed` finds for the program laid at `program`, beside a notice laid at `notice`; and that notice, as
-/// the disk names it.
+/// What `installed` finds for the program laid at `program`, beside a notice laid at `notice`; and that notice's
+/// path, as it was laid: the path found must be the same one, with nothing added (no « .. », no `\\?\` prefix).
 fn found(program: &str, notice: &str) -> (Option<PathBuf>, PathBuf) {
     let (_root, program, notice) = laid(program, notice);
-    (notices::installed(Path::new(&program)), notice.canonicalize().unwrap())
+    (notices::installed(Path::new(&program)), notice)
 }
 
 #[test]
@@ -36,7 +38,7 @@ fn each_package_s_notice_is_found_where_it_lays_it() {
         ("Windows", "Kitokey/kitokey.exe", "Kitokey"),
     ] {
         let (found, notice) = found(program, &format!("{folder}/{NOTICE}"));
-        assert_eq!(found, Some(notice), "{package}");
+        assert_eq!(found.as_ref().map(|path| path.as_os_str()), Some(notice.as_os_str()), "{package}");
     }
 }
 
@@ -61,4 +63,23 @@ fn another_program_s_notice_is_not_the_shell_s() {
         found("usr/bin/kitokey", "usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-capture.html").0,
         None
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn the_path_handed_over_is_the_one_built_not_resolved() {
+    // Made canonical, a path would lose this link here; on Windows it would gain a `\\?\` that `explorer` does not
+    // open as a file.
+    let (root, _, _) = laid("real/usr/bin/kitokey", &format!("real/usr/share/doc/kitokey/{NOTICE}"));
+    std::os::unix::fs::symlink(root.path().join("real"), root.path().join("linked")).unwrap();
+    let program = root.path().join("linked").join("usr").join("bin").join("kitokey");
+    let notice = root
+        .path()
+        .join("linked")
+        .join("usr")
+        .join("share")
+        .join("doc")
+        .join("kitokey")
+        .join(NOTICE);
+    assert_eq!(notices::installed(&program), Some(notice));
 }
