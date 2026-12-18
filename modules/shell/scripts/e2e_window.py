@@ -363,6 +363,10 @@ MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobr
 # The page's ground in each theme: light, `--ground`; dark, the canvas (`--color-canvas`, #0F1115), one step under a
 # card's surface (D170, `ui/window.css`).
 GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(15, 17, 21)"}
+# A theme token's colour as the page resolves it (#1717): `token('--line')`, or inside an element, where a token may be
+# set again (`token('--color-private', pill)`). Put before a script that calls it.
+TOKEN_COLOUR = ("const token = (name, inside = document.body) => { const t = document.createElement('i');"
+                " t.style.color = 'var(' + name + ')'; inside.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };")
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
 # A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
@@ -448,8 +452,8 @@ def empty_led(browser, name: str) -> None:
     # D171 (the audit's V2; Linear's and Notion's empty states: an action says it is one): the example a secondary button
     # with a leading glyph, hidden from a screen reader, its words in the text's colour at 4.5:1 at least on its ground,
     # light then dark (WCAG 2.2 SC 1.4.3).
-    read = ("const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
-            " const p = document.createElement('i'); p.style.color = 'var(--color-text)'; document.body.append(p); const text = getComputedStyle(p).color; p.remove();"
+    read = (TOKEN_COLOUR + "const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
+            " const text = token('--color-text');"
             " const g = x.firstElementChild, s = getComputedStyle(x);"
             " return {glyph: !!g && g.tagName.toLowerCase() === 'svg' && g.getAttribute('aria-hidden') === 'true' && g.getBoundingClientRect().width > 0"
             "  && g.getBoundingClientRect().right <= (x.querySelector('span')?.getBoundingClientRect().left ?? 0) + 0.5,"
@@ -475,8 +479,8 @@ def tabs_underlined(browser, root: str, name: str) -> None:
     """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
     list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
     side border (WCAG 2.2 SC 1.4.11: the chosen state on a line of 3:1 at least, not on a band of 1.05:1)."""
-    read = ("const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
-            " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; l.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+    read = (TOKEN_COLOUR + "const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
+            " const role = (r) => token(r, l);"
             " const s = getComputedStyle(l), tabs = [...l.querySelectorAll('[role=tab]')];"
             " const side = (t) => { const c = getComputedStyle(t); return [c.borderLeftStyle === 'none' || parseFloat(c.borderLeftWidth) === 0, c.borderRightStyle === 'none' || parseFloat(c.borderRightWidth) === 0]; };"
             " const under = (t) => { const c = getComputedStyle(t); return c.borderBottomStyle === 'none' ? [0, null] : [parseFloat(c.borderBottomWidth), c.borderBottomColor]; };"
@@ -1611,9 +1615,8 @@ RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .seg, .setting
 # (the first opaque ancestor out, the tint in, the field's own ground), no sticky element over its four corners, its box
 # the same focused or not (± 0 px). Says how many were focused and, for each other one, what it drew; the focus given
 # back to nothing and each pane's scroll as it was. A control in a closed disclosure is not reached.
-RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
-         " const probe = (v) => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
-         " const accent = probe('var(--color-accent)'), tint = probe('var(--color-tint)');"
+RINGS = (TOKEN_COLOUR + "const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
+         " const accent = token('--color-accent'), tint = token('--color-tint');"
          " const rgba = (c) => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length < 3 ? null : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };"
          " const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };"
          " const ratio = (a, b) => { const [x, y] = [lum(rgba(a)), lum(rgba(b))].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };"
@@ -8110,14 +8113,14 @@ def confidential_sent(now: dt.datetime) -> None:
 # without a DOM change), each block's top and left read at every frame, as Core Web Vitals' layout shift counts a move;
 # WebKitGTK has no `layout-shift` entry. With them, what the drawing holds frame by frame, its height first and last,
 # and its placeholder's bars as first seen.
-ARRIVAL_WATCH = r"""
+ARRIVAL_WATCH = TOKEN_COLOUR + r"""
 const anchors = arguments[0], name = arguments[1];
 const w = window.__arrival = { anchors, first: {}, shifts: [], kinds: [], height: {}, waiting: null, last: performance.now(), start: performance.now(), done: false, before: document.querySelector('#meeting .columns'), arrived: false };
 const scroller = () => document.getElementById('meeting')?.closest('.main, main, body') || document.scrollingElement;
 w.pages = []; w.seen = null;
 const mo = new MutationObserver(() => { w.last = performance.now(); const c = document.querySelector('#meeting .columns'); if (c && c !== w.seen) { w.seen = c; w.pages.push([Math.round(w.last - w.start), document.getElementById('meeting')?.dataset.name, document.querySelector('#meeting .drawing')?.firstElementChild?.getAttribute('class') ?? '']); } });
 mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-const sunken = () => { const t = document.createElement('i'); t.style.color = 'var(--color-sunken)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+const sunken = () => token('--color-sunken');
 const tick = () => {
   const now = performance.now();
   if (!w.arrived) {
@@ -10395,15 +10398,13 @@ def page_one_bar(now: dt.datetime) -> None:
                 # track per step on --color-sunken, filled with --color-accent; « Annuler » a ghost button; no model
                 # id on its line, the step to come said in a caption; the header's chip gone while the card shows.
                 look = browser.execute_script(
-                    "const m = document.getElementById('making'), s = getComputedStyle(m);"
-                    " const colour = (v) => { const p = document.createElement('span'); p.style.color = v; m.append(p);"
-                    "   const c = getComputedStyle(p).color; p.remove(); return c; };"
+                    TOKEN_COLOUR + "const m = document.getElementById('making'), s = getComputedStyle(m);"
                     " return {width: innerWidth, progress: m.classList.contains('progress'),"
                     "  padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],"
                     "  border: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],"
                     "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
                     "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
-                    "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
+                    "  sunken: token('--color-sunken', m), accent: token('--color-accent', m),"
                     "  ghost: !!document.querySelector('#making .task #making-cancel'),"
                     "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
                     "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
@@ -12813,8 +12814,7 @@ def minutes_checked(now: dt.datetime) -> None:
                   len(parts) == 3 and re.fullmatch({"fr": r"Compte rendu du 13 oct\. à \d\d:\d\d", "en": r"Summary of Oct 13 at \d\d:\d\d [AP]M"}[short], parts[0])
                   and parts[1].endswith(", via openrouter.ai") and parts[2] == cost, parts)
             colours = browser.execute_script(
-                "const m = getComputedStyle(document.querySelector('#meeting .minutes .maker')).color, p = document.createElement('p');"
-                "p.style.color = 'var(--soft)'; document.body.append(p); const s = getComputedStyle(p).color; p.remove(); return [m, s]")
+                TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#meeting .minutes .maker')).color, token('--soft')]")
             check(f"{short}: in the soft colour", colours[0] == colours[1], colours)
             got = browser.execute_script(row_text)
             check(f"{short}: an action's row keeps its three cells, the time beside what, out of by when (D46)",
@@ -13451,8 +13451,7 @@ def renaming(now: dt.datetime) -> None:
         # still red, hovered too (ines on #1714).
         browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
         wait_for(browser, lambda b: pane_lead(b) and "secondary" in b.find_element(By.ID, "record").get_attribute("class").split(), 10)
-        RED = ("const t = document.createElement('i'); t.style.color = 'var(--red)'; document.body.append(t);"
-               " const red = getComputedStyle(t).color; t.remove(); const r = document.getElementById('record');"
+        RED = (TOKEN_COLOUR + "const red = token('--red'), r = document.getElementById('record');"
                " return [r.classList.contains('secondary'), r.classList.contains('live'), getComputedStyle(r).backgroundColor === red]")
         beside = browser.execute_script(RED)
         ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).perform()
@@ -13735,7 +13734,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
              " meters: Math.round(document.querySelector('#small .meters').getBoundingClientRect().width),"
              " separated: !!before && before.classList.contains('bar-separator') && before.getAttribute('aria-hidden') === 'true' && before.getClientRects().length > 0}")
     ring = "const a = document.activeElement; const s = getComputedStyle(a); return [a.id, s.outlineStyle, s.outlineWidth]"
-    hover = "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, (() => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-hover)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()]"
+    hover = TOKEN_COLOUR + "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, token('--color-hover')]"
     for theme in ("light", "dark"):
         taping = WORK / f"bar-stop-{theme}"
         taping.mkdir()
@@ -15086,8 +15085,7 @@ def actions_rows(now: dt.datetime) -> None:
         empties = browser.execute_script("return document.querySelectorAll('#meeting .minutes .body .empty-section').length")
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
-            "const of = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; document.querySelector('#meeting').append(p);"
-            " const c = getComputedStyle(p).color; p.remove(); return c; };"
+            TOKEN_COLOUR + "const of = (v) => token(v, document.querySelector('#meeting'));"
             "const s = (q) => getComputedStyle(document.querySelector(q));"
             "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
@@ -16606,9 +16604,9 @@ def check_buttons_whole(browser, what: str) -> None:
           all(got) and abs(got[0][0] - got[1][0]) <= 1 and got[0][1] == 28 and got[1][1] == 28, got)
 
 
-EMPTY_READ = ("const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
+EMPTY_READ = (TOKEN_COLOUR + "const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
               " const s = e.querySelector('svg.empty-picture'), c = e.querySelector('.card'), t = document.getElementById('none');"
-              " const tone = (v) => { const p = document.createElement('i'); p.style.color = `var(${v})`; e.append(p); const r = getComputedStyle(p).color; p.remove(); return r; };"
+              " const tone = (v) => token(v, e);"
               " const edge = c.getBoundingClientRect();"
               " const box = (i) => { const b = document.getElementById(i); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect();"
               "  return {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), cls: b.className,"
@@ -16963,9 +16961,8 @@ def meeting_details(now: dt.datetime) -> None:
                 g["transform"] == "none" and g["text"][:1] == g["text"][:1].upper() and g["text"] != g["text"].upper() for g in got["groups"])
             check(f"{where}: the sidebar's group titles in sentence case", titled, got["groups"])
 
-    PILL = ("const b = document.getElementById('confidential-switch'); if (!b) return null;"
-            " const probe = document.createElement('span'); probe.style.color = 'var(--color-private)'; document.body.append(probe);"
-            " const violet = getComputedStyle(probe).color; probe.remove();"
+    PILL = (TOKEN_COLOUR + "const b = document.getElementById('confidential-switch'); if (!b) return null;"
+            " const violet = token('--color-private');"
             " return {tag: b.tagName, type: b.type, pressed: b.getAttribute('aria-pressed'), name: b.getAttribute('aria-label') ?? b.textContent.trim(),"
             " role: b.getAttribute('role'), head: !!b.closest('#meeting .meeting-head'), lock: !!b.querySelector('svg'),"
             " violet: getComputedStyle(b).color === violet, switches: document.querySelectorAll('#meeting [role=switch], #meeting input[type=checkbox]').length}")
@@ -17278,9 +17275,9 @@ def player_drawn(now: dt.datetime) -> None:
             " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
             " peaksRead.clear();")
     READ = (
-        "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
+        TOKEN_COLOUR + "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
         " if (!w || !s || !b) return null; const cols = [...w.querySelectorAll('.col')]; if (cols.length < 3) return null;"
-        " const role = (r) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${r})`; w.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };"
+        " const role = (r) => token(r, w);"
         " const box = (e) => e.getBoundingClientRect(); const [a, c] = [box(cols[0].querySelector('.up')), box(cols[1].querySelector('.up'))];"
         " const up = cols[0].querySelector('.up'), down = cols[0].querySelector('.down');"
         " const played = cols.find((x) => x.classList.contains('played')), rest = cols.findLast((x) => !x.classList.contains('played'));"
@@ -17518,9 +17515,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
 # its glyph's shape (the glyph's markup against the `ICONS` entry it should be, or its element names), its name, and
 # the animations on it and under it. The roles are read on the same element, so the theme in force is the one compared.
 MARKS_READ = (
-    "const root = document.querySelector(arguments[0]); if (!root) return null;"
+    TOKEN_COLOUR + "const root = document.querySelector(arguments[0]); if (!root) return null;"
     " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
-    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; root.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const role = (r) => rgba(token(r, root));"
     " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
     " const shape = (s) => !s ? null : Object.entries(ICONS).find(([n]) => icon(n).innerHTML === s.innerHTML)?.[0] ?? [...s.children].map((c) => c.tagName).join(',');"
     " const roles = Object.fromEntries(['--color-private', '--color-accent', '--color-warning', '--color-record', '--color-text-soft'].map((r) => [r, role(r)]));"
@@ -17633,10 +17630,10 @@ def marks_coloured(now: dt.datetime) -> None:
               bool(moving) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in moving), moving[:4])
         # At rest, the page's lock is its switch's (D121 4b): --color-private on its ground, 3:1 at least.
         browser.execute_script(f"location.hash = '#/meeting/{held}'")
-        PILL = ("const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
+        PILL = (TOKEN_COLOUR + "const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
                 " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
                 " const behind = []; for (let e = p; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { behind.push(c); if (c[3] >= 1) break; } }"
-                " const probe = document.createElement('i'); probe.style.color = 'var(--color-private)'; p.append(probe); const want = rgba(getComputedStyle(probe).color); probe.remove();"
+                " const want = rgba(token('--color-private', p));"
                 " return {colour: rgba(getComputedStyle(l).color), want, behind}")
         wait_for(browser, lambda b: b.execute_script(PILL), 10)
         heads = []
@@ -17675,10 +17672,10 @@ def marks_coloured(now: dt.datetime) -> None:
 # D159 3: the ring on a row whose minutes are being made. Read in `arguments[0]` (the row): the row's height, the
 # making's chip — its words shown, role, name —, the ring's arc and track strokes, the colours under them, its tooltip.
 RING_READ = (
-    "const row = document.querySelector(arguments[0]); if (!row) return null;"
+    TOKEN_COLOUR + "const row = document.querySelector(arguments[0]); if (!row) return null;"
     " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
     " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
-    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; row.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const role = (r) => rgba(token(r, row));"
     " const chip = row.querySelector('.chip.making:not([hidden])'); const ring = chip?.querySelector('svg.ring');"
     " const stroke = (s) => s ? rgba(getComputedStyle(s).stroke) : null; const tip = chip?.querySelector('.tooltip');"
     " return {height: row.getBoundingClientRect().height, chip: !!chip, words: chip ? chip.innerText.trim() : null,"
@@ -19762,7 +19759,7 @@ def window_looks(now: dt.datetime) -> None:
             ".filter(e => e.offsetParent && !e.closest('#small') && !e.matches('.setting select')).map(e => [e.id || e.className, e.getBoundingClientRect().height]).filter(([, h]) => h !== 32)")
         check("every control shown is 32 px high (D89)", tall == [], tall)
         filled = browser.execute_script(
-            "const t = document.createElement('i'); t.style.background = 'var(--surface)'; document.body.append(t); const surface = getComputedStyle(t).backgroundColor; t.remove();"
+            TOKEN_COLOUR + "const surface = token('--surface');"
             " const all = [...document.querySelectorAll('select, .search, .setting')].filter(e => e.offsetParent && !e.closest('#small') && !e.matches('.setting select, .page-model'));"
             " return [all.length > 0, all.filter(e => getComputedStyle(e).backgroundColor !== surface).map(e => e.id || e.className)]")
         check("fields are drawn on the surface, only edged, as board 2 (D89)", filled == [True, []], filled)
@@ -19773,16 +19770,14 @@ def window_looks(now: dt.datetime) -> None:
         # field and a secondary button at once (D123).
         browser.execute_script("location.hash = '#/settings/storage'")
         wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed() and b.find_elements(By.CSS_SELECTOR, "#settings select"), 10)
-        token = ("const token = (v) => { const t = document.createElement('i'); t.style.color = `var(${v})`; document.body.append(t);"
-                 " const c = getComputedStyle(t).color; t.remove(); return c; };")
         edged = browser.execute_script(
-            token + " const all = [...document.querySelectorAll('select, .search, .field input, .setting')].filter(e => e.offsetParent && !e.closest('#small')"
+            TOKEN_COLOUR + " const all = [...document.querySelectorAll('select, .search, .field input, .setting')].filter(e => e.offsetParent && !e.closest('#small')"
             " && !e.matches('.setting select, .page-model'));"
             " return [all.filter(e => e.matches('select')).length > 0, all.filter(e => { const s = getComputedStyle(e);"
             " return s.borderTopColor !== token('--line') || s.borderBottomColor !== token('--edge'); }).map(e => e.id || e.className)]")
         check("fields rest on --line, their bottom edged with --edge (#1094)", edged == [True, []], edged)
         bare = browser.execute_script(
-            token + " const all = [...document.querySelectorAll('#settings .button.secondary')].filter(e => e.offsetParent);"
+            TOKEN_COLOUR + " const all = [...document.querySelectorAll('#settings .button.secondary')].filter(e => e.offsetParent);"
             " return [all.length > 0, all.filter(e => { const s = getComputedStyle(e);"
             " return s.borderTopColor !== token('--color-divider') || s.borderBottomColor !== token('--color-edge') || s.backgroundColor !== token('--color-surface'); })"
             ".map(e => e.id || e.className)]")
@@ -19791,7 +19786,7 @@ def window_looks(now: dt.datetime) -> None:
         if hovered is not None:
             ActionChains(browser).move_to_element(hovered).perform()
             time.sleep(0.3)
-        answered = hovered is not None and browser.execute_script(token + " return getComputedStyle(arguments[0]).backgroundColor === token('--color-hover')", hovered)
+        answered = hovered is not None and browser.execute_script(TOKEN_COLOUR + "return getComputedStyle(arguments[0]).backgroundColor === token('--color-hover')", hovered)
         check("a secondary button hovered takes --color-hover (#1094, D155)", answered, hovered.get_attribute("id") or hovered.text if hovered is not None else None)
         ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, ".brand")).perform()
         browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
@@ -22302,8 +22297,8 @@ def main() -> int:
                 " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check("the meeting's title is 24 px, its bar of actions on the same line, at its right (D89, D121, D152)", head == [24, True], head)
             bar = browser.execute_script(
-                "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
-                " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"
+                TOKEN_COLOUR + "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
+                " const line = token('--line');"
                 " const on = b.querySelector('.named .on'), gap = parseFloat(getComputedStyle(b.querySelector('.meeting-title')).rowGap);"
                 " const r = document.createRange(); r.selectNodeContents(h); const tops = [...new Set([...r.getClientRects()].map(x => Math.round(x.top)))];"
                 " const hr = h.getBoundingClientRect(), lr = l.getBoundingClientRect(), lines = tops.length, each = hr.height / lines;"
@@ -23538,9 +23533,9 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "small-stop"))
             time.sleep(1.5)
             check("Démarrer un enregistrement records in the same window", browser.window_handles == [small], browser.window_handles)
-            live = ("const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
+            live = (TOKEN_COLOUR + "const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
                     "return {stop: [s.getBoundingClientRect().height, s.getBoundingClientRect().width, s.textContent.trim(), s.getAttribute('aria-label'), s.closest('.bar-row') !== null],"
-                    " dot: [getComputedStyle(d).fill === (() => { const p = document.createElement('i'); p.style.color = 'var(--color-record)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })(), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
+                    " dot: [getComputedStyle(d).fill === token('--color-record'), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
                     " scroll: [document.scrollingElement.scrollHeight, document.scrollingElement.clientHeight], width: innerWidth}")
             got = browser.execute_script(live)
             check("recording: ■ in the row, 32 px, an icon named « Arrêter l’enregistrement »; ● gone", got["stop"] == [32, 32, "", "Arrêter l’enregistrement", True] and got["record"] == 0, got)
@@ -23562,8 +23557,7 @@ def main() -> int:
                   len(after) == len(before) == 40 and any(after[:-k] == before[k:] for k in (1, 2, 3)), [before, after])
             # Each side's colour as board 5 draws it: here in the accent, the meeting in green.
             colours = browser.execute_script(
-                "const as = (v) => { const t = document.createElement('i'); t.style.color = `var(${v})`; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };"
-                " return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === as('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === as('--ok')]")
+                TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === token('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === token('--ok')]")
             check("your level in the accent, the meeting's in green (board 5)", colours == [True, True], colours)
             # What each side is recorded from, named under its level, and followed (D33).
             # Read from the page: WebKitWebDriver leaves this line out of an element's text, though drawn (shot 6-small-devices).
