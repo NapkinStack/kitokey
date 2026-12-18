@@ -1,11 +1,37 @@
 ---
 goal: "Kitokey is ready by itself: its own engines and default models with no gesture and no Ollama, one way to choose an engine everywhere, a first run of three screens, all built once to a mock-up the decider accepted, and builds testers install from the Microsoft Store and TestFlight"
-status: proposed          # the decider accepted the proposal on 2026-12-18 in their conversation with the coordinator; their approval of this pull request is the gesture
+status: accepted          # on the decider's word of 2026-12-18; started by cycle 18's early closure, 2026-12-18 (C5)
 appetite_weeks: 2         # the framer's proposal, to confirm
-start: 2026-12-22         # cycle 18's closure: moved to its day if it closes earlier
-end: 2027-01-05           # start + appetite: the circuit breaker
+start: 2026-12-18         # cycle 18's early closure
+end: 2027-01-01           # start + appetite: the circuit breaker
 accepted_on: 2026-12-18   # the decider's word in their conversation with the coordinator; cycle 18's closure starts it
 deliverables:
+  - id: D202
+    title: "After a call, one tap gives the number of people who spoke, and the meeting's lines show « Voix 1 », « Voix 2 »"
+    module: shell
+    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part (a) in #1722, part (b) on its branch, merged first
+    acceptance:
+      - "Given a recording just ended whose call's track holds a segment and whose voices step is on, when the window shows the meeting, then it asks once, without blocking anything, how many people spoke (1, 2, 3, 4, 5 or more), the answer kept with the meeting and changeable later from the meeting's page; ignored, nothing is split and the lines keep « Les autres »; held by the e2e"
+      - "Given a `voices.json` read as D200 says, when the meeting's page draws the lines of the call's track, then each shows its voice as « Voix 1 », « Voix 2 »… in both languages, and naming one voice names all its lines (D113); held by the e2e with a fake voices step"
+      - "Given the screens of the question, the lines and Settings' step, when axe-core reads them in both languages and themes, then it finds no violation, the question is reachable and answered by keyboard, and the layout audit finds no overlap (D157); held by the e2e"
+      - "Given D201's drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request"
+  - id: D208
+    title: "« À propos » opens the components' licences shipped with Kitokey, with no network"
+    module: shell
+    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; #1720, merged first
+    acceptance:
+      - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths read from `modules/install` as it lays them; closes #1331"
+  - id: D130
+    title: "The formats a summary is written in are managed in Settings: made, duplicated, renamed, changed, deleted, the built-in ones hidden only, one the default"
+    module: shell
+    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; part 1 in #1719, part 2 on its branch, merged first
+    acceptance:
+      - "Given the shell's commands for the formats, when each change `formats.rs` keeps is asked (made, duplicated, renamed, changed, deleted, hidden, shown again, made the default), then it is written to the settings file, read back after a restart, and `formats_offered` returns it at once; a change `formats::Refused` refuses returns its reason and changes nothing; held by the shell's tests, red on main today (no command changes a format)"
+      - "Given Settings' « Écoute et rédaction » tab, when it opens, then a « Formats » section lists the six built-in formats and the person's own in the order « Refaire… » offers them, the default marked, a hidden built-in one shown as hidden; with no format of their own, it says in one line what a format is and offers to make one; held by the e2e, red on main today"
+      - "Given that section, when the person makes, duplicates, renames or changes a format (a name; one to six sections, each a title and what it holds; the one holding the actions), or deletes one after a confirmation (PDR-0008), then the list follows and « Refaire… » offers the result without a restart; a built-in format is duplicated, hidden and shown again, never renamed, changed or deleted; one is made the default, and the default is never hidden; a refused field is named beside it in both languages and what was typed is kept; held by the e2e"
+      - "Given the editor, when a format is made or changed, then it says, without refusing the format, that a summary should not judge a person, as the built-in « Entretien » never does (#1309's follow-up: assessing a candidate or an employee is high-risk under the AI Act, Annex III 4); held by the e2e"
+      - "Given the section, the editor and the confirmation, when axe-core reads them in both languages and both themes, then it finds no violation, every action is reached and done by keyboard, the confirmation holds the focus and Escape cancels it, and the layout audit finds no overlap (D157); held by the e2e"
+      - "Given D201's formats drawing accepted, when the screens are compared with it, then they follow it; held by the e2e's shots, set beside the drawing in the pull request"
   - id: D218
     title: "Spike: how do Kitokey's screens look once it gets ready by itself and chooses an engine one way, drawn once and accepted before anything is built?"
     module: null
@@ -211,6 +237,8 @@ flowchart LR
     W["W · D229 D134 D140<br/>Windows and Mac testers"]:::ship
     E["E · D230 D231 D232<br/>the bar, the steps"]:::later
     R["R · D233 to D237<br/>the shell's big files split"]:::clean
+    S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
+    S --> R
     R --> A1
     R --> B1
     R --> C
@@ -226,12 +254,13 @@ flowchart LR
     classDef ship fill:#1e3a8a,color:#fff
     classDef later fill:#374151,color:#fff
     classDef clean fill:#5b21b6,color:#fff
+    classDef carried fill:#115e59,color:#fff
 ```
 
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
 the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
-first, behaviour unchanged. A plain arrow: merged before; dotted:
-built to its accepted screens.
+first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open. A plain arrow: merged
+before; dotted: built to its accepted screens.
 
 ## Goal
 
@@ -252,6 +281,7 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 
 | Lot | Deliverables | Module | What they share | Expected size |
 |---|---|---|---|---|
+| S (from cycle 18) | D202, D208, D130 | shell | their pull requests open at cycle 18's closure: #1722, #1720, #1719, and the parts on their branches | as built in cycle 18 |
 | drawing (no pull request of code) | D218 | none | every screen of the cycle, in one mock-up | a drawing |
 | A1 | D219, D220 | shell | the one writer on this computer; mostly deletions | 800 lines, most of them deleted |
 | A2 | D221, D222 | shell | models arriving, cancelled, deleted, said | 750 lines |
@@ -263,14 +293,22 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | R1 | D233, D234 | shell | the size limit, then the end-to-end suite split | one pull request each, lines moved |
 | R2 | D235, D236, D237 | shell | the page's script, `main.rs`, the sentences split | one pull request each, lines moved |
 
-Order: R1 then R2 first, one file at a time, each merged while no open pull request changes that file; a lot that touches a
+Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R2 splits a
+file they change. Then R1 then R2, one file at a time, each merged while no open pull request changes that file; a lot that touches a
 file branches after its split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
-needs D218, and D232 needs cycle 18's D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
+needs D218, and D232 needs D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
 take it first.
 
 ## Deliverables
+
+### D202, D208, D130
+
+Back from cycle 18 under their ids, criteria unchanged, deferred at its early closure of 2026-12-18 with their pull
+requests open (#1722, #1720, #1719): they waited only their merge turn, and cycle 19's independent lots started
+without waiting for them. Their notes stay in cycle 18's file, D201's drawings are their layout as there; their holds
+ended with cycle 18, and their authors take them again here (`nstack claim`).
 
 ### D218
 
@@ -372,7 +410,8 @@ model's cost; its verifier is one of the team's.
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that carries PDR-0012, PDR-0013, ADR-0025, the four records they amend, security rule 1 and this cycle |
+| this cycle | the decider | approve, on the forge, the pull request that closes cycle 18 and starts this one (#1727); PDR-0012, PDR-0013, ADR-0025, the four records they amend and security rule 1 were approved with #1710 |
+| D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
 | D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
