@@ -1,15 +1,18 @@
 //! `kitokey-transcription` — writes the transcript of a session from its two audio files,
 //! with an engine on this machine and no window.
 //!
-//!     kitokey-transcription <session-folder> --model <model-file> [--language <code>]
+//!     kitokey-transcription <session-folder> --model <model-file> [--language <code>] [--processor]
 //!     kitokey-transcription <session-folder> --engine speechanalyzer --language <fr|en>
 //!
 //! The model is a Whisper model in whisper.cpp's format, already on the machine: nothing is
-//! fetched. On a Mac with macOS 26, Apple's SpeechAnalyzer hears instead, through
+//! fetched; with `--processor`, Whisper is started without a graphics device (D203). On a Mac
+//! with macOS 26, Apple's SpeechAnalyzer hears instead, through
 //! `kitokey-speech` beside this program (D42, ADR-0012), its model already on the Mac. Stopped at any moment, the program is run again and goes on from where it was.
 //!
-//! It says what happens as one JSON object per line on its output — `hearing`, then
-//! `written` — and what failed in one sentence on the error stream. `hearing` says whether the
+//! It says what happens as one JSON object per line on its output — `hearing`, then, for Whisper,
+//! `ran_on` as soon as whisper.cpp said where it runs, before its first segment (D203), then
+//! `written`, with `unchanged` when the transcript was already whole and nothing was written
+//! (D214) — and what failed in one sentence on the error stream. `hearing` says whether the
 //! model times each word, which puts a turn where it was said, or each segment only.
 //!
 //! What it does is logged — never what was said — in the user's state folder (`log`).
@@ -33,9 +36,13 @@ use tracing::{error, info};
 
 /// Who hears: a Whisper model, Apple's SpeechAnalyzer, or a service the user named (D43).
 enum Hearer<'a> {
-    Model(&'a Path),
+    /// A Whisper model, and whether it is to run on the processor alone (D203).
+    Model(&'a Path, bool),
     SpeechAnalyzer,
-    Service { provider: &'a str, model: &'a str },
+    Service {
+        provider: &'a str,
+        model: &'a str,
+    },
 }
 
 /// The key the service wants, when it wants one: handed by the shell, written nowhere (ADR-0013).
@@ -67,9 +74,14 @@ fn main() -> ExitCode {
     let all_text = args.len() + 1 == std::env::args_os().count();
     let outcome = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         _ if !all_text => Err("an argument is not text".to_string()),
-        [folder, "--model", model] => run(Path::new(folder), Hearer::Model(Path::new(model)), None),
+        [folder, "--model", model] => run(Path::new(folder), Hearer::Model(Path::new(model), false), None),
+        [folder, "--model", model, "--processor"] => run(Path::new(folder), Hearer::Model(Path::new(model), true), None),
         [folder, "--model", model, "--language", language] | [folder, "--language", language, "--model", model] => {
-            run(Path::new(folder), Hearer::Model(Path::new(model)), Some(language))
+            run(Path::new(folder), Hearer::Model(Path::new(model), false), Some(language))
+        }
+        [folder, "--model", model, "--language", language, "--processor"]
+        | [folder, "--language", language, "--model", model, "--processor"] => {
+            run(Path::new(folder), Hearer::Model(Path::new(model), true), Some(language))
         }
         [folder, "--engine", "speechanalyzer", "--language", language] | [folder, "--language", language, "--engine", "speechanalyzer"] => {
             run(Path::new(folder), Hearer::SpeechAnalyzer, Some(language))
@@ -80,7 +92,7 @@ fn main() -> ExitCode {
             run(Path::new(folder), Hearer::Service { provider, model }, Some(language))
         }
         _ => Err(
-            "usage: kitokey-transcription <session-folder> --model <model-file> [--language <code>] \
+            "usage: kitokey-transcription <session-folder> --model <model-file> [--language <code>] [--processor] \
              | --engine speechanalyzer --language <fr|en> \
              | --provider <address> --model <name> [--language <code>] | --test --provider <address> --model <name>"
                 .to_string(),
@@ -118,7 +130,7 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
     // The folder's name, never its path: the path says whose meetings and where.
     let named = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let asked = match hearer {
-        Hearer::Model(model) => named(model),
+        Hearer::Model(model, _) => named(model),
         Hearer::SpeechAnalyzer => "SpeechAnalyzer".into(),
         Hearer::Service { model, .. } => model.to_string(),
     };
@@ -126,7 +138,7 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
     if !folder.join("session.json").is_file() {
         return Err("this folder is not a session: it holds no session.json".into());
     }
-    if matches!(hearer, Hearer::Model(_)) && language.is_some_and(|code| !knows(code)) {
+    if matches!(hearer, Hearer::Model(..)) && language.is_some_and(|code| !knows(code)) {
         return Err(
             "the language is a code the engine knows, in lower-case letters, as in fr or en; leave it out to have it detected".into(),
         );
@@ -135,8 +147,14 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
     let (form, session) = read(folder).map_err(|error| error.to_string())?;
     let loading = Instant::now();
     let (mut engine, times): (Box<dyn Engine>, &str) = match hearer {
-        Hearer::Model(model) => {
-            let engine = Whisper::load(model).map_err(|error| error.to_string())?;
+        Hearer::Model(model, processor) => {
+            // Where it runs is said the moment whisper.cpp says it, before a segment is heard:
+            // a run that ends on the graphics device is then known to have taken it (D203, D204).
+            let engine = Whisper::load(model, processor)
+                .map_err(|error| error.to_string())?
+                .telling(|place| {
+                    let _ = writeln!(std::io::stdout(), "{}", json!({ "event": "ran_on", "place": place }));
+                });
             // A model whose alignment heads are not known has its segments where the engine put them.
             let times = if engine.times_words() { "words" } else { "segments" };
             (Box::new(engine), times)
@@ -160,12 +178,16 @@ fn run(folder: &Path, hearer: Hearer, language: Option<&str>) -> Result<(), Stri
         "{}",
         json!({ "event": "hearing", "engine": name, "model": model, "language": language, "audio": form, "times": times })
     );
-    hear_since(folder, session, engine.as_mut(), language, SPAN, began).map_err(|error| error.to_string())?;
-    info!(milliseconds = began.elapsed().as_millis() as u64, "transcription.written");
-    let _ = writeln!(
-        std::io::stdout(),
-        "{}",
-        json!({ "event": "written", "file": folder.join("transcript.jsonl") })
-    );
+    let whole = hear_since(folder, session, engine.as_mut(), language, SPAN, began).map_err(|error| error.to_string())?;
+    let file = folder.join("transcript.jsonl");
+    // A transcript already whole is left as it was: said so, never said written (D214).
+    let said = if whole {
+        info!(milliseconds = began.elapsed().as_millis() as u64, "transcription.unchanged");
+        json!({ "event": "written", "file": file, "unchanged": true })
+    } else {
+        info!(milliseconds = began.elapsed().as_millis() as u64, "transcription.written");
+        json!({ "event": "written", "file": file })
+    };
+    let _ = writeln!(std::io::stdout(), "{said}");
     Ok(())
 }

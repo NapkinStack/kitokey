@@ -236,11 +236,12 @@ pub fn transcribe(folder: &Path, engine: &mut dyn Engine, language: Option<&str>
 /// The same, of a session already read: a caller that judged the session before loading its
 /// engine does not read an hour of sound twice.
 pub fn hear(folder: &Path, session: Session, engine: &mut dyn Engine, language: Option<&str>, seconds: usize) -> io::Result<()> {
-    heard(folder, session, engine, language, seconds, None)
+    heard(folder, session, engine, language, seconds, None).map(drop)
 }
 
 /// The same, by a step that began at `began`: a transcript it makes whole by itself says how
-/// long the step took (D97).
+/// long the step took (D97). Says whether the transcript was already whole, and nothing was
+/// written (D214).
 pub fn hear_since(
     folder: &Path,
     session: Session,
@@ -248,7 +249,7 @@ pub fn hear_since(
     language: Option<&str>,
     seconds: usize,
     began: std::time::Instant,
-) -> io::Result<()> {
+) -> io::Result<bool> {
     heard(folder, session, engine, language, seconds, Some(began))
 }
 
@@ -259,7 +260,7 @@ fn heard(
     language: Option<&str>,
     seconds: usize,
     began: Option<std::time::Instant>,
-) -> io::Result<()> {
+) -> io::Result<bool> {
     let (stopped, context, sounds, as_delivered) = session;
     let (name, model) = engine.name();
     let making = Making {
@@ -281,7 +282,7 @@ fn heard(
         {
             derive(folder, sounds, as_delivered, begun)?;
         }
-        return Ok(());
+        return Ok(true);
     }
     let seconds_of = |sound: &[f32]| (sound.len() / (RATE / 100)) as f64 / 100.0;
     info!(
@@ -358,10 +359,11 @@ fn heard(
     // A recording still going on, or ended by a crash, has no last word yet: the step is run again.
     if !stopped {
         info!("transcription.waiting");
-        return Ok(());
+        return Ok(false);
     }
     let longest = sounds.iter().map(|(_, heard)| heard.len()).max().unwrap_or(0);
     transcript.ran_on(engine.ran_on());
     // The length as the last `covered` says it: counted the same way, to the nearest hundredth.
-    transcript.complete(((longest + HUNDREDTH / 2) / HUNDREDTH) as f64 / 100.0)
+    transcript.complete(((longest + HUNDREDTH / 2) / HUNDREDTH) as f64 / 100.0)?;
+    Ok(false)
 }

@@ -29,6 +29,10 @@ install -Dm644 /artefacts/send/THIRD-PARTY-NOTICES.html "$root/usr/share/doc/kit
 install -Dm644 /artefacts/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt "$root/usr/share/doc/kitokey/THIRD-PARTY-NOTICES-kitokey-llm.txt"
 # Its copyright file (Debian Policy 12.5, DEP-5): the one notice a minimised Ubuntu keeps, naming the others.
 install -Dm644 /deb/copyright "$root/usr/share/doc/kitokey/copyright"
+# What lintian reads wrongly in it: its overrides, where lintian looks for a package's own.
+install -Dm644 /deb/lintian-overrides "$root/usr/share/lintian/overrides/kitokey"
+# Its changelog (Debian Policy 12.7): a native package's, changelog.gz.
+bash /deb/changelog.sh "$version" "$(. /etc/os-release && echo "$VERSION_CODENAME")" "$root/usr/share/doc/kitokey/changelog.gz"
 # dpkg-shlibdeps reads a source package's control file where it runs: one is made for it.
 mkdir -p /tmp/shlibs/debian
 printf 'Source: kitokey\n\nPackage: kitokey\nArchitecture: any\n' > /tmp/shlibs/debian/control

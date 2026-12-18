@@ -1,0 +1,5 @@
+# sherpa-onnx's build script copies its prebuilt library from here instead of downloading it;
+# build.rs refuses an archive whose SHA-256 is not the one sherpa-onnx.sha256 records.
+# scripts/fetch-sherpa-onnx.sh fills it.
+[env]
+SHERPA_ONNX_ARCHIVE_DIR = { value = ".archives", relative = true }
