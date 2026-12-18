@@ -21451,6 +21451,9 @@ def formats_managed(now: dt.datetime) -> None:
               menu == ["format-default-one_to_one", "format-duplicate-one_to_one", "format-hide-one_to_one"], menu)
         found = axe_violations(browser)
         check("D130 c5: « Formats » in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # The section framed from its top: it comes after the models, under the window's first screen.
+        frame = "document.getElementById('formats').scrollIntoView({block: 'start'})"
+        browser.execute_script(frame)
         shot_themed(browser, "dv-formats-fr-light", "light")
         shot_themed(browser, "dv-formats-fr-dark", "dark")
 
@@ -21550,6 +21553,8 @@ def formats_managed(now: dt.datetime) -> None:
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
             found = axe_violations(browser)
             check(f"D130 c5: « Formats » in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            # Framed from its top, as in French: the driver's last click left the ⋯ against the window's edge.
+            browser.execute_script(frame)
             shot_themed(browser, f"dv-formats-en-{theme}", theme)
             format_menu(browser, "appel_client_copie", "delete")
             wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
