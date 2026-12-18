@@ -1232,6 +1232,11 @@ pub struct Window {
     /// Shows: a meeting's page, as a help line. When: audio deleted: no player. At most: no limit.
     /// Placeholders: none.
     pub no_player: &'static str,
+    /// What a meeting whose audio was deleted still holds, said after `no_player`: its transcript, its summary, both;
+    /// with neither, nothing is said (D217, #1229).
+    /// Shows: a meeting's page, as a help line. When: audio deleted, a transcript or a summary kept. At most: no limit.
+    /// Placeholders: none.
+    pub no_player_kept: [&'static str; 3],
     /// Its audio is there, and no track of it is one this version plays.
     /// Shows: a meeting's page, as a help line. When: audio present but no playable track. At most:
     /// no limit. Placeholders: none.
@@ -2623,7 +2628,12 @@ pub fn window(language: Language) -> Window {
             not_playable: "This audio can’t be played in Kitokey.",
             not_played: "Can’t play this meeting here. Open the folder to listen in another player.",
             playback: "Playback position",
-            no_player: "The audio was deleted to free up space. The transcript and summary remain.",
+            no_player: "The audio was deleted to free up space.",
+            no_player_kept: [
+                "The transcript remains.",
+                "The summary remains.",
+                "The transcript and summary remain.",
+            ],
             log_level: ["Log level", "Applies the next time Kitokey starts."],
             log_info: "Normal",
             log_debug: "Detailed",
@@ -3311,7 +3321,12 @@ pub fn window(language: Language) -> Window {
             not_playable: "Cet audio ne peut pas être lu dans Kitokey.",
             not_played: "Lecture impossible ici. Ouvrez le dossier pour l’écouter avec un autre lecteur.",
             playback: "Position de lecture",
-            no_player: "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.",
+            no_player: "L’audio a été supprimé pour faire de la place.",
+            no_player_kept: [
+                "La transcription reste.",
+                "Le compte rendu reste.",
+                "La transcription et le compte rendu restent.",
+            ],
             log_level: ["Niveau des journaux", "S’applique au prochain lancement de Kitokey."],
             log_info: "Normal",
             log_debug: "Détaillé",
