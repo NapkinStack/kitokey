@@ -272,7 +272,9 @@ fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let shown = |folder: &Path| match telling::shown(folder) {
-        kitokey_shell::meeting::Read::Present(transcript) => transcript.segments.into_iter().map(|segment| segment.voice).collect::<Vec<_>>(),
+        kitokey_shell::meeting::Read::Present(transcript) => {
+            transcript.segments.into_iter().map(|segment| segment.voice).collect::<Vec<_>>()
+        }
         other => panic!("{other:?}"),
     };
     let told = |aligned_on: &str| {
@@ -283,7 +285,11 @@ fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
     let given = Some("#Léa".to_string());
     assert_eq!(shown(&folder), vec![None, None, given.clone()], "none told: the transcript's own");
     fs::write(folder.join(telling::FILE), told(MADE)).unwrap();
-    assert_eq!(shown(&folder), vec![Some("1".to_string()), None, given.clone()], "told on this transcript, the person's word first");
+    assert_eq!(
+        shown(&folder),
+        vec![Some("1".to_string()), None, given.clone()],
+        "told on this transcript, the person's word first"
+    );
     fs::write(folder.join(telling::FILE), told("2026-12-14T09:00:00+01:00")).unwrap();
     assert_eq!(shown(&folder), vec![None, None, given], "told on another transcript: not read");
 }

@@ -188,7 +188,11 @@ fn a_voice_the_voices_step_told_in_voices_json_is_named_on_each_of_its_lines_alo
         ],
         "the step's voice `1` named on its two lines, voice `2` and « Vous » untouched"
     );
-    assert_eq!(speakers(folder.path()), json!({"voices": {"remote/#1": "Maya"}}), "« Les autres » itself never renamed");
+    assert_eq!(
+        speakers(folder.path()),
+        json!({"voices": {"remote/#1": "Maya"}}),
+        "« Les autres » itself never renamed"
+    );
 }
 
 #[test]
