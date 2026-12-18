@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>D218 — Kitokey prêt tout seul</title>
+<!-- The source of the pictures beside it, rendered at 1280 px wide by chromium-browser --headless (capture.sh's loop).
+     Colours, buttons, chips, cards, banners, progress and dialogs are the shell's own design system, read from
+     modules/shell/ui/tokens.css and components.css; only the boards' layout is drawn here, and no colour value of its own.
+     ?s=<id> draws one screen alone (its <section data-screen>), ?dark the dark theme, ?en the English words. -->
+<link rel="stylesheet" href="../../../../modules/shell/ui/tokens.css">
+<link rel="stylesheet" href="../../../../modules/shell/ui/components.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1280px; padding: 32px; background: var(--color-canvas); color: var(--color-text); font: var(--fs-body)/1.45 var(--font-text); }
+  section[data-screen] { margin-bottom: 48px; }
+  .alone section[data-screen] { display: none; margin: 0; }
+  .alone section[data-screen].shown { display: block; }
+  h1.board { margin: 0 0 4px; font: 700 22px var(--font-display); }
+  .lead { margin: 0 0 16px; color: var(--color-text-soft); max-width: 1000px; }
+  .note { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--color-warning-ground); color: var(--color-text); font-size: var(--fs-small); max-width: 1216px; }
+  .note b { display: block; margin-bottom: 2px; color: var(--color-warning); }
+  svg.i, .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .soft { color: var(--color-text-soft); }
+  .faint { color: var(--color-text-faint); }
+  .small { font-size: var(--fs-small); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* The window, cropped: sidebar and pane, as the shell draws them. */
+  .win { display: flex; width: 1216px; height: 680px; border: 1px solid var(--color-divider); border-radius: var(--r-xl); overflow: hidden; background: var(--color-canvas); }
+  .side { width: 260px; flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-3); background: var(--color-surface); border-right: 1px solid var(--color-divider); }
+  .side .word { padding: 0 var(--sp-1); font: 700 18px var(--font-display); }
+  .side .search { display: flex; align-items: center; gap: var(--sp-2); height: 32px; padding: 0 var(--sp-3); border-radius: var(--r-sm); background: var(--color-sunken); color: var(--color-text-faint); }
+  .side .grow { flex: 1; }
+  .side .meet { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); }
+  .side .meet.on { background: var(--color-tint); }
+  .side .meet b { display: block; font-weight: 600; }
+  .side .day { padding: 0 var(--sp-1); font: 600 var(--fs-caption) var(--font-text); color: var(--color-text-faint); text-transform: uppercase; letter-spacing: .04em; }
+  .side .button { width: 100%; }
+  .side .button.ghost { justify-content: flex-start; }
+  .pane { flex: 1; min-width: 0; overflow: hidden; padding: var(--sp-6) var(--sp-8); }
+  .pane.center { display: grid; place-items: center; }
+  .pane h2 { margin: 0 0 var(--sp-1); font: 700 var(--fs-title) var(--font-display); }
+
+  /* The sidebar's download line (screen 9): one line, its share, its stop; a bar of 4 px. */
+  .sidedl { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
+  .sidedl .r { display: flex; align-items: center; gap: var(--sp-2); }
+  .sidedl .r > span { flex: 1; }
+  .track { height: 4px; border-radius: var(--r-pill); background: var(--color-divider); overflow: hidden; }
+  .track > i { display: block; height: 100%; background: var(--color-accent); }
+
+  /* Settings: its tabs on the left of the pane, its blocks as cards. */
+  .settings { display: grid; grid-template-columns: 180px 1fr; gap: var(--sp-6); height: 100%; }
+  .stabs { display: grid; align-content: start; gap: 2px; }
+  .stabs a { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); color: var(--color-text-soft); text-decoration: none; font-weight: 600; }
+  .stabs a.on { background: var(--color-tint); color: var(--color-text); }
+  .block { display: grid; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-xl); background: var(--color-surface); box-shadow: var(--e1); }
+  .block + .block { margin-top: var(--sp-4); }
+  .block h3 { margin: 0; font: 700 var(--fs-title-sm) var(--font-display); }
+  .block .says { margin: -8px 0 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+  .engine-cards.two { grid-template-columns: 1fr 1fr; }
+  .engine-card .model { grid-row: 4; grid-column: 2 / -1; display: flex; align-items: center; gap: var(--sp-2); }
+  .scroll { height: 100%; overflow: hidden; }
+  .field { display: grid; gap: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
+  .field input, .field select { height: 32px; padding: 0 var(--sp-3); border: 1px solid var(--color-divider); border-bottom-color: var(--color-edge); border-radius: var(--r-sm); background: var(--color-surface); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+  .setup { display: grid; gap: var(--sp-3); grid-column: 1 / -1; padding: var(--sp-4); border-radius: var(--r-lg); background: var(--color-sunken); }
+  .setup .actions { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+  details.adv summary { cursor: pointer; color: var(--color-text-soft); font-size: var(--fs-small); }
+
+  /* Model cards (screens 2, 3): a card per model, its facts on one line. */
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); }
+  .option-card .facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-1); color: var(--color-text-soft); font-size: var(--fs-small); }
+  .option-card .top { display: flex; align-items: center; gap: var(--sp-2); }
+  .list { display: grid; border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); }
+  .list .row { display: grid; grid-template-columns: 1fr 90px 120px 140px; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
+  .list .row:last-child { border-bottom: 0; }
+  .list .row.head { color: var(--color-text-soft); font-size: var(--fs-small); font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); color: var(--color-text-soft); font-size: var(--fs-small); }
+  .stepper b { color: var(--color-text); }
+  .foot { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
+
+  /* A dialog drawn open in place, the scrim around it. */
+  .scrim { position: relative; display: grid; place-items: center; width: 1216px; height: 680px; border-radius: var(--r-xl); overflow: hidden; background: var(--color-scrim); }
+  .dialog.drawn { display: grid; gap: var(--sp-4); position: static; animation: none; }
+  .dialog.drawn.wide { width: 720px; }
+
+  /* The first run: one column, centred. */
+  .first { display: grid; justify-items: center; gap: var(--sp-4); max-width: 560px; text-align: center; }
+  .first h2 { font-size: var(--fs-title-lg); }
+  .first p { margin: 0; color: var(--color-text-soft); }
+  .first .actions { display: flex; gap: var(--sp-2); }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--color-divider); }
+  .dots i.on { background: var(--color-accent); }
+  .first .progress { width: 100%; text-align: left; }
+  .checks { display: grid; gap: var(--sp-2); width: 100%; }
+  .checkrow { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); text-align: left; }
+  .checkrow .who { flex: 1; }
+  .checkrow .who b { display: block; }
+  .vu { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
+  .vu i { width: 3px; border-radius: 2px; background: var(--color-voice-you); }
+  .vu.others i { background: var(--color-voice-others); }
+
+  /* « Direction 1 »: two voices' bars and a document marked K — the voices' and the accent's roles only. */
+  .ill { display: flex; align-items: center; gap: var(--sp-4); }
+  .ill .wave { display: grid; gap: 4px; }
+  .ill .wrow { display: flex; gap: 3px; align-items: flex-end; height: 34px; }
+  .ill .wrow.dn { align-items: flex-start; }
+  .ill .wrow i { width: 4px; border-radius: 2px; background: var(--color-voice-you); }
+  .ill .wrow.dn i { background: var(--color-voice-others); }
+  .ill .link { width: 28px; border-top: 2px dotted var(--color-edge); }
+  .ill .doc { display: grid; gap: 6px; width: 84px; height: 104px; padding: 12px; border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e2); }
+  .ill .doc .kb { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--color-accent); color: var(--color-on-accent); }
+  .ill .doc .kb svg { width: 22px; height: 22px; }
+  .ill .doc i { height: 5px; border-radius: 3px; background: var(--color-divider); }
+
+  /* The download control (screen 8): one box per model row, never resized. */
+  .dlrows { display: grid; width: 760px; border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); }
+  .dlrow { display: grid; grid-template-columns: 1fr 230px; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
+  .dlrow:last-child { border-bottom: 0; }
+  .dlrow .state { color: var(--color-text-faint); font: 600 var(--fs-caption) var(--font-text); text-transform: uppercase; letter-spacing: .04em; }
+  .dlrow .box { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+  .dlrow .box .button.measured { width: 150px; }
+  .dlrow .said { color: var(--color-text-soft); font-size: var(--fs-small); }
+
+  /* The meeting's page (screen 11). */
+  .mhead { display: flex; align-items: flex-end; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-divider); margin-bottom: var(--sp-4); }
+  .mhead h2 { margin: 0; }
+  .chain { display: flex; align-items: center; flex-wrap: wrap; }
+  .step { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text-soft); font-weight: 600; }
+  .step small { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .step.running { background: var(--color-tint); color: var(--color-accent); }
+  .step.done { background: var(--color-success-ground); color: var(--color-success); }
+  .step.failed { background: var(--color-warning-ground); color: var(--color-warning); }
+  .join { width: 16px; height: 2px; background: var(--color-edge); flex: none; }
+  .lines { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
+  .line { display: grid; grid-template-columns: 56px 1fr; gap: 2px var(--sp-3); }
+  .line time { color: var(--color-text-soft); font: var(--fs-small) ui-monospace, monospace; }
+  .line .who { font-weight: 600; font-size: var(--fs-small); color: var(--color-voice-others); }
+  .line .who.you { color: var(--color-voice-you); }
+  .line p { margin: 0; grid-column: 2; }
+
+  /* The recording bar (screen 12): a pill, its radius half its height, opaque, a soft shadow. */
+  .bars { display: grid; gap: var(--sp-6); justify-items: start; }
+  .rbar { display: inline-flex; align-items: center; gap: var(--sp-1); height: 48px; padding: 0 var(--sp-2); border-radius: 24px; background: var(--color-raised); box-shadow: var(--e2); }
+  .rbar .sep { width: 1px; height: 24px; margin: 0 var(--sp-1); background: var(--color-divider); }
+  .rbar .time { padding: 0 var(--sp-2); font: 600 var(--fs-body) var(--font-text); font-variant-numeric: tabular-nums; }
+  .rbar .live { width: 10px; height: 10px; border-radius: var(--r-pill); background: var(--color-record); }
+  .rbar .mk { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-pill); background: var(--color-accent); color: var(--color-on-accent); }
+  .rbar .mk svg { width: 20px; height: 20px; }
+  .rbar .tipped > .tooltip { visibility: visible; }
+  .rbar .tipped.quiet > .tooltip { visibility: hidden; }
+  .bars .tag { font: 600 var(--fs-caption) var(--font-text); color: var(--color-text-faint); text-transform: uppercase; letter-spacing: .04em; margin-bottom: var(--sp-2); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="k" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><path d="M4.9 8.019A2.9 2.9 0 0 0 8.1 8.019V20A1.6 1.6 0 0 1 4.9 20Z"/><circle cx="6.5" cy="5.6" r="1.6"/></g><path d="M6.5 14.2 17 4M9.8 11 17.3 20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- ============================================================ 1 -->
+<section data-screen="1-engines" data-h="900">
+  <h1 class="board" data-en="1 · Settings › Engines: three blocks, two cards each">1 · Réglages › Moteurs : trois blocs, deux cartes chacun</h1>
+  <p class="lead" data-en="« On this computer » is checked by default, its model said once with « Change model ». The voices' block is drawn like the two others. An address or a model's id only under « Advanced ». No « Refresh list ».">« Sur cet ordinateur » est coché par défaut, son modèle dit une fois avec « Changer de modèle ». Le bloc des voix est dessiné comme les deux autres. Une adresse ou l'identifiant d'un modèle seulement sous « Avancé ». Pas de « Actualiser la liste ».</p>
+  <div class="win">
+    <aside class="side">
+      <span class="word">kitokey</span>
+      <button class="button primary"><svg class="i"><use href="#mic"/></svg><span data-en="Record">Enregistrer</span></button>
+      <div class="search"><svg class="i"><use href="#search"/></svg><span data-en="Search meetings">Chercher une réunion</span></div>
+      <span class="day" data-en="Today">Aujourd'hui</span>
+      <div class="meet"><b data-en="Weekly with the agency">Point hebdo avec l'agence</b><span class="soft small" data-en="10:30 · 42 min">10:30 · 42 min</span></div>
+      <div class="grow"></div>
+      <button class="button ghost" style="background: var(--color-tint)"><svg class="i"><use href="#cog"/></svg><span data-en="Settings">Réglages</span></button>
+    </aside>
+    <div class="pane">
+      <div class="settings">
+        <nav class="stabs">
+          <a data-en="Recording">Enregistrement</a><a class="on" data-en="Engines">Moteurs</a><a data-en="After a recording">Après un enregistrement</a><a data-en="Sharing">Partage</a><a data-en="Privacy">Confidentialité</a><a data-en="General">Général</a>
+        </nav>
+        <div class="scroll">
+          <div class="block">
+            <h3 data-en="Transcription">Transcription</h3>
+            <p class="says" data-en="Turns the sound into text.">Change le son en texte.</p>
+            <fieldset class="engine-cards two">
+              <div class="engine-card"><label><input type="radio" name="t" checked><span class="name" data-en="On this computer">Sur cet ordinateur</span><span class="chip accent" data-en="Default">Par défaut</span><span class="where" data-en="Nothing leaves this computer.">Rien ne quitte cet ordinateur.</span><span class="chip success state"><svg><use href="#check"/></svg><span data-en="Ready">Prêt</span></span><span class="model"><b>Whisper large v3 turbo</b><button class="button ghost small" data-en="Change model">Changer de modèle</button></span></label></div>
+              <div class="engine-card"><label><input type="radio" name="t"><span class="name" data-en="Online service or your server">Service en ligne ou votre serveur</span><span></span><span class="where" data-en="Only the sound leaves.">Seul le son part.</span><span class="chip neutral state" data-en="To set up">À configurer</span><span class="model"><button class="button secondary small" data-en="Set up…">Configurer…</button></span></label></div>
+            </fieldset>
+          </div>
+          <div class="block">
+            <h3 data-en="Voices">Voix</h3>
+            <p class="says" data-en="Tells the others' voices apart.">Distingue les voix des autres.</p>
+            <fieldset class="engine-cards two">
+              <div class="engine-card"><label><input type="radio" name="v" checked><span class="name" data-en="On this computer">Sur cet ordinateur</span><span class="chip accent" data-en="Default">Par défaut</span><span class="where" data-en="Nothing leaves this computer.">Rien ne quitte cet ordinateur.</span><span class="chip success state"><svg><use href="#check"/></svg><span data-en="Ready">Prêt</span></span><span class="model"><b>3D-Speaker CAM++</b><button class="button ghost small" data-en="Change model">Changer de modèle</button></span></label></div>
+              <div class="engine-card"><label><input type="radio" name="v"><span class="name" data-en="Online service or your server">Service en ligne ou votre serveur</span><span></span><span class="where" data-en="Only the sound leaves.">Seul le son part.</span><span class="chip neutral state" data-en="To set up">À configurer</span><span class="model"><button class="button secondary small" data-en="Set up…">Configurer…</button></span></label></div>
+            </fieldset>
+          </div>
+          <div class="block">
+            <h3 data-en="Minutes">Compte rendu</h3>
+            <p class="says" data-en="Writes the minutes from the transcript.">Écrit le compte rendu à partir de la transcription.</p>
+            <fieldset class="engine-cards two">
+              <div class="engine-card"><label><input type="radio" name="s" checked><span class="name" data-en="On this computer">Sur cet ordinateur</span><span class="chip accent" data-en="Default">Par défaut</span><span class="where" data-en="Nothing leaves this computer.">Rien ne quitte cet ordinateur.</span><span class="chip accent state num" data-en="Fetching · 12 %">Téléchargement · 12 %</span><span class="model"><b>Qwen3 8B</b><button class="button ghost small" data-en="Change model">Changer de modèle</button></span></label></div>
+              <div class="engine-card"><label><input type="radio" name="s"><span class="name" data-en="Online service or your server">Service en ligne ou votre serveur</span><span></span><span class="where" data-en="Only the text leaves, never the sound.">Seul le texte part, jamais le son.</span><span class="chip neutral state" data-en="To set up">À configurer</span><span class="model"><button class="button secondary small" data-en="Set up…">Configurer…</button></span></label></div>
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b data-en="Aligned on cycle 18's rules">Aligné sur les règles du cycle 18</b><span data-en="Fields focused by the design system's ring (D205), never a style of the board's own; one primary action per view (D206): « Record » in the sidebar, nothing else filled in Settings.">Champs focalisés par l'anneau du design system (D205), jamais un style propre au board ; une seule action principale par vue (D206) : « Enregistrer » dans la barre latérale, rien d'autre de plein dans Réglages.</span></div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section data-screen="2-minutes-model-cards" data-h="900">
+  <h1 class="board" data-en="2 · « Change model », minutes, step 1: 3 to 5 cards">2 · « Changer de modèle », compte rendu, étape 1 : 3 à 5 cartes</h1>
+  <p class="lead" data-en="Each card: name, size, speed, quality; one « Recommended ». « Other models » opens step 2.">Chaque carte : nom, taille, vitesse, qualité ; une seule « Recommandé ». « Autres modèles » ouvre l'étape 2.</p>
+  <div class="scrim">
+    <div class="dialog drawn wide" role="dialog" aria-modal="true" aria-labelledby="d2">
+      <h2 id="d2" data-en="Model for the minutes">Modèle du compte rendu</h2>
+      <div class="stepper"><b data-en="1 · Suggested">1 · Suggérés</b><span>›</span><span data-en="2 · Other models">2 · Autres modèles</span></div>
+      <fieldset class="option-cards cards">
+        <label class="option-card"><input type="radio" name="m" checked><span><span class="top"><span class="title">Qwen3 8B</span><span class="chip accent" data-en="Recommended">Recommandé</span></span><span class="says" data-en="Very good minutes at a medium speed.">De très bons comptes rendus, à vitesse moyenne.</span><span class="facts num"><span>5,0 Go</span><span data-en="Speed: medium">Vitesse : moyenne</span><span data-en="Quality: very good">Qualité : très bonne</span></span><span class="chip success" style="margin-top: 8px"><svg><use href="#check"/></svg><span data-en="On disk">Sur le disque</span></span></span></label>
+        <label class="option-card"><input type="radio" name="m"><span><span class="top"><span class="title">Qwen3 4B</span></span><span class="says" data-en="Good and fast, for 8 GB of memory.">Bon et rapide, pour 8 Go de mémoire.</span><span class="facts num"><span>2,5 Go</span><span data-en="Speed: fast">Vitesse : rapide</span><span data-en="Quality: good">Qualité : bonne</span></span><span class="chip success" style="margin-top: 8px"><svg><use href="#check"/></svg><span data-en="On disk">Sur le disque</span></span></span></label>
+        <label class="option-card"><input type="radio" name="m"><span><span class="top"><span class="title">Gemma 3 4B</span></span><span class="says" data-en="Good and fast, another family.">Bon et rapide, une autre famille.</span><span class="facts num"><span>2,5 Go</span><span data-en="Speed: fast">Vitesse : rapide</span><span data-en="Quality: good">Qualité : bonne</span></span><span class="chip neutral" style="margin-top: 8px" data-en="To fetch · 2.5 GB">À télécharger · 2,5 Go</span></span></label>
+        <label class="option-card"><input type="radio" name="m"><span><span class="top"><span class="title">Qwen3 14B</span></span><span class="says" data-en="The best, slower, for 32 GB and a graphics card.">Le meilleur, plus lent, pour 32 Go et une carte graphique.</span><span class="facts num"><span>9,0 Go</span><span data-en="Speed: slow">Vitesse : lente</span><span data-en="Quality: best">Qualité : la meilleure</span></span><span class="chip neutral" style="margin-top: 8px" data-en="To fetch · 9.0 GB">À télécharger · 9,0 Go</span></span></label>
+      </fieldset>
+      <div class="actions"><button class="button ghost" data-en="Other models (12)">Autres modèles (12)</button><span style="flex:1"></span><button class="button secondary" data-en="Cancel">Annuler</button><button class="button primary" data-en="Use this model">Utiliser ce modèle</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 3 -->
+<section data-screen="3-minutes-model-other" data-h="900">
+  <h1 class="board" data-en="3 · « Change model », step 2: « Other models »">3 · « Changer de modèle », étape 2 : « Autres modèles »</h1>
+  <p class="lead" data-en="The rest of what the engine offers, as a list; no model whose id names code (code, coder). The id itself only under « Advanced ».">Le reste de ce que le moteur propose, en liste ; aucun modèle dont l'identifiant nomme du code (code, coder). L'identifiant lui-même seulement sous « Avancé ».</p>
+  <div class="scrim">
+    <div class="dialog drawn wide" role="dialog" aria-modal="true" aria-labelledby="d3">
+      <h2 id="d3" data-en="Model for the minutes">Modèle du compte rendu</h2>
+      <div class="stepper"><span data-en="1 · Suggested">1 · Suggérés</span><span>›</span><b data-en="2 · Other models">2 · Autres modèles</b></div>
+      <div class="list" role="radiogroup">
+        <div class="row head"><span data-en="Model">Modèle</span><span data-en="Size">Taille</span><span data-en="Speed">Vitesse</span><span></span></div>
+        <div class="row"><span><b>Llama 3.2 3B</b><br><span class="soft small" data-en="Light, for older computers">Léger, pour les ordinateurs anciens</span></span><span class="num">2,0 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
+        <div class="row"><span><b>Phi-4 mini</b><br><span class="soft small" data-en="Short minutes, quickly">Des comptes rendus courts, vite</span></span><span class="num">2,4 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
+        <div class="row"><span><b>Mistral Small 3.1</b><br><span class="soft small" data-en="Good French, for 24 GB">Bon en français, pour 24 Go</span></span><span class="num">14 Go</span><span data-en="Slow">Lente</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
+        <div class="row"><span><b>Gemma 3 12B</b><br><span class="soft small" data-en="Very good, for 16 GB">Très bon, pour 16 Go</span></span><span class="num">8,1 Go</span><span data-en="Medium">Moyenne</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
+      </div>
+      <details class="adv"><summary data-en="Advanced">Avancé</summary></details>
+      <div class="actions"><button class="button secondary" data-en="Back">Retour</button><span style="flex:1"></span><button class="button secondary" data-en="Cancel">Annuler</button><button class="button primary" data-en="Use this model">Utiliser ce modèle</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section data-screen="4-redo" data-h="900">
+  <h1 class="board" data-en="4 · A meeting's « Redo… »">4 · « Refaire… » d'une réunion</h1>
+  <p class="lead" data-en="PDR-0012's two cards; the meeting's engine and model selected, « Default » on the one Settings use. No field takes an address or a key: « Add a service… » opens Settings at the engine and comes back.">Les deux cartes de PDR-0012 ; le moteur et le modèle de la réunion cochés, « Par défaut » sur celui des Réglages. Aucun champ ne prend une adresse ni une clé : « Ajouter un service… » ouvre les Réglages au moteur et revient.</p>
+  <div class="scrim">
+    <div class="dialog drawn wide" role="dialog" aria-modal="true" aria-labelledby="d4">
+      <h2 id="d4" data-en="Write the minutes again">Réécrire le compte rendu</h2>
+      <p data-en="Who writes it">Qui l'écrit</p>
+      <fieldset class="engine-cards two">
+        <div class="engine-card"><label><input type="radio" name="r" checked><span class="name" data-en="On this computer">Sur cet ordinateur</span><span class="chip accent" data-en="Default">Par défaut</span><span class="where" data-en="Nothing leaves.">Rien ne part.</span><span class="chip success state"><svg><use href="#check"/></svg><span data-en="Ready">Prêt</span></span><span class="model"><b>Qwen3 8B</b><button class="button ghost small" data-en="Change model">Changer de modèle</button></span></label></div>
+        <div class="engine-card"><label><input type="radio" name="r"><span class="name" data-en="Online service or your server">Service en ligne ou votre serveur</span><span></span><span class="where" data-en="Only the text leaves.">Seul le texte part.</span><span class="chip neutral state" data-en="To set up">À configurer</span><span class="model"><button class="button secondary small" data-en="Add a service…">Ajouter un service…</button></span></label></div>
+      </fieldset>
+      <p class="small" data-en="The minutes you have now are kept as the previous version.">Le compte rendu actuel est gardé comme version précédente.</p>
+      <div class="actions"><button class="button secondary" data-en="Cancel">Annuler</button><button class="button primary" data-en="Write again">Réécrire</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section data-screen="5-first-run-1" data-h="900">
+  <h1 class="board" data-en="5 · First run, 1 of 3: the downloads start here">5 · Premier lancement, 1 sur 3 : les téléchargements partent ici</h1>
+  <p class="lead" data-en="« Direction 1 »: two voices' bars and a document marked K, in --color-voice-you, --color-voice-others and the accent only. Positive words: recording already works.">« Direction 1 » : les barres de deux voix et un document marqué K, dans --color-voice-you, --color-voice-others et l'accent seulement. Des mots positifs : l'enregistrement marche déjà.</p>
+  <div class="win"><div class="pane center">
+    <div class="first">
+      <div class="ill" aria-hidden="true">
+        <div class="wave">
+          <div class="wrow up"><i style="height:10px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:16px"></i><i style="height:26px"></i><i style="height:12px"></i><i style="height:20px"></i><i style="height:8px"></i><i style="height:18px"></i><i style="height:28px"></i><i style="height:14px"></i><i style="height:6px"></i></div>
+          <div class="wrow dn"><i style="height:6px"></i><i style="height:12px"></i><i style="height:20px"></i><i style="height:28px"></i><i style="height:14px"></i><i style="height:24px"></i><i style="height:10px"></i><i style="height:30px"></i><i style="height:18px"></i><i style="height:8px"></i><i style="height:16px"></i><i style="height:22px"></i></div>
+        </div>
+        <span class="link"></span>
+        <div class="doc"><span class="kb"><svg><use href="#k"/></svg></span><i></i><i style="width:70%"></i><i style="width:85%"></i></div>
+      </div>
+      <h2 data-en="Everything stays on this computer.">Tout reste sur cet ordinateur.</h2>
+      <p data-en="Kitokey listens to your calls, then writes the transcript and the minutes right here. Nothing is sent anywhere.">Kitokey écoute vos appels, puis écrit la transcription et le compte rendu ici même. Rien n'est envoyé nulle part.</p>
+      <div class="progress" role="group" aria-label="Préparation des moteurs" data-en-label="Getting the engines ready">
+        <div class="task"><svg><use href="#down"/></svg><b data-en="Getting the engines ready">Préparation des moteurs</b><span class="left num" data-en="2.1 of 5.9 GB">2,1 sur 5,9 Go</span></div>
+        <div class="bars"><div class="bar" role="progressbar" aria-valuenow="36"><i style="width:36%"></i></div></div>
+        <span class="soft small" data-en="You can already record. Transcription starts as soon as its engine is ready.">Vous pouvez déjà enregistrer. La transcription démarre dès que son moteur est prêt.</span>
+      </div>
+      <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      <div class="actions"><button class="button primary big" data-en="Continue">Continuer</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section data-screen="6-first-run-2" data-h="900">
+  <h1 class="board" data-en="6 · First run, 2 of 3: the sound checked">6 · Premier lancement, 2 sur 3 : le son vérifié</h1>
+  <p class="lead" data-en="Each line turns green once Kitokey hears it; the downloads go on. No engine, confidentiality, sharing or after-a-recording question.">Chaque ligne passe au vert dès que Kitokey l'entend ; les téléchargements continuent. Aucune question de moteur, de confidentialité, de partage ou d'après un enregistrement.</p>
+  <div class="win"><div class="pane center">
+    <div class="first">
+      <span class="chip accent num" data-en="Engines · 48 %">Moteurs · 48 %</span>
+      <h2 data-en="Let's check the sound.">Vérifions le son.</h2>
+      <p data-en="Say a few words, then play the test sound.">Dites quelques mots, puis jouez le son d'essai.</p>
+      <div class="checks">
+        <div class="checkrow"><svg class="i"><use href="#mic"/></svg><span class="who"><b data-en="Your microphone">Votre micro</b><span class="soft small" data-en="You, in your colour">Vous, dans votre couleur</span></span><span class="vu" aria-hidden="true"><i style="height:6px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:10px"></i><i style="height:16px"></i></span><span class="chip success"><svg><use href="#check"/></svg><span data-en="Heard">Entendu</span></span></div>
+        <div class="checkrow"><svg class="i"><use href="#speaker"/></svg><span class="who"><b data-en="The call's sound">Le son de l'appel</b><span class="soft small" data-en="The others, in theirs">Les autres, dans la leur</span></span><span class="vu others" aria-hidden="true"><i style="height:4px"></i><i style="height:4px"></i><i style="height:4px"></i><i style="height:4px"></i><i style="height:4px"></i></span><button class="button secondary small" data-en="Play a test sound">Jouer un son d'essai</button></div>
+      </div>
+      <div class="dots" aria-hidden="true"><i></i><i class="on"></i><i></i></div>
+      <div class="actions"><button class="button ghost" data-en="Back">Retour</button><button class="button secondary" data-en="Later">Plus tard</button><button class="button primary" data-en="Continue">Continuer</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section data-screen="7-first-run-3" data-h="900">
+  <h1 class="board" data-en="7 · First run, 3 of 3: ready">7 · Premier lancement, 3 sur 3 : prêt</h1>
+  <p class="lead" data-en="The window itself, empty: one primary action, « Record » in the pane (D206); the sidebar's is secondary here and says the downloads.">La fenêtre elle-même, vide : une seule action principale, « Enregistrer » dans le volet (D206) ; celle de la barre latérale est secondaire ici, et la barre dit les téléchargements.</p>
+  <div class="win">
+    <aside class="side">
+      <span class="word">kitokey</span>
+      <button class="button secondary"><svg class="i"><use href="#mic"/></svg><span data-en="Record">Enregistrer</span></button>
+      <div class="search"><svg class="i"><use href="#search"/></svg><span data-en="Search meetings">Chercher une réunion</span></div>
+      <div class="grow"><p class="faint small" style="margin: 8px 4px" data-en="Your meetings appear here.">Vos réunions apparaîtront ici.</p></div>
+      <div class="sidedl" role="status">
+        <div class="r"><svg class="i" style="color: var(--color-accent)"><use href="#down"/></svg><span data-en="Getting the engines ready">Préparation des moteurs</span><b class="num">62 %</b><span class="tipped"><button class="button icon small" aria-label="Arrêter le téléchargement"><svg><use href="#x"/></svg></button></span></div>
+        <div class="track"><i style="width:62%"></i></div>
+      </div>
+      <button class="button ghost"><svg class="i"><use href="#cog"/></svg><span data-en="Settings">Réglages</span></button>
+    </aside>
+    <div class="pane center">
+      <div class="first">
+        <h2 data-en="Ready. Record your first call.">Prêt. Enregistrez votre premier appel.</h2>
+        <p data-en="Kitokey listens to your microphone and the call's sound, then writes the minutes.">Kitokey écoute votre micro et le son de l'appel, puis écrit le compte rendu.</p>
+        <div class="actions"><button class="button primary" data-en="Record">Enregistrer</button><button class="button secondary" data-en="Try it on a sample">Essayer sur un exemple</button></div>
+        <span class="soft small">Super + Alt + M</span>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b data-en="Aligned: one primary (D206)">Aligné : un seul primaire (D206)</b><span data-en="The mock-up filled both « Record » buttons; here the pane's is the one primary, the sidebar's secondary while the window is empty.">La maquette remplissait les deux « Enregistrer » ; ici celui du volet est le seul primaire, celui de la barre latérale secondaire tant que la fenêtre est vide.</span></div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section data-screen="8-download-control" data-h="900">
+  <h1 class="board" data-en="8 · The download control, six states">8 · Le contrôle de téléchargement, six états</h1>
+  <p class="lead" data-en="One box per model row, never resized: its verb and pictogram with the size beside; pressed, the same box shows the share and the size, with « Cancel »; announced as a progress bar. No host, address or file name.">Une boîte par ligne de modèle, jamais redimensionnée : son verbe et son pictogramme, la taille à côté ; pressée, la même boîte montre la part et la taille, avec « Annuler » ; annoncée comme une barre de progression. Aucun hôte, adresse ou nom de fichier.</p>
+  <div class="dlrows">
+    <div class="dlrow"><span><span class="state" data-en="To fetch">À télécharger</span><br><b>Whisper small</b> <span class="soft small" data-en="· faster on older computers">· plus rapide sur les ordinateurs anciens</span></span><span class="box"><span class="said num">466 Mo</span><button class="button secondary"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></button></span></div>
+    <div class="dlrow"><span><span class="state" data-en="Fetching">Téléchargement</span><br><b>Whisper large v3 turbo</b></span><span class="box"><button class="button secondary measured" role="progressbar" aria-valuenow="42" aria-valuetext="42 %, 111 sur 264 Mo"><span class="held"><svg><use href="#down"/></svg>Télécharger</span><span class="share num" data-en="42 % · 111 of 264 MB">42 % · 111 sur 264 Mo</span><span class="done" style="width:42%"></span></button><span class="tipped"><button class="button icon" aria-label="Annuler"><svg><use href="#x"/></svg></button></span></span></div>
+    <div class="dlrow"><span><span class="state" data-en="Cancelled">Annulé</span><br><b>Qwen3 8B</b> <span class="soft small" data-en="· nothing kept">· rien de gardé</span></span><span class="box"><span class="said num">5,0 Go</span><button class="button secondary"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></button></span></div>
+    <div class="dlrow"><span><span class="state" data-en="Failed">Échec</span><br><b>Qwen3 4B</b> <span class="soft small" data-en="· the connection dropped at 1.2 GB">· la connexion a coupé à 1,2 Go</span></span><span class="box"><span class="chip warning"><svg><use href="#alert"/></svg><span data-en="Stopped">Arrêté</span></span><button class="button secondary" data-en="Try again">Réessayer</button></span></div>
+    <div class="dlrow"><span><span class="state" data-en="On disk">Sur le disque</span><br><b>3D-Speaker CAM++</b></span><span class="box"><span class="said num">28 Mo</span><span class="chip success"><svg><use href="#check"/></svg><span data-en="In use">Utilisé</span></span><span class="tipped"><button class="button icon" aria-label="Supprimer"><svg><use href="#trash"/></svg></button></span></span></div>
+    <div class="dlrow"><span><span class="state" data-en="Deleted, after a confirmation">Supprimé, après confirmation</span><br><b>Gemma 3 4B</b> <span class="soft small" data-en="· 2.5 GB freed">· 2,5 Go libérés</span></span><span class="box"><span class="said num">2,5 Go</span><button class="button secondary"><svg><use href="#down"/></svg><span data-en="Download">Télécharger</span></button></span></div>
+  </div>
+  <div style="margin-top: 24px">
+    <div class="dialog drawn" role="alertdialog" aria-labelledby="d8">
+      <h2 id="d8" data-en="Delete Gemma 3 4B?">Supprimer Gemma 3 4B ?</h2>
+      <p data-en="It frees 2.5 GB. You can download it again later.">Cela libère 2,5 Go. Vous pourrez le télécharger de nouveau.</p>
+      <div class="actions"><button class="button secondary" data-en="Cancel">Annuler</button><button class="button destructive" data-en="Delete">Supprimer</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section data-screen="9-sidebar-models-arriving" data-h="900">
+  <h1 class="board" data-en="9 · The sidebar while the models arrive">9 · La barre latérale pendant l'arrivée des modèles</h1>
+  <p class="lead" data-en="A meeting recorded before its engine is on disk: saved, its transcript waiting in words; the sidebar's line its share and its stop; stopped, « Resume ».">Une réunion enregistrée avant que son moteur soit sur le disque : gardée, sa transcription en attente dite en mots ; la ligne de la barre latérale, sa part et son arrêt ; arrêtée, « Reprendre ».</p>
+  <div class="win">
+    <aside class="side">
+      <span class="word">kitokey</span>
+      <button class="button primary"><svg class="i"><use href="#mic"/></svg><span data-en="Record">Enregistrer</span></button>
+      <div class="search"><svg class="i"><use href="#search"/></svg><span data-en="Search meetings">Chercher une réunion</span></div>
+      <span class="day" data-en="Today">Aujourd'hui</span>
+      <div class="meet on"><b data-en="Weekly with the agency">Point hebdo avec l'agence</b><span class="soft small">10:30 · 42 min</span></div>
+      <div class="grow"></div>
+      <div class="sidedl" role="status">
+        <div class="r"><svg class="i" style="color: var(--color-accent)"><use href="#down"/></svg><span data-en="Getting the engines ready">Préparation des moteurs</span><b class="num">74 %</b><span class="tipped"><button class="button icon small" aria-label="Arrêter le téléchargement"><svg><use href="#x"/></svg></button></span></div>
+        <div class="track"><i style="width:74%"></i></div>
+      </div>
+      <div class="sidedl" role="status">
+        <div class="r"><svg class="i" style="color: var(--color-warning)"><use href="#alert"/></svg><span data-en="Download stopped">Téléchargement arrêté</span><button class="button secondary small" data-en="Resume">Reprendre</button></div>
+      </div>
+      <button class="button ghost"><svg class="i"><use href="#cog"/></svg><span data-en="Settings">Réglages</span></button>
+    </aside>
+    <div class="pane">
+      <div class="mhead"><h2 data-en="Weekly with the agency">Point hebdo avec l'agence</h2><span class="soft small">lun. 14 déc. · 10:30 · 42 min</span></div>
+      <div class="chain"><span class="step"><svg class="i"><use href="#clock"/></svg><span data-en="Transcript">Transcription</span> <small data-en="waits for its engine">attend son moteur</small></span><span class="join"></span><span class="step"><span data-en="Voices">Voix</span> <small data-en="next">ensuite</small></span><span class="join"></span><span class="step"><span data-en="Minutes">Compte rendu</span> <small data-en="next">ensuite</small></span></div>
+      <p class="soft" style="margin-top: 16px" data-en="Recorded and saved. The transcript starts as soon as its engine is ready.">Enregistrée et gardée. La transcription démarre dès que son moteur est prêt.</p>
+    </div>
+  </div>
+  <div class="note"><b data-en="Two states of one line">Deux états d'une même ligne</b><span data-en="Drawn one above the other to show both; the window shows one at a time.">Dessinés l'un sous l'autre pour montrer les deux ; la fenêtre n'en montre qu'un à la fois.</span></div>
+</section>
+
+<!-- ============================================================ 10 -->
+<section data-screen="10-service-to-set-up" data-h="900">
+  <h1 class="board" data-en="10 · A service « To set up »">10 · Un service « À configurer »</h1>
+  <p class="lead" data-en="Checked while « To set up », the card opens its form in place: an address, a key if it asks for one, then the model the service offers; checked before it is saved; the key in the system's keychain.">Cochée tant qu'elle est « À configurer », la carte ouvre son formulaire sur place : une adresse, une clé si le service en demande une, puis le modèle qu'il propose ; vérifié avant d'être gardé ; la clé dans le trousseau du système.</p>
+  <div class="win"><div class="pane">
+    <div class="block" style="max-width: 860px">
+      <h3 data-en="Minutes">Compte rendu</h3>
+      <p class="says" data-en="Writes the minutes from the transcript.">Écrit le compte rendu à partir de la transcription.</p>
+      <fieldset class="engine-cards two">
+        <div class="engine-card"><label><input type="radio" name="o"><span class="name" data-en="On this computer">Sur cet ordinateur</span><span class="chip accent" data-en="Default">Par défaut</span><span class="where" data-en="Nothing leaves this computer.">Rien ne quitte cet ordinateur.</span><span class="chip success state"><svg><use href="#check"/></svg><span data-en="Ready">Prêt</span></span><span class="model"><b>Qwen3 8B</b></span></label></div>
+        <div class="engine-card"><label><input type="radio" name="o" checked><span class="name" data-en="Online service or your server">Service en ligne ou votre serveur</span><span></span><span class="where" data-en="Only the text leaves, never the sound.">Seul le texte part, jamais le son.</span><span class="chip neutral state" data-en="To set up">À configurer</span><span class="model"></span></label></div>
+        <div class="setup">
+          <label class="field"><span data-en="Address">Adresse</span><input value="https://"></label>
+          <label class="field"><span data-en="Key, if it asks for one">Clé, si le service en demande une</span><input type="password" value=""></label>
+          <label class="field"><span data-en="Model offered by your service">Modèle proposé par votre service</span><select disabled><option data-en="Check the address first">Vérifiez d'abord l'adresse</option></select></label>
+          <div class="actions"><button class="button ghost" data-en="Cancel">Annuler</button><button class="button secondary" data-en="Check and save">Vérifier et garder</button></div>
+        </div>
+      </fieldset>
+      <p class="soft small" data-en="Every model is checked before it is used. Keys stay in your system's keychain.">Chaque modèle est vérifié avant d'être utilisé. Les clés restent dans le trousseau de votre système.</p>
+    </div>
+    <div class="banner warning" style="max-width: 860px; margin-top: 16px"><svg viewBox="0 0 24 24"><use href="#alert"/></svg><p data-en="The address did not answer. Check it, or try again in a moment; the minutes stay on this computer meanwhile.">L'adresse n'a pas répondu. Vérifiez-la, ou réessayez dans un instant ; d'ici là, le compte rendu reste sur cet ordinateur.</p></div>
+  </div></div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section data-screen="11-steps-after-a-recording" data-h="900">
+  <h1 class="board" data-en="11 · The steps after a recording">11 · Les étapes après un enregistrement</h1>
+  <p class="lead" data-en="Each step named, its state in words and an icon, the time left; the transcript fills in as it is written.">Chaque étape nommée, son état en mots et une icône, le temps restant ; la transcription se remplit à mesure qu'elle s'écrit.</p>
+  <div class="win"><div class="pane">
+    <div class="mhead"><h2 data-en="Weekly with the agency">Point hebdo avec l'agence</h2><span class="soft small">lun. 14 déc. · 10:30 · 42 min</span></div>
+    <div class="progress">
+      <div class="task"><svg><use href="#wave"/></svg><b data-en="Telling the voices apart">Distinction des voix</b><span class="left num" data-en="about 2 min left">environ 2 min restantes</span><button class="button ghost small" data-en="Cancel">Annuler</button></div>
+      <div class="chain"><span class="step done"><svg class="i"><use href="#check"/></svg><span data-en="Transcript">Transcription</span> <small data-en="done">faite</small></span><span class="join"></span><span class="step running"><svg class="i"><use href="#wave"/></svg><span data-en="Voices">Voix</span> <small class="num">58 %</small></span><span class="join"></span><span class="step"><span data-en="Minutes">Compte rendu</span> <small data-en="next">ensuite</small></span></div>
+      <div class="bars"><div class="bar" role="progressbar" aria-valuenow="100"><i style="width:100%"></i></div><div class="bar" role="progressbar" aria-valuenow="58"><i style="width:58%"></i></div><div class="bar" role="progressbar" aria-valuenow="0"><i style="width:0"></i></div></div>
+    </div>
+    <div class="lines">
+      <div class="line"><time>00:00</time><span class="who you" data-en="You">Vous</span><p data-en="Shall we start with the schedule?">On commence par le planning ?</p></div>
+      <div class="line"><time>00:04</time><span class="who" data-en="The others">Les autres</span><p data-en="Yes, the mock-ups are ready for Friday.">Oui, les maquettes sont prêtes pour vendredi.</p></div>
+      <div class="line"><time>00:11</time><span class="who" data-en="The others">Les autres</span><p data-en="I still need the client's logo.">Il me manque encore le logo du client.</p></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section data-screen="12-recording-bar" data-h="560">
+  <h1 class="board" data-en="12 · The recording bar">12 · La barre d'enregistrement</h1>
+  <p class="lead" data-en="A pill whose radius is half its height; icon buttons of 32 px, each with its tooltip and its name; one primary action filled, « Stop »; an opaque surface and a soft shadow from the tokens.">Une pilule au rayon de la moitié de sa hauteur ; des boutons icônes de 32 px, chacun avec son infobulle et son nom ; une seule action principale pleine, « Arrêter » ; une surface opaque et une ombre douce, des jetons.</p>
+  <div class="bars">
+    <div><div class="tag" data-en="At rest">Au repos</div>
+      <div class="rbar" role="toolbar" aria-label="Kitokey, au repos"><span class="mk"><svg><use href="#k"/></svg></span><span class="tipped quiet"><button class="button primary icon" aria-label="Enregistrer"><svg><use href="#mic"/></svg></button><span class="tooltip">Enregistrer · Super + Alt + M</span></span><span class="tipped quiet"><button class="button icon" aria-label="Vérifier le son"><svg><use href="#speaker"/></svg></button><span class="tooltip" data-en="Check the sound">Vérifier le son</span></span></div></div>
+    <div><div class="tag" data-en="Recording, the keyboard's focus on « Stop »">En cours, le focus clavier sur « Arrêter »</div>
+      <div class="rbar" role="toolbar" aria-label="Kitokey, enregistrement"><span class="live" aria-hidden="true"></span><span class="time" aria-label="Durée">31:08</span><span class="sep"></span><span class="tipped quiet"><button class="button icon" aria-label="Confidentielle"><svg><use href="#lock"/></svg></button><span class="tooltip" data-en="Confidential: off">Confidentielle : non</span></span><span class="tipped"><button class="button primary icon focus" aria-label="Arrêter l'enregistrement"><svg><use href="#stop"/></svg></button><span class="tooltip" data-en="Stop the recording">Arrêter l'enregistrement</span></span></div></div>
+    <div style="margin-top: 32px"><div class="tag" data-en="Recording, confidential">En cours, confidentielle</div>
+      <div class="rbar" role="toolbar" aria-label="Kitokey, enregistrement, confidentielle"><span class="live" aria-hidden="true"></span><span class="time">31:08</span><span class="chip private"><svg><use href="#lock"/></svg><span data-en="Confidential">Confidentielle</span></span><span class="sep"></span><span class="tipped quiet"><button class="button icon" aria-label="Confidentielle"><svg><use href="#lock"/></svg></button><span class="tooltip">Confidentielle : oui</span></span><span class="tipped quiet"><button class="button primary icon" aria-label="Arrêter l'enregistrement"><svg><use href="#stop"/></svg></button><span class="tooltip">Arrêter l'enregistrement</span></span></div></div>
+  </div>
+</section>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.has("dark") ? "dark" : "light";
+  if (q.has("en")) {
+    document.documentElement.lang = "en";
+    document.querySelectorAll("[data-en]").forEach((e) => {
+      if (e.tagName === "INPUT") return;
+      const label = e.querySelector(":scope > svg");
+      e.textContent = e.dataset.en;
+      if (label) e.prepend(label);
+    });
+    document.querySelectorAll("[data-en-label]").forEach((e) => e.setAttribute("aria-label", e.dataset.enLabel));
+    const names = { "Arrêter le téléchargement": "Stop the download", "Annuler": "Cancel", "Supprimer": "Delete",
+      "Kitokey, au repos": "Kitokey, at rest", "Kitokey, enregistrement": "Kitokey, recording",
+      "Kitokey, enregistrement, confidentielle": "Kitokey, recording, confidential", "Enregistrer": "Record",
+      "Vérifier le son": "Check the sound", "Confidentielle": "Confidential", "Arrêter l'enregistrement": "Stop the recording", "Durée": "Recording time" };
+    document.querySelectorAll("[aria-label]").forEach((e) => { const n = names[e.getAttribute("aria-label")]; if (n) e.setAttribute("aria-label", n); });
+    const tips = { "Enregistrer · Super + Alt + M": "Record · Super + Alt + M", "Confidentielle : oui": "Confidential: on", "Arrêter l'enregistrement": "Stop the recording" };
+    document.querySelectorAll(".tooltip:not([data-en])").forEach((e) => { if (tips[e.textContent]) e.textContent = tips[e.textContent]; });
+    document.querySelectorAll(".said, .share").forEach((e) => { e.textContent = e.textContent.replace(/(\d),(\d)/g, "$1.$2").replace(/ Go/g, " GB").replace(/ Mo/g, " MB"); });
+    document.querySelectorAll(".facts .num, .facts > span, .num").forEach((e) => { if (!e.children.length) e.textContent = e.textContent.replace(/(\d),(\d)/g, "$1.$2").replace(/ Go\b/g, " GB").replace(/ Mo\b/g, " MB"); });
+    document.querySelectorAll(".held").forEach((e) => { e.lastChild.textContent = "Download"; });
+    document.querySelectorAll(".mhead .soft").forEach((e) => { e.textContent = "Mon 14 Dec · 10:30 · 42 min"; });
+    document.title = "D218 — Kitokey ready by itself";
+  }
+  if (q.has("s")) {
+    document.body.classList.add("alone");
+    const s = document.querySelector(`section[data-screen="${CSS.escape(q.get("s"))}"]`);
+    if (s) s.classList.add("shown");
+  }
+</script>
+</body>
+</html>
