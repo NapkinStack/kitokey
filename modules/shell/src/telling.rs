@@ -173,6 +173,12 @@ impl Read {
     }
 }
 
+/// The transcript as the meeting's page shows it (D202): each line's voice read as `Read::voice` says, a person's
+/// word first, then the step's.
+pub fn shown(folder: &Path) -> crate::meeting::Read<crate::meeting::Transcript> {
+    crate::meeting::transcript(folder)
+}
+
 /// A run of the step: its program, and whether it was stopped on purpose.
 struct Run {
     program: Arc<Mutex<Child>>,

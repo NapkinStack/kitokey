@@ -6162,7 +6162,7 @@ def minutes_copied(now: dt.datetime) -> None:
         told = wait_for(browser, lambda b: toast_now(b) == ["status", "Copié", True, True], 3)
         lines = browser.execute_script("return window.__copied")
         check("« Copier la transcription »: each line with its time and who said it, as the page names them; « Copié » said by the window's toast, nothing in place (D109, D120)",
-              told and lines == [{"text/plain": "[00:00] Vous\u00a0: Bonjour.\n[01:15] Les autres · voix 2\u00a0: Le devis part vendredi.\n"}]
+              told and lines == [{"text/plain": "[00:00] Vous\u00a0: Bonjour.\n[01:15] Voix 2\u00a0: Le devis part vendredi.\n"}]
               and said_in_place(browser, "Copié") == [], (lines, toast_now(browser), said_in_place(browser, "Copié")))
         browser.execute_script(stand_in, True)
         press(browser, "copy-transcript")
@@ -7596,8 +7596,10 @@ def speakers_by_line(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             if not wait_for(browser, panel_open, 5):
                 return False
-            if everywhere and browser.find_elements(By.ID, "voice-all"):
-                browser.execute_script("document.getElementById('voice-all').click(); document.getElementById('voice-name').focus()")
+            # The scope always chosen: a line with a voice opens with « Toutes les lignes de cette voix » (D202).
+            scope = "voice-all" if everywhere else "voice-line"
+            if browser.find_elements(By.ID, scope):
+                browser.execute_script("document.getElementById(arguments[0]).click(); document.getElementById('voice-name').focus()", scope)
             field = browser.find_element(By.ID, "voice-name")
             field.send_keys(Keys.CONTROL, "a")
             field.send_keys(typed)
@@ -7891,6 +7893,86 @@ def voices_number_asked(now: dt.datetime) -> None:
         check("axe: the exact number's field, English dark, no violation", violations == [], violations)
         layout_audit(browser, "DW en dark, the exact number")
 
+
+def voices_on_the_lines(now: dt.datetime) -> None:
+    """DX. D202 (b), PDR-0011 3: a `voices.json` aligned on the transcript (`aligned_on` its `made`) tells the call's
+    lines apart: each line a turn covers reads « Voix 1 », « Voix 2 »…, marked by a shape too (a dot, a ring, a square,
+    never colour alone, D201's drawing); a line no turn covers keeps « Les autres », « Vous » is never split. A
+    `voices.json` aligned on another transcript, or one whose hint is 1, changes nothing. Naming one voice names every
+    line of it (D113), « Toutes les lignes de cette voix (n) » chosen by default. In both languages; axe in French
+    light and English dark, the layout audit (D157)."""
+    print("DX. the call's lines read « Voix 1 », « Voix 2 » from voices.json, one name names a voice (D202)")
+    meetings = WORK / "voices-lines"
+    told, other, one = (meetings / name for name in ("2026-12-02_10-00", "2026-12-02_11-00", "2026-12-02_12-00"))
+    made = "2026-12-02T10:30:00+01:00"
+    tracks = ("remote", "remote", "remote", "remote", "local")
+    for at, meeting in enumerate((told, other, one)):
+        session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        segments = "".join(
+            json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                        "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+            for index, track in enumerate(tracks))
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + segments + '{"type":"complete","duration":10.0,"made":"' + made + '"}\n')
+    turns = [{"track": "remote", "start": 0.0, "voice": "1"}, {"track": "remote", "start": 2.0, "voice": "2"},
+             {"track": "remote", "start": 4.0, "voice": "1"}]
+    for meeting, aligned_on, hint, told_turns in ((told, made, 2, turns), (other, "2026-12-01T09:00:00+01:00", 2, turns), (one, made, 1, [])):
+        (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": aligned_on, "engine": "e",
+                                                         "model": "m", "made": made, "told": told_turns}))
+    whos = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) => [w.textContent.trim(),"
+            " w.querySelector('.voice-mark')?.dataset.shape ?? null, w.querySelector('.voice-mark')?.getAttribute('aria-hidden') ?? null])")
+    # English first: French then names a voice, which writes the transcript.
+    for language, look, voice, others, you in (("en_US.UTF-8", 'appearance = "dark"\n', "Voice", "Others", "You"),
+                                               ("fr_FR.UTF-8", "", "Voix", "Les autres", "Vous")):
+        # No step runs on opening a meeting (`voices_run` follows a transcript written or a number given): what is
+        # read is the voices.json written here.
+        window = Window(meetings, language, 'after = "nothing"\nreminder = false\n' + look)
+        with window as browser:
+            def page(meeting: Path) -> bool:
+                browser.execute_script("location.hash = '#/'")
+                wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+                return wait_for(browser, lambda b: len(b.execute_script(whos)) == 5, 15)
+
+            page(told)
+            got = browser.execute_script(whos)
+            check(f"{language}: each line a turn covers reads « {voice} n », marked by a dot, a ring, a dot again, hidden from"
+                  f" screen readers; the line no turn covers « {others} », « {you} » never split (PDR-0011 3)",
+                  got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [others, None, None],
+                          [you, None, None]], got)
+            if language.startswith("fr"):
+                violations = axe_violations(browser)
+                check("axe: the call's voices on the lines, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+                layout_audit(browser, "DX fr light, the voices")
+                for meeting, why in ((other, "a voices.json aligned on another transcript"), (one, "a voices.json whose hint is 1")):
+                    page(meeting)
+                    time.sleep(1)
+                    got = [w[0] for w in browser.execute_script(whos)]
+                    check(f"{why}: the call's lines keep « Les autres »", got == ["Les autres"] * 4 + ["Vous"], got)
+                # Naming the first voice: « Toutes les lignes de cette voix (2) » chosen by default, both its lines named.
+                page(told)
+                first = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")[0]
+                browser.execute_script("arguments[0].focus()", first)
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: b.find_elements(By.ID, "voice-name"), 5)
+                scope = browser.execute_script(
+                    "const a = document.getElementById('voice-all'); const l = document.getElementById('voice-line');"
+                    " return a && l ? [a.checked, l.checked, a.labels[0]?.textContent.trim()] : null")
+                check("a line with a voice: « Toutes les lignes de cette voix (2) » chosen by default (D201's drawing, 4)",
+                      scope == [True, False, "Toutes les lignes de cette voix (2)"], scope)
+                browser.find_element(By.ID, "voice-name").send_keys("Maya")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                named = wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Les autres", "Vous"], 5)
+                check("one name names every line of that voice, and those alone; the name drawn with no shape (D113)", named
+                      and [w[1] for w in browser.execute_script(whos)] == [None, "1", None, None, None], browser.execute_script(whos))
+                page(told)
+                got = [w[0] for w in browser.execute_script(whos)]
+                check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Les autres", "Vous"], got)
+            else:
+                violations = axe_violations(browser)
+                check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
+                layout_audit(browser, "DX en dark, the voices")
 
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
@@ -24090,6 +24172,7 @@ def main() -> int:
     speakers_named(now)
     speakers_by_line(now)
     voices_number_asked(now)
+    voices_on_the_lines(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
