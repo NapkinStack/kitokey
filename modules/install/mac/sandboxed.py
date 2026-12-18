@@ -3,18 +3,17 @@
     python3 sandboxed.py <seconds> <program>...
 
 Watches the Mac's processes for at most <seconds>, and says of each program named, the first time it runs,
-whether macOS sandboxes it — `sandbox_check`, libsystem_sandbox's, asked with no operation: 1 when the
-process runs in a sandbox. A helper the shell starts may live a fraction of a second (kitokey-speech answers
+whether macOS sandboxes it, as `launchctl procinfo` says it (« sandboxed = » other than « no », and the
+container it runs in; run with sudo, as CI's runner allows). A helper the shell starts may live a fraction of a second (kitokey-speech answers
 and ends): the processes are read every 5 ms. Exits 0 once every program named was seen sandboxed.
 """
 
 import ctypes
+import subprocess
 import sys
 import time
 
 system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
-system.sandbox_check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
-system.sandbox_check.restype = ctypes.c_int
 system.proc_listallpids.argtypes = [ctypes.c_void_p, ctypes.c_int]
 system.proc_listallpids.restype = ctypes.c_int
 system.proc_name.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
@@ -31,6 +30,14 @@ def running():
             yield pid, name.value.decode(errors="replace")
 
 
+def sandboxed(pid):
+    """What launchctl says of the process: its sandbox and its container — none once it ended."""
+    said = subprocess.run(["sudo", "-n", "launchctl", "procinfo", str(pid)], capture_output=True, text=True).stdout
+    keys = ("sandboxed =", "container =")
+    kept = dict(line.strip().split(" = ", 1) for line in said.splitlines() if line.strip().startswith(keys))
+    return kept or None
+
+
 def main():
     within, wanted = float(sys.argv[1]), set(sys.argv[2:])
     seen = {}
@@ -39,12 +46,12 @@ def main():
         for pid, name in running():
             if name not in wanted or name in seen:
                 continue
-            answer = system.sandbox_check(pid, None, 0)
-            # Below 0: the process ended between the two reads; its next run is read instead.
-            if answer < 0:
+            said = sandboxed(pid)
+            # None: the process ended between the two reads; its next run is read instead.
+            if not said:
                 continue
-            seen[name] = answer > 0
-            print(f"{name} (pid {pid}): {'sandboxed' if seen[name] else 'NOT sandboxed'}", flush=True)
+            seen[name] = said.get("sandboxed", "no") != "no" and "container" in said
+            print(f"{name} (pid {pid}): {said}", flush=True)
         time.sleep(0.005)
     for name in sorted(wanted - seen.keys()):
         print(f"{name}: never seen running within {within:g} s")

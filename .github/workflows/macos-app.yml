@@ -176,18 +176,12 @@ jobs:
           sandboxed=0
           wait "$watcher" || sandboxed=$?
           cat "$RUNNER_TEMP/sandboxed.txt"
-          # DIAGNOSTIC (D134, first run: sandbox_check said 0 of a shell whose logs are in its container, and
-          # kitokey-speech was never seen): what macOS says of both. Removed once the proof is chosen.
-          echo "--- launchctl procinfo kitokey"
-          sudo launchctl procinfo "$(pgrep -x kitokey)" 2>&1 | grep -iE 'sandbox|container|entitle' || true
-          echo "--- crash reports"; ls -la ~/Library/Logs/DiagnosticReports/ 2>&1 | grep -i kitokey || true
-          for report in ~/Library/Logs/DiagnosticReports/kitokey-*; do
-            [ -f "$report" ] && head -60 "$report"
-          done
-          echo "--- unified log"
-          log show --last 3m --style compact \
-            --predicate 'process BEGINSWITH "kitokey" OR eventMessage CONTAINS[c] "kitokey-speech"' 2>&1 |
-            tail -60 || true
+          # DIAGNOSTIC (D134, runs 50406897963 and 50409035344: kitokey-speech never seen): whether it ran at all,
+          # on which macOS. Removed once the proof is chosen.
+          sw_vers
+          log show --last 3m --style compact --info --debug \
+            --predicate 'process == "kitokey-speech" OR (process == "kernel" AND eventMessage CONTAINS "kitokey")' \
+            2>&1 | tail -40 || true
           pkill -x kitokey
           if [ "$sandboxed" != 0 ]; then echo "::error::not every program seen running in the sandbox"; exit 1; fi
 
