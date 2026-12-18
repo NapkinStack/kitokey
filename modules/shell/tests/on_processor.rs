@@ -182,6 +182,21 @@ fn a_whisper_taken_up_that_ends_after_a_new_segment_is_not_started_again() {
 }
 
 #[test]
+fn a_whisper_taken_up_that_ends_on_the_graphics_card_before_a_new_segment_is_started_once_more_on_the_processor() {
+    let _one = one_at_a_time();
+    // An earlier run's segments are no segment of this run: the card failed it before its own first.
+    let already = "{\"type\":\"header\"}\n{\"type\":\"segment\",\"text\":\"Avant.\"}\n";
+    let script = format!(
+        "case \" $* \" in *' --processor '*) {}\nprintf '%s\\n' '{{\"type\":\"segment\",\"text\":\"Après.\"}}' '{{\"type\":\"complete\"}}' >> \"$1/transcript.jsonl\"\necho '{{\"event\":\"written\"}}';; *) {}\n{CARD_LOST};; esac",
+        on("processor"),
+        on("Vulkan0")
+    );
+    let run = Run::new("taken-up-card-lost", Some(already), &script);
+    assert_eq!(run.end(), Made::Written(run.session("taken-up-card-lost")));
+    assert_eq!(run.starts(), [CARD, PROCESSOR]);
+}
+
+#[test]
 fn a_whisper_that_ran_on_the_processor_already_is_not_started_again() {
     let _one = one_at_a_time();
     let run = Run::new("processor", None, &format!("{}\n{CARD_LOST}", on("processor")));
