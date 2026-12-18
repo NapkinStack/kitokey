@@ -21506,8 +21506,11 @@ def formats_managed(now: dt.datetime) -> None:
               and [o[0] for o in listed if o[2]] == ["one_to_one"], listed)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
+    # English from what the French part left — the copy, Standard hidden, Interview shown —, the keys the window
+    # writes itself left out.
+    left = "\n".join(line for line in settings_file(window).splitlines() if not re.match(r"(sessions|window|welcomed)\s*=", line))
 
-    window = Window(meetings, "en_US.UTF-8", kept)
+    window = Window(meetings, "en_US.UTF-8", left + "\n")
     with window as browser:
         browser.set_window_size(1100, 900)
         listening(browser)
