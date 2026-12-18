@@ -3635,8 +3635,29 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     writing = WORK / "summary-args"
     read = lambda path: path.read_text() if path.exists() else ""
     idle = "return window.__TAURI__.core.invoke('makings').then(m => m.minutes === null && m.minutes_waiting.length === 0)"
-    # Ollama silent: its address a port nothing answers on.
-    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    # Another local engine answering with a model, on the port the environment named for it before D219 and on its
+    # own default port when free: Kitokey's own engine writes all the same, and nothing is asked of the other (D219).
+    asked_elsewhere: list[str] = []
+    class Elsewhere(http.server.BaseHTTPRequestHandler):
+        def answer(self) -> None:
+            asked_elsewhere.append(f"{self.command} {self.path}")
+            body = b'{"models":[{"name":"qwen3:8b"}],"data":[{"id":"qwen3:8b"}]}'
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        do_GET = do_POST = answer
+        def log_message(self, *_):
+            pass
+    elsewhere = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), Elsewhere)]
+    try:
+        elsewhere.append(http.server.ThreadingHTTPServer(("127.0.0.1", 11434), Elsewhere))
+    except OSError:
+        print("    (port 11434 taken: the other engine stood in on the named port alone)")
+    for server in elsewhere:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=f"http://127.0.0.1:{elsewhere[0].server_port}")
     window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine))
     started = None
     logs = WORK / "state" / "kitokey" / "logs"
@@ -3657,6 +3678,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
+            check("another local engine answering with a model: Kitokey's own writes, nothing asked of the other (D219)",
+                  written and not asked_elsewhere, [read(writing), asked_elsewhere])
             key, given = read(engine_key), read(WORK / "summary-key")
             check("kitokey-llm answers Kitokey alone: a key of 256 bits drawn at its launch, given to kitokey-summary, never an argument (D220)",
                   len(key) == 64 and all(c in "0123456789abcdef" for c in key) and given == key and key not in " ".join(args) + read(writing),
@@ -3681,6 +3704,9 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     except WebDriverException:
         # The window's own end, Kitokey already gone.
         pass
+    for server in elsewhere:
+        server.shutdown()
+        server.server_close()
     # Kitokey ended: the engine with it.
     def gone(pid: int) -> bool:
         try:
