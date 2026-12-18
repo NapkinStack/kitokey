@@ -7792,7 +7792,8 @@ def voices_number_asked(now: dt.datetime) -> None:
         browser.execute_script("document.getElementById('voices-1')?.focus()")
         keys(Keys.TAB)
         left = browser.execute_script(focused)
-        keys(Keys.SHIFT + Keys.TAB)
+        ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+        time.sleep(0.15)
         back = browser.execute_script(focused)
         answers = ("voices-1", "voices-2", "voices-3", "voices-4", "voices-more")
         check("the answers are one Tab stop: Tab leaves them, Shift+Tab comes back (WAI-ARIA APG radio group), nothing answered",
