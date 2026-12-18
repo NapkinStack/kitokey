@@ -3,7 +3,7 @@
 
 use std::{fs, io, path::Path};
 
-use kitokey_voices::{Diarizer, Told, Turn, tell};
+use kitokey_voices::{Diarizer, Told, Turn, align, tell};
 use serde_json::{Value, json};
 
 /// Each stretch of non-silent samples is one turn, labelled by its loudness, so that two
@@ -12,11 +12,14 @@ use serde_json::{Value, json};
 struct Played {
     asked: Vec<Option<u32>>,
     fails: bool,
+    /// Another engine and model than `played` and `a-model`.
+    named: Option<(&'static str, &'static str)>,
 }
 
 impl Diarizer for Played {
     fn name(&self) -> (String, String) {
-        ("played".into(), "a-model".into())
+        let (engine, model) = self.named.unwrap_or(("played", "a-model"));
+        (engine.into(), model.into())
     }
 
     fn voices(&mut self, track: &[f32], hint: Option<u32>) -> io::Result<Told> {
@@ -82,9 +85,11 @@ fn meeting(hint: Option<u32>) -> tempfile::TempDir {
     let lines = [
         json!({"type": "header", "contract": "transcript/v1", "engine": "played", "model": "a-model", "language": "fr", "context": null}),
         segment("me", "local", 1.0, 2.0),
+        // Lines are not in the meeting's order (transcript/v1): the second voice's segment comes
+        // first here, and the voices are still counted by who speaks first in the meeting.
+        segment("others", "remote", 5.6, 8.9),
         // Mostly the first voice, a little of the second: it takes the first.
         segment("others", "remote", 1.2, 5.6),
-        segment("others", "remote", 5.6, 8.9),
         // Where no turn is: no voice told.
         segment("others", "remote", 13.0, 14.0),
         segment("others", "remote", 10.1, 11.9),
@@ -193,7 +198,45 @@ fn without_a_number_or_a_complete_transcript_nothing_runs_and_nothing_is_written
     )
     .unwrap();
     assert!(tell(old.path(), &mut engine).is_err());
+
+    // A voices.json of another contract, or a number below 1, gives no number.
+    for given in [
+        json!({"contract": "voices/v2", "hint": 2}),
+        json!({"contract": "voices/v1", "hint": 0}),
+    ] {
+        let wrong = meeting(None);
+        fs::write(wrong.path().join("voices.json"), given.to_string()).unwrap();
+        assert!(tell(wrong.path(), &mut engine).is_err(), "{given}");
+        assert_eq!(voices(wrong.path()), given, "left as it was");
+    }
     assert!(engine.asked.is_empty(), "no engine asked");
+}
+
+/// A segment two turns cover equally goes to the first of them: the same answer on every run.
+#[test]
+fn a_segment_two_turns_cover_equally_takes_the_first_turn() {
+    let turns = [
+        Turn {
+            start: 1.0,
+            end: 2.0,
+            label: 5,
+        },
+        Turn {
+            start: 2.0,
+            end: 3.0,
+            label: 7,
+        },
+        Turn {
+            start: 0.0,
+            end: 0.5,
+            label: 7,
+        },
+    ];
+    // The engine's 7 speaks first, « 1 »; the tie at 1.5 goes to its 5, « 2 ».
+    assert_eq!(
+        align(&[(0.0, 0.5), (1.5, 2.5)], &turns),
+        [(0.0, "1".to_string()), (1.5, "2".to_string())]
+    );
 }
 
 #[test]
@@ -218,14 +261,19 @@ fn killed_anywhere_and_run_again_it_writes_the_same_file_and_reads_its_turns_bac
     let expected = unmade(whole.path());
     let turns = fs::read(whole.path().join("derived/turns.json")).unwrap();
 
-    // Killed once the turns were kept: voices.json still holds the hint alone.
+    // Killed once the turns were kept: voices.json still holds the hint alone. The time the
+    // turns took is read back with them, not measured again.
     let killed = meeting(Some(2));
     fs::create_dir(killed.path().join("derived")).unwrap();
-    fs::write(killed.path().join("derived/turns.json"), &turns).unwrap();
+    let mut kept: Value = serde_json::from_slice(&turns).unwrap();
+    kept["made_in"] = json!(7.5);
+    fs::write(killed.path().join("derived/turns.json"), kept.to_string()).unwrap();
     let mut engine = Played::default();
     tell(killed.path(), &mut engine).unwrap();
     assert!(engine.asked.is_empty(), "the turns are read back");
-    assert_eq!(unmade(killed.path()), expected);
+    let mut taken = expected.clone();
+    taken["made_in"] = json!(7.5);
+    assert_eq!(unmade(killed.path()), taken);
 
     // Killed while voices.json was written beside: the half file is replaced.
     let half = meeting(Some(2));
@@ -248,8 +296,10 @@ fn killed_anywhere_and_run_again_it_writes_the_same_file_and_reads_its_turns_bac
     assert_eq!(unmade(whole.path()), expected);
 }
 
+/// Turns are read back only when the same engine and model made them, with the same number, on a
+/// track of the same length: each run below changes one of the four from the run before.
 #[test]
-fn turns_made_with_another_hint_or_model_are_made_again() {
+fn turns_made_with_another_hint_model_engine_or_track_are_made_again() {
     let folder = meeting(Some(2));
     tell(folder.path(), &mut Played::default()).unwrap();
     fs::write(
@@ -261,6 +311,34 @@ fn turns_made_with_another_hint_or_model_are_made_again() {
     tell(folder.path(), &mut engine).unwrap();
     assert_eq!(engine.asked, [Some(3)]);
     assert_eq!(voices(folder.path())["hint"], 3);
+
+    let mut engine = Played {
+        named: Some(("played", "b-model")),
+        ..Played::default()
+    };
+    tell(folder.path(), &mut engine).unwrap();
+    assert_eq!(engine.asked, [Some(3)], "another model");
+    assert_eq!(voices(folder.path())["model"], "b-model");
+
+    let mut engine = Played {
+        named: Some(("other", "b-model")),
+        ..Played::default()
+    };
+    tell(folder.path(), &mut engine).unwrap();
+    assert_eq!(engine.asked, [Some(3)], "another engine");
+    assert_eq!(voices(folder.path())["engine"], "other");
+
+    track(
+        &folder.path().join("others.wav"),
+        21.0,
+        &[(1.0, 4.0, 0.5), (5.0, 9.0, 0.8), (10.0, 12.0, 0.5)],
+    );
+    let mut engine = Played {
+        named: Some(("other", "b-model")),
+        ..Played::default()
+    };
+    tell(folder.path(), &mut engine).unwrap();
+    assert_eq!(engine.asked, [Some(3)], "a track of another length");
 }
 
 /// No file the step writes holds an embedding (#1230): `derived/turns.json` is times and labels.
