@@ -2022,7 +2022,7 @@ function paintRecord(recording, stopping) {
 }
 
 // A start refused, the trial over (D83): no failure, said as information; buying, the one action
-// left, holds the primary style, the recording's gesture its secondary one until bought (D69).
+// left, holds the primary style unless the pane shows its own (paintLead, D206), the recording's gesture its secondary one until bought (D69).
 function paintRefused(refused) {
   refusedNow = refused;
   paintLead();
@@ -2038,7 +2038,9 @@ function paintRefused(refused) {
 // pane's own when it shows one — the empty pane's « Enregistrer » (D150, kept by cycle 14's amendment of 2026-12-08),
 // « Réessayer », a meeting's « Transcrire », a page's « Envoyer » —, and the sidebar's « Démarrer » then takes the
 // secondary style, as Linear's and Notion's sidebars keep their « New » quiet beside a page's own action; else the
-// sidebar's leads. The trial over, « Acheter » alone is primary (D69). Read again at each change of the pane.
+// sidebar's leads. The trial over, « Acheter » takes the sidebar's place under the same rule (D69 under D206): primary
+// when the pane shows no action of its own, secondary and still shown beside one (« Transcrire »). Read again at each
+// change of the pane.
 let refusedNow = false;
 function paintLead() {
   document.getElementById("empty-record").classList.toggle("primary", !refusedNow);
@@ -2047,6 +2049,8 @@ function paintLead() {
   const record = document.getElementById("record");
   record.classList.toggle("primary", !refusedNow && !led);
   record.classList.toggle("secondary", refusedNow || led);
+  document.getElementById("buy").classList.toggle("primary", !led);
+  document.getElementById("buy").classList.toggle("secondary", led);
 }
 new MutationObserver(paintLead).observe(document.getElementById("pane"),
   { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
