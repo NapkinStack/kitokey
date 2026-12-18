@@ -115,11 +115,12 @@
 
   /* The download control (screen 8): one box per model row, never resized. */
   .dlrows { display: grid; width: 760px; border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); }
-  .dlrow { display: grid; grid-template-columns: 1fr 230px; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
+  .dlrow { display: grid; grid-template-columns: 1fr 290px; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
   .dlrow:last-child { border-bottom: 0; }
   .dlrow .state { color: var(--color-text-faint); font: 600 var(--fs-caption) var(--font-text); text-transform: uppercase; letter-spacing: .04em; }
   .dlrow .box { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-    .dlrow .said { color: var(--color-text-soft); font-size: var(--fs-small); }
+    .dlrow .box > * { flex: none; }
+  .dlrow .said { color: var(--color-text-soft); font-size: var(--fs-small); white-space: nowrap; }
 
   /* The meeting's page (screen 11). */
   .mhead { display: flex; align-items: flex-end; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-divider); margin-bottom: var(--sp-4); }
