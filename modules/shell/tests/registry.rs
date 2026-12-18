@@ -232,6 +232,11 @@ fn a_voices_entry_without_its_sha256_or_its_hint_is_refused_and_whisper_still_re
             voices_entry(FINGERPRINT, r#", "hint": "exact""#).replace("e/emb.onnx", "e/model.onnx"),
         ),
         ("no entry", one(&entry("https://huggingface.co/m.bin", "1", FINGERPRINT))),
+        // An empty list names no model either: the step would run with none (lina, #1709 M1).
+        (
+            "an empty list",
+            one(&entry("https://huggingface.co/m.bin", "1", FINGERPRINT)).replacen('{', r#"{"voices": [], "#, 1),
+        ),
     ];
     for (what, text) in refused {
         assert!(registry::voices(&text).is_err(), "{what} should be refused: {text}");
