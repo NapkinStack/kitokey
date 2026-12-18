@@ -7960,6 +7960,13 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                   f" screen readers; the line no turn covers « {others} », « {you} » never split (PDR-0011 3)",
                   got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [others, None, None],
                           [you, None, None]], got)
+            looks = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) =>"
+                     " [getComputedStyle(w).fontStyle, getComputedStyle(w).color])")
+            got = browser.execute_script(looks)
+            check(f"{language}: the line no turn covers says « {others} » in the design system's quiet tone, italic and its"
+                  " colour neither a voice's nor « You »'s (D201's drawing, 3)",
+                  len(got) == 5 and got[3][0] == "italic" and got[3][1] not in (got[0][1], got[4][1])
+                  and all(style == "normal" for style, _ in got[:3] + got[4:]), got)
             if language.startswith("fr"):
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
@@ -7969,7 +7976,8 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                     page(meeting)
                     time.sleep(1)
                     got = [w[0] for w in browser.execute_script(whos)]
-                    check(f"{why}: the call's lines keep « Les autres »", got == ["Les autres"] * 4 + ["Vous"], got)
+                    check(f"{why}: the call's lines keep « Les autres », in their own tone", got == ["Les autres"] * 4 + ["Vous"]
+                          and all(style == "normal" for style, _ in browser.execute_script(looks)), [got, browser.execute_script(looks)])
                 # Naming the first voice: « Toutes les lignes de cette voix (2) » chosen by default, both its lines named.
                 page(told)
                 first = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")[0]
