@@ -477,6 +477,8 @@
 
 <script>
   const q = new URLSearchParams(location.search);
+  // ?still, for the pictures: no transition or animation, so the theme set below is drawn at once, never mid-way.
+  if (q.has("still")) document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { transition: none !important; animation: none !important; }" }));
   document.documentElement.dataset.theme = q.has("dark") ? "dark" : "light";
   if (q.has("en")) {
     document.documentElement.lang = "en";

@@ -52,4 +52,4 @@ components do not already draw (no new token, no new colour).
 
 [`board.html`](board.html) is the boards' source. It reads the shell's own `ui/tokens.css` and `ui/components.css`;
 no colour value of its own. The pictures are rendered from it at 1280 px wide by `chromium-browser --headless`:
-`?s=<screen>` for one screen, `?dark` for the dark theme, `?en` for English; then compressed losslessly.
+`?s=<screen>` for one screen, `?dark` for the dark theme, `?en` for English, `?still` with no transition (a picture never caught mid-way between the themes); then compressed losslessly.
