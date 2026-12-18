@@ -5640,7 +5640,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle"],
+        "listening": ["after-title", "voices-told", "transcription-title", "meetings-language", "minutes-online", "offered-toggle"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -7706,6 +7706,176 @@ def speakers_by_line(now: dt.datetime) -> None:
     given = [line for line in logged if "shell.voice_given" in line]
     check("each naming is logged, never a name", len(given) >= 3 and not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
           [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
+
+
+def voices_number_asked(now: dt.datetime) -> None:
+    """DW. D202 (a), PDR-0011 4: a meeting whose transcript is dated (`made`) and whose call's track holds a segment, the
+    voices step on, asks on its page « Combien de personnes vous parlaient ? »: a region (`role="status"`), never a
+    dialog, that takes no focus; its answers 1 · 2 · 3 · 4 · 5+ a radio group under its legend, one Tab stop, 44 px each.
+    The arrows move the choice, Enter, Space or a click answers it: one answer, kept in `voices.json`'s hint, folds the
+    question into « 3 personnes vous parlaient. Modifier »; « 5+ » takes the exact number, 5 to 20, in the same place.
+    Ignored, nothing is split and the lines keep « Les autres ». Not asked with no call's line, a transcript not dated,
+    or Settings' « Distinguer les voix des autres » off. Axe in French light and English dark, the layout audit (D157)."""
+    print("DW. after a call, the number of people who spoke asked once on the meeting's page, by keyboard or pointer (D202)")
+    meetings = WORK / "voices-asked"
+    called, alone, undated = (meetings / name for name in ("2026-12-01_10-00", "2026-12-01_11-00", "2026-12-01_12-00"))
+    made = ',"made":"2026-12-01T10:30:00+01:00"'
+    for at, (meeting, track_lines, dated) in enumerate([(called, ("local", "remote", "remote"), True),
+                                                       (alone, ("local", "local"), True), (undated, ("local", "remote"), False)]):
+        session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        segments = "".join(
+            json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                        "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+            for index, track in enumerate(track_lines))
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + segments + '{"type":"complete","duration":6.0' + (made if dated else "") + "}\n")
+    # The voices model on disk, never fetched by a run (D200 fetches what is absent), and a step that ends making nothing:
+    # what it would make is D202 (b)'s.
+    data = WORK / "data-voices-asked"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / name).write_bytes(b"\0" * 16)
+    hint = lambda: (json.loads((called / "voices.json").read_text()).get("hint") if (called / "voices.json").is_file() else None)
+    region = "return document.getElementById('voices-asked')"
+    asked = ("const r = document.getElementById('voices-asked'); if (!r) return null;"
+             " const f = r.querySelector('fieldset'); const radios = [...r.querySelectorAll('input[type=radio]')];"
+             " return {role: r.getAttribute('role'), legend: f?.querySelector('legend')?.textContent.trim() ?? null,"
+             " hint: document.getElementById('voices-hint')?.textContent.trim() ?? null,"
+             " described: f?.getAttribute('aria-describedby') ?? null,"
+             " answers: radios.map((b) => b.labels[0]?.textContent.trim()), names: [...new Set(radios.map((b) => b.name))].length,"
+             " checked: radios.filter((b) => b.checked).map((b) => b.value),"
+             " heights: radios.map((b) => Math.round(b.labels[0]?.getBoundingClientRect().height ?? 0)),"
+             " focused: r.contains(document.activeElement)}")
+    said = "const s = document.getElementById('voices-said'); return s ? s.textContent.trim() : null"
+    focused = "return document.activeElement?.id ?? null"
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        def page(meeting: Path) -> bool:
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            return wait_for(browser, lambda b: b.execute_script(
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0, 15)
+
+        def keys(*pressed: str) -> None:
+            for key in pressed:
+                ActionChains(browser).send_keys(key).perform()
+                time.sleep(0.15)
+
+        page(called)
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 5)
+        got = browser.execute_script(asked)
+        check("a dated transcript with a call's line: the page asks « Combien de personnes vous parlaient ? », a status, its"
+              " answers 1 · 2 · 3 · 4 · 5+ one radio group under its legend and its hint, none chosen, no focus taken (PDR-0011 4)",
+              got is not None and got["role"] == "status" and got["legend"] == "Combien de personnes vous parlaient\u202f?"
+              and got["hint"] == "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel"
+              and got["described"] == "voices-hint" and got["answers"] == ["1", "2", "3", "4", "5+"] and got["names"] == 1
+              and got["checked"] == [] and not got["focused"], got)
+        check("each answer a target of at least 44 px (WCAG 2.2 2.5.8, PDR-0011)", got is not None and min(got["heights"] or [0]) >= 44,
+              got and got["heights"])
+        check("ignored: nothing is split, the call's lines keep « Les autres », nothing written",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres"] and hint() is None,
+              [browser.execute_script(whos), hint()])
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW fr light, asked")
+        # One Tab stop: from the first answer, Tab leaves the group; Shift+Tab comes back to it.
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.TAB)
+        left = browser.execute_script(focused)
+        keys(Keys.SHIFT + Keys.TAB)
+        back = browser.execute_script(focused)
+        answers = ("voices-1", "voices-2", "voices-3", "voices-4", "voices-more")
+        check("the answers are one Tab stop: Tab leaves them, Shift+Tab comes back (WAI-ARIA APG radio group), nothing answered",
+              left not in answers and back in answers and hint() is None, [left, back, hint()])
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT)
+        time.sleep(1)
+        moved = [browser.execute_script(focused), browser.execute_script(asked)["checked"], hint()]
+        check("the arrows move the choice, never answering: « 3 » chosen, nothing kept yet", moved == ["voices-3", ["3"], None], moved)
+        keys(Keys.ENTER)
+        kept = wait_for(browser, lambda b: hint() == 3 and b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        check("Enter answers: « 3 » kept in voices.json's hint, the question folded into « 3 personnes vous parlaient. », the"
+              " focus on « Modifier »", kept and browser.execute_script(asked) is not None and browser.execute_script(focused) == "voices-change"
+              and browser.execute_script("return document.getElementById('voices-change')?.textContent.trim()") == "Modifier",
+              [hint(), browser.execute_script(said), browser.execute_script(focused)])
+        keys(Keys.ENTER)
+        reopened = wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
+        check("« Modifier » unfolds the answers, the one kept chosen and focused", reopened and browser.execute_script(asked)["checked"] == ["3"],
+              [browser.execute_script(focused), browser.execute_script(asked)])
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.SPACE)
+        field = wait_for(browser, lambda b: b.execute_script(focused) == "voices-exact", 5)
+        exact = browser.execute_script(
+            "const f = document.getElementById('voices-exact'); return f ? [f.type, f.min, f.max, f.labels[0]?.textContent.trim() ?? f.getAttribute('aria-label'),"
+            " document.getElementById('voices-exact-hint')?.textContent.trim()] : null")
+        check("« 5+ » by Space: a number field in the same place, focused, 5 to 20, labelled, its hint « De 5 à 20, sans vous compter »",
+              field and exact == ["number", "5", "20", "Nombre de personnes", "De 5 à 20, sans vous compter"] and hint() == 3, [exact, hint()])
+        violations = axe_violations(browser) if field else [("the field absent", None, 0, [])]
+        check("axe: the exact number's field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        keys("4", Keys.ENTER)
+        refused = wait_for(browser, lambda b: b.execute_script(
+            "const s = document.getElementById('voices-exact-said'); return s && !s.hidden ? s.textContent.trim() : ''"), 5)
+        check("4 refused: « Saisissez un nombre de 5 à 20. » under the field, the field invalid and kept, nothing written",
+              refused and browser.execute_script("return document.getElementById('voices-exact-said').textContent.trim()") == "Saisissez un nombre de 5 à 20."
+              and browser.execute_script("return document.getElementById('voices-exact').getAttribute('aria-invalid')") == "true"
+              and browser.execute_script(focused) == "voices-exact" and hint() == 3,
+              [browser.execute_script("return document.getElementById('voices-exact-said')?.textContent"), browser.execute_script(focused), hint()])
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("7", Keys.ENTER)
+        seven = wait_for(browser, lambda b: hint() == 7 and b.execute_script(said) == "7 personnes vous parlaient.", 5)
+        check("7 and Enter: kept, said « 7 personnes vous parlaient. »", seven, [hint(), browser.execute_script(said)])
+        # By pointer: « Modifier », « 5+ », « Retour » gives the answers back; « 1 » answers at once.
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-more"), 5)
+        browser.execute_script("document.getElementById('voices-more').labels[0].click()")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
+        browser.find_element(By.ID, "voices-exact-back").click()
+        back = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-1") and not b.find_elements(By.ID, "voices-exact"), 5)
+        check("« Retour » gives the answers back, nothing changed", back and hint() == 7, [back, hint()])
+        browser.execute_script("document.getElementById('voices-1').labels[0].click()")
+        one = wait_for(browser, lambda b: hint() == 1 and b.execute_script(said) == "1 personne vous parlait.", 5)
+        check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
+        violations = axe_violations(browser) if one else [("the answer absent", None, 0, [])]
+        check("axe: the question answered, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        page(called)
+        check("the answer is the meeting's: the page opened again says it", wait_for(browser, lambda b: b.execute_script(said) == "1 personne vous parlait.", 5),
+              browser.execute_script(said))
+        for meeting, why in ((alone, "no line of the call"), (undated, "a transcript not dated")):
+            page(meeting)
+            check(f"{why}: nothing asked", browser.execute_script(region) is None)
+        # Settings' « Après un enregistrement »: « Distinguer les voix des autres », on by default; off, nothing asked.
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
+        got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
+                                     " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.id ?? null] : null")
+        check("Settings' « Après un enregistrement » offer « Distinguer les voix des autres », a switch, on by default",
+              got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2] and got[3] == "after-title", got)
+        browser.find_element(By.ID, "voices-told").click()
+        off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
+        page(called)
+        check("turned off: kept in the settings, and the meeting asks nothing", off and browser.execute_script(region) is None, [off, window.file.read_text()])
+    (called / "voices.json").unlink()
+    window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{called.name}")
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 15)
+        got = browser.execute_script(asked)
+        check("in English: « How many people were talking to you? », « not counting you · … »",
+              got is not None and got["legend"] == "How many people were talking to you?"
+              and got["hint"] == "not counting you · to tell their voices apart on the call’s lines", got)
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, asked")
+        browser.execute_script("document.getElementById('voices-more')?.labels[0].click()")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact"), 5)
+        violations = axe_violations(browser)
+        check("axe: the exact number's field, English dark, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, the exact number")
 
 
 def example_tried(now: dt.datetime) -> None:
@@ -23905,6 +24075,7 @@ def main() -> int:
     example_tried(now)
     speakers_named(now)
     speakers_by_line(now)
+    voices_number_asked(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
