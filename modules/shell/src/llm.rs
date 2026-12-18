@@ -5,6 +5,11 @@
 //! ready, as a graphics card that fails it makes it do (D184) —, and stops it once idle — Ollama's own `keep_alive` default, five minutes
 //! (docs.ollama.com/faq, read on 2026-12-04) — and when Kitokey ends.
 //!
+//! It answers Kitokey alone (D220): each start draws a key of 256 bits, given to the engine through
+//! its environment (`LLAMA_API_KEY`, llama.cpp's `--api-key` without an argument any user of the computer
+//! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
+//! is held in memory only: never logged, never written.
+//!
 //! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
 //! fires when the thread that started it ends — hence one thread of its own, as long-lived as
 //! Kitokey); on Windows a job closed with Kitokey stops it; everywhere, a pid file names it, and
@@ -61,7 +66,7 @@ pub struct Launch {
 }
 
 enum Ask {
-    Address(Sender<Result<(String, String), String>>),
+    Address(Sender<Result<(String, String, String), String>>),
     Release,
     Pid(Sender<(Option<u32>, Option<u32>)>),
     Stop(Sender<()>),
@@ -90,12 +95,20 @@ const ENDED: &str = "kitokey-llm ended before it was ready";
 const ON_PROCESSOR: [&str; 2] = ["--device", "none"];
 
 /// A making that writes with the engine: while one is held, the engine is never idle.
-#[derive(Debug)]
 pub struct Held {
     asks: Sender<Ask>,
     /// Where the engine runs, as it said it while it loaded its model: the graphics device it took
     /// (`Vulkan0`, `MTL0`), or `processor` where it named none — after D184's fallback too (D186).
     pub ran_on: Option<String>,
+    /// The key this start of the engine answers alone (D220), for `kitokey-summary`.
+    pub key: String,
+}
+
+/// Never says the key.
+impl std::fmt::Debug for Held {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Held").field("ran_on", &self.ran_on).finish_non_exhaustive()
+    }
 }
 
 impl Drop for Held {
@@ -125,12 +138,13 @@ impl Engine {
     pub fn address(&self) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
         self.asks.send(Ask::Address(reply)).map_err(|_| gone())?;
-        let (address, ran_on) = answer.recv().map_err(|_| gone())??;
+        let (address, ran_on, key) = answer.recv().map_err(|_| gone())??;
         Ok((
             address,
             Held {
                 asks: self.asks.clone(),
                 ran_on: Some(ran_on),
+                key,
             },
         ))
     }
@@ -180,6 +194,7 @@ struct Running {
     child: Child,
     port: u16,
     ran_on: String,
+    key: String,
     holders: usize,
     idle_since: Instant,
     #[cfg(windows)]
@@ -217,7 +232,11 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                 }
                 if let Some(engine) = running.as_mut() {
                     engine.holders += 1;
-                    let _ = reply.send(Ok((format!("http://127.0.0.1:{}/v1", engine.port), engine.ran_on.clone())));
+                    let _ = reply.send(Ok((
+                        format!("http://127.0.0.1:{}/v1", engine.port),
+                        engine.ran_on.clone(),
+                        engine.key.clone(),
+                    )));
                 }
             }
             Ok(Ask::Release) => {
@@ -263,6 +282,9 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
 
 fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|error| format!("kitokey-llm's key could not be drawn ({error})"))?;
+    let key: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
     let mut command = crate::background::command(&launch.program);
     command
         .args(&launch.before)
@@ -273,6 +295,7 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
         .args(["--host", "127.0.0.1", "--port", "0"])
+        .env("LLAMA_API_KEY", &key)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
@@ -343,6 +366,7 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
                 child,
                 port,
                 ran_on,
+                key,
                 holders: 0,
                 idle_since: Instant::now(),
                 #[cfg(windows)]

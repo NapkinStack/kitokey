@@ -55,7 +55,7 @@ deliverables:
     state: ready
     issues: ["#1441"]
     acceptance:
-      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against the built server, red on main today"
+      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against a stand-in that applies llama.cpp's key check, red on main today, and the sheet's explored row against the built `kitokey-llm`"  # amended 2026-12-18 by D220's author: the built server is not on the test machines
       - "Given two launches, when their keys are compared and the logs and the settings file read, then the keys differ and neither is written anywhere; held by the shell's tests"
   - id: D221
     title: "The default models arrive by themselves at the first start, and the list of models is read again when Settings opens, an older one refused"
