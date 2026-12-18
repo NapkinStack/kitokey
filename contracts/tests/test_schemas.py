@@ -973,6 +973,76 @@ EXAMPLES["summarising/v1/format.schema.json"] = (
     ],
 )
 
+# The voices a step told apart (D198, ADR-0023): its three example files, then what it refuses.
+_VOICES = CONTRACTS / "voices/v1/examples"
+_TOLD = json.loads((_VOICES / "told.json").read_text(encoding="utf-8"))
+_ONE = json.loads((_VOICES / "one-voice.json").read_text(encoding="utf-8"))
+_KEPT = json.loads((_VOICES / "number-kept.json").read_text(encoding="utf-8"))
+_SEGMENT = {"track": "remote", "start": 0.0, "voice": "1"}
+EXAMPLES["voices/v1/voices.schema.json"] = (
+    [
+        _TOLD,
+        _ONE,
+        _KEPT,
+        # An engine that needs no number: no hint given.
+        {**_TOLD, "hint": None},
+        {**_TOLD, "cost": 0.02, "currency": "EUR"},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "12"}]},
+    ],
+    [
+        "a file that is no object",
+        {"hint": 2},
+        {"contract": "voices/v2", "hint": 2},
+        {"contract": "voices/v1"},
+        {**_KEPT, "hint": 0},
+        {**_KEPT, "hint": 2.5},
+        {**_KEPT, "hint": "2"},
+        # A segment of `local` named: `me` is never told apart.
+        {**_TOLD, "told": [{**_SEGMENT, "track": "local"}]},
+        {**_TOLD, "told": [{"start": 0.0, "voice": "1"}]},
+        # A person's label: a producer never writes one.
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "#Léa"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "#1"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": ""}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "deux\nlignes"}]},
+        # A label is the voice's number, counted from 1: a service's own labels are renumbered (ADR-0023).
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "Voix A"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "0"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "01"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "1a"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": "1\n"}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": 1}]},
+        {**_TOLD, "told": [{**_SEGMENT, "voice": None}]},
+        {**_TOLD, "told": [{**_SEGMENT, "start": -1}]},
+        {**_TOLD, "told": [{"track": "remote", "voice": "1"}]},
+        # A `told` beside no `made`, or no transcript it was aligned on.
+        {key: value for key, value in _TOLD.items() if key != "made"},
+        {key: value for key, value in _TOLD.items() if key != "aligned_on"},
+        {**_KEPT, "made": "2026-12-15T10:43:51+01:00"},
+        {**_KEPT, "engine": "sherpa-onnx", "model": "m"},
+        {key: value for key, value in _TOLD.items() if key != "model"},
+        {key: value for key, value in _TOLD.items() if key != "engine"},
+        {**_TOLD, "cost": 0.02},
+        {**_TOLD, "currency": "EUR"},
+        {**_TOLD, "currency": "eur", "cost": 1},
+        {**_TOLD, "made_in": -1},
+        {**_TOLD, "told": "1"},
+        # A field of one line holding a line break (ines, #1699 i15).
+        {**_TOLD, "aligned_on": "2026-12-15T10:42:07+01:00\n"},
+        {**_TOLD, "made": "2026-12-15T10:43:51+01:00\r"},
+        {**_TOLD, "engine": "sherpa-onnx\nx"},
+        {**_TOLD, "model": "a\nb"},
+        {**_TOLD, "ran_on": "processor\n"},
+        # A voice's embedding is never kept in a file (#1230; ines, #1699): refused by its name, the objects
+        # left open so that a field added stays compatible (ADR-0005).
+        {**_TOLD, "told": [{**_SEGMENT, "embedding": [0.1]}]},
+        {**_TOLD, "embedding": [0.1]},
+        {**_KEPT, "embedding": None},
+    ],
+)
+# What a voices.json holds only once made, or once an engine was asked (D198): absent before.
+OPTIONAL_IN = {"voices/v1/voices.schema.json": {"aligned_on", "engine", "model", "told"}}
+
 
 @pytest.mark.parametrize("path", SCHEMAS, ids=NAMES)
 def test_a_schema_allows_what_its_page_shows_and_refuses_what_its_page_refuses(path):
@@ -1000,7 +1070,8 @@ def test_a_schema_allows_what_its_page_shows_and_refuses_what_its_page_refuses(p
             kept = [
                 name
                 for name in line
-                if name not in OPTIONAL and reads.is_valid({key: value for key, value in line.items() if key != name})
+                if name not in OPTIONAL | OPTIONAL_IN.get(path.relative_to(CONTRACTS).as_posix(), set())
+                and reads.is_valid({key: value for key, value in line.items() if key != name})
             ]
             assert kept == [], f"{fixed}: allowed without {kept}"
             nullable = {name for other in lines for name, value in other.items() if value is None}
