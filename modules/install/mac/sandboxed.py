@@ -3,9 +3,9 @@
     python3 sandboxed.py <seconds> <program>...
 
 Watches the Mac's processes for at most <seconds>, and says of each program named, the first time it runs,
-whether macOS sandboxes it, as `launchctl procinfo` says it (« sandboxed = » other than « no », and the
-container it runs in; run with sudo, as CI's runner allows). A helper the shell starts may live a fraction of a second (kitokey-speech answers
-and ends): the processes are read every 5 ms. Exits 0 once every program named was seen sandboxed.
+whether macOS sandboxes it, as `launchctl procinfo` says it: « sandboxed = » other than « no », and the
+container it runs in (run with sudo, as CI's runner allows). A helper the shell starts may live a fraction
+of a second: the processes are read every 5 ms. Exits 0 once every program named was seen sandboxed.
 """
 
 import ctypes

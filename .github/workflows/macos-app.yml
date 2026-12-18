@@ -150,8 +150,8 @@ jobs:
 
       # D197 (#426's first steps, up to Gatekeeper's refusal, a person's): the app opened as Finder opens it,
       # its first window shown — its log says so —, and still running 15 s later. Unzipped here, never
-      # downloaded: no quarantine, so Gatekeeper does not ask. D134's second: the shell, and the helper its
-      # first window starts (kitokey-speech, asked whether Apple's SpeechAnalyzer is offered), each sandboxed.
+      # downloaded: no quarantine, so Gatekeeper does not ask. D134's second: the shell sandboxed; then, opened
+      # again, its compact bar asks kitokey-capture for the microphones, and the helper runs in the sandbox.
       - name: The app, opened, sandboxed and still running
         run: |
           unpacked=$(mktemp -d)
@@ -160,7 +160,7 @@ jobs:
           logs=$HOME/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey
           shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
           before=$(shown)
-          python3 modules/install/mac/sandboxed.py 75 kitokey kitokey-speech >"$RUNNER_TEMP/sandboxed.txt" &
+          python3 modules/install/mac/sandboxed.py 75 kitokey >"$RUNNER_TEMP/sandboxed.txt" &
           watcher=$!
           open "$unpacked/Kitokey.app"
           for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
@@ -176,14 +176,24 @@ jobs:
           sandboxed=0
           wait "$watcher" || sandboxed=$?
           cat "$RUNNER_TEMP/sandboxed.txt"
-          # DIAGNOSTIC (D134, runs 50406897963 and 50409035344: kitokey-speech never seen): whether it ran at all,
-          # on which macOS. Removed once the proof is chosen.
-          sw_vers
-          log show --last 3m --style compact --info --debug \
-            --predicate 'process == "kitokey-speech" OR (process == "kernel" AND eventMessage CONTAINS "kitokey")' \
-            2>&1 | tail -40 || true
           pkill -x kitokey
-          if [ "$sandboxed" != 0 ]; then echo "::error::not every program seen running in the sandbox"; exit 1; fi
+          if [ "$sandboxed" != 0 ]; then echo "::error::Kitokey not seen in its sandbox"; exit 1; fi
+          # Opened again (welcomed by the first start): `--window` opens the compact bar, which at rest asks
+          # kitokey-capture what microphones there are (microphones_listed): a helper the sandboxed shell starts.
+          while pgrep -x kitokey >/dev/null; do sleep 1; done
+          python3 modules/install/mac/sandboxed.py 60 kitokey-capture >"$RUNNER_TEMP/helper.txt" &
+          watcher=$!
+          open "$unpacked/Kitokey.app" --args --window
+          helper=0
+          wait "$watcher" || helper=$?
+          cat "$RUNNER_TEMP/helper.txt"
+          # What macOS said of it: its start, and no report of a helper ended for want of a sandbox to inherit.
+          log show --last 2m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "kitokey-"' \
+            2>&1 | grep -E 'kitokey-|Sandbox' | tail -20 || true
+          crashed=$(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep '^kitokey-' || true)
+          pkill -x kitokey
+          if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
+          if [ "$helper" != 0 ]; then echo "::error::kitokey-capture not seen in the sandbox"; exit 1; fi
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
