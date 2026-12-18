@@ -11242,13 +11242,21 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
             escaped = browser.execute_script(TIPS)
+            # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
+            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714).
+            ActionChains(browser).move_to_element(button).perform()
+            time.sleep(0.3)
+            ActionChains(browser).move_to_element_with_offset(button, 2, 2).perform()
+            time.sleep(0.3)
+            within = browser.execute_script(TIPS)
             kept = bool(other) and bool(seen(browser, other).get("focused"))
             alone = [more["id"] + "-tip"]
             check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
                   bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
             check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
-                  " later; Escape hides it, the focus kept (D207, #1588, WCAG 1.4.13)",
-                  hovered == alone and onto and later == alone and escaped == [] and kept, [hovered, onto, later, escaped, kept])
+                  " later; Escape hides it, still hidden as the pointer moves within « ⋯ », the focus kept (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and within == [] and kept,
+                  [hovered, onto, later, escaped, within, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
@@ -13439,6 +13447,21 @@ def renaming(now: dt.datetime) -> None:
         # the dot at once — read in between, the two reds differ (twice in #1619's short attests at 84e74c8).
         wait_for(browser, lambda b: b.execute_script(dot) == [True, True, True, True], 2)
         check("recording: the name's dot red and 1.375 times larger, the cut following (D89)", browser.execute_script(dot) == [True, True, True, True], browser.execute_script(dot))
+        # Recording beside a page's own primary — « Transcrire » on a meeting not transcribed —: « Enregistrer » secondary (D206),
+        # still red, hovered too (ines on #1714).
+        browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
+        wait_for(browser, lambda b: pane_lead(b) and "secondary" in b.find_element(By.ID, "record").get_attribute("class").split(), 10)
+        RED = ("const t = document.createElement('i'); t.style.color = 'var(--red)'; document.body.append(t);"
+               " const red = getComputedStyle(t).color; t.remove(); const r = document.getElementById('record');"
+               " return [r.classList.contains('secondary'), r.classList.contains('live'), getComputedStyle(r).backgroundColor === red]")
+        beside = browser.execute_script(RED)
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).perform()
+        time.sleep(0.3)
+        hovered = browser.execute_script(RED)
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, ".brand")).perform()
+        check("recording beside a page's « Transcrire »: « Enregistrer » secondary and red, hovered too (D206)",
+              pane_lead(browser) == ["make-transcript"] and beside == [True, True, True] and hovered == [True, True, True],
+              [pane_lead(browser), beside, hovered])
         browser.execute_script(f"location.hash = '#/meeting/{recording.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "rename") and b.execute_script("return document.getElementById('meeting').dataset.name") == recording.name, 10)
         name(browser, "En direct", Keys.ENTER)
@@ -17396,6 +17419,16 @@ def player_when_it_plays(now: dt.datetime) -> None:
     # Its audio freed, and neither a transcript nor a summary made (D217, #1229): the note promises nothing left.
     bare = meetings / "2026-10-19_10-00"
     session(bare, now - dt.timedelta(days=4), 1, {})
+    # Its audio freed, its summary kept with no transcript, then both kept: each named as the meeting holds it (D217, ines on #1714).
+    MADE = ("---\ncontract: minutes/v1\nmade: 2026-10-21T11:30:00+02:00\nprovider: local\nmodel: qwen3:8b\n"
+            "context: null\n---\n\n## A\n\nUn point.\n\n## B\n\n## C\n")
+    summarised = meetings / "2026-10-18_10-00"
+    session(summarised, now - dt.timedelta(days=5), 1, {})
+    (summarised / "minutes.md").write_text(MADE)
+    kept = meetings / "2026-10-17_10-00"
+    session(kept, now - dt.timedelta(days=6), 1, {})
+    (kept / "transcript.jsonl").write_text(lines)
+    (kept / "minutes.md").write_text(MADE)
     PLAYER = ("const m = document.getElementById('meeting'), c = m.querySelector('.drawn'), n = document.getElementById('no-player'),"
               " cols = m.querySelector('.columns');"
               " return {name: m.dataset.name, card: !!c && c.getClientRects().length > 0, play: !!document.getElementById('play'),"
@@ -17460,6 +17493,12 @@ def player_when_it_plays(now: dt.datetime) -> None:
         got = shown(browser, bare.name)
         check("its audio freed, no transcript, no summary: the note says the audio was deleted and promises nothing left (D217)",
               not got["card"] and not got["play"] and (got["note"] or "") == "L’audio a été supprimé pour faire de la place." and got["muted"] and got["above"], got)
+        got = shown(browser, summarised.name)
+        check("its audio freed, its summary kept, no transcript: the note names the summary, never a transcript (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. Le compte rendu reste.", got["note"])
+        got = shown(browser, kept.name)
+        check("its audio freed, its transcript and its summary kept: the note names both (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.", got["note"])
         # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
         browser.set_window_size(420, 800)
         shown(browser, playable.name)
