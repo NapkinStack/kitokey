@@ -31,6 +31,7 @@ pub mod minutes;
 pub mod mix;
 pub mod model;
 pub mod named;
+pub mod notices;
 pub mod peaks;
 pub mod player;
 pub mod providers;

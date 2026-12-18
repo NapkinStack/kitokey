@@ -2946,7 +2946,7 @@ fn date_google(shell: State<'_, Shell>, name: String, item: Ticked, confirmed: O
         passage: item.passage.as_deref(),
         meeting: &item.meeting,
     };
-    browsing(&shell, &dates::google(&event))
+    browsing(&shell, dates::google(&event))
 }
 
 /// Where the ticked dates go as an `.ics`, chosen in the system's own dialog, its name the meeting's; none when the
@@ -3047,22 +3047,26 @@ fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<expo
 /// one by its word — `source`, `licences`, `privacy` —, never hands an address: any other word is refused.
 #[tauri::command]
 fn about_open(shell: State<'_, Shell>, which: String) -> Result<(), Told> {
-    let address = match which.as_str() {
-        "source" => "https://github.com/NapkinStack/kitokey",
-        // Linked on the repository until the notice ships with the app (#1331).
-        "licences" => "https://github.com/NapkinStack/kitokey/blob/main/modules/shell/THIRD-PARTY-NOTICES.html",
+    let address: std::ffi::OsString = match which.as_str() {
+        "source" => "https://github.com/NapkinStack/kitokey".into(),
+        // The notice its package laid beside the program, read with no network; the repository's copy only for a
+        // build run from the tree (D208, #1331).
+        "licences" => std::env::current_exe()
+            .ok()
+            .and_then(|program| kitokey_shell::notices::installed(&program))
+            .map_or_else(|| kitokey_shell::notices::ON_THE_FORGE.into(), PathBuf::into_os_string),
         "privacy" => match shell.language() {
-            Language::French => "https://kitokey.com/fr/privacy/",
-            Language::English => "https://kitokey.com/en/privacy/",
+            Language::French => "https://kitokey.com/fr/privacy/".into(),
+            Language::English => "https://kitokey.com/en/privacy/".into(),
         },
         _ => return Err(shell.told(Failure::LinkNotOpened, "« À propos » has no such link")),
     };
-    browsing(&shell, address)
+    browsing(&shell, &address)
 }
 
 /// Opens an address in the system's browser; `KITOKEY_BROWSER` names another program, as the e2e's stand-in that
 /// writes down the address it is handed and opens nothing.
-fn browsing(shell: &Shell, address: &str) -> Result<(), Told> {
+fn browsing(shell: &Shell, address: impl AsRef<std::ffi::OsStr>) -> Result<(), Told> {
     let opener = std::env::var_os("KITOKEY_BROWSER").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(if cfg!(target_os = "macos") {
             "open"
