@@ -3661,6 +3661,10 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             check("kitokey-llm answers Kitokey alone: a key of 256 bits drawn at its launch, given to kitokey-summary, never an argument (D220)",
                   len(key) == 64 and all(c in "0123456789abcdef" for c in key) and given == key and key not in " ".join(args) + read(writing),
                   [len(key), given == key, key in " ".join(args) + read(writing)])
+            # The settings file as Kitokey keeps it, read once the minutes are written (D220 2).
+            kept = window.file.read_text()
+            check("kitokey-llm's key written nowhere: not in the settings file Kitokey keeps (D220)",
+                  len(key) == 64 and key not in kept, [len(key), key in kept])
             started = int(read(pid_file)) if read(pid_file).strip().isdigit() else None
             # Kitokey ended by SIGTERM, as a session's end (#961), from within the window: the window left first, its
             # session would end Kitokey its own way, never through SIGTERM, and nothing of Kitokey's own would run.
