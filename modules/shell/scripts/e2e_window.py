@@ -7820,17 +7820,18 @@ def voices_number_asked(now: dt.datetime) -> None:
         check("« Modifier » unfolds the answers, the one kept chosen and focused", reopened and browser.execute_script(asked)["checked"] == ["3"],
               [browser.execute_script(focused), browser.execute_script(asked)])
         # Space on the answer already checked (ines, #1722): its keydown answers; neither the click its keyup fires on the
-        # radio nor that keyup on « Modifier », focused by then, may answer again or unfold the answers.
+        # radio nor that keyup on « Modifier », focused by then, may answer again or unfold the answers. A real key, through
+        # Mutter: WebDriver's own keys may not play the activation a keyup gives.
         browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
                                " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
                                " window.restore = () => { window.__TAURI__.core = real; };")
-        keys(Keys.SPACE)
+        sent = real_keys("0020")
         wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
         time.sleep(1)
-        once = [browser.execute_script("return window.given"), hint(), browser.execute_script(said), browser.execute_script(focused)]
+        once = [sent, browser.execute_script("return window.given"), hint(), browser.execute_script(said), browser.execute_script(focused)]
         browser.execute_script("window.restore()")
-        check("Space on the answer already checked answers once: one voices_given, « 3 » kept and said, the focus on « Modifier »",
-              once == [1, 3, "3 personnes vous parlaient.", "voices-change"], once)
+        check("a real Space on the answer already checked answers once: one voices_given, « 3 » kept and said, the focus on"
+              " « Modifier », the answers not unfolded again", once == [True, 1, 3, "3 personnes vous parlaient.", "voices-change"], once)
         keys(Keys.ENTER)
         wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
         keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.SPACE)
