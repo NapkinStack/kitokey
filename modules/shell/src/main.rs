@@ -1420,7 +1420,10 @@ fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
     // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
-    shell.voices.given(&folder, hint, None, on).map_err(|error| shell.told(Failure::MeetingFile, error.to_string()))?;
+    shell
+        .voices
+        .given(&folder, hint, None, on)
+        .map_err(|error| shell.told(Failure::MeetingFile, error.to_string()))?;
     std::thread::spawn(move || voices_run(&app, &folder, on, Some(hint)));
     Ok(())
 }
