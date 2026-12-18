@@ -366,6 +366,40 @@ fn no_file_it_writes_holds_more_than_times_and_labels() {
     }
 }
 
+/// `voices.json` holds the keys of `voices/v1` and no other (#1230): the schema's objects stay open
+/// (ADR-0005), so it is the step's to say no voiceprint leaves under a name the schema does not know.
+#[test]
+fn voices_json_holds_only_the_keys_of_voices_v1() {
+    for (hint, keys) in [
+        (
+            2,
+            &[
+                "aligned_on",
+                "contract",
+                "engine",
+                "hint",
+                "made",
+                "made_in",
+                "model",
+                "ran_on",
+                "told",
+            ][..],
+        ),
+        (1, &["aligned_on", "contract", "hint", "made", "told"][..]),
+    ] {
+        let folder = meeting(Some(hint));
+        tell(folder.path(), &mut Played::default()).unwrap();
+        let file = voices(folder.path());
+        let written: Vec<_> = file.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(written, keys, "hint {hint}");
+        for entry in file["told"].as_array().unwrap() {
+            let written: Vec<_> = entry.as_object().unwrap().keys().cloned().collect();
+            assert_eq!(written, ["start", "track", "voice"], "{entry}");
+        }
+        assert!(!holds_a_vector(&file), "{file}");
+    }
+}
+
 fn walk(folder: &Path) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).unwrap() {
