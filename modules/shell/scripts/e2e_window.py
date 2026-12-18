@@ -21536,13 +21536,16 @@ def formats_managed(now: dt.datetime) -> None:
     # writes itself left out.
     left = "\n".join(line for line in settings_file(window).splitlines() if not re.match(r"(sessions|window|welcomed)\s*=", line))
 
-    window = Window(meetings, "en_US.UTF-8", left + "\n")
+    # One's own named near the name's limit: its copy's name cut to hold it.
+    long = "Quarterly review of the client accounts"
+    window = Window(meetings, "en_US.UTF-8", left + f'\n\n[[formats]]\nstructure = "quarterly"\nname = "{long}"\nactions = 1\n'
+                    'sections = [{ title = "Status", about = "Where each account stands" }]\n')
     with window as browser:
         browser.set_window_size(1100, 900)
         listening(browser)
         listed = cards(browser)
         check("D130 c2: in English, the built-in ones by their English names, the copy among one's own",
-              listed and [c[2] for c in listed] == ["Appel client (copie)", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)
+              listed and [c[2] for c in listed] == ["Appel client (copie)", long, "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)
         for theme in ("light", "dark"):
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
             found = axe_violations(browser)
@@ -21556,6 +21559,12 @@ def formats_managed(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        format_menu(browser, "quarterly", "duplicate")
+        wait_for(browser, lambda b: len(b.execute_script(FORMAT_CARDS) or []) == len(listed) + 1, 5)
+        copy = (cards(browser) or [[None] * 3])[0][2]
+        check("D130 c3: one's own named near the limit duplicated: its copy's name cut to the limit's 40 characters, « copy » whole, no refusal",
+              copy == "Quarterly review of the client acco copy" and len(copy) == 40 and browser.execute_script(wrong) is None,
+              (copy, browser.execute_script(wrong)))
 
 
 def disclosures_alike(now: dt.datetime) -> None:

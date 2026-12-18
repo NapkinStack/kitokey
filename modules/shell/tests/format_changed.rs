@@ -282,10 +282,8 @@ fn the_formats_are_offered_in_settings_order_then_the_hidden_built_in_ones() {
             None,
         )
         .unwrap();
-    let structures: Vec<String> = formats::offered(&formats, Language::English)
-        .into_iter()
-        .map(|format| format.structure)
-        .collect();
+    let offered = formats::offered(&formats, Language::English);
+    let structures: Vec<&str> = offered.iter().map(|format| format.structure.as_str()).collect();
     assert_eq!(
         structures,
         [
@@ -298,4 +296,14 @@ fn the_formats_are_offered_in_settings_order_then_the_hidden_built_in_ones() {
             "stand_up"
         ]
     );
+    // A built-in one's sections in the person's language, shown or hidden: Settings draws its card
+    // from them.
+    for (built, titles) in [
+        ("general", ["Highlights", "Actions", "Key points"]),
+        ("stand_up", ["Progress", "Blockers", "Actions"]),
+    ] {
+        let format = offered.iter().find(|format| format.structure == built).unwrap();
+        let read: Vec<&str> = format.sections.iter().map(|section| section.title.as_str()).collect();
+        assert_eq!(read, titles, "{built} offered in English");
+    }
 }
