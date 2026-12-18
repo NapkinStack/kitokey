@@ -21254,6 +21254,280 @@ def formats_redone(now: dt.datetime) -> None:
               chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
+# Read by the e2e: each format card of Settings' « Formats » as its group, structure, name, default chip, its thumbnail's
+# section titles, and its ⋯ button's name.
+FORMAT_CARDS = ("const s = document.getElementById('formats'); if (!s) return null;"
+                " return [...s.querySelectorAll('.format-card')].map((c) => [c.closest('[data-group]')?.dataset.group, c.dataset.structure,"
+                " c.querySelector('.format-name')?.textContent, !!c.querySelector('.format-default'),"
+                " [...c.querySelectorAll('.format-page .format-page-section')].map((t) => t.textContent),"
+                " c.querySelector('.format-page')?.getAttribute('aria-hidden'),"
+                " document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-label')"
+                " ?? document.getElementById(document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-labelledby'))?.textContent])")
+FORMAT_EDITOR = ("const d = document.querySelector('dialog.format-editor[open]'); if (!d) return null;"
+                 " return {title: d.querySelector('h2')?.textContent, name: document.getElementById('format-name')?.value,"
+                 " sections: [...d.querySelectorAll('.format-section')].map((s) => [s.querySelector('[id^=format-title-]')?.value,"
+                 " s.querySelector('[id^=format-about-]')?.value, !!s.querySelector('input[type=radio]:checked')]),"
+                 " add: document.getElementById('format-add')?.textContent ?? null, judging: document.getElementById('format-judging')?.textContent ?? null,"
+                 " refused: [...d.querySelectorAll('.format-refused:not([hidden])')].map((r) => [r.id, r.textContent]),"
+                 " described: [...d.querySelectorAll('[aria-invalid=true]')].map((f) => [f.id, f.getAttribute('aria-describedby')]),"
+                 " focused: document.activeElement?.id ?? null}")
+
+
+def format_menu(browser, structure: str, action: str | None = None) -> list | None:
+    """A format's ⋯ opened: its items' ids, then `action`'s item chosen when given."""
+    press(browser, f"format-more-{structure}")
+    items = ("const m = document.getElementById(arguments[0]); return m && !m.hidden"
+             " ? [...m.querySelectorAll('[role=menuitem]')].map((i) => i.id) : null")
+    wait_for(browser, lambda b: b.execute_script(items, f"format-menu-{structure}"), 3)
+    got = browser.execute_script(items, f"format-menu-{structure}")
+    if action:
+        press(browser, f"format-{action}-{structure}")
+    else:
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+    return got
+
+
+def formats_managed(now: dt.datetime) -> None:
+    """DV. D130, criteria 2 to 6: Settings' « Formats » lists the six built in and a person's own in « Refaire… »'s order,
+    the default marked, a hidden one said; none of one's own, one line says what a format is and offers to make one;
+    a format made, duplicated, renamed, changed, deleted after a confirmation, hidden, shown again, made the default,
+    « Refaire… » offering the result at once; a refused field said under it, what was typed kept; the note on judging
+    a person; axe, the keyboard and the layout audit in both languages and both themes. Each card its thumbnail drawn
+    from the format's own sections (D218 7b)."""
+    print("DV. Settings' « Formats »: listed, made, duplicated, changed, deleted, hidden, the default; refused fields; axe and keys (D130)")
+    meetings = WORK / "formats-managed"
+    meeting = meetings / "2026-12-18_09-00"
+    session(meeting, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+    kept = 'reminder = false\nformats_hidden = ["interview"]\n'
+    focused = "return document.activeElement?.id ?? null"
+    offered = ("const p = document.getElementById('redo-format');"
+               " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
+    editor = lambda browser: browser.execute_script(FORMAT_EDITOR)
+    cards = lambda browser: browser.execute_script(FORMAT_CARDS)
+    settings_file = lambda window: window.file.read_text()
+
+    def listening(browser):
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(FORMAT_CARDS), 10)
+
+    def saved(browser, then):
+        press(browser, "format-save")
+        return wait_for(browser, lambda b: b.execute_script(FORMAT_EDITOR) is None and then(b), 5)
+
+    def typed(browser, element_id, text):
+        field = browser.find_element(By.ID, element_id)
+        field.clear()
+        if text:
+            field.send_keys(text)
+
+    window = Window(meetings, "fr_FR.UTF-8", kept)
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        standard = ["Points saillants", "Actions", "Points clés"]
+        check("D130 c2: « Formats » lists the built-in ones in « Refaire… »'s order, interview hidden, Standard the default by its chip;"
+              " each card's thumbnail its own sections' titles, hidden from a screen reader; its ⋯ named after it",
+              listed and [c[:4] for c in listed] == [["built", s, n, s == "general"] for s, n in (
+                  ("general", "Standard"), ("one_to_one", "Point individuel"), ("stand_up", "Point d’équipe"),
+                  ("client_call", "Appel client"), ("project_review", "Revue de projet"))]
+              and listed[0][4] == standard and listed[2][4] == ["Avancées", "Blocages", "Actions"]
+              and all(c[5] == "true" and c[6] == f"Plus d’actions pour {c[2]}" for c in listed), listed)
+        hidden = browser.execute_script("const h = document.getElementById('formats-hidden'); return h && !h.hidden"
+                                        " ? [h.textContent, [...h.querySelectorAll('button')].map((b) => b.id)] : null")
+        check("D130 c2: the hidden built-in one said as hidden, with its « Afficher »",
+              hidden and "Masqués, non proposés sur les réunions" in hidden[0] and hidden[1] == ["format-show-interview"], hidden)
+        none = browser.execute_script("const n = document.getElementById('format-new'); return n ? n.textContent : null")
+        check("D130 c2: no format of one's own: « Nouveau format » says in one line what to start from",
+              none == "Nouveau formatPart du format Standard. Ou dupliquez un format intégré ci-dessous.", none)
+        menu = format_menu(browser, "general")
+        check("D130 c3: the default built-in one's ⋯: Dupliquer alone — never « Masquer », never renamed, changed nor deleted",
+              menu == ["format-duplicate-general"], menu)
+        menu = format_menu(browser, "one_to_one")
+        check("D130 c3: another built-in one's ⋯: Utiliser par défaut, Dupliquer, Masquer",
+              menu == ["format-default-one_to_one", "format-duplicate-one_to_one", "format-hide-one_to_one"], menu)
+        found = axe_violations(browser)
+        check("D130 c5: « Formats » in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-formats-fr-light", "light")
+        shot_themed(browser, "dv-formats-fr-dark", "dark")
+
+        # Made: from Standard's sections; refused fields said under them, what was typed kept.
+        browser.execute_script("document.getElementById('format-new').focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        wait_for(browser, editor, 5)
+        opened = editor(browser)
+        check("D130 c3, c4: « Nouveau format » opens the editor by Enter on Standard's sections, its actions the 2nd; the name"
+              " focused; « Ajouter une section (3 sur 6) »; the note on judging a person",
+              opened and opened["name"] == "" and [s[0] for s in opened["sections"]] == standard
+              and [s[2] for s in opened["sections"]] == [False, True, False] and opened["add"] == "Ajouter une section (3 sur 6)"
+              and opened["focused"] == "format-name"
+              and opened["judging"] == "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge"
+                                       " quelqu’un («\u00a0Évaluation du candidat\u00a0») sera rédigée, mais relisez-la avant de la partager.",
+              opened)
+        found = axe_violations(browser)
+        check("D130 c5: the editor in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-editor-fr-light", "light")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        refused = editor(browser)
+        check("D130 c3: an empty name refused under its field, tied by aria-describedby, the focus on it",
+              refused and refused["refused"] == [["format-name-refused", "Donnez un nom au format, en 40 caractères au plus."]]
+              and refused["described"] == [["format-name", "format-name-refused"]] and refused["focused"] == "format-name", refused)
+        typed(browser, "format-name", "Point client")
+        typed(browser, "format-about-1", "")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused", [[None]])[0][0] == "format-section-refused-1", 3)
+        refused = editor(browser)
+        check("D130 c3: an empty section refused under it, the focus on its first field, the name typed kept",
+              refused and refused["refused"] == [["format-section-refused-1", "Section 2\u00a0: donnez-lui un titre de 40 caractères au plus,"
+                                                  " et dites ce qu’elle contient en une ligne de 200 caractères au plus."]]
+              and refused["name"] == "Point client" and refused["focused"] == "format-title-1"
+              and ["format-about-1", "format-section-refused-1"] in refused["described"], refused)
+        shot_themed(browser, "dv-refused-fr-light", "light")
+        typed(browser, "format-about-1", "Qui fait quoi, pour quand.")
+        press(browser, "format-down-0")
+        press(browser, "format-remove-2")
+        moved = editor(browser)
+        check("D130 c3: ↓ moves a section down, its actions mark with it; a section removed; « Ajouter » counts again",
+              moved and [s[0] for s in moved["sections"]] == ["Actions", "Points saillants"]
+              and [s[2] for s in moved["sections"]] == [True, False] and moved["add"] == "Ajouter une section (2 sur 6)", moved)
+        made = saved(browser, lambda b: any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []))
+        listed = cards(browser)
+        check("D130 c3: saved, the list follows: « Point client » first under « Les vôtres », its thumbnail its sections",
+              made and listed and listed[0][:5] == ["own", "point_client", "Point client", False, ["Actions", "Points saillants"]], listed)
+        written = settings_file(window)
+        check("D130 c3: written to the settings file, its sections in their order, the actions the first",
+              'name = "Point client"' in written and "actions = 0" in written
+              and written.index('title = "Actions"') < written.index('title = "Points saillants"'), written)
+
+        # Duplicated, built in: its copy « (copie) », its sections the built-in one's.
+        format_menu(browser, "client_call", "duplicate")
+        wait_for(browser, lambda b: any(c[2] == "Appel client (copie)" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        copy = next((c for c in cards(browser) if c[2] == "Appel client (copie)"), None)
+        check("D130 c3: a built-in one duplicated: « Appel client (copie) » among one's own, its sections the built-in one's",
+              copy and copy[0] == "own" and copy[4] == ["Besoins", "Questions", "Prochaines étapes"], copy)
+
+        # Changed and renamed: a name taken refused; then renamed, its structure kept.
+        menu = format_menu(browser, "point_client", "edit")
+        check("D130 c3: one's own ⋯: Modifier, Utiliser par défaut, Dupliquer, Supprimer…",
+              menu == ["format-edit-point_client", "format-default-point_client", "format-duplicate-point_client", "format-delete-point_client"], menu)
+        wait_for(browser, editor, 5)
+        typed(browser, "format-name", "Appel client (copie)")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        refused = editor(browser)
+        check("D130 c3: a name another of one's formats holds refused under the name, what was typed kept",
+              refused and refused["refused"] == [["format-name-refused", "Un autre de vos formats s’appelle déjà «\u00a0Appel client (copie)\u00a0». Choisissez un autre nom."]]
+              and refused["name"] == "Appel client (copie)", refused)
+        typed(browser, "format-name", "Suivi client")
+        typed(browser, "format-title-1", "Contexte")
+        renamed = saved(browser, lambda b: any(c[2] == "Suivi client" for c in b.execute_script(FORMAT_CARDS) or []))
+        mine = next((c for c in cards(browser) if c[1] == "point_client"), None)
+        check("D130 c3: renamed and changed: « Suivi client », its structure kept, its sections changed",
+              renamed and mine and mine[2] == "Suivi client" and mine[4] == ["Actions", "Contexte"], mine)
+
+        # The default, then hidden and shown again.
+        format_menu(browser, "point_client", "default")
+        wait_for(browser, lambda b: [c[1] for c in b.execute_script(FORMAT_CARDS) or [] if c[3]] == ["point_client"], 5)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: one's own made the default: its chip alone", chips == ["point_client"], chips)
+        menu = format_menu(browser, "general", "hide")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "format-show-general"), 5)
+        check("D130 c3: Standard no longer the default offers « Masquer », and hidden it is said so",
+              "format-hide-general" in (menu or []) and not any(c[1] == "general" for c in cards(browser)), (menu, cards(browser)))
+        press(browser, "format-show-interview")
+        wait_for(browser, lambda b: any(c[1] == "interview" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        check("D130 c3: a hidden one shown again by « Afficher »", any(c[1] == "interview" for c in cards(browser)), cards(browser))
+
+        # Deleted after a confirmation: Escape cancels, « Annuler » focused; then deleted, the default the first offered.
+        format_menu(browser, "point_client", "delete")
+        asked = ("const d = [...document.querySelectorAll('dialog[open]')].find((d) => !d.classList.contains('format-editor'));"
+                 " return d ? [d.querySelector('h2')?.textContent, d.querySelector('p')?.textContent, document.activeElement?.textContent] : null")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        question = browser.execute_script(asked)
+        check("D130 c3, c5: delete asks first, « Annuler » focused, what the summaries keep and the next default said",
+              question == ["Supprimer le format «\u00a0Suivi client\u00a0»\u00a0?",
+                           "Les comptes rendus déjà rédigés dans ce format restent tels quels. «\u00a0Point individuel\u00a0» devient le format par défaut.",
+                           "Annuler"], question)
+        found = axe_violations(browser)
+        check("D130 c5: the confirmation in French: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-delete-fr-light", "light")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: b.execute_script(asked) is None, 3)
+        check("D130 c5: Escape cancels: nothing deleted, the focus back on the ⋯",
+              any(c[1] == "point_client" for c in cards(browser)) and browser.execute_script(focused) == "format-more-point_client",
+              (cards(browser), browser.execute_script(focused)))
+        format_menu(browser, "point_client", "delete")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        browser.execute_script("[...document.querySelectorAll('dialog[open] button.destructive')].pop()?.click()")
+        wait_for(browser, lambda b: not any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: deleted after « Supprimer »: gone from the list and the file, the first offered the default",
+              chips == ["one_to_one"] and "Suivi client" not in settings_file(window), (chips, settings_file(window)))
+
+        # Keyboard: the editor holds the focus, Escape closes it, the focus back on « Nouveau format ».
+        browser.execute_script("document.getElementById('format-new').focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        wait_for(browser, editor, 5)
+        stops = []
+        for _ in range(40):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            stops.append(browser.execute_script("return document.activeElement?.closest('dialog.format-editor') ? document.activeElement.id || 'in' : 'out'"))
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        back = wait_for(browser, lambda b: editor(b) is None and b.execute_script(focused) == "format-new", 3)
+        check("D130 c5: Tab goes round the editor's controls, never out (APG Dialog); Escape closes it, the focus back on « Nouveau format »",
+              "out" not in stops and "format-save" in stops and "format-add" in stops and back, (stops, browser.execute_script(focused)))
+
+        # « Refaire… » offers the result at once, no restart.
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        redo_open(browser, "minutes")
+        wait_for(browser, lambda b: len(b.execute_script(offered)) >= 6, 5)
+        listed = browser.execute_script(offered)
+        check("D130 c3: « Refaire… » offers the result at once: Standard hidden, Entretien shown, the copy among them, Point individuel the default",
+              [o[0] for o in listed] == ["one_to_one", "stand_up", "client_call", "interview", "project_review", "appel_client_copie"]
+              and [o[0] for o in listed if o[2]] == ["one_to_one"], listed)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+
+    window = Window(meetings, "en_US.UTF-8", kept)
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        check("D130 c2: in English, the built-in ones by their English names, the copy among one's own",
+              listed and [c[2] for c in listed] == ["Appel client (copie)", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            found = axe_violations(browser)
+            check(f"D130 c5: « Formats » in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-formats-en-{theme}", theme)
+            press(browser, "format-new")
+            wait_for(browser, editor, 5)
+            press(browser, "format-save")
+            wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+            refused = editor(browser)
+            check(f"D130 c3, c4: the editor in English, {theme}: the note, an empty name refused in English",
+                  refused and refused["judging"].startswith("A summary says what was said, not what a person is worth.")
+                  and refused["refused"] == [["format-name-refused", "Give the format a name, of 40 characters at most."]], refused)
+            found = axe_violations(browser)
+            check(f"D130 c5: the editor in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-editor-en-{theme}", theme)
+            press(browser, "format-cancel")
+            wait_for(browser, lambda b: editor(b) is None, 3)
+            format_menu(browser, "appel_client_copie", "delete")
+            wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+            found = axe_violations(browser)
+            check(f"D130 c5: the confirmation in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-delete-en-{theme}", theme)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+
+
 def disclosures_alike(now: dt.datetime) -> None:
     """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
     « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
@@ -23927,6 +24201,7 @@ def main() -> int:
     bar_opened(now)
     bar_offers_no_engine_nor_language(now)
     formats_redone(now)
+    formats_managed(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
     fields_ringed(now)
