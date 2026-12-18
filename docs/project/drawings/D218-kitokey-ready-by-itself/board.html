@@ -72,9 +72,18 @@
   .option-card .facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-1); color: var(--color-text-soft); font-size: var(--fs-small); }
   .option-card .top { display: flex; align-items: center; gap: var(--sp-2); }
   .list { display: grid; border-radius: var(--r-lg); background: var(--color-surface); box-shadow: var(--e1); }
-  .list .row { display: grid; grid-template-columns: 1fr 90px 120px 140px; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
+  .list .row { display: grid; grid-template-columns: 20px 1fr 90px 120px 140px; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-divider); }
   .list .row:last-child { border-bottom: 0; }
   .list .row.head { color: var(--color-text-soft); font-size: var(--fs-small); font-weight: 600; }
+  /* Screen 3's rows: a native radio group, the whole row its label; the radio drawn as the shell's cards draw theirs. */
+  .list label.row { cursor: pointer; }
+  .list label.row:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  .list label.row:has(input:checked) { background: var(--color-tint); }
+  .list label.row input { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--color-edge); border-radius: var(--r-pill); background: var(--color-surface); }
+  .list label.row input:focus { outline: none; }
+  .list label.row input:checked { border-color: var(--color-accent); background: radial-gradient(circle closest-side, var(--color-accent) 55%, transparent 62%), var(--color-surface); }
+  /* One ring per focus (D157), on the row; inside it (D162's inside family), never over the row beside it. */
+  .list label.row.focus { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   .stepper { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); color: var(--color-text-soft); font-size: var(--fs-small); }
   .stepper b { color: var(--color-text); }
   .foot { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
@@ -246,17 +255,17 @@
 <!-- ============================================================ 3 -->
 <section data-screen="3-minutes-model-other" data-h="900">
   <h1 class="board" data-en="3 · « Change model », step 2: « Other models »">3 · « Changer de modèle », étape 2 : « Autres modèles »</h1>
-  <p class="lead" data-en="The rest of what the engine offers, as a list; no model whose id names code (code, coder). The id itself only under « Advanced ».">Le reste de ce que le moteur propose, en liste ; aucun modèle dont l'identifiant nomme du code (code, coder). L'identifiant lui-même seulement sous « Avancé ».</p>
+  <p class="lead" data-en="The rest of what the engine offers, as a list; no model whose id names code (code, coder). The id itself only under « Advanced ». One radio group, each whole row its label: the arrows move the choice and the focus together, Space picks; drawn here chosen and focused.">Le reste de ce que le moteur propose, en liste ; aucun modèle dont l'identifiant nomme du code (code, coder). L'identifiant lui-même seulement sous « Avancé ». Un seul groupe radio, chaque ligne entière son libellé : les flèches déplacent le choix et le focus ensemble, Espace choisit ; dessinée ici choisie et focalisée.</p>
   <div class="scrim">
     <div class="dialog drawn wide" role="dialog" aria-modal="true" aria-labelledby="d3">
       <h2 id="d3" data-en="Model for the minutes">Modèle du compte rendu</h2>
       <div class="stepper"><span data-en="1 · Suggested">1 · Suggérés</span><span>›</span><b data-en="2 · Other models">2 · Autres modèles</b></div>
-      <div class="list" role="radiogroup">
-        <div class="row head"><span data-en="Model">Modèle</span><span data-en="Size">Taille</span><span data-en="Speed">Vitesse</span><span></span></div>
-        <div class="row"><span><b>Llama 3.2 3B</b><br><span class="soft small" data-en="Light, for older computers">Léger, pour les ordinateurs anciens</span></span><span class="num">2,0 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
-        <div class="row"><span><b>Phi-4 mini</b><br><span class="soft small" data-en="Short minutes, quickly">Des comptes rendus courts, vite</span></span><span class="num">2,4 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
-        <div class="row"><span><b>Mistral Small 3.1</b><br><span class="soft small" data-en="Good French, for 24 GB">Bon en français, pour 24 Go</span></span><span class="num">14 Go</span><span data-en="Slow">Lente</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
-        <div class="row"><span><b>Gemma 3 12B</b><br><span class="soft small" data-en="Very good, for 16 GB">Très bon, pour 16 Go</span></span><span class="num">8,1 Go</span><span data-en="Medium">Moyenne</span><span class="chip neutral" data-en="To fetch">À télécharger</span></div>
+      <div class="list" role="radiogroup" aria-label="Autres modèles" data-en-label="Other models">
+        <div class="row head"><span></span><span data-en="Model">Modèle</span><span data-en="Size">Taille</span><span data-en="Speed">Vitesse</span><span></span></div>
+        <label class="row"><input type="radio" name="other"><span><b>Llama 3.2 3B</b><br><span class="soft small" data-en="Light, for older computers">Léger, pour les ordinateurs anciens</span></span><span class="num">2,0 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></label>
+        <label class="row focus"><input type="radio" name="other" checked><span><b>Phi-4 mini</b><br><span class="soft small" data-en="Short minutes, quickly">Des comptes rendus courts, vite</span></span><span class="num">2,4 Go</span><span data-en="Fast">Rapide</span><span class="chip neutral" data-en="To fetch">À télécharger</span></label>
+        <label class="row"><input type="radio" name="other"><span><b>Mistral Small 3.1</b><br><span class="soft small" data-en="Good French, for 24 GB">Bon en français, pour 24 Go</span></span><span class="num">14 Go</span><span data-en="Slow">Lente</span><span class="chip neutral" data-en="To fetch">À télécharger</span></label>
+        <label class="row"><input type="radio" name="other"><span><b>Gemma 3 12B</b><br><span class="soft small" data-en="Very good, for 16 GB">Très bon, pour 16 Go</span></span><span class="num">8,1 Go</span><span data-en="Medium">Moyenne</span><span class="chip neutral" data-en="To fetch">À télécharger</span></label>
       </div>
       <details class="adv"><summary data-en="Advanced">Avancé</summary></details>
       <div class="actions"><button class="button secondary" data-en="Back">Retour</button><span style="flex:1"></span><button class="button secondary" data-en="Cancel">Annuler</button><button class="button primary" data-en="Use this model">Utiliser ce modèle</button></div>
