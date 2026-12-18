@@ -4211,6 +4211,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
     lost.setAttribute("role", "status");
     card.append(lost);
   }
+  // Once the voices step told some of the call's lines, one it told no voice for says « Les autres » quietly (D201, 3).
+  const told = read.segments.some(voiceTold);
   for (const segment of read.segments) {
     const line = element("li");
     line.dataset.track = segment.track;
@@ -4249,7 +4251,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
     const said = element("div", "said");
     const text = element("span", "text", segment.text);
     // Its speaker, once complete in a meeting that holds names: a button that names who speaks there (D131).
-    const whoOf = element(read.complete && names ? "button" : "span", `who ${segment.track}`, who);
+    const quiet = told && segment.track === "remote" && segment.voice === null;
+    const whoOf = element(read.complete && names ? "button" : "span", quiet ? "who quiet" : `who ${segment.track}`, who);
     if (whoOf.tagName === "BUTTON") {
       whoOf.type = "button";
       whoOf.id = `who-${segment.track}-${segment.start}`;

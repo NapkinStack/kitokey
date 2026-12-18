@@ -291,3 +291,6 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
 @media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
 @media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }
+/* Quiet: words that say less than those beside them — a line of the call no told voice covers (D201's drawing, 3) —
+   in the soft text and italic, never a colour of their own. */
+.quiet { color: var(--color-text-soft); font-style: italic; }
