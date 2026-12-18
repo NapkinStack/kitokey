@@ -1,6 +1,8 @@
 //! A transcript, made: the program that hears a session is started on its folder and waited
 //! for. The shell reads none of what it hears — the program writes `transcript.jsonl`
 //! (`contracts/transcript/v1`) in the session's folder, and says in one sentence what failed.
+//! A Whisper that ends on a graphics device before its first segment is started once more on the
+//! processor, as the minutes' engine is (D184, D204).
 
 use std::{
     io::{self, BufRead, BufReader, Read},
@@ -8,12 +10,13 @@ use std::{
     process::{Child, Stdio},
     sync::{
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 /// How a transcript ended.
 #[derive(Debug, Clone, PartialEq)]
@@ -122,6 +125,8 @@ impl Hearer {
 /// what it had written is kept for the next run.
 pub struct Transcription {
     program: Arc<Mutex<Child>>,
+    /// Stopped by Kitokey — quitting, or « Annuler » —: never started again on the processor (D204).
+    stopped: Arc<AtomicBool>,
 }
 
 impl Transcription {
@@ -143,88 +148,100 @@ impl Transcription {
     ) -> io::Result<(Self, Receiver<Made>)> {
         let (trace, making) = crate::log::making();
         let _making = making.enter();
-        let mut command = crate::background::command(program);
-        command.arg(folder).env("KITOKEY_TRACE", &trace);
+        let mut args: Vec<std::ffi::OsString> = vec![folder.into()];
         let model = match hearer {
             Hearer::Model(model) => {
-                command.arg("--model").arg(model);
+                args.extend(["--model".into(), model.into()]);
                 if let Some(spoken) = spoken {
-                    command.args(["--language", spoken]);
+                    args.extend(["--language".into(), spoken.into()]);
                 }
                 named(model)
             }
             Hearer::SpeechAnalyzer { language } => {
                 // It hears French and English, and detects none: the system's language otherwise (D64).
                 let language = spoken.filter(|spoken| matches!(*spoken, "fr" | "en")).unwrap_or(language);
-                command.args(["--engine", "speechanalyzer", "--language", language]);
+                args.extend(["--engine", "speechanalyzer", "--language", language].map(Into::into));
                 "SpeechAnalyzer".to_string()
             }
             Hearer::Service { provider, model, .. } => {
-                command.args(["--provider", provider, "--model", model]);
+                args.extend(["--provider", provider, "--model", model].map(Into::into));
                 // None said: the service detects it — never the app's language (D64, D65).
                 if let Some(spoken) = spoken {
-                    command.args(["--language", spoken]);
+                    args.extend(["--language".into(), spoken.into()]);
                 }
                 model.clone()
             }
         };
-        command.env_remove("KITOKEY_PROVIDER_KEY");
-        if let Some(key) = key {
-            command.env("KITOKEY_PROVIDER_KEY", key);
-        }
-        info!(session = %named(folder), model = %model, "shell.transcript");
-        // A group of its own: ended, whatever it started ends with it.
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .inspect_err(|error| error!(detail = %error, "shell.transcript_failed"))?;
-        let (Some(mut output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
-            return Err(io::Error::other("the program that hears could not be listened to"));
+        let started = Started {
+            program: program.to_path_buf(),
+            args,
+            key: key.map(str::to_string),
+            trace,
         };
-        // Its output is read to its end, so that it never fills and holds the program up.
-        thread::spawn(move || io::copy(&mut output, &mut io::sink()));
+        info!(session = %named(folder), model = %model, "shell.transcript");
+        let (child, mut heard) = started.spawn(&[])?;
         let program = Arc::new(Mutex::new(child));
+        let stopped = Arc::new(AtomicBool::new(false));
         let (tell, made) = mpsc::channel();
-        let (waited, folder) = (Arc::clone(&program), folder.to_path_buf());
-        // Its last sentence on the error stream is why it failed, kept as it is read, apart from
-        // the wait: a program of its own may keep that stream open after it ended.
-        let (last, read) = (Arc::new(Mutex::new(String::new())), mpsc::channel());
-        let (kept, (done, all_read)) = (Arc::clone(&last), read);
-        thread::spawn(move || {
-            last_line(errors, &kept);
-            let _ = done.send(());
-        });
+        let (waited, folder, halted) = (Arc::clone(&program), folder.to_path_buf(), Arc::clone(&stopped));
+        // Only a Whisper takes a graphics device, and only it is started again without one (D204).
+        let mut again = matches!(hearer, Hearer::Model(_));
+        let transcript = folder.join("transcript.jsonl");
+        let before = segments(&transcript);
         let making = making.clone();
         thread::spawn(move || {
             let _making = making.enter();
-            // Asked, not waited on with the program held: `end` may need it meanwhile.
-            let status = loop {
-                match waited.lock().map(|mut child| child.try_wait()) {
-                    Ok(Ok(None)) => thread::sleep(Duration::from_millis(100)),
-                    Ok(Ok(Some(status))) => break Some(status),
-                    _ => break None,
+            let (status, why) = loop {
+                // Asked, not waited on with the program held: `end` may need it meanwhile.
+                let status = loop {
+                    match waited.lock().map(|mut child| child.try_wait()) {
+                        Ok(Ok(None)) => thread::sleep(Duration::from_millis(100)),
+                        Ok(Ok(Some(status))) => break Some(status),
+                        _ => break None,
+                    }
+                };
+                // A second for what it wrote last to be read; then what was read is what it said.
+                let until = Instant::now() + Duration::from_secs(1);
+                let why = heard.said(until);
+                let written = status.is_some_and(|status| status.success()) && transcript.is_file();
+                if written || !again {
+                    break (status, why);
+                }
+                // Ended on a graphics device before its first segment, and not by Kitokey: started
+                // once more on the processor, as the minutes' engine is (D184). A run that wrote a
+                // segment is taken up as it is today, at its next start (D93).
+                let place = heard.place(until);
+                if place.as_deref().is_none_or(|place| place == crate::llm::PROCESSOR) || segments(&transcript) > before {
+                    break (status, why);
+                }
+                again = false;
+                let Ok(mut child) = waited.lock() else { break (status, why) };
+                if halted.load(Ordering::SeqCst) {
+                    break (status, why);
+                }
+                warn!(session = %named(&folder), ran_on = place.as_deref().unwrap_or_default(), detail = %crate::log::without(&why, folder.parent()), "shell.transcript_on_processor");
+                match started.spawn(&["--processor"]) {
+                    Ok((next, listened)) => {
+                        *child = next;
+                        heard = listened;
+                    }
+                    Err(_) => break (status, why),
                 }
             };
-            let written = status.is_some_and(|status| status.success()) && folder.join("transcript.jsonl").is_file();
-            // A second for what it wrote last to be read; then what was read is what it said.
-            let _ = all_read.recv_timeout(Duration::from_secs(1));
-            let why = last.lock().map(|said| said.clone()).unwrap_or_default();
+            let written = status.is_some_and(|status| status.success()) && transcript.is_file();
             match written {
                 true => info!("shell.transcript_written"),
                 false => error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.transcript_failed"),
             }
             let _ = tell.send(if written { Made::Written(folder) } else { Made::Failed(why) });
         });
-        Ok((Self { program }, made))
+        Ok((Self { program, stopped }, made))
     }
 
     /// Stops the program now: Kitokey is quitting. What it had heard stays written.
     pub fn end(&self) {
         if let Ok(mut child) = self.program.lock() {
+            self.stopped.store(true, Ordering::SeqCst);
             // Only while it runs: once it is waited for, its group's number may be another's.
             #[cfg(unix)]
             if let (Ok(None), Ok(group)) = (child.try_wait(), i32::try_from(child.id())) {
@@ -243,8 +260,11 @@ impl Transcription {
 
     /// The same, to be held by the making's token (`crate::cancel::Cancel::hold`).
     pub fn stopper(&self) -> impl FnOnce() + Send + 'static {
-        let program = Arc::clone(&self.program);
+        let (program, stopped) = (Arc::clone(&self.program), Arc::clone(&self.stopped));
         move || {
+            if let Ok(_held) = program.lock() {
+                stopped.store(true, Ordering::SeqCst);
+            }
             thread::spawn(move || cancel(&program));
         }
     }
@@ -254,6 +274,105 @@ impl Transcription {
     pub fn group(&self) -> Option<i32> {
         self.program.lock().ok().and_then(|child| i32::try_from(child.id()).ok())
     }
+}
+
+/// How a transcript's program is started, kept to start it once more on the processor (D204).
+struct Started {
+    program: PathBuf,
+    args: Vec<std::ffi::OsString>,
+    key: Option<String>,
+    trace: String,
+}
+
+/// What a started program says: its last sentence on the error stream, and where it runs.
+struct Heard {
+    last: Arc<Mutex<String>>,
+    place: Arc<Mutex<Option<String>>>,
+    errors_read: Receiver<()>,
+    output_read: Receiver<()>,
+}
+
+impl Heard {
+    /// Its last sentence, once its error stream is read to its end, or `until` has come: a
+    /// program of its own may keep that stream open after it ended.
+    fn said(&self, until: Instant) -> String {
+        let _ = self.errors_read.recv_timeout(until.saturating_duration_since(Instant::now()));
+        self.last.lock().map(|said| said.clone()).unwrap_or_default()
+    }
+
+    /// Where it said it runs, once its output is read to its end, or `until` has come.
+    fn place(&self, until: Instant) -> Option<String> {
+        let _ = self.output_read.recv_timeout(until.saturating_duration_since(Instant::now()));
+        self.place.lock().ok().and_then(|place| place.clone())
+    }
+}
+
+impl Started {
+    fn spawn(&self, more: &[&str]) -> io::Result<(Child, Heard)> {
+        let mut command = crate::background::command(&self.program);
+        command.args(&self.args).args(more).env("KITOKEY_TRACE", &self.trace);
+        command.env_remove("KITOKEY_PROVIDER_KEY");
+        if let Some(key) = &self.key {
+            command.env("KITOKEY_PROVIDER_KEY", key);
+        }
+        // A group of its own: ended, whatever it started ends with it.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .inspect_err(|error| error!(detail = %error, "shell.transcript_failed"))?;
+        let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
+            return Err(io::Error::other("the program that hears could not be listened to"));
+        };
+        let (last, place) = (Arc::new(Mutex::new(String::new())), Arc::new(Mutex::new(None)));
+        let ((errors_done, errors_read), (output_done, output_read)) = (mpsc::channel(), mpsc::channel());
+        let kept = Arc::clone(&last);
+        thread::spawn(move || {
+            last_line(errors, &kept);
+            let _ = errors_done.send(());
+        });
+        // Its output is read to its end, so that it never fills and holds the program up; where it
+        // runs is kept from it (`ran_on`, D203).
+        let told = Arc::clone(&place);
+        thread::spawn(move || {
+            ran_on(output, &told);
+            let _ = output_done.send(());
+        });
+        Ok((
+            child,
+            Heard {
+                last,
+                place,
+                errors_read,
+                output_read,
+            },
+        ))
+    }
+}
+
+/// Reads the program's output to its end, keeping the last place it said it runs on.
+fn ran_on(stream: impl Read, place: &Mutex<Option<String>>) {
+    for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+        let Ok(said) = serde_json::from_slice::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if let (Some("ran_on"), Some(where_), Ok(mut place)) = (said["event"].as_str(), said["place"].as_str(), place.lock()) {
+            *place = Some(where_.to_string());
+        }
+    }
+}
+
+/// The segments a transcript holds; none when it is not there.
+fn segments(transcript: &Path) -> usize {
+    let Ok(file) = std::fs::File::open(transcript) else { return 0 };
+    BufReader::new(file)
+        .split(b'\n')
+        .map_while(Result::ok)
+        .filter(|line| serde_json::from_slice::<serde_json::Value>(line).is_ok_and(|line| line["type"] == "segment"))
+        .count()
 }
 
 /// How long a program told to stop is given before it is killed, with what it started: the two
