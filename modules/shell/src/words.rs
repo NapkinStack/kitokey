@@ -2489,7 +2489,7 @@ pub fn window(language: Language) -> Window {
             voices_change: "Change",
             voices_told: [
                 "Tell the others’ voices apart",
-                "After the call, Kitokey asks how many people spoke, then shows “Voice 1”, “Voice 2”… on the call’s lines. On this computer, nothing leaves.",
+                "After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.",
             ],
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
@@ -3147,7 +3147,7 @@ pub fn window(language: Language) -> Window {
             voices_change: "Modifier",
             voices_told: [
                 "Distinguer les voix des autres",
-                "Après l’appel, Kitokey demande combien de personnes parlaient, puis affiche «\u{a0}Voix 1\u{a0}», «\u{a0}Voix 2\u{a0}»… sur les lignes de l’appel. Sur cet ordinateur, rien ne part.",
+                "Après l’appel, Kitokey demande combien de personnes parlaient, puis marque chaque voix sur les lignes de l’appel\u{a0}: «\u{a0}Voix 1\u{a0}», «\u{a0}Voix 2\u{a0}» et ainsi de suite. Sur cet ordinateur, rien ne part.",
             ],
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
