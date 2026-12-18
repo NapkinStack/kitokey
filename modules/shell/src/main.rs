@@ -1466,7 +1466,7 @@ struct FormatAnswer {
 fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<FormatAnswer, Told> {
     let _saving = shell.saving.lock().unwrap();
     let mut settings = shell.read_or_told()?;
-    let answer = settings.formats.change(change, shell.language());
+    let answer = settings::format_changed(&mut settings, change, shell.language(), |settings| shell.write_or_told(settings))?;
     if let Err(refused) = answer {
         return Ok(FormatAnswer {
             structure: None,
@@ -1474,7 +1474,6 @@ fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<Fo
             formats: formats::offered(&settings.formats),
         });
     }
-    shell.write_or_told(&settings)?;
     tracing::info!("shell.format_changed");
     let formats = formats::offered(&settings.formats);
     *shell.settings.lock().unwrap() = settings;

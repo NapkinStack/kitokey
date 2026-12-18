@@ -13,14 +13,14 @@ fn asked(change: Value) -> Change {
     serde_json::from_value(change).expect("a change the page sends reads")
 }
 
-/// The change applied to the settings the file holds, written, then read back as a new start reads
+/// The change applied to the settings the file holds, written as the command writes it, then read back as a new start reads
 /// them: what `formats_offered` returns then, and what the change answered.
 fn changed(path: &std::path::Path, change: Value) -> (Result<String, Refused>, Value) {
     let mut settings = settings::read(path).unwrap_or_default();
-    let answer = settings.formats.change(asked(change), Language::French);
-    if answer.is_ok() {
-        settings::write(path, &settings).unwrap();
-    }
+    let answer = settings::format_changed(&mut settings, asked(change), Language::French, |settings| {
+        settings::write(path, settings)
+    })
+    .unwrap();
     let read = settings::read(path).unwrap_or_default();
     assert_eq!(read.formats, settings.formats, "what is held is what the file holds");
     (answer, serde_json::to_value(formats::offered(&read.formats)).unwrap())
@@ -244,6 +244,11 @@ fn a_change_refused_says_why_and_changes_nothing() {
         assert_eq!(serde_json::to_value(refused).unwrap(), why, "{change}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "{change} changed the file");
     }
+    // Refused with no file yet: none is written.
+    let unwritten = folder.path().join("unwritten.toml");
+    let (answer, _) = changed(&unwritten, json!({ "change": "renamed", "structure": "general", "name": "Autre" }));
+    assert!(answer.is_err());
+    assert!(!unwritten.exists(), "a change refused wrote the settings");
     // A hidden one is never the default.
     let (hidden, _) = changed(&path, json!({ "change": "hidden", "structure": "interview", "hidden": true }));
     assert!(hidden.is_ok());
