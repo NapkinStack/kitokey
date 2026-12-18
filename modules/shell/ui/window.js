@@ -4715,7 +4715,8 @@ function voicesQuestion(session, given, words, same) {
     change.addEventListener("click", () => reopen("ask", given > 4 ? "voices-more" : given ? `voices-${given}` : "voices-1"));
     return show(true, change);
   }
-  line.replaceChildren(words.voices_asked);
+  // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
+  if (line.textContent !== words.voices_asked) line.replaceChildren(words.voices_asked);
   const set = element("fieldset", "voices-number");
   set.setAttribute("aria-labelledby", "voices-line");
   if (open === "exact") {
