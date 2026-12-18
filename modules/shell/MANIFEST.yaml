@@ -84,6 +84,10 @@ consumes:
   - contract: exporting
     version: v1
     module: export
+  # D200: the voices step's voices.json, read in ADR-0023's order (src/telling.rs).
+  - contract: voices
+    version: v1
+    module: transcription
 #  - contract: identity-api
 #    version: v1
 #    module: identity
