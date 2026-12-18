@@ -822,6 +822,9 @@ function tipped(button, name, keys) {
 document.addEventListener("pointerover", (event) => {
   const holder = event.target instanceof Element ? event.target.closest(".tipped") : null;
   if (!holder) return;
+  // Its own shown again when the pointer comes to it from outside: hushed while its focus stayed, the pointer asks for
+  // it; moving within it keeps Escape's hush (WCAG 1.4.13, dismissible).
+  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget))) holder.classList.remove("hushed");
   for (const other of document.querySelectorAll(".tipped:not(.hushed)")) {
     const tip = other !== holder && !other.contains(holder) && other.querySelector(":scope > .tooltip");
     if (tip && getComputedStyle(tip).visibility === "visible") other.classList.add("hushed");
@@ -2031,19 +2034,22 @@ function paintRefused(refused) {
   buy.hidden = !refused;
 }
 
-// One primary action per view (D206, #1236; GNOME HIG's one suggested action, Apple HIG's one default button). The
-// empty pane's « Enregistrer » — or « Réessayer », the list unread — leads it (D150, kept by cycle 14's amendment of
-// 2026-12-08), and the sidebar's then takes the secondary style; the trial over, « Acheter » alone is primary (D69).
+// One primary action per view (D206, #1236; GNOME HIG's one suggested action, Apple HIG's one default button): the
+// pane's own when it shows one — the empty pane's « Enregistrer » (D150, kept by cycle 14's amendment of 2026-12-08),
+// « Réessayer », a meeting's « Transcrire », a page's « Envoyer » —, and the sidebar's « Démarrer » then takes the
+// secondary style, as Linear's and Notion's sidebars keep their « New » quiet beside a page's own action; else the
+// sidebar's leads. The trial over, « Acheter » alone is primary (D69). Read again at each change of the pane.
 let refusedNow = false;
 function paintLead() {
-  const empty = document.getElementById("empty");
   document.getElementById("empty-record").classList.toggle("primary", !refusedNow);
   document.getElementById("empty-record").classList.toggle("secondary", refusedNow);
-  const led = !empty.hidden && [...empty.querySelectorAll(".button.primary")].some((b) => !b.hidden);
+  const led = [...document.getElementById("pane").querySelectorAll(".button.primary")].some((b) => b.checkVisibility());
   const record = document.getElementById("record");
   record.classList.toggle("primary", !refusedNow && !led);
   record.classList.toggle("secondary", refusedNow || led);
 }
+new MutationObserver(paintLead).observe(document.getElementById("pane"),
+  { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
 
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
