@@ -5358,7 +5358,7 @@ def models_advanced(now: dt.datetime) -> None:
             since = len(notified.read_text())
             said_own = notified.read_text()
             check("and its notification says the same: the model named, « Refaire › Refaire le compte rendu », never Settings",
-                  heard_own and "Mistral 7b, choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
+                  heard_own and browser.execute_script("return modelSaid(arguments[0])", LLM_MODEL) + ", choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
                   and "réglages" not in said_own, said_own[-500:])
             # Settings' model fails: Settings' wording, as before.
             (meeting / "models.json").unlink()
@@ -11376,7 +11376,7 @@ def focus_kept(now: dt.datetime) -> None:
 
     # This computer's Whisper models, as BG and K write them: two, so that one can be chosen in Settings; Kitokey's own
     # engine's model beside them (D219).
-    data = WORK / "data-focus-kept"
+    data = WORK / "data-focus-kept-engine"
     engine = own_engine(data)
     models = data / "kitokey" / "models"
     models.mkdir(parents=True, exist_ok=True)
@@ -11561,7 +11561,10 @@ def focus_kept(now: dt.datetime) -> None:
             time.sleep(1)
             after = browser.execute_script(where)
             check("Settings, the minutes on this computer chosen and saved by Enter: the focus on its choice or its « Enregistrer », the page where it was (D101, D219)",
-                  done and after[0] in ("minutes-here", "minutes-save") and abs(after[1] - before[1]) <= 1, {"saved": done, "before": before, "after": after})
+                  done and after[0] in ("minutes-here", "minutes-save")
+                  # Saved here, « Tester » below it leaves (D143: Kitokey's own engine is checked at each start): the page
+                  # shorter, its scroll held where it was, or pulled up by its new end alone.
+                  and (abs(after[1] - before[1]) <= 1 or (after[1] == after[2] < before[1])), {"saved": done, "before": before, "after": after})
         else:
             check("Settings offer the minutes on this computer, to be chosen (D101, D219)", False, browser.execute_script(where))
         # Another page asked from Settings scrolled down: it opens at its start (D101). Settings are emptied as
@@ -15130,7 +15133,7 @@ def redo_from_the_bar(now: dt.datetime) -> None:
         check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, the meeting's own choice checked (« Par défaut »), its button naming the making, never an engine (D121, D122)",
               bool(opened) and got.get("modal") is True and got.get("title") == "Refaire le compte rendu" and got.get("job") == "write"
               and got.get("checked") == "" and got.get("go") == ["Annuler", "Refaire le compte rendu"]
-              and "Sur cet ordinateur" in got.get("names", []), got)
+              and any(name.startswith("Sur cet ordinateur") for name in got.get("names", [])), got)
         if not opened:
             return
         # Read once the checked card's transition has ended: mid-way its colours are neither's (e117708, a contrast).
@@ -15486,7 +15489,8 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         time.sleep(1)
         # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
         # back to the choice, before its note is looked at (D123) — a note in a hidden tab has no box to see.
-        browser.execute_script("location.hash = '#/settings/listening'")
+        # Its tab clicked, as a person does: an address typed draws Settings anew and drops what is chosen (D123).
+        browser.find_element(By.ID, "settings-tab-listening").click()
         wait_for(browser, lambda b: b.find_element(By.ID, "minutes-here").is_displayed(), 5)
         got = browser.execute_script(chosen)
         check("Settings: « Sur cet ordinateur » chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948, D219)",
