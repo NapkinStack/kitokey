@@ -410,7 +410,7 @@ model's cost; its verifier is one of the team's.
 
 | Deliverable | Who | The literal gesture |
 |---|---|---|
-| this cycle | the decider | approve, on the forge, the pull request that carries PDR-0012, PDR-0013, ADR-0025, the four records they amend, security rule 1 and this cycle |
+| this cycle | the decider | approve, on the forge, the pull request that closes cycle 18 and starts this one (#1727); PDR-0012, PDR-0013, ADR-0025, the four records they amend and security rule 1 were approved with #1710 |
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
 | D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you |
