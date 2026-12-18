@@ -757,10 +757,15 @@ VIEW_PRIMARIES = ("if (location.hash.startsWith('#/gallery')) return null;"
                   "   .map((b) => b.id || b.textContent.trim())")
 
 
+def pane_lead(browser) -> list[str]:
+    """D206: the pane's own primary actions shown, by id or words."""
+    return browser.execute_script("return [...document.getElementById('pane').querySelectorAll('.button.primary')]"
+                                  ".filter((b) => b.checkVisibility()).map((b) => b.id || b.textContent.trim())")
+
+
 def sidebar_lead(browser) -> list[str]:
     """D206: the sidebar's primary as it should be drawn — « Démarrer » when the pane shows no primary of its own, else none."""
-    pane = browser.execute_script("return [...document.getElementById('pane').querySelectorAll('.button.primary')].some((b) => b.checkVisibility())")
-    return [] if pane else ["record"]
+    return [] if pane_lead(browser) else ["record"]
 
 
 def shot(browser, name: str, outside: str | None = None) -> None:
@@ -19762,14 +19767,17 @@ def window_looks(now: dt.datetime) -> None:
         swapped = []
         for state in (True, False):
             browser.execute_script("window.refusedNow = arguments[0]", state)
-            wait_for(browser, lambda b: b.execute_script(PRIMARIES) == (["buy"] if state else sidebar_lead(b)), 5)
+            # One primary in the whole view (D206): the pane's own when it shows one, else the sidebar's — « Acheter Kitokey »
+            # the trial over (D69), « Démarrer » once bought; « Acheter » then secondary, still shown.
+            wanted = lambda b: pane_lead(b) or (["buy"] if state else ["record"])
+            wait_for(browser, lambda b: b.execute_script(VIEW_PRIMARIES) == wanted(b), 5)
             # Past one more poll: the shell's word stays.
             time.sleep(1.6)
-            # The recording's again once bought: the sidebar's, or the pane's own when it shows one (D206).
-            swapped.append(browser.execute_script(PRIMARIES) if state else browser.execute_script(VIEW_PRIMARIES))
+            swapped.append([browser.execute_script(VIEW_PRIMARIES), wanted(browser), browser.find_element(By.ID, "buy").is_displayed()])
         browser.execute_script("window.restoreRefused()")
-        check("the trial over, one primary still: « Acheter Kitokey », then the recording's again, the sidebar's or the pane's (D206)",
-              len(swapped) == 2 and swapped[0] == ["buy"] and swapped[1] in (["record"], ["empty-record"]), swapped)
+        check("the trial over, one primary in the view: the pane's own, else « Acheter Kitokey », still shown; then the pane's or « Démarrer » again (D206, D69)",
+              len(swapped) == 2 and all(seen == lead and len(seen) == 1 for seen, lead, _ in swapped)
+              and swapped[0][2] and not swapped[1][2], swapped)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d69-full-{theme}", theme)
         # A chip turning: the making stood in, then the minutes there.
