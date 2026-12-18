@@ -995,6 +995,8 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 .format-card.new { padding: 0; border: 0; background: transparent; }
 .format-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .format-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Its ⋯ menu opens upwards, over the thumbnail, inside the card: the track scrolls, and would cut a menu below it. */
+.format-card .menu { top: auto; bottom: calc(100% + var(--sp-1)); min-width: 0; width: max-content; }
 .format-default { position: absolute; top: var(--sp-3); right: var(--sp-3); }
 /* The thumbnail: a page reduced, its title a bar, each section its own title over two grey bars (D218). */
 .format-page { display: flex; flex-direction: column; gap: var(--sp-1); height: 168px; overflow: hidden; padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }

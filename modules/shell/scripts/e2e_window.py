@@ -21257,7 +21257,7 @@ def formats_redone(now: dt.datetime) -> None:
 # Read by the e2e: each format card of Settings' « Formats » as its group, structure, name, default chip, its thumbnail's
 # section titles, and its ⋯ button's name.
 FORMAT_CARDS = ("const s = document.getElementById('formats'); if (!s) return null;"
-                " return [...s.querySelectorAll('.format-card')].map((c) => [c.closest('[data-group]')?.dataset.group, c.dataset.structure,"
+                " return [...s.querySelectorAll('.format-card[data-structure]')].map((c) => [c.closest('[data-group]')?.dataset.group, c.dataset.structure,"
                 " c.querySelector('.format-name')?.textContent, !!c.querySelector('.format-default'),"
                 " [...c.querySelectorAll('.format-page .format-page-section')].map((t) => t.textContent),"
                 " c.querySelector('.format-page')?.getAttribute('aria-hidden'),"
