@@ -373,8 +373,9 @@ const LISTENING: &str = "listening on http://127.0.0.1:";
 /// counts the layers asked for, a device taken or not.
 const USING_DEVICE: &str = ": using device ";
 
-/// Where an engine that named no device ran: the transcript's own word (`transcript/v1`, D185).
-const PROCESSOR: &str = "processor";
+/// Where an engine that named no device ran: the transcript's own word (`transcript/v1`, D185),
+/// as `kitokey-transcription` says it too (D203).
+pub(crate) const PROCESSOR: &str = "processor";
 
 /// The port the engine says it listens on, and the first device it says it takes, read from what
 /// it writes; the rest is read to its end all the same, so that the engine never waits on a full pipe.

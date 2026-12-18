@@ -2318,10 +2318,10 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
             french.not_played,
             "Lecture impossible ici. Ouvrez le dossier pour l’écouter avec un autre lecteur.",
         ),
-        (
-            french.no_player,
-            "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.",
-        ),
+        (french.no_player, "L’audio a été supprimé pour faire de la place."),
+        (french.no_player_kept[0], "La transcription reste."),
+        (french.no_player_kept[1], "Le compte rendu reste."),
+        (french.no_player_kept[2], "La transcription et le compte rendu restent."),
         (french.time_listen, "Écouter à partir de {}"),
         (french.time_passage, "Voir le passage à {}"),
         (french.bar_more, "Plus d’options"),
@@ -2467,13 +2467,18 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
     assert!(structs.len() > 10, "{structs:?}");
     for (signature, body) in &commands {
         if let Some((_, answer)) = signature.rsplit_once("-> ") {
-            // Every name of its answer is known here: an alias could hide a text.
+            // Every name of its answer is known here: an alias could hide a text. `formats::Offered` holds a
+            // structure, the person's own name for their format, two marks, and its sections: the person's own,
+            // or a built-in one's in the words its copy starts with (D130's screen).
             for name in answer
                 .split(|c: char| !c.is_alphanumeric() && c != '_')
                 .filter(|name| !name.is_empty())
             {
                 assert!(
-                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "f64"].contains(&name)
+                    [
+                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64"
+                    ]
+                    .contains(&name)
                         || structs.iter().any(|known| known == name),
                     "{signature}: {name} is no type this test knows"
                 );

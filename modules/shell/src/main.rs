@@ -440,6 +440,7 @@ fn main() {
             freed,
             minutes_redo,
             formats_offered,
+            format_changed,
             making_cancelled,
             context_shown,
             context_saved,
@@ -1505,35 +1506,43 @@ fn minutes_redo(
     Ok(())
 }
 
-/// A format as *Refaire…* offers it and the summary's line names it (D130): its structure, a
-/// person's own name — a built-in one is named by the page's words —, and whether it is the default.
-#[derive(serde::Serialize)]
-struct FormatOffered {
-    structure: String,
-    name: Option<String>,
-    default: bool,
-    shown: bool,
+/// The formats: those offered in Settings' order, then the built-in ones hidden (`formats::offered`).
+#[tauri::command]
+fn formats_offered(shell: State<'_, Shell>) -> Vec<formats::Offered> {
+    formats::offered(&shell.settings().formats, shell.language())
 }
 
-/// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
-/// in one still names it.
+/// What Settings is told of a change to the formats (D130): the structure it concerns, or why it was
+/// refused — nothing changed then —, and the formats as they stand.
+#[derive(serde::Serialize)]
+struct FormatAnswer {
+    structure: Option<String>,
+    refused: Option<formats::Refused>,
+    formats: Vec<formats::Offered>,
+}
+
+/// A change to the formats, from Settings (D130): applied to the settings read again, written, and
+/// held, so « Refaire… » offers the result at once.
 #[tauri::command]
-fn formats_offered(shell: State<'_, Shell>) -> Vec<FormatOffered> {
-    let formats = shell.settings().formats;
-    let shown = formats.shown();
-    let hidden = formats::BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
-    shown
-        .iter()
-        .copied()
-        .map(|structure| (structure, true))
-        .chain(hidden.map(|structure| (structure, false)))
-        .map(|(structure, offered)| FormatOffered {
-            structure: structure.into(),
-            name: formats.own(structure).map(|format| format.name.clone()),
-            default: formats.default == structure,
-            shown: offered,
-        })
-        .collect()
+fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<FormatAnswer, Told> {
+    let _saving = shell.saving.lock().unwrap();
+    let mut settings = shell.read_or_told()?;
+    let answer = settings::format_changed(&mut settings, change, shell.language(), |settings| shell.write_or_told(settings))?;
+    if let Err(refused) = answer {
+        return Ok(FormatAnswer {
+            structure: None,
+            refused: Some(refused),
+            formats: formats::offered(&settings.formats, shell.language()),
+        });
+    }
+    tracing::info!("shell.format_changed");
+    let formats = formats::offered(&settings.formats, shell.language());
+    *shell.settings.lock().unwrap() = settings;
+    Ok(FormatAnswer {
+        structure: answer.ok(),
+        refused: None,
+        formats,
+    })
 }
 
 /// « Annuler » on a meeting's page (D92, the decider's word of 2026-11-13): what is being made of
@@ -3014,7 +3023,7 @@ fn date_google(shell: State<'_, Shell>, name: String, item: Ticked, confirmed: O
         passage: item.passage.as_deref(),
         meeting: &item.meeting,
     };
-    browsing(&shell, &dates::google(&event))
+    browsing(&shell, dates::google(&event))
 }
 
 /// Where the ticked dates go as an `.ics`, chosen in the system's own dialog, its name the meeting's; none when the
@@ -3115,22 +3124,26 @@ fn dates_ics(shell: State<'_, Shell>, name: String, to: PathBuf, dates: Vec<expo
 /// one by its word — `source`, `licences`, `privacy` —, never hands an address: any other word is refused.
 #[tauri::command]
 fn about_open(shell: State<'_, Shell>, which: String) -> Result<(), Told> {
-    let address = match which.as_str() {
-        "source" => "https://github.com/NapkinStack/kitokey",
-        // Linked on the repository until the notice ships with the app (#1331).
-        "licences" => "https://github.com/NapkinStack/kitokey/blob/main/modules/shell/THIRD-PARTY-NOTICES.html",
+    let address: std::ffi::OsString = match which.as_str() {
+        "source" => "https://github.com/NapkinStack/kitokey".into(),
+        // The notice its package laid beside the program, read with no network; the repository's copy only for a
+        // build run from the tree (D208, #1331).
+        "licences" => std::env::current_exe()
+            .ok()
+            .and_then(|program| kitokey_shell::notices::installed(&program))
+            .map_or_else(|| kitokey_shell::notices::ON_THE_FORGE.into(), PathBuf::into_os_string),
         "privacy" => match shell.language() {
-            Language::French => "https://kitokey.com/fr/privacy/",
-            Language::English => "https://kitokey.com/en/privacy/",
+            Language::French => "https://kitokey.com/fr/privacy/".into(),
+            Language::English => "https://kitokey.com/en/privacy/".into(),
         },
         _ => return Err(shell.told(Failure::LinkNotOpened, "« À propos » has no such link")),
     };
-    browsing(&shell, address)
+    browsing(&shell, &address)
 }
 
 /// Opens an address in the system's browser; `KITOKEY_BROWSER` names another program, as the e2e's stand-in that
 /// writes down the address it is handed and opens nothing.
-fn browsing(shell: &Shell, address: &str) -> Result<(), Told> {
+fn browsing(shell: &Shell, address: impl AsRef<std::ffi::OsStr>) -> Result<(), Told> {
     let opener = std::env::var_os("KITOKEY_BROWSER").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(if cfg!(target_os = "macos") {
             "open"

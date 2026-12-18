@@ -819,6 +819,20 @@ function tipped(button, name, keys) {
   return holder;
 }
 
+// One tooltip at a time (D207, #1588; GitHub Primer, MUI): the pointer resting on a tooltip's control hushes any other
+// shown, as Escape does; a focus's comes back when its control is focused again, as after Escape.
+document.addEventListener("pointerover", (event) => {
+  const holder = event.target instanceof Element ? event.target.closest(".tipped") : null;
+  if (!holder) return;
+  // Its own shown again when the pointer comes to it from outside: hushed while its focus stayed, the pointer asks for
+  // it; moving within it keeps Escape's hush (WCAG 1.4.13, dismissible).
+  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget))) holder.classList.remove("hushed");
+  for (const other of document.querySelectorAll(".tipped:not(.hushed)")) {
+    const tip = other !== holder && !other.contains(holder) && other.querySelector(":scope > .tooltip");
+    if (tip && getComputedStyle(tip).visibility === "visible") other.classList.add("hushed");
+  }
+}, true);
+
 // Escape hides a tooltip shown — by the focus or by the pointer alone — and does nothing else: the page's own Escape
 // waits, as it checks defaultPrevented (WCAG 2.2 SC 1.4.13 Dismissible; ines on #1576).
 document.addEventListener("keydown", (event) => {
@@ -2010,11 +2024,10 @@ function paintRecord(recording, stopping) {
 }
 
 // A start refused, the trial over (D83): no failure, said as information; buying, the one action
-// left, holds the primary style, the recording's gesture its secondary one until bought (D69).
+// left, holds the primary style unless the pane shows its own (paintLead, D206), the recording's gesture its secondary one until bought (D69).
 function paintRefused(refused) {
-  const record = document.getElementById("record");
-  record.classList.toggle("primary", !refused);
-  record.classList.toggle("secondary", refused);
+  refusedNow = refused;
+  paintLead();
   const said = document.getElementById("refused");
   said.textContent = words.trial_over;
   said.hidden = !refused;
@@ -2022,6 +2035,37 @@ function paintRefused(refused) {
   buy.textContent = words.buy;
   buy.hidden = !refused;
 }
+
+// One primary action per view (D206, #1236; GNOME HIG's one suggested action, Apple HIG's one default button): the
+// pane's own when it shows one — the empty pane's « Enregistrer » (D150, kept by cycle 14's amendment of 2026-12-08),
+// « Réessayer », a meeting's « Transcrire », a page's « Envoyer » —, and the sidebar's « Démarrer » then takes the
+// secondary style, as Linear's and Notion's sidebars keep their « New » quiet beside a page's own action; else the
+// sidebar's leads. The trial over, « Acheter » takes the sidebar's place under the same rule (D69 under D206): primary
+// when the pane shows no action of its own, secondary and still shown beside one (« Transcrire »). Read again at each
+// change of the pane.
+let refusedNow = false;
+function paintLead() {
+  document.getElementById("empty-record").classList.toggle("primary", !refusedNow);
+  document.getElementById("empty-record").classList.toggle("secondary", refusedNow);
+  const led = [...document.getElementById("pane").querySelectorAll(".button.primary")].some((b) => b.checkVisibility());
+  const record = document.getElementById("record");
+  record.classList.toggle("primary", !refusedNow && !led);
+  record.classList.toggle("secondary", refusedNow || led);
+  document.getElementById("buy").classList.toggle("primary", !led);
+  document.getElementById("buy").classList.toggle("secondary", led);
+}
+// Read once a frame, when the frame lays out anyway: a layout forced at each change of the pane, as the page refreshes,
+// left Enter in the naming field unsubmitted under WebKitGTK (speakers_by_line, D113: a name never saved).
+let leadAsked = false;
+new MutationObserver(() => {
+  if (leadAsked) return;
+  leadAsked = true;
+  requestAnimationFrame(() => {
+    leadAsked = false;
+    paintLead();
+  });
+}).observe(document.getElementById("pane"),
+  { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });
 
 // A first run just ended (D126): its third screen is the empty window, said ready, until a meeting is there.
 let firstRunEnded = false;
@@ -2106,7 +2150,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const emptyPictured = document.querySelector("#empty .empty-picture");
   if (!plain) emptyPictured?.remove();
   else if (!emptyPictured) document.getElementById("none").before(emptyPicture());
-  // Its style stays the pane's: the sidebar's « Démarrer un enregistrement » is the window's one primary action.
+  // Its words the sidebar's; its style the view's one primary action, the sidebar's then secondary (paintLead, D206).
   document.getElementById("empty-record").textContent = ready ? words.ready_record : words.record_start;
   document.getElementById("empty-record").hidden = recording || unreadable;
   // The example a newcomer tries (D126); its voices' licence is in the package's notices. A leading glyph, Lucide's
@@ -2115,6 +2159,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   document.getElementById("empty-example").hidden = recording || unreadable;
   document.getElementById("empty-again").textContent = words.try_again;
   document.getElementById("empty-again").hidden = !unreadable;
+  paintLead();
 
   const audio = sessions.reduce((sum, s) => sum + s.audio, 0);
   const text = sessions.reduce((sum, s) => sum + s.text, 0);
@@ -4425,7 +4470,7 @@ function listen(name, url) {
 
 // The player of a meeting's page: Écouter / Pause, where the playback is, and the drawing of who
 // spoke as its control — a click, or the arrows on it, put the playback there (D26).
-function playerBar(session, listened, total, words, drawing) {
+function playerBar(session, listened, total, words, drawing, kept = [false, false]) {
   if (!listened) {
     // Its audio freed while it played: nothing plays on.
     if (player?.name === nameOf(session)) {
@@ -4435,7 +4480,12 @@ function playerBar(session, listened, total, words, drawing) {
     // Being recorded, no track written yet: nothing to say, and nothing deleted (#1054).
     if (session.audio === 0 && session.state === "recording") return "";
     // Freed, said so; there and not playable, said so too — never one for the other.
-    const freed = element("p", "note", session.audio > 0 ? words.not_playable : words.no_player);
+    // Freed, it names only what the meeting still holds — its transcript, its summary, both —, and with neither
+    // promises nothing (D217, #1229).
+    const [script, summary] = kept;
+    const left = script && summary ? 2 : summary ? 1 : script ? 0 : -1;
+    const gone = left < 0 ? words.no_player : `${words.no_player} ${words.no_player_kept[left]}`;
+    const freed = element("p", "note", session.audio > 0 ? words.not_playable : gone);
     freed.id = "no-player";
     return freed;
   }
@@ -4986,7 +5036,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // made its slider, would make the meters inside it presentational (WAI-ARIA 1.2), and a press on the time a seek.
   // A sound that does not play has no card (D121 criterion 5, the audit of 2026-11-26: a card with nothing to play read
   // as a fault): one muted line says why in its place, above the tabs, as Otter and Granola draw no player without audio.
-  const sound = live || listened ? drawn : playerBar(session, listened, total, words, drawing);
+  const sound = live || listened ? drawn
+    : playerBar(session, listened, total, words, drawing, [transcript.state === "present", minutes.state === "present"]);
   if (!live && listened) drawn.append(playerBar(session, listened, total, words, drawing));
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
@@ -6697,7 +6748,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, models]],
+      ["listening", listeningName, [after, models, formatsSection(words)]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],
@@ -7014,10 +7065,6 @@ function showSmall(words) {
   };
   const fits = new ResizeObserver(fit);
   fits.observe(page);
-  // The row's focus ringed once the keyboard is used, never before it nor after the pointer (D125): WebKit rings a
-  // focus the bar gives by script — ● at its opening, ■ after ● — as if a key had been pressed.
-  document.addEventListener("keydown", () => page.classList.add("keyed"), true);
-  document.addEventListener("pointerdown", () => page.classList.remove("keyed"), true);
   const toFull = iconButton("maximize-2", words.small_full, "small-full");
   toFull.addEventListener("click", () => full());
   const handle = element("span", "handle");
@@ -8317,6 +8364,7 @@ async function draw(mine, again) {
   notShown(false);
   // The settings unreadable, the folder listed is not the user's: said, never « no meeting » (#770).
   document.getElementById("empty").hidden = !listed || listing.sessions.length > 0 || listing.settings_unread;
+  paintLead();
   // Put in its live region when it comes, taken out when it goes — never drawn again meanwhile, which
   // a screen reader would say again at each listing.
   // Its sentence what is true: the defaults listed, or the last settings read held (#770).

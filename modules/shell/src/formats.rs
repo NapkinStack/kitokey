@@ -11,9 +11,20 @@ use crate::words::{self, Language};
 /// The structures `summarising/v1` builds in, in the order they are offered (`minutes/v5`).
 pub const BUILT_IN: [&str; 6] = ["general", "one_to_one", "stand_up", "client_call", "interview", "project_review"];
 
+/// Each built-in structure's sections' ids, in their order, and the place of the one holding the
+/// actions (`minutes/v5`'s table).
+const BUILT_IN_SECTIONS: [(&[&str], usize); 6] = [
+    (&["summary", "actions", "key_points"], 1),
+    (&["updates", "feedback", "actions"], 2),
+    (&["progress", "blockers", "actions"], 2),
+    (&["needs", "questions", "next_steps"], 2),
+    (&["background", "answers", "questions", "next_steps"], 3),
+    (&["status", "risks", "decisions", "actions"], 3),
+];
+
 /// One section of a person's format: its title, as they read it in the editor, and what goes in
 /// it, as they ask it of the model. Its id in the minutes is drawn from its title.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct Section {
     pub title: String,
     pub about: String,
@@ -31,7 +42,44 @@ pub struct Format {
     pub actions: Option<usize>,
 }
 
-/// Why a change to the formats is not made.
+/// A change Settings asks of the formats (D130), as the page sends it: `{"change": "made", …}`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "change", rename_all = "snake_case")]
+pub enum Change {
+    Made {
+        name: String,
+        sections: Vec<Section>,
+        actions: Option<usize>,
+    },
+    /// A copy of the format of structure `of`, the person's or a built-in one.
+    Duplicated {
+        of: String,
+        name: String,
+    },
+    Renamed {
+        structure: String,
+        name: String,
+    },
+    Changed {
+        structure: String,
+        sections: Vec<Section>,
+        actions: Option<usize>,
+    },
+    Deleted {
+        structure: String,
+    },
+    /// A built-in format hidden, or shown again.
+    Hidden {
+        structure: String,
+        hidden: bool,
+    },
+    Default {
+        structure: String,
+    },
+}
+
+/// Why a change to the formats is not made; to the page, `{"refused": "name_taken"}`, or
+/// `{"refused": "section", "at": 1}` for a section's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
     /// The name is empty, on two lines or longer than 40 characters.
@@ -55,6 +103,24 @@ pub enum Refused {
     Default,
     /// A hidden format is never the default.
     Hidden,
+}
+
+impl serde::Serialize for Refused {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let refused = match self {
+            Self::Name => "name",
+            Self::NameTaken => "name_taken",
+            Self::Sections => "sections",
+            Self::Section(at) => return json!({ "refused": "section", "at": at }).serialize(serializer),
+            Self::Actions => "actions",
+            Self::BuiltIn => "built_in",
+            Self::NotBuiltIn => "not_built_in",
+            Self::Unknown => "unknown",
+            Self::Default => "default",
+            Self::Hidden => "hidden",
+        };
+        json!({ "refused": refused }).serialize(serializer)
+    }
 }
 
 /// The formats: the person's own, the built-in ones they hid, and the default.
@@ -197,6 +263,31 @@ impl Formats {
         Ok(())
     }
 
+    /// A change Settings asks applied, `language` the one a built-in format's copy takes its words in:
+    /// the structure it concerns — the one made, for a format made or duplicated. Refused, nothing
+    /// is changed.
+    pub fn change(&mut self, change: Change, language: Language) -> Result<String, Refused> {
+        match change {
+            Change::Made { name, sections, actions } => self.made(&name, sections, actions),
+            Change::Duplicated { of, name } => {
+                let of = match self.own(&of) {
+                    Some(format) => format.clone(),
+                    None => built_in(&of, language).ok_or(Refused::Unknown)?,
+                };
+                self.duplicated(&of, &name)
+            }
+            Change::Renamed { structure, name } => self.renamed(&structure, &name).map(|()| structure),
+            Change::Changed {
+                structure,
+                sections,
+                actions,
+            } => self.changed(&structure, sections, actions).map(|()| structure),
+            Change::Deleted { structure } => self.deleted(&structure).map(|()| structure),
+            Change::Hidden { structure, hidden } => self.hide(&structure, hidden).map(|()| structure),
+            Change::Default { structure } => self.default_to(&structure).map(|()| structure),
+        }
+    }
+
     /// The place of the person's format of that structure.
     fn at(&self, structure: &str) -> Result<usize, Refused> {
         if BUILT_IN.contains(&structure) {
@@ -250,6 +341,69 @@ impl Formats {
             .find(|structure| !taken(structure))
             .expect("a free structure")
     }
+}
+
+/// A built-in format as a person's copy of it starts: its sections titled as a meeting's page names
+/// them, each saying what goes in it, in `language`.
+pub fn built_in(structure: &str, language: Language) -> Option<Format> {
+    let at = BUILT_IN.iter().position(|built| *built == structure)?;
+    let (ids, actions) = BUILT_IN_SECTIONS[at];
+    let words = words::window(language);
+    let titles = crate::minutes::named_by_id(words.minutes_sections, words.structure_sections);
+    let sections = ids
+        .iter()
+        .zip(words.format_abouts[at])
+        .map(|(id, about)| {
+            let title = titles.iter().find(|(named, _)| named == id)?.1;
+            Some(Section {
+                title: title.to_string(),
+                about: about.to_string(),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(Format {
+        structure: structure.into(),
+        name: words.format_names[at].into(),
+        sections,
+        actions: Some(actions),
+    })
+}
+
+/// A format as *Refaire…* offers it, Settings lists it and the summary's line names it (D130): its
+/// structure, a person's own name — a built-in one is named by the page's words —, whether it is the
+/// default, whether it is offered, and its sections — a built-in one's as its copy starts, in the
+/// person's language: Settings draws its card from them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Offered {
+    pub structure: String,
+    pub name: Option<String>,
+    pub default: bool,
+    pub shown: bool,
+    pub sections: Vec<Section>,
+}
+
+/// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
+/// in one still names it.
+pub fn offered(formats: &Formats, language: Language) -> Vec<Offered> {
+    let shown = formats.shown();
+    let hidden = BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
+    shown
+        .iter()
+        .copied()
+        .map(|structure| (structure, true))
+        .chain(hidden.map(|structure| (structure, false)))
+        .map(|(structure, offered)| {
+            let own = formats.own(structure);
+            let format = own.cloned().or_else(|| built_in(structure, language));
+            Offered {
+                structure: structure.into(),
+                name: own.map(|format| format.name.clone()),
+                default: formats.default == structure,
+                shown: offered,
+                sections: format.map(|format| format.sections).unwrap_or_default(),
+            }
+        })
+        .collect()
 }
 
 /// The format a making of the meeting in `folder` is written in: the one chosen for it in Refaire, taken

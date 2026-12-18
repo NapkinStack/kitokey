@@ -1260,6 +1260,11 @@ pub struct Window {
     /// Shows: a meeting's page, as a help line. When: audio deleted: no player. At most: no limit.
     /// Placeholders: none.
     pub no_player: &'static str,
+    /// What a meeting whose audio was deleted still holds, said after `no_player`: its transcript, its summary, both;
+    /// with neither, nothing is said (D217, #1229).
+    /// Shows: a meeting's page, as a help line. When: audio deleted, a transcript or a summary kept. At most: no limit.
+    /// Placeholders: none.
+    pub no_player_kept: [&'static str; 3],
     /// Its audio is there, and no track of it is one this version plays.
     /// Shows: a meeting's page, as a help line. When: audio present but no playable track. At most:
     /// no limit. Placeholders: none.
@@ -1718,6 +1723,53 @@ pub struct Window {
     /// Shows: Redo…'s list of formats, and the summary's line naming its format. When: a built-in
     /// format is offered or named. At most: about 20 characters. Placeholders: none.
     pub format_names: [&'static str; 6],
+    /// What goes in each section of the six built-in formats, as a person's copy of one starts with
+    /// it (D130): in `formats::BUILT_IN`'s order, each its sections in `minutes/v5`'s order.
+    /// Shows: Settings, « Formats », the editor of a built-in format duplicated, in a section's
+    /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
+    /// line. Placeholders: none.
+    pub format_abouts: [&'static [&'static str]; 6],
+    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub formats_title: &'static str,
+    /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140
+    /// characters. Placeholders: none.
+    pub formats_intro: &'static str,
+    /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
+    /// ones. When: always. At most: about 20 characters each. Placeholders: none.
+    pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
+    /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
+    pub format_more: &'static str,
+    /// Shows: a format's ⋯ menu, its actions: use by default, duplicate, delete (the person's own,
+    /// asked first), hide (a built-in one). When: the menu is open. At most: about 20 characters
+    /// each. Placeholders: none.
+    pub format_actions: [&'static str; 4],
+    /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
+    /// At most: about 40 characters. Placeholders: none.
+    pub formats_hidden: &'static str,
+    /// Shows: Settings, « Formats », the button that shows a hidden format again. When: one is
+    /// hidden. At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_show: &'static str,
+    /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
+    /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
+    pub format_copy: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: a copy's name is another of the
+    /// person's formats'. At most: about 100 characters. Placeholders: {} the copy's name.
+    pub format_refused_taken: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: a change is refused: the formats changed
+    /// meanwhile. At most: about 110 characters. Placeholders: none.
+    pub format_refused_other: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
+    /// no limit. Placeholders: {} failure sentence.
+    pub formats_not_read: &'static str,
+    /// Shows: the question asked before a format is deleted (PDR-0008): its title, what it says, and
+    /// its button that deletes. When: « Delete… ». At most: about 60, 80 and 15 characters.
+    /// Placeholders: {} the format's name, in the title.
+    pub format_delete: [&'static str; 3],
+    /// Shows: the question asked before a format is deleted, after what it says. When: the format is
+    /// the default. At most: about 50 characters. Placeholders: {} the format that becomes it.
+    pub format_delete_default: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
     /// minutes. At most: about 12 characters. Placeholders: none.
     pub redo_format: &'static str,
@@ -2659,7 +2711,12 @@ pub fn window(language: Language) -> Window {
             not_playable: "This audio can’t be played in Kitokey.",
             not_played: "Can’t play this meeting here. Open the folder to listen in another player.",
             playback: "Playback position",
-            no_player: "The audio was deleted to free up space. The transcript and summary remain.",
+            no_player: "The audio was deleted to free up space.",
+            no_player_kept: [
+                "The transcript remains.",
+                "The summary remains.",
+                "The transcript and summary remain.",
+            ],
             log_level: ["Log level", "Applies the next time Kitokey starts."],
             log_info: "Normal",
             log_debug: "Detailed",
@@ -2801,6 +2858,57 @@ pub fn window(language: Language) -> Window {
             free_done: "Done. Moved to the trash.",
             redo_title: "Write the summary again",
             format_names: ["Standard", "One-to-one", "Stand-up", "Client call", "Interview", "Project review"],
+            format_abouts: [
+                &[
+                    "What the meeting was for and what came out of it.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                    "What was decided, the figures, the dates, what stays open.",
+                ],
+                &[
+                    "What each person said of their work since last time.",
+                    "Feedback given or asked for, either way.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                ],
+                &[
+                    "What each person did and will do next.",
+                    "What stops someone, and who can help.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                ],
+                &[
+                    "The client’s situation and what they need.",
+                    "The client’s questions and objections, and the answers given.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                ],
+                &[
+                    "The candidate’s background, as said in the meeting.",
+                    "What the candidate answered, question by question.",
+                    "What the candidate asked, and the answers given.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                ],
+                &[
+                    "Where the project stands against its plan.",
+                    "Each risk or issue raised.",
+                    "What was decided.",
+                    "Every task agreed on or asked for: what, who and by when.",
+                ],
+            ],
+            formats_title: "Formats",
+            formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
+            formats_groups: ["Yours", "Built in"],
+            format_more: "More actions for {}",
+            format_actions: ["Use by default", "Duplicate", "Delete", "Hide"],
+            formats_hidden: "Hidden, not offered on meetings:",
+            format_show: "Show {}",
+            format_copy: "{} copy",
+            format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
+            formats_not_read: "Couldn’t load the formats: {}",
+            format_delete: [
+                "Delete the format “{}”?",
+                "The summaries already written in this format stay as they are.",
+                "Delete",
+            ],
+            format_delete_default: "“{}” becomes the default.",
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -3327,7 +3435,12 @@ pub fn window(language: Language) -> Window {
             not_playable: "Cet audio ne peut pas être lu dans Kitokey.",
             not_played: "Lecture impossible ici. Ouvrez le dossier pour l’écouter avec un autre lecteur.",
             playback: "Position de lecture",
-            no_player: "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.",
+            no_player: "L’audio a été supprimé pour faire de la place.",
+            no_player_kept: [
+                "La transcription reste.",
+                "Le compte rendu reste.",
+                "La transcription et le compte rendu restent.",
+            ],
             log_level: ["Niveau des journaux", "S’applique au prochain lancement de Kitokey."],
             log_info: "Normal",
             log_debug: "Détaillé",
@@ -3479,6 +3592,57 @@ pub fn window(language: Language) -> Window {
                 "Entretien",
                 "Revue de projet",
             ],
+            format_abouts: [
+                &[
+                    "À quoi servait la réunion, et ce qui en est sorti.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                    "Ce qui a été décidé, les chiffres, les dates, ce qui reste ouvert.",
+                ],
+                &[
+                    "Ce que chacun a dit de son travail depuis la dernière fois.",
+                    "Les retours donnés ou demandés, dans un sens comme dans l’autre.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                ],
+                &[
+                    "Ce que chacun a fait, et ce qu’il fera ensuite.",
+                    "Ce qui bloque quelqu’un, et qui peut l’aider.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                ],
+                &[
+                    "La situation du client et ce dont il a besoin.",
+                    "Les questions et les objections du client, et les réponses données.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                ],
+                &[
+                    "Le parcours de la personne candidate, tel qu’il a été dit.",
+                    "Ce que la personne candidate a répondu, question par question.",
+                    "Ce que la personne candidate a demandé, et les réponses données.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                ],
+                &[
+                    "Où en est le projet par rapport à son plan.",
+                    "Chaque risque ou problème soulevé.",
+                    "Ce qui a été décidé.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
+                ],
+            ],
+            formats_title: "Formats",
+            formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
+            formats_groups: ["Les vôtres", "Intégrés"],
+            format_more: "Plus d’actions pour {}",
+            format_actions: ["Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
+            format_show: "Afficher {}",
+            format_copy: "{} (copie)",
+            format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
+            formats_not_read: "Impossible de lire les formats\u{a0}: {}",
+            format_delete: [
+                "Supprimer le format «\u{a0}{}\u{a0}»\u{202f}?",
+                "Les comptes rendus déjà rédigés dans ce format restent tels quels.",
+                "Supprimer",
+            ],
+            format_delete_default: "«\u{a0}{}\u{a0}» devient le format par défaut.",
             redo_format: "Format",
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
