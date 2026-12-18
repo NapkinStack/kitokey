@@ -988,8 +988,8 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 @media (forced-colors: active) { .setting select:focus { outline: none; } }
 @media (forced-colors: active) { .setting:has(select:focus-visible) { outline-color: Highlight; } }
 
-/* D130: Settings' « Formats » (D218 7b): each group a track of cards that scrolls sideways, a card its thumbnail, its
-   name and its ⋯, the default's chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
+/* D130: Settings' « Formats » (D218 7b): each group its cards, a card its thumbnail, its name and its ⋯, the default's
+   chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
 .formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
 #settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 /* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
