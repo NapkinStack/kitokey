@@ -21539,7 +21539,7 @@ def formats_managed(now: dt.datetime) -> None:
     # One's own named near the name's limit: its copy's name cut to hold it.
     long = "Quarterly review of the client accounts"
     window = Window(meetings, "en_US.UTF-8", left + f'\n\n[[formats]]\nstructure = "quarterly"\nname = "{long}"\nactions = 1\n'
-                    'sections = [{ title = "Status", about = "Where each account stands" }]\n')
+                    'sections = [{ title = "Status", about = "Where each account stands" }, { title = "Next", about = "Who does what" }]\n')
     with window as browser:
         browser.set_window_size(1100, 900)
         listening(browser)
