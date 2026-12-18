@@ -115,33 +115,62 @@ fn each_change_is_written_read_back_after_a_restart_and_offered_at_once() {
 
 #[test]
 fn a_built_in_format_is_duplicated_its_sections_in_the_persons_language() {
-    let mut formats = Formats::default();
-    let structure = formats
-        .change(
-            asked(json!({ "change": "duplicated", "of": "client_call", "name": "Appel client long" })),
-            Language::French,
-        )
-        .unwrap();
-    let copy = formats.own(&structure).unwrap();
-    let titles: Vec<&str> = copy.sections.iter().map(|section| section.title.as_str()).collect();
-    // minutes/v5's `client_call`: needs, questions, next steps — the last holds the actions.
-    assert_eq!(titles, ["Besoins", "Questions", "Prochaines étapes"]);
-    assert_eq!(copy.actions, Some(2));
-    assert!(copy.sections.iter().all(|section| !section.about.trim().is_empty()));
-
-    // Each built-in one, in both languages: what goes in each section said, within the bounds a
-    // person's own format keeps.
-    for language in [Language::English, Language::French] {
-        for (at, built) in formats::BUILT_IN.iter().enumerate() {
+    // Each built-in one, in both languages: its sections in minutes/v5's order (its README's table,
+    // written here again, never read from the shell), the actions where they were, what goes in each
+    // section said.
+    let expected: [(&str, &[&str], &[&str], usize); 6] = [
+        (
+            "general",
+            &["Highlights", "Actions", "Key points"],
+            &["Points saillants", "Actions", "Points clés"],
+            1,
+        ),
+        (
+            "one_to_one",
+            &["Updates", "Feedback", "Actions"],
+            &["Avancement", "Retours", "Actions"],
+            2,
+        ),
+        (
+            "stand_up",
+            &["Progress", "Blockers", "Actions"],
+            &["Avancées", "Blocages", "Actions"],
+            2,
+        ),
+        (
+            "client_call",
+            &["Needs", "Questions", "Next steps"],
+            &["Besoins", "Questions", "Prochaines étapes"],
+            2,
+        ),
+        (
+            "interview",
+            &["Background", "Answers", "Questions", "Next steps"],
+            &["Parcours", "Réponses", "Questions", "Prochaines étapes"],
+            3,
+        ),
+        (
+            "project_review",
+            &["Status", "Risks", "Decisions", "Actions"],
+            &["État", "Risques", "Décisions", "Actions"],
+            3,
+        ),
+    ];
+    assert_eq!(expected.map(|(built, ..)| built), formats::BUILT_IN);
+    for (built, english, french, actions) in expected {
+        for (language, titles) in [(Language::English, english), (Language::French, french)] {
             let mut formats = Formats::default();
             let made = formats
-                .change(
-                    asked(json!({ "change": "duplicated", "of": built, "name": format!("Copie {at}") })),
-                    language,
-                )
+                .change(asked(json!({ "change": "duplicated", "of": built, "name": "Copie" })), language)
                 .unwrap_or_else(|refused| panic!("{built} in {language:?} not duplicated: {refused:?}"));
             let copy = formats.own(&made).unwrap();
-            assert!(copy.actions.is_some(), "{built}: every built-in one holds the actions");
+            let read: Vec<&str> = copy.sections.iter().map(|section| section.title.as_str()).collect();
+            assert_eq!(read, titles, "{built} in {language:?}");
+            assert_eq!(copy.actions, Some(actions), "{built} in {language:?}: the actions where they were");
+            assert!(
+                copy.sections.iter().all(|section| !section.about.trim().is_empty()),
+                "{built} in {language:?}: what goes in each section said"
+            );
         }
     }
 }
