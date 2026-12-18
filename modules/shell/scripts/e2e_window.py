@@ -757,6 +757,12 @@ VIEW_PRIMARIES = ("if (location.hash.startsWith('#/gallery')) return null;"
                   "   .map((b) => b.id || b.textContent.trim())")
 
 
+def sidebar_lead(browser) -> list[str]:
+    """D206: the sidebar's primary as it should be drawn — « Démarrer » when the pane shows no primary of its own, else none."""
+    pane = browser.execute_script("return [...document.getElementById('pane').querySelectorAll('.button.primary')].some((b) => b.checkVisibility())")
+    return [] if pane else ["record"]
+
+
 def shot(browser, name: str, outside: str | None = None) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
@@ -19696,7 +19702,8 @@ def window_looks(now: dt.datetime) -> None:
         # Drawn, and seen: stroked in the text's colour, the size of the text; a rule of another name once hid it.
         drawn = browser.execute_script("const v = document.querySelector('#small-link svg'), c = getComputedStyle(v), p = getComputedStyle(v.parentElement); return [c.stroke === p.color, c.fill, parseFloat(c.width) === parseFloat(p.fontSize), parseFloat(c.height) === parseFloat(p.fontSize)]")
         check("the icon is stroked, the size of its text", drawn == [True, "none", True, True], drawn)
-        check("the header shows one primary action", browser.execute_script(PRIMARIES) == ["record"], browser.execute_script(PRIMARIES))
+        check("the header shows one primary action, unless the pane shows its own (D206)", browser.execute_script(PRIMARIES) == sidebar_lead(browser),
+              [browser.execute_script(PRIMARIES), sidebar_lead(browser)])
         # D89: the accepted name, alone in the text's ink as its board draws it — no mark, no word written beside it (the decider,
         # 2026-11-09); controls of 32 px; fields bordered with --edge.
         brand = browser.execute_script(
@@ -19753,14 +19760,16 @@ def window_looks(now: dt.datetime) -> None:
                                "   ? real.invoke(asked, ...rest).then((a) => ({ ...a, refused: window.refusedNow })) : real.invoke(asked, ...rest) };"
                                " window.restoreRefused = () => { window.__TAURI__.core = real; };")
         swapped = []
-        for state, wanted in ((True, ["buy"]), (False, ["record"])):
+        for state in (True, False):
             browser.execute_script("window.refusedNow = arguments[0]", state)
-            wait_for(browser, lambda b: b.execute_script(PRIMARIES) == wanted, 5)
+            wait_for(browser, lambda b: b.execute_script(PRIMARIES) == (["buy"] if state else sidebar_lead(b)), 5)
             # Past one more poll: the shell's word stays.
             time.sleep(1.6)
-            swapped.append(browser.execute_script(PRIMARIES))
+            # The recording's again once bought: the sidebar's, or the pane's own when it shows one (D206).
+            swapped.append(browser.execute_script(PRIMARIES) if state else browser.execute_script(VIEW_PRIMARIES))
         browser.execute_script("window.restoreRefused()")
-        check("the trial over, one primary still: « Acheter Kitokey », then the recording's again", swapped == [["buy"], ["record"]], swapped)
+        check("the trial over, one primary still: « Acheter Kitokey », then the recording's again, the sidebar's or the pane's (D206)",
+              len(swapped) == 2 and swapped[0] == ["buy"] and swapped[1] in (["record"], ["empty-record"]), swapped)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d69-full-{theme}", theme)
         # A chip turning: the making stood in, then the minutes there.

@@ -662,7 +662,7 @@ fn rules(style: &str) -> Vec<(String, String)> {
 const RECORDING: [&str; 6] = [
     ".brand.live #name-dot",
     ".chip.live",
-    ".act .button.primary.live",
+    ".act #record.live",
     "#small .handle.live .dot",
     "#small .record",
     "#small .record .record-dot",
