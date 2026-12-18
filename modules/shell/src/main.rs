@@ -44,7 +44,7 @@ use kitokey_shell::{
     named, player,
     providers::{self, OnlineOffered},
     recording::{self, Recording, Said, Source},
-    registry, search, sending, telling,
+    registry, search, sending,
     sessions::{self, Listed},
     settings::{self, After, Appearance, Engine, KeepAudio, Log, Settings},
     sound_check,
@@ -53,6 +53,7 @@ use kitokey_shell::{
     speeds::{self, Speeds, Step},
     spoken, store,
     summarising::{self, Summarising},
+    telling,
     transcription::{self, Hearer, Made, Transcription},
     trial, versions, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
@@ -1422,6 +1423,14 @@ fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32
     Ok(())
 }
 
+/// A transcript written, after a stop or a Refaire: the voices step started when a number is kept, on a
+/// thread of its own, the minutes never waiting for it (ADR-0023, D200).
+fn voices_after_written(app: &AppHandle, folder: &Path) {
+    let on = app.state::<Shell>().settings().voices;
+    let (app, folder) = (app.clone(), folder.to_path_buf());
+    std::thread::spawn(move || voices_run(&app, &folder, on, None));
+}
+
 /// The voices step for a meeting: its model fetched when absent, as Whisper's (D192), then started with
 /// the number given, or with the one kept when the transcript was written. A failure is logged only: the
 /// meeting keeps « Les autres ».
@@ -1429,7 +1438,10 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
     }
-    let Some(listed) = registry::voices(registry::SHIPPED).ok().and_then(|listed| listed.into_iter().next()) else {
+    let Some(listed) = registry::voices(registry::SHIPPED)
+        .ok()
+        .and_then(|listed| listed.into_iter().next())
+    else {
         return tracing::error!("shell.voices_unlisted");
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
@@ -5760,10 +5772,7 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         // The voices step on the transcript written, when a number is kept: on a thread of its own, the minutes
         // never waiting for it (ADR-0023, D200).
         if matches!(made, Made::Written(_)) {
-            let on = shell.settings().voices;
-            let folder = folder.clone();
-            let app = app.clone();
-            std::thread::spawn(move || voices_run(&app, &folder, on, None));
+            voices_after_written(&app, &folder);
         }
         // Made again and ready, its click opens the meeting as after a stop (D44); the minutes
         // made after it, theirs alone says it (D92).
@@ -5945,6 +5954,8 @@ fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
         let notice = words::made(&made, shell.language());
         match made {
             Made::Written(folder) => {
+                // The voices step, as after a Refaire: the number given while it was being made is waiting for it.
+                voices_after_written(&app, &folder);
                 // The minutes follow, when the settings said so as it ended; then their
                 // notification alone says the meeting is made (D44, D92).
                 if follows {
