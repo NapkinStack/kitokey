@@ -990,12 +990,13 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
    name and its ⋯, the default's chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
 .formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
 #settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
-.format-track { list-style: none; margin: 0; padding: 2px 2px var(--sp-3); display: flex; gap: var(--sp-3); overflow-x: auto; scroll-snap-type: x proximity; border-radius: var(--r-md); }
-.format-card { position: relative; flex: 0 0 176px; scroll-snap-align: start; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
+/* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
+.format-track { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); border-radius: var(--r-md); }
+.format-card { position: relative; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
 .format-card.new { padding: 0; border: 0; background: transparent; }
 .format-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .format-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-/* Its ⋯ menu opens upwards, over the thumbnail, inside the card: the track scrolls, and would cut a menu below it. */
+/* Its ⋯ menu opens upwards, over the thumbnail, inside the card: never past the section's bottom edge. */
 .format-card .menu { top: auto; bottom: calc(100% + var(--sp-1)); min-width: 0; width: max-content; }
 .format-default { position: absolute; top: var(--sp-3); right: var(--sp-3); }
 /* The thumbnail: a page reduced, its title a bar, each section its own title over two grey bars (D218). */

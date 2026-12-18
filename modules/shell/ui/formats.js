@@ -79,9 +79,8 @@ function formatsSection(words, locked) {
       box.dataset.group = key;
       const named = element("h3", "", heading);
       named.id = `formats-${key}-title`;
-      // A track that scrolls sideways (D218 7b): reached by Tab, its arrows scroll it; named by its group.
+      // The cards wrap (D218 7b's cards, never a sideways track: #868); the list named by its group.
       const track = element("ul", "format-track");
-      track.tabIndex = 0;
       track.setAttribute("aria-labelledby", named.id);
       track.append(...cards);
       box.append(named, track);

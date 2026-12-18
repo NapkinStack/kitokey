@@ -21301,7 +21301,11 @@ def formats_managed(now: dt.datetime) -> None:
     (meeting / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
-    kept = 'reminder = false\nformats_hidden = ["interview"]\n'
+    # Minutes made, and a way to make them: « Refaire… » is offered for the minutes only then (as in formats_redone).
+    (meeting / "minutes.md").write_text(
+        "---\ncontract: minutes/v1\nmade: 2026-12-18T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+        "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    kept = 'reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformats_hidden = ["interview"]\n'
     focused = "return document.activeElement?.id ?? null"
     offered = ("const p = document.getElementById('redo-format');"
                " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
