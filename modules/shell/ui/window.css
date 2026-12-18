@@ -300,10 +300,11 @@ select:hover { border-color: var(--edge); }
 /* The sidebar's gesture and the list's rows (D11's first board). */
 .act { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .act .dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: currentColor; }
-.act .button.primary.live { background: var(--red); }
-.act .button.primary.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
+/* Recording, it is red whatever its weight (D206: secondary beside a page's own primary), hovered too, its words on-accent. */
+.act #record.live { background: var(--red); border-color: transparent; color: var(--color-on-accent); }
+.act #record.live .dot { animation: beat var(--d-loop) var(--ease-in-out) infinite; }
 @keyframes beat { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .act .button.primary.live .dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .act #record.live .dot { animation: none; } }
 .session { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px 22px; }
 .session .length { font-size: 13px; font-variant-numeric: tabular-nums; }
 .chevron { color: var(--soft); font-size: 22px; line-height: 1; transition: transform var(--d-fast) var(--ease-out); }
@@ -414,8 +415,9 @@ body.small-window .frame { display: none; }
 #small .bar-row .icon-button { width: 32px; min-height: 32px; }
 /* The row's buttons keep their 32 px: the meters give way where the row is full. */
 #small .bar-row button { flex: none; white-space: nowrap; }
-/* No focus ring in the row until the keyboard is used (D125): `keyed`, set by a key, taken away by the pointer. */
-#small:not(.keyed) .bar-row button:focus-visible { outline: none; }
+/* No focus ring in the row until the keyboard is used (D125): the page's one marker of it, `data-keys`, set by a key and
+   taken away by the pointer (D205, #1314). */
+:root:not([data-keys]) #small .bar-row button:focus-visible { outline: none; }
 #small .bar-lock[aria-pressed="true"] { color: var(--ok); }
 #small .bar-lock .lock { color: inherit; }
 /* The row's items spaced by its gap alone (Round 4): the separator, the handle and the meters keep no margin of their own. */
