@@ -7892,6 +7892,14 @@ def voices_number_asked(now: dt.datetime) -> None:
               and browser.execute_script(focused) == "voices-exact" and hint() == 3,
               [browser.execute_script("return document.getElementById('voices-exact-said')?.textContent"), browser.execute_script(focused), hint()])
         browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("21", Keys.ENTER)
+        time.sleep(1)
+        above = [browser.execute_script("const s = document.getElementById('voices-exact-said'); return s && !s.hidden"),
+                 browser.execute_script("return document.getElementById('voices-exact')?.getAttribute('aria-invalid') ?? null"),
+                 browser.execute_script(focused), hint()]
+        check("21 refused, past the upper bound: the field still invalid and focused, nothing written (ines, #1722)",
+              above == [True, "true", "voices-exact", 3], above)
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
         keys("7", Keys.ENTER)
         seven = wait_for(browser, lambda b: hint() == 7 and b.execute_script(said) == "7 personnes vous parlaient.", 5)
         check("7 and Enter: kept, said « 7 personnes vous parlaient. »", seven, [hint(), browser.execute_script(said)])
@@ -7901,12 +7909,20 @@ def voices_number_asked(now: dt.datetime) -> None:
         # The question's words a node marked now: through « 5+ » and « Retour » the live line keeps them, never says them again.
         browser.execute_script("const t = document.getElementById('voices-line')?.firstChild; if (t) t.dwAsked = true")
         browser.execute_script("document.getElementById('voices-more').labels[0].click()")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
+        reopened = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
+        opened = [bool(reopened), browser.execute_script("return document.getElementById('voices-exact')?.value ?? null"),
+                  browser.execute_script(focused)]
+        check("« 5+ », already checked, clicked: the exact number's field opens, 7 in it, focused (ines, #1722)",
+              opened == [True, "7", "voices-exact"], opened)
+        if not reopened:
+            return
         browser.find_element(By.ID, "voices-exact-back").click()
         back = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-1") and not b.find_elements(By.ID, "voices-exact"), 5)
         unsaid = browser.execute_script("return document.getElementById('voices-line')?.firstChild?.dwAsked === true")
-        check("« Retour » gives the answers back, nothing changed, the question not said again (its words the same node"
-              " in the live line through « 5+ » and « Retour »)", back and hint() == 7 and unsaid, [back, hint(), unsaid])
+        check("« Retour » gives the answers back, nothing changed, the focus on « 5+ » that holds the 7 kept, the question"
+              " not said again (its words the same node in the live line through « 5+ » and « Retour »)",
+              back and hint() == 7 and unsaid and browser.execute_script(focused) == "voices-more",
+              [back, hint(), unsaid, browser.execute_script(focused)])
         browser.execute_script("document.getElementById('voices-1').labels[0].click()")
         one = wait_for(browser, lambda b: hint() == 1 and b.execute_script(said) == "1 personne vous parlait.", 5)
         check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
@@ -7918,6 +7934,20 @@ def voices_number_asked(now: dt.datetime) -> None:
         for meeting, why in ((alone, "no line of the call"), (undated, "a transcript not dated")):
             page(meeting)
             check(f"{why}: nothing asked", browser.execute_script(region) is None)
+        # The focus leaving the answers with another number chosen by the arrows answers it, once (ines, #1722).
+        page(called)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-change"), 5)
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.execute_script(focused) == "voices-1", 5)
+        browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.TAB)
+        wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        time.sleep(1)
+        left = [browser.execute_script("return window.given"), hint(), browser.execute_script(said)]
+        browser.execute_script("window.restore()")
+        check("the arrows to « 3 », then Tab out of the answers: answered once, « 3 » kept and said", left == [1, 3, "3 personnes vous parlaient."], left)
         # Settings' « Après un enregistrement »: « Distinguer les voix des autres », on by default; off, nothing asked.
         browser.execute_script("location.hash = '#/settings/listening'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
