@@ -750,6 +750,28 @@ def layout_audit(browser, name: str) -> None:
           " label, a dialog's rows 12 px apart, sibling cards aligned (D157)", not faults, faults)
 
 
+# D206 (#1236): the primary buttons a view shows — the top modal dialog's when one is open, else the page's outside any
+# modal dialog —, by their id or words; null on the gallery (#/gallery), which shows every variant on purpose. Named VIEW_:
+# the header's PRIMARIES, defined further down, once shadowed it, and every shot read the sidebar alone (probe 3d6d888a).
+VIEW_PRIMARIES = ("if (location.hash.startsWith('#/gallery')) return null;"
+                  " const shown = (e) => e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true });"
+                  " const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).pop();"
+                  " return [...(modal || document).querySelectorAll('.button.primary')]"
+                  "   .filter((b) => shown(b) && (modal || !b.closest('dialog[open]:modal')))"
+                  "   .map((b) => b.id || b.textContent.trim())")
+
+
+def pane_lead(browser) -> list[str]:
+    """D206: the pane's own primary actions shown, by id or words."""
+    return browser.execute_script("return [...document.getElementById('pane').querySelectorAll('.button.primary')]"
+                                  ".filter((b) => b.checkVisibility()).map((b) => b.id || b.textContent.trim())")
+
+
+def sidebar_lead(browser) -> list[str]:
+    """D206: the sidebar's primary as it should be drawn — « Démarrer » when the pane shows no primary of its own, else none."""
+    return [] if pane_lead(browser) else ["record"]
+
+
 def shot(browser, name: str, outside: str | None = None) -> None:
     """The page as it is, saved where KITOKEY_SCREENSHOTS says: for an eye against D11's boards. One
     whose name says its theme is measured: a light one light, a dark one dark (D89), its mean
@@ -761,6 +783,9 @@ def shot(browser, name: str, outside: str | None = None) -> None:
         Path(folder).mkdir(parents=True, exist_ok=True)
         browser.save_screenshot(str(Path(folder) / f"{name}.png"))
         layout_audit(browser, name)
+        primaries = browser.execute_script(VIEW_PRIMARIES)
+        check(f"{name}: at most one primary action in the view — the open modal dialog, else the page (D206, #1236; GNOME HIG,"
+              " Apple HIG: one default action)", primaries is None or len(primaries) <= 1, primaries)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
             said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
@@ -11179,30 +11204,60 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 kept = seen(browser, control).get("focused")
                 check(f"{short}, {width} px: « {control['name']} » ({label}): its tooltip on hover and on focus; Escape hides it, the focus kept (D144 3, WCAG 1.4.13)",
                       hovered and keyed and hushed and kept, [hovered, keyed, hushed, kept, seen(browser, control)])
-            # Hoverable and persistent (SC 1.4.13): « ⋯ » hovered, the pointer moved onto its tooltip, and 5 s later still shown;
-            # the focus on another icon-only control, its tooltip shown 5 s later too.
+            # Persistent (SC 1.4.13): the focus on the switch beside « ⋯ » — its tooltip wide, the one #1588 saw lying over
+            # « ⋯ »'s —, its tooltip still shown 5 s later. One tooltip at a time (D207, #1588; GitHub Primer, MUI): the
+            # pointer resting on « ⋯ », only « ⋯ »'s shows; hoverable, the pointer moved onto it, and 5 s later still the one
+            # shown; Escape hides it, the focus kept on the switch (SC 1.4.13 Dismissible).
             more = next(c for c in controls if c["id"] == "more-open")
-            # The last one found, away from « ⋯ »: the switch beside it, its tooltip wide, would lie over « ⋯ »'s.
-            other = next((c for c in reversed(controls) if c["id"] not in ("more-open", "confidential-switch")), None)
+            other = next((c for c in controls if c["id"] == "confidential-switch"), None) \
+                or next((c for c in reversed(controls) if c["id"] != "more-open"), None)
+            TIPS = ("return [...document.querySelectorAll('.tooltip')].filter((t) => t.getClientRects().length"
+                    " && getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0').map((t) => t.id)")
             browser.execute_script("document.activeElement?.blur()")
+            ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+            focused = []
             if other:
                 ActionChains(browser).send_keys(Keys.SHIFT).perform()
                 browser.execute_script("arguments[0].focus()", browser.find_element(*pick(other)))
+                time.sleep(5)
+                focused = browser.execute_script(TIPS)
             button = browser.find_element(By.ID, "more-open")
             ActionChains(browser).move_to_element(button).perform()
             wait_for(browser, lambda b: seen(b, more).get("shown"), 2)
+            hovered = browser.execute_script(TIPS)
             tip = browser.execute_script("return document.getElementById('more-open').closest('.tipped')?.querySelector(':scope > .tooltip') ?? null")
             onto = False
             if tip is not None:
                 ActionChains(browser).move_to_element_with_offset(button, 0, button.size["height"] // 2 + 2).perform()
                 time.sleep(0.3)
-                ActionChains(browser).move_to_element(tip).perform()
+                # The pointer moved where the tooltip is drawn, as a hand moves it: whatever lies on top there gets it — never
+                # the driver's own move to the node, which raises on a tooltip another covers (i-l-d207-red-3911518).
+                by = browser.execute_script("const b = arguments[0].getBoundingClientRect(), t = arguments[1].getBoundingClientRect();"
+                                            " return [Math.round(t.x + t.width / 2 - b.x - b.width / 2), Math.round(t.y + t.height / 2 - b.y - b.height / 2)]",
+                                            button, tip)
+                ActionChains(browser).move_to_element_with_offset(button, by[0], by[1]).perform()
                 time.sleep(0.3)
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
-            later = [bool(seen(browser, more).get("shown")), bool(seen(browser, other).get("shown")) if other else True]
-            check(f"{short}, {width} px: the pointer moves onto « ⋯ »'s tooltip, kept; 5 s later it and the focused control's still shown (D144 3, WCAG 1.4.13)",
-                  onto and later == [True, True], [onto, later])
+            later = browser.execute_script(TIPS)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
+            escaped = browser.execute_script(TIPS)
+            # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
+            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714).
+            ActionChains(browser).move_to_element(button).perform()
+            time.sleep(0.3)
+            ActionChains(browser).move_to_element_with_offset(button, 2, 2).perform()
+            time.sleep(0.3)
+            within = browser.execute_script(TIPS)
+            kept = bool(other) and bool(seen(browser, other).get("focused"))
+            alone = [more["id"] + "-tip"]
+            check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
+                  bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
+            check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
+                  " later; Escape hides it, still hidden as the pointer moves within « ⋯ », the focus kept (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and within == [] and kept,
+                  [hovered, onto, later, escaped, within, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
@@ -13392,6 +13447,21 @@ def renaming(now: dt.datetime) -> None:
         # the dot at once — read in between, the two reds differ (twice in #1619's short attests at 84e74c8).
         wait_for(browser, lambda b: b.execute_script(dot) == [True, True, True, True], 2)
         check("recording: the name's dot red and 1.375 times larger, the cut following (D89)", browser.execute_script(dot) == [True, True, True, True], browser.execute_script(dot))
+        # Recording beside a page's own primary — « Transcrire » on a meeting not transcribed —: « Enregistrer » secondary (D206),
+        # still red, hovered too (ines on #1714).
+        browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
+        wait_for(browser, lambda b: pane_lead(b) and "secondary" in b.find_element(By.ID, "record").get_attribute("class").split(), 10)
+        RED = ("const t = document.createElement('i'); t.style.color = 'var(--red)'; document.body.append(t);"
+               " const red = getComputedStyle(t).color; t.remove(); const r = document.getElementById('record');"
+               " return [r.classList.contains('secondary'), r.classList.contains('live'), getComputedStyle(r).backgroundColor === red]")
+        beside = browser.execute_script(RED)
+        ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).perform()
+        time.sleep(0.3)
+        hovered = browser.execute_script(RED)
+        ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, ".brand")).perform()
+        check("recording beside a page's « Transcrire »: « Enregistrer » secondary and red, hovered too (D206)",
+              pane_lead(browser) == ["make-transcript"] and beside == [True, True, True] and hovered == [True, True, True],
+              [pane_lead(browser), beside, hovered])
         browser.execute_script(f"location.hash = '#/meeting/{recording.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "rename") and b.execute_script("return document.getElementById('meeting').dataset.name") == recording.name, 10)
         name(browser, "En direct", Keys.ENTER)
@@ -16499,22 +16569,21 @@ def two_panes(now: dt.datetime) -> None:
         keys = browser.execute_script("const k = document.getElementById('empty-keys'); return [!!k && k.offsetParent !== null, k && k.textContent, document.getElementById('record').title]")
         # The window's own Ctrl+R first (D128), then the desktop's, which works from anywhere.
         check("no meeting: the shortcut said beside what to do, and in the button's tooltip (D89, D128)", keys[0] and keys[1] and keys[2] == f"Start recording (Ctrl+R · {keys[1]})", keys)
-        # At most one primary action a region (#775, the coordinator for D150, 2026-12-08: GNOME HIG's one suggested action
-        # a view, the sidebar its own): the sidebar's « Démarrer », the pane's start (the UX audit's M5); the folder a
-        # discreet line under it.
+        # One primary action in the view (D206, #1236, superseding #775's one a region): the pane's start (the UX audit's
+        # M5, D150), the sidebar's « Démarrer » then secondary; the folder a discreet line under it.
         regions = ("return Object.fromEntries(['sidebar', 'pane'].map((r) => [r, [...document.querySelectorAll(`#${r} button.primary`)]"
                    ".filter((b) => b.offsetParent !== null).map((b) => b.id)]))")
         primaries = browser.execute_script(regions)
         under = browser.execute_script("const r = document.getElementById('empty-record').getBoundingClientRect(), f = document.getElementById('empty-folder');"
                                        " return f.offsetParent !== null && f.getBoundingClientRect().top >= r.bottom")
-        check("no meeting: one primary action a region, the sidebar's « Démarrer », the pane's start; the folder said under it, never in its sentence (#775, D150)",
-              primaries == {"sidebar": ["record"], "pane": ["empty-record"]} and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
+        check("no meeting: one primary action in the view, the pane's start, the sidebar's « Démarrer » secondary; the folder said under it, never in its sentence (#775, D150, D206)",
+              primaries == {"sidebar": [], "pane": ["empty-record"]} and under and browser.find_element(By.ID, "none").text == "No meeting yet.", (primaries, under))
         # The same reading red with two in the pane: the example made primary a moment, read, put back.
         browser.execute_script("document.getElementById('empty-example').classList.add('primary')")
         doubled = browser.execute_script(regions)
         browser.execute_script("document.getElementById('empty-example').classList.remove('primary')")
         check("no meeting: two primary actions in the pane are read as two, which the check above refuses (#775, D150)",
-              doubled["pane"] == ["empty-record", "empty-example"] and doubled != {"sidebar": ["record"], "pane": ["empty-record"]}, doubled)
+              doubled["pane"] == ["empty-record", "empty-example"] and doubled != {"sidebar": [], "pane": ["empty-record"]}, doubled)
         empty_led(browser, "no meeting")
         browser.set_window_size(420, 400)
         narrow = wait_for(browser, lambda b: b.find_element(By.ID, "sidebar").is_displayed() and b.find_element(By.ID, "none").is_displayed(), 5)
@@ -17345,6 +17414,19 @@ def player_when_it_plays(now: dt.datetime) -> None:
     session(unplayable, now - dt.timedelta(days=3), 1, {"local.wav": 4000})
     for folder in (playable, freed, unplayable):
         (folder / "transcript.jsonl").write_text(lines)
+    # Its audio freed, and neither a transcript nor a summary made (D217, #1229): the note promises nothing left.
+    bare = meetings / "2026-10-19_10-00"
+    session(bare, now - dt.timedelta(days=4), 1, {})
+    # Its audio freed, its summary kept with no transcript, then both kept: each named as the meeting holds it (D217, ines on #1714).
+    MADE = ("---\ncontract: minutes/v1\nmade: 2026-10-21T11:30:00+02:00\nprovider: local\nmodel: qwen3:8b\n"
+            "context: null\n---\n\n## A\n\nUn point.\n\n## B\n\n## C\n")
+    summarised = meetings / "2026-10-18_10-00"
+    session(summarised, now - dt.timedelta(days=5), 1, {})
+    (summarised / "minutes.md").write_text(MADE)
+    kept = meetings / "2026-10-17_10-00"
+    session(kept, now - dt.timedelta(days=6), 1, {})
+    (kept / "transcript.jsonl").write_text(lines)
+    (kept / "minutes.md").write_text(MADE)
     PLAYER = ("const m = document.getElementById('meeting'), c = m.querySelector('.drawn'), n = document.getElementById('no-player'),"
               " cols = m.querySelector('.columns');"
               " return {name: m.dataset.name, card: !!c && c.getClientRects().length > 0, play: !!document.getElementById('play'),"
@@ -17396,6 +17478,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
         got = shown(browser, freed.name)
         check("its audio freed: no player's card, no « Écouter »; one muted line says why, above the tabs",
               not got["card"] and not got["play"] and "supprimé" in (got["note"] or "") and got["muted"] and got["above"], got)
+        # It holds its transcript and no summary: the note names the transcript alone (D217, #1229).
+        check("its audio freed, its transcript kept, no summary: the note names the transcript, never a summary (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. La transcription reste.", got["note"])
         violations = axe_violations(browser)
         check("the page with no player: no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
         got = shown(browser, unplayable.name)
@@ -17403,6 +17488,15 @@ def player_when_it_plays(now: dt.datetime) -> None:
               not got["card"] and not got["play"] and "ne peut pas être lu" in (got["note"] or "") and got["muted"] and got["above"], got)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d121-no-player-1100-{theme}", theme)
+        got = shown(browser, bare.name)
+        check("its audio freed, no transcript, no summary: the note says the audio was deleted and promises nothing left (D217)",
+              not got["card"] and not got["play"] and (got["note"] or "") == "L’audio a été supprimé pour faire de la place." and got["muted"] and got["above"], got)
+        got = shown(browser, summarised.name)
+        check("its audio freed, its summary kept, no transcript: the note names the summary, never a transcript (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. Le compte rendu reste.", got["note"])
+        got = shown(browser, kept.name)
+        check("its audio freed, its transcript and its summary kept: the note names both (D217)",
+              (got["note"] or "") == "L’audio a été supprimé pour faire de la place. La transcription et le compte rendu restent.", got["note"])
         # 420 px, a phone's width: « Détails » folded, the player and the tabs within the first screen (the audit's 420 row).
         browser.set_window_size(420, 800)
         shown(browser, playable.name)
@@ -19650,7 +19744,8 @@ def window_looks(now: dt.datetime) -> None:
         # Drawn, and seen: stroked in the text's colour, the size of the text; a rule of another name once hid it.
         drawn = browser.execute_script("const v = document.querySelector('#small-link svg'), c = getComputedStyle(v), p = getComputedStyle(v.parentElement); return [c.stroke === p.color, c.fill, parseFloat(c.width) === parseFloat(p.fontSize), parseFloat(c.height) === parseFloat(p.fontSize)]")
         check("the icon is stroked, the size of its text", drawn == [True, "none", True, True], drawn)
-        check("the header shows one primary action", browser.execute_script(PRIMARIES) == ["record"], browser.execute_script(PRIMARIES))
+        check("the header shows one primary action, unless the pane shows its own (D206)", browser.execute_script(PRIMARIES) == sidebar_lead(browser),
+              [browser.execute_script(PRIMARIES), sidebar_lead(browser)])
         # D89: the accepted name, alone in the text's ink as its board draws it — no mark, no word written beside it (the decider,
         # 2026-11-09); controls of 32 px; fields bordered with --edge.
         brand = browser.execute_script(
@@ -19705,14 +19800,19 @@ def window_looks(now: dt.datetime) -> None:
                                "   ? real.invoke(asked, ...rest).then((a) => ({ ...a, refused: window.refusedNow })) : real.invoke(asked, ...rest) };"
                                " window.restoreRefused = () => { window.__TAURI__.core = real; };")
         swapped = []
-        for state, wanted in ((True, ["buy"]), (False, ["record"])):
+        for state in (True, False):
             browser.execute_script("window.refusedNow = arguments[0]", state)
-            wait_for(browser, lambda b: b.execute_script(PRIMARIES) == wanted, 5)
+            # One primary in the whole view (D206): the pane's own when it shows one, else the sidebar's — « Acheter Kitokey »
+            # the trial over (D69), « Démarrer » once bought; « Acheter » then secondary, still shown.
+            wanted = lambda b: pane_lead(b) or (["buy"] if state else ["record"])
+            wait_for(browser, lambda b: b.execute_script(VIEW_PRIMARIES) == wanted(b), 5)
             # Past one more poll: the shell's word stays.
             time.sleep(1.6)
-            swapped.append(browser.execute_script(PRIMARIES))
+            swapped.append([browser.execute_script(VIEW_PRIMARIES), wanted(browser), browser.find_element(By.ID, "buy").is_displayed()])
         browser.execute_script("window.restoreRefused()")
-        check("the trial over, one primary still: « Acheter Kitokey », then the recording's again", swapped == [["buy"], ["record"]], swapped)
+        check("the trial over, one primary in the view: the pane's own, else « Acheter Kitokey », still shown; then the pane's or « Démarrer » again (D206, D69)",
+              len(swapped) == 2 and all(seen == lead and len(seen) == 1 for seen, lead, _ in swapped)
+              and swapped[0][2] and not swapped[1][2], swapped)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d69-full-{theme}", theme)
         # A chip turning: the making stood in, then the minutes there.
