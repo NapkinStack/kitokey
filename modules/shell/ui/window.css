@@ -552,7 +552,7 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
    answers the design system's segmented control, each 44 px (WCAG 2.2 2.5.8); answered, one line and « Modifier ». */
 #voices-asked { padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--color-surface); }
 #voices-asked fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--sp-2); }
-#voices-asked legend { padding: 0; margin-bottom: var(--sp-1); font-weight: 600; }
+#voices-line { margin: 0 0 var(--sp-2); font-weight: 600; }
 #voices-asked .hint { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
 #voices-asked .seg { justify-self: start; }
 #voices-asked .seg > label { min-height: 44px; min-width: 52px; justify-content: center; }
@@ -561,8 +561,9 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #voices-exact { width: 88px; min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid; border-color: var(--line);
   border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 #voices-asked .note.warn { margin: 0; }
-#voices-asked .said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; }
-#voices-asked .said > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+#voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
+#voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* Still, never a partial fill, which reads as progress: the whole track striped --color-accent on --color-sunken, a
    pattern a step done (one fill) does not have (WCAG 2.2 SC 2.3.3, 1.4.1; #954). */
 @media (prefers-reduced-motion: reduce) { #making .bar[data-state="running"] > i { width: 100%; animation: none; background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, transparent 6px 10px); } }

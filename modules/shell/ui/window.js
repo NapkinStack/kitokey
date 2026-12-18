@@ -4677,8 +4677,19 @@ function voicesQuestion(session, given, words, same) {
   if (kept && kept.dataset.key === key) return kept;
   const region = kept || element("section", "voices-asked");
   region.id = "voices-asked";
-  region.setAttribute("role", "status");
   region.dataset.key = key;
+  // One live line, the same node from the question to its answer (ines' review of #1722): it asks, then says what was
+  // kept, and only it is announced; the rest of the region is redrawn around it.
+  const line = region.querySelector("#voices-line") || element("p");
+  line.id = "voices-line";
+  line.setAttribute("role", "status");
+  const show = (said, ...rest) => {
+    for (const child of [...region.children]) if (child !== line) child.remove();
+    if (line.parentNode !== region) region.prepend(line);
+    region.classList.toggle("is-said", said);
+    region.append(...rest);
+    return region;
+  };
   const answer = async (hint) => {
     try {
       await window.__TAURI__.core.invoke("voices_given", { name, hint });
@@ -4695,20 +4706,18 @@ function voicesQuestion(session, given, words, same) {
     document.getElementById(focus)?.focus();
   };
   if (open === "said") {
-    const said = element("p", "said");
-    said.append(icon("users"), element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given)));
-    said.lastChild.id = "voices-said";
+    line.replaceChildren(icon("users"), element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given)));
+    line.lastChild.id = "voices-said";
     const change = element("button", "button secondary", words.voices_change);
     change.type = "button";
     change.id = "voices-change";
     change.setAttribute("aria-describedby", "voices-said");
     change.addEventListener("click", () => reopen("ask", given > 4 ? "voices-more" : given ? `voices-${given}` : "voices-1"));
-    said.append(change);
-    region.replaceChildren(said);
-    return region;
+    return show(true, change);
   }
+  line.replaceChildren(words.voices_asked);
   const set = element("fieldset", "voices-number");
-  const legend = element("legend", "", words.voices_asked);
+  set.setAttribute("aria-labelledby", "voices-line");
   if (open === "exact") {
     const field = element("input");
     field.type = "number";
@@ -4743,9 +4752,8 @@ function voicesQuestion(session, given, words, same) {
       }
       answer(number);
     });
-    set.append(legend, form, hint, refused);
-    region.replaceChildren(set);
-    return region;
+    set.append(form, hint, refused);
+    return show(false, set);
   }
   const hint = element("p", "hint", words.voices_asked_hint);
   hint.id = "voices-hint";
@@ -4782,9 +4790,8 @@ function voicesQuestion(session, given, words, same) {
     const checked = radios.find((radio) => radio.checked && radio.id !== "voices-more");
     if (!group.contains(event.relatedTarget) && checked && Number(checked.value) !== given) answer(Number(checked.value));
   });
-  set.append(legend, hint, group);
-  region.replaceChildren(set);
-  return region;
+  set.append(hint, group);
+  return show(false, set);
 }
 
 function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on }, words) {
