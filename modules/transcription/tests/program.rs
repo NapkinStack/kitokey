@@ -29,6 +29,15 @@ fn what_cannot_be_heard_is_refused_in_one_sentence_before_anything_is_written() 
         (vec![folder, "--model", model], "is not a session"),
         (vec![folder], "usage: kitokey-transcription"),
         (vec![folder, "--model", model, "--language"], "usage: kitokey-transcription"),
+        // `--processor` is Whisper's alone, and comes last (D203).
+        (
+            vec![folder, "--model", model, "--processor", "--language", "fr"],
+            "usage: kitokey-transcription",
+        ),
+        (
+            vec![folder, "--engine", "speechanalyzer", "--language", "fr", "--processor"],
+            "usage: kitokey-transcription",
+        ),
     ] {
         let (ok, out, err) = run(&args);
         assert!(
@@ -47,6 +56,20 @@ fn what_cannot_be_heard_is_refused_in_one_sentence_before_anything_is_written() 
             "the model is not a file that can be read",
         ),
         (vec![folder, "--model", model], "the model could not be loaded"),
+        // Each form `main.rs` takes with `--processor` reaches the model (D203).
+        (vec![folder, "--model", model, "--processor"], "the model could not be loaded"),
+        (
+            vec![folder, "--model", model, "--language", "fr", "--processor"],
+            "the model could not be loaded",
+        ),
+        (
+            vec![folder, "--language", "fr", "--model", model, "--processor"],
+            "the model could not be loaded",
+        ),
+        (
+            vec![folder, "--model", model, "--language", "Français", "--processor"],
+            "the language is a code",
+        ),
         (vec![folder, "--model", model, "--language", "Français"], "the language is a code"),
         // A code the engine does not know, and its own word for "detect it", are refused too.
         (vec![folder, "--model", model, "--language", "zz"], "the language is a code"),
@@ -86,6 +109,46 @@ fn what_cannot_be_heard_is_refused_in_one_sentence_before_anything_is_written() 
         !session.path().join("transcript.jsonl").exists(),
         "a transcript was started with nothing to hear it"
     );
+}
+
+/// Each form `main.rs` takes reaches `Whisper::load` with `--processor` as it was given (D203):
+/// read on the log's `transcription.loading`, written before a model that is none is refused.
+#[test]
+fn the_processor_asked_reaches_the_model_in_each_form() {
+    let session = tempfile::tempdir().unwrap();
+    let folder = session.path().to_str().unwrap();
+    let model = session.path().join("a-model.bin");
+    fs::write(&model, "not a model").unwrap();
+    let model = model.to_str().unwrap();
+    let empty = b"RIFF\xff\xff\xff\xffWAVEfmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\xff\xff\xff\xff";
+    fs::write(session.path().join("session.json"), r#"{"contract":"session-audio/v1"}"#).unwrap();
+    fs::write(session.path().join("me.wav"), empty).unwrap();
+    fs::write(session.path().join("others.wav"), empty).unwrap();
+    for (args, processor) in [
+        (vec![folder, "--model", model], false),
+        (vec![folder, "--model", model, "--language", "fr"], false),
+        (vec![folder, "--language", "fr", "--model", model], false),
+        (vec![folder, "--model", model, "--processor"], true),
+        (vec![folder, "--model", model, "--language", "fr", "--processor"], true),
+        (vec![folder, "--language", "fr", "--model", model, "--processor"], true),
+    ] {
+        let logs = tempfile::tempdir().unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_kitokey-transcription"))
+            .args(&args)
+            .env("KITOKEY_LOG_DIR", logs.path())
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{args:?}");
+        let files: Vec<_> = fs::read_dir(logs.path()).unwrap().map(|entry| entry.unwrap().path()).collect();
+        let text = fs::read_to_string(&files[0]).unwrap();
+        let loading: Vec<_> = text
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .filter(|line| line["message"] == "transcription.loading")
+            .map(|line| line["processor"].as_bool())
+            .collect();
+        assert_eq!(loading, [Some(processor)], "{args:?}: {text}");
+    }
 }
 
 #[test]

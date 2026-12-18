@@ -1,0 +1,25 @@
+[package]
+name = "kitokey-voices"
+version = "0.1.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+# The voices step (ADR-0023, D199): a program of its own, beside the transcription's, so that
+# sherpa-onnx (built with the static C runtime on Windows) and whisper.cpp are never linked together.
+[dependencies]
+kitokey-transcription = { path = "..", default-features = false }
+# k2-fsa's own binding to sherpa-onnx's C API. Its build script takes the prebuilt library from
+# SHERPA_ONNX_ARCHIVE_DIR (.cargo/config.toml), which build.rs checks against sherpa-onnx.sha256:
+# the exact version, since the sums are of its archives.
+sherpa-onnx = "=2.0.4"
+# As the transcription program writes its own: `made` (RFC 3339), the files, the log.
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+serde_json = "1.0.154"
+tracing = "0.1.44"
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+sha2 = "0.10"
