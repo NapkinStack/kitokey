@@ -48,6 +48,7 @@ pub mod speeds;
 pub mod spoken;
 pub mod store;
 pub mod summarising;
+pub mod telling;
 pub mod transcription;
 pub mod trial;
 pub mod versions;

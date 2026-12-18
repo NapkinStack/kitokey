@@ -53,6 +53,7 @@ use kitokey_shell::{
     speeds::{self, Speeds, Step},
     spoken, store,
     summarising::{self, Summarising},
+    telling,
     transcription::{self, Hearer, Made, Transcription},
     trial, versions, voices,
     words::{self, Failure, Language, Notice, Refusal, Told, Trouble},
@@ -231,6 +232,8 @@ struct Shell {
     holders: Mutex<std::collections::BTreeSet<u64>>,
     /// `kitokey-llm`, started when a summary needs it, stopped once idle and when Kitokey ends (D143).
     llm: llm::Engine,
+    /// The voices steps running, one at most a meeting (ADR-0023, D200): never waited for.
+    voices: telling::Steps,
 }
 
 impl Shell {
@@ -399,6 +402,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             listed,
+            voices_given,
             searched,
             search_warmed,
             destination_added,
@@ -582,6 +586,7 @@ fn main() {
                 settings_read: Mutex::new(read.is_ok()),
                 saving: Mutex::new(()),
                 llm: llm::Engine::new(llm_launch()),
+                voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -707,7 +712,11 @@ fn main() {
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
             // No engine left behind (D143), and Kitokey never held by one still starting: bounded, the
             // engine's 120 s to be ready would keep Kitokey alive after its window and its SIGTERM (#1493).
-            RunEvent::Exit => app.state::<Shell>().llm.stop_within(Duration::from_millis(500)),
+            RunEvent::Exit => {
+                let shell = app.state::<Shell>();
+                shell.voices.end();
+                shell.llm.stop_within(Duration::from_millis(500));
+            }
             _ => {}
         }
     });
@@ -735,6 +744,7 @@ fn ends_on_sigterm(app: &AppHandle) {
         // The engine first: at a logout the display goes with the bus that sent SIGTERM, and GDK then
         // ends the process at once, RunEvent::Exit never reached (D143, the release run of 2026-12-07).
         shell.llm.stop_within(Duration::from_millis(500));
+        shell.voices.end();
         tracing::info!("shell.terminated");
         let tokens: Vec<Cancel> = [&shell.transcript_token, &shell.minutes_token]
             .into_iter()
@@ -1401,6 +1411,52 @@ fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: String) -> Resul
     let folder = session_folder(&shell, &name)?;
     make_minutes(&app, folder);
     Ok(())
+}
+
+/// The number of voices a person gave a meeting (ADR-0023, D200): kept, and the voices step started
+/// with it once its transcript is complete — the one running stopped first. Returns at once.
+#[tauri::command]
+fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    let on = shell.settings().voices;
+    std::thread::spawn(move || voices_run(&app, &folder, on, Some(hint)));
+    Ok(())
+}
+
+/// A transcript written, after a stop or a Refaire: the voices step started when a number is kept, on a
+/// thread of its own, the minutes never waiting for it (ADR-0023, D200).
+fn voices_after_written(app: &AppHandle, folder: &Path) {
+    let on = app.state::<Shell>().settings().voices;
+    let (app, folder) = (app.clone(), folder.to_path_buf());
+    std::thread::spawn(move || voices_run(&app, &folder, on, None));
+}
+
+/// The voices step for a meeting: its model fetched when absent, as Whisper's (D192), then started with
+/// the number given, or with the one kept when the transcript was written. A failure is logged only: the
+/// meeting keeps « Les autres ».
+fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
+    if !on || (given.is_none() && telling::hint(folder).is_none()) {
+        return;
+    }
+    let Some(listed) = registry::voices(registry::SHIPPED)
+        .ok()
+        .and_then(|listed| listed.into_iter().next())
+    else {
+        return tracing::error!("shell.voices_unlisted");
+    };
+    // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
+    let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
+        .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
+        .ok();
+    let steps = &app.state::<Shell>().voices;
+    let started = match (given, &model) {
+        (Some(hint), _) => steps.given(folder, hint, model.as_ref(), on),
+        (None, Some(model)) => steps.written(folder, model, on),
+        (None, None) => return,
+    };
+    if let Err(error) = started {
+        tracing::error!(detail = %error, "shell.voices_not_started");
+    }
 }
 
 /// *Try again*, on a meeting whose minutes were not made: asked as they were last, with the model
@@ -5717,6 +5773,11 @@ fn retranscribe(app: &AppHandle, folder: PathBuf, again: Again, cancel: Cancel) 
         if cancel.cancelled() {
             return transcribe_next(&app);
         }
+        // The voices step on the transcript written, when a number is kept: on a thread of its own, the minutes
+        // never waiting for it (ADR-0023, D200).
+        if matches!(made, Made::Written(_)) {
+            voices_after_written(&app, &folder);
+        }
         // Made again and ready, its click opens the meeting as after a stop (D44); the minutes
         // made after it, theirs alone says it (D92).
         match &made {
@@ -5897,6 +5958,8 @@ fn transcribe(app: &AppHandle, folder: PathBuf, cancel: Cancel) {
         let notice = words::made(&made, shell.language());
         match made {
             Made::Written(folder) => {
+                // The voices step, as after a Refaire: the number given while it was being made is waiting for it.
+                voices_after_written(&app, &folder);
                 // The minutes follow, when the settings said so as it ended; then their
                 // notification alone says the meeting is made (D44, D92).
                 if follows {
