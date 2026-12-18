@@ -145,6 +145,43 @@ deliverables:
     state: ready
     acceptance:
       - "Given a recording ended, when the steps run, then the progress is D218's accepted screen: each step named — transcription, voices, minutes — with its pictogram, a check and the word once done, no logo, and the time left once a step has run 10 s; held by the e2e with fake steps, its shots beside D218's"
+  - id: D233
+    title: "No source file of the shell grows past 1000 lines, and the ones past it today only shrink"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `modules/shell`'s `src`, `ui`, `scripts` and `tests` sources, when the module's tests run, then each file is at most 1000 lines, but for the files a committed baseline names with their count of the day; a new file over 1000, or a named file over its count, fails; a named file under its count fails until its line is lowered or removed, so the list only shrinks, as ESLint's bulk suppressions do (pylint's `max-module-lines` default, 1000); held by a test of the shell, red on a stand-in file of 1001 lines"
+      - "Given the layout the split follows, when `modules/shell/AGENTS.md` is read, then its internal conventions say it: one folder per area (`src/app/`, `src/words/`, `ui/window/`, `scripts/e2e/`), each file named after the screen or the responsibility it holds, none under about 100 lines, no catch-all such as `utils`; held by the review"
+  - id: D234
+    title: "The window's end-to-end scenarios live in one file per screen, the runner alone in `e2e_window.py`, the suite unchanged"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given the split, when `scripts/e2e_only.py --asked` and `scripts/e2e_shards.py` run at main and at the head, then they give the same scenario names in the same order and the same shards; held by both outputs in the pull request and `tests/e2e_only.rs`, `tests/e2e_shards.rs`"
+      - "Given a scenario or a helper moved to `scripts/e2e/`, when the diff is read with `git diff --color-moved`, then its lines are moved, not changed, but for imports and the paths the shell's tests read; the tests that run top-level names of `e2e_window.py` (`e2e_left`, `e2e_sections`, `e2e_ports`, `e2e_themed`, `e2e_entered`, `e2e_volume`, `e2e_tray`, `e2e_played`) read them where they now live; held by the shell's tests and the full end-to-end run green at the head"
+      - "Given the split, when D233's test runs, then every file of `scripts/e2e/` is under 1000 lines and `e2e_window.py`'s baseline line is lowered to its new count; held by D233's test"
+  - id: D235
+    title: "The window's script is one classic script per screen, loaded in order, the page unchanged"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `ui/window.js` split into `ui/window/<screen>.js` (settings, meeting, bar, search, player, dialogs, gallery…), when `ui/index.html` loads them, then they are classic `defer` scripts in a fixed order sharing one scope, as `engines.js` and `first-run.js` are — not ES modules, which would hide the functions the end-to-end suite calls; held by the full end-to-end run and axe-core green at the head"
+      - "Given the tests that read `ui/window.js` by path (`formats`, `model_said`, `meter`, `silence`, `words`, `look`, `toast`), when they run, then they read the files that now hold what they check, `silence` reading every script of the page; and the module's check runs `node --check` on every script of `ui/`, `first-run.js` included; held by the shell's tests and its check"
+      - "Given the split, when the diff is read with `git diff --color-moved`, then functions are moved, not changed; held by the review and D233's test"
+  - id: D236
+    title: "`main.rs` holds the start alone, the commands one file per area, their names unchanged"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `src/main.rs`, when it is split, then the commands and their helpers live in `src/app/<area>.rs` (windows, meetings, minutes, settings, recording, models…), registered by path in `generate_handler!` with the same names, so no `invoke` of the page changes; `main.rs` keeps the start and the shared state; held by `cargo test`, clippy and the full end-to-end run green at the head"
+      - "Given the tests that read `src/main.rs` as text (`main_thread`, `voices_wired`, `bar`, `canvas`), when they run, then they read the files that now hold their functions, the callers' search covering all of them; held by the shell's tests"
+  - id: D237
+    title: "The sentences live in one file per topic, each sentence and its key unchanged"
+    module: shell
+    state: ready
+    acceptance:
+      - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then they are byte for byte those of main; held by a comparison of `words::window`'s JSON and of each public function's output at main and at the head, in the pull request, and the shell's tests"
+      - "Given `tests/words.rs`, which reads `src/words.rs` as text, when it runs, then it reads every file of `src/words/` with the same rules (the voice guide, `NOT_SAID`, `WITHOUT_COMMENT`); held by the shell's tests"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -173,6 +210,11 @@ flowchart LR
     C["C · D227 D228<br/>first run, illustration"]:::lot
     W["W · D229 D134 D140<br/>Windows and Mac testers"]:::ship
     E["E · D230 D231 D232<br/>the bar, the steps"]:::later
+    R["R · D233 to D237<br/>the shell's big files split"]:::clean
+    R --> A1
+    R --> B1
+    R --> C
+    R --> E
     A1 --> A2 --> C
     A1 --> B1 --> B2
     D218 -.-> A2
@@ -183,10 +225,12 @@ flowchart LR
     classDef lot fill:#065f46,color:#fff
     classDef ship fill:#1e3a8a,color:#fff
     classDef later fill:#374151,color:#fff
+    classDef clean fill:#5b21b6,color:#fff
 ```
 
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
-the testers' builds, independent · grey: the window's polish, first to cut. A plain arrow: merged before; dotted:
+the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
+first, behaviour unchanged. A plain arrow: merged before; dotted:
 built to its accepted screens.
 
 ## Goal
@@ -216,8 +260,11 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | C | D227, D228 | shell | the first run | 650 lines |
 | W | D229, D134, D140 | install | the builds testers install | 500 lines |
 | E | D230, D231, D232 | shell | the bar and the steps' progress | 500 lines |
+| R1 | D233, D234 | shell | the size limit, then the end-to-end suite split | one pull request each, lines moved |
+| R2 | D235, D236, D237 | shell | the page's script, `main.rs`, the sentences split | one pull request each, lines moved |
 
-Order: D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
+Order: R1 then R2 first, one file at a time, each merged while no open pull request changes that file; a lot that touches a
+file branches after its split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
 needs D218, and D232 needs cycle 18's D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
@@ -307,6 +354,19 @@ guaranteed; NN/g on glassmorphism, Apple HIG *Materials*, cited by the audit, no
 2026-12-18. #749 joins E because testers on Windows and macOS are the first to run that code. #936 stays open: its
 other points are not the bar's shape. D232 adds to D202 (cycle 18) only what D218 changes and the time left (NN/g,
 progress indicators, cited by the audit).
+
+### D233 to D237
+
+Added on the decider's word of 2026-12-18: a 24 000-line file is not acceptable, the code must be structured and
+readable, big files cost the agents' context; split by the field's conventions, behaviour unchanged, no files
+scattered. The four files: `scripts/e2e_window.py` (24 076 lines), `ui/window.js` (8 757), `src/main.rs` (6 592),
+`src/words.rs` (5 041), against about 1000 for the largest of the other modules. Prior art, read the same day:
+ESLint's `max-lines` with bulk suppressions and pylint's `max-module-lines` for the limit (Clippy's `too_many_lines`
+counts a function, not a file); the Rust Book's thin `main.rs` and Tauri v2's commands in modules; classic scripts
+kept, the end-to-end suite calling the page's functions; Selenium's page objects for the suite's helpers; Fluent's
+per-feature catalogues for the sentences. A pull request per file, lines moved only: its size is the file's, under
+the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
+model's cost; its verifier is one of the team's.
 
 ## What needs a person
 
