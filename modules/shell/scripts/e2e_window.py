@@ -21434,6 +21434,18 @@ def formats_managed(now: dt.datetime) -> None:
                   ("client_call", "Appel client"), ("project_review", "Revue de projet"))]
               and listed[0][4] == standard and listed[2][4] == ["Avancées", "Blocages", "Actions"]
               and all(c[5] == "true" and c[6] == f"Plus d’actions pour {c[2]}" for c in listed), listed)
+        # Each thumbnail as a page seen in part: every section title it shows whole in its height, never squeezed
+        # (the six sections a format may have cut at the page's bottom); the default's chip clear of the title bar.
+        drawn = browser.execute_script(
+            "return [...document.querySelectorAll('#formats .format-page')].map((p) => { const b = p.getBoundingClientRect().bottom;"
+            " const squeezed = [...p.querySelectorAll('.format-page-section')].filter((t) => t.getBoundingClientRect().top < b"
+            " && t.getBoundingClientRect().height < t.scrollHeight).map((t) => t.textContent);"
+            " const chip = p.parentElement.querySelector('.format-default')?.getBoundingClientRect();"
+            " const bar = p.querySelector('.format-page-bar.title').getBoundingClientRect();"
+            " const over = !!chip && chip.left < bar.right && chip.right > bar.left && chip.top < bar.bottom && chip.bottom > bar.top;"
+            " return [p.closest('[data-structure]')?.dataset.structure, squeezed, over]; })")
+        check("D130 c2: each thumbnail shows its section titles whole, never squeezed, and the default's chip clear of its title bar",
+              drawn and all(not squeezed and not over for _, squeezed, over in drawn), drawn)
         hidden = browser.execute_script("const h = document.getElementById('formats-hidden'); return h && !h.hidden"
                                         " ? [h.textContent, [...h.querySelectorAll('button')].map((b) => b.id)] : null")
         check("D130 c2: the hidden built-in one said as hidden, with its « Afficher »",

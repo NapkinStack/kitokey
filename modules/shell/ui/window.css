@@ -1002,6 +1002,10 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 .format-default { position: absolute; top: var(--sp-3); right: var(--sp-3); }
 /* The thumbnail: a page reduced, its title a bar, each section its own title over two grey bars (D218). */
 .format-page { display: flex; flex-direction: column; gap: var(--sp-1); height: 168px; overflow: hidden; padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+/* A page seen in part: its lines keep their height, those past its bottom cut there, never squeezed. */
+.format-page > * { flex-shrink: 0; }
+/* The default's chip sits over the page's top right: the title bar shorter, clear of it. */
+.format-card:has(.format-default) .format-page-bar.title { width: 45%; }
 .format-page-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--color-divider); }
 .format-page-bar.title { width: 60%; height: 9px; margin-bottom: var(--sp-1); background: var(--color-edge); }
 .format-page-bar.short { width: 70%; }
