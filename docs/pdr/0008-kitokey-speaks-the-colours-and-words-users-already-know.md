@@ -6,6 +6,10 @@
   here by lina (framer of cycle 12). The decider's approval of the pull request that carries it accepts it, the
   forge recording its day.
 - **Date**: 2026-11-26
+- **Amended, 2026-12-18**: decision 5 and the « Auto » of its prior art, by
+  [PDR-0012](./0012-an-engine-is-chosen-in-two-places-the-same-way-everywhere.md) on the decider's word of 2026-12-18:
+  « moteur » / « engine » names where the work is done, « modèle » / « model » the AI chosen inside it; the shape of a
+  summary stays a « format »; « Recommended » replaces « Auto ». Everything else is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (every surface of the window and the bar).
 
