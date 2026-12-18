@@ -5,6 +5,8 @@
 //! arguments are public to the machine's users. The file is written beside its place, then renamed over
 //! it: whole or not at all, as `pandoc -o` replaces a file.
 
+mod log;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -34,6 +36,7 @@ fn main() -> ExitCode {
         println!("kitokey-export {VERSION}");
         return ExitCode::SUCCESS;
     }
+    let _run = log::start("export");
     match export() {
         Ok(written) => {
             println!("{written}");
@@ -184,8 +187,21 @@ fn dates(dates: Option<&Value>) -> Result<Vec<Dated>, &'static str> {
         .collect()
 }
 
+/// What the arguments ask, written; its outcome logged under the format and the folder's name alone.
 fn export() -> Result<Value, Refused> {
     let asked = asked()?;
+    let ended = write(&asked);
+    let folder = asked.folder.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+    let format = asked.format.as_str();
+    match &ended {
+        Ok(_) => tracing::info!(format, %folder, "export.written"),
+        Err(Refused(_, Some(code))) => tracing::error!(format, %folder, code, "export.failed"),
+        Err(Refused(_, None)) => tracing::error!(format, %folder, "export.failed"),
+    }
+    ended
+}
+
+fn write(asked: &Asked) -> Result<Value, Refused> {
     let (to, name, labels, dates) = input(&asked.format)?;
     let unreadable = || Refused("the session's folder could not be read".into(), Some("meeting.unreadable"));
     if !asked.folder.is_dir() {
@@ -219,7 +235,7 @@ fn export() -> Result<Value, Refused> {
     let written = match asked.format.as_str() {
         "md" => markdown(&meeting, include, &labels).into_bytes(),
         "html" => html(&meeting, include, &labels, &asked.lang, &name).into_bytes(),
-        "docx" => docx(&meeting, include, &labels, &name).map_err(unwritable)?,
+        "docx" => docx(&meeting, include, &labels, &name, &asked.lang).map_err(unwritable)?,
         "srt" => srt(&meeting, include, &labels).into_bytes(),
         "vtt" => vtt(&meeting, include, &labels, &asked.lang).into_bytes(),
         "pdf" => {

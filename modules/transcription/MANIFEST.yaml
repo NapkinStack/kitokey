@@ -40,6 +40,10 @@ provides:
     version: v1
     path: contracts/transcript/v1
     stability: experimental      # experimental | stable | deprecated
+  - contract: voices
+    version: v1
+    path: contracts/voices/v1
+    stability: experimental      # experimental | stable | deprecated
 #  - contract: transcription-api
 #    version: v1
 #    path: contracts/transcription-api/v1

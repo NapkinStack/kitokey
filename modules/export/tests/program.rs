@@ -155,6 +155,7 @@ fn docx_is_written_its_name_the_inputs_and_read_back_as_the_library_writes_it() 
         Include::all(),
         &labels(),
         "Réunion du 20 nov. 2026",
+        "fr",
     )
     .unwrap();
     let body = |bytes: &[u8]| -> Value {
@@ -687,4 +688,133 @@ fn another_format_ignores_the_dates() {
         fs::read_to_string(&to).unwrap(),
         markdown(&Meeting::read(&folder).unwrap(), Include::all(), &labels())
     );
+}
+
+/// D210 (#1024): the Word document says the language `--lang` gives, as the page and the PDF do, so a
+/// screen reader reads it with that language's voice: `w:lang` in the document's defaults, a region
+/// added to a bare language as Word names it.
+#[test]
+fn docx_says_its_language_in_its_defaults_as_lang_gives_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = meeting(dir.path());
+    for (lang, said) in [("fr", "fr-FR"), ("en", "en-US"), ("fr-CA", "fr-CA")] {
+        let to = dir.path().join(format!("réunion-{lang}.docx"));
+        let ran = run(
+            &[folder.to_str().unwrap(), "--format", "docx", "--lang", lang],
+            &words(&to).to_string(),
+        );
+        assert!(ran.success, "{lang}: {}", ran.said);
+        let mut archive = zip::ZipArchive::new(fs::File::open(&to).unwrap()).unwrap();
+        let styles = std::io::read_to_string(archive.by_name("word/styles.xml").unwrap()).unwrap();
+        let defaults = styles
+            .split_once("<w:docDefaults>")
+            .and_then(|(_, rest)| rest.split_once("</w:docDefaults>"))
+            .map(|(inside, _)| inside)
+            .unwrap_or_else(|| panic!("{lang}: no w:docDefaults: {styles}"));
+        let run = defaults
+            .split_once("<w:rPrDefault>")
+            .and_then(|(_, rest)| rest.split_once("</w:rPrDefault>"))
+            .map(|(inside, _)| inside)
+            .unwrap_or_else(|| panic!("{lang}: no w:rPrDefault: {defaults}"));
+        assert!(
+            run.contains(&format!("<w:lang w:val=\"{said}\" />")) || run.contains(&format!("<w:lang w:val=\"{said}\"/>")),
+            "{lang}: the defaults' run says no {said}: {run}"
+        );
+        assert_eq!(
+            styles.matches("<w:lang ").count(),
+            1,
+            "{lang}: one language, the defaults': {styles}"
+        );
+    }
+}
+
+/// The program started as the shell starts it under a making's id (ADR-0007), its logs in `logs`.
+fn run_logged(args: &[&str], input: &str, trace: Option<&str>, logs: &Path) -> Ran {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kitokey-export"));
+    command
+        .args(args)
+        .env("KITOKEY_LOG_DIR", logs)
+        .env_remove("KITOKEY_LOG")
+        .env_remove("KITOKEY_TRACE");
+    if let Some(trace) = trace {
+        command.env("KITOKEY_TRACE", trace);
+    }
+    let child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the program starts");
+    ran(child, input)
+}
+
+/// Every line the logs' folder holds, each file's, as JSON; and their text whole.
+fn logged(logs: &Path) -> (Vec<Value>, String) {
+    let mut text = String::new();
+    for entry in fs::read_dir(logs).unwrap() {
+        text += &fs::read_to_string(entry.unwrap().path()).unwrap();
+    }
+    let lines = text.lines().map(|line| serde_json::from_str(line).expect(line)).collect();
+    (lines, text)
+}
+
+/// D213 (#1176): `exporting/v1`'s promise — its logs follow ADR-0007 under `KITOKEY_TRACE` when it is
+/// given —: a line under the making's id says the format and the outcome, a failure its code; no word of
+/// the meeting, no path beyond its folder's name; without `KITOKEY_TRACE`, nothing is logged.
+#[test]
+fn an_export_logs_its_format_and_outcome_under_the_makings_id_and_nothing_of_the_meeting() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = meeting(dir.path());
+    let to = dir.path().join("réunion.docx");
+    let nowhere = dir.path().join("gone").join("m.md");
+    for (format, to, outcome) in [("docx", &to, None), ("md", &to, None), ("md", &nowhere, Some("file.unwritable"))] {
+        let logs = tempfile::tempdir().unwrap();
+        let ran = run_logged(
+            &[folder.to_str().unwrap(), "--format", format, "--lang", "fr"],
+            &words(to).to_string(),
+            Some("making-42"),
+            logs.path(),
+        );
+        assert_eq!(ran.success, outcome.is_none(), "{format}: {}", ran.said);
+        let (lines, text) = logged(logs.path());
+        assert!(!lines.is_empty(), "{format}: nothing logged under KITOKEY_TRACE");
+        for line in &lines {
+            assert_eq!(line["span"]["trace"], "making-42", "{line}");
+            assert_eq!(line["span"]["program"], "export", "{line}");
+        }
+        let last = lines.last().unwrap();
+        assert_eq!(last["format"], format, "{format}: the format said: {text}");
+        match outcome {
+            None => assert_eq!(last["message"], "export.written", "{format}: {text}"),
+            Some(code) => {
+                assert_eq!(last["message"], "export.failed", "{format}: {text}");
+                assert_eq!(last["code"], code, "{format}: {text}");
+            }
+        }
+        assert!(
+            text.contains("2026-11-20_09-30"),
+            "{format}: the folder's name, to tell meetings apart: {text}"
+        );
+        for said in [
+            "Bonjour",
+            "Prix",
+            "49 €",
+            "Points forts",
+            "Réunion du 20 nov",
+            "réunion.docx",
+            &*dir.path().to_string_lossy(),
+        ] {
+            assert!(!text.contains(said), "{format}: the log holds {said:?}: {text}");
+        }
+    }
+    // Without a making's id, nothing: a person's run in a terminal leaves no log.
+    let logs = tempfile::tempdir().unwrap();
+    let ran = run_logged(
+        &[folder.to_str().unwrap(), "--format", "md", "--lang", "fr"],
+        &words(&to).to_string(),
+        None,
+        logs.path(),
+    );
+    assert!(ran.success, "{}", ran.said);
+    assert_eq!(fs::read_dir(logs.path()).unwrap().count(), 0, "a log without KITOKEY_TRACE");
 }
