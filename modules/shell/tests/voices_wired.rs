@@ -1,0 +1,55 @@
+//! The voices step wired into the shell (ADR-0023, D200): started on a transcript written, after a stop
+//! as after a Refaire, started on a number given, and ended as Kitokey quits. Read from the source:
+//! `main.rs` is the binary's, which no test reaches; `tests/telling.rs` holds what each start does.
+
+const MAIN: &str = include_str!("../src/main.rs");
+
+/// The body of `fn <name>(`, to its closing brace at the start of a line (as `tests/main_thread.rs`).
+fn body(name: &str) -> &'static str {
+    let start = MAIN
+        .find(&format!("\nfn {name}("))
+        .unwrap_or_else(|| panic!("no fn {name} in main.rs"));
+    let end = MAIN[start..]
+        .match_indices("\n}")
+        .map(|(at, _)| at + start)
+        .find(|&at| MAIN[at + 2..].starts_with('\n') || MAIN[at + 2..].starts_with("\r\n"))
+        .expect("the function's end");
+    &MAIN[start..end]
+}
+
+/// The functions of `main.rs` that call `called`, sorted.
+fn callers(called: &str) -> Vec<&'static str> {
+    let mut names: Vec<&str> = MAIN
+        .match_indices(called)
+        .filter(|(at, _)| !MAIN[..*at].ends_with("fn "))
+        .map(|(at, _)| {
+            let from = MAIN[..at].rfind("\nfn ").expect("inside a function") + 4;
+            let name = &MAIN[from..];
+            &name[..name.find('(').unwrap()]
+        })
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
+#[test]
+fn a_transcript_written_starts_the_voices_step_after_a_stop_as_after_a_refaire() {
+    // The first transcript, after a stop (`transcribe`), and one made again (`retranscribe`) (lina, #1700).
+    assert_eq!(callers("voices_after_written("), ["retranscribe", "transcribe"]);
+    let after = body("voices_after_written");
+    assert!(after.contains("voices_run(") && after.contains(", None)"), "{after}");
+    // In `transcribe`, on the transcript written, never on a failure.
+    let made = body("transcribe");
+    let written = made.find("Made::Written(folder) => {").expect("transcribe's written arm");
+    let failed = made.find("Made::Failed(_) =>").expect("transcribe's failed arm");
+    let called = made.find("voices_after_written(").unwrap();
+    assert!(written < called && called < failed, "{made}");
+}
+
+#[test]
+fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
+    assert_eq!(callers("voices_run("), ["voices_after_written", "voices_given"]);
+    assert!(body("voices_given").contains("voices_run(&app, &folder, on, Some(hint))"));
+    assert_eq!(callers("voices.end()"), ["ends_on_sigterm", "main"]);
+}

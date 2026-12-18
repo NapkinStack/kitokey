@@ -1,0 +1,313 @@
+//! The voices step, started by the shell (ADR-0023, D200): the number of voices a person gives is
+//! kept in the meeting's `voices.json` (`voices/v1`) with its hint alone; once the transcript is
+//! complete, `kitokey-voices` is started on the meeting with the registry's first model, as the
+//! shell starts transcription (ADR-0013), and reads that hint. A number given while it runs stops
+//! it and starts it again; given later, it runs again on the same audio — never a transcription.
+//! Nothing waits for it: the minutes start as they did. A segment's voice is read in the order
+//! `voices/v1` sets: a person's word in the transcript, then this file when it was made on that
+//! transcript, then none.
+
+use std::{
+    collections::HashMap,
+    io,
+    path::{Path, PathBuf},
+    process::{Child, Stdio},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver},
+    },
+    thread,
+    time::Duration,
+};
+
+use serde_json::Value;
+use tracing::{error, info};
+
+use crate::{
+    correction,
+    model::{self, Failed},
+    registry::Voices,
+    store::{self, Store},
+    transcription::{cancel, last_line, named},
+    voices::TRANSCRIPT,
+};
+
+/// The step's file, in the meeting's folder (`voices/v1`).
+pub const FILE: &str = "voices.json";
+
+/// The step's program, beside Kitokey's.
+pub const PROGRAM: &str = "kitokey-voices";
+
+/// What the step is started with: the model's two files where they are kept, and its threshold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Model {
+    pub segmentation: PathBuf,
+    pub embedding: PathBuf,
+    pub threshold: f64,
+}
+
+/// How a run of the step ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Told {
+    /// `voices.json` made.
+    Made,
+    /// Stopped by a number given again, or by Kitokey quitting: no failure.
+    Stopped,
+    /// Ended without making it: its last line on the error stream.
+    Failed(String),
+}
+
+/// Fetches the model's files that are not in `models` yet, as Whisper's are (D192): the worker
+/// first when a store is built in, Hugging Face behind, each put in its place only with its SHA-256.
+pub fn fetch(voices: &Voices, store: Option<&Store>, models: &Path) -> Result<Model, Failed> {
+    let kept = |published: &model::Published| -> Result<PathBuf, Failed> {
+        let to = models.join(model::file(published));
+        if !to.is_file() {
+            store::fetch(published, store, &to, &mut |_| {})?;
+        }
+        Ok(to)
+    };
+    Ok(Model {
+        segmentation: kept(&voices.segmentation)?,
+        embedding: kept(&voices.embedding)?,
+        threshold: voices.threshold,
+    })
+}
+
+/// A transcript's lines, those that read.
+fn lines(folder: &Path) -> Vec<Value> {
+    let text = std::fs::read_to_string(folder.join(TRANSCRIPT)).unwrap_or_default();
+    text.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()
+}
+
+/// A segment's track: its own, else its speaker's (`transcript/v1`).
+fn track_of(segment: &Value) -> &str {
+    segment["track"]
+        .as_str()
+        .unwrap_or(if segment["speaker"] == "me" { "local" } else { "remote" })
+}
+
+/// The `made` of a complete transcript: none while it is made, or for one made before it was written.
+fn made_of(lines: &[Value]) -> Option<String> {
+    let complete = lines.iter().find(|line| line["type"] == "complete")?;
+    complete["made"].as_str().map(str::to_string)
+}
+
+/// The meeting's `voices.json`, as it reads; none when absent or not one.
+fn kept_file(folder: &Path) -> Option<Value> {
+    let text = std::fs::read_to_string(folder.join(FILE)).ok()?;
+    serde_json::from_str::<Value>(&text)
+        .ok()
+        .filter(|kept| kept["contract"] == "voices/v1")
+}
+
+/// The number of voices kept for the meeting, given by the person.
+pub fn hint(folder: &Path) -> Option<u32> {
+    kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())
+}
+
+/// Keeps the number of voices given, alone: the voices made before, on another number, are no
+/// longer this meeting's. Written beside then renamed.
+pub fn keep(folder: &Path, hint: u32) -> io::Result<()> {
+    let kept = serde_json::json!({"contract": "voices/v1", "hint": hint});
+    correction::replace(&folder.join(FILE), &format!("{kept}\n"))
+}
+
+/// Whether the number is asked for this meeting (ADR-0023): the step on, a complete transcript
+/// with a `made` to tie the voices to, and a segment on the call's track.
+pub fn asked(folder: &Path, on: bool) -> bool {
+    on && {
+        let lines = lines(folder);
+        made_of(&lines).is_some() && lines.iter().any(|line| line["type"] == "segment" && track_of(line) == "remote")
+    }
+}
+
+/// Whether the transcript is complete, made or not.
+fn complete(folder: &Path) -> bool {
+    lines(folder).iter().any(|line| line["type"] == "complete")
+}
+
+/// A meeting's voices, read in `voices/v1`'s order.
+pub struct Read {
+    given: HashMap<(String, i64), String>,
+    told: HashMap<(String, i64), String>,
+}
+
+/// A segment's start, to the hundredth: a segment is known by its track and start.
+fn at(start: f64) -> i64 {
+    (start * 100.0).round() as i64
+}
+
+impl Read {
+    pub fn of(folder: &Path) -> Read {
+        let lines = lines(folder);
+        let segments = lines.iter().filter(|line| line["type"] == "segment");
+        let given = segments
+            .filter(|segment| segment.get("given").is_some_and(Value::is_string))
+            .filter_map(|segment| {
+                let voice = segment["voice"].as_str()?;
+                Some(((track_of(segment).to_string(), at(segment["start"].as_f64()?)), voice.to_string()))
+            })
+            .collect();
+        let made = made_of(&lines);
+        let kept = kept_file(folder).filter(|kept| made.is_some() && kept["aligned_on"].as_str() == made.as_deref());
+        let told = kept
+            .as_ref()
+            .and_then(|kept| kept["told"].as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                let (track, start, voice) = (entry["track"].as_str()?, entry["start"].as_f64()?, entry["voice"].as_str()?);
+                Some(((track.to_string(), at(start)), voice.to_string()))
+            })
+            .collect();
+        Read { given, told }
+    }
+
+    /// The voice of the segment of `track` that starts at `start`: a person's word first, then the
+    /// step's, then none.
+    pub fn voice(&self, track: &str, start: f64) -> Option<String> {
+        let key = (track.to_string(), at(start));
+        self.given.get(&key).or_else(|| self.told.get(&key)).cloned()
+    }
+}
+
+/// A run of the step: its program, and whether it was stopped on purpose.
+struct Run {
+    program: Arc<Mutex<Child>>,
+    stopped: Arc<AtomicBool>,
+}
+
+impl Run {
+    fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        cancel(&self.program);
+    }
+}
+
+/// The voices steps running, one at most per meeting.
+pub struct Steps {
+    program: PathBuf,
+    running: Mutex<HashMap<PathBuf, Run>>,
+}
+
+impl Steps {
+    pub fn new(program: PathBuf) -> Steps {
+        Steps {
+            program,
+            running: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// A number of voices given by the person: kept, and once the transcript is complete, the
+    /// step started with it — the one running stopped first. Nothing when the number is not asked.
+    /// Without a model (its files could not be fetched), the number is kept and nothing starts.
+    pub fn given(&self, folder: &Path, hint: u32, model: Option<&Model>, on: bool) -> io::Result<Option<Receiver<Told>>> {
+        let complete = complete(folder);
+        if !on || hint == 0 || (complete && !asked(folder, on)) {
+            return Ok(None);
+        }
+        if !complete
+            && !lines(folder)
+                .iter()
+                .any(|line| line["type"] == "segment" && track_of(line) == "remote")
+        {
+            return Ok(None);
+        }
+        // The run on the number before stopped first: it would write over the number given.
+        if let Some(run) = self.running.lock().unwrap().remove(folder) {
+            run.stop();
+        }
+        keep(folder, hint)?;
+        match model {
+            Some(model) if complete => self.start(folder, model).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    /// A transcript written: the step started when a number is kept and its voices are not made on
+    /// this transcript yet. Never waited for.
+    pub fn written(&self, folder: &Path, model: &Model, on: bool) -> io::Result<Option<Receiver<Told>>> {
+        let Some(kept) = kept_file(folder).filter(|_| asked(folder, on)) else {
+            return Ok(None);
+        };
+        let made = made_of(&lines(folder));
+        if !kept["hint"].is_u64() || (kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref()) {
+            return Ok(None);
+        }
+        self.start(folder, model).map(Some)
+    }
+
+    /// Stops every run: Kitokey is quitting. What is kept is the number; the step runs again then.
+    pub fn end(&self) {
+        for (_, run) in self.running.lock().unwrap().drain() {
+            run.stop();
+        }
+    }
+
+    fn start(&self, folder: &Path, model: &Model) -> io::Result<Receiver<Told>> {
+        let mut running = self.running.lock().unwrap();
+        if let Some(run) = running.remove(folder) {
+            run.stop();
+        }
+        let mut command = crate::background::command(&self.program);
+        command
+            .arg(folder)
+            .arg("--segmentation")
+            .arg(&model.segmentation)
+            .arg("--embedding")
+            .arg(&model.embedding)
+            .arg("--threshold")
+            .arg(model.threshold.to_string());
+        info!(session = %named(folder), model = %named(&model.embedding), "shell.voices");
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .inspect_err(|error| error!(detail = %error, "shell.voices_failed"))?;
+        let (Some(mut output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
+            return Err(io::Error::other("the voices step could not be listened to"));
+        };
+        thread::spawn(move || io::copy(&mut output, &mut io::sink()));
+        let (last, kept) = (Arc::new(Mutex::new(String::new())), mpsc::channel());
+        let (said, (done, all_read)) = (Arc::clone(&last), kept);
+        thread::spawn(move || {
+            last_line(errors, &said);
+            let _ = done.send(());
+        });
+        let run = Run {
+            program: Arc::new(Mutex::new(child)),
+            stopped: Arc::new(AtomicBool::new(false)),
+        };
+        let (waited, stopped, folder) = (Arc::clone(&run.program), Arc::clone(&run.stopped), folder.to_path_buf());
+        running.insert(folder.clone(), run);
+        let (tell, told) = mpsc::channel();
+        thread::spawn(move || {
+            let status = loop {
+                match waited.lock().map(|mut child| child.try_wait()) {
+                    Ok(Ok(None)) => thread::sleep(Duration::from_millis(100)),
+                    Ok(Ok(Some(status))) => break Some(status),
+                    _ => break None,
+                }
+            };
+            let _ = all_read.recv_timeout(Duration::from_secs(1));
+            let made = status.is_some_and(|status| status.success()) && kept_file(&folder).is_some_and(|kept| kept["made"].is_string());
+            let ended = if stopped.load(Ordering::SeqCst) {
+                Told::Stopped
+            } else if made {
+                info!("shell.voices_made");
+                Told::Made
+            } else {
+                let why = last.lock().map(|said| said.clone()).unwrap_or_default();
+                error!(detail = %crate::log::without(&why, folder.parent()), status = ?status, "shell.voices_failed");
+                Told::Failed(why)
+            };
+            let _ = tell.send(ended);
+        });
+        Ok(told)
+    }
+}

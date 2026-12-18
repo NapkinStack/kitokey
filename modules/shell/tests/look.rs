@@ -662,7 +662,7 @@ fn rules(style: &str) -> Vec<(String, String)> {
 const RECORDING: [&str; 6] = [
     ".brand.live #name-dot",
     ".chip.live",
-    ".act .button.primary.live",
+    ".act #record.live",
     "#small .handle.live .dot",
     "#small .record",
     "#small .record .record-dot",
@@ -1357,6 +1357,34 @@ fn every_field_and_choice_card_is_ringed_as_a_button() {
         }
     }
     assert_eq!(missing, Vec::<String>::new());
+}
+
+/// D205 (#1314): one marker of the keyboard in the page, `data-keys` on the root, set by a key and taken away by the
+/// pointer (WebKit rings a focus given by script as if a key had been pressed: the bar's ● at its opening, ■ after ●).
+/// The bar's row reads it; no stylesheet or script of `ui/` names a class `keyed`, the second marker D125 added.
+#[test]
+fn the_bar_reads_the_one_marker_of_the_keyboard() {
+    let mut faults = Vec::new();
+    let row = ":root:not([data-keys]) #small .bar-row button:focus-visible";
+    if declared(STYLE, row, "outline").as_deref() != Some("none") {
+        faults.push(format!("{row} outline: {:?}, not none", declared(STYLE, row, "outline")));
+    }
+    for (name, source) in [
+        ("tokens.css", include_str!("../ui/tokens.css")),
+        ("window.css", include_str!("../ui/window.css")),
+        ("components.css", COMPONENTS),
+        ("window.js", PAGE),
+        ("engines.js", include_str!("../ui/engines.js")),
+        ("first-run.js", include_str!("../ui/first-run.js")),
+        ("index.html", HTML),
+    ] {
+        for class in [".keyed", "\"keyed\"", "'keyed'", "`keyed`"] {
+            if source.contains(class) {
+                faults.push(format!("{name} names the class {class}"));
+            }
+        }
+    }
+    assert_eq!(faults, Vec::<String>::new());
 }
 
 /// D170 (the coordinator's reading, 2026-12-13, cycle 15's amendment): a card sits on its own surface, as libadwaita's
