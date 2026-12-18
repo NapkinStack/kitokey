@@ -11,6 +11,9 @@
 // name to fit and stops offering a seventh section; the shell refuses the rest, said under its field.
 const FORMAT_NAME_MOST = 40;
 const FORMAT_SECTIONS_MOST = 6;
+// A section's title, trimmed, and what it holds: `one_line` in `src/formats.rs`.
+const FORMAT_TITLE_MOST = 40;
+const FORMAT_ABOUT_MOST = 200;
 
 // A format's thumbnail (D218, accepted with the decider's thumbnails): a reduced page drawn from its real structure —
 // a title, each section's own title, grey bars for what it will hold. Decorative: its card is named by its words.
@@ -332,7 +335,7 @@ function formatEditor(words, format, from, asked, closed) {
           const at = why.at;
           const [title, about] = ["title", "about"].map((key) => document.getElementById(`format-${key}-${at}`));
           const outside = (text, most) => !text.trim() || /[\n\r]/.test(text) || [...text].length > most;
-          const marked = [outside(title.value.trim(), 40) && title, outside(about.value, 200) && about].filter(Boolean);
+          const marked = [outside(title.value.trim(), FORMAT_TITLE_MOST) && title, outside(about.value, FORMAT_ABOUT_MOST) && about].filter(Boolean);
           return refuse(marked.length ? marked : title, document.getElementById(`format-section-refused-${at}`),
             fill(words.format_refused_section, at + 1));
         }

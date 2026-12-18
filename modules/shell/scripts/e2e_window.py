@@ -21698,6 +21698,26 @@ def formats_managed(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        # The editor's bounds (ines on #1757): Escape while a save is asked leaves the dialog, its answer still to come;
+        # six sections at most offered; the last one never removed.
+        press(browser, "format-new")
+        wait_for(browser, editor, 5)
+        kept_open = browser.execute_script(
+            "const d = document.querySelector('dialog.format-editor'); document.getElementById('format-save').click();"
+            " d.dispatchEvent(new Event('cancel', {cancelable: true})); return d.isConnected && d.open")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        check("D130 c5: Escape while a save is asked closes nothing: the dialog stays for its answer, here a refusal",
+              kept_open and bool((editor(browser) or {}).get("refused")), kept_open)
+        for _ in range(3):
+            press(browser, "format-add")
+        bounds = browser.execute_script("return [document.querySelectorAll('.format-section').length, document.getElementById('format-add').hidden]")
+        check("D130 c3: six sections at most: the sixth added, « Add a section » no longer offered", bounds == [6, True], bounds)
+        for _ in range(5):
+            press(browser, "format-remove-0")
+        bounds = browser.execute_script("return [document.querySelectorAll('.format-section').length, document.getElementById('format-remove-0').disabled]")
+        check("D130 c3: one section at least: the last one's × disabled", bounds == [1, True], bounds)
+        press(browser, "format-cancel")
+        wait_for(browser, lambda b: editor(b) is None, 3)
         format_menu(browser, "quarterly", "duplicate")
         wait_for(browser, lambda b: len(b.execute_script(FORMAT_CARDS) or []) == len(listed) + 1, 5)
         before = {c[1] for c in listed}
