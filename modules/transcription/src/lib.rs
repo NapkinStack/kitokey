@@ -17,6 +17,7 @@ pub mod online;
 pub mod speech;
 pub mod step;
 pub mod tracks;
+#[cfg(feature = "whisper")]
 pub mod whisper;
 
 /// The contract this module provides, as the transcript's first line names it.

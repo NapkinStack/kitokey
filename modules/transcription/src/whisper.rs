@@ -60,6 +60,8 @@ pub struct Whisper {
     said: Said,
     listening: Dispatch,
     ran_on: Option<String>,
+    /// Who is told where it runs, the moment whisper.cpp says it (D203).
+    tell: Box<dyn FnMut(&str)>,
 }
 
 /// whisper.cpp's lines, kept as it says them through whisper-rs's tracing: only while it starts
@@ -104,6 +106,32 @@ fn ran_on(lines: impl IntoIterator<Item = String>) -> Option<(String, String)> {
         }
     }
     place
+}
+
+/// Where whisper.cpp says it runs, kept when it changes: logged with its own line, and told at
+/// once — before what it hears is written (D203).
+fn noted(ran_on: &mut Option<String>, lines: Vec<String>, tell: &mut dyn FnMut(&str)) {
+    if let Some((place, said)) = self::ran_on(lines).filter(|(place, _)| ran_on.as_ref() != Some(place)) {
+        // whisper.cpp's own line, kept: what a verifier reads where the device was taken (D182).
+        info!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
+        tell(&place);
+        *ran_on = Some(place);
+    }
+}
+
+/// How whisper.cpp is started for a model, from whisper-rs's own settings: its alignment heads
+/// when they are known, and a graphics device unless `processor` asks for none (D203).
+fn settings(mut settings: WhisperContextParameters<'static>, model: &Path, processor: bool) -> WhisperContextParameters<'static> {
+    if processor {
+        settings.use_gpu(false);
+    }
+    if let Some(model_preset) = heads(model) {
+        settings.dtw_parameters(DtwParameters {
+            mode: DtwMode::ModelPreset { model_preset },
+            ..Default::default()
+        });
+    }
+    settings
 }
 
 /// The alignment heads whisper.cpp holds for a model, known by what its file's header says:
@@ -244,8 +272,9 @@ pub fn knows(language: &str) -> bool {
 }
 
 impl Whisper {
-    /// Loads a model in whisper.cpp's format. It is named in the transcript by its file's name.
-    pub fn load(model: &Path) -> io::Result<Self> {
+    /// Loads a model in whisper.cpp's format, on the processor alone when `processor` says so
+    /// (D203). It is named in the transcript by its file's name.
+    pub fn load(model: &Path, processor: bool) -> io::Result<Self> {
         // The file's name, never its path: a sentence that fails is logged (ADR-0007), and a
         // path names whose computer, or a session given by mistake.
         let named = model
@@ -261,15 +290,10 @@ impl Whisper {
         let Some(path) = model.to_str() else {
             return failed("the model's path is not text", &named);
         };
-        let mut settings = WhisperContextParameters::default();
-        let preset = heads(model);
-        let words = preset.is_some();
-        if let Some(model_preset) = preset {
-            settings.dtw_parameters(DtwParameters {
-                mode: DtwMode::ModelPreset { model_preset },
-                ..Default::default()
-            });
-        }
+        let words = heads(model).is_some();
+        let settings = settings(WhisperContextParameters::default(), model, processor);
+        // Logged before the load, which a model whisper.cpp refuses ends: the flag reached it (D203).
+        info!(processor, "transcription.loading");
         let engine = match WhisperContext::new_with_params(path, settings) {
             Ok(engine) => engine,
             Err(error) => {
@@ -293,7 +317,16 @@ impl Whisper {
             said,
             listening,
             ran_on: None,
+            tell: Box::new(|_| ()),
         })
+    }
+
+    /// The same, telling `tell` where it runs the moment whisper.cpp says it (D203).
+    pub fn telling(self, tell: impl FnMut(&str) + 'static) -> Self {
+        Self {
+            tell: Box::new(tell),
+            ..self
+        }
     }
 
     /// Whether each word has its time, or each segment only: what is known of a model.
@@ -487,11 +520,7 @@ impl Whisper {
         // whisper.cpp says where it runs as it starts a state: heard then, and said once (D185).
         let started = tracing::dispatcher::with_default(&self.listening, || self.engine.create_state());
         let lines = self.said.0.lock().map(|mut lines| std::mem::take(&mut *lines)).unwrap_or_default();
-        if let Some((place, said)) = ran_on(lines).filter(|(place, _)| self.ran_on.as_ref() != Some(place)) {
-            // whisper.cpp's own line, kept: what a verifier reads where the device was taken (D182).
-            info!(ran_on = %place, whisper_cpp = %said, "transcription.ran_on");
-            self.ran_on = Some(place);
-        }
+        noted(&mut self.ran_on, lines, &mut self.tell);
         let mut state = started.or_else(|error| failed("the engine could not start", error))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(language);
@@ -543,6 +572,42 @@ impl Whisper {
 
 #[cfg(test)]
 mod tests {
+    /// `--processor` starts whisper.cpp with no graphics device; without it, as it was built
+    /// (D203). Read on a file that is no model: the settings, not a load. From settings that take
+    /// the device, as a build with `vulkan` or `metal` has them: a build without one has
+    /// `use_gpu` false already, and would hold nothing.
+    #[test]
+    fn whisper_is_started_without_a_graphics_device_when_the_processor_is_asked() {
+        let model = std::path::Path::new("/nowhere/a-model.bin");
+        let device = || {
+            let mut built = whisper_rs::WhisperContextParameters::default();
+            built.use_gpu(true);
+            built
+        };
+        assert!(!super::settings(device(), model, true).use_gpu);
+        assert!(super::settings(device(), model, false).use_gpu);
+    }
+
+    /// Where it runs is told the moment whisper.cpp says it, once for each place it says (D203):
+    /// a run that ends on the device before its first segment has said it took it.
+    #[test]
+    fn where_whisper_runs_is_told_once_as_soon_as_it_is_said() {
+        let mut told = Vec::new();
+        let mut ran_on = None;
+        let lines = |said: &[&str]| said.iter().map(|line| line.to_string()).collect::<Vec<_>>();
+        let using = "whisper_backend_init_gpu: using Vulkan0 backend";
+        super::noted(&mut ran_on, lines(&["whisper_init_state: kv self size = 6.29 MB"]), &mut |place| {
+            told.push(place.to_string())
+        });
+        super::noted(&mut ran_on, lines(&[using]), &mut |place| told.push(place.to_string()));
+        super::noted(&mut ran_on, lines(&[using]), &mut |place| told.push(place.to_string()));
+        super::noted(&mut ran_on, lines(&["whisper_backend_init_gpu: no GPU found"]), &mut |place| {
+            told.push(place.to_string())
+        });
+        assert_eq!(told, ["Vulkan0", "processor"]);
+        assert_eq!(ran_on.as_deref(), Some("processor"));
+    }
+
     /// whisper.cpp says where it runs as it starts a state (`whisper_backend_init_gpu`): the
     /// device it takes, the processor when it finds none or cannot start the one it took, and
     /// nothing is said when it said nothing (D185).
