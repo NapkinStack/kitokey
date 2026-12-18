@@ -57,8 +57,11 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   });
   const auto = writing ? offered.auto_writing : offered.auto_hearing;
   const autoSaid = said(auto.state, auto.bytes, words.engine_here);
-  // A service by its role, its name in the caption; an address no service names is the person's own server.
+  // Kitokey's own engine on this computer (D219); a service by its role, its name in the caption; an address no
+  // service names is the person's own server.
+  const ownEngine = (address) => writing && address === auto.provider;
   const served = (address) => {
+    if (ownEngine(address)) return { name: words.engine_here, caption: null };
     const service = services.find((known) => known.address === address);
     return service ? { name: words.engine_online_kind, caption: service.name } : { name: words.engine_yours, caption: null };
   };
@@ -94,7 +97,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     if (scope === "meeting") {
       // Settings' own, first, marked: what the meeting is made by when it chose none.
       const named = settingsValue === "" ? words.engine_auto : settingsRole.name;
-      const at = writing && settingsValue !== "" ? "online" : "here";
+      const at = writing && settingsValue !== "" && !ownEngine(offered.minutes_provider) ? "online" : "here";
       const settingsDetails = writing ? [offered.minutes_model, offered.minutes_provider] : [offered.engine === "service" ? offered.transcription_model : offered.model];
       card(settingsValue === "" ? "auto" : "settings", "", named, at, settingsValue === "" ? auto.state : "ready", settingsValue === "" ? autoDetails : settingsDetails,
         { mark: words.engine_default, said: settingsValue === "" ? autoSaid : settingsRole.caption ? said("ready", null, settingsRole.caption, true) : said("ready") });
@@ -108,7 +111,9 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       if (!listed.has(value) && !(offered.confidential && at === "online")) { listed.add(value); card(engine, value, name, at, state, details, {}, caption); }
     };
     if (writing) {
-      if (offered.minutes_provider && offered.minutes_model) {
+      // Kitokey's own engine, on this computer, once its model is here: the one engine here that writes (D219).
+      if (auto.state === "ready") add("local", modelValue("minutes", { provider: auto.provider, model: auto.model }), words.engine_here, "here", "ready", [auto.model]);
+      if (offered.minutes_provider && offered.minutes_model && !ownEngine(offered.minutes_provider)) {
         const role = served(offered.minutes_provider);
         add("service", settingsValue, role.name, "online", "ready", [offered.minutes_model, offered.minutes_provider], role.caption);
       }

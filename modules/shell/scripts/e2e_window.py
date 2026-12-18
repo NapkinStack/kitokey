@@ -415,8 +415,6 @@ FACE = ("const root = document.querySelector(arguments[0]); if (!root) return nu
         ".filter((e) => e.getClientRects().length && !e.closest(aside))"
         ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"
         " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
-# V9 (the framer, #1527): a help line names the program the person must open or install themselves.
-FACE_KEPT = ("Ouvrez Ollama, puis réessayez.", "Open Ollama, then try again.", "Installez Ollama (gratuit)", "Install Ollama (free)")
 
 
 def technical(said: str) -> list[str]:
@@ -499,9 +497,9 @@ def tabs_underlined(browser, root: str, name: str) -> None:
 
 
 def face_plain(browser, root: str, name: str) -> None:
-    """D145: no technical word on the face drawn under `root`; a V9 help line aside."""
+    """D145: no technical word on the face drawn under `root`."""
     said = browser.execute_script(FACE, root)
-    wrong = [text for text in said or [] if technical(text) and not any(kept in text for kept in FACE_KEPT)]
+    wrong = [text for text in said or [] if technical(text)]
     check(f"{name}: no host, port, domain or engine's name in a button, a state or a card (D145)", said is not None and not wrong, wrong or said)
 
 
@@ -1402,11 +1400,48 @@ def tray_colour() -> str:
     return "red" if r > b + 40 else "blue" if b > r + 40 else f"{r},{g},{b}"
 
 
+# Kitokey's own engine's model (D143), as `llm::MODEL` names it.
+LLM_MODEL = "Qwen3-8B-Q4_K_M.gguf"
+
+
+def own_engine(data: Path, here: bool = True) -> dict[str, str]:
+    """Kitokey's own engine stood in (D143, D219): its model in `data`'s models folder when `here`, and a program
+    that binds the port it is given — 0, a free one — and answers /health as llama.cpp's server does. Returns what a
+    Window's environment takes; `kitokey-summary`, stood in, never asks it more."""
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    if here:
+        (models / LLM_MODEL).write_bytes(b"GGUF")
+    engine = WORK / "kitokey-llm-healthy"
+    if not engine.exists():
+        engine.write_text(
+            "#!/usr/bin/env python3\n"
+            "import http.server, sys\n"
+            "class Health(http.server.BaseHTTPRequestHandler):\n"
+            "    def do_GET(self):\n"
+            "        self.send_response(200 if self.path == '/health' else 404)\n"
+            "        self.send_header('content-length', '0')\n"
+            "        self.end_headers()\n"
+            "    def log_message(self, *_):\n"
+            "        pass\n"
+            "served = http.server.HTTPServer(('127.0.0.1', int(sys.argv[sys.argv.index('--port') + 1])), Health)\n"
+            "print(f'listening on http://127.0.0.1:{served.server_port}', file=sys.stderr, flush=True)\n"
+            "served.serve_forever()\n")
+        engine.chmod(0o755)
+    return {"XDG_DATA_HOME": str(data), "KITOKEY_LLM": str(engine)}
+
+
+# Where Kitokey's own engine is saved as the minutes' writer (`llm::MARKER`, D219).
+LLM_MARKER = "http://127.0.0.1/kitokey-llm"
+# `kitokey-summary` given Kitokey's own engine's address: 127.0.0.1, the port the engine bound (D143).
+BY_OWN_ENGINE = re.compile(r"--provider http://127\.0\.0\.1:\d+/v1(?!\S)")
+
+
 class Window:
     """Kitokey with its window, for as long as the `with` lasts."""
 
-    def __init__(self, sessions: Path, language: str, more: str = "", ollama: str = "http://127.0.0.1:9", small: bool = False,
-                 welcomed: bool = True, args: tuple[str, ...] = ("--window",)) -> None:
+    def __init__(self, sessions: Path, language: str, more: str = "", small: bool = False,
+                 welcomed: bool = True, args: tuple[str, ...] = ("--window",), env: dict[str, str] | None = None) -> None:
         config = WORK / f"config-{language}-{sessions.name}"
         (config / "kitokey").mkdir(parents=True, exist_ok=True)
         self.file = config / "kitokey" / "settings.toml"
@@ -1420,8 +1455,10 @@ class Window:
         # Its home this run's folder: every folder of the scenarios is said from it (« Dossier personnel / … »), never
         # from the machine's root (#1297).
         self.env = dict(os.environ, HOME=str(WORK), XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(WORK / "data"), XDG_STATE_HOME=str(WORK / "state"), LANGUAGE="")
-        # An Ollama and a keyring of the scenario's, never the user's own.
-        self.env.update(LANG=language, LC_ALL=language, KITOKEY_OLLAMA=ollama, KITOKEY_KEYRING="memory", KITOKEY_SUMMARY=str(SUMMARY), KITOKEY_EXPORT=str(EXPORTER), KITOKEY_TRANSCRIPTION=str(HEARING), KITOKEY_CAPTURE=str(RECORDER), KITOKEY_SEND=str(SENDER), KITOKEY_BROWSER=str(BROWSER))
+        # A keyring of the scenario's, never the user's own.
+        self.env.update(LANG=language, LC_ALL=language, KITOKEY_KEYRING="memory", KITOKEY_SUMMARY=str(SUMMARY), KITOKEY_EXPORT=str(EXPORTER), KITOKEY_TRANSCRIPTION=str(HEARING), KITOKEY_CAPTURE=str(RECORDER), KITOKEY_SEND=str(SENDER), KITOKEY_BROWSER=str(BROWSER))
+        # The scenario's own, last: Kitokey's own engine stood in (`own_engine`), a stand-in's address.
+        self.env.update(env or {})
 
     def __enter__(self) -> webdriver.Remote:
         # One Kitokey per session: one still leaving takes this start's arguments and this one
@@ -2683,24 +2720,13 @@ def models_guided(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            raw = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:latest"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-
-        def log_message(self, *_):
-            pass
-
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Service, Tags)]
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Service,)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     stand = f"http://127.0.0.1:{servers[0].server_address[1]}/api/v1"
     guided = WORK / "guided"
     guided.mkdir()
-    window = Window(guided, "fr_FR.UTF-8", ollama=f"http://127.0.0.1:{servers[1].server_address[1]}")
+    window = Window(guided, "fr_FR.UTF-8")
     window.env.update(KITOKEY_ONLINE=stand)
     said = "return document.getElementById('minutes-key-said')?.textContent || ''"
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].filter(o => !o.disabled).map(o => o.textContent)"
@@ -2713,9 +2739,11 @@ def models_guided(now: dt.datetime) -> None:
         check("the summary, first step: Auto, on this computer or a service, one choice of three cards (D95, D149)",
               group == ["FIELDSET", ["minutes-auto", "minutes-here", "minutes-online"]], group)
         press(browser, "minutes-here")
-        here = wait_for(browser, lambda b: b.execute_script(options, "minutes") == ["Mistral", "Qwen3 14b"], 5)
-        check("on this computer: Ollama's models, each said as people say it — no tag, no « : »",
-              here, browser.execute_script(options, "minutes"))
+        # On this computer: Kitokey's own engine, its model not downloaded here — said so, nothing to pick or save (D219).
+        engine = "const h = document.getElementById('minutes-on-computer'); return h && !h.hidden ? [h.innerText.trim(), h.querySelectorAll('select, #minutes-save').length] : null"
+        here = wait_for(browser, lambda b: b.execute_script(engine) == ["Le moteur de rédaction n’est pas encore téléchargé\u00a0: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.", 0], 5)
+        check("on this computer: Kitokey's own engine alone, its model not here said, no list, nothing to save (D219)",
+              here, browser.execute_script(engine))
         press(browser, "minutes-online")
         named = wait_for(browser, lambda b: b.execute_script(options, "minutes-service") == ["OpenRouter", "OpenAI", "Mistral"], 5)
         check("a service: OpenRouter, OpenAI, Mistral, by name", named, browser.execute_script(options, "minutes-service"))
@@ -2968,121 +2996,6 @@ def transcription_guided(now: dt.datetime) -> None:
         server.shutdown()
 
 
-def ollama_pulled(now: dt.datetime) -> None:
-    """V. The minutes' recommended model fetched by Ollama, on the user's click (D37)."""
-    print("V. Settings: qwen3:8b fetched by Ollama on the user's click; without Ollama, said where to get it (D37)")
-    held, pulls, ways = ["mistral:7b"], [], ["cut", "refused", "whole"]
-
-    # An Ollama of the scenario's: its models, and a pull that is cut, then refused, then whole —
-    # each said in lines, slowly, as Ollama streams it.
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in held]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):
-            pulls.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
-            way = ways.pop(0)
-            self.send_response(200)
-            self.send_header("content-type", "application/x-ndjson")
-            self.end_headers()
-            self.wfile.write(b'{"status":"pulling manifest"}\n')
-            for done in range(0, 1001, 100):
-                if way == "cut" and done == 300:
-                    return
-                if way == "refused" and done == 300:
-                    self.wfile.write(b'{"error":"pull model manifest: file does not exist"}\n')
-                    return
-                self.wfile.write(json.dumps({"status": "pulling a1b2", "digest": "sha256:a1b2", "total": 1000, "completed": done}).encode() + b"\n")
-                self.wfile.flush()
-                time.sleep(0.3)
-            held.append("qwen3:8b")
-            self.wfile.write(b'{"status":"success"}\n')
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-
-    # Whisper small served slowly, and not as published: a fetch that comes, then is refused.
-    class Slow(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            self.send_header("content-length", "100000")
-            self.end_headers()
-            for _ in range(10):
-                self.wfile.write(b"x" * 10_000)
-                self.wfile.flush()
-                time.sleep(0.3)
-
-        def log_message(self, *_):
-            pass
-
-    whisper = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
-    threading.Thread(target=whisper.serve_forever, daemon=True).start()
-    at = f"http://127.0.0.1:{whisper.server_address[1]}"
-    meetings = WORK / "pulling"
-    meetings.mkdir()
-    window = Window(meetings, "fr_FR.UTF-8", ollama=f"http://127.0.0.1:{server.server_address[1]}")
-    window.env.update(XDG_DATA_HOME=str(WORK / "data-pulling"), KITOKEY_MODEL_PUBLISHED=f"{at}/turbo.bin 1 {'0' * 64};{at}/small.bin 100000 {'0' * 64}")
-    row = "return document.querySelector('[data-offered=\"qwen3:8b\"]')?.innerText || ''"
-    pull = "document.querySelector('[data-offered=\"qwen3:8b\"] button').click()"
-    offers = "return [...document.querySelectorAll('#offered button, #model-fetch')].filter(b => !b.disabled).length"
-    notified = WORK / "notified-pull"
-    monitor = subprocess.Popen(
-        ["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
-        stdout=open(notified, "w"), stderr=subprocess.DEVNULL,
-    )
-    try:
-        with window as browser:
-            browser.find_element(By.ID, "settings-link").click()
-            listed = wait_for(browser, lambda b: "Télécharger" in b.execute_script(row))
-            said = browser.execute_script(row)
-            check("qwen3:8b is offered for the minutes, its size and what it is good for said", listed and "qwen3:8b" in said and "5 Go" in said and "compte rendu" in said, said)
-            check("nothing is fetched before a click", pulls == [], pulls)
-            # A Whisper model coming: the pull waits — its row greyed, and asked all the same, Ollama is not.
-            browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
-            wait_for(browser, lambda b: "%" in b.execute_script(row.replace("qwen3:8b", "ggml-small-q8_0.bin")), 5)
-            greyed = browser.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === true")
-            browser.execute_script("window.__TAURI__.core.invoke('ollama_pull_offered')")
-            time.sleep(1)
-            check("a Whisper model coming, the pull waits: its row greyed, Ollama not asked", greyed and pulls == [], (greyed, pulls))
-            wait_for(browser, lambda b: "Télécharger" in b.execute_script(row.replace("qwen3:8b", "ggml-small-q8_0.bin")) and "%" not in b.execute_script(row.replace("qwen3:8b", "ggml-small-q8_0.bin")), 15)
-            wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === false"), 5)
-            for way in ("cut", "refused"):
-                browser.execute_script(pull)
-                far = wait_for(browser, lambda b: "%" in b.execute_script(row), 5)
-                check(f"{way}: how far is said while Ollama fetches it, nothing else offered meanwhile", far and browser.execute_script(offers) == 0, browser.execute_script(row))
-                # Offered again: its own button back, pressable — the progress keeps the button's words, unseen, in its box (D165).
-                again = wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"qwen3:8b\"] button')?.disabled === false"), 15)
-                check(f"{way}: said, and offered again", again and "Échec du téléchargement du modèle" in notified.read_text(), notified.read_text()[-300:])
-            browser.execute_script(pull)
-            here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(row), 20)
-            check("whole: on this computer, Ollama asked for qwen3:8b", here and pulls[-1].get("model") == "qwen3:8b", (browser.execute_script(row), pulls))
-            first = browser.execute_script("return document.querySelector('#minutes option')?.textContent || ''")
-            check("it is offered first among the minutes' models, said as people say it", first.startswith("Qwen3 8b"), first)
-            check("its notice says it is ready for the minutes", wait_for(browser, lambda b: "proposé en premier pour le compte rendu" in notified.read_text(), 5), notified.read_text()[-300:])
-    finally:
-        monitor.terminate()
-        monitor.wait(timeout=10)
-        whisper.shutdown()
-    # No Ollama answering: where to get it is said, and nothing offered — Kitokey never installs it.
-    with Window(meetings, "fr_FR.UTF-8") as browser:
-        browser.find_element(By.ID, "settings-link").click()
-        absent = wait_for(browser, lambda b: "Installez Ollama (gratuit)" in b.execute_script(row))
-        check("no Ollama: the row says to install it, never its host, with no button (D145, V9)",
-              absent and "ollama.com" not in browser.execute_script(row).lower()
-              and not browser.find_elements(By.CSS_SELECTOR, '[data-offered="qwen3:8b"] button'), browser.execute_script(row))
-    server.shutdown()
-
-
-
 def first_read_said(browser, ids, expected, got) -> None:
     """#965: the assistant's buttons read empty twice in 30 attests. Measured (s965de): the card at opacity exactly 0,
     its fade's first frame, where WebKitWebDriver's `.text` is '' though the text is there. A first read other than
@@ -3127,8 +3040,8 @@ def first_run_screens(now: dt.datetime) -> None:
     """CV. D126, the first run's screen (1) (criterion 1 as #1280 amended it, mock-up v5's screen 1), in French and
     in English, shot in both themes: three cards by kind of engine, no list of models — « Auto », marked « Par défaut »,
     checked and saying what it resolves to, « Sur cet ordinateur », « Service en ligne », each with its facts; the
-    download of what « Auto » needs starts at once, before any click, but only what downloads without an install —
-    Whisper's model; Ollama absent, « Auto » to write says it is to install and nothing is pulled; « Je choisirai plus
+    download of what « Auto » needs to hear starts at once, before any click — Whisper's model; Kitokey's own engine's
+    model not here, « Auto » to write says it is to download, and it waits for its own click (D219); « Je choisirai plus
     tard » keeps « Auto », nothing written for who writes, and goes on to screen (2): the sound checked inline, its two
     meters moving, under it a progress of what is prepared, its size come and in all and the time left; « Retour »
     back to (1); « Ça marche » ends on screen (3), the empty window said ready (CU), the sound no longer listened to.
@@ -3176,8 +3089,6 @@ def first_run_screens(now: dt.datetime) -> None:
     size, left = r"\d[\d,.]*\s?(ko|Mo|Go|kB|MB|GB)", r"\d+\s?(s|min)\b"
     published_host = ("const o = document.querySelector('#first-sound .first-once');"
                       " if (o) o.textContent = o.textContent.replace(/127\\.0\\.0\\.1:\\d+/, 'huggingface.co')")
-    logs = WORK / "state" / "kitokey" / "logs"
-    pulls = lambda: sum(f.read_text().count('"message":"shell.model_pull_failed"') for f in logs.glob("shell.*.jsonl"))
 
     def started(name: str, locale: str, args: list[str]) -> "Window":
         meetings = WORK / f"first-screens-{name}"
@@ -3194,7 +3105,6 @@ def first_run_screens(now: dt.datetime) -> None:
             asked.clear()
             flowing.clear()
             window = started(lang, locale, [])
-            pulled_before = pulls()
             with window as browser:
                 drawn = wait_for(browser, lambda b: b.execute_script(cards) is not None, 10)
                 got = browser.execute_script(cards)
@@ -3218,11 +3128,14 @@ def first_run_screens(now: dt.datetime) -> None:
                 fetching = wait_for(browser, lambda b: "/model.bin" in asked, 5)
                 check(f"{lang}: (1) the download of what « Auto » needs starts at once, before any click", fetching, asked)
                 if lang == "fr":
-                    # Ollama silent (the scenario's address answers nothing): « Auto » to write cannot be downloaded, only installed.
-                    auto = browser.execute_script("return document.querySelector('#welcome .engine-card[data-engine=auto]')?.dataset.state ?? null")
+                    # Kitokey's own engine's model not here: « Auto » to write says it is to download, and only what « Auto »
+                    # needs to hear is fetched at once — the writing engine's model waits for its own click (D143, D219).
+                    auto = browser.execute_script("return document.querySelector('#welcome fieldset[data-job=write] .engine-card[data-engine=auto]')?.dataset.state ?? null")
                     time.sleep(2)
-                    check("(1) Ollama absent: « Auto » says it is to install, and nothing impossible is started — no model pulled",
-                          auto == "install" and pulls() == pulled_before, (auto, pulls() - pulled_before))
+                    models = WORK / f"data-first-screens-{lang}" / "kitokey" / "models"
+                    fetched = sorted(p.name for p in models.glob(f"{LLM_MODEL}*")) if models.is_dir() else []
+                    check("(1) its own engine's model not here: « Auto » to write says it is to download, only Whisper's model asked at once (D219)",
+                          auto == "download" and set(asked) == {"/model.bin"} and fetched == [], (auto, asked, fetched))
                 # Mock-up v5's screen 1 (the coordinator's audit of #1307): its card 760 px wide on a window that has room,
                 # with its step indicator and its shadow, the page's two halos behind it; the three cards on one line;
                 # no card saying twice where it runs; « Continuer » its chevron after its words.
@@ -3657,8 +3570,9 @@ def kitokey_llm_written(now: dt.datetime) -> None:
         print("    (port 11434 taken: the other engine stood in on the named port alone)")
     for server in elsewhere:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=f"http://127.0.0.1:{elsewhere[0].server_port}")
-    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine))
+    window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
+    # The variable that named another engine's address before D219, set as a computer that had it would.
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_OLLAMA=f"http://127.0.0.1:{elsewhere[0].server_port}")
     started = None
     logs = WORK / "state" / "kitokey" / "logs"
     logged = lambda event: sum(p.read_text().count(f'"{event}"') for p in logs.glob("shell.*.jsonl"))
@@ -3930,11 +3844,11 @@ def engines_ran_on(now: dt.datetime) -> None:
 
 
 def kitokey_llm_fetched(now: dt.datetime) -> None:
-    """DR. D143: no Ollama, `kitokey-llm` shipped, its model absent — offered where Ollama was: a confidential
-    meeting's summary card and Settings' list, never Ollama's install. Fetched on a click: how far and how long said,
+    """DR. D143: `kitokey-llm` shipped, its model absent — offered on a confidential meeting's summary card and in
+    Settings' list. Fetched on a click: how far and how long said,
     no room said before anything is fetched, a cut said and taken up where it stopped, a wrong sum said and nothing
     kept; once it is here, the minutes that waited written by it. The published file and the engine stood in."""
-    print("DR. no Ollama, kitokey-llm's model offered and fetched: progress, no room, a cut, a wrong sum, then written (D143)")
+    print("DR. kitokey-llm's model offered and fetched: progress, no room, a cut, a wrong sum, then written (D143)")
     body = bytes((n * 2654435761 >> 24) & 0xFF for n in range(3_000_000))
     sha = hashlib.sha256(body).hexdigest()
     asked: list[str] = []
@@ -3999,9 +3913,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
-    def started(published: str, ollama: str = "http://127.0.0.1:9") -> "Window":
-        # Ollama silent by default: its address a port nothing answers on.
-        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", ollama=ollama)
+    def started(published: str) -> "Window":
+        window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
         window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
         return window
 
@@ -4011,15 +3924,14 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         press(browser, "make-minutes")
         return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
 
-    # No room: said before anything is fetched, with what it needs; Settings' list offers the engine, not Ollama.
+    # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("Ollama silent, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it, not Ollama (D143, D165)",
+        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it (D143, D165)",
               shown and button(browser, "llm-fetch") == "Télécharger le moteur"
               and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
-              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation.")
-              and "Ollama" not in browser.execute_script(state), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation."), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         wide = browser.get_window_size()
@@ -4048,34 +3960,12 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         press(browser, "offered-toggle")
         item = "return document.querySelector('#offered li[data-by]')?.innerText || ''"
         listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
-        check("Settings' list, Ollama absent: the engine offered in its place, never « Nécessite Ollama » (D143)",
-              listed and "Ollama" not in browser.execute_script(item), browser.execute_script(item))
+        check("Settings' list, its model not here: the engine offered (D143)", listed, browser.execute_script(item))
         browser.execute_script("const b = document.getElementById('offered-llm'); b.focus(); b.dataset.old = '1';"
                                "document.querySelector('#offered li[data-by]').dataset.kind = ''")
         anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('offered-llm')?.dataset.old === undefined"), 5)
         check("Settings' engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
               anew and browser.execute_script(focused) == "offered-llm", [anew, browser.execute_script(focused)])
-
-    # Ollama answering with no model (#1461): the engine offered in its place, never Ollama's own model nor the page's list.
-    class Empty(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            self.send_header("content-length", "13")
-            self.end_headers()
-            self.wfile.write(b'{"models":[]}')
-
-        def log_message(self, *_):
-            pass
-
-    empty = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Empty)
-    threading.Thread(target=empty.serve_forever, daemon=True).start()
-    with started(f"{address} {len(body)} {sha}", f"http://127.0.0.1:{empty.server_address[1]}") as browser:
-        shown = offered(browser)
-        listed = browser.execute_script("const l = document.querySelector('#minutes-state')?.parentElement?.querySelector('.make-with'); return !l || l.hidden")
-        check("Ollama answering with no model, the engine offerable: the card offers it, not Ollama nor qwen3:8b, no model list (#1461)",
-              shown and "Ollama" not in browser.execute_script(state) and "qwen3" not in browser.execute_script(state)
-              and listed and not browser.find_elements(By.ID, "ollama-fetch"), [browser.execute_script(state), listed])
-    empty.shutdown()
 
     # A cut: how far and how long said while it comes, then said cut; taken up where it stopped, and written.
     with started(f"{address} {len(body)} {sha}") as browser:
@@ -4129,11 +4019,11 @@ def first_run(now: dt.datetime) -> None:
     summary = "return document.getElementById('welcome-summary')?.innerText || ''"
     keys = lambda browser, *sent: ActionChains(browser).send_keys(*sent).perform()
 
-    def started(name: str, language: str = "fr_FR.UTF-8", dark: bool = False, ollama: str = "http://127.0.0.1:9") -> "Window":
+    def started(name: str, language: str = "fr_FR.UTF-8", dark: bool = False) -> "Window":
         meetings = WORK / f"welcome-{name}"
         meetings.mkdir()
         # Welcomed, the full window opened: the assistant is « Refaire la configuration »'s (D126 took the first start).
-        window = Window(meetings, language, ollama=ollama)
+        window = Window(meetings, language)
         window.env.update(XDG_DATA_HOME=str(WORK / f"data-welcome-{name}"), KITOKEY_SPEECH=str(WORK / "nowhere"))
         # The dark theme asked of GTK, whatever the desktop shows; the light one cannot be asked
         # of a dark desktop without changing the user's setting — its colours are put on the page
@@ -4203,12 +4093,8 @@ def first_run(now: dt.datetime) -> None:
         check("« Je ne sais pas »: the private mode, who transcribes, who writes, the reminder, each said plainly",
               shown and "Vos réunions ne quittent pas cet ordinateur." in said and "Transcription" in said and "Whisper large v3 turbo" in said
               and "Compte rendu" in said and "Rappel" in said and "ggml" not in said, said)
-        check("Ollama not answering: the minutes wait for the engine here, never its name, its model nor its host (D145)",
-              "Le moteur de cet ordinateur ne répond pas" in said and not any(w in said.lower() for w in ("ollama", "qwen")), said)
-        # #781: Ollama asked again from where it is said missing; « Plus tard » says what it leaves waiting.
-        again = browser.execute_script("const b = document.getElementById('welcome-ollama-again');"
-                                       " return b ? [b.tagName, b.textContent, b.closest('.welcome-wait')?.textContent.includes('ne répond pas') ?? false] : null")
-        check("Ollama not answering: « Réessayer » beside what is said of it, a button (#781)", again == ["BUTTON", "Réessayer", True], again)
+        check("its own engine's model not here: the minutes said to wait for it, where it is downloaded, never its name nor its host (D145, D219)",
+              "Le moteur de rédaction n’est pas encore téléchargé" in said and not any(w in said.lower() for w in ("ollama", "qwen", "127.0.0.1")), said)
         first_read_said(browser, ("welcome-later",), ["Plus tard (vos réunions attendront le modèle)"],
                         [browser.find_element(By.ID, "welcome-later").text])
         # Once the card is past its fade's first frame (#965).
@@ -4223,60 +4109,9 @@ def first_run(now: dt.datetime) -> None:
         seen(browser, "d58-3-summary-private-light")
         press(browser, "welcome-later")
         listed = wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
-        check("Plus tard: saved private, the meetings opened, the model left unfetched",
-              listed and 'minutes_model = "qwen3:8b"' in window.file.read_text() and not (WORK / "data-welcome-private" / "kitokey" / "models").exists(),
+        check("Plus tard: private, « Auto » kept for the minutes — Kitokey's own engine, nothing saved for them —, the meetings opened, the model left unfetched (D219)",
+              listed and "minutes_provider" not in window.file.read_text() and not (WORK / "data-welcome-private" / "kitokey" / "models").exists(),
               window.file.read_text())
-
-    # 2b. Ollama started while the summary shows (#781): « Réessayer » asks it again, the summary said anew.
-    class Late(http.server.BaseHTTPRequestHandler):
-        up = False
-
-        def do_GET(self):
-            body = json.dumps({"models": []}).encode()
-            try:
-                self.send_response(200 if Late.up else 503)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    late = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Late)
-    threading.Thread(target=late.serve_forever, daemon=True).start()
-    try:
-        window = started("ollama-late", ollama=f"http://127.0.0.1:{late.server_address[1]}")
-        with window as browser:
-            until_question(browser)
-            press(browser, "welcome-next")
-            silent = wait_for(browser, lambda b: "ne répond pas" in b.execute_script(summary), 5)
-            # The ask itself refused: logged with its kind, never silent (D29), the summary as it was.
-            browser.execute_script(
-                "const t = window.__TAURI__, core = t.core; window.logged = [];"
-                " const refusing = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) => {"
-                "   if (asked === 'page_failed') { window.logged.push(rest); return Promise.resolve(null); }"
-                "   if (asked === 'minutes_shown') return Promise.reject(Object.assign(new Error('refused'), { name: 'ScenarioY' }));"
-                "   return core.invoke(asked, rest, options); } });"
-                " const put = (top) => { try { window.__TAURI__ = top; } catch (x) {}"
-                "   if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top }); };"
-                " put(Object.assign({}, t, { core: refusing })); window.restoreCore = () => put(t);")
-            press(browser, "welcome-ollama-again")
-            logged = wait_for(browser, lambda b: b.execute_script("return window.logged.length") > 0, 5)
-            kept = wait_for(browser, lambda b: "ne répond pas" in b.execute_script(summary) and b.find_elements(By.ID, "welcome-ollama-again"), 5)
-            check("« Réessayer », the ask refused: logged with its kind, the summary as it was, « Réessayer » still offered (#781)",
-                  logged and kept and browser.execute_script("return window.logged")[0]["kind"] == "ScenarioY",
-                  [browser.execute_script("return window.logged"), browser.execute_script(summary)])
-            browser.execute_script("window.restoreCore()")
-            Late.up = True
-            press(browser, "welcome-ollama-again")
-            answered = wait_for(browser, lambda b: "Le moteur de rédaction n’est pas encore téléchargé" in b.execute_script(summary), 5)
-            said = browser.execute_script(summary)
-            check("Ollama started, then « Réessayer »: the summary says it answers, without its engine — no « ne répond pas », no Réessayer (#781)",
-                  silent and answered and "ne répond pas" not in said and not browser.find_elements(By.ID, "welcome-ollama-again"), said)
-    finally:
-        late.shutdown()
 
     # 3. Rarely, then a service: connected, chosen in Settings.
     window = started("service")
@@ -4319,7 +4154,7 @@ def first_run(now: dt.datetime) -> None:
         check("nothing changes before the last screen is confirmed", window.file.read_text() == before, window.file.read_text())
         press(browser, "welcome-later")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
-        check("confirmed, it is saved", 'minutes_model = "qwen3:8b"' in window.file.read_text(), window.file.read_text())
+        check("confirmed private from « Auto »: « Auto » kept, nothing saved for the minutes (D219)", "minutes_provider" not in window.file.read_text(), window.file.read_text())
         check("and the reminder left on, as it was", "reminder = false" not in window.file.read_text(), window.file.read_text())
         # Private changes who transcribes and who writes, and nothing else: from a service that
         # hears, with the reminder off, a model and a folder of the user's, confirmed private.
@@ -4327,6 +4162,7 @@ def first_run(now: dt.datetime) -> None:
                  if not line.startswith(("engine", "transcription_", "reminder", "model ="))]
         mine = window.file.parent / "my-model.bin"
         window.file.write_text("\n".join(lines + [
+            'minutes_provider = "https://api.mistral.ai/v1"', 'minutes_model = "mistral-small-latest"',
             'engine = "service"', 'transcription_provider = "http://127.0.0.1:9/v1"',
             'transcription_model = "a-model"', 'transcription_agreed = "127.0.0.1:9"',
             "reminder = false", f'model = "{mine}"']) + "\n")
@@ -4360,8 +4196,8 @@ def first_run(now: dt.datetime) -> None:
         press(browser, "welcome-later")
         wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
         after = window.file.read_text()
-        check("private from a service: the engine back to this computer",
-              'engine = "whisper"' in after, after)
+        check("private from a service: the engine back to this computer, the minutes to Kitokey's own engine (D219)",
+              'engine = "whisper"' in after and f'minutes_provider = "{LLM_MARKER}"' in after and f'minutes_model = "{LLM_MODEL}"' in after, after)
         check("and nothing else: the service's fields, the reminder, the model and the folder as they were",
               all(line in after.splitlines() for line in kept), (kept, after))
 
@@ -4377,14 +4213,13 @@ def first_run(now: dt.datetime) -> None:
         press(browser, "welcome-next")
         wait_for(browser, lambda b: "Private mode" in b.execute_script(summary), 5)
         check("Next with nothing chosen is private", "Private mode" in browser.execute_script(summary), browser.execute_script(summary))
-        later_en = ["Later (your meetings will wait for the model)", "Try again"]
-        buttons = lambda b: [b.find_element(By.ID, i).text for i in ("welcome-later", "welcome-ollama-again")]
-        first_read_said(browser, ("welcome-later", "welcome-ollama-again"), later_en, buttons(browser))
+        later_en = ["Later (your meetings will wait for the model)"]
+        buttons = lambda b: [b.find_element(By.ID, i).text for i in ("welcome-later",)]
+        first_read_said(browser, ("welcome-later",), later_en, buttons(browser))
         # Once the card is past its fade's first frame, where `.text` is '' (#965).
         wait_for(browser, lambda b: buttons(b) == later_en, 5)
         english = buttons(browser)
-        check("in English: « Later » says what waits, « Try again » beside what is said of the engine (#781)",
-              english == ["Later (your meetings will wait for the model)", "Try again"], english)
+        check("in English: « Later » says what waits (#781)", english == later_en, english)
         seen(browser, "d58-3-summary-private-dark")
         press(browser, "welcome-back")
         until_question(browser)
@@ -4440,13 +4275,13 @@ def first_run(now: dt.datetime) -> None:
         browser.set_window_size(1100, 800)
         press(browser, "welcome-go")
         listed = wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 10)
-        check("Terminer: saved private, the meetings opened, nothing fetched",
-              listed and 'minutes_model = "qwen3:8b"' in window.file.read_text() and [m.name for m in models.iterdir()] == ["ggml-large-v3-turbo-q8_0.bin"],
+        check("Terminer: private, « Auto » kept for the minutes, the meetings opened, nothing fetched (D219)",
+              listed and "minutes_provider" not in window.file.read_text() and [m.name for m in models.iterdir()] == ["ggml-large-v3-turbo-q8_0.bin"],
               (window.file.read_text(), list(models.iterdir())))
 
-    # 7. The model missing, Ollama answering without the recommended one: « Télécharger le modèle »
-    # fetches it as Settings do, the window at the meetings meanwhile — refused, cut, then whole.
-    right, ways, asked, posted = os.urandom(300_000), ["refused", "cut", "whole"], [], []
+    # 7. The model missing, Kitokey's own engine's model too: « Préparer la transcription » fetches the transcription's
+    # as Settings do, the window at the meetings meanwhile — refused, cut, then whole.
+    right, ways, asked = os.urandom(300_000), ["refused", "cut", "whole"], []
 
     class Model(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -4468,26 +4303,10 @@ def first_run(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "mistral:7b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):
-            posted.append(self.path)
-            self.send_response(500)
-            self.end_headers()
-
-        def log_message(self, *_):
-            pass
-
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Model, Ollama)]
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-    host, ollama = f"127.0.0.1:{servers[0].server_address[1]}", f"http://127.0.0.1:{servers[1].server_address[1]}"
+    host = f"127.0.0.1:{servers[0].server_address[1]}"
     fetched = WORK / "data-welcome-fetch" / "kitokey" / "models" / "ggml-large-v3-turbo-q8_0.bin"
     state = "return document.getElementById('model-state')?.innerText || ''"
     notified = WORK / "notified-welcome"
@@ -4508,7 +4327,7 @@ def first_run(now: dt.datetime) -> None:
         return offered
 
     try:
-        window = started("fetch", ollama=ollama)
+        window = started("fetch")
         window.env.update(KITOKEY_MODEL_PUBLISHED=f"http://{host}/model.bin {len(right)} {hashlib.sha256(right).hexdigest()}")
         with window as browser:
             until_question(browser)
@@ -4516,7 +4335,7 @@ def first_run(now: dt.datetime) -> None:
             wait_for(browser, lambda b: "Mode privé" in b.execute_script(summary), 5)
             wait_for(browser, lambda b: b.find_element(By.ID, "welcome-go").text != "", 2)
             said, label = browser.execute_script(summary), browser.find_element(By.ID, "welcome-go").text
-            check("Ollama answering without qwen3:8b: the minutes wait for the engine, Settings fetch it — no engine's name nor its id (D145)",
+            check("its own engine's model not here: the minutes wait for it, Settings fetch it — no engine's name nor its id (D145, D219)",
                   "Le moteur de rédaction n’est pas encore téléchargé" in said and not any(w in said.lower() for w in ("ollama", "qwen")), said)
             check("the model missing: Télécharger, its size and host shown, nothing fetched before the click",
                   label == "Préparer la transcription" and f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
@@ -4535,8 +4354,7 @@ def first_run(now: dt.datetime) -> None:
                     told = wait_for(browser, lambda b: "Échec du téléchargement du modèle" in notified.read_text()[mark:], 15)
                     check(f"{way}: said as Settings say it, the model not put in its place", told and not fetched.exists(), notified.read_text()[mark:][-300:])
             text = window.file.read_text()
-            check("saved private before it is fetched: the minutes by the Ollama answering, qwen3:8b",
-                  f'minutes_provider = "{ollama}/v1"' in text and 'minutes_model = "qwen3:8b"' in text, text)
+            check("private before it is fetched: « Auto » kept for the minutes, nothing saved for them (D219)", "minutes_provider" not in text, text)
             press(browser, "settings-link")
             coming = wait_for(browser, lambda b: "Téléchargement en cours" in b.execute_script(state), 5)
             # Refaire le réglage answered while it comes: the model come, the page read again
@@ -4556,7 +4374,6 @@ def first_run(now: dt.datetime) -> None:
             check("whole: said coming in Settings, then ready there, checked against its fingerprint",
                   coming and ready and fetched.read_bytes() == right and wait_for(browser, lambda b: "Modèle prêt" in notified.read_text(), 5),
                   browser.execute_script(state))
-            check("Ollama asked nothing but what it holds", posted == [], posted)
 
         # 8. Connected, no service chosen afterwards: the first meeting's minutes say none is chosen,
         # and open Settings.
@@ -4938,7 +4755,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
 def confidential_every_way(now: dt.datetime) -> None:
     """AI. A meeting said confidential (D60), its transcript made again every way the criterion names
     — from the tray, by Réessayer, by « Refaire avec ce contexte » — and its minutes from the tray:
-    Whisper and Ollama here, nothing asked of the services the settings name."""
+    Whisper and Kitokey's own engine here, nothing asked of the services the settings name."""
     print("AI. a confidential meeting made again from the tray, by Réessayer, by Refaire avec ce contexte: here alone (D60)")
     counted = {"hear": 0, "write": 0}
 
@@ -4955,23 +4772,10 @@ def confidential_every_way(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Service, Ollama)]
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-    standin, base = (f"http://127.0.0.1:{server.server_port}" for server in servers)
+    standin = f"http://127.0.0.1:{servers[0].server_port}"
     model = WORK / "every-way-model.bin"
     model.write_bytes(b"\0" * 16)
     named = (f'reminder = false\nmodel = "{model}"\n'
@@ -4992,8 +4796,8 @@ def confidential_every_way(now: dt.datetime) -> None:
         except (FileNotFoundError, IndexError, ValueError):
             return {}
 
-    window = Window(meetings, "fr_FR.UTF-8", named, ollama=base)
-    window.env.update(STANDIN=standin)
+    window = Window(meetings, "fr_FR.UTF-8", named)
+    window.env.update(STANDIN=standin, **own_engine(WORK / "data-every-way"))
     try:
         with window as browser:
             wait_for(browser, lambda b: tray_labels() != [], 10)
@@ -5024,8 +4828,8 @@ def confidential_every_way(now: dt.datetime) -> None:
             writing.unlink(missing_ok=True)
             clicked = tray_click("Rédiger le compte rendu du dernier enregistrement")
             written = wait_for(browser, lambda b: writing.exists(), 15)
-            check("its minutes from the tray: Ollama here, no agreement asked, nothing sent",
-                  clicked and written and f"--provider {base}/v1" in writing.read_text() and counted == {"hear": 0, "write": 0}
+            check("its minutes from the tray: Kitokey's own engine here, no agreement asked, nothing sent (D219)",
+                  clicked and written and BY_OWN_ENGINE.search(writing.read_text()) and counted == {"hear": 0, "write": 0}
                   and not browser.execute_script("return location.hash").startswith("#/agree"), (writing.read_text() if writing.exists() else "", counted))
             # By « Refaire avec ce contexte »: the transcript and the minutes, here.
             wait_for(browser, lambda b: b.execute_script(
@@ -5034,8 +4838,8 @@ def confidential_every_way(now: dt.datetime) -> None:
             writing.unlink(missing_ok=True)
             browser.execute_script("window.__TAURI__.core.invoke('context_redo', {name: arguments[0]})", meeting.name)
             redone = wait_for(browser, lambda b: hearing.exists() and writing.exists(), 20)
-            check("by Refaire avec ce contexte: Whisper and Ollama here, nothing asked of either service",
-                  redone and heard_here() and f"--provider {base}/v1" in writing.read_text() and counted == {"hear": 0, "write": 0},
+            check("by Refaire avec ce contexte: Whisper and Kitokey's own engine here, nothing asked of either service (D219)",
+                  redone and heard_here() and BY_OWN_ENGINE.search(writing.read_text()) is not None and counted == {"hear": 0, "write": 0},
                   (hearing.read_text() if hearing.exists() else "", writing.read_text() if writing.exists() else "", counted))
     finally:
         for server in servers:
@@ -5441,8 +5245,6 @@ def cancelled_at_once(now: dt.datetime) -> None:
             (WORK / "hold-hearing-finish").unlink(missing_ok=True)
 
 
-LONG = "hf.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF:UD-Q4_K_XL-very-long-name"
-LONG_SAID = "Mistral Small 3.2 24B Instruct 2506 GGUF UD Q4 K XL Very Long Name"
 # A list's chosen entry: whether it fits the list as drawn, and what is said whole under it, if anything —
 # inside the window's width.
 def models_advanced(now: dt.datetime) -> None:
@@ -5453,22 +5255,9 @@ def models_advanced(now: dt.datetime) -> None:
     D125 (CV)."""
     print("BD. Refaire's dialog: Settings' first, the meeting's own engine checked and kept, Settings unchanged, a model gone said, no service when confidential (D91, D121)")
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            # A name far longer than the bar is wide, as the explorer met one (D91's UX pass).
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}, {"name": LONG}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
-    here = f"{base}/v1"
+    # Settings' minutes by the person's own server on this computer (D219's criterion 2): nothing answers there, kitokey-summary
+    # stood in; Kitokey's own engine, its model here, the other engine on this computer the dialog offers.
+    here = "http://127.0.0.1:9/v1"
     data = WORK / "data-advanced"
     folder = data / "kitokey" / "models"
     folder.mkdir(parents=True)
@@ -5493,199 +5282,187 @@ def models_advanced(now: dt.datetime) -> None:
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-tiny-adv","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n'
     )
-    try:
-        full = Window(meetings, "fr_FR.UTF-8", named, ollama=base)
-        full.env.update(XDG_DATA_HOME=str(data))
-        with full as browser:
-            before = full.file.read_text()
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            got = redo_open(browser, "transcription") or {}
-            check("« Refaire la transcription »: Settings' first, « Par défaut », the meeting's own engine checked (D91, D122)",
-                  got.get("marked") == ["Whisper adv settings"] and (got.get("names") or [None])[0] == "Whisper adv settings"
-                  and got.get("checked") == "Whisper tiny adv", got)
-            # Annuler: nothing changed.
-            redo_choose(browser, "Whisper adv settings")
-            press(browser, "redo-dialog-cancel")
-            closed = redo_closed(browser)
-            check("Annuler: the dialog closed, the meeting's engines as they were",
-                  closed and own() == {"transcription": {"engine": "whisper", "model": tiny.name}}, own())
-            redo_pick(browser, "transcription", 0)
-            hearing.unlink(missing_ok=True)
-            press(browser, "redo-dialog-do")
-            redone = wait_for(None, lambda b: str(model) in read(hearing), 15)
-            check("Refaire with « Par défaut » checked: made again by Settings' model, the meeting's own choice dropped",
-                  redone and own() is None, (read(hearing), own()))
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            # Its minutes first, by Settings' model: then Refaire on them.
-            browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
-            wait_for(None, lambda b: (meeting / "minutes.md").exists(), 15)
+    full = Window(meetings, "fr_FR.UTF-8", named)
+    full.env.update(own_engine(data))
+    with full as browser:
+        before = full.file.read_text()
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        got = redo_open(browser, "transcription") or {}
+        check("« Refaire la transcription »: Settings' first, « Par défaut », the meeting's own engine checked (D91, D122)",
+              got.get("marked") == ["Whisper adv settings"] and (got.get("names") or [None])[0] == "Whisper adv settings"
+              and got.get("checked") == "Whisper tiny adv", got)
+        # Annuler: nothing changed.
+        redo_choose(browser, "Whisper adv settings")
+        press(browser, "redo-dialog-cancel")
+        closed = redo_closed(browser)
+        check("Annuler: the dialog closed, the meeting's engines as they were",
+              closed and own() == {"transcription": {"engine": "whisper", "model": tiny.name}}, own())
+        redo_pick(browser, "transcription", 0)
+        hearing.unlink(missing_ok=True)
+        press(browser, "redo-dialog-do")
+        redone = wait_for(None, lambda b: str(model) in read(hearing), 15)
+        check("Refaire with « Par défaut » checked: made again by Settings' model, the meeting's own choice dropped",
+              redone and own() is None, (read(hearing), own()))
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        # Its minutes first, by Settings' model: then Refaire on them.
+        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
+        wait_for(None, lambda b: (meeting / "minutes.md").exists(), 15)
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        got = redo_open(browser, "minutes") or {}
+        check("« Refaire le compte rendu »: Settings' first, « Par défaut » and checked, Kitokey's own engine after it, Settings' never twice (D219)",
+              got.get("marked") == ["Votre serveur"] and got.get("checked") == "Votre serveur"
+              and got.get("names") == ["Votre serveur", "Sur cet ordinateur"], got)
+        redo_choose(browser, "Sur cet ordinateur")
+        writing.unlink(missing_ok=True)
+        press(browser, "redo-dialog-do")
+        wrote = wait_for(None, lambda b: BY_OWN_ENGINE.search(read(writing)), 15)
+        check("Refaire with « Sur cet ordinateur » checked: made again by Kitokey's own engine, kept for the meeting (D219)",
+              wrote and here not in read(writing) and own() == {"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}, (read(writing), own()))
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        got = redo_open(browser, "minutes") or {}
+        check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Sur cet ordinateur" and got.get("marked") == ["Votre serveur"], got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        # Its own model on the person's server no longer the one Settings name: neither gone (a local provider is always usable,
+        # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
+        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        got = redo_open(browser, "minutes") or {}
+        check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
+              got.get("checked") == "Votre serveur" and got.get("marked") == ["Votre serveur"] and "ancien" not in " ".join(got.get("names", [])), got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
+        # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
+        failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
+        # The notification, read before the page: the same sentence.
+        notified = WORK / "notified-own-minutes"
+        monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
+                                   stdout=open(notified, "w"), stderr=subprocess.DEVNULL)
+        time.sleep(0.5)
+        (WORK / "fail-minutes").touch()
+        try:
+            redo_open(browser, "minutes")
+            # Its end awaited with another application in front: told only then (D92).
+            away(browser, lambda: (press(browser, "redo-dialog-do"), wait_for(None, lambda b: "pas pu être refait" in notified.read_text(), 15)))
+            failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in b.execute_script(failure), 15)
+            told = browser.execute_script(failure)
+            check("the meeting's own minutes model fails: the page names it, and « Refaire › Refaire le compte rendu » to choose another",
+                  failed and browser.execute_script("return modelSaid(arguments[0])", LLM_MODEL) in told and "Refaire\u00a0› Refaire le compte rendu" in told and "réglages" not in told and "Avancé" not in told, told)
+            heard_own = wait_for(None, lambda b: "pas pu être refait" in notified.read_text(), 10)
+            since = len(notified.read_text())
+            said_own = notified.read_text()
+            check("and its notification says the same: the model named, « Refaire › Refaire le compte rendu », never Settings",
+                  heard_own and "Mistral 7b, choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
+                  and "réglages" not in said_own, said_own[-500:])
+            # Settings' model fails: Settings' wording, as before.
+            (meeting / "models.json").unlink()
             wait_for(browser, lambda b: b.execute_script(idle), 15)
             browser.execute_script("location.hash = '#/'")
             browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            got = redo_open(browser, "minutes") or {}
-            check("« Refaire le compte rendu »: Settings' first, « Par défaut » and checked, Ollama's models after it, Settings' never twice",
-                  got.get("marked") == ["Qwen3 14b"] and got.get("checked") == "Qwen3 14b"
-                  and sorted(got.get("names", [])[1:]) == sorted(["Mistral 7b", LONG_SAID]) and got.get("names", []).count("Qwen3 14b") == 1, got)
-            # A long name: wrapped inside its card, nothing out of the dialog, at 420 px as at 1100 (D91's UX pass).
-            browser.set_window_size(420, 700)
-            time.sleep(1)
-            inside = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]');"
-                                            " const c = [...d.querySelectorAll('.engine-card')].find((c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent === arguments[0]);"
-                                            " return [d.scrollWidth <= d.clientWidth + 1, c.getBoundingClientRect().right <= d.getBoundingClientRect().right + 0.5, d.getBoundingClientRect().right <= innerWidth]",
-                                            LONG_SAID)
-            browser.set_window_size(1100, 800)
-            check("a long name at 420 px: its card inside the dialog, the dialog inside the window, no scroll across", inside == [True, True, True], inside)
-            redo_choose(browser, "Mistral 7b")
+            redo_open(browser, "minutes")
             writing.unlink(missing_ok=True)
-            press(browser, "redo-dialog-do")
-            wrote = wait_for(None, lambda b: "mistral:7b" in read(writing), 15)
-            check("Refaire with Mistral checked: made again by it, kept for the meeting",
-                  wrote and "qwen3:14b" not in read(writing) and own() == {"minutes": {"provider": here, "model": "mistral:7b"}}, (read(writing), own()))
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            got = redo_open(browser, "minutes") or {}
-            check("opened again: the meeting's own engine checked, Settings' still first", got.get("checked") == "Mistral 7b" and got.get("marked") == ["Qwen3 14b"], got)
+            away(browser, lambda: (press(browser, "redo-dialog-do"),
+                                   wait_for(None, lambda b: "pas pu être refait" in notified.read_text()[since:], 15)))
+            failed = wait_for(browser, lambda b: "qwen3:14b" in read(writing) and "Le dernier Refaire a échoué" in b.execute_script(failure), 15)
+            told = browser.execute_script(failure)
+            check("Settings' minutes model fails: Settings' wording, no « Refaire › »",
+                  failed and "dans les Réglages" in told and "Refaire\u00a0›" not in told, told)
+            heard_settings = wait_for(None, lambda b: "pas pu être refait" in notified.read_text()[since:], 10)
+            said_settings = notified.read_text()[since:]
+            check("and its notification keeps Settings' wording",
+                  heard_settings and "dans les Réglages" in said_settings and "Refaire\u00a0›" not in said_settings, said_settings[-500:])
+        finally:
+            monitor.terminate()
+            (WORK / "fail-minutes").unlink()
+            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}))
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        check("Settings unchanged by Refaire", full.file.read_text() == before, full.file.read_text())
+        # Refaire la transcription: the transcript alone, by the meeting's engines — its minutes untouched.
+        minutes_before = (meeting / "minutes.md").read_text()
+        hearing.unlink(missing_ok=True)
+        writing.unlink(missing_ok=True)
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        redo_open(browser, "transcription")
+        press(browser, "redo-dialog-do")
+        heard = wait_for(None, lambda b: str(model) in read(hearing), 15)
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        time.sleep(2)
+        check("Refaire la transcription makes the transcript alone, its minutes untouched",
+              heard and not writing.exists() and (meeting / "minutes.md").read_text() == minutes_before, (read(hearing), read(writing)))
+        # Settings unreadable: the dialog still opens, from those last read, and says why.
+        kept_settings = full.file.read_text()
+        full.file.write_text("this is [not toml")
+        got = redo_open(browser, "transcription")
+        full.file.write_text(kept_settings)
+        check("Settings unreadable: Refaire's dialog opens all the same, offering what was last read, and says it",
+              bool(got) and got["marked"] == ["Whisper adv settings"] and bool(got["said"]), got)
+        if got:
             press(browser, "redo-dialog-cancel")
             redo_closed(browser)
-            # Its own model on this computer no longer listed by Ollama: neither gone (a local provider is always usable,
-            # meeting_models::applied) nor offered, so no card is its own: « Par défaut » checked, never none (sam's M4 on #1342).
-            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "ancien:1b"}}))
-            browser.execute_script("location.hash = '#/'")
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            got = redo_open(browser, "minutes") or {}
-            check("its own model no longer listed: « Par défaut » checked, Settings' first, never no card checked",
-                  got.get("checked") == "Qwen3 14b" and got.get("marked") == ["Qwen3 14b"] and "ancien" not in " ".join(got.get("names", [])), got)
-            press(browser, "redo-dialog-cancel")
-            redo_closed(browser)
-            (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "mistral:7b"}}))
-            # Its own model fails: the page names it, and where to choose another — « Refaire › Refaire le compte rendu », not Settings.
-            failure = "const w = document.querySelector('#minutes-state .what'); return w ? w.textContent : ''"
-            # The notification, read before the page: the same sentence.
-            notified = WORK / "notified-own-minutes"
-            monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
-                                       stdout=open(notified, "w"), stderr=subprocess.DEVNULL)
-            time.sleep(0.5)
-            (WORK / "fail-minutes").touch()
-            try:
-                redo_open(browser, "minutes")
-                # Its end awaited with another application in front: told only then (D92).
-                away(browser, lambda: (press(browser, "redo-dialog-do"), wait_for(None, lambda b: "pas pu être refait" in notified.read_text(), 15)))
-                failed = wait_for(browser, lambda b: "Le dernier Refaire a échoué" in b.execute_script(failure), 15)
-                told = browser.execute_script(failure)
-                check("the meeting's own minutes model fails: the page names it, and « Refaire › Refaire le compte rendu » to choose another",
-                      failed and "Mistral 7b" in told and "Refaire\u00a0› Refaire le compte rendu" in told and "réglages" not in told and "Avancé" not in told, told)
-                heard_own = wait_for(None, lambda b: "pas pu être refait" in notified.read_text(), 10)
-                since = len(notified.read_text())
-                said_own = notified.read_text()
-                check("and its notification says the same: the model named, « Refaire › Refaire le compte rendu », never Settings",
-                      heard_own and "Mistral 7b, choisi pour cette réunion" in said_own and "Refaire\u00a0› Refaire le compte rendu" in said_own
-                      and "réglages" not in said_own, said_own[-500:])
-                # Settings' model fails: Settings' wording, as before.
-                (meeting / "models.json").unlink()
-                wait_for(browser, lambda b: b.execute_script(idle), 15)
-                browser.execute_script("location.hash = '#/'")
-                browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-                redo_open(browser, "minutes")
-                writing.unlink(missing_ok=True)
-                away(browser, lambda: (press(browser, "redo-dialog-do"),
-                                       wait_for(None, lambda b: "pas pu être refait" in notified.read_text()[since:], 15)))
-                failed = wait_for(browser, lambda b: "qwen3:14b" in read(writing) and "Le dernier Refaire a échoué" in b.execute_script(failure), 15)
-                told = browser.execute_script(failure)
-                check("Settings' minutes model fails: Settings' wording, no « Refaire › »",
-                      failed and "dans les Réglages" in told and "Refaire\u00a0›" not in told, told)
-                heard_settings = wait_for(None, lambda b: "pas pu être refait" in notified.read_text()[since:], 10)
-                said_settings = notified.read_text()[since:]
-                check("and its notification keeps Settings' wording",
-                      heard_settings and "dans les Réglages" in said_settings and "Refaire\u00a0›" not in said_settings, said_settings[-500:])
-            finally:
-                monitor.terminate()
-                (WORK / "fail-minutes").unlink()
-                (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": here, "model": "mistral:7b"}}))
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            check("Settings unchanged by Refaire", full.file.read_text() == before, full.file.read_text())
-            # Refaire la transcription: the transcript alone, by the meeting's engines — its minutes untouched.
-            minutes_before = (meeting / "minutes.md").read_text()
-            hearing.unlink(missing_ok=True)
-            writing.unlink(missing_ok=True)
-            browser.execute_script("location.hash = '#/'")
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            redo_open(browser, "transcription")
-            press(browser, "redo-dialog-do")
-            heard = wait_for(None, lambda b: str(model) in read(hearing), 15)
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            time.sleep(2)
-            check("Refaire la transcription makes the transcript alone, its minutes untouched",
-                  heard and not writing.exists() and (meeting / "minutes.md").read_text() == minutes_before, (read(hearing), read(writing)))
-            # Settings unreadable: the dialog still opens, from those last read, and says why.
-            kept_settings = full.file.read_text()
-            full.file.write_text("this is [not toml")
-            got = redo_open(browser, "transcription")
-            full.file.write_text(kept_settings)
-            check("Settings unreadable: Refaire's dialog opens all the same, offering what was last read, and says it",
-                  bool(got) and got["marked"] == ["Whisper adv settings"] and bool(got["said"]), got)
-            if got:
-                press(browser, "redo-dialog-cancel")
-                redo_closed(browser)
-            # A model gone: said on the page, Settings' standing in. « Détails » folded first by the person, as a meeting
-            # opens: the page opens it by itself to say it (D121 4b, nora's y25).
-            if browser.execute_script("return document.getElementById('meeting-details')?.open === true"):
-                browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
-                wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === false"), 3)
-            (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}}))
-            tiny.unlink()
-            browser.execute_script("location.hash = '#/'")
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
-            gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
-            check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
-                  said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
-            check("« Détails » folded, opened by the page to say it (D121 4b)",
-                  browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
-            got = redo_open(browser, "transcription") or {}
-            check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-                  got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
-            press(browser, "redo-dialog-cancel")
-            redo_closed(browser)
-            # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
-            # here —; a service chosen is said unused, and refused.
-            serviced = kept_settings + ('engine = "service"\ntranscription_agreed = "hears.example"\n'
-                                        'minutes_agreed = "writes.example"\n')
-            serviced = serviced.replace(f'minutes_provider = "{here}"', 'minutes_provider = "https://writes.example/v1"').replace('minutes_model = "qwen3:14b"', 'minutes_model = "gpt-4.1-mini"')
-            full.file.write_text(serviced)
-            (meeting / "confidential").write_bytes(b"")
-            (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
-            got = redo_open(browser, "transcription") or {}
-            check("confidential, Settings naming a service: no card online, « Par défaut » made here",
-                  bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
-            check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
-                  got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
-            press(browser, "redo-dialog-cancel")
-            redo_closed(browser)
-            got = redo_open(browser, "minutes") or {}
-            check("its minutes' dialog: no card online either", bool(got.get("names")) and got.get("online") == [], got)
-            press(browser, "redo-dialog-cancel")
-            redo_closed(browser)
-            refused = browser.execute_async_script(
-                "const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]}).then(() => done('kept'), () => done('refused'))",
-                meeting.name, {"minutes": {"provider": "https://writes.example/v1", "model": "gpt-4.1-mini"}})
-            check("a service chosen for a confidential meeting is refused, nothing written",
-                  refused == "refused" and own() == {"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}, [refused, own()])
-            (meeting / "confidential").unlink()
-            full.file.write_text(kept_settings)
-        # In English: the same dialog, its words.
-        english_full = Window(meetings, "en_US.UTF-8", named, ollama=base)
-        english_full.env.update(XDG_DATA_HOME=str(data))
-        with english_full as browser:
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-            got = redo_open(browser, "minutes") or {}
-            check("in English: « Write the summary again », Settings' first, its button naming the making",
-                  got.get("title") == "Write the summary again" and got.get("marked") == ["Qwen3 14b"]
-                  and got.get("go") == ["Cancel", "Write the summary again"], got)
-            press(browser, "redo-dialog-cancel")
-    finally:
-        tags.shutdown()
+        # A model gone: said on the page, Settings' standing in. « Détails » folded first by the person, as a meeting
+        # opens: the page opens it by itself to say it (D121 4b, nora's y25).
+        if browser.execute_script("return document.getElementById('meeting-details')?.open === true"):
+            browser.find_element(By.CSS_SELECTOR, "#meeting-details > summary").click()
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting-details')?.open === false"), 3)
+        (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}}))
+        tiny.unlink()
+        browser.execute_script("location.hash = '#/'")
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
+        gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
+        check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
+              said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
+        check("« Détails » folded, opened by the page to say it (D121 4b)",
+              browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
+        got = redo_open(browser, "transcription") or {}
+        check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
+              got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
+        # here —; a service chosen is said unused, and refused.
+        serviced = kept_settings + ('engine = "service"\ntranscription_agreed = "hears.example"\n'
+                                    'minutes_agreed = "writes.example"\n')
+        serviced = serviced.replace(f'minutes_provider = "{here}"', 'minutes_provider = "https://writes.example/v1"').replace('minutes_model = "qwen3:14b"', 'minutes_model = "gpt-4.1-mini"')
+        full.file.write_text(serviced)
+        (meeting / "confidential").write_bytes(b"")
+        (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}))
+        got = redo_open(browser, "transcription") or {}
+        check("confidential, Settings naming a service: no card online, « Par défaut » made here",
+              bool(got.get("names")) and got.get("online") == [] and got.get("marked") == ["Sur cet ordinateur"], got)
+        check("a service the confidential meeting chose: not checked, « Par défaut » is, said unused while confidential",
+              got.get("checked") == "Sur cet ordinateur" and "le service en ligne choisi n’est pas utilisé" in (got.get("said") or ""), got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        got = redo_open(browser, "minutes") or {}
+        check("its minutes' dialog: no card online either", bool(got.get("names")) and got.get("online") == [], got)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+        refused = browser.execute_async_script(
+            "const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]}).then(() => done('kept'), () => done('refused'))",
+            meeting.name, {"minutes": {"provider": "https://writes.example/v1", "model": "gpt-4.1-mini"}})
+        check("a service chosen for a confidential meeting is refused, nothing written",
+              refused == "refused" and own() == {"transcription": {"engine": "service", "provider": "https://hears.example/v1", "model": "whisper-1"}}, [refused, own()])
+        (meeting / "confidential").unlink()
+        full.file.write_text(kept_settings)
+    # In English: the same dialog, its words.
+    english_full = Window(meetings, "en_US.UTF-8", named)
+    english_full.env.update(own_engine(data))
+    with english_full as browser:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
+        got = redo_open(browser, "minutes") or {}
+        check("in English: « Write the summary again », Settings' first, its button naming the making",
+              got.get("title") == "Write the summary again" and got.get("marked") == ["Your server"]
+              and got.get("go") == ["Cancel", "Write the summary again"], got)
+        press(browser, "redo-dialog-cancel")
 
 
 
@@ -11597,227 +11374,209 @@ def focus_kept(now: dt.datetime) -> None:
               done and after[0] == target and abs(after[1] - before[1]) <= 1 and lost == [],
               {"saved": done, "before": before, "after": after, "disabled while focused": lost, "trace": traced(browser)})
 
-    # This computer's Whisper models, as BG and K write them: two, so that one can be chosen in Settings.
-    models = WORK / "data" / "kitokey" / "models"
+    # This computer's Whisper models, as BG and K write them: two, so that one can be chosen in Settings; Kitokey's own
+    # engine's model beside them (D219).
+    data = WORK / "data-focus-kept"
+    engine = own_engine(data)
+    models = data / "kitokey" / "models"
     models.mkdir(parents=True, exist_ok=True)
     for name in ("ggml-large-v3-turbo-q8_0.bin", "ggml-small.bin"):
         if not (models / name).exists():
             (models / name).write_bytes(b"x" * 1000)
 
-    # Ollama's stand-in: two models, so that the minutes' model can be chosen on this computer.
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
-    window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{models / 'ggml-small.bin'}"\nminutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\n', ollama=base)
-    try:
-        window.env.update(KITOKEY_MODEL_PUBLISHED="http://127.0.0.1:9/model.bin 300000 " + "0" * 64)
-        with window as browser:
-            browser.set_window_size(1100, 700)
-            settings = lambda: window.file.read_text()
-            # A meeting's page.
-            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
-            open_details(browser)  # the language is in « Détails » (D121 4b)
-            browser.execute_script(trace)
-            missing = browser.execute_script(nameless, "meeting")
-            check("a meeting's page: every control a user reaches has an id of its own (D101)", missing == [], missing)
-            kept(browser, "a meeting's page, its language chosen by the arrows", "meeting-language",
-                 lambda b: keys(b, Keys.ARROW_DOWN), lambda: (folder / "language").is_file())
-            kept(browser, "a meeting's page, said confidential by a click", "confidential-switch",
-                 lambda b: ActionChains(b).click(b.find_element(By.ID, "confidential-switch")).perform(), lambda: (folder / "confidential").exists(), mouse=True)
-            # ines's probe (#886, T10): a box clicked twice while its save runs keeps the first click's state.
-            # Two clicks in one script: the first's change handler marks it waiting before it awaits, so the
-            # second meets the guard whatever the IPC's speed.
-            twice = browser.execute_script("""const b = document.getElementById('confidential-switch');
-              b.click(); const between = [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')];
-              b.click(); return [between, [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]];""")
-            settled = wait_for(browser, lambda b: not (folder / "confidential").exists() and b.execute_script(
-                "const b = document.getElementById('confidential-switch'); return !!b && b.getAttribute('aria-disabled') !== 'true'"), 10)
-            time.sleep(1)
-            after = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]")
-            check("probe: « confidentielle » clicked twice in one go: the second held, the first's state saved and kept",
-                  twice == [[False, "true"], [False, "true"]] and settled and after == [False, None] and not (folder / "confidential").exists(),
-                  {"twice": twice, "settled": settled, "after": after, "file": (folder / "confidential").exists()})
-            # The guard by itself, mouse and keyboard: waiting set by hand, a real click and a real Space.
-            browser.execute_script("const b = document.getElementById('confidential-switch'); b.focus(); b.setAttribute('aria-disabled', 'true')")
-            ActionChains(browser).click(browser.find_element(By.ID, "confidential-switch")).perform()
+    # Settings' minutes by the person's own server, so that « Sur cet ordinateur » can be chosen and saved.
+    base = "http://127.0.0.1:9"
+    window = Window(meetings, "fr_FR.UTF-8", f'after = "nothing"\nreminder = false\nmodel = "{models / 'ggml-small.bin'}"\nminutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\n')
+    window.env.update(KITOKEY_MODEL_PUBLISHED="http://127.0.0.1:9/model.bin 300000 " + "0" * 64, **engine)
+    with window as browser:
+        browser.set_window_size(1100, 700)
+        settings = lambda: window.file.read_text()
+        # A meeting's page.
+        browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-language"), 10)
+        open_details(browser)  # the language is in « Détails » (D121 4b)
+        browser.execute_script(trace)
+        missing = browser.execute_script(nameless, "meeting")
+        check("a meeting's page: every control a user reaches has an id of its own (D101)", missing == [], missing)
+        kept(browser, "a meeting's page, its language chosen by the arrows", "meeting-language",
+             lambda b: keys(b, Keys.ARROW_DOWN), lambda: (folder / "language").is_file())
+        kept(browser, "a meeting's page, said confidential by a click", "confidential-switch",
+             lambda b: ActionChains(b).click(b.find_element(By.ID, "confidential-switch")).perform(), lambda: (folder / "confidential").exists(), mouse=True)
+        # ines's probe (#886, T10): a box clicked twice while its save runs keeps the first click's state.
+        # Two clicks in one script: the first's change handler marks it waiting before it awaits, so the
+        # second meets the guard whatever the IPC's speed.
+        twice = browser.execute_script("""const b = document.getElementById('confidential-switch');
+          b.click(); const between = [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')];
+          b.click(); return [between, [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]];""")
+        settled = wait_for(browser, lambda b: not (folder / "confidential").exists() and b.execute_script(
+            "const b = document.getElementById('confidential-switch'); return !!b && b.getAttribute('aria-disabled') !== 'true'"), 10)
+        time.sleep(1)
+        after = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', b.getAttribute('aria-disabled')]")
+        check("probe: « confidentielle » clicked twice in one go: the second held, the first's state saved and kept",
+              twice == [[False, "true"], [False, "true"]] and settled and after == [False, None] and not (folder / "confidential").exists(),
+              {"twice": twice, "settled": settled, "after": after, "file": (folder / "confidential").exists()})
+        # The guard by itself, mouse and keyboard: waiting set by hand, a real click and a real Space.
+        browser.execute_script("const b = document.getElementById('confidential-switch'); b.focus(); b.setAttribute('aria-disabled', 'true')")
+        ActionChains(browser).click(browser.find_element(By.ID, "confidential-switch")).perform()
+        keys(browser, Keys.SPACE)
+        keys(browser, Keys.ENTER)
+        time.sleep(1)
+        held = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', document.activeElement && document.activeElement.id]")
+        check("probe: waiting, a click, Space and Enter change nothing, the focus kept",
+              held == [False, "confidential-switch"] and not (folder / "confidential").exists(), {"held": held, "file": (folder / "confidential").exists()})
+        browser.execute_script("document.getElementById('confidential-switch').removeAttribute('aria-disabled')")
+        if browser.execute_script("const p = document.getElementById('context-panel'); return !!p && p.hidden"):
+            press(browser, "context-toggle")
+        kept(browser, "a meeting's page, its context typed", "context-text",
+             lambda b: keys(b, "Point budget"), lambda: (folder / "context.txt").is_file() and "Point budget" in (folder / "context.txt").read_text())
+        # Settings.
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "meetings-language"), 10)
+        missing = browser.execute_script(nameless, "settings")
+        check("Settings: every control a user reaches has an id of its own (D101)", missing == [], missing)
+        kept(browser, "Settings, the meetings' language chosen by the arrows", "meetings-language",
+             lambda b: keys(b, Keys.ARROW_DOWN), lambda: "meeting_language =" in settings())
+        kept(browser, "Settings, the reminder turned by Space", "reminder",
+             lambda b: keys(b, Keys.SPACE), lambda: "reminder = true" in settings())
+        # The reminder turned by Space says nothing: its switch is what says it (#1472). Where the toast goes when it
+        # does speak — a copy's « Diagnostic copié » said with the focus on the reminder —: over neither the reminder's
+        # name nor its switch, the focus kept and seen, the page not moved, at full width and at 420×400 (D101, D120).
+        clear = ("const t = document.getElementById('toast'); if (!t || !t.textContent.trim()) return null; const r = document.getElementById('reminder').closest('.saying');"
+                 " const box = (e) => e && e.getBoundingClientRect(); const meet = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;"
+                 " const said = box(t); return {words: t.textContent.trim(), overName: meet(said, box(r?.querySelector('.name'))), overControl: meet(said, box(document.getElementById('reminder'))),"
+                 " inside: said.left >= 0 && said.top >= 0 && said.right <= innerWidth && said.bottom <= innerHeight,"
+                 # No control of the page hidden under it for its five seconds (#1329's audit): it goes up instead.
+                 # A tab panel (focusable by WAI-ARIA APG's pattern, D123) holds the controls; it is none itself.
+                 " under: [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"]):not([role=tabpanel])')]"
+                 ".filter((c) => !t.contains(c) && c.getClientRects().length && getComputedStyle(c).visibility !== 'hidden' && meet(said, box(c))).map((c) => c.id || c.tagName.toLowerCase())}")
+        for size in ((1100, 700), (420, 400)):
+            browser.set_window_size(*size)
+            wait_for(browser, lambda b: b.execute_script(clear) is None, 8)
+            browser.execute_script("const t = document.getElementById('reminder'); t.scrollIntoView({block: 'center'}); t.focus();")
+            time.sleep(0.4)
+            before = browser.execute_script(where)
+            browser.execute_script(TOAST_WATCH)
+            was = settings()
             keys(browser, Keys.SPACE)
-            keys(browser, Keys.ENTER)
+            written = wait_for(browser, lambda b: settings() != was, 5)
             time.sleep(1)
-            held = browser.execute_script("const b = document.getElementById('confidential-switch'); return [b.getAttribute('aria-pressed') === 'true', document.activeElement && document.activeElement.id]")
-            check("probe: waiting, a click, Space and Enter change nothing, the focus kept",
-                  held == [False, "confidential-switch"] and not (folder / "confidential").exists(), {"held": held, "file": (folder / "confidential").exists()})
-            browser.execute_script("document.getElementById('confidential-switch').removeAttribute('aria-disabled')")
-            if browser.execute_script("const p = document.getElementById('context-panel'); return !!p && p.hidden"):
-                press(browser, "context-toggle")
-            kept(browser, "a meeting's page, its context typed", "context-text",
-                 lambda b: keys(b, "Point budget"), lambda: (folder / "context.txt").is_file() and "Point budget" in (folder / "context.txt").read_text())
-            # Settings.
-            browser.execute_script("location.hash = '#/settings/listening'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "meetings-language"), 10)
-            missing = browser.execute_script(nameless, "settings")
-            check("Settings: every control a user reaches has an id of its own (D101)", missing == [], missing)
-            kept(browser, "Settings, the meetings' language chosen by the arrows", "meetings-language",
-                 lambda b: keys(b, Keys.ARROW_DOWN), lambda: "meeting_language =" in settings())
-            kept(browser, "Settings, the reminder turned by Space", "reminder",
-                 lambda b: keys(b, Keys.SPACE), lambda: "reminder = true" in settings())
-            # The reminder turned by Space says nothing: its switch is what says it (#1472). Where the toast goes when it
-            # does speak — a copy's « Diagnostic copié » said with the focus on the reminder —: over neither the reminder's
-            # name nor its switch, the focus kept and seen, the page not moved, at full width and at 420×400 (D101, D120).
-            clear = ("const t = document.getElementById('toast'); if (!t || !t.textContent.trim()) return null; const r = document.getElementById('reminder').closest('.saying');"
-                     " const box = (e) => e && e.getBoundingClientRect(); const meet = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;"
-                     " const said = box(t); return {words: t.textContent.trim(), overName: meet(said, box(r?.querySelector('.name'))), overControl: meet(said, box(document.getElementById('reminder'))),"
-                     " inside: said.left >= 0 && said.top >= 0 && said.right <= innerWidth && said.bottom <= innerHeight,"
-                     # No control of the page hidden under it for its five seconds (#1329's audit): it goes up instead.
-                     # A tab panel (focusable by WAI-ARIA APG's pattern, D123) holds the controls; it is none itself.
-                     " under: [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"]):not([role=tabpanel])')]"
-                     ".filter((c) => !t.contains(c) && c.getClientRects().length && getComputedStyle(c).visibility !== 'hidden' && meet(said, box(c))).map((c) => c.id || c.tagName.toLowerCase())}")
-            for size in ((1100, 700), (420, 400)):
-                browser.set_window_size(*size)
-                wait_for(browser, lambda b: b.execute_script(clear) is None, 8)
-                browser.execute_script("const t = document.getElementById('reminder'); t.scrollIntoView({block: 'center'}); t.focus();")
-                time.sleep(0.4)
-                before = browser.execute_script(where)
-                browser.execute_script(TOAST_WATCH)
-                was = settings()
-                keys(browser, Keys.SPACE)
-                written = wait_for(browser, lambda b: settings() != was, 5)
-                time.sleep(1)
-                after = browser.execute_script(where)
-                shot(browser, f"i1472-setting-written-{size[0]}")
-                check(f"{size[0]}×{size[1]}: the reminder turned by Space, written, says nothing — no toast —, the focus and the page where they were (#1472, D101)",
-                      written and toast_said(browser) == [] and after[:2] == before[:2], {"said": toast_said(browser), "before": before, "after": after})
-                browser.execute_script("say('Diagnostic copié')")
-                shown = wait_for(browser, lambda b: b.execute_script(clear) is not None, 5)
-                got = browser.execute_script(clear)
-                # The toast in the other theme too, as #1329's audit asked to see it (D120).
-                shot_themed(browser, f"d120-toast-{size[0]}-dark", "dark")
-                after = browser.execute_script(where)
-                check(f"{size[0]}×{size[1]}: a copy said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
-                      shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Diagnostic copié", "overName": False, "overControl": False, "inside": True}
-                      and after[:2] == before[:2], {"said": got, "before": before, "after": after})
-                # D161 amends #1329's « it goes up instead »: the toast lies over the content (AdwToastOverlay); a control
-                # that takes the focus under it, by Tab, is scrolled above it, 8 px clear (WCAG 2.4.11, C43).
-                target = got["under"][0] if got and got["under"] else None
-                if target:
-                    browser.execute_script(
-                        "const t = document.getElementById('toast'), to = document.getElementById(arguments[0]);"
-                        " const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
-                        ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]'));"
-                        " all[all.indexOf(to) - 1]?.focus({preventScroll: true})", target)
-                    ActionChains(browser).send_keys(Keys.TAB).perform()
-                    time.sleep(0.3)
-                clear_of = browser.execute_script(
-                    "const t = document.getElementById('toast'), a = document.activeElement; if (t.hidden) return null;"
-                    " const s = t.getBoundingClientRect(), r = a.getBoundingClientRect();"
-                    " return [a.id || a.tagName.toLowerCase(), Math.round(s.top - r.bottom), r.left < s.right && s.left < r.right]")
-                check(f"{size[0]}×{size[1]}: a control reached by Tab under the toast is scrolled above it, 8 px clear (D161 criterion 1, amending #1329's audit; WCAG 2.4.11)",
-                      shown and (target is not None or size[0] != 420) and (target is None or (clear_of is not None and clear_of[0] == target and clear_of[1] >= 7)),
-                      {"under": got["under"] if got else None, "focus": clear_of})
-            browser.set_window_size(1100, 700)
-            # #906: a drawing already under way when the user moves the focus — its page read, then held —
-            # gives it back, once it ends, to the control the user went to, never to the one left. `listed`,
-            # the drawing's first ask, is held in the page until released: the race made certain.
-            browser.execute_script(
-                "if (!window.__held) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
-                " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
-                " c === 'listed' && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
-                " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
-                " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
-                " window.__held = true; }"
-                " const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
-            time.sleep(0.4)
-            browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
-                                   " refresh().then(() => { window.__drawnAgain = true; })")
-            time.sleep(0.3)
-            keys(browser, Keys.TAB)
-            moved = browser.execute_script(where)
-            browser.execute_script("window.__release(); window.__hold = null")
-            ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
-            time.sleep(0.5)
             after = browser.execute_script(where)
-            check("Settings, a drawing under way as the focus moves by Tab: once drawn, the focus where the user moved it, not back on the one left (#906)",
-                  ended and moved[0] not in ("reminder", "body") and after[0] == moved[0],
-                  {"moved to": moved, "after": after, "trace": traced(browser)})
-            # The same, the focus moved out of the page — to the sidebar's search, which no drawing of Settings
-            # replaces, and which the page's focus listener does not follow: still, once drawn, it stays where the
-            # user put it, never taken back to Settings (ines's P5 on #951, D101).
-            browser.execute_script("const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
-            time.sleep(0.4)
-            browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
-                                   " refresh().then(() => { window.__drawnAgain = true; })")
-            time.sleep(0.3)
-            browser.execute_script("document.getElementById('find').focus()")
-            moved = browser.execute_script("const a = document.activeElement; return a ? a.id : null")
-            browser.execute_script("window.__release(); window.__hold = null")
-            ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
-            time.sleep(0.5)
+            shot(browser, f"i1472-setting-written-{size[0]}")
+            check(f"{size[0]}×{size[1]}: the reminder turned by Space, written, says nothing — no toast —, the focus and the page where they were (#1472, D101)",
+                  written and toast_said(browser) == [] and after[:2] == before[:2], {"said": toast_said(browser), "before": before, "after": after})
+            browser.execute_script("say('Diagnostic copié')")
+            shown = wait_for(browser, lambda b: b.execute_script(clear) is not None, 5)
+            got = browser.execute_script(clear)
+            # The toast in the other theme too, as #1329's audit asked to see it (D120).
+            shot_themed(browser, f"d120-toast-{size[0]}-dark", "dark")
             after = browser.execute_script(where)
-            check("Settings, a drawing under way as the focus moves to the sidebar's search: once drawn, the focus still there, not taken back (#951, D101)",
-                  ended and moved == "find" and after[0] == "find", {"moved to": moved, "after": after, "trace": traced(browser)})
-            kept(browser, "Settings, what is kept of the audio chosen by the arrows", "keep",
-                 lambda b: keys(b, Keys.ARROW_DOWN), lambda: "keep" in settings())
-            if browser.execute_script("const p = document.getElementById('general-advanced-panel'); return !!p && p.hidden"):
-                press(browser, "general-advanced")
-            # The toast closed first, as a user would before clicking under it (D161: it lies over the content).
-            browser.execute_script("document.querySelector('#toast .toast-close')?.click()")
-            kept(browser, "Settings, the developer mode turned by a click", "developer",
-                 lambda b: ActionChains(b).click(b.find_element(By.ID, "developer")).perform(), lambda: "developer = true" in settings(), mouse=True)
-            kept(browser, "Settings, the logs' level chosen by the arrows", "log-level",
-                 lambda b: keys(b, Keys.ARROW_DOWN), lambda: "log = " in settings())
-            kept(browser, "Settings, Kitokey's language chosen by the arrows", "app-language",
-                 lambda b: keys(b, Keys.ARROW_DOWN), lambda: re.search(r"^language = ", settings(), re.M) is not None)
-            # The model changed (the decider: « dans les réglages durant le changement de modèle »): the
-            # transcription's, saved at once; the minutes', on this computer, saved by its « Enregistrer ».
-            kept(browser, "Settings, the transcription's model chosen by the arrows", "model",
-                 lambda b: keys(b, Keys.ARROW_UP if b.execute_script("return document.getElementById('model').selectedIndex") > 0 else Keys.ARROW_DOWN),
-                 lambda: "ggml-large-v3-turbo-q8_0" in settings())
-            if wait_for(browser, lambda b: b.find_elements(By.ID, "minutes") and b.find_element(By.ID, "minutes").is_displayed(), 5):
-                browser.execute_script("const t = document.getElementById('minutes'); t.scrollIntoView({block: 'center'}); t.focus();")
-                time.sleep(0.4)
-                before = browser.execute_script(where)
-                keys(browser, Keys.ARROW_UP if browser.execute_script("return document.getElementById('minutes').selectedIndex") > 0 else Keys.ARROW_DOWN)
+            check(f"{size[0]}×{size[1]}: a copy said by the toast, over neither the reminder's name nor its switch, the page not moved (D101, D120)",
+                  shown and got is not None and {k: got[k] for k in ("words", "overName", "overControl", "inside")} == {"words": "Diagnostic copié", "overName": False, "overControl": False, "inside": True}
+                  and after[:2] == before[:2], {"said": got, "before": before, "after": after})
+            # D161 amends #1329's « it goes up instead »: the toast lies over the content (AdwToastOverlay); a control
+            # that takes the focus under it, by Tab, is scrolled above it, 8 px clear (WCAG 2.4.11, C43).
+            target = got["under"][0] if got and got["under"] else None
+            if target:
+                browser.execute_script(
+                    "const t = document.getElementById('toast'), to = document.getElementById(arguments[0]);"
+                    " const all = [...document.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=\"-1\"])')]"
+                    ".filter((c) => !t.contains(c) && c.getClientRects().length && !c.disabled && c.tabIndex >= 0 && !c.closest('[hidden], [inert]'));"
+                    " all[all.indexOf(to) - 1]?.focus({preventScroll: true})", target)
+                ActionChains(browser).send_keys(Keys.TAB).perform()
                 time.sleep(0.3)
-                browser.execute_script("document.getElementById('minutes-save').focus()")
-                # Where the user is as they press « Enregistrer ».
-                before = browser.execute_script(where)
-                keys(browser, Keys.ENTER)
-                done = wait_for(None, lambda _: 'minutes_model = "qwen3:14b"' not in settings(), 5)
-                time.sleep(1)
-                after = browser.execute_script(where)
-                check("Settings, the minutes' model chosen by the arrows and saved by Enter: the focus on its list or its « Enregistrer », the page where it was (D101)",
-                      done and after[0] in ("minutes", "minutes-save") and abs(after[1] - before[1]) <= 1, {"saved": done, "before": before, "after": after})
-            else:
-                check("Settings offer the minutes' model on this computer, to be chosen (D101)", False, browser.execute_script(where))
-            # Another page asked from Settings scrolled down: it opens at its start (D101). Settings are emptied as
-            # they are left, before the drawing reads its place: this holds the behaviour, not the place's address
-            # — the narrow list below holds that.
-            browser.execute_script("window.scrollTo(0, document.scrollingElement.scrollHeight)")
+            clear_of = browser.execute_script(
+                "const t = document.getElementById('toast'), a = document.activeElement; if (t.hidden) return null;"
+                " const s = t.getBoundingClientRect(), r = a.getBoundingClientRect();"
+                " return [a.id || a.tagName.toLowerCase(), Math.round(s.top - r.bottom), r.left < s.right && s.left < r.right]")
+            check(f"{size[0]}×{size[1]}: a control reached by Tab under the toast is scrolled above it, 8 px clear (D161 criterion 1, amending #1329's audit; WCAG 2.4.11)",
+                  shown and (target is not None or size[0] != 420) and (target is None or (clear_of is not None and clear_of[0] == target and clear_of[1] >= 7)),
+                  {"under": got["under"] if got else None, "focus": clear_of})
+        browser.set_window_size(1100, 700)
+        # #906: a drawing already under way when the user moves the focus — its page read, then held —
+        # gives it back, once it ends, to the control the user went to, never to the one left. `listed`,
+        # the drawing's first ask, is held in the page until released: the race made certain.
+        browser.execute_script(
+            "if (!window.__held) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
+            " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
+            " c === 'listed' && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
+            " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
+            " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
+            " window.__held = true; }"
+            " const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
+        time.sleep(0.4)
+        browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
+                               " refresh().then(() => { window.__drawnAgain = true; })")
+        time.sleep(0.3)
+        keys(browser, Keys.TAB)
+        moved = browser.execute_script(where)
+        browser.execute_script("window.__release(); window.__hold = null")
+        ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
+        time.sleep(0.5)
+        after = browser.execute_script(where)
+        check("Settings, a drawing under way as the focus moves by Tab: once drawn, the focus where the user moved it, not back on the one left (#906)",
+              ended and moved[0] not in ("reminder", "body") and after[0] == moved[0],
+              {"moved to": moved, "after": after, "trace": traced(browser)})
+        # The same, the focus moved out of the page — to the sidebar's search, which no drawing of Settings
+        # replaces, and which the page's focus listener does not follow: still, once drawn, it stays where the
+        # user put it, never taken back to Settings (ines's P5 on #951, D101).
+        browser.execute_script("const r = document.getElementById('reminder'); r.scrollIntoView({block: 'center'}); r.focus();")
+        time.sleep(0.4)
+        browser.execute_script("window.__hold = new Promise((r) => { window.__release = r; }); window.__drawnAgain = false;"
+                               " refresh().then(() => { window.__drawnAgain = true; })")
+        time.sleep(0.3)
+        browser.execute_script("document.getElementById('find').focus()")
+        moved = browser.execute_script("const a = document.activeElement; return a ? a.id : null")
+        browser.execute_script("window.__release(); window.__hold = null")
+        ended = wait_for(browser, lambda b: b.execute_script("return window.__drawnAgain"), 5)
+        time.sleep(0.5)
+        after = browser.execute_script(where)
+        check("Settings, a drawing under way as the focus moves to the sidebar's search: once drawn, the focus still there, not taken back (#951, D101)",
+              ended and moved == "find" and after[0] == "find", {"moved to": moved, "after": after, "trace": traced(browser)})
+        kept(browser, "Settings, what is kept of the audio chosen by the arrows", "keep",
+             lambda b: keys(b, Keys.ARROW_DOWN), lambda: "keep" in settings())
+        if browser.execute_script("const p = document.getElementById('general-advanced-panel'); return !!p && p.hidden"):
+            press(browser, "general-advanced")
+        # The toast closed first, as a user would before clicking under it (D161: it lies over the content).
+        browser.execute_script("document.querySelector('#toast .toast-close')?.click()")
+        kept(browser, "Settings, the developer mode turned by a click", "developer",
+             lambda b: ActionChains(b).click(b.find_element(By.ID, "developer")).perform(), lambda: "developer = true" in settings(), mouse=True)
+        kept(browser, "Settings, the logs' level chosen by the arrows", "log-level",
+             lambda b: keys(b, Keys.ARROW_DOWN), lambda: "log = " in settings())
+        kept(browser, "Settings, Kitokey's language chosen by the arrows", "app-language",
+             lambda b: keys(b, Keys.ARROW_DOWN), lambda: re.search(r"^language = ", settings(), re.M) is not None)
+        # The model changed (the decider: « dans les réglages durant le changement de modèle »): the
+        # transcription's, saved at once; the minutes' on this computer, saved by its « Enregistrer ».
+        kept(browser, "Settings, the transcription's model chosen by the arrows", "model",
+             lambda b: keys(b, Keys.ARROW_UP if b.execute_script("return document.getElementById('model').selectedIndex") > 0 else Keys.ARROW_DOWN),
+             lambda: "ggml-large-v3-turbo-q8_0" in settings())
+        if wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here"), 5):
+            press(browser, "minutes-here")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-save") and b.find_element(By.ID, "minutes-save").is_displayed(), 5)
+            browser.execute_script("const t = document.getElementById('minutes-save'); t.scrollIntoView({block: 'center'}); t.focus();")
             time.sleep(0.4)
-            down = browser.execute_script("return Math.round(scrollY)")
-            browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
-            opened = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
-                              and b.find_elements(By.ID, "meeting-language"), 10)
+            # Where the user is as they press « Enregistrer ».
+            before = browser.execute_script(where)
+            keys(browser, Keys.ENTER)
+            done = wait_for(None, lambda _: f'minutes_provider = "{LLM_MARKER}"' in settings(), 5)
             time.sleep(1)
-            top = browser.execute_script("return Math.round(scrollY)")
-            check("Settings scrolled down, then a meeting's page asked: it opens at its start (D101)",
-                  down > 0 and opened and top == 0, {"Settings' scroll": down, "opened": opened, "the page's scroll": top})
-    finally:
-        tags.shutdown()
+            after = browser.execute_script(where)
+            check("Settings, the minutes on this computer chosen and saved by Enter: the focus on its choice or its « Enregistrer », the page where it was (D101, D219)",
+                  done and after[0] in ("minutes-here", "minutes-save") and abs(after[1] - before[1]) <= 1, {"saved": done, "before": before, "after": after})
+        else:
+            check("Settings offer the minutes on this computer, to be chosen (D101, D219)", False, browser.execute_script(where))
+        # Another page asked from Settings scrolled down: it opens at its start (D101). Settings are emptied as
+        # they are left, before the drawing reads its place: this holds the behaviour, not the place's address
+        # — the narrow list below holds that.
+        browser.execute_script("window.scrollTo(0, document.scrollingElement.scrollHeight)")
+        time.sleep(0.4)
+        down = browser.execute_script("return Math.round(scrollY)")
+        browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+        opened = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                          and b.find_elements(By.ID, "meeting-language"), 10)
+        time.sleep(1)
+        top = browser.execute_script("return Math.round(scrollY)")
+        check("Settings scrolled down, then a meeting's page asked: it opens at its start (D101)",
+              down > 0 and opened and top == 0, {"Settings' scroll": down, "opened": opened, "the page's scroll": top})
     # A control the change removes, on a Kitokey with no model, which offers to fetch it: served slowly, so
     # that the model is coming while the check reads — a refused host leaves the button there, disabled.
     class Slow(http.server.BaseHTTPRequestHandler):
@@ -11925,24 +11684,8 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
         if not (models / name).exists():
             (models / name).write_bytes(b"x" * 1000)
 
-    # Ollama's stand-in, as a computer that uses it holds it: several models (#944, the coordinator's lead 2).
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in ("qwen3:14b", "mistral:7b", "llama3.2:3b", "gemma3:12b")]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
+    # Settings' minutes by the person's own server on this computer: nothing answers there.
+    base = "http://127.0.0.1:9"
     # Where the focus is and how far the page is scrolled, as BS reads them; and how far it can be scrolled,
     # which says whether a move is the page cut shorter under the window.
     where = ("const a = document.activeElement;"
@@ -12036,181 +11779,178 @@ def focus_swept(now: dt.datetime, *languages: str) -> None:
         ActionChains(browser).send_keys("1").perform()
         return cid
 
-    try:
-        for language in languages:
-            short = language[:2]
-            window = Window(meetings, language, f'after = "nothing"\nreminder = false\nmodel = "{models / "ggml-small.bin"}"\n'
-                            f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\ndeveloper = true\n', ollama=base)
-            window.env.update(KITOKEY_MODEL_PUBLISHED="http://127.0.0.1:9/model.bin 300000 " + "0" * 64)
-            with window as browser:
-                browser.set_window_size(1100, 700)
-                browser.execute_script("location.hash = '#/settings/general'")
-                if not wait_for(browser, lambda b: b.execute_script(listing), 10):
-                    check(f"{short}: Settings drawn, its controls to be swept (#944)", False, browser.execute_script(where))
-                    continue
-                browser.execute_script(watch)
-                for _ in range(3):
-                    if browser.execute_script(opened) == 0:
-                        break
-                    settle(browser)
-                for how in ("the keyboard", "a click, the window's focus back before the change", "a click, the change before the window's focus",
-                            "a click, another control keeping the focus"):
-                    mouse = how != "the keyboard"
-                    change_first = how.endswith("window's focus")
-                    # The decider's #autostart: the focus « remonte, mais pas tout en haut » — a click in WebKit moves
-                    # no focus, and the one left on a control above stays there (#944).
-                    elsewhere = how.endswith("keeping the focus")
-                    done: set[str] = set()
-                    swept = 0
-                    # Settings in tabs (D123): each tab chosen in turn, its folds opened, its controls swept.
-                    for tab in ("recording", "listening", "sharing", "storage", "general"):
-                        browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
-                        time.sleep(0.4)
-                        # Listening on this computer at each sweep's start, its model's list shown (D149: Auto's way
-                        # shows none); the list swept before the way, met first from the page's end.
-                        if tab == "listening":
-                            browser.execute_script(SET_WAY, "transcription-here")
-                            settle(browser)
-                        for _ in range(3):
-                            if browser.execute_script(opened) == 0:
-                                break
-                            settle(browser)
-                        while swept < 60:
-                            todo = [c for c in browser.execute_script(listing) if (c["group"] or c["id"]) not in done]
-                            if not todo:
-                                break
-                            # From the page's end: the logs' level is met while the developer mode still shows it, the
-                            # mode turned after it — off by the keyboard, on again by a click, which shows it anew.
-                            control = todo[-1]
-                            key = control["group"] or control["id"]
-                            done.add(key)
-                            if mouse and control["kind"] == "field" or change_first and control["kind"] != "list" \
-                                    or elsewhere and control["kind"] not in ("box", "radio"):
-                                continue
-                            browser.execute_script("document.getElementById(arguments[0]).scrollIntoView({block: 'center'}); window.__moves = []; window.__drawn = 0", control["id"])
-                            time.sleep(0.4)
-                            before = browser.execute_script(where)
-                            # Where the control is in the window: what « the page where it was » means to whoever uses it. A
-                            # change can redraw the page in another length — Kitokey's language, every sentence above in
-                            # the other one —, and WebKit keeps the control where it was by scrolling: its place, not the
-                            # page's scroll, is held (#974's probe: [334, 334] while the scroll moved by 10).
-                            top = "const c = document.getElementById(arguments[0]); return c ? Math.round(c.getBoundingClientRect().top) : null"
-                            top_before = browser.execute_script(top, control["id"])
-                            # What the change is to leave, read from the page drawn again — what was saved: never a
-                            # focus kept over a choice lost (the coordinator, #944).
-                            if control["kind"] == "list" and control["options"] > 1:
-                                at = control["index"] - 1 if control["index"] == control["options"] - 1 else control["index"] + 1
-                                wanted = browser.execute_script("return document.getElementById(arguments[0]).options[arguments[1]].value", control["id"], at)
-                            elif control["kind"] == "box":
-                                wanted = not browser.execute_script("return document.getElementById(arguments[0]).checked", control["id"])
-                            else:
-                                wanted = None
-                            try:
-                                expected = act(browser, control, mouse, change_first, elsewhere)
-                            except WebDriverException as why:
-                                check(f"{short}, {how}: #{key} ({control['kind']}) changed (#944)", False, str(why).splitlines()[0])
-                                continue
-                            if expected is None:
-                                continue
-                            swept += 1
-                            quiet = settle(browser)
-                            after = browser.execute_script(where)
-                            if expected == "radio":
-                                expected = next((rid for rid, on in browser.execute_script(radios, key) if on), "a radio of " + key)
-                            # The page cut shorter under the window by the change itself (the developer mode turned off, the
-                            # logs' rows gone): the browser brings it to its new end — as far as it can still be, no further.
-                            cut = before[1] > after[2] and abs(after[1] - after[2]) <= 1
-                            top_after = browser.execute_script(top, control["id"])
-                            placed = top_before is not None and top_after is not None and abs(top_after - top_before) <= 1
-                            shown = browser.execute_script("const c = document.getElementById(arguments[0]);"
-                                                           " return !c ? null : c.type === 'checkbox' ? c.checked : c.value", control["id"])
-                            kept = wanted is None or shown == wanted
-                            check(f"{short}, {how}: #{key} ({control['kind']}) changed and the choice kept, the focus on #{expected}, the page where it was (#944, D101)",
-                                  after[0] == expected and (placed or cut) and kept,
-                                  {"before": before, "after": after, "control's top before, after": [top_before, top_after], "still": quiet,
-                                   "focus moves": browser.execute_script("return window.__moves"),
-                                   "drawn": browser.execute_script("return window.__drawn"), "chosen": wanted, "shown": shown})
-                            if control["kind"] == "field":
-                                browser.execute_script("document.getElementById(arguments[0])?.focus()", control["id"])
-                                ActionChains(browser).send_keys(Keys.BACK_SPACE).perform()
-                                browser.execute_script("document.activeElement?.blur()")
-                                settle(browser)
-                    check(f"{short}, {how}: Settings swept, Kitokey's language, the logs' level and the transcription's model among the controls changed (#944)",
-                          {"app-language", "log-level", "model"} <= done, sorted(done))
-                # The window's return, drawn anew or not, read on a mark a drawing would take away: what tells a
-                # list's menu from a real coming back (ines's survivors Q1, Q3, Q4 on #951).
-                marked = ("const m = document.getElementById(arguments[0]); if (m) m.dataset.probe = 'kept';"
-                          " return !!m")
-                kept_mark = lambda b, cid: b.execute_script("return document.getElementById(arguments[0])?.dataset.probe === 'kept'", cid)
-                away = "window.dispatchEvent(new FocusEvent('blur'))"
-                back = "window.dispatchEvent(new FocusEvent('focus'))"
+    for language in languages:
+        short = language[:2]
+        window = Window(meetings, language, f'after = "nothing"\nreminder = false\nmodel = "{models / "ggml-small.bin"}"\n'
+                        f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\ndeveloper = true\n')
+        window.env.update(KITOKEY_MODEL_PUBLISHED="http://127.0.0.1:9/model.bin 300000 " + "0" * 64)
+        with window as browser:
+            browser.set_window_size(1100, 700)
+            browser.execute_script("location.hash = '#/settings/general'")
+            if not wait_for(browser, lambda b: b.execute_script(listing), 10):
+                check(f"{short}: Settings drawn, its controls to be swept (#944)", False, browser.execute_script(where))
+                continue
+            browser.execute_script(watch)
+            for _ in range(3):
+                if browser.execute_script(opened) == 0:
+                    break
                 settle(browser)
-                # Nothing being chosen, as a return to the window draws anew only then (D149): the sweeps leave the minutes'
-                # way on a service not saved; Auto writes, and listening on this computer shows the model and the downloads.
-                for way in ("minutes-auto", "transcription-here"):
-                    browser.execute_script(REVEAL, way)
-                    browser.execute_script(SET_WAY, way)
-                    settle(browser)
-                # Q4: the menu open while the list keeps the page's focus — no s.blur(): its return draws nothing,
-                # the list left as it is under the choice.
-                browser.execute_script(REVEAL, "meetings-language")  # its tab chosen (D123)
-                time.sleep(0.4)
-                browser.execute_script(marked, "meetings-language")
-                browser.execute_script("const s = document.getElementById('meetings-language'); s.focus(); " + away
-                                       + "; s.selectedIndex = s.selectedIndex === s.options.length - 1 ? 0 : s.selectedIndex + 1; " + back)
-                time.sleep(1.5)
-                menu_kept = kept_mark(browser, "meetings-language")
-                browser.execute_script("document.getElementById('meetings-language').dispatchEvent(new Event('change', {bubbles: true}))")
-                settle(browser)
-                check(f"{short}: a list's menu opened while the list keeps the page's focus — back from it, nothing drawn anew (#944, Q4)",
-                      menu_kept, browser.execute_script(where))
-                # Q1: a list left for another control, then the window left and come back to within a second: no menu,
-                # a real return — drawn anew.
-                time.sleep(1.2)
-                # Another control of the list's own tab (D123), and no list, as « Rappel » was: a list's focus is a menu's
-                # look (#944) — « Modèles à télécharger », in « Écoute et rédaction » beside it.
-                browser.execute_script(marked, "offered-toggle")
-                browser.execute_script("document.getElementById('meetings-language').focus(); document.getElementById('offered-toggle').focus(); "
-                                       + away + "; " + back)
-                time.sleep(1.5)
-                check(f"{short}: a list left for another control, then the window left and come back to: drawn anew (#944, Q1)",
-                      not kept_mark(browser, "offered-toggle"), browser.execute_script(where))
-                settle(browser)
-                # Q3: a menu, then later a real return without one: drawn anew — the menu read once, not for good.
-                time.sleep(1.2)
-                browser.execute_script("const s = document.getElementById('meetings-language'); s.focus(); s.blur(); " + away + "; " + back)
-                time.sleep(1.5)
-                # The return from a control that is no list, as Q1's: a list's focus is a menu's look (#944). #model was
-                # folded under « Avancé » until D149, its focus() taken by nothing; the language's disclosure, a button.
-                browser.execute_script(marked, "meetings-language-toggle")
-                browser.execute_script("document.getElementById('meetings-language-toggle').focus(); " + away + "; " + back)
-                time.sleep(1.5)
-                check(f"{short}: after a list's menu, a real return to the window: drawn anew (#944, Q3)",
-                      not kept_mark(browser, "meetings-language-toggle"), browser.execute_script(where))
-                settle(browser)
-                # P3 (ines, #951): a field left with the page's focus on nothing — « Garder … jours » typed, then Enter,
-                # which leaves it by itself — is found again by its change alone: once saved and drawn anew, the focus
-                # on it or, gone, on its list beside it; never the page's body (D101).
-                browser.execute_script(REVEAL, "keep")  # its tab chosen (D123)
-                time.sleep(0.4)
-                browser.execute_script("const k = document.getElementById('keep'); k.scrollIntoView({block: 'center'});"
-                                       " k.value = 'other'; k.dispatchEvent(new Event('change', {bubbles: true}))")
-                if wait_for(browser, lambda b: b.execute_script("const o = document.getElementById('keep-other');"
-                                                                " return !!o && !o.hidden && document.activeElement === o"), 5):
-                    browser.execute_script("document.getElementById('keep-other').value = ''")
+            for how in ("the keyboard", "a click, the window's focus back before the change", "a click, the change before the window's focus",
+                        "a click, another control keeping the focus"):
+                mouse = how != "the keyboard"
+                change_first = how.endswith("window's focus")
+                # The decider's #autostart: the focus « remonte, mais pas tout en haut » — a click in WebKit moves
+                # no focus, and the one left on a control above stays there (#944).
+                elsewhere = how.endswith("keeping the focus")
+                done: set[str] = set()
+                swept = 0
+                # Settings in tabs (D123): each tab chosen in turn, its folds opened, its controls swept.
+                for tab in ("recording", "listening", "sharing", "storage", "general"):
+                    browser.execute_script("document.getElementById(arguments[0])?.click()", f"settings-tab-{tab}")
                     time.sleep(0.4)
-                    before = browser.execute_script(where)
-                    ActionChains(browser).send_keys("45", Keys.ENTER).perform()
-                    days = wait_for(None, lambda _: re.search(r"^keep_audio = 45$", window.file.read_text(), re.M) is not None, 5)
-                    settle(browser)
-                    after = browser.execute_script(where)
-                    check(f"{short}: « Garder … jours » typed and left by Enter: saved, the focus on it or its list, the page where it was (#944, P3)",
-                          days and after[0] in ("keep-other", "keep") and abs(after[1] - before[1]) <= 1,
-                          {"saved": days, "before": before, "after": after, "settings": [l for l in window.file.read_text().splitlines() if "keep" in l]})
-                else:
-                    check(f"{short}: « Garder … jours » shown and focused once « Autre » is chosen (#944, P3)", False, browser.execute_script(where))
-    finally:
-        tags.shutdown()
+                    # Listening on this computer at each sweep's start, its model's list shown (D149: Auto's way
+                    # shows none); the list swept before the way, met first from the page's end.
+                    if tab == "listening":
+                        browser.execute_script(SET_WAY, "transcription-here")
+                        settle(browser)
+                    for _ in range(3):
+                        if browser.execute_script(opened) == 0:
+                            break
+                        settle(browser)
+                    while swept < 60:
+                        todo = [c for c in browser.execute_script(listing) if (c["group"] or c["id"]) not in done]
+                        if not todo:
+                            break
+                        # From the page's end: the logs' level is met while the developer mode still shows it, the
+                        # mode turned after it — off by the keyboard, on again by a click, which shows it anew.
+                        control = todo[-1]
+                        key = control["group"] or control["id"]
+                        done.add(key)
+                        if mouse and control["kind"] == "field" or change_first and control["kind"] != "list" \
+                                or elsewhere and control["kind"] not in ("box", "radio"):
+                            continue
+                        browser.execute_script("document.getElementById(arguments[0]).scrollIntoView({block: 'center'}); window.__moves = []; window.__drawn = 0", control["id"])
+                        time.sleep(0.4)
+                        before = browser.execute_script(where)
+                        # Where the control is in the window: what « the page where it was » means to whoever uses it. A
+                        # change can redraw the page in another length — Kitokey's language, every sentence above in
+                        # the other one —, and WebKit keeps the control where it was by scrolling: its place, not the
+                        # page's scroll, is held (#974's probe: [334, 334] while the scroll moved by 10).
+                        top = "const c = document.getElementById(arguments[0]); return c ? Math.round(c.getBoundingClientRect().top) : null"
+                        top_before = browser.execute_script(top, control["id"])
+                        # What the change is to leave, read from the page drawn again — what was saved: never a
+                        # focus kept over a choice lost (the coordinator, #944).
+                        if control["kind"] == "list" and control["options"] > 1:
+                            at = control["index"] - 1 if control["index"] == control["options"] - 1 else control["index"] + 1
+                            wanted = browser.execute_script("return document.getElementById(arguments[0]).options[arguments[1]].value", control["id"], at)
+                        elif control["kind"] == "box":
+                            wanted = not browser.execute_script("return document.getElementById(arguments[0]).checked", control["id"])
+                        else:
+                            wanted = None
+                        try:
+                            expected = act(browser, control, mouse, change_first, elsewhere)
+                        except WebDriverException as why:
+                            check(f"{short}, {how}: #{key} ({control['kind']}) changed (#944)", False, str(why).splitlines()[0])
+                            continue
+                        if expected is None:
+                            continue
+                        swept += 1
+                        quiet = settle(browser)
+                        after = browser.execute_script(where)
+                        if expected == "radio":
+                            expected = next((rid for rid, on in browser.execute_script(radios, key) if on), "a radio of " + key)
+                        # The page cut shorter under the window by the change itself (the developer mode turned off, the
+                        # logs' rows gone): the browser brings it to its new end — as far as it can still be, no further.
+                        cut = before[1] > after[2] and abs(after[1] - after[2]) <= 1
+                        top_after = browser.execute_script(top, control["id"])
+                        placed = top_before is not None and top_after is not None and abs(top_after - top_before) <= 1
+                        shown = browser.execute_script("const c = document.getElementById(arguments[0]);"
+                                                       " return !c ? null : c.type === 'checkbox' ? c.checked : c.value", control["id"])
+                        kept = wanted is None or shown == wanted
+                        check(f"{short}, {how}: #{key} ({control['kind']}) changed and the choice kept, the focus on #{expected}, the page where it was (#944, D101)",
+                              after[0] == expected and (placed or cut) and kept,
+                              {"before": before, "after": after, "control's top before, after": [top_before, top_after], "still": quiet,
+                               "focus moves": browser.execute_script("return window.__moves"),
+                               "drawn": browser.execute_script("return window.__drawn"), "chosen": wanted, "shown": shown})
+                        if control["kind"] == "field":
+                            browser.execute_script("document.getElementById(arguments[0])?.focus()", control["id"])
+                            ActionChains(browser).send_keys(Keys.BACK_SPACE).perform()
+                            browser.execute_script("document.activeElement?.blur()")
+                            settle(browser)
+                check(f"{short}, {how}: Settings swept, Kitokey's language, the logs' level and the transcription's model among the controls changed (#944)",
+                      {"app-language", "log-level", "model"} <= done, sorted(done))
+            # The window's return, drawn anew or not, read on a mark a drawing would take away: what tells a
+            # list's menu from a real coming back (ines's survivors Q1, Q3, Q4 on #951).
+            marked = ("const m = document.getElementById(arguments[0]); if (m) m.dataset.probe = 'kept';"
+                      " return !!m")
+            kept_mark = lambda b, cid: b.execute_script("return document.getElementById(arguments[0])?.dataset.probe === 'kept'", cid)
+            away = "window.dispatchEvent(new FocusEvent('blur'))"
+            back = "window.dispatchEvent(new FocusEvent('focus'))"
+            settle(browser)
+            # Nothing being chosen, as a return to the window draws anew only then (D149): the sweeps leave the minutes'
+            # way on a service not saved; Auto writes, and listening on this computer shows the model and the downloads.
+            for way in ("minutes-auto", "transcription-here"):
+                browser.execute_script(REVEAL, way)
+                browser.execute_script(SET_WAY, way)
+                settle(browser)
+            # Q4: the menu open while the list keeps the page's focus — no s.blur(): its return draws nothing,
+            # the list left as it is under the choice.
+            browser.execute_script(REVEAL, "meetings-language")  # its tab chosen (D123)
+            time.sleep(0.4)
+            browser.execute_script(marked, "meetings-language")
+            browser.execute_script("const s = document.getElementById('meetings-language'); s.focus(); " + away
+                                   + "; s.selectedIndex = s.selectedIndex === s.options.length - 1 ? 0 : s.selectedIndex + 1; " + back)
+            time.sleep(1.5)
+            menu_kept = kept_mark(browser, "meetings-language")
+            browser.execute_script("document.getElementById('meetings-language').dispatchEvent(new Event('change', {bubbles: true}))")
+            settle(browser)
+            check(f"{short}: a list's menu opened while the list keeps the page's focus — back from it, nothing drawn anew (#944, Q4)",
+                  menu_kept, browser.execute_script(where))
+            # Q1: a list left for another control, then the window left and come back to within a second: no menu,
+            # a real return — drawn anew.
+            time.sleep(1.2)
+            # Another control of the list's own tab (D123), and no list, as « Rappel » was: a list's focus is a menu's
+            # look (#944) — « Modèles à télécharger », in « Écoute et rédaction » beside it.
+            browser.execute_script(marked, "offered-toggle")
+            browser.execute_script("document.getElementById('meetings-language').focus(); document.getElementById('offered-toggle').focus(); "
+                                   + away + "; " + back)
+            time.sleep(1.5)
+            check(f"{short}: a list left for another control, then the window left and come back to: drawn anew (#944, Q1)",
+                  not kept_mark(browser, "offered-toggle"), browser.execute_script(where))
+            settle(browser)
+            # Q3: a menu, then later a real return without one: drawn anew — the menu read once, not for good.
+            time.sleep(1.2)
+            browser.execute_script("const s = document.getElementById('meetings-language'); s.focus(); s.blur(); " + away + "; " + back)
+            time.sleep(1.5)
+            # The return from a control that is no list, as Q1's: a list's focus is a menu's look (#944). #model was
+            # folded under « Avancé » until D149, its focus() taken by nothing; the language's disclosure, a button.
+            browser.execute_script(marked, "meetings-language-toggle")
+            browser.execute_script("document.getElementById('meetings-language-toggle').focus(); " + away + "; " + back)
+            time.sleep(1.5)
+            check(f"{short}: after a list's menu, a real return to the window: drawn anew (#944, Q3)",
+                  not kept_mark(browser, "meetings-language-toggle"), browser.execute_script(where))
+            settle(browser)
+            # P3 (ines, #951): a field left with the page's focus on nothing — « Garder … jours » typed, then Enter,
+            # which leaves it by itself — is found again by its change alone: once saved and drawn anew, the focus
+            # on it or, gone, on its list beside it; never the page's body (D101).
+            browser.execute_script(REVEAL, "keep")  # its tab chosen (D123)
+            time.sleep(0.4)
+            browser.execute_script("const k = document.getElementById('keep'); k.scrollIntoView({block: 'center'});"
+                                   " k.value = 'other'; k.dispatchEvent(new Event('change', {bubbles: true}))")
+            if wait_for(browser, lambda b: b.execute_script("const o = document.getElementById('keep-other');"
+                                                            " return !!o && !o.hidden && document.activeElement === o"), 5):
+                browser.execute_script("document.getElementById('keep-other').value = ''")
+                time.sleep(0.4)
+                before = browser.execute_script(where)
+                ActionChains(browser).send_keys("45", Keys.ENTER).perform()
+                days = wait_for(None, lambda _: re.search(r"^keep_audio = 45$", window.file.read_text(), re.M) is not None, 5)
+                settle(browser)
+                after = browser.execute_script(where)
+                check(f"{short}: « Garder … jours » typed and left by Enter: saved, the focus on it or its list, the page where it was (#944, P3)",
+                      days and after[0] in ("keep-other", "keep") and abs(after[1] - before[1]) <= 1,
+                      {"saved": days, "before": before, "after": after, "settings": [l for l in window.file.read_text().splitlines() if "keep" in l]})
+            else:
+                check(f"{short}: « Garder … jours » shown and focused once « Autre » is chosen (#944, P3)", False, browser.execute_script(where))
 
 
 def bar_opened(now: dt.datetime) -> None:
@@ -15366,20 +15106,9 @@ def redo_from_the_bar(now: dt.datetime) -> None:
     « Refaire… »; another engine chosen is kept for the meeting and the making starts."""
     print("DC. each card's « Refaire… »: a dialog set to its step, with the engine card (D160, D121, D122)")
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
+    # Settings' minutes by the person's own server on this computer; Kitokey's own engine, its model here, beside it (D219).
+    base = "http://127.0.0.1:9"
+    engine = own_engine(WORK / "data-redo-bar")
     named = f'after = "nothing"\nreminder = false\nminutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\n'
     meetings = WORK / "redo-bar"
     meeting = meetings / "2026-10-19_12-00"
@@ -15397,134 +15126,131 @@ def redo_from_the_bar(now: dt.datetime) -> None:
               " names: cards ? [...cards.querySelectorAll('.engine-card')].map((c) => c.textContent.trim()) : [],"
               " checked: cards?.querySelector('input[type=radio]:checked')?.value ?? null,"
               " go: [...d.querySelectorAll('.actions button')].map((b) => b.textContent.trim())}")
-    try:
-        with Window(meetings, "fr_FR.UTF-8", named, ollama=base) as browser:
-            browser.set_window_size(1100, 800)
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-redo"), 10)
-            time.sleep(0.5)
-            at = lambda: browser.execute_script("return document.activeElement?.id ?? null")  # noqa: E731
-            keys = lambda *k: ActionChains(browser).send_keys(*k).perform()  # noqa: E731
-            # The summary's card's « Refaire… » by the keyboard: Enter opens its dialog, the focus on the meeting's own
-            # choice (WCAG 2.4.3).
-            browser.execute_script("document.getElementById('minutes-redo').focus()")
-            keys(Keys.ENTER)
-            opened = wait_for(browser, lambda b: b.execute_script(dialog), 5)
-            check("Enter on the summary's « Refaire… »: its dialog, the focus on the meeting's own choice (D160, WCAG 2.4.3)",
-                  bool(opened) and browser.execute_script("return document.activeElement?.matches('dialog[open] input[type=radio]:checked') ?? false"),
-                  [bool(opened), browser.execute_script("return document.activeElement?.outerHTML?.slice(0, 120)")])
-            got = browser.execute_script(dialog) or {}
-            check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, the meeting's own choice checked (« Par défaut »), its button naming the making, never an engine (D121, D122)",
-                  bool(opened) and got.get("modal") is True and got.get("title") == "Refaire le compte rendu" and got.get("job") == "write"
-                  and got.get("checked") == "" and got.get("go") == ["Annuler", "Refaire le compte rendu"]
-                  and any("Mistral" in n for n in got.get("names", [])), got)
-            if not opened:
-                return
-            # Read once the checked card's transition has ended: mid-way its colours are neither's (e117708, a contrast).
-            wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
-            found = axe_violations(browser)
-            check("the dialog open: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
-            shot_themed(browser, "dc-redo-minutes-fr-light", "light")
-            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
-            closed = wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            check("Escape: everything as it was, nothing kept for the meeting, nothing made, the focus back on the card's « Refaire… » (D160)",
-                  closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle)
-                  and browser.execute_script("return document.activeElement?.id") == "minutes-redo",
-                  [closed, (meeting / "models.json").exists(), browser.execute_script("return document.activeElement?.id")])
-            press(browser, "minutes-redo")
-            wait_for(browser, lambda b: b.execute_script(dialog), 5)
-            browser.execute_script("const d = document.querySelector('dialog[open]');"
-                                   " [...d.querySelectorAll('.engine-card')].find((c) => c.textContent.includes('Mistral')).querySelector('input[type=radio]').click()")
-            made = browser.execute_script("return document.getElementById('minutes-state')?.dataset.made")
-            browser.execute_script("const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('.actions button')].find((b) => b.textContent.trim() === 'Refaire le compte rendu').click()")
-            started = wait_for(browser, lambda b: (WORK / "summary-args").exists() and (meeting / "models.json").exists(), 15)
-            kept = (meeting / "models.json").read_text() if (meeting / "models.json").exists() else ""
-            check("another engine chosen: kept for the meeting, the making started, the dialog closed (D121, D93)",
-                  started and "mistral:7b" in kept and browser.execute_script(dialog) is None, [started, kept])
-            wait_for(browser, lambda b: b.execute_script(idle), 30)
-            # The minutes written, the page drawn again: the focus still on the card's « Refaire… » (#1337, D160).
-            redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
-                               and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
-            check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
-            press(browser, "minutes-redo")
-            reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
-            # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
-            # mutant m6 on #1337: « Par défaut » is both the first card and the first choice, so only this tells them apart).
-            focused = browser.execute_script("const a = document.activeElement; return a?.matches('dialog[open] input[type=radio]:checked')"
-                                             " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
-            check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
-                  bool(reopened) and reopened.get("checked") not in (None, "") and "Mistral" in (focused or ""), [reopened, focused])
-            # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
-            # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
-            # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
-            browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
-                                   " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
-                                   " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
-                                   " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
-            time.sleep(3.5)  # two of the header's readings (1.5 s)
-            under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
-            keys(Keys.ESCAPE)
-            wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            check("a making read while the dialog is open: the page not drawn under it, Escape back on the card's « Refaire… »",
-                  under == [True, True] and at() == "minutes-redo", [under, at()])
-            browser.execute_script("window.restore()")
-            wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-redo') !== window.backTo"), 5)
-            press(browser, "transcript-redo")
-            wait_for(browser, lambda b: b.execute_script(dialog), 5)
-            got = browser.execute_script(dialog) or {}
-            loses = "const w = document.getElementById('redo-dialog-loses-corrections'); return w && w.closest('dialog[open]') ? w.textContent : null"
-            check("« Refaire la transcription… »: the engine card to transcribe, its button naming the making, no word of corrections where there are none (D121, D122)",
-                  got.get("title") == "Refaire la transcription" and got.get("job") == "transcribe"
-                  and got.get("go") == ["Annuler", "Refaire la transcription"] and browser.execute_script(loses) is None, [got, browser.execute_script(loses)])
-            keys(Keys.ESCAPE)
-            wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            (WORK / "summary-args").unlink(missing_ok=True)
-            # Asked, the shell slow then refusing: Escape keeps the dialog, the refusal is said in it, its buttons back (#1337).
-            browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'minutes_redo'"
-                                   " ? new Promise((_, no) => { window.release = () => no('refusé pour l’essai'); }) : real.invoke(asked, ...rest) };"
-                                   " window.restore = () => { window.__TAURI__.core = real; };")
-            press(browser, "minutes-redo")
-            wait_for(browser, lambda b: b.execute_script(dialog), 5)
-            browser.execute_script("[...document.querySelectorAll('dialog[open] .actions button')].at(-1).click()")
-            wait_for(browser, lambda b: b.execute_script("return typeof window.release === 'function'"), 3)
-            keys(Keys.ESCAPE)
-            time.sleep(0.3)
-            held = browser.execute_script("const d = document.querySelector('dialog[open]'); return d && [...d.querySelectorAll('.actions button')].map((b) => b.disabled)")
-            browser.execute_script("window.release()")
-            refusal = "const w = document.querySelector('dialog[open] #redo-dialog-wrong'); return w && !w.hidden && w.textContent"
-            said = wait_for(browser, lambda b: b.execute_script(refusal), 3) and browser.execute_script(refusal)  # the text, not wait_for's True
-            back = browser.execute_script("const d = document.querySelector('dialog[open]'); return d && [...d.querySelectorAll('.actions button')].map((b) => b.disabled)")
-            check("asked, Escape keeps the dialog and its buttons wait; refused, « Non refait » said in it, its buttons back, nothing made",
-                  held == [True, True] and bool(said) and "refusé pour l’essai" in (said or "") and back == [False, False]
-                  and not (WORK / "summary-args").exists(), [held, said, back])
-            keys(Keys.ESCAPE)
-            wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
-            # The models not read: said under the bar, no dialog (#1337).
-            browser.execute_script("window.restore(); const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'models_offered'"
-                                   " ? Promise.reject('illisible pour l’essai') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
-            press(browser, "minutes-redo")
-            unread = wait_for(browser, lambda b: "illisible pour l’essai" in page_said(b).get("text", ""), 3)
-            check("the models not read: said in the page's banner, no dialog opened (D121 4b-2b)", bool(unread) and browser.execute_script(dialog) is None,
-                  [page_said(browser), browser.execute_script(dialog)])
-            browser.execute_script("window.restore()")
-            # A transcript a person corrected: its dialog says, before it starts, that the corrections will be lost, as the
-            # card's panel says (ADR-0014; the author's own reading of #1337).
-            (meeting / "transcript.jsonl").write_text(
-                '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-                '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour à tous.","edited":"2026-10-19T12:30:00+02:00"}\n'
-                '{"type":"complete","duration":1.0}\n')
-            browser.execute_script("location.hash = '#/'")
-            wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
-            wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
-            press(browser, "transcript-redo")
-            warned = wait_for(browser, lambda b: b.execute_script(loses), 5) and browser.execute_script(loses)
-            check("« Refaire la transcription » of a corrected transcript says, before it starts, that its corrections will be lost (ADR-0014)",
-                  bool(warned) and "seront perdues" in warned, warned)
-            keys(Keys.ESCAPE)
-    finally:
-        tags.shutdown()
+    with Window(meetings, "fr_FR.UTF-8", named, env=engine) as browser:
+        browser.set_window_size(1100, 800)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-redo"), 10)
+        time.sleep(0.5)
+        at = lambda: browser.execute_script("return document.activeElement?.id ?? null")  # noqa: E731
+        keys = lambda *k: ActionChains(browser).send_keys(*k).perform()  # noqa: E731
+        # The summary's card's « Refaire… » by the keyboard: Enter opens its dialog, the focus on the meeting's own
+        # choice (WCAG 2.4.3).
+        browser.execute_script("document.getElementById('minutes-redo').focus()")
+        keys(Keys.ENTER)
+        opened = wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        check("Enter on the summary's « Refaire… »: its dialog, the focus on the meeting's own choice (D160, WCAG 2.4.3)",
+              bool(opened) and browser.execute_script("return document.activeElement?.matches('dialog[open] input[type=radio]:checked') ?? false"),
+              [bool(opened), browser.execute_script("return document.activeElement?.outerHTML?.slice(0, 120)")])
+        got = browser.execute_script(dialog) or {}
+        check("« Refaire le compte rendu… »: a dialog of the page, modal, the engine card to write, the meeting's own choice checked (« Par défaut »), its button naming the making, never an engine (D121, D122)",
+              bool(opened) and got.get("modal") is True and got.get("title") == "Refaire le compte rendu" and got.get("job") == "write"
+              and got.get("checked") == "" and got.get("go") == ["Annuler", "Refaire le compte rendu"]
+              and "Sur cet ordinateur" in got.get("names", []), got)
+        if not opened:
+            return
+        # Read once the checked card's transition has ended: mid-way its colours are neither's (e117708, a contrast).
+        wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
+        found = axe_violations(browser)
+        check("the dialog open: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dc-redo-minutes-fr-light", "light")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        closed = wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
+        check("Escape: everything as it was, nothing kept for the meeting, nothing made, the focus back on the card's « Refaire… » (D160)",
+              closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle)
+              and browser.execute_script("return document.activeElement?.id") == "minutes-redo",
+              [closed, (meeting / "models.json").exists(), browser.execute_script("return document.activeElement?.id")])
+        press(browser, "minutes-redo")
+        wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        browser.execute_script("const d = document.querySelector('dialog[open]');"
+                               " [...d.querySelectorAll('.engine-card')].find((c) => c.textContent.includes('Sur cet ordinateur')).querySelector('input[type=radio]').click()")
+        made = browser.execute_script("return document.getElementById('minutes-state')?.dataset.made")
+        browser.execute_script("const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('.actions button')].find((b) => b.textContent.trim() === 'Refaire le compte rendu').click()")
+        started = wait_for(browser, lambda b: (WORK / "summary-args").exists() and (meeting / "models.json").exists(), 15)
+        kept = (meeting / "models.json").read_text() if (meeting / "models.json").exists() else ""
+        check("another engine chosen: kept for the meeting, the making started, the dialog closed (D121, D93)",
+              started and LLM_MARKER in kept and browser.execute_script(dialog) is None, [started, kept])
+        wait_for(browser, lambda b: b.execute_script(idle), 30)
+        # The minutes written, the page drawn again: the focus still on the card's « Refaire… » (#1337, D160).
+        redrawn = wait_for(browser, lambda b: (meeting / "minutes.md").read_text() != minutes and at() == "minutes-redo"
+                           and b.execute_script("return document.getElementById('minutes-state')?.dataset.made") != made, 10)
+        check("the making done and the page drawn again, the focus still on the card's « Refaire… » (WCAG 2.4.3)", bool(redrawn), at())
+        press(browser, "minutes-redo")
+        reopened = wait_for(browser, lambda b: b.execute_script(dialog), 5) and browser.execute_script(dialog)
+        # Opened again once another engine is kept: the focus on that choice, not on the first card (the verifier's
+        # mutant m6 on #1337: « Par défaut » is both the first card and the first choice, so only this tells them apart).
+        focused = browser.execute_script("const a = document.activeElement; return a?.matches('dialog[open] input[type=radio]:checked')"
+                                         " ? a.closest('.engine-card')?.textContent.trim() ?? '' : a?.outerHTML?.slice(0, 120) ?? null")
+        check("« Refaire le compte rendu… » opened again: the engine kept for the meeting checked, the focus on it (WCAG 2.4.3)",
+              bool(reopened) and reopened.get("checked") not in (None, "") and "Sur cet ordinateur" in (focused or ""), [reopened, focused])
+        # A making written while the dialog is open: no redraw under it, « Refaire… » kept to come back to (#1337).
+        # Written once the dialog is open: a reading between the press and the dialog drew the page again, as it
+        # should, and took the node kept before (#1576, a probe: a read 40 ms after the press, the dialog at 144 ms).
+        browser.execute_script("const n = arguments[0]; window.backTo = document.getElementById('minutes-redo'); const real = window.__TAURI__.core;"
+                               " window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                               " ? real.invoke(asked, ...rest).then((m) => ({ ...m, made: { ...m.made, [n]: (m.made[n] ?? 0) + 7 } }))"
+                               " : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };", meeting.name)
+        time.sleep(3.5)  # two of the header's readings (1.5 s)
+        under = browser.execute_script("return [window.backTo.isConnected, !!document.querySelector('dialog[open]')]")
+        keys(Keys.ESCAPE)
+        wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
+        check("a making read while the dialog is open: the page not drawn under it, Escape back on the card's « Refaire… »",
+              under == [True, True] and at() == "minutes-redo", [under, at()])
+        browser.execute_script("window.restore()")
+        wait_for(browser, lambda b: b.execute_script("return document.getElementById('minutes-redo') !== window.backTo"), 5)
+        press(browser, "transcript-redo")
+        wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        got = browser.execute_script(dialog) or {}
+        loses = "const w = document.getElementById('redo-dialog-loses-corrections'); return w && w.closest('dialog[open]') ? w.textContent : null"
+        check("« Refaire la transcription… »: the engine card to transcribe, its button naming the making, no word of corrections where there are none (D121, D122)",
+              got.get("title") == "Refaire la transcription" and got.get("job") == "transcribe"
+              and got.get("go") == ["Annuler", "Refaire la transcription"] and browser.execute_script(loses) is None, [got, browser.execute_script(loses)])
+        keys(Keys.ESCAPE)
+        wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
+        (WORK / "summary-args").unlink(missing_ok=True)
+        # Asked, the shell slow then refusing: Escape keeps the dialog, the refusal is said in it, its buttons back (#1337).
+        browser.execute_script("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'minutes_redo'"
+                               " ? new Promise((_, no) => { window.release = () => no('refusé pour l’essai'); }) : real.invoke(asked, ...rest) };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        press(browser, "minutes-redo")
+        wait_for(browser, lambda b: b.execute_script(dialog), 5)
+        browser.execute_script("[...document.querySelectorAll('dialog[open] .actions button')].at(-1).click()")
+        wait_for(browser, lambda b: b.execute_script("return typeof window.release === 'function'"), 3)
+        keys(Keys.ESCAPE)
+        time.sleep(0.3)
+        held = browser.execute_script("const d = document.querySelector('dialog[open]'); return d && [...d.querySelectorAll('.actions button')].map((b) => b.disabled)")
+        browser.execute_script("window.release()")
+        refusal = "const w = document.querySelector('dialog[open] #redo-dialog-wrong'); return w && !w.hidden && w.textContent"
+        said = wait_for(browser, lambda b: b.execute_script(refusal), 3) and browser.execute_script(refusal)  # the text, not wait_for's True
+        back = browser.execute_script("const d = document.querySelector('dialog[open]'); return d && [...d.querySelectorAll('.actions button')].map((b) => b.disabled)")
+        check("asked, Escape keeps the dialog and its buttons wait; refused, « Non refait » said in it, its buttons back, nothing made",
+              held == [True, True] and bool(said) and "refusé pour l’essai" in (said or "") and back == [False, False]
+              and not (WORK / "summary-args").exists(), [held, said, back])
+        keys(Keys.ESCAPE)
+        wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
+        # The models not read: said under the bar, no dialog (#1337).
+        browser.execute_script("window.restore(); const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'models_offered'"
+                               " ? Promise.reject('illisible pour l’essai') : real.invoke(asked, ...rest) }; window.restore = () => { window.__TAURI__.core = real; };")
+        press(browser, "minutes-redo")
+        unread = wait_for(browser, lambda b: "illisible pour l’essai" in page_said(b).get("text", ""), 3)
+        check("the models not read: said in the page's banner, no dialog opened (D121 4b-2b)", bool(unread) and browser.execute_script(dialog) is None,
+              [page_said(browser), browser.execute_script(dialog)])
+        browser.execute_script("window.restore()")
+        # A transcript a person corrected: its dialog says, before it starts, that the corrections will be lost, as the
+        # card's panel says (ADR-0014; the author's own reading of #1337).
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour à tous.","edited":"2026-10-19T12:30:00+02:00"}\n'
+            '{"type":"complete","duration":1.0}\n')
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "list").is_displayed(), 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        wait_for(browser, lambda b: b.execute_async_script(PAGE_SETTLED), 15)
+        press(browser, "transcript-redo")
+        warned = wait_for(browser, lambda b: b.execute_script(loses), 5) and browser.execute_script(loses)
+        check("« Refaire la transcription » of a corrected transcript says, before it starts, that its corrections will be lost (ADR-0014)",
+              bool(warned) and "seront perdues" in warned, warned)
+        keys(Keys.ESCAPE)
 
 
 def redo_choice_starts_nothing(now: dt.datetime) -> None:
@@ -15534,29 +15260,9 @@ def redo_choice_starts_nothing(now: dt.datetime) -> None:
     over D96's « names the making and its model »). The bar's « Avancé », which this held too, is gone with D125 (CV)."""
     print("BO. an engine checked in Refaire's dialog starts nothing, the dialog stays open, its button names no engine (D96, D121)")
 
-    # Answered late once `late` is set: a real Ollama answers a reading after the choice later than
-    # the stand-in's at once (the coordinator's (c), 2026-11-15).
-    late = threading.Event()
-
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            if late.is_set():
-                time.sleep(3)
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
+    # Settings' minutes by the person's own server on this computer; Kitokey's own engine, its model here, beside it (D219).
+    base = "http://127.0.0.1:9"
+    engine = own_engine(WORK / "data-redo-choice")
     named = f'after = "nothing"\nreminder = false\nminutes_provider = "{base}/v1"\nminutes_model = "qwen3:14b"\n'
     meetings = WORK / "redo-choice"
     meeting = meetings / "2026-10-18_12-00"
@@ -15570,48 +15276,43 @@ def redo_choice_starts_nothing(now: dt.datetime) -> None:
     (WORK / "summary-args").unlink(missing_ok=True)
     idle = "return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.minutes === null)"
     untouched = lambda: (meeting / "minutes.md").read_text() == minutes and not (WORK / "summary-args").exists()
-    try:
-        with Window(meetings, "fr_FR.UTF-8", named, ollama=base) as browser:
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            got = redo_open(browser, "minutes") or {}
-            check("Refaire's dialog: its button names the making, never an engine — Settings' checked at first (D121, criterion 3)",
-                  got.get("go") == ["Annuler", "Refaire le compte rendu"] and got.get("checked") == "Qwen3 14b", got)
-            late.set()
-            redo_choose(browser, "Mistral 7b")
-            time.sleep(0.5)
-            got = browser.execute_script(REDO_DIALOG) or {}
-            check("another engine checked: the button still names the making alone — nothing started",
-                  got.get("go") == ["Annuler", "Refaire le compte rendu"] and browser.execute_script(idle) and untouched(), got)
-            # Past the page's own reading, a second and a half, and a late answer of Ollama: drawn again, the dialog would be gone.
-            time.sleep(3.5)
-            kept = browser.execute_script(REDO_DIALOG) or {}
-            seen = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]'); return !!d && d.getClientRects().length > 0"
-                                          " && !!document.getElementById('redo-dialog-do')?.getClientRects().length")
-            check("an engine checked in Refaire's dialog starts nothing, and the dialog stays open, the choice shown (D96)",
-                  kept.get("checked") == "Mistral 7b" and seen and browser.execute_script(idle) and untouched(), [kept, seen])
-            late.clear()
-            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
-            closed = redo_closed(browser)
-            check("Escape leaves everything as it was — the dialog closed, nothing kept for the meeting, nothing made",
-                  closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle),
-                  (closed, (meeting / "models.json").exists()))
-            # « Annuler », after a choice: the same.
-            redo_open(browser, "minutes")
-            redo_choose(browser, "Mistral 7b")
-            press(browser, "redo-dialog-cancel")
-            closed = redo_closed(browser)
-            check("« Annuler » after a choice leaves everything as it was — the dialog closed, nothing kept, nothing made",
-                  closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle),
-                  (closed, (meeting / "models.json").exists()))
-        # No model for the summary in Settings, none chosen: « Auto » first, the button the making alone (D96, D122).
-        with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', ollama=base) as browser:
-            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
-            got = redo_open(browser, "minutes") or {}
-            check("no model for the summary in Settings: « Auto » first and checked, the button the making alone",
-                  got.get("marked") == ["Auto"] and got.get("checked") == "Auto" and got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
-            press(browser, "redo-dialog-cancel")
-    finally:
-        tags.shutdown()
+    with Window(meetings, "fr_FR.UTF-8", named, env=engine) as browser:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        got = redo_open(browser, "minutes") or {}
+        check("Refaire's dialog: its button names the making, never an engine — Settings' checked at first (D121, criterion 3)",
+              got.get("go") == ["Annuler", "Refaire le compte rendu"] and got.get("checked") == "Votre serveur", got)
+        redo_choose(browser, "Sur cet ordinateur")
+        time.sleep(0.5)
+        got = browser.execute_script(REDO_DIALOG) or {}
+        check("another engine checked: the button still names the making alone — nothing started",
+              got.get("go") == ["Annuler", "Refaire le compte rendu"] and browser.execute_script(idle) and untouched(), got)
+        # Past the page's own reading, a second and a half: drawn again, the dialog would be gone.
+        time.sleep(3.5)
+        kept = browser.execute_script(REDO_DIALOG) or {}
+        seen = browser.execute_script("const d = document.querySelector('dialog.redo-dialog[open]'); return !!d && d.getClientRects().length > 0"
+                                      " && !!document.getElementById('redo-dialog-do')?.getClientRects().length")
+        check("an engine checked in Refaire's dialog starts nothing, and the dialog stays open, the choice shown (D96)",
+              kept.get("checked") == "Sur cet ordinateur" and seen and browser.execute_script(idle) and untouched(), [kept, seen])
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        closed = redo_closed(browser)
+        check("Escape leaves everything as it was — the dialog closed, nothing kept for the meeting, nothing made",
+              closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle),
+              (closed, (meeting / "models.json").exists()))
+        # « Annuler », after a choice: the same.
+        redo_open(browser, "minutes")
+        redo_choose(browser, "Sur cet ordinateur")
+        press(browser, "redo-dialog-cancel")
+        closed = redo_closed(browser)
+        check("« Annuler » after a choice leaves everything as it was — the dialog closed, nothing kept, nothing made",
+              closed and not (meeting / "models.json").exists() and untouched() and browser.execute_script(idle),
+              (closed, (meeting / "models.json").exists()))
+    # No model for the summary in Settings, none chosen: « Auto » first, the button the making alone (D96, D122).
+    with Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n') as browser:
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        got = redo_open(browser, "minutes") or {}
+        check("no model for the summary in Settings: « Auto » first and checked, the button the making alone",
+              got.get("marked") == ["Auto"] and got.get("checked") == "Auto" and got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
+        press(browser, "redo-dialog-cancel")
 
 def redo_offers_the_services_models(now: dt.datetime) -> None:
     """BQ. D96, criterion 1. A service set up in Settings with its key: the redo panel of a meeting's summary
@@ -15649,19 +15350,8 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            raw = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-
-        def log_message(self, *_):
-            pass
-
     Heard = type("Heard", (Answer,), {"accepted": heard})
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Answer, Tags, Heard)]
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Answer, Heard)]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     stand = f"http://127.0.0.1:{servers[0].server_address[1]}/api/v1"
@@ -15673,8 +15363,8 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
         (meetings / name / "transcript.jsonl").write_text(made)
         (meetings / name / "minutes.md").write_text("---\ncontract: minutes/v1\nmodel: m\ncontext: null\n---\n\n## A\n\n## B\n\n## C\n")
     (meetings / "2026-10-18_14-00" / "confidential").touch()
-    window = Window(meetings, "fr_FR.UTF-8", ollama=f"http://127.0.0.1:{servers[1].server_address[1]}")
-    window.env.update(KITOKEY_ONLINE=stand, KITOKEY_HEARING=f"http://127.0.0.1:{servers[2].server_address[1]}/api/v1")
+    window = Window(meetings, "fr_FR.UTF-8", env=own_engine(WORK / "data-services-models"))
+    window.env.update(KITOKEY_ONLINE=stand, KITOKEY_HEARING=f"http://127.0.0.1:{servers[1].server_address[1]}/api/v1")
     options = "return [...document.querySelectorAll(`#${arguments[0]} option`)].filter(o => !o.disabled).map(o => o.textContent)"
     try:
         with window as browser:
@@ -15737,7 +15427,7 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
             here = [n for n in got.get("names", []) if n not in got.get("online", [])]
             check("Refaire's dialog offers the service's models, each as people say it and named with the service, beside this computer's (D96, D122)",
                   all(any(entry.startswith(name) for entry in service) for name in ("GPT 4o Mini", "Mistral 7b Instruct Free"))
-                  and "Qwen3 14b" in here and "Mistral 7b" in here, got)
+                  and "Sur cet ordinateur" in here, got)
             check("no raw identifier offered: no « / », no « : » in a model's name", not any("/" in o or ":free" in o for o in got.get("names", [])), got)
             check("its button names the making, never a model (D121, criterion 3, over D96's « and its model »)",
                   got.get("go") == ["Annuler", "Refaire le compte rendu"], got)
@@ -15781,71 +15471,44 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
 
 
 def unsaved_choice_kept(now: dt.datetime) -> None:
-    """CA. #948: a model chosen in Settings and not yet saved — its list waits for « Enregistrer » — stays
-    chosen, its note said, when another control is saved and the page drawn anew; « Enregistrer » then
-    saves the one chosen, never the one before."""
-    print("CA. Settings: a model chosen and not yet saved, kept when another control is saved (#948)")
-    # What the stand-in Ollama lists: a model it no longer has drops out of it (ines' N9).
-    listed = ["qwen3:14b", "mistral:7b"]
-
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in listed]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    ollama = f"http://127.0.0.1:{tags.server_address[1]}"
+    """CA. #948: a way chosen in Settings for the minutes and not yet saved — « Sur cet ordinateur » waits for
+    « Enregistrer » — stays chosen, its note said, when another control is saved and the page drawn anew;
+    « Enregistrer » then saves the one chosen, never the one before."""
+    print("CA. Settings: a way chosen and not yet saved, kept when another control is saved (#948)")
+    # Settings' minutes by the person's own server on this computer; Kitokey's own engine, its model here (D219).
+    own = "http://127.0.0.1:9"
     meetings = WORK / "unsaved-choice"
     meetings.mkdir(exist_ok=True)
-    window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{ollama}/v1"\nminutes_model = "qwen3:14b"\n', ollama=ollama)
-    try:
-        with window as browser:
-            browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes") and b.find_elements(By.ID, "reminder"), 10)
-            # What « Tester » sends and to whom, this computer's Ollama saved: said so, never its address (#1080).
-            sends = browser.execute_script("return document.getElementById('minutes-tested')?.textContent ?? null")
-            check("Tester, this computer's Ollama saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
-                  sends == "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.", sends)
-            Select(browser.find_element(By.ID, "minutes")).select_by_visible_text("Mistral 7b")
-            unsaid = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-unsaved").is_displayed(), 3)
-            # The list as it is, marked in the page: a reference the driver holds is refused once it is gone.
-            browser.execute_script("window.__oldMinutes = document.getElementById('minutes')")
-            # Another control, saved at once: the page is drawn anew from what the shell holds.
-            browser.find_element(By.ID, "reminder").click()
-            saved = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 5)
-            redrawn = wait_for(browser, lambda b: b.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes')"), 5)
-            time.sleep(1)
-            # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
-            # back to the list, before its note is looked at (D123) — a note in a hidden tab has no box to see.
-            browser.find_element(By.ID, "minutes")
-            got = browser.execute_script("const m = document.getElementById('minutes'), n = document.getElementById('minutes-unsaved');"
-                                         " return {value: m ? m.value : null, note: !!n && n.getClientRects().length > 0}")
-            check("Settings: a model chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948)",
-                  unsaid and saved and redrawn and got["value"] == "mistral:7b" and got["note"], [unsaid, saved, redrawn, got])
-            browser.find_element(By.ID, "minutes-save").click()
-            kept = wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in window.file.read_text(), 5)
-            check("Settings: then « Enregistrer » saves the one chosen, never the one before (#948)", kept, window.file.read_text())
-            # Chosen, not saved, then gone from Ollama before the next drawing: the saved one shown, no note (#963, ines' N9).
-            wait_for(browser, lambda b_: b_.find_elements(By.ID, "minutes") and len(Select(b_.find_element(By.ID, "minutes")).options) == 2, 5)
-            choose(browser, "minutes", "qwen3:14b")
-            listed.remove("qwen3:14b")
-            browser.execute_script("window.__oldMinutes = document.getElementById('minutes'); refresh()")
-            wait_for(browser, lambda b_: b_.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes')"), 5)
-            gone = browser.execute_script("const m = document.getElementById('minutes'), n = document.getElementById('minutes-unsaved');"
-                                          " return {value: m ? m.value : null, note: !!n && n.getClientRects().length > 0}")
-            check("Settings: a model chosen and not saved, gone from Ollama at the next drawing: the saved one shown, its note gone (#963)",
-                  gone == {"value": "mistral:7b", "note": False}, gone)
-    finally:
-        tags.shutdown()
-
-
+    window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{own}/v1"\nminutes_model = "qwen3:14b"\n',
+                    env=own_engine(WORK / "data-unsaved-choice"))
+    chosen = ("const h = document.getElementById('minutes-here'), n = document.getElementById('minutes-unsaved');"
+              " return {here: !!h && h.checked, note: !!n && n.getClientRects().length > 0}")
+    with window as browser:
+        browser.find_element(By.ID, "settings-link").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here") and b.find_elements(By.ID, "reminder"), 10)
+        # What « Tester » sends and to whom, a server of this computer saved: said so, never its address (#1080).
+        sends = browser.execute_script("return document.getElementById('minutes-tested')?.textContent ?? null")
+        check("Tester, a server of this computer saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
+              sends == "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.", sends)
+        press(browser, "minutes-here")
+        unsaid = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-unsaved").is_displayed(), 3)
+        # The choice as it is, marked in the page: a reference the driver holds is refused once it is gone.
+        browser.execute_script("window.__oldMinutes = document.getElementById('minutes-here')")
+        # Another control, saved at once: the page is drawn anew from what the shell holds.
+        browser.find_element(By.ID, "reminder").click()
+        saved = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 5)
+        redrawn = wait_for(browser, lambda b: b.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes-here')"), 5)
+        time.sleep(1)
+        # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
+        # back to the choice, before its note is looked at (D123) — a note in a hidden tab has no box to see.
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_element(By.ID, "minutes-here").is_displayed(), 5)
+        got = browser.execute_script(chosen)
+        check("Settings: « Sur cet ordinateur » chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948, D219)",
+              unsaid and saved and redrawn and got == {"here": True, "note": True}, [unsaid, saved, redrawn, got])
+        browser.find_element(By.ID, "minutes-save").click()
+        kept = wait_for(browser, lambda b: f'minutes_provider = "{LLM_MARKER}"' in window.file.read_text(), 5)
+        check("Settings: then « Enregistrer » saves the one chosen, never the one before (#948)", kept, window.file.read_text())
 
 def key_kept_to_its_host(now: dt.datetime) -> None:
     """CB. #964: a key typed in Settings leaves only for what it was typed for. Typed for a service,
@@ -23970,7 +23633,6 @@ def main() -> int:
     service_named(now)
     models_guided(now)
     transcription_guided(now)
-    ollama_pulled(now)
     kitokey_llm_written(now)
     engines_ran_on(now)
     kitokey_llm_fetched(now)

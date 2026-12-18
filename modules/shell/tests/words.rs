@@ -2898,7 +2898,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 19] = [
+const NOTIFYING: [&str; 18] = [
     "for_meeting",
     "of",
     "notice",
