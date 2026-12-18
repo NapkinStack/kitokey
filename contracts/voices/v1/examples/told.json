@@ -1,0 +1,15 @@
+{
+  "contract": "voices/v1",
+  "hint": 2,
+  "aligned_on": "2026-12-15T10:42:07+01:00",
+  "engine": "sherpa-onnx",
+  "model": "pyannote-segmentation-3-0 + 3dspeaker-campplus-zh-en-common-advanced",
+  "made": "2026-12-15T10:43:51+01:00",
+  "made_in": 41.2,
+  "ran_on": "processor",
+  "told": [
+    {"track": "remote", "start": 0.0, "voice": "1"},
+    {"track": "remote", "start": 3.4, "voice": "2"},
+    {"track": "remote", "start": 9.1, "voice": "1"}
+  ]
+}
