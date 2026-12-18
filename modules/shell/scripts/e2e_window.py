@@ -5777,6 +5777,20 @@ def settings_tabbed(now: dt.datetime) -> None:
         refused = browser.execute_async_script(
             "const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('about_open', { which: 'https://example.org' }).then(() => done('opened'), (why) => done('refused'))")
         check("an address of the page's own is refused (D123)", refused == "refused" and (browsed.read_text().split() if browsed.exists() else []) == handed, refused)
+        # Installed, « Licences des composants » opens the notice its package laid beside the program, from the disk:
+        # Windows' layout, the program's own folder; the others are the shell's tests' (D208).
+        notice = BINARY.resolve().parent / "THIRD-PARTY-NOTICES-kitokey.html"
+        browsed.unlink(missing_ok=True)
+        notice.write_text("<p>The components' licences</p>")
+        try:
+            if browser.find_elements(By.ID, "about-licences"):
+                press(browser, "about-licences")
+                time.sleep(0.4)
+        finally:
+            notice.unlink(missing_ok=True)
+        opened = browsed.read_text().split("\n")[:-1] if browsed.exists() else []
+        check("« Licences des composants »: the notice laid beside the program, opened from the disk, not the forge (D208)",
+              opened == [str(notice)], opened)
         for key in homes:
             browser.execute_script("location.hash = arguments[0]", f"#/settings/{key}")
             time.sleep(0.4)
