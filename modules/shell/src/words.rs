@@ -734,6 +734,8 @@ pub struct Window {
     /// Shows: a meeting's page, as a label. When: a voice told apart within a side. At most: about
     /// 12 characters. Placeholders: {} number.
     pub voice: &'static str,
+    /// A voice the voices step told on the call's track (D202), its number in place of `{}`.
+    pub voice_told: &'static str,
     /// Shows: a meeting's page, as a label. When: legend of the speaking-time drawing. At most: no
     /// limit. Placeholders: none.
     pub here_described: &'static str,
@@ -2456,6 +2458,7 @@ pub fn window(language: Language) -> Window {
             here: "You",
             remote: "Others",
             voice: "voice {}",
+            voice_told: "Voice {}",
             here_described: "You (your microphone)",
             remote_described: "Others (the call’s audio)",
             speakers_open: "Name the speakers…",
@@ -2466,7 +2469,7 @@ pub fn window(language: Language) -> Window {
             who_change: "{}: change who speaks at {}",
             who_field: "Who speaks on this line?",
             who_line_only: "This line only",
-            who_everywhere: "Every line of this voice",
+            who_everywhere: "Every line of this voice ({})",
             who_empty: "Type a name, or press Escape to cancel.",
             who_failed: "Name not saved: {}",
             voices_lost_one: "1 named line was not found in this version. The previous version keeps it.",
@@ -3113,6 +3116,7 @@ pub fn window(language: Language) -> Window {
             here: "Vous",
             remote: "Les autres",
             voice: "voix {}",
+            voice_told: "Voix {}",
             here_described: "Vous (votre micro)",
             remote_described: "Les autres (le son de l’appel)",
             speakers_open: "Nommer les intervenants…",
@@ -3123,7 +3127,7 @@ pub fn window(language: Language) -> Window {
             who_change: "{}\u{a0}: changer qui parle à {}",
             who_field: "Qui parle sur cette ligne\u{202f}?",
             who_line_only: "Cette ligne seulement",
-            who_everywhere: "Toutes les lignes de cette voix",
+            who_everywhere: "Toutes les lignes de cette voix ({})",
             who_empty: "Saisissez un nom, ou appuyez sur Échap pour annuler.",
             who_failed: "Nom non enregistré\u{a0}: {}",
             voices_lost_one: "1 ligne nommée n’a pas été retrouvée dans cette version. La version précédente la garde.",

@@ -3927,13 +3927,22 @@ function whoSaid(segment, words, names) {
   // A voice a person gave the line, by its name (D131).
   const given = names?.voices?.[`${segment.track}/${segment.voice}`];
   if (given) return given;
+  // A voice the voices step told on the call's track, « Voix 1 », « Voix 2 »… (PDR-0011 3, D202).
+  if (voiceTold(segment)) return fill(words.voice_told, segment.voice);
   const side = segment.track === "local" ? names?.me ?? words.here : names?.others ?? words.remote;
   return segment.voice === null ? side : `${side} · ${fill(words.voice, segment.voice)}`;
 }
 
+// A voice of the call's track that the voices step told, not one a person gave (`#…`).
+const voiceTold = (segment) => segment.track === "remote" && segment.voice !== null && !segment.voice.startsWith("#");
+
 // A line's speaker said: its words, and on its button (D131) the name that says what pressing it does.
 function sayWho(who, segment, words, names) {
-  who.replaceChildren(whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
+  // Each told voice also marked by a shape, never by its colour alone (D201's drawing, WCAG 1.4.1): a dot, a ring, a square.
+  const mark = voiceTold(segment) ? element("i", "voice-mark") : null;
+  mark?.setAttribute("aria-hidden", "true");
+  if (mark) mark.dataset.shape = String((Math.max(1, parseInt(segment.voice, 10) || 1) - 1) % 3);
+  who.replaceChildren(...(mark ? [mark] : []), whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
   if (who.tagName !== "BUTTON") return;
   who.setAttribute("aria-label", fill(words.who_change, who.textContent, clock(segment.start)));
   who.title = who.getAttribute("aria-label");
@@ -3978,8 +3987,11 @@ function whoPanel(card, read, segment, who, words, session, names) {
     scope.append(label);
     return radio;
   };
-  choice("voice-line", words.who_line_only, true);
-  const everywhere = choice("voice-all", words.who_everywhere, false);
+  // A line with a voice names every line of it by default, their number said (D201's drawing, 4; Otter's, Fireflies' default).
+  const voiced = segment.voice !== null;
+  const many = read.segments.filter((one) => one.track === segment.track && one.voice === segment.voice).length;
+  choice("voice-line", words.who_line_only, !voiced);
+  const everywhere = choice("voice-all", fill(words.who_everywhere, many), voiced);
   const said = element("p", "note warn", "");
   said.id = "voice-said";
   said.setAttribute("role", "alert");
