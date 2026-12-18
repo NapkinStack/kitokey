@@ -5,6 +5,10 @@
 - **Status**: Accepted by the decider on 2026-11-26 (option 1, relayed by the coordinator). Proposed by marc (session
   faac4c8b-75c7-4ae9-810f-7cbe35c1f1b9) the same day, at the decider's request relayed by the coordinator (#1259)
 - **Date**: 2026-11-26
+- **Amended, 2026-12-18**: by [ADR-0025](./0025-kitokey-runs-its-own-engines-and-fetches-their-default-models-itself.md),
+  on the decider's word of 2026-12-18: Ollama is no longer « offered » nor « detected »; `kitokey-llm` is the only
+  writer on this computer, its model fetched at first start, and Ollama a server the person may name by its address.
+  Plan step 4's « Ollama still detected » and the diagram's dashed « still offered » no longer hold.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: modules `install`, `shell`; ADR-0010's list; no contract
 - **Reversibility**: easy — Ollama stays offered, and `summary` speaks to either through the same protocol

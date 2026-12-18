@@ -7,6 +7,11 @@
   2026-10-26: "on peut le faire maintenant, tranche tu es autonome". Amended 2026-10-30 by D56
   (cycle 05): option 4 adopted, as *Rejected alternatives* had said it would be, before the first
   build published outside the project.
+- **Amended, 2026-12-18**: decisions 3 and 6 and the last paragraph of *Decision*, by
+  [ADR-0025](./0025-kitokey-runs-its-own-engines-and-fetches-their-default-models-itself.md) on the decider's word of
+  2026-12-18: the list is read again when Settings opens, an older one refused; the default models are fetched at
+  first start with no click; no host is shown on a screen, `docs/privacy.md` names them; the minutes' curated models
+  join the list.
 - **Date**: 2026-10-26
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `shell`
