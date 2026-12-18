@@ -7790,6 +7790,7 @@ def voices_number_asked(now: dt.datetime) -> None:
         violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
         check("axe: the question asked, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
         layout_audit(browser, "DW fr light, asked")
+        shot_themed(browser, "d202-asked-fr-light", "light")  # beside D201's board 1
         # One Tab stop: from the first answer, Tab leaves the group; Shift+Tab comes back to it.
         browser.execute_script("document.getElementById('voices-1')?.focus()")
         keys(Keys.TAB)
@@ -7843,6 +7844,7 @@ def voices_number_asked(now: dt.datetime) -> None:
               field and exact == ["number", "5", "20", "Nombre de personnes", "De 5 à 20, sans vous compter"] and hint() == 3, [exact, hint()])
         violations = axe_violations(browser) if field else [("the field absent", None, 0, [])]
         check("axe: the exact number's field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        shot_themed(browser, "d202-exact-fr-light", "light")  # board 2, « 5+ »
         keys("4", Keys.ENTER)
         refused = wait_for(browser, lambda b: b.execute_script(
             "const s = document.getElementById('voices-exact-said'); return s && !s.hidden ? s.textContent.trim() : ''"), 5)
@@ -7872,6 +7874,7 @@ def voices_number_asked(now: dt.datetime) -> None:
         check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
         violations = axe_violations(browser) if one else [("the answer absent", None, 0, [])]
         check("axe: the question answered, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        shot_themed(browser, "d202-answered-fr-light", "light")  # board 2, answered
         page(called)
         check("the answer is the meeting's: the page opened again says it", wait_for(browser, lambda b: b.execute_script(said) == "1 personne vous parlait.", 5),
               browser.execute_script(said))
@@ -7902,6 +7905,7 @@ def voices_number_asked(now: dt.datetime) -> None:
         violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
         check("axe: the question asked, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
         layout_audit(browser, "DW en dark, asked")
+        shot_themed(browser, "d202-asked-en-dark", "dark")
         browser.execute_script("document.getElementById('voices-more')?.labels[0].click()")
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact"), 5)
         violations = axe_violations(browser)
@@ -7960,6 +7964,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
                 layout_audit(browser, "DX fr light, the voices")
+                shot_themed(browser, "d202-lines-fr-light", "light")  # board 3
                 for meeting, why in ((other, "a voices.json aligned on another transcript"), (one, "a voices.json whose hint is 1")):
                     page(meeting)
                     time.sleep(1)
@@ -7976,6 +7981,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                     " return a && l ? [a.checked, l.checked, a.labels[0]?.textContent.trim()] : null")
                 check("a line with a voice: « Toutes les lignes de cette voix (2) » chosen by default (D201's drawing, 4)",
                       scope == [True, False, "Toutes les lignes de cette voix (2)"], scope)
+                shot_themed(browser, "d202-name-voice-fr-light", "light")  # board 4
                 browser.find_element(By.ID, "voice-name").send_keys("Maya")
                 ActionChains(browser).send_keys(Keys.ENTER).perform()
                 named = wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Les autres", "Vous"], 5)
@@ -7988,6 +7994,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
                 layout_audit(browser, "DX en dark, the voices")
+                shot_themed(browser, "d202-lines-en-dark", "dark")
 
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
