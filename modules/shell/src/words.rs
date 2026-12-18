@@ -734,7 +734,9 @@ pub struct Window {
     /// Shows: a meeting's page, as a label. When: a voice told apart within a side. At most: about
     /// 12 characters. Placeholders: {} number.
     pub voice: &'static str,
-    /// A voice the voices step told on the call's track (D202), its number in place of `{}`.
+    /// A voice the voices step told on the call's track (D202).
+    /// Shows: a meeting's page, as a label. When: a line of the call whose voice the voices step told. At most: about
+    /// 12 characters. Placeholders: {} number.
     pub voice_told: &'static str,
     /// Shows: a meeting's page, as a label. When: legend of the speaking-time drawing. At most: no
     /// limit. Placeholders: none.
@@ -769,7 +771,8 @@ pub struct Window {
     /// At most: about 25 characters. Placeholders: none.
     pub who_line_only: &'static str,
     /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
-    /// voice. At most: about 35 characters. Placeholders: none.
+    /// voice, with how many lines it holds when the voices step told it. At most: about 40 characters. Placeholders: {}
+    /// number of lines.
     pub who_everywhere: &'static str,
     /// Shows: a meeting's page, as an error under the field, what was typed kept. When: a line's speaker named with
     /// nothing but spaces. At most: one line. Placeholders: none.
