@@ -9,7 +9,7 @@
 // It uses the window's own `element`, `fill`, `size`, `spoken`, `modelSaid` and `disclosureGlyph` (window.js).
 
 // One card. `value` is what its radio stands for — "" for « Auto » or « Par défaut » —, `state` one of
-// ready, download, install, key; `at`: here or online.
+// ready, download, key; `at`: here or online.
 function engineCard(job, group, { engine, value, name, at, state, said, facts, mark, details, checked }) {
   const card = element("div", "engine-card");
   Object.assign(card.dataset, { engine, job, state, where: at });
@@ -51,7 +51,6 @@ function engineCards({ job, offered, words, scope, services = [] }) {
   const stateSaid = (state, bytes) =>
     state === "ready" ? words.engine_ready
     : state === "download" ? (bytes ? fill(words.engine_download, size(bytes, words)) : words.engine_download_unsized)
-    : state === "install" ? words.engine_install
     : words.engine_key;
   const said = (state, bytes, where, caption = false) => ({
     here: words.engine_here, online: words.engine_online, where, caption, state: stateSaid(state, bytes), details: words.engine_details,
@@ -91,11 +90,11 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       cards.push({ engine, value, name, at, state, said: caption ? said(state, null, caption, true) : said(state), details, checked: value === chosen, ...extra });
     // Settings' own engine, by its role (D145).
     const settingsRole = !writing ? (offered.engine === "speechanalyzer" ? { name: words.engine_apple } : offered.engine === "service" ? served(offered.transcription_provider) : { name: words.engine_here })
-      : offered.minutes_provider === offered.ollama_address ? { name: words.engine_external } : served(offered.minutes_provider);
+      : served(offered.minutes_provider);
     if (scope === "meeting") {
       // Settings' own, first, marked: what the meeting is made by when it chose none.
       const named = settingsValue === "" ? words.engine_auto : settingsRole.name;
-      const at = writing && settingsValue !== "" && offered.minutes_provider !== offered.ollama_address ? "online" : "here";
+      const at = writing && settingsValue !== "" ? "online" : "here";
       const settingsDetails = writing ? [offered.minutes_model, offered.minutes_provider] : [offered.engine === "service" ? offered.transcription_model : offered.model];
       card(settingsValue === "" ? "auto" : "settings", "", named, at, settingsValue === "" ? auto.state : "ready", settingsValue === "" ? autoDetails : settingsDetails,
         { mark: words.engine_default, said: settingsValue === "" ? autoSaid : settingsRole.caption ? said("ready", null, settingsRole.caption, true) : said("ready") });
@@ -109,8 +108,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       if (!listed.has(value) && !(offered.confidential && at === "online")) { listed.add(value); card(engine, value, name, at, state, details, {}, caption); }
     };
     if (writing) {
-      for (const model of offered.ollama) add("ollama", modelValue("minutes", { provider: offered.ollama_address, model }), words.engine_external, "here", "ready", [model, offered.ollama_address]);
-      if (offered.minutes_provider && offered.minutes_model && offered.minutes_provider !== offered.ollama_address) {
+      if (offered.minutes_provider && offered.minutes_model) {
         const role = served(offered.minutes_provider);
         add("service", settingsValue, role.name, "online", "ready", [offered.minutes_model, offered.minutes_provider], role.caption);
       }
