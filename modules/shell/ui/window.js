@@ -4774,6 +4774,12 @@ function voicesQuestion(session, given, words, same) {
     return radio;
   });
   const chosen = (radio) => (radio.id === "voices-more" ? reopen("exact", "voices-exact") : answer(Number(radio.value)));
+  // A click on the answer already checked changes nothing, so no `change` comes: « 5+ » after « 7 » still opens the
+  // exact number, « 3 » after « 3 » still answers.
+  let checked = radios.find((radio) => radio.checked) ?? null;
+  group.addEventListener("click", (event) => {
+    if (event.target === checked && !arrowed) chosen(event.target);
+  });
   group.addEventListener("pointerdown", () => (arrowed = false));
   group.addEventListener("keydown", (event) => {
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
@@ -4784,6 +4790,7 @@ function voicesQuestion(session, given, words, same) {
     }
   });
   group.addEventListener("change", (event) => {
+    checked = event.target;
     if (!arrowed) chosen(event.target);
     arrowed = false;
   });
