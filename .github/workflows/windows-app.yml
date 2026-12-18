@@ -67,6 +67,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+          # A release's build reads main's history: its tag must be on it to be signed (D192, below).
+          fetch-depth: ${{ env.RELEASE_TAG == '' && 1 || 0 }}
 
       # D229: a release's package carries its version — the tag's, the shell's at that tag — or none is made.
       - name: The release's tag names the shell's version
@@ -114,14 +116,25 @@ jobs:
           "VULKAN_SDK=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "$root\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
+      # D229: a published release gets the signing worker below only if its tag is on main's history: a tag
+      # pushed off main never receives it.
+      - name: The published release's commit is on main
+        if: github.event_name == 'release'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
       - name: Every program, then the zip
         run: nstack release
         env:
           # D192: the decider's signing worker, its address and its secret, built into the shell; only on
-          # main, never on a pull request nor a run started on another branch: there the build downloads
-          # from Hugging Face alone, as a build without them does.
-          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
-          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
+          # main or a published release (its commit on main, checked above), never on a pull request nor a
+          # run started on another branch: there the build downloads from Hugging Face alone, as a build
+          # without them does.
+          KITOKEY_SIGNER_URL: >-
+            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: >-
+            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D53's first criterion, read on the zip a colleague downloads.
       - name: The zip, judged
