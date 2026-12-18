@@ -24,7 +24,7 @@ const BUILT_IN_SECTIONS: [(&[&str], usize); 6] = [
 
 /// One section of a person's format: its title, as they read it in the editor, and what goes in
 /// it, as they ask it of the model. Its id in the minutes is drawn from its title.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct Section {
     pub title: String,
     pub about: String,
@@ -371,18 +371,20 @@ pub fn built_in(structure: &str, language: Language) -> Option<Format> {
 
 /// A format as *Refaire…* offers it, Settings lists it and the summary's line names it (D130): its
 /// structure, a person's own name — a built-in one is named by the page's words —, whether it is the
-/// default, and whether it is offered.
+/// default, whether it is offered, and its sections — a built-in one's as its copy starts, in the
+/// person's language: Settings draws its card from them.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Offered {
     pub structure: String,
     pub name: Option<String>,
     pub default: bool,
     pub shown: bool,
+    pub sections: Vec<Section>,
 }
 
 /// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
 /// in one still names it.
-pub fn offered(formats: &Formats) -> Vec<Offered> {
+pub fn offered(formats: &Formats, language: Language) -> Vec<Offered> {
     let shown = formats.shown();
     let hidden = BUILT_IN.iter().copied().filter(|built| !shown.contains(built));
     shown
@@ -390,11 +392,16 @@ pub fn offered(formats: &Formats) -> Vec<Offered> {
         .copied()
         .map(|structure| (structure, true))
         .chain(hidden.map(|structure| (structure, false)))
-        .map(|(structure, offered)| Offered {
-            structure: structure.into(),
-            name: formats.own(structure).map(|format| format.name.clone()),
-            default: formats.default == structure,
-            shown: offered,
+        .map(|(structure, offered)| {
+            let own = formats.own(structure);
+            let format = own.cloned().or_else(|| built_in(structure, language));
+            Offered {
+                structure: structure.into(),
+                name: own.map(|format| format.name.clone()),
+                default: formats.default == structure,
+                shown: offered,
+                sections: format.map(|format| format.sections).unwrap_or_default(),
+            }
         })
         .collect()
 }

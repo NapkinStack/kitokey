@@ -1504,7 +1504,7 @@ fn minutes_redo(
 /// The formats: those offered in Settings' order, then the built-in ones hidden (`formats::offered`).
 #[tauri::command]
 fn formats_offered(shell: State<'_, Shell>) -> Vec<formats::Offered> {
-    formats::offered(&shell.settings().formats)
+    formats::offered(&shell.settings().formats, shell.language())
 }
 
 /// What Settings is told of a change to the formats (D130): the structure it concerns, or why it was
@@ -1527,11 +1527,11 @@ fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<Fo
         return Ok(FormatAnswer {
             structure: None,
             refused: Some(refused),
-            formats: formats::offered(&settings.formats),
+            formats: formats::offered(&settings.formats, shell.language()),
         });
     }
     tracing::info!("shell.format_changed");
-    let formats = formats::offered(&settings.formats);
+    let formats = formats::offered(&settings.formats, shell.language());
     *shell.settings.lock().unwrap() = settings;
     Ok(FormatAnswer {
         structure: answer.ok(),

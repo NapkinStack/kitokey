@@ -23,7 +23,10 @@ fn changed(path: &std::path::Path, change: Value) -> (Result<String, Refused>, V
     .unwrap();
     let read = settings::read(path).unwrap_or_default();
     assert_eq!(read.formats, settings.formats, "what is held is what the file holds");
-    (answer, serde_json::to_value(formats::offered(&read.formats)).unwrap())
+    (
+        answer,
+        serde_json::to_value(formats::offered(&read.formats, Language::French)).unwrap(),
+    )
 }
 
 fn offered<'a>(formats: &'a Value, structure: &str) -> Option<&'a Value> {
@@ -50,7 +53,16 @@ fn each_change_is_written_read_back_after_a_restart_and_offered_at_once() {
     assert_eq!(made, Ok("lancement_client".to_string()));
     assert_eq!(
         offered(&formats, "lancement_client"),
-        Some(&json!({ "structure": "lancement_client", "name": "Lancement client", "default": false, "shown": true }))
+        Some(
+            &json!({ "structure": "lancement_client", "name": "Lancement client", "default": false, "shown": true,
+                      "sections": sections() })
+        )
+    );
+    // A built-in one carries its sections too, in the person's words, as its copy starts (D130's screen: its card
+    // drawn from them).
+    assert_eq!(
+        offered(&formats, "stand_up").map(|format| &format["sections"][2]),
+        Some(&json!({ "title": "Actions", "about": "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand." }))
     );
 
     // Duplicated: one of the person's.
@@ -270,7 +282,8 @@ fn the_formats_are_offered_in_settings_order_then_the_hidden_built_in_ones() {
             None,
         )
         .unwrap();
-    let structures: Vec<String> = formats::offered(&formats).into_iter().map(|format| format.structure).collect();
+    let offered = formats::offered(&formats, Language::English);
+    let structures: Vec<&str> = offered.iter().map(|format| format.structure.as_str()).collect();
     assert_eq!(
         structures,
         [
@@ -283,4 +296,14 @@ fn the_formats_are_offered_in_settings_order_then_the_hidden_built_in_ones() {
             "stand_up"
         ]
     );
+    // A built-in one's sections in the person's language, shown or hidden: Settings draws its card
+    // from them.
+    for (built, titles) in [
+        ("general", ["Highlights", "Actions", "Key points"]),
+        ("stand_up", ["Progress", "Blockers", "Actions"]),
+    ] {
+        let format = offered.iter().find(|format| format.structure == built).unwrap();
+        let read: Vec<&str> = format.sections.iter().map(|section| section.title.as_str()).collect();
+        assert_eq!(read, titles, "{built} offered in English");
+    }
 }

@@ -987,3 +987,27 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 @media (forced-colors: active) { .icon-button, .make-with .page-model { border: 1px solid ButtonBorder; } }
 @media (forced-colors: active) { .setting select:focus { outline: none; } }
 @media (forced-colors: active) { .setting:has(select:focus-visible) { outline-color: Highlight; } }
+
+/* D130: Settings' « Formats » (D218 7b): each group its cards, a card its thumbnail, its name and its ⋯, the default's
+   chip in its corner. */
+.formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
+#settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+/* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
+.format-track { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); border-radius: var(--r-md); }
+.format-card { position: relative; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
+.format-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.format-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Its ⋯ menu opens upwards, over the thumbnail, inside the card: never past the section's bottom edge. */
+.format-card .menu { top: auto; bottom: calc(100% + var(--sp-1)); min-width: 0; width: max-content; }
+.format-default { position: absolute; top: var(--sp-3); right: var(--sp-3); }
+/* The thumbnail: a page reduced, its title a bar, each section its own title over two grey bars (D218). */
+.format-page { display: flex; flex-direction: column; gap: var(--sp-1); height: 168px; overflow: hidden; padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+/* A page seen in part: its lines keep their height, those past its bottom cut there, never squeezed. */
+.format-page > * { flex-shrink: 0; }
+/* The default's chip sits over the page's top right: the title bar shorter, clear of it. */
+.format-card:has(.format-default) .format-page-bar.title { width: 45%; }
+.format-page-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--color-divider); }
+.format-page-bar.title { width: 60%; height: 9px; margin-bottom: var(--sp-1); background: var(--color-edge); }
+.format-page-bar.short { width: 70%; }
+.format-page-section { margin-top: var(--sp-1); font: 600 var(--fs-caption)/1.2 var(--font-text); color: var(--color-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.formats-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; }

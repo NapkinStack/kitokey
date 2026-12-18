@@ -1701,6 +1701,47 @@ pub struct Window {
     /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
     /// line. Placeholders: none.
     pub format_abouts: [&'static [&'static str]; 6],
+    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub formats_title: &'static str,
+    /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140
+    /// characters. Placeholders: none.
+    pub formats_intro: &'static str,
+    /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
+    /// ones. When: always. At most: about 20 characters each. Placeholders: none.
+    pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
+    /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
+    pub format_more: &'static str,
+    /// Shows: a format's ⋯ menu, its actions: use by default, duplicate, delete (the person's own,
+    /// asked first), hide (a built-in one). When: the menu is open. At most: about 20 characters
+    /// each. Placeholders: none.
+    pub format_actions: [&'static str; 4],
+    /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
+    /// At most: about 40 characters. Placeholders: none.
+    pub formats_hidden: &'static str,
+    /// Shows: Settings, « Formats », the button that shows a hidden format again. When: one is
+    /// hidden. At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_show: &'static str,
+    /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
+    /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
+    pub format_copy: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: a copy's name is another of the
+    /// person's formats'. At most: about 100 characters. Placeholders: {} the copy's name.
+    pub format_refused_taken: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: a change is refused: the formats changed
+    /// meanwhile. At most: about 110 characters. Placeholders: none.
+    pub format_refused_other: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
+    /// no limit. Placeholders: {} failure sentence.
+    pub formats_not_read: &'static str,
+    /// Shows: the question asked before a format is deleted (PDR-0008): its title, what it says, and
+    /// its button that deletes. When: « Delete… ». At most: about 60, 80 and 15 characters.
+    /// Placeholders: {} the format's name, in the title.
+    pub format_delete: [&'static str; 3],
+    /// Shows: the question asked before a format is deleted, after what it says. When: the format is
+    /// the default. At most: about 50 characters. Placeholders: {} the format that becomes it.
+    pub format_delete_default: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
     /// minutes. At most: about 12 characters. Placeholders: none.
     pub redo_format: &'static str,
@@ -2809,6 +2850,23 @@ pub fn window(language: Language) -> Window {
                     "Every task agreed on or asked for: what, who and by when.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
+            formats_groups: ["Yours", "Built in"],
+            format_more: "More actions for {}",
+            format_actions: ["Use by default", "Duplicate", "Delete", "Hide"],
+            formats_hidden: "Hidden, not offered on meetings:",
+            format_show: "Show {}",
+            format_copy: "{} copy",
+            format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
+            formats_not_read: "Couldn’t load the formats: {}",
+            format_delete: [
+                "Delete the format “{}”?",
+                "The summaries already written in this format stay as they are.",
+                "Delete",
+            ],
+            format_delete_default: "“{}” becomes the default.",
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -3512,6 +3570,23 @@ pub fn window(language: Language) -> Window {
                     "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
+            formats_groups: ["Les vôtres", "Intégrés"],
+            format_more: "Plus d’actions pour {}",
+            format_actions: ["Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
+            format_show: "Afficher {}",
+            format_copy: "{} (copie)",
+            format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
+            formats_not_read: "Impossible de lire les formats\u{a0}: {}",
+            format_delete: [
+                "Supprimer le format «\u{a0}{}\u{a0}»\u{202f}?",
+                "Les comptes rendus déjà rédigés dans ce format restent tels quels.",
+                "Supprimer",
+            ],
+            format_delete_default: "«\u{a0}{}\u{a0}» devient le format par défaut.",
             redo_format: "Format",
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
