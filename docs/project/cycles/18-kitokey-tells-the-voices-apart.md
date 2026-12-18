@@ -88,7 +88,7 @@ deliverables:
     module: shell
     state: deferred       # at the early closure, 2026-12-18: #1720 open, waiting its merge turn; continues in cycle 19 under its id, criteria unchanged
     acceptance:
-      - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths as modules/install's README lays them; closes #1331"
+      - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths read from `modules/install` as it lays them; closes #1331"
   - id: D209
     title: "The .deb carries its changelog, as Debian asks"
     module: install
