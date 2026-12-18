@@ -21445,6 +21445,11 @@ def formats_managed(now: dt.datetime) -> None:
         press(browser, "format-show-interview")
         wait_for(browser, lambda b: any(c[1] == "interview" for c in b.execute_script(FORMAT_CARDS) or []), 5)
         check("D130 c3: a hidden one shown again by « Afficher »", any(c[1] == "interview" for c in cards(browser)), cards(browser))
+        # What the shell holds, as Settings drawn again and « Refaire… » read it: the change, without a restart.
+        held = browser.execute_async_script("const d = arguments[arguments.length - 1];"
+                                            " window.__TAURI__.core.invoke('formats_offered').then((f) => d(f.map((o) => [o.structure, o.shown])))")
+        check("D130 c3: the shell holds each change at once: `formats_offered` gives Interview shown, Standard hidden",
+              ["interview", True] in held and ["general", False] in held, held)
 
         # Deleted after a confirmation: Escape cancels, « Annuler » focused; then deleted, the default the first offered.
         format_menu(browser, "point_client", "delete")
