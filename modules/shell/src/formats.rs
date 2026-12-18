@@ -372,8 +372,7 @@ pub fn built_in(structure: &str, language: Language) -> Option<Format> {
 /// A format as *Refaire…* offers it, Settings lists it and the summary's line names it (D130): its
 /// structure, a person's own name — a built-in one is named by the page's words —, whether it is the
 /// default, whether it is offered, and its sections — a built-in one's as its copy starts, in the
-/// person's language — with the place of the one holding the actions: Settings draws its card and
-/// its editor from them.
+/// person's language: Settings draws its card from them.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Offered {
     pub structure: String,
@@ -381,7 +380,6 @@ pub struct Offered {
     pub default: bool,
     pub shown: bool,
     pub sections: Vec<Section>,
-    pub actions: Option<usize>,
 }
 
 /// The formats: those offered in Settings' order, then the built-in ones hidden — a summary written
@@ -402,8 +400,7 @@ pub fn offered(formats: &Formats, language: Language) -> Vec<Offered> {
                 name: own.map(|format| format.name.clone()),
                 default: formats.default == structure,
                 shown: offered,
-                sections: format.as_ref().map(|format| format.sections.clone()).unwrap_or_default(),
-                actions: format.and_then(|format| format.actions),
+                sections: format.map(|format| format.sections).unwrap_or_default(),
             }
         })
         .collect()

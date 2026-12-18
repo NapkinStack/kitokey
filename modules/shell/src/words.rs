@@ -1732,6 +1732,9 @@ pub struct Window {
     /// Shows: Settings, « Formats », under the list. When: a change is refused: the formats changed
     /// meanwhile. At most: about 110 characters. Placeholders: none.
     pub format_refused_other: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
+    /// no limit. Placeholders: {} failure sentence.
+    pub formats_not_read: &'static str,
     /// Shows: the question asked before a format is deleted (PDR-0008): its title, what it says, and
     /// its button that deletes. When: « Delete… ». At most: about 60, 80 and 15 characters.
     /// Placeholders: {} the format's name, in the title.
@@ -2857,6 +2860,7 @@ pub fn window(language: Language) -> Window {
             format_copy: "{} copy",
             format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
             format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
+            formats_not_read: "Couldn’t load the formats: {}",
             format_delete: [
                 "Delete the format “{}”?",
                 "The summaries already written in this format stay as they are.",
@@ -3576,6 +3580,7 @@ pub fn window(language: Language) -> Window {
             format_copy: "{} (copie)",
             format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
             format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
+            formats_not_read: "Impossible de lire les formats\u{a0}: {}",
             format_delete: [
                 "Supprimer le format «\u{a0}{}\u{a0}»\u{202f}?",
                 "Les comptes rendus déjà rédigés dans ce format restent tels quels.",

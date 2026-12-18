@@ -155,7 +155,7 @@ function formatsSection(words) {
   // where it was; the section redrawn under it moved it again (#944, D101).
   window.__TAURI__.core.invoke("formats_offered").then(
     (formats) => JSON.stringify(formats) !== JSON.stringify(formatsNow) && draw(formats),
-    (why) => said(fill(words.not_saved, why)),
+    (why) => said(fill(words.formats_not_read, why)),
   );
   return section;
 }

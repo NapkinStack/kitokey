@@ -55,17 +55,14 @@ fn each_change_is_written_read_back_after_a_restart_and_offered_at_once() {
         offered(&formats, "lancement_client"),
         Some(
             &json!({ "structure": "lancement_client", "name": "Lancement client", "default": false, "shown": true,
-                      "sections": sections(), "actions": 1 })
+                      "sections": sections() })
         )
     );
     // A built-in one carries its sections too, in the person's words, as its copy starts (D130's screen: its card
-    // drawn from them, the editor of its copy filled with them).
+    // drawn from them).
     assert_eq!(
-        offered(&formats, "stand_up").map(|format| (&format["sections"][2], &format["actions"])),
-        Some((
-            &json!({ "title": "Actions", "about": "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand." }),
-            &json!(2)
-        ))
+        offered(&formats, "stand_up").map(|format| &format["sections"][2]),
+        Some(&json!({ "title": "Actions", "about": "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand." }))
     );
 
     // Duplicated: one of the person's.
