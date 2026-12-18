@@ -13451,8 +13451,7 @@ def renaming(now: dt.datetime) -> None:
         # still red, hovered too (ines on #1714).
         browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
         wait_for(browser, lambda b: pane_lead(b) and "secondary" in b.find_element(By.ID, "record").get_attribute("class").split(), 10)
-        RED = ("const t = document.createElement('i'); t.style.color = 'var(--red)'; document.body.append(t);"
-               " const red = getComputedStyle(t).color; t.remove(); const r = document.getElementById('record');"
+        RED = (TOKEN_COLOUR + "const red = token('--red'), r = document.getElementById('record');"
                " return [r.classList.contains('secondary'), r.classList.contains('live'), getComputedStyle(r).backgroundColor === red]")
         beside = browser.execute_script(RED)
         ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).perform()
