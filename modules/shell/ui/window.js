@@ -4767,7 +4767,7 @@ function voicesQuestion(session, given, words, same) {
   }
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
   if (line.textContent !== words.voices_asked) line.replaceChildren(words.voices_asked);
-  const set = element("fieldset", "voices-number");
+  const set = element("fieldset");
   set.setAttribute("aria-labelledby", "voices-line");
   if (open === "exact") {
     const field = element("input");
