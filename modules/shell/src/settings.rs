@@ -156,6 +156,8 @@ pub struct Settings {
     /// J, K and « ? » as the window's shortcuts (D128, WCAG 2.2 SC 2.1.4): a single key each, the user may turn them
     /// off — a voice dictating would press them. On by default, as Gmail has them.
     pub single_keys: bool,
+    /// The voices step after a transcript (ADR-0023, D200): on, the number of voices is asked and the step runs.
+    pub voices: bool,
     /// Every window's look, the system's by default (D98).
     pub appearance: Appearance,
     /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
@@ -208,6 +210,7 @@ impl Default for Settings {
             welcomed: false,
             folded: false,
             single_keys: true,
+            voices: true,
             appearance: Appearance::System,
             zoom: 1.0,
             bar_at: None,
@@ -302,6 +305,7 @@ struct Written {
     welcomed: Option<bool>,
     folded: Option<bool>,
     single_keys: Option<bool>,
+    voices: Option<bool>,
     appearance: Option<Appearance>,
     zoom: Option<f64>,
     bar_at: Option<[i32; 2]>,
@@ -345,7 +349,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 34] = [
     "reminder",
     "sessions",
     "export",
@@ -369,6 +373,7 @@ const KEYS: [&str; 33] = [
     "welcomed",
     "folded",
     "single_keys",
+    "voices",
     "appearance",
     "zoom",
     "bar_at",
@@ -436,6 +441,7 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.welcomed = written.welcomed.unwrap_or(settings.welcomed);
     settings.folded = written.folded.unwrap_or(settings.folded);
     settings.single_keys = written.single_keys.unwrap_or(settings.single_keys);
+    settings.voices = written.voices.unwrap_or(settings.voices);
     settings.appearance = written.appearance.unwrap_or(settings.appearance);
     settings.zoom = written.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)).unwrap_or(settings.zoom);
     settings.bar_at = written.bar_at;
@@ -582,6 +588,9 @@ pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io:
     }
     if settings.single_keys != before.single_keys {
         set(&mut document, "single_keys", Value::from(settings.single_keys));
+    }
+    if settings.voices != before.voices {
+        set(&mut document, "voices", Value::from(settings.voices));
     }
     if settings.appearance != before.appearance {
         set(&mut document, "appearance", Value::from(settings.appearance.as_str()));
@@ -788,6 +797,7 @@ mod tests {
             welcomed,
             folded,
             single_keys,
+            voices,
             appearance,
             zoom,
             bar_at,
