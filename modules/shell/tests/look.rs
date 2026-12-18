@@ -1093,7 +1093,7 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
     for control in CONTROLS {
         let found = all
             .iter()
-            .find(|(selector, _)| selector == control)
+            .find(|(selector, _)| selector.split(',').any(|one| one.trim() == control))
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
