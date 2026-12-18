@@ -2768,35 +2768,35 @@ pub fn window(language: Language) -> Window {
             format_abouts: [
                 &[
                     "What the meeting was for and what came out of it.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                     "What was decided, the figures, the dates, what stays open.",
                 ],
                 &[
                     "What each person said of their work since last time.",
                     "Feedback given or asked for, either way.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                 ],
                 &[
                     "What each person did and will do next.",
                     "What stops someone, and who can help.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                 ],
                 &[
                     "The client’s situation and what they need.",
                     "The client’s questions and objections, and the answers given.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                 ],
                 &[
                     "The candidate’s background, as said in the meeting.",
                     "What the candidate answered, question by question.",
                     "What the candidate asked, and the answers given.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                 ],
                 &[
                     "Where the project stands against its plan.",
                     "Each risk or issue raised.",
                     "What was decided.",
-                    "Every task agreed on or asked for: what — who — by when.",
+                    "Every task agreed on or asked for: what, who and by when.",
                 ],
             ],
             redo_format: "Format",
@@ -3466,35 +3466,35 @@ pub fn window(language: Language) -> Window {
             format_abouts: [
                 &[
                     "À quoi servait la réunion, et ce qui en est sorti.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                     "Ce qui a été décidé, les chiffres, les dates, ce qui reste ouvert.",
                 ],
                 &[
                     "Ce que chacun a dit de son travail depuis la dernière fois.",
                     "Les retours donnés ou demandés, dans un sens comme dans l’autre.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
                 &[
                     "Ce que chacun a fait, et ce qu’il fera ensuite.",
                     "Ce qui bloque quelqu’un, et qui peut l’aider.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
                 &[
                     "La situation du client et ce dont il a besoin.",
                     "Les questions et les objections du client, et les réponses données.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
                 &[
                     "Le parcours de la personne candidate, tel qu’il a été dit.",
                     "Ce que la personne candidate a répondu, question par question.",
                     "Ce que la personne candidate a demandé, et les réponses données.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
                 &[
                     "Où en est le projet par rapport à son plan.",
                     "Chaque risque ou problème soulevé.",
                     "Ce qui a été décidé.",
-                    "Chaque tâche convenue ou demandée\u{a0}: quoi — qui — pour quand.",
+                    "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
             ],
             redo_format: "Format",
