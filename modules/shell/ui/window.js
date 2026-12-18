@@ -2955,6 +2955,8 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
     pick.replaceChildren(first);
     const values = [];
     if (step === "minutes") {
+      // Kitokey's own engine, once its model is here, as Refaire offers it (D219).
+      if (offered.auto_writing.state === "ready") values.push({ provider: offered.auto_writing.provider, model: offered.auto_writing.model });
       if (offered.minutes_provider && offered.minutes_model) values.push({ provider: offered.minutes_provider, model: offered.minutes_model });
     } else {
       values.push(...offered.whisper.map((model) => ({ engine: "whisper", model })));

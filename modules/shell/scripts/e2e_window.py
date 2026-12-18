@@ -407,11 +407,11 @@ STARTED_HOME = Path.home()
 PRIVATE = sorted({str(STARTED_HOME), "/ " + " / ".join(STARTED_HOME.parts[1:]), "/home/", "/ home /", "/Users/", "/ Users /"})
 
 
-# D145: what Kitokey's face says — a button, a state, a card's name, place and chips — never a host, a port, a
+# D145: what Kitokey's face says — a button, a state, a card's name and chips — never a host, a port, a
 # domain or an engine's name; the source in a caption, the id behind « Détails », a select's options aside.
 FACE = ("const root = document.querySelector(arguments[0]); if (!root) return null;"
         " const aside = 'details, .caption, .llm-from, .welcome-from, select';"
-        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .engine-card .place, .chip')]"
+        " return [...root.querySelectorAll('button, .state, .says, .what, .engine-card .name, .engine-card .where, .chip')]"
         ".filter((e) => e.getClientRects().length && !e.closest(aside))"
         ".map((e) => { const c = e.cloneNode(true); c.querySelectorAll(aside).forEach((a) => a.remove());"
         " return c.textContent.replace(/\\s+/g, ' ').trim(); }).filter(Boolean)")
@@ -4859,7 +4859,7 @@ def own_models(now: dt.datetime) -> None:
     own.write_bytes(b"\0" * 16)
     model = WORK / "own-models-settings.bin"
     model.write_bytes(b"\0" * 16)
-    local = "http://localhost:11434/v1"
+    local = "http://127.0.0.1:9/v1"
     named = f'reminder = false\nmodel = "{model}"\nminutes_provider = "{local}"\nminutes_model = "settings-writer"\n'
     hearing, writing = WORK / "hearing-args", WORK / "summary-args"
     read = lambda path: path.read_text() if path.exists() else ""
@@ -4972,7 +4972,7 @@ def cancelled_at_once(now: dt.datetime) -> None:
     a, b = folder / "ggml-tiny-a.bin", folder / "ggml-tiny-b.bin"
     for model in (a, b):
         model.write_bytes(b"\0" * 16)
-    local = "http://localhost:11434/v1"
+    local = "http://127.0.0.1:9/v1"
     # The minutes follow a transcript (`after`): none must follow one written after « Annuler ».
     window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nafter = "minutes"\nmodel = "{a}"\nminutes_provider = "{local}"\nminutes_model = "writer-a"\n')
     window.env.update(XDG_DATA_HOME=str(data))
@@ -8864,11 +8864,11 @@ def gallery_shown(now: dt.datetime) -> None:
             first = lambda family: family.split(",")[0].strip().strip('"')
             check(f"{short}, {theme}: the titles in Bricolage Grotesque, loaded; the words in the system's face",
                   faces[0] and first(faces[1]) == "Bricolage Grotesque" and "Bricolage" not in faces[2], faces)
-            # D122's engine card (`engineCards()`): its four states, and its groups side by side, each its own.
+            # D122's engine card (`engineCards()`): its three states, and its groups side by side, each its own.
             states = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')]"
                                             ".filter((e) => e.getClientRects().length).map((e) => e.dataset.state)")
-            check(f"{short}, {theme}: the engine card ready, to download, to install, its key missing (D122)",
-                  {"ready", "download", "install", "key"} <= set(states), states)
+            check(f"{short}, {theme}: the engine card ready, to download, its key missing (D122, D219)",
+                  {"ready", "download", "key"} <= set(states) and "install" not in states, states)
             # Each card's words in one column, the radio alone in its own: its state under its name, never beside the radio.
             off = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')].map((c) =>"
                                          " Math.round(c.querySelector('.state').getBoundingClientRect().left - c.querySelector('.name').getBoundingClientRect().left))")
@@ -12798,23 +12798,9 @@ def minutes_checked(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    # An Ollama that holds a model: a step started here on this page's account would run, and be seen.
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            answer = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(answer)))
-            self.end_headers()
-            self.wfile.write(answer)
-
-        def log_message(self, *_):
-            pass
-
-    server, here = (http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Service, Ollama))
-    for running in (server, here):
-        threading.Thread(target=running.serve_forever, daemon=True).start()
+    # Kitokey's own engine, its model here (D219): a step started here on this page's account would run, and be seen.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     services = ('reminder = false\nengine = "service"\ntranscription_provider = "https://hears.example/v1"\ntranscription_model = "whisper-1"\n'
                 'transcription_agreed = "hears.example"\nminutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\nminutes_agreed = "writes.example"\n')
     hearing, writing = WORK / "hearing-args", WORK / "summary-args"
@@ -12822,7 +12808,7 @@ def minutes_checked(now: dt.datetime) -> None:
     writing.unlink(missing_ok=True)
     before = {name: (secret / name).read_bytes() for name in ("minutes.md", "transcript.jsonl")}
     try:
-        window = Window(meetings, "fr_FR.UTF-8", services, ollama=f"http://127.0.0.1:{here.server_port}")
+        window = Window(meetings, "fr_FR.UTF-8", services, env=own_engine(WORK / "data-minutes-checked"))
         window.env.update(STANDIN=f"http://127.0.0.1:{server.server_port}")
         with window as browser:
             browser.set_window_size(1100, 800)
@@ -12844,7 +12830,6 @@ def minutes_checked(now: dt.datetime) -> None:
                   and all((secret / name).read_bytes() == kept for name, kept in before.items()), (plays, copied, probe, counted, hearing.exists(), writing.exists()))
     finally:
         server.shutdown()
-        here.shutdown()
 
     # D51's fourth: neither the agreement nor the small window says a price.
     priced_words = ("return /0[,.]01|\\$|\\bUSD\\b|coût|\\bcost\\b|\\bprix\\b|\\bprice\\b/i.test(document.getElementById(arguments[0]).innerText)")
@@ -15681,31 +15666,10 @@ def models_on_the_page(now: dt.datetime) -> None:
     in its `models.json`. A version made has no list nor button in its line any more: D160 withdrew D93's criterion 5
     (the decider, 2026-12-06), its model chosen in Refaire's dialog (BD, which also holds D91's confidential meeting)."""
     print("BW. a summary waiting: its model a choice beside « Rédiger le compte rendu »; a version's line none (D93, D160)")
-    # Answered late once `late` is set, as BO's: within models_offered's 2 s, or its answer would hold none of Ollama's models.
-    late = threading.Event()
-
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            if late.is_set():
-                time.sleep(1.5)
-            body = json.dumps({"models": [{"name": "qwen3:14b"}, {"name": "mistral:7b"}]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
-    here = f"{base}/v1"
+    # The person's own server, named in Settings; never asked here: nothing is made with it.
+    here = "http://127.0.0.1:9/v1"
     data = WORK / "data-page-models"
-    (data / "kitokey" / "models").mkdir(parents=True)
+    engine = own_engine(data)
     (data / "kitokey" / "models" / "ggml-tiny-page.bin").write_bytes(b"\0" * 16)
     model = WORK / "ggml-page-settings.bin"
     model.write_bytes(b"\0" * 16)
@@ -15736,39 +15700,37 @@ def models_on_the_page(now: dt.datetime) -> None:
              " return w && w.getClientRects().length > 0 && b && w.getBoundingClientRect().bottom <= b.getBoundingClientRect().top ? w.textContent : null; })()} : null; };"
              " return {minutes: at('minutes'), transcription: at('transcription'), panel: document.querySelector('#meeting .redo') !== null}")
     pick = lambda b, step, said: Select(b.find_element(By.ID, f"page-{step}-model")).select_by_visible_text(said)
-    window = Window(meetings, "fr_FR.UTF-8", named, ollama=base)
-    window.env.update(XDG_DATA_HOME=str(data))
-    try:
-        with window as browser:
-            browser.set_window_size(1920, 900)
-            # A version made: its line a chip, no list nor button of D93's to make it again (D160).
-            browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
-            drawn = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == made.name
-                             and len(b.find_elements(By.CSS_SELECTOR, "#meeting .maker")) == 2, 10)
-            got = browser.execute_script(lists)
-            check("a version made: no list nor button in its line, its model chosen in Refaire's dialog (D160 withdrawing D93's criterion 5)",
-                  drawn and got["minutes"] is None and got["transcription"] is None and untouched(), got)
-            # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
-            (WORK / "summary-args").unlink(missing_ok=True)
-            browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
-            asked = lambda b: b.find_element(By.ID, "make-minutes").text if b.find_elements(By.ID, "make-minutes") else None
-            offered = wait_for(browser, lambda b: (b.execute_script(lists)["minutes"] or {}).get("shown") == "Qwen3 14b"
-                               and asked(b) == "Rédiger le compte rendu avec Qwen3 14b", 10)
-            check("a summary waiting: its list beside « Rédiger le compte rendu », Settings' model shown, the button naming it",
-                  offered and browser.execute_script(lists)["minutes"]["seen"], (browser.execute_script(lists), asked(browser)))
-            pick(browser, "minutes", "Mistral 7b")
-            kept = wait_for(browser, lambda b: asked(b) == "Rédiger le compte rendu avec Mistral 7b"
-                            and own(waiting) == {"minutes": {"provider": here, "model": "mistral:7b"}}, 5)
-            check("a summary waiting, another model chosen: kept for the meeting, nothing made, the button naming it",
-                  kept and browser.execute_script(idle) and not (waiting / "minutes.md").exists() and not (WORK / "summary-args").exists(),
-                  (asked(browser), own(waiting)))
-            press(browser, "make-minutes")
-            wrote = wait_for(None, lambda _: (waiting / "minutes.md").exists() and "mistral:7b" in (WORK / "summary-args").read_text(), 15)
-            check("« Rédiger le compte rendu avec Mistral 7b » makes it with that model", wrote,
-                  (WORK / "summary-args").read_text() if (WORK / "summary-args").exists() else None)
-            wait_for(browser, lambda b: b.execute_script(idle), 15)
-    finally:
-        tags.shutdown()
+    window = Window(meetings, "fr_FR.UTF-8", named, env=engine)
+    with window as browser:
+        browser.set_window_size(1920, 900)
+        # A version made: its line a chip, no list nor button of D93's to make it again (D160).
+        browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
+        drawn = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == made.name
+                         and len(b.find_elements(By.CSS_SELECTOR, "#meeting .maker")) == 2, 10)
+        got = browser.execute_script(lists)
+        check("a version made: no list nor button in its line, its model chosen in Refaire's dialog (D160 withdrawing D93's criterion 5)",
+              drawn and got["minutes"] is None and got["transcription"] is None and untouched(), got)
+        # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
+        (WORK / "summary-args").unlink(missing_ok=True)
+        browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
+        asked = lambda b: b.find_element(By.ID, "make-minutes").text if b.find_elements(By.ID, "make-minutes") else None
+        offered = wait_for(browser, lambda b: (b.execute_script(lists)["minutes"] or {}).get("shown") == "Qwen3 14b, via 127.0.0.1:9"
+                           and asked(b) == "Rédiger le compte rendu avec Qwen3 14b", 10)
+        got = browser.execute_script(lists)["minutes"]
+        check("a summary waiting: its list beside « Rédiger le compte rendu », Settings' model shown, Kitokey's own engine offered, the button naming it (D219)",
+              offered and got["seen"] and got["offered"] == ["Qwen3 8B", "Qwen3 14b, via 127.0.0.1:9"], (got, asked(browser)))
+        pick(browser, "minutes", "Qwen3 8B")
+        kept = wait_for(browser, lambda b: asked(b) == "Rédiger le compte rendu avec Qwen3 8B"
+                        and own(waiting) == {"minutes": {"provider": LLM_MARKER, "model": LLM_MODEL}}, 5)
+        check("a summary waiting, another model chosen: kept for the meeting, nothing made, the button naming it",
+              kept and browser.execute_script(idle) and not (waiting / "minutes.md").exists() and not (WORK / "summary-args").exists(),
+              (asked(browser), own(waiting)))
+        press(browser, "make-minutes")
+        wrote = wait_for(None, lambda _: (waiting / "minutes.md").exists() and LLM_MODEL in (WORK / "summary-args").read_text()
+                         and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None, 15)
+        check("« Rédiger le compte rendu avec Qwen3 8B » makes it with Kitokey's own engine, on this computer (D219)", wrote,
+              (WORK / "summary-args").read_text() if (WORK / "summary-args").exists() else None)
+        wait_for(browser, lambda b: b.execute_script(idle), 15)
 
 
 def ends_on_sigterm(now: dt.datetime) -> None:
@@ -15784,7 +15746,7 @@ def ends_on_sigterm(now: dt.datetime) -> None:
     (meeting / "transcript.jsonl").write_text(
         '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
         '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
-    local = "http://localhost:11434/v1"
+    local = "http://127.0.0.1:9/v1"
     settings = f'reminder = false\nafter = "nothing"\nminutes_provider = "{local}"\nminutes_model = "writer-a"\n'
 
     def alive(pid: int) -> bool:
@@ -17825,24 +17787,6 @@ def corrections_gated(now: dt.datetime) -> None:
     """AG. « Refaire le compte rendu avec les corrections » through Refaire…'s own gate (D62): a service not agreed to
     asks first, in the pane (D61); a meeting said confidential is made here (D60)."""
     print("AG. the minutes made again with the corrections: the agreement asked in the pane, a confidential meeting made here (D62, D61)")
-    ollama = {"held": ["qwen3:8b"]}
-
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in ollama["held"]]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_port}"
     meetings = WORK / "gated"
     minutes = ("---\ncontract: minutes/v1\nmade: 2026-10-28T10:00:00+01:00\nprovider: writes.example\nmodel: gpt-4.1-mini\ncontext: null\n---\n\n"
                "## 1.\n\nLe budget est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
@@ -17865,31 +17809,28 @@ def corrections_gated(now: dt.datetime) -> None:
     # The page of the meeting asked for, its own button: until `opened` answers, the page before
     # stays in the pane, with a button of the same name that acts on the meeting it shows.
     its_page = lambda name: lambda b: b.find_elements(By.ID, "redo-corrections") and b.execute_script("return document.getElementById('minutes-state')?.dataset.name") == name
-    try:
-        with Window(meetings, "fr_FR.UTF-8", online, ollama=base) as browser:
-            browser.set_window_size(1100, 800)
-            args.unlink(missing_ok=True)
-            browser.execute_script(f"location.hash = '#/meeting/{opened.name}'")
-            wait_for(browser, its_page(opened.name), 10)
-            press(browser, "redo-corrections")
-            asked = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/agree/{opened.name}"
-                             and b.find_elements(By.ID, "agree-send"), 10)
-            time.sleep(2)
-            check("a service not agreed to: « Refaire le compte rendu avec les corrections » asks first, as Refaire… does — the step not started, two seconds on",
-                  asked and not args.exists() and (opened / "minutes.md").read_text() == minutes, browser.execute_script("return location.hash"))
-            check("the agreement opens in the pane, the sidebar kept beside it (D61)", browser.execute_script(
-                "return document.getElementById('pane').contains(document.getElementById('agree'))")
-                  and browser.find_element(By.ID, "agree").is_displayed() and browser.find_element(By.ID, "sidebar").is_displayed())
-            browser.execute_script(f"location.hash = '#/meeting/{secret.name}'")
-            wait_for(browser, lambda b: b.find_elements(By.ID, "redo-corrections"), 10)
-            press(browser, "redo-corrections")
-            # Made by Ollama on this computer, its model named in the minutes (the played step names no provider then).
-            made = wait_for(browser, lambda b: front(secret, "model") == "qwen3:8b", 20)
-            check("a meeting said confidential: made here, by Ollama, no agreement asked",
-                  made and browser.execute_script("return location.hash") == f"#/meeting/{secret.name}"
-                  and args.exists() and f"--provider {base}/v1" in args.read_text(), (front(secret, "model"), args.read_text() if args.exists() else ""))
-    finally:
-        server.shutdown()
+    with Window(meetings, "fr_FR.UTF-8", online, env=own_engine(WORK / "data-gated")) as browser:
+        browser.set_window_size(1100, 800)
+        args.unlink(missing_ok=True)
+        browser.execute_script(f"location.hash = '#/meeting/{opened.name}'")
+        wait_for(browser, its_page(opened.name), 10)
+        press(browser, "redo-corrections")
+        asked = wait_for(browser, lambda b: b.execute_script("return location.hash") == f"#/agree/{opened.name}"
+                         and b.find_elements(By.ID, "agree-send"), 10)
+        time.sleep(2)
+        check("a service not agreed to: « Refaire le compte rendu avec les corrections » asks first, as Refaire… does — the step not started, two seconds on",
+              asked and not args.exists() and (opened / "minutes.md").read_text() == minutes, browser.execute_script("return location.hash"))
+        check("the agreement opens in the pane, the sidebar kept beside it (D61)", browser.execute_script(
+            "return document.getElementById('pane').contains(document.getElementById('agree'))")
+              and browser.find_element(By.ID, "agree").is_displayed() and browser.find_element(By.ID, "sidebar").is_displayed())
+        browser.execute_script(f"location.hash = '#/meeting/{secret.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "redo-corrections"), 10)
+        press(browser, "redo-corrections")
+        # Made by Kitokey's own engine on this computer, its model named in the minutes (the played step names no provider then).
+        made = wait_for(browser, lambda b: front(secret, "model") == LLM_MODEL, 20)
+        check("a meeting said confidential: made here, by Kitokey's own engine, no agreement asked (D219)",
+              made and browser.execute_script("return location.hash") == f"#/meeting/{secret.name}"
+              and args.exists() and BY_OWN_ENGINE.search(args.read_text()) is not None, (front(secret, "model"), args.read_text() if args.exists() else ""))
 
 
 def agreement_kept_drawn_again(now: dt.datetime) -> None:
@@ -17910,84 +17851,59 @@ def agreement_kept_drawn_again(now: dt.datetime) -> None:
             '{"type":"complete","duration":1200.0}\n'
         )
 
-    # Ollama on this computer, two models held: the agreement offers to write the minutes here instead.
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-        held = ["qwen3:14b", "mistral:7b"]
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in Ollama.held]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
-    threading.Thread(target=ollama.serve_forever, daemon=True).start()
+    # Kitokey's own engine's model here: the agreement offers to write the minutes on this computer instead (D219).
+    data = WORK / "data-agreement-kept"
     online = 'minutes_provider = "https://openrouter.ai/api/v1"\nminutes_model = "a-model"\n'
-    try:
-        window = Window(agreeing, "fr_FR.UTF-8", online, ollama=f"http://127.0.0.1:{ollama.server_port}")
-        # The headings' hours read in the files' own zone, whatever the machine's (+02:00 on 2026-10-18).
-        window.env["TZ"] = "Europe/Paris"
-        with window as browser:
-            browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
-            if not wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 10):
-                check("the agreement offers to write the minutes on this computer, Ollama holding models (#1420)", False,
-                      browser.find_element(By.ID, "agree").text)
-                return
-            press(browser, "agree-local-open")
-            wait_for(browser, lambda b: b.find_element(By.ID, "agree-local").is_displayed(), 5)
-            Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("mistral:7b")
-            browser.execute_script("const t = document.getElementById('agree-remember'); t.checked = true;"
-                                   " document.getElementById('agree-local').focus()")
-            state = ("const l = document.getElementById('agree-local'), t = document.getElementById('agree-remember');"
-                     " return {open: !!l && l.getClientRects().length > 0, model: l?.value ?? null,"
-                     " remember: !!t?.checked, focus: document.activeElement?.id || document.activeElement?.tagName}")
-            before = browser.execute_script(state)
-            # Drawn again as when the shell writes a file meanwhile: refresh(), waited for to its end.
-            drawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
-                                                 " refresh().then(() => done(true), () => done(false))")
-            time.sleep(0.5)
-            after = browser.execute_script(state)
-            check("fr: the agreement drawn again keeps the local choice open, « mistral:7b » chosen, « remember » ticked,"
-                  " the focus on the list — never on « Envoyer » (#1420, D101)",
-                  drawn and before == {"open": True, "model": "mistral:7b", "remember": True, "focus": "agree-local"} and after == before,
-                  {"drawn": drawn, "before": before, "after": after})
-            # Left and come back to: a new arrival, the card drawn anew — the choice folded, « remember » unticked.
-            browser.execute_script("location.hash = '#/'")
-            left = wait_for(browser, lambda b: b.execute_script("return document.getElementById('agree').childElementCount === 0"), 5)
-            browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
-            back = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 5))
-            time.sleep(0.5)
-            again = browser.execute_script(state)
-            check("fr: the agreement left and come back to is drawn anew, its local choice folded, « remember » unticked (#1420)",
-                  left and back and again["open"] is False and again["remember"] is False,
-                  {"left": left, "back": back, "again": again})
-            # Straight to another meeting's agreement that reads the same: its own card, never the first one's,
-            # whose « Envoyer » would send the first meeting away.
-            heading = "return document.querySelector('#agree h1')?.textContent ?? ''"
-            first = browser.execute_script(heading)
-            browser.execute_script("location.hash = '#/agree/2026-10-18_14-00'")
-            # The second card's own heading awaited: #agree emptied at once on the way (leavePage) reads "" meanwhile.
-            moved = wait_for(browser, lambda b: "14:00" in b.execute_script(heading), 5)
-            second = browser.execute_script(heading)
-            check("fr: from one agreement straight to another that reads the same, the second meeting's card is drawn (#1420)",
-                  moved and "11:00" in first and "14:00" in second and "11:00" not in second,
-                  {"first": first, "second": second})
-            # The question itself changed where it is shown — a model pulled into Ollama meanwhile —: drawn again,
-            # the card says what is now true, never what was read before.
-            Ollama.held = [*Ollama.held, "llama3.2:3b"]
-            redrawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
-                                                   " refresh().then(() => done(true), () => done(false))")
-            offered = wait_for(browser, lambda b: b.execute_script(
-                "return [...(document.getElementById('agree-local')?.options ?? [])].some((o) => o.value === 'llama3.2:3b')"), 5)
-            check("fr: the agreement read again and changed in place is drawn again: the model pulled meanwhile offered (#1420)",
-                  redrawn and offered, {"redrawn": redrawn, "offered": offered})
-    finally:
-        ollama.shutdown()
+    window = Window(agreeing, "fr_FR.UTF-8", online, env=own_engine(data))
+    # The headings' hours read in the files' own zone, whatever the machine's (+02:00 on 2026-10-18).
+    window.env["TZ"] = "Europe/Paris"
+    with window as browser:
+        browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
+        if not wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 10):
+            check("the agreement offers to write the minutes on this computer, Kitokey's own engine's model here (#1420, D219)", False,
+                  browser.find_element(By.ID, "agree").text)
+            return
+        browser.execute_script("const t = document.getElementById('agree-remember'); t.checked = true; t.focus()")
+        state = ("const t = document.getElementById('agree-remember');"
+                 " return {here: !!document.getElementById('agree-local-open'), remember: !!t?.checked,"
+                 " focus: document.activeElement?.id || document.activeElement?.tagName}")
+        before = browser.execute_script(state)
+        # Drawn again as when the shell writes a file meanwhile: refresh(), waited for to its end.
+        drawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                             " refresh().then(() => done(true), () => done(false))")
+        time.sleep(0.5)
+        after = browser.execute_script(state)
+        check("fr: the agreement drawn again keeps « remember » ticked and the focus on it — never on « Envoyer » (#1420, D101)",
+              drawn and before == {"here": True, "remember": True, "focus": "agree-remember"} and after == before,
+              {"drawn": drawn, "before": before, "after": after})
+        # Left and come back to: a new arrival, the card drawn anew — « remember » unticked.
+        browser.execute_script("location.hash = '#/'")
+        left = wait_for(browser, lambda b: b.execute_script("return document.getElementById('agree').childElementCount === 0"), 5)
+        browser.execute_script("location.hash = '#/agree/2026-10-18_11-00'")
+        back = bool(wait_for(browser, lambda b: b.find_elements(By.ID, "agree-local-open"), 5))
+        time.sleep(0.5)
+        again = browser.execute_script(state)
+        check("fr: the agreement left and come back to is drawn anew, « remember » unticked (#1420)",
+              left and back and again["remember"] is False, {"left": left, "back": back, "again": again})
+        # Straight to another meeting's agreement that reads the same: its own card, never the first one's,
+        # whose « Envoyer » would send the first meeting away.
+        heading = "return document.querySelector('#agree h1')?.textContent ?? ''"
+        first = browser.execute_script(heading)
+        browser.execute_script("location.hash = '#/agree/2026-10-18_14-00'")
+        # The second card's own heading awaited: #agree emptied at once on the way (leavePage) reads "" meanwhile.
+        moved = wait_for(browser, lambda b: "14:00" in b.execute_script(heading), 5)
+        second = browser.execute_script(heading)
+        check("fr: from one agreement straight to another that reads the same, the second meeting's card is drawn (#1420)",
+              moved and "11:00" in first and "14:00" in second and "11:00" not in second,
+              {"first": first, "second": second})
+        # The question itself changed where it is shown — Kitokey's own engine's model gone meanwhile —: drawn again,
+        # the card says what is now true, never what was read before.
+        (data / "kitokey" / "models" / LLM_MODEL).unlink()
+        redrawn = browser.execute_async_script("const done = arguments[arguments.length - 1];"
+                                               " refresh().then(() => done(true), () => done(false))")
+        gone = wait_for(browser, lambda b: not b.find_elements(By.ID, "agree-local-open") and b.find_elements(By.ID, "agree-send"), 5)
+        check("fr: the agreement read again and changed in place is drawn again: the engine's model gone, no longer offered (#1420, D219)",
+              redrawn and gone, {"redrawn": redrawn, "gone": gone})
 
 
 def press_on_the_page_left(now: dt.datetime) -> None:
@@ -18623,7 +18539,7 @@ def context_gaps(now: dt.datetime) -> None:
         stopped = wait_for(browser, lambda b: "stopped" in (meeting / "session.json").read_text() and not live(b), 10)
         made = wait_for(browser, lambda b: (meeting / "minutes.md").exists() and writing.exists(), 20)
         header = json.loads((meeting / "transcript.jsonl").read_text().splitlines()[0]) if (meeting / "transcript.jsonl").exists() else {}
-        check("in private mode the context goes to Whisper and Ollama on this computer alone",
+        check("in private mode the context goes to Whisper and a server on this computer alone",
               made and header.get("context") == typed and "--provider" not in hearing.read_text()
               and "--provider http://127.0.0.1:9/v1" in writing.read_text(),
               (stopped, sorted(p.name for p in meeting.iterdir()), hearing.read_text() if hearing.exists() else "", writing.read_text() if writing.exists() else ""))
@@ -18679,12 +18595,11 @@ def context_gaps(now: dt.datetime) -> None:
 def confidential_kept(now: dt.datetime) -> None:
     """AA. A meeting said confidential (D60): with a service named in the settings to hear and to
     write, nothing is asked of it — a stand-in service counts its requests —; the meeting is made
-    here, by Whisper and Ollama; turned on while a service makes it, after it wrote, or while its
+    here, by Whisper and Kitokey's own engine (D219); turned on while a service makes it, after it wrote, or while its
     agreement is asked, made again here and what had left said; turned off, the settings choose
     again."""
     print("AA. a meeting said confidential: nothing sent to the services the settings name, made here; turned off, the settings choose again (D60)")
     counted = {"hear": 0, "write": 0}
-    ollama = {"held": ["mistral:7b", "qwen3:8b"], "silent": False}
 
     # The services the settings name, stood in: each request the steps send them is counted.
     class Service(http.server.BaseHTTPRequestHandler):
@@ -18700,32 +18615,12 @@ def confidential_kept(now: dt.datetime) -> None:
         def log_message(self, *_):
             pass
 
-    # Ollama on this computer: its models; silent when the scenario says so; a pull that is whole.
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": name} for name in ollama["held"]]}).encode()
-            self.send_response(500 if ollama["silent"] else 200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):
-            self.rfile.read(int(self.headers.get("content-length") or 0))
-            ollama["held"].append("qwen3:8b")
-            self.send_response(200)
-            self.send_header("content-type", "application/x-ndjson")
-            self.end_headers()
-            self.wfile.write(b'{"status":"success"}\n')
-
-        def log_message(self, *_):
-            pass
-
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Service, Ollama)]
-    for server in servers:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-    standin, base = (f"http://127.0.0.1:{server.server_port}" for server in servers)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    standin = f"http://127.0.0.1:{server.server_port}"
+    # Kitokey's own engine on this computer, its model here (D143, D219).
+    engine_data = WORK / "data-confidential"
+    own = own_engine(engine_data)
     model = WORK / "confidential-model.bin"
     model.write_bytes(b"\0" * 16)
     named = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
@@ -18751,7 +18646,7 @@ def confidential_kept(now: dt.datetime) -> None:
         shot_themed(browser, name, "light" if "light" in name.split("-") else "dark")
 
     def window(folder: Path, language: str, more: str, small: bool = False, dark: bool = False) -> "Window":
-        made = Window(folder, language, more, ollama=base, small=small)
+        made = Window(folder, language, more, small=small, env=own)
         made.env.update(STANDIN=standin)
         if dark:
             made.env.update(GTK_THEME="Adwaita:dark")
@@ -18786,9 +18681,9 @@ def confidential_kept(now: dt.datetime) -> None:
         seen(browser, "d60-2-small-on-light")
         stop_from_small(browser)
         made = wait_for(browser, lambda b: front(meeting, "provider") == "local", 20)
-        check("stopped: the transcript made by Whisper with the settings' model, the minutes by Ollama's recommended model",
-              made and engine(meeting) == "whisper.cpp" and front(meeting, "model") == "qwen3:8b"
-              and f"--provider {base}/v1" in (WORK / "summary-args").read_text(), (engine(meeting), front(meeting, "model")))
+        check("stopped: the transcript made by Whisper with the settings' model, the minutes by Kitokey's own engine (D219)",
+              made and engine(meeting) == "whisper.cpp" and front(meeting, "model") == LLM_MODEL
+              and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None, (engine(meeting), front(meeting, "model")))
         check("the services the settings name count no request", counted == {"hear": 0, "write": 0}, counted)
 
     # In the full window: the list's lock; turned off, the settings choose again; on, made again here.
@@ -18834,7 +18729,7 @@ def confidential_kept(now: dt.datetime) -> None:
         again = wait_for(browser, lambda b: front(meeting, "provider") == "local", 10)
         said = wait_for(browser, lambda b: b.execute_script(left) == "Déjà envoyé auparavant\u00a0: la transcription à writes.example.", 5)
         check("turned on after a service wrote them: written again here, nothing more sent",
-              again and front(meeting, "model") == "qwen3:8b" and counted["write"] == 1, (front(meeting, "provider"), counted))
+              again and front(meeting, "model") == LLM_MODEL and counted["write"] == 1, (front(meeting, "provider"), counted))
         check("and the page says what had left, to which host", said, browser.execute_script(left))
         seen(browser, "d60-5-page-left-light")
         # Turned off again, then « Refaire… » with a service's model other than Settings': written with
@@ -18893,35 +18788,34 @@ def confidential_kept(now: dt.datetime) -> None:
         back = wait_for(browser, lambda b: b.execute_script("return location.hash") == "#/", 5)
         check("its agreement page is no longer shown", back, browser.execute_script("return location.hash"))
 
-    # Ollama silent, then holding no model: the minutes wait, said, its model offered.
+    # The summary failing here: its retry said; then Kitokey's own engine's model gone: the minutes wait, said, nothing sent.
     waiting = WORK / "confidential-waiting"
     session(waiting / "wait", now - dt.timedelta(hours=3), 3, {"local.wav": 1000, "transcript.jsonl": 0})
     (waiting / "wait" / "transcript.jsonl").write_text((asking / "asked" / "transcript.jsonl").read_text())
     (waiting / "wait" / "confidential").touch()
-    ollama.update(held=[], silent=True)
     state = "return document.getElementById('minutes-state')?.innerText || ''"
-    with window(waiting, "fr_FR.UTF-8", agreed) as browser:
-        browser.execute_script("location.hash = '#/meeting/wait'")
-        wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
-        press(browser, "make-minutes")
-        silent = wait_for(browser, lambda b: "Le moteur de cet ordinateur ne répond pas" in b.execute_script(state), 10)
-        check("Ollama silent: the minutes wait, the engine here said silent, nothing asked nor sent (D145)",
-              silent and browser.find_elements(By.ID, "minutes-again") and counted["write"] == 1
-              and not (waiting / "wait" / "minutes.md").exists(), browser.execute_script(state))
-        retry_said = browser.execute_script("return document.getElementById('minutes-again')?.textContent ?? null")
-        check("the summary's retry names what it starts: « Réessayer le compte rendu » (#933)", retry_said == "Réessayer le compte rendu", retry_said)
-        ollama["silent"] = False
-        press(browser, "minutes-again")
-        empty = wait_for(browser, lambda b: "Il manque le moteur de rédaction" in b.execute_script(state), 10)
-        offered = browser.find_elements(By.ID, "ollama-fetch")
-        check("holding no model: said, the engine offered by its role, never its id (D145)", empty and offered and offered[0].text == "Télécharger le moteur de rédaction et rédiger le compte rendu",
-              browser.execute_script(state))
-        face_plain(browser, "#minutes-state", "a confidential meeting's summary waiting for its engine")
-        seen(browser, "d60-6-ollama-empty-light")
-        press(browser, "ollama-fetch")
-        written = wait_for(browser, lambda b: front(waiting / "wait", "model") == "qwen3:8b", 15)
-        check("fetched, the minutes waiting are written by it, here", written and front(waiting / "wait", "provider") == "local"
-              and counted["write"] == 1, counted)
+    (WORK / "fail-minutes").touch()
+    try:
+        with window(waiting, "fr_FR.UTF-8", agreed) as browser:
+            browser.execute_script("location.hash = '#/meeting/wait'")
+            wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
+            press(browser, "make-minutes")
+            failed = wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-again"), 10)
+            retry_said = browser.execute_script("return document.getElementById('minutes-again')?.textContent ?? null")
+            check("the summary's retry names what it starts: « Réessayer le compte rendu » (#933)",
+                  failed and retry_said == "Réessayer le compte rendu" and counted["write"] == 1, (retry_said, counted))
+            (WORK / "fail-minutes").unlink()
+            (engine_data / "kitokey" / "models" / LLM_MODEL).unlink()
+            press(browser, "minutes-again")
+            missing = wait_for(browser, lambda b: "Il manque le moteur de rédaction" in b.execute_script(state) or b.find_elements(By.ID, "llm-fetch"), 10)
+            check("Kitokey's own engine's model not here: the minutes wait, said, nothing asked nor sent, no other engine named (D60, D219)",
+                  missing and counted["write"] == 1 and not (waiting / "wait" / "minutes.md").exists()
+                  and "ollama" not in browser.execute_script(state).lower(), browser.execute_script(state))
+            face_plain(browser, "#minutes-state", "a confidential meeting's summary waiting for its engine")
+            seen(browser, "d60-6-engine-missing-light")
+    finally:
+        (WORK / "fail-minutes").unlink(missing_ok=True)
+        (engine_data / "kitokey" / "models" / LLM_MODEL).write_bytes(b"GGUF")
 
     # In English, in the dark theme.
     english = WORK / "confidential-en"
@@ -18978,7 +18872,7 @@ def confidential_kept(now: dt.datetime) -> None:
     session(by_hand / "kept", now - dt.timedelta(hours=3), 3, {"local.wav": 1000, "transcript.jsonl": 0})
     (by_hand / "kept" / "transcript.jsonl").write_text((asking / "asked" / "transcript.jsonl").read_text())
     written_here = named.replace('minutes_provider = "https://writes.example/v1"\nminutes_model = "gpt-4.1-mini"\n',
-                                 f'minutes_provider = "{base}/v1"\nminutes_model = "qwen3:8b"\n')
+                                 f'minutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n')
     (WORK / "summary-args").unlink(missing_ok=True)
     (WORK / "gate-minutes").touch()
     try:
@@ -19015,8 +18909,7 @@ def confidential_kept(now: dt.datetime) -> None:
                            and b.find_elements(By.CSS_SELECTOR, "#transcript-state #model-fetch"), 10)
         check("the Whisper model missing: said and offered as Settings offer it, the service named asked nothing",
               offered and counted == {"hear": 1, "write": 2}, (browser.execute_script(waits), counted, names(unmodelled / "kept")))
-    for server in servers:
-        server.shutdown()
+    server.shutdown()
 
 
 def nothing_silent(now: dt.datetime) -> None:
@@ -20063,22 +19956,6 @@ def store_shots(now: dt.datetime) -> None:
         " large: parseFloat(getComputedStyle(t).fontSize) >= parseFloat(getComputedStyle(h).fontSize), title: h.textContent,"
         " meters: m.map(e => Number(e.getAttribute('aria-valuenow')))} : null; })(),"
         " zero: (document.getElementById('settings')?.innerText.match(/\\b0\\s(?:o|B)\\b/g) ?? []).length}")})
-    # An Ollama of CH's own, holding the model every meeting's minutes name: Settings says them written on this
-    # computer, as the meetings do.
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    ollama = f"http://127.0.0.1:{server.server_address[1]}"
     # 2 is recorded as the run takes it, at the run's own hour: the window and every meeting are put in a zone where
     # that hour is 14 h, so the recording dates itself in the working day as the meetings do, whenever the run is
     # (`Etc/GMT-5` is 5 h east of UTC: tzdata's names count the other way).
@@ -20116,7 +19993,7 @@ def store_shots(now: dt.datetime) -> None:
                 (folder / "confidential").write_bytes(b"")
             made = starts[index] + dt.timedelta(minutes=minutes + 4)
             (folder / "minutes.md").write_text(
-                f"---\ncontract: minutes/v3\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: qwen3:8b\ncontext: null\n"
+                f"---\ncontract: minutes/v3\nmade: {made.isoformat(timespec='seconds')}\nprovider: local\nmodel: {LLM_MODEL}\ncontext: null\n"
                 f"title: {json.dumps(title, ensure_ascii=False)}\n---\n\n" + (store_minutes(meeting, segments) if segments else
                                                                                 re.sub(r" \[@\d+\]", "", said["minutes"])))
             if not segments:
@@ -20135,8 +20012,9 @@ def store_shots(now: dt.datetime) -> None:
             (folder / "transcript.jsonl").write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
             store_audio(folder, segments)
         # After a recording, the transcript then the minutes: what Kitokey does on its own, chosen as a buyer would.
-        window = Window(meetings, language, f'reminder = false\nafter = "minutes"\nminutes_provider = "{ollama}/v1"\nminutes_model = "qwen3:8b"\n',
-                        ollama=ollama)
+        # Kitokey's own engine writes them, on this computer, as the meetings were (D219); its model in the home's data.
+        window = Window(meetings, language, f'reminder = false\nafter = "minutes"\nminutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n',
+                        env=own_engine(home / "share"))
         window.env.update(GTK_THEME="Adwaita", HOME=str(home), XDG_DATA_HOME=str(home / "share"), TZ=f"Etc/GMT{-east:+d}")
         # The stand-in for capture dates its meeting as the scenarios' fixed one unless told: told the run's hour.
         window.env.update(KITOKEY_E2E_RECORDED_AT=now.isoformat(timespec="seconds"),
@@ -20376,7 +20254,7 @@ def store_shots(now: dt.datetime) -> None:
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.
-    run = {shot: sorted(set(re.findall(r"127\.0\.0\.1(?::\d+)?|localhost:(?!11434\b)\d+", page["text"]))) for shot, page in shown.items()}
+    run = {shot: sorted(set(re.findall(r"127\.0\.0\.1(?::\d+)?|localhost:\d+", page["text"]))) for shot, page in shown.items()}
     check("no screenshot shows an address or a port only the run has (D103)", len(run) == 8 and not any(run.values()),
           {shot: said for shot, said in run.items() if said})
     # Each step's line says where it ran (#1090): its chip's sentence, the model then « sur cet ordinateur » (D160).
@@ -20715,28 +20593,11 @@ def section(title: str):
 def engine_cards_drawn(now: dt.datetime) -> None:
     """CS. D122: one engine card, the same structure wherever an engine is offered — a fieldset per job,
     its legend the job, a native radio per card in its label, its state on the card (ready, to download,
-    to install, a key missing), « Auto » first in Settings and the first run, « Par défaut » first in a
+    a key missing), « Auto » first in Settings and the first run, « Par défaut » first in a
     meeting's Refaire; a confidential meeting offered no online engine; each choice said to its caller
     with the card's state. Drawn by engineCards() itself, in its three scopes, from models_offered."""
     print("CS. the engine card: one structure in its three scopes, « Auto » first, its state on the card, no online engine for a confidential meeting (D122)")
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "mistral:7b"}, {"name": "qwen3:8b"}]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
     meetings = WORK / "engine-cards"
     session(meetings / "2026-11-26_10-00", now - dt.timedelta(hours=2), 30, {"local.wav": 1000})
     session(meetings / "2026-11-26_11-00", now - dt.timedelta(hours=1), 30, {"local.wav": 1000})
@@ -20787,10 +20648,9 @@ def engine_cards_drawn(now: dt.datetime) -> None:
     # earlier scenario of the run left in the shared one (the attest of a09a184 found the default model
     # there, fetched by another scenario).
     data = WORK / "data-engine-cards"
+    # Kitokey's own engine's model there (D219): « Auto » ready to write.
+    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', env=own_engine(data))
     models = data / "kitokey" / "models"
-    models.mkdir(parents=True)
-    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', ollama=base)
-    window.env.update(XDG_DATA_HOME=str(data))
     with window as browser:
         wait_for(browser, lambda b: b.execute_script("return typeof words === 'object' && words !== null"), 10)
         auto = browser.execute_async_script(mount, service)
@@ -20802,21 +20662,20 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               all(len(names) == 1 for names in groups) and len(set().union(*groups)) == len(groups), groups)
         check("one structure in every scope: a fieldset per job, its legend, a native radio in each card's label, its state on the card, « Détails » behind",
               all(cards.values()) and all(c["legend"] for c in cards.values()) and every
-              and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "install", "key")
+              and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "key")
                       and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
               cards)
         write = cards["settings-write"]["cards"]
-        check("Settings naming no writer: « Auto » first and chosen, ready with the recommended model Ollama holds, said on its card, its place said, no model named (D145)",
+        check("Settings naming no writer: « Auto » first and chosen, ready with Kitokey's own engine's model here, said on its card, its place said, no model named (D145, D219)",
               write[0]["engine"] == "auto" and write[0]["radio"][1:3] == ["", True] and write[0]["state"] == "ready" and write[0]["at"] == "here"
               and write[0]["where"] == "Sur cet ordinateur" and write[0]["said"] == "Prêt",
               write[:1])
-        check("then each model Ollama holds, on this computer, and the service set up, online",
-              [c["engine"] for c in write[1:]] == ["ollama", "ollama", "service"] and [c["at"] for c in write[1:]] == ["here", "here", "online"],
+        check("then Kitokey's own engine, on this computer, and the service set up, online — no other engine of this computer (D219)",
+              [c["engine"] for c in write[1:]] == ["local", "service"] and [c["at"] for c in write[1:]] == ["here", "online"],
               write)
-        # D195 (#1574): a card told apart by its model says it and its place, each on its own line. Settings' cards drawn
-        # again in a dialog as Refaire's, so that the layout audit (D157) reads them as it reads that dialog: none of
-        # the text a card draws over another, its spans measured too.
-        drawn = browser.execute_script("""
+        # Settings' cards drawn again in a dialog as Refaire's, so that the layout audit (D157) reads them as it reads that
+        # dialog: none of the text a card draws over another, its spans measured too.
+        browser.execute_script("""
             const dialog = document.createElement('dialog'); dialog.className = 'dialog redo-dialog'; dialog.id = 'cs-audit';
             const copy = document.querySelector('#cs-cards [data-cs="settings-write"]').cloneNode(true);
             // A group of its own: radios sharing a name in one document are one group, and the copy's checked one would
@@ -20825,19 +20684,13 @@ def engine_cards_drawn(now: dt.datetime) -> None:
             dialog.append(copy);
             document.body.append(dialog); dialog.showModal();
             // Its pop ended before it is measured: from opacity 0, its first frame is what the audit leaves out (#1713).
-            dialog.getAnimations({ subtree: true }).forEach((a) => a.finish());
-            return [...dialog.querySelectorAll('.engine-card')].filter((c) => c.querySelector('.place')).map((c) => {
-              const box = (e) => e.getBoundingClientRect();
-              const model = box(c.querySelector('.where')), place = box(c.querySelector('.place'));
-              return [c.querySelector('.where').textContent, c.querySelector('.place').textContent, place.top >= model.bottom - 0.5];
-            })""")
+            dialog.getAnimations({ subtree: true }).forEach((a) => a.finish());""")
         audit = browser.execute_script(LAYOUT_AUDIT)
         browser.execute_script("const d = document.getElementById('cs-audit'); d.close(); d.remove()")
-        check("Settings' two « Moteur externe » cards: their model and their place each on its own line, the layout audit finding"
-              " nothing drawn over anything else nor a card's part out of line with its siblings' (D195, #1574)",
-              sorted(d[:2] for d in drawn) == [["Mistral 7b", "Sur cet ordinateur"], ["Qwen3 8b", "Sur cet ordinateur"]]
-              and all(d[2] for d in drawn) and audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
-              {"drawn": drawn, "boxes": audit["boxes"], "overlaps": audit["overlaps"], "cards": audit["cards"]})
+        check("Settings' writing cards: the layout audit finds nothing drawn over anything else nor a card's part out of line"
+              " with its siblings' (D157)",
+              audit["boxes"] > 0 and not audit["overlaps"] and not audit["cards"],
+              {"boxes": audit["boxes"], "overlaps": audit["overlaps"], "cards": audit["cards"]})
         hear = cards["settings-transcribe"]["cards"]
         check("to transcribe, no Whisper model in the scenario's folder: « Auto » the default one, to download at its size",
               hear[0]["engine"] == "auto" and hear[0]["state"] == "download" and hear[0]["said"] == "À télécharger · 874 Mo".replace(" ", " ")
@@ -20880,7 +20733,6 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         told = browser.execute_script("return window.csTold")
         expected = [[key, card["radio"][1], card["state"]] for key in cards for card in cards[key]["cards"] if not card["radio"][2]]
         check("each choice tells its caller the card's value and its state, once", sorted(map(tuple, told)) == sorted(map(tuple, expected)), (told, expected))
-    tags.shutdown()
 
 
 def formats_redone(now: dt.datetime) -> None:
@@ -20900,23 +20752,8 @@ def formats_redone(now: dt.datetime) -> None:
     kept = ('reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformat_default = "point_client"\n'
             'formats_hidden = ["interview"]\n\n[[formats]]\nstructure = "point_client"\nname = "Point client"\nactions = 1\n'
             'sections = [{ title = "Contexte", about = "Où en est le client" }, { title = "Suites", about = "Qui fait quoi, pour quand" }]\n')
-    # Ollama on this computer, its recommended model held: the making the confidential switch starts (D60).
-    class Ollama(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"
-
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "qwen3:8b"}]}).encode()
-            self.send_response(200)
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_):
-            pass
-
-    ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ollama)
-    threading.Thread(target=ollama.serve_forever, daemon=True).start()
-    window = Window(meetings, "fr_FR.UTF-8", kept, ollama=f"http://127.0.0.1:{ollama.server_port}")
+    # Kitokey's own engine's model here: the making the confidential switch starts (D60, D219).
+    window = Window(meetings, "fr_FR.UTF-8", kept, env=own_engine(WORK / "data-formats-redone"))
     args = WORK / "summary-args"
     offered = ("const p = document.getElementById('redo-format');"
                " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
@@ -21181,31 +21018,15 @@ def settings_engine_cards(now: dt.datetime) -> None:
     engine cards, the same three; under each, while Auto is chosen, « Aujourd'hui, Auto utilise un moteur sur cet
     ordinateur. »; the meetings' language behind its own disclosure, its value in its summary, saved at once. At rest
     the tab shows no select, no engine id, no address, no path. Each of today's choices still reachable: a Whisper
-    model, an Ollama model, a service, the downloads, Auto chosen back as no engine in settings.toml."""
+    model, Kitokey's own engine (D219), a service, the downloads, Auto chosen back as no engine in settings.toml."""
     print("EC. Settings › Écoute et rédaction (D149): « Moteurs », a choice of three per job, nothing technical at rest, each engine still chosen and saved")
 
-    class Tags(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"models": [{"name": "mistral:7b"}, {"name": "qwen3:8b"}]}).encode()
-            try:
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-            except OSError:
-                pass
-
-        def log_message(self, *_):
-            pass
-
-    tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-    threading.Thread(target=tags.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{tags.server_address[1]}"
     meetings = WORK / "settings-engine-cards"
     meetings.mkdir()
     data = WORK / "data-settings-engine-cards"
+    # Kitokey's own engine's model here (D219): « Sur cet ordinateur » can be saved to write.
+    engine = own_engine(data)
     models = data / "kitokey" / "models"
-    models.mkdir(parents=True)
     # At rest as v5 draws it: Auto's model here, ready (its download, an empty state, is not the page at rest).
     (models / "ggml-large-v3-turbo-q8_0.bin").write_bytes(b"\0" * 16)
     (models / "ggml-small.bin").write_bytes(b"\0" * 16)
@@ -21235,8 +21056,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
                " return g.querySelector('input[type=radio]:checked')?.value === arguments[1]")
     drawn_with = lambda browser, group, value: wait_for(browser, lambda b: b.execute_script(settled, group, value), 5)
     keys = lambda browser, *sent: ActionChains(browser).send_keys(*sent).perform()
-    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', ollama=base)
-    window.env.update(XDG_DATA_HOME=str(data))
+    window = Window(meetings, "fr_FR.UTF-8", 'reminder = false\n', env=engine)
     with window as browser:
         browser.set_window_size(1440, 900)
         browser.execute_script("location.hash = '#/settings/listening'")
@@ -21261,7 +21081,7 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("under each, Auto chosen: « Aujourd’hui, Auto utilise un moteur sur cet ordinateur. », no model named",
               hear.get("today") == today and write.get("today") == today, [hear.get("today"), write.get("today")])
         # Nothing technical at rest: no list, no engine id, no address, no path; no « Avancé » shown while Auto is chosen.
-        ids = {"ggml-small", "ggml-large", "mistral:7b", "qwen3:8b", "large-v3", "whisper", base.split("//")[1]}
+        ids = {"ggml-small", "ggml-large", LLM_MODEL, "Qwen3-8B", "kitokey-llm", "large-v3", "whisper", "127.0.0.1"}
         said = [one for text in browser.execute_script(LISTENING_AT_REST) or [] for one in rest_technical(text, ids)]
         check("at rest: no select, no engine id, no address, no path in the tab, no « Avancé » shown (D149)",
               drawn and at_rest["selects"] == [] and said == [] and at_rest["advanced"] == [], [at_rest["selects"], said, at_rest["advanced"]])
@@ -21337,30 +21157,28 @@ def settings_engine_cards(now: dt.datetime) -> None:
               held == ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"], held)
         browser.execute_script(picked, "transcription-auto")
         wait_for(browser, lambda b: (b.execute_script(read)["hear"] or {}).get("checked") == "auto", 5)
-        # Writing on this computer: Ollama's models, one saved; then Auto back; a service offered.
+        # Writing on this computer: Kitokey's own engine saved; then Auto back; a service offered.
         browser.execute_script(picked, "minutes-here")
-        here = wait_for(browser, lambda b: shown(b, "minutes") and shown(b, "minutes-save"), 3)
-        check("« Sur cet ordinateur » chosen to write: Ollama's models shown with « Enregistrer », its line gone",
+        here = wait_for(browser, lambda b: shown(b, "minutes-save"), 3)
+        check("« Sur cet ordinateur » chosen to write: Kitokey's own engine with « Enregistrer », its line gone, no list of models (D219)",
               here and (browser.execute_script(read)["write"] or {}).get("today") is None, browser.execute_script(read)["write"])
         browser.execute_script(marked, "engine-cards-write")
         browser.execute_script(TOAST_WATCH)
-        choose(browser, "minutes", "mistral:7b")
         press(browser, "minutes-save")
-        saved = wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in written() and f'minutes_provider = "{base}' in written(), 5)
+        saved = wait_for(browser, lambda b: f'minutes_model = "{LLM_MODEL}"' in written() and f'minutes_provider = "{LLM_MARKER}"' in written(), 5)
         again = drawn_with(browser, "engine-cards-write", "here")
-        check("an Ollama model saved to write: by Ollama's address, « Sur cet ordinateur » chosen once drawn again", saved and again,
+        check("Kitokey's own engine saved to write, by its marker, « Sur cet ordinateur » chosen once drawn again (D219)", saved and again,
               [written(), browser.execute_script(read)["write"]])
-        passed = through_auto("write", "minutes-here", ['minutes_model = "mistral:7b"', f'minutes_provider = "{base}'])
-        check("writing: ← to Auto then → back by the keyboard, Ollama's model and address still saved (#1592)", passed, [keys_of(), written()])
+        passed = through_auto("write", "minutes-here", [f'minutes_model = "{LLM_MODEL}"', f'minutes_provider = "{LLM_MARKER}"'])
+        check("writing: ← to Auto then → back by the keyboard, Kitokey's own engine still saved (#1592)", passed, [keys_of(), written()])
         browser.execute_script("document.getElementById('minutes-here')?.focus()")
         ActionChains(browser).send_keys(Keys.ARROW_LEFT).perform()
         ActionChains(browser).send_keys(Keys.SPACE).perform()
         spaced = wait_for(browser, lambda b: "minutes_model" not in keys_of() and "minutes_provider" not in keys_of(), 5)
         check("writing: Auto reached by ← and Space pressed on it: saved, no `minutes_provider` in settings.toml (#1592)", spaced, [keys_of(), written()])
         browser.execute_script(picked, "minutes-here")
-        choose(browser, "minutes", "mistral:7b")
         press(browser, "minutes-save")
-        wait_for(browser, lambda b: 'minutes_model = "mistral:7b"' in written(), 5)
+        wait_for(browser, lambda b: f'minutes_model = "{LLM_MODEL}"' in written(), 5)
         drawn_with(browser, "engine-cards-write", "here")
         browser.execute_script(marked, "engine-cards-write")
         browser.execute_script(picked, "minutes-auto")
@@ -21396,7 +21214,6 @@ def settings_engine_cards(now: dt.datetime) -> None:
                                                              " && !!document.getElementById('transcription-here') && !!document.getElementById('minutes-here')"), 5)
         check("models_offered refused: no « Auto », each job's way on this computer or a service still offered", bare,
               browser.execute_script("return ['transcription-auto', 'minutes-auto', 'transcription-here', 'minutes-here'].map((id) => !!document.getElementById(id))"))
-    tags.shutdown()
 
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
@@ -22276,17 +22093,6 @@ def main() -> int:
             check("the list reads the folder chosen: a meeting put there is listed", listed, browser.execute_script(hrefs))
             browser.find_element(By.ID, "settings-link").click()
             wait_for(browser, lambda b: b.find_elements(By.ID, "reminder"))
-            # This computer's Ollama saved, and not answering (here, nothing listens on its port): said
-            # so, never "it has no such model" from a list that could not be read.
-            kept = window.file.read_text()
-            window.file.write_text(kept + 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral:7b"\n')
-            browser.execute_script("location.hash = '#/'")
-            browser.execute_script("location.hash = '#/settings/listening'")
-            silent = wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-silent"), 5)
-            said = read(browser, lambda b: " ".join(p.text for p in b.find_elements(By.CSS_SELECTOR, "#minutes-status, #minutes-silent, #minutes-lacking")))
-            check("this computer's Ollama not answering: said so, here, never a model said missing",
-                  silent and "Sur cet ordinateur" in said and "ne répond pas" in said and not browser.find_elements(By.ID, "minutes-lacking"), said)
-            window.file.write_text(kept)
             browser.execute_script("location.hash = '#/'")
             to_settings()
             # A file broken by hand is never written over: the change is said not saved.
@@ -22420,52 +22226,31 @@ def main() -> int:
             time.sleep(0.5)
             check("no settings file, a first start: not said unreadable, no banner", first and browser.execute_script(region) == ["status", True, 0],
                   browser.execute_script(region))
-        # Who writes the minutes: an Ollama made here, an online service, an address of the user's. A
+        # Who writes the minutes: Kitokey's own engine here (D219), an online service, an address of the user's. A
         # key goes to the scenario's own keyring, which lives as long as the program.
-        class Tags(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                # What it holds, as a check sets it (D122's « Auto »): nothing, or the recommended one second.
-                held = [] if (WORK / "ollama-empty").exists() else ["mistral:7b", "qwen3:8b"] if (WORK / "ollama-recommended").exists() else ["qwen3:14b", "mistral:7b"]
-                body = json.dumps({"models": [{"name": name} for name in held]}).encode()
-                self.send_response(200)
-                self.send_header("content-length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *_):
-                pass
-
-        tags = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
-        threading.Thread(target=tags.serve_forever, daemon=True).start()
-        ollama = f"http://127.0.0.1:{tags.server_address[1]}"
+        engine_data = WORK / "data-writers"
         writers = WORK / "writers"
         writers.mkdir()
-        window = Window(writers, "fr_FR.UTF-8", ollama=ollama)
+        window = Window(writers, "fr_FR.UTF-8", env=own_engine(engine_data))
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes"))
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here"))
             press(browser, "minutes-here")
-            offered = browser.execute_script("return [[...document.querySelectorAll('#minutes option')].map(o => o.textContent), [...document.querySelectorAll('#minutes-service option')].map(o => o.textContent)]")
+            offered = browser.execute_script("return [!!document.getElementById('minutes'), [...document.querySelectorAll('#minutes-service option')].map(o => o.textContent)]")
             check(
-                "who can write the minutes: Ollama's models as people say them, the online services by name",
-                offered == [["Mistral 7b", "Qwen3 14b"], ["OpenRouter", "OpenAI", "Mistral"]],
+                "who can write the minutes: Kitokey's own engine here, no list of another engine's models; the online services by name (D219)",
+                offered == [False, ["OpenRouter", "OpenAI", "Mistral"]] and browser.find_element(By.ID, "minutes-save").is_displayed(),
                 offered,
             )
-            # Going through the list never saves: what is chosen is saved on the word (D25).
-            before = browser.find_element(By.ID, "minutes")
-            Select(before).select_by_visible_text("Qwen3 14b")
-            Select(before).select_by_visible_text("Mistral 7b")
+            # Chosen, never saved by itself: what is chosen is saved on the word (D25).
             time.sleep(1)
             unsaid = browser.find_element(By.ID, "minutes-unsaved")
-            # The driver scrolls the list flush to the window's edge before its click focuses it (767.8–799.8 of 800,
-            # no scroll box: probe-s8 at 937a7a3): a place no person's gesture leaves it. The shot has it in the middle;
-            # the keyboard's own way is the check below.
-            browser.execute_script("document.getElementById('minutes').scrollIntoView({block: 'center'})")
+            browser.execute_script("document.getElementById('minutes-save').scrollIntoView({block: 'center'})")
             shot(browser, "8-minutes-unsaved")
-            # D157, S8: reached by Tab from just under the window's edge, the list comes into view with its ring whole
+            # D157, S8: reached by Tab from just under the window's edge, « Enregistrer » comes into view with its ring whole
             # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
             # D149: the cards' « Détails » come between the way and the list, in the reading order (WCAG 2.4.3);
-            # the last, the service's card's, is the stop before the list.
+            # the last, the service's card's, is the stop before « Enregistrer ».
             # S8 holds for every stop: each is reached by Tab from its own stop before, put just under the window's edge.
             ring_whole = ("const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e);"
                           " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
@@ -22479,51 +22264,41 @@ def main() -> int:
                 time.sleep(0.5)
                 return browser.execute_script(ring_whole)
 
-            got = tabbed_from_under("engine-write-2-details", "minutes")
-            check("by Tab from under the window's edge, the model's list comes into view with its ring whole (D157, S8)",
-                  got[0] == "minutes" and got[1] >= 0 and got[2] <= got[3], got)
+            got = tabbed_from_under("engine-write-2-details", "minutes-save")
+            check("by Tab from under the window's edge, « Enregistrer » comes into view with its ring whole (D157, S8)",
+                  got[0] == "minutes-save" and got[1] >= 0 and got[2] <= got[3], got)
             got = tabbed_from_under("minutes-here", "engine-write-1-details")
             check("by Tab from under the window's edge, the card's « Détails » comes into view with its ring whole (D157, S8; D149)",
                   got[0] == "engine-write-1-details" and got[1] >= 0 and got[2] <= got[3], got)
             check(
-                "a model chosen in the list is not saved by itself; who still writes them is said",
+                "Kitokey's own engine chosen is not saved by itself; who still writes them is said",
                 "minutes_" not in window.file.read_text() and unsaid.is_displayed() and unsaid.text == "Non enregistré : aucun compte rendu ne sera rédigé d’ici là.",  # U+00A0 read as a space
                 (window.file.read_text(), unsaid.text),
             )
-            browser.find_element(By.ID, "minutes-save").click()
+            before = browser.find_element(By.ID, "minutes-save")
+            before.click()
             WebDriverWait(browser, 5).until(staleness_of(before))
-            local = wait_for(browser, lambda b: "mistral:7b" in window.file.read_text(), 5)
+            local = wait_for(browser, lambda b: LLM_MODEL in window.file.read_text(), 5)
             check(
-                "a model of Ollama is saved on the word, nothing left unsaid",
-                local and f'minutes_provider = "{ollama}/v1"' in window.file.read_text() and not browser.find_element(By.ID, "minutes-unsaved").is_displayed(),
+                "Kitokey's own engine is saved on the word, by its marker, nothing left unsaid (D219)",
+                local and f'minutes_provider = "{LLM_MARKER}"' in window.file.read_text() and not browser.find_element(By.ID, "minutes-unsaved").is_displayed(),
                 window.file.read_text(),
             )
-            # This computer's Ollama with a model it does not have: said as here — nothing leaves —,
-            # and the model it lacks named; never "online, the transcript's text is sent".
+            # A server of the person's own on this computer: Tester asks kitokey-summary about it, no key sent.
             saved = window.file.read_text()
-            window.file.write_text(saved.replace('minutes_model = "mistral:7b"', 'minutes_model = "absent:latest"'))
-            browser.execute_script("location.hash = '#/'")
-            browser.execute_script("location.hash = '#/settings/listening'")
-            lacking = wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-lacking"), 5)
-            said = " ".join(p.text for p in browser.find_elements(By.CSS_SELECTOR, "#minutes-status, #minutes-lacking"))
-            check(
-                "this computer's Ollama with a model it lacks: said here, nothing leaves, the model named",
-                lacking and "Sur cet ordinateur" in said and "En ligne" not in said and "absent:latest" in said,
-                said,
-            )
-            window.file.write_text(saved)
+            window.file.write_text(saved.replace(f'minutes_provider = "{LLM_MARKER}"', 'minutes_provider = "http://127.0.0.1:9/v1"')
+                                   .replace(f'minutes_model = "{LLM_MODEL}"', 'minutes_model = "mistral:7b"'))
             # The page drawn anew from the file just written: its last drawing waited out, so that the
             # old Tester, hidden, is never the one pressed (as #302 found of the agreement page).
             browser.execute_script("location.hash = '#/'")
             to_settings()
             wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-test"), 5)
-            # Tester asks kitokey-summary about the choice saved: no key for Ollama here.
             press(browser, "minutes-test")
             answered = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-tested").text == "Ça fonctionne : le modèle répond.", 10)  # U+00A0 read as a space
             check(
                 "Tester says the model answers, asking kitokey-summary with the choice saved",
                 answered
-                and (WORK / "summary-args").read_text().split() == ["--test", "--provider", f"{ollama}/v1", "--model", "mistral:7b"]
+                and (WORK / "summary-args").read_text().split() == ["--test", "--provider", "http://127.0.0.1:9/v1", "--model", "mistral:7b"]
                 and (WORK / "summary-key").read_text() == "none",
                 browser.find_element(By.ID, "minutes-tested").text,
             )
@@ -22538,7 +22313,7 @@ def main() -> int:
             browser.find_element(By.ID, "minutes-address").send_keys("https://openrouter.ai/api/v1")
             browser.find_element(By.ID, "minutes-model").send_keys("anthropic/claude-sonnet")
             key.send_keys("sk-scenario")
-            before = browser.find_element(By.ID, "minutes")
+            before = browser.find_element(By.ID, "minutes-here")
             browser.find_element(By.ID, "minutes-own-save").click()
             # Saved, the page is drawn again: what follows acts on the new one.
             WebDriverWait(browser, 5).until(staleness_of(before))
@@ -22598,7 +22373,7 @@ def main() -> int:
                 press(browser, "minutes-advanced")
             browser.find_element(By.ID, "minutes-address").send_keys("not an address")
             browser.find_element(By.ID, "minutes-model").send_keys("m")
-            before = browser.find_element(By.ID, "minutes")
+            before = browser.find_element(By.ID, "minutes-here")
             browser.find_element(By.ID, "minutes-own-save").click()
             # Refused, the page is drawn again too, the refusal said on the new one.
             WebDriverWait(browser, 5).until(staleness_of(before))
@@ -22651,7 +22426,9 @@ def main() -> int:
             (other / name).write_text((asked / name).read_text().replace("T11:", "T14:"))
         (WORK / "summary-args").unlink(missing_ok=True)
         online = 'minutes_provider = "https://openrouter.ai/api/v1"\nminutes_model = "a-model"\n'
-        window = Window(agreeing, "fr_FR.UTF-8", online, ollama=ollama)
+        # Kitokey's own engine, its model in the run's data folder for this section alone (D219): taken away after it.
+        own_model = WORK / "data" / "kitokey" / "models" / LLM_MODEL
+        window = Window(agreeing, "fr_FR.UTF-8", online, env=own_engine(WORK / "data"))
         with window as browser:
             # To the agreement page: its last drawing stays in the hidden page until the new one
             # replaces it — waited for, so that nothing is clicked on the old one (as #302 found).
@@ -22730,15 +22507,13 @@ def main() -> int:
             browser.set_window_size(size["width"], size["height"])
             time.sleep(0.3)
             press(browser, "agree-local-open")
-            Select(browser.find_element(By.ID, "agree-local")).select_by_visible_text("qwen3:14b")
-            browser.find_element(By.ID, "agree-local-write").click()
             here = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
             text = window.file.read_text()
             check(
-                "or written on this computer, chosen for the next ones too, nothing agreed",
-                here and f'minutes_provider = "{ollama}/v1"' in text and 'minutes_model = "qwen3:14b"' in text
-                and "minutes_agreed" not in text
-                and (WORK / "summary-args").read_text().split()[1:] == ["--provider", f"{ollama}/v1", "--model", "qwen3:14b"],
+                "or written on this computer by Kitokey's own engine, chosen for the next ones too, nothing agreed (D219)",
+                here and f'minutes_provider = "{LLM_MARKER}"' in text and f'minutes_model = "{LLM_MODEL}"' in text
+                and "minutes_agreed" not in text and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None
+                and (WORK / "summary-args").read_text().split()[-2:] == ["--model", LLM_MODEL],
                 text,
             )
             # A meeting without its minutes offers them on its page, made on the word — once the ones
@@ -22817,14 +22592,14 @@ def main() -> int:
             invoke("minutes_redo", {"name": "2026-10-18_11-00", "provider": None, "model": None})
             line = wait_for(browser, lambda b: makings()["minutes_waiting"] == ["2026-10-18_11-00"], 3)
             check("a Refaire… with the settings' model while being written: it waits its turn, never dropped", line, makings())
-            invoke("minutes_redo", {"name": "2026-10-18_14-00", "provider": f"{ollama}/v1", "model": "mistral:7b"})
+            invoke("minutes_redo", {"name": "2026-10-18_14-00", "provider": LLM_MARKER, "model": LLM_MODEL})
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
             (WORK / "slow-minutes").unlink()
             passed = wait_for(browser, lambda b: makings()["minutes"] is None and not makings()["minutes_waiting"], 15)
             aside_ = wait_for(browser, lambda b: "En attente de votre accord pour l’envoi à openrouter.ai" in state(b) and b.find_elements(By.ID, "minutes-agree"), 5)
             check(
                 "one needing the user's agreement is set aside, said on its page with the way to give it; the next one made",
-                passed and aside_ and (WORK / "summary-args").read_text().split()[-1] == "mistral:7b"
+                passed and aside_ and (WORK / "summary-args").read_text().split()[-1] == LLM_MODEL
                 and browser.execute_script("return location.hash") == "#/meeting/2026-10-18_11-00",
                 (makings(), state(browser), (WORK / "summary-args").read_text()),
             )
@@ -22837,19 +22612,19 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "agree-not"))
             press(browser, "agree-not")
             kept_ = wait_for(browser, lambda b: makings()["awaiting"] == {"2026-10-18_11-00": "openrouter.ai"}, 3)
-            check("not now: still waiting for the word, nothing sent", kept_ and (WORK / "summary-args").read_text().split()[-1] == "mistral:7b", makings())
-            # The settings changed to this computer meanwhile: looked at again, made, no word needed.
-            invoke("minutes_saved", {"provider": f"{ollama}/v1", "model": "qwen3:14b", "key": None})
+            check("not now: still waiting for the word, nothing sent", kept_ and (WORK / "summary-args").read_text().split()[-1] == LLM_MODEL, makings())
+            # The settings changed to this computer meanwhile — a server of the person's own there —: looked at again, made, no word needed.
+            invoke("minutes_saved", {"provider": "http://127.0.0.1:9/v1", "model": "qwen3:14b", "key": None})
             again_ = wait_for(browser, lambda b: (WORK / "summary-args").read_text().split()[-1] == "qwen3:14b" and not makings()["awaiting"] and makings()["minutes"] is None, 10)
             check("set aside, then the settings changed: looked at again and made", again_, (makings(), (WORK / "summary-args").read_text()))
             # Taken from the line with no one chosen any more: said on its page, no window over the user.
             browser.execute_script("location.hash = '#/meeting/2026-10-18_11-00'")
             (WORK / "slow-minutes").touch()
-            invoke("minutes_redo", {"name": "2026-10-18_14-00", "provider": f"{ollama}/v1", "model": "mistral:7b"})
+            invoke("minutes_redo", {"name": "2026-10-18_14-00", "provider": LLM_MARKER, "model": LLM_MODEL})
             wait_for(browser, lambda b: makings()["minutes"] is not None, 3)
             window.file.write_text(unchosen)
-            # No one chosen, and « Auto » not ready — Ollama here holding no model (D122).
-            (WORK / "ollama-empty").touch()
+            # No one chosen, and « Auto » not ready — Kitokey's own engine's model not here (D122, D219).
+            own_model.unlink()
             invoke("minutes_asked", {"name": "2026-10-18_11-00"})
             wait_for(browser, lambda b: makings()["minutes_waiting"] == ["2026-10-18_11-00"], 3)
             (WORK / "slow-minutes").unlink()
@@ -22857,16 +22632,17 @@ def main() -> int:
             time.sleep(1)
             check("taken from the line with no one chosen: said on its page, no settings window opened over the user",
                   unsaid and browser.execute_script("return location.hash") == "#/meeting/2026-10-18_11-00", (makings(), browser.execute_script("return location.hash")))
-            # No one chosen, Ollama here holding the recommended model: « Auto » writes with it, and with
-            # it rather than the first held; nothing written to the settings (D122).
-            (WORK / "ollama-empty").unlink()
-            (WORK / "ollama-recommended").touch()
+            # No one chosen, Kitokey's own engine's model here again: « Auto » writes with it; nothing written to the
+            # settings (D122, D219).
+            own_model.write_bytes(b"GGUF")
             invoke("minutes_asked", {"name": "2026-10-18_11-00"})
-            auto_ = wait_for(browser, lambda b: makings()["minutes"] is None and not makings()["minutes_waiting"] and (WORK / "summary-args").read_text().split()[-1] == "qwen3:8b", 15)
-            (WORK / "ollama-recommended").unlink()
-            check("no one chosen, Ollama holding the recommended model: « Auto » writes with it here, Settings left as they were (D122)",
-                  auto_ and f"{ollama}/v1" in (WORK / "summary-args").read_text() and "minutes_provider" not in window.file.read_text(),
+            auto_ = wait_for(browser, lambda b: makings()["minutes"] is None and not makings()["minutes_waiting"] and (WORK / "summary-args").read_text().split()[-1] == LLM_MODEL, 15)
+            check("no one chosen, Kitokey's own engine's model here: « Auto » writes with it here, Settings left as they were (D122, D219)",
+                  auto_ and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None and "minutes_provider" not in window.file.read_text(),
                   (makings(), (WORK / "summary-args").read_text(), window.file.read_text()))
+            # Settings name a server of the person's own on this computer, so that Refaire's dialog offers two engines here.
+            settled = settled.replace(f'minutes_provider = "{LLM_MARKER}"', 'minutes_provider = "http://127.0.0.1:9/v1"').replace(
+                f'minutes_model = "{LLM_MODEL}"', 'minutes_model = "qwen3:14b"')
             window.file.write_text(settled)
             # The trash emptied of these, as the user would: the next check counts its own.
             for made_before in (WORK / "data" / "Trash" / "files").glob("minutes-before-*.md"):
@@ -22882,8 +22658,8 @@ def main() -> int:
             shot(browser, "6-redo")
             offered = redo_offered(browser, "minutes")
             check(
-                "Refaire's dialog offers Settings' model first, « Par défaut », then the models on this computer (D121, D122)",
-                offered == ["Qwen3 14b", "Mistral 7b"],
+                "Refaire's dialog offers Settings' engine first, « Par défaut », then Kitokey's own engine on this computer (D121, D122, D219)",
+                offered == ["Votre serveur", "Sur cet ordinateur"],
                 offered,
             )
             before = (asked / "minutes.md").read_text()
@@ -22902,8 +22678,8 @@ def main() -> int:
             check(
                 "made again with the model chosen, kept for this meeting, Settings unchanged; the minutes there kept in versions/ (D113, D189)",
                 redone
-                and json.loads((asked / "models.json").read_text()).get("minutes", {}).get("model") == "mistral:7b"
-                and (WORK / "summary-args").read_text().split()[-1] == "mistral:7b"
+                and json.loads((asked / "models.json").read_text()).get("minutes", {}).get("model") == LLM_MODEL
+                and (WORK / "summary-args").read_text().split()[-1] == LLM_MODEL
                 and 'minutes_model = "qwen3:14b"' in window.file.read_text()
                 and not aside(asked),
                 ((WORK / "summary-args").read_text(), len(kept_versions(asked, "minutes")), kept_before, before[:60], aside(asked)),
@@ -23038,7 +22814,7 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "redo-dialog-do"))
             redo_pick(browser, "minutes", 1)
             browser.find_element(By.ID, "redo-dialog-do").click()
-            written = wait_for(browser, lambda b: "model: mistral:7b" in (asked / "minutes.md").read_text(), 10)
+            written = wait_for(browser, lambda b: f"model: {LLM_MODEL}" in (asked / "minutes.md").read_text(), 10)
             time.sleep(2)
             kept = sorted(path.read_text() for path in aside(asked))
             check("made again, the copies kept are all there, none written over", written and kept == sorted([before, second]), kept)
@@ -23055,7 +22831,7 @@ def main() -> int:
             (asked / "minutes.md").chmod(0o644)
             check(
                 "minutes that cannot be set aside are not made over",
-                not (WORK / "summary-args").exists() and "model: mistral:7b" in (asked / "minutes.md").read_text() and not aside(asked),
+                not (WORK / "summary-args").exists() and f"model: {LLM_MODEL}" in (asked / "minutes.md").read_text() and not aside(asked),
                 (WORK / "summary-args").exists(),
             )
             (asked / "versions").chmod(0o700)
@@ -23145,7 +22921,7 @@ def main() -> int:
             turned = wait_for(browser, lambda b: "Refait avec ggml-large" in said_() and (show_tab(b, "transcript"), "Refait avec ggml-large" in b.find_element(By.ID, "meeting").text)[1]
                               and b.execute_script(TAB_OF, "transcript-state") is None and not b.find_element(By.ID, "transcript-state").is_displayed(), 15)
             check("then made in its turn, and the card shows it by itself", turned, (said_(), heard_state(browser)))
-        tags.shutdown()
+        own_model.unlink(missing_ok=True)
 
     with section("P. freeing space: the audio alone or the whole meeting, the heaviest first, to the trash"):
         roomy = WORK / "roomy"

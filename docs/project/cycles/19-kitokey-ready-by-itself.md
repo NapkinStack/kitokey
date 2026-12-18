@@ -45,7 +45,7 @@ deliverables:
     state: ready
     issues: ["#1460"]
     acceptance:
-      - "Given an Ollama answering on 127.0.0.1:11434 with a model, and no server named in Settings, when a meeting's minutes are written on this computer, then `kitokey-llm` writes them and no request reaches port 11434; held by the shell's tests with a fake Ollama listening, red on main today"
+      - "Given an Ollama answering on 127.0.0.1:11434 with a model, and no server named in Settings, when a meeting's minutes are written on this computer, then `kitokey-llm` writes them and no request reaches port 11434; held by the shell's e2e (DQ) with a fake Ollama listening on the port `KITOKEY_OLLAMA` names and on 127.0.0.1:11434 when that port is free, red on main today"  # amended 2026-12-18 by D219's author: a running window is what prefers an engine, so the e2e holds it, not a unit test
       - "Given Ollama's address named by the person as their server, when the minutes are written, then they go to it through OpenAI's protocol as to any service, its models listed by `/v1/models`; held by the shell's tests with a fake server"
       - "Given `modules/shell/src`, `modules/shell/ui` and `modules/shell/tests`, when they are read, then no function, sentence, style or test names Ollama — its install invitation, its pull, its `/api/tags` listing, its words (`words.rs`'s « qwen3:8b … with an external engine » among them) and their tests are deleted, none left unreachable; held by a test of the shell that reads its sources, red on main today, and clippy's dead-code lint in the module's check"
       - "Given `docs/support.md`, `docs/privacy.md`, `docs/store/listing.md` and `docs/store/private-audience-test.md`, when they are read after the merge, then none says Kitokey uses, detects or needs Ollama, in either language; held by the sheet's scenario that reads them"
@@ -55,7 +55,7 @@ deliverables:
     state: ready
     issues: ["#1441"]
     acceptance:
-      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against the built server, red on main today"
+      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against a stand-in that applies llama.cpp's key check, red on main today, and the sheet's explored row against the built `kitokey-llm`"  # amended 2026-12-18 by D220's author: the built server is not on the test machines
       - "Given two launches, when their keys are compared and the logs and the settings file read, then the keys differ and neither is written anywhere; held by the shell's tests"
   - id: D221
     title: "The default models arrive by themselves at the first start, and the list of models is read again when Settings opens, an older one refused"
