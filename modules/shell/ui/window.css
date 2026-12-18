@@ -245,7 +245,7 @@ select:hover { border-color: var(--edge); }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover { border-color: var(--edge); }
 .folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
-.field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+.field input, .format-section-fields input[type=text] { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
@@ -1020,7 +1020,6 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 .format-editor { width: min(640px, calc(100vw - 32px)); }
 .format-editor .field { display: grid; gap: var(--sp-1); }
 .format-editor .field > .name, .format-sections > legend { font: 600 var(--fs-small) var(--font-text); color: var(--color-text); }
-.format-editor input[type=text] { min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--color-edge); background: var(--color-surface); color: var(--color-text); font: inherit; }
 .format-editor input[aria-invalid=true] { border: 2px solid var(--color-warning); }
 .format-sections { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-2); min-width: 0; }
 .format-sections > legend { padding: 0; margin-bottom: var(--sp-2); }

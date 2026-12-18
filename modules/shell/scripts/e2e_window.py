@@ -21512,12 +21512,30 @@ def formats_managed(now: dt.datetime) -> None:
         press(browser, "format-save")
         wait_for(browser, lambda b: (editor(b) or {}).get("refused", [[None]])[0][0] == "format-section-refused-1", 3)
         refused = editor(browser)
-        check("D130 c3: an empty section refused under it, the focus on its first field, the name typed kept",
+        check("D130 c3: an empty section refused under it, the empty field alone marked and focused, its valid title not (WCAG 3.3.1),"
+              " the name typed kept",
               refused and refused["refused"] == [["format-section-refused-1", "Section 2\u00a0: donnez-lui un titre de 40 caractères au plus,"
                                                   " et dites ce qu’elle contient en une ligne de 200 caractères au plus."]]
-              and refused["name"] == "Point client" and refused["focused"] == "format-title-1"
-              and ["format-about-1", "format-section-refused-1"] in refused["described"], refused)
+              and refused["name"] == "Point client" and refused["focused"] == "format-about-1"
+              and ["format-about-1", "format-section-refused-1"] in refused["described"]
+              and not any(d[0] == "format-title-1" for d in refused["described"])
+              and browser.execute_script("return document.getElementById('format-title-1').getAttribute('aria-invalid')") is None, refused)
+        # The refusal on its section's sunken ground, in both themes: axe reads its words (1.4.3); the field's warning edge
+        # against that ground, 3:1 at least, as axe does not measure it (1.4.11; ines on #1757).
+        rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+        refusal_read = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            found = axe_violations(browser)
+            edge, ground = browser.execute_script("return [getComputedStyle(document.getElementById('format-about-1')).borderTopColor,"
+                                                  " getComputedStyle(document.querySelectorAll('.format-section')[1]).backgroundColor]")
+            refusal_read[theme] = [found, round(contrast(rgb(edge), rgb(ground)), 2)]
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("D130 c5: a section refused, light and dark: no violation of axe's WCAG 2.2 A and AA rules, its field's warning edge"
+              " at 3:1 at least on the section (WCAG 1.4.3, 1.4.11)",
+              all(found == [] and ratio >= 3.0 for found, ratio in refusal_read.values()), refusal_read)
         shot_themed(browser, "dv-refused-fr-light", "light")
+        shot_themed(browser, "dv-refused-fr-dark", "dark")
         typed(browser, "format-about-1", "Qui fait quoi, pour quand.")
         press(browser, "format-down-0")
         press(browser, "format-remove-2")

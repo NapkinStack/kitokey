@@ -326,9 +326,15 @@ function formatEditor(words, format, from, asked, closed) {
         if (why.refused === "name") return refuse(name, nameRefused, words.format_refused_name);
         if (why.refused === "name_taken") return refuse(name, nameRefused, fill(words.format_refused_taken, typed));
         if (why.refused === "section") {
+          // The field out of its limits alone is marked (WCAG 3.3.1), as `formats.rs` checks it: a title of 40
+          // characters trimmed, what it holds of 200, each on one line, neither empty. Both within them, the
+          // title is the one another section already holds.
           const at = why.at;
-          return refuse([document.getElementById(`format-title-${at}`), document.getElementById(`format-about-${at}`)],
-            document.getElementById(`format-section-refused-${at}`), fill(words.format_refused_section, at + 1));
+          const [title, about] = ["title", "about"].map((key) => document.getElementById(`format-${key}-${at}`));
+          const outside = (text, most) => !text.trim() || /[\n\r]/.test(text) || [...text].length > most;
+          const marked = [outside(title.value.trim(), 40) && title, outside(about.value, 200) && about].filter(Boolean);
+          return refuse(marked.length ? marked : title, document.getElementById(`format-section-refused-${at}`),
+            fill(words.format_refused_section, at + 1));
         }
         wrong.textContent = words.format_refused_other;
         wrong.hidden = false;
