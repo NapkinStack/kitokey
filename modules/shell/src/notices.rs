@@ -10,14 +10,17 @@ pub const NOTICE: &str = "THIRD-PARTY-NOTICES-kitokey.html";
 /// The repository's copy, opened only when no package laid one.
 pub const ON_THE_FORGE: &str = "https://github.com/NapkinStack/kitokey/blob/main/modules/shell/THIRD-PARTY-NOTICES.html";
 
+/// Where each package lays it, from the program's own folder: Windows' zip and package beside it, the Mac's app in
+/// Contents/Resources from Contents/MacOS, the rpm and the .deb under /usr/share from /usr/bin.
+const PLACES: [&str; 4] = [".", "../Resources", "../share/licenses/kitokey", "../share/doc/kitokey"];
+
 /// The notice installed beside `program`, the shell's own file, if a package laid one.
 pub fn installed(program: &Path) -> Option<PathBuf> {
     let beside = program.parent()?;
-    let mut places = vec![beside.to_path_buf()]; // Windows' zip and package
-    if let Some(above) = beside.parent() {
-        places.push(above.join("Resources")); // the Mac's app, from Contents/MacOS
-        places.push(above.join("share/licenses/kitokey")); // the rpm, from /usr/bin
-        places.push(above.join("share/doc/kitokey")); // the .deb, from /usr/bin
-    }
-    places.into_iter().map(|place| place.join(NOTICE)).find(|notice| notice.is_file())
+    PLACES
+        .iter()
+        .map(|place| beside.join(place).join(NOTICE))
+        .find(|notice| notice.is_file())?
+        .canonicalize()
+        .ok()
 }

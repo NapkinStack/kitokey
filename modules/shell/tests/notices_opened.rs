@@ -19,37 +19,25 @@ fn laid(program: &str, notice: &str) -> (tempfile::TempDir, PathBuf, PathBuf) {
     (root, program, notice)
 }
 
-/// What `installed` finds for the program laid at `program`, beside a notice laid at `notice`.
+/// What `installed` finds for the program laid at `program`, beside a notice laid at `notice`; and that notice, as
+/// the disk names it.
 fn found(program: &str, notice: &str) -> (Option<PathBuf>, PathBuf) {
     let (_root, program, notice) = laid(program, notice);
-    (notices::installed(Path::new(&program)), notice)
+    (notices::installed(Path::new(&program)), notice.canonicalize().unwrap())
 }
 
 #[test]
-fn the_rpm_s_notice_is_found_under_licenses() {
-    let (found, notice) = found("usr/bin/kitokey", &format!("usr/share/licenses/kitokey/{NOTICE}"));
-    assert_eq!(found, Some(notice));
-}
-
-#[test]
-fn the_deb_s_notice_is_found_under_doc() {
-    let (found, notice) = found("usr/bin/kitokey", &format!("usr/share/doc/kitokey/{NOTICE}"));
-    assert_eq!(found, Some(notice));
-}
-
-#[test]
-fn the_mac_s_notice_is_found_in_resources() {
-    let (found, notice) = found(
-        "Kitokey.app/Contents/MacOS/kitokey",
-        &format!("Kitokey.app/Contents/Resources/{NOTICE}"),
-    );
-    assert_eq!(found, Some(notice));
-}
-
-#[test]
-fn windows_notice_is_found_beside_the_program() {
-    let (found, notice) = found("Kitokey/kitokey.exe", &format!("Kitokey/{NOTICE}"));
-    assert_eq!(found, Some(notice));
+fn each_package_s_notice_is_found_where_it_lays_it() {
+    // The README's table, written out here as the oracle: the code's own table is what it checks.
+    for (package, program, folder) in [
+        ("rpm", "usr/bin/kitokey", "usr/share/licenses/kitokey"),
+        (".deb", "usr/bin/kitokey", "usr/share/doc/kitokey"),
+        ("Mac", "Kitokey.app/Contents/MacOS/kitokey", "Kitokey.app/Contents/Resources"),
+        ("Windows", "Kitokey/kitokey.exe", "Kitokey"),
+    ] {
+        let (found, notice) = found(program, &format!("{folder}/{NOTICE}"));
+        assert_eq!(found, Some(notice), "{package}");
+    }
 }
 
 #[test]
