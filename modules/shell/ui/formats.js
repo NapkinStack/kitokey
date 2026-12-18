@@ -25,7 +25,11 @@ function formatPage(format) {
   return page;
 }
 
-// The section, drawn empty at once and filled once the shell answers: a Settings page never waits for it.
+// The formats the shell last offered: Settings drawn again (a setting changed) draws them at once, then the shell's
+// answer, so the page never shrinks under its scroll for a moment and loses its place (#944, D101).
+let formatsLastOffered = null;
+
+// The section, drawn at once — empty the first time — and filled once the shell answers: a Settings page never waits for it.
 function formatsSection(words, locked) {
   const section = element("section", "card group formats");
   section.id = "formats";
@@ -71,7 +75,7 @@ function formatsSection(words, locked) {
     return change(asked);
   };
   const draw = (formats) => {
-    formatsNow = formats;
+    formatsNow = formatsLastOffered = formats;
     const name = (format) => formatSaid(words, format);
     const shown = formats.filter((format) => format.shown);
     const group = (key, heading, cards) => {
@@ -164,6 +168,7 @@ function formatsSection(words, locked) {
       if (answer && !answer.refused) focusAfter = `format-more-${answer.structure}`;
       return answer;
     }, refocus);
+  if (formatsLastOffered) draw(formatsLastOffered);
   window.__TAURI__.core.invoke("formats_offered").then(draw, (why) => said(fill(words.not_saved, why)));
   return section;
 }
