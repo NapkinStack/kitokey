@@ -7840,11 +7840,15 @@ def voices_number_asked(now: dt.datetime) -> None:
         # By pointer: « Modifier », « 5+ », « Retour » gives the answers back; « 1 » answers at once.
         browser.find_element(By.ID, "voices-change").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-more"), 5)
+        # The question's words a node marked now: through « 5+ » and « Retour » the live line keeps them, never says them again.
+        browser.execute_script("const t = document.getElementById('voices-line')?.firstChild; if (t) t.dwAsked = true")
         browser.execute_script("document.getElementById('voices-more').labels[0].click()")
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
         browser.find_element(By.ID, "voices-exact-back").click()
         back = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-1") and not b.find_elements(By.ID, "voices-exact"), 5)
-        check("« Retour » gives the answers back, nothing changed", back and hint() == 7, [back, hint()])
+        unsaid = browser.execute_script("return document.getElementById('voices-line')?.firstChild?.dwAsked === true")
+        check("« Retour » gives the answers back, nothing changed, the question not said again (its words the same node"
+              " in the live line through « 5+ » and « Retour »)", back and hint() == 7 and unsaid, [back, hint(), unsaid])
         browser.execute_script("document.getElementById('voices-1').labels[0].click()")
         one = wait_for(browser, lambda b: hint() == 1 and b.execute_script(said) == "1 personne vous parlait.", 5)
         check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
