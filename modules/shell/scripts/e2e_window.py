@@ -794,20 +794,32 @@ def shot(browser, name: str, outside: str | None = None) -> None:
               " Apple HIG: one default action)", primaries is None or len(primaries) <= 1, primaries)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
-            said = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
-                                  capture_output=True, text=True).stdout.strip()
-            mean = float(said) if said.replace(".", "", 1).isdigit() else None
+            # Lightness weighed by each pixel's opacity: a window clear around what it draws (the bar's pill, D230)
+            # is measured on what it draws. An image with no alpha weighs every pixel alike, as before.
+            image = str(Path(folder) / f"{name}.png")
+            def weighed(*crop: str) -> tuple[float, float] | None:
+                """The sum of lightness × opacity over the part, and the sum of opacity, both per pixel of the part's
+                area times the area: (grey sum, opacity sum)."""
+                lit = subprocess.run(["magick", image, *crop, "-background", "black", "-alpha", "remove", "-colorspace", "Gray",
+                                      "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
+                seen = subprocess.run(["magick", image, *crop, "-alpha", "extract", "-format", "%[fx:mean]", "info:"],
+                                      capture_output=True, text=True).stdout.split()
+                if len(lit) != 3 or len(seen) != 1:
+                    return None
+                area = int(lit[1]) * int(lit[2])
+                return float(lit[0]) * area, float(seen[0]) * area
+            whole = weighed()
+            mean = whole[0] / whole[1] if whole and whole[1] > 0 else None
+            said = f"{mean}"
             box = browser.execute_script(
                 "const e = arguments[0] && document.querySelector(arguments[0]); if (!e || !e.getClientRects().length) return null;"
                 " const r = e.getBoundingClientRect(), d = devicePixelRatio; return [r.x * d, r.y * d, r.width * d, r.height * d].map(Math.round)", outside)
             if mean is not None and box:
                 # The whole image's mean less the box's, weighed by their pixels (#1582: the toast's own ground, at
                 # whatever moment of its pop-in, no longer moves the page's).
-                size = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-format", "%w %h", "info:"], capture_output=True, text=True).stdout.split()
-                part = subprocess.run(["magick", str(Path(folder) / f"{name}.png"), "-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage",
-                                       "-colorspace", "Gray", "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
-                whole, cut = int(size[0]) * int(size[1]), int(part[1]) * int(part[2])
-                mean = (mean * whole - float(part[0]) * cut) / (whole - cut) if whole > cut else None
+                cut = weighed("-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage")
+                left = (whole[0] - cut[0], whole[1] - cut[1]) if cut else None
+                mean = left[0] / left[1] if left and left[1] > 0 else None
                 said = f"{mean} outside {outside} {box}"
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
@@ -6522,12 +6534,12 @@ def microphone_chosen(now: dt.datetime) -> None:
                 wait_for(browser, lambda b: b.find_element(By.ID, "small-more").is_displayed(), 8)
                 # Read once the bar settled, bounded: « Plus d’options » shows before bar_fit has made it 48 high (#755).
                 wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
-                closed = browser.execute_script("return [innerWidth, innerHeight, document.getElementById('small-more').getAttribute('aria-label')]")
+                closed = browser.execute_script("return [" + BAR_W + ", " + BAR_H + ", document.getElementById('small-more').getAttribute('aria-label')]")
                 options(browser)
                 opened = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) > 48, 3)
                 got = browser.execute_script(state)
                 check(f"{short} {theme}: closed, 440 × 48; « {closed[2]} » opens the options under the row, the bar growing", closed[:2] == [440, 48] and opened
-                      and browser.find_element(By.ID, "small-more").get_attribute("aria-expanded") == "true", [closed, browser.execute_script("return innerHeight")])
+                      and browser.find_element(By.ID, "small-more").get_attribute("aria-expanded") == "true", [closed, browser.execute_script("return " + BAR_H)])
                 check(f"{short} {theme}: at rest the name says Auto, closed", auto in got["name"] and not got["panel"], got)
                 to_the_name(browser)
                 keys(browser, Keys.ENTER)
@@ -8955,7 +8967,7 @@ def bar_after_stop(now: dt.datetime) -> None:
     said = "const s = document.getElementById('small-last-said'); return s && s.getClientRects().length ? s.textContent : ''"
     shown = "const b = document.getElementById('small-last-open'); return !!b && b.getClientRects().length > 0"
     # Nothing to say: no line at all under the row, the bar its 48 px — never an empty band.
-    bare = "const l = document.getElementById('small-last'); return !!l && l.getClientRects().length === 0 && innerHeight === 48"
+    bare = "const l = document.getElementById('small-last'); return !!l && l.getClientRects().length === 0 && " + BAR_H + " === 48"
     model = WORK / "after-stop-model.bin"
     model.write_bytes(b"\0" * 16)
     settings = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
@@ -12686,7 +12698,7 @@ def context_before_start(now: dt.datetime) -> None:
              "if (!a) return {shown: false, in_row: false, value: null};"
              "return {value: a.value, placeholder: a.placeholder, name: a.getAttribute('aria-label'), closed: a.readOnly || a.disabled, shown: seen(a),"
              " in_row: !!a.closest('.bar-row'), kept: k ? k.textContent : null, kept_shown: seen(k), clear: seen(x), clear_name: x ? x.getAttribute('aria-label') : null,"
-             " described: (a.getAttribute('aria-describedby') || '').split(' '), height: innerHeight}")
+             " described: (a.getAttribute('aria-describedby') || '').split(' '), height: " + BAR_H + "}")
     # The placeholder whole in its field (D125): its text measured in the field's own font against the room
     # inside its padding, and the field's own scroll, at the bar's one width, 440; 12 px to spare, as macOS's
     # and Windows' faces are wider or narrower than this one (the coordinator, 2026-11-29).
@@ -13980,14 +13992,14 @@ def bar_is_a_pill(now: dt.datetime) -> None:
             "  ground: p.backgroundColor, raised: probe('backgroundColor', 'var(--color-raised)'), shadow: p.boxShadow, wanted_shadow: probe('boxShadow', 'var(--e2)'),"
             "  around: [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor],"
             "  accent: probe('backgroundColor', 'var(--color-accent)'), on_accent: probe('color', 'var(--color-on-accent)'), wanted_button_radius: probe('borderTopLeftRadius', 'var(--r-sm)')};")
-    at_rest = probe + action + pill + " return {...pill, record: button('small-record'), mic: !!document.querySelector('#small-record svg.glyph'), primaries: document.querySelectorAll('#small .button.primary').length};"
+    at_rest = probe + action + pill + " return {...pill, record: button('small-record'), mic: !!document.querySelector('#small-record svg.glyph'), primaries: [...document.querySelectorAll('#small .button.primary')].filter((b) => b.getClientRects().length).length};"
     looks = (probe + action + pill +
              " const stop = document.getElementById('small-stop'), square = stop.querySelector('.stop-square'), row = stop.closest('.bar-row'), before = stop.previousElementSibling;"
              " const live = document.querySelector('#small .handle .dot'), time = document.querySelector('#small .time');"
              " const reds = [...row.querySelectorAll('*')].filter((x) => x.getClientRects().length && x !== live"
              "   && [getComputedStyle(x).color, getComputedStyle(x).backgroundColor, getComputedStyle(x).fill].includes(probe('color', 'var(--color-record)'))).map((x) => x.id || x.className.baseVal || x.className);"
              " return {...pill, row: Math.round(row.getBoundingClientRect().height), stop: button('small-stop'), square: getComputedStyle(square).backgroundColor,"
-             " primaries: document.querySelectorAll('#small .button.primary').length, time: getComputedStyle(time).color, text_colour: probe('color', 'var(--color-text)'),"
+             " primaries: [...document.querySelectorAll('#small .button.primary')].filter((b) => b.getClientRects().length).length, time: getComputedStyle(time).color, text_colour: probe('color', 'var(--color-text)'),"
              " live: getComputedStyle(live).fill, record: probe('color', 'var(--color-record)'), reds,"
              " out: [...row.children].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().left < r.left - 0.5 || x.getBoundingClientRect().right > r.right + 0.5)).map((x) => x.id || x.className),"
              " scroll: [row.scrollWidth, row.clientWidth], gap: getComputedStyle(row).columnGap, wanted_gap: probe('columnGap', 'var(--sp-2)'),"
@@ -24133,7 +24145,7 @@ def main() -> int:
                           " && Math.abs(" + BAR_H + " - Math.ceil(p.getBoundingClientRect().height)) <= 1 && (l.hidden || l.getBoundingClientRect().height <= 20)")
             back = wait_for(browser, lambda b: b.execute_script(rest_alone), 5)
             check("at rest, in English, 440 wide again: its row of 48, and D92's one line alone under it (#939)", back,
-                  browser.execute_script("return [innerWidth, innerHeight, document.getElementById('small-last')?.textContent]"))
+                  browser.execute_script("return [" + BAR_W + ", " + BAR_H + ", document.getElementById('small-last')?.textContent]"))
 
     with section("I. the window, in English; and a folder with no session"):
         empty = WORK / "empty"

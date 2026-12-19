@@ -19,10 +19,11 @@
 .button.primary { background: var(--color-accent); color: var(--color-on-accent); }
 .button.primary:hover, .button.primary.hover { background: var(--color-accent-hover); }
 .button.secondary { background: var(--color-surface); border-color: var(--color-divider); border-bottom-color: var(--color-edge); }
+/* A primary icon button keeps the primary's own grounds (D230: « Enregistrer », « Arrêter »). */
 .button.secondary:hover, .button.secondary.hover, .button.ghost:hover, .button.ghost.hover,
-.button.icon:hover, .button.icon.hover { background: var(--color-hover); }
+.button.icon:not(.primary):hover, .button.icon:not(.primary).hover { background: var(--color-hover); }
 .button.secondary:active, .button.secondary.pressed, .button.ghost:active, .button.ghost.pressed,
-.button.icon:active, .button.icon.pressed { background: var(--color-pressed); }
+.button.icon:not(.primary):active, .button.icon:not(.primary).pressed { background: var(--color-pressed); }
 .button.icon { width: 32px; padding: 0; }
 /* Small (D168): 28 px, for a compact surface whose row is short — Apple's small control size, Primer's and Fluent 2's small. */
 .button.small { min-height: 28px; height: 28px; padding: 0 var(--sp-2); gap: var(--sp-1); font-size: var(--fs-small); white-space: nowrap; }

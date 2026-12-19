@@ -402,6 +402,8 @@ select:hover { border-color: var(--edge); }
 /* The recording bar (D90's boards): one row of 48 px, its controls 32 px; under it, its options once opened, and the
    recording's view. The pill is the design system's `.recording-bar` (D230): the window clear around it, its room the
    shadow's (`BAR_ROOM`, main.rs) — none on macOS, which clips the window to the pill and draws the shadow itself. */
+/* The canvas index.html paints first (D166) left too: the window is the pill alone. */
+html:has(body.small-window) { background: transparent; }
 :root body.small-window { background: transparent; padding: var(--sp-1) var(--sp-3) var(--sp-6); }
 :root body.small-window.system-shadow { padding: 0; }
 body.small-window .frame { display: none; }
