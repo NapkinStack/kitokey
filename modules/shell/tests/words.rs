@@ -2174,13 +2174,14 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
 const STORE_CHIPS: [&str; 2] = ["Qwen3 8b", "Whisper large v3 turbo"];
 
 /// D176: the Store shots, as each page drew them — their words beside them in `docs/store/shots/<en|fr>/`,
-/// written by the e2e's `store_shots` — say no technical word of D145 but a model's chip (D160), no « — »
-/// (D137), no « [mm:ss] » written out (D152), and no « Refaire ▾ » in a header (D160 left each card its own).
+/// and the Mac App Store's in `docs/store/shots/mac/<en|fr>/` (D140), written by the e2e's `store_shots` — say
+/// no technical word of D145 but a model's chip (D160), no « — » (D137), no « [mm:ss] » written out (D152), and
+/// no « Refaire ▾ » in a header (D160 left each card its own).
 #[test]
 fn the_store_shots_say_no_technical_word_nor_a_retired_control() {
     let shots = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/store/shots");
     let mut wrong = Vec::new();
-    for language in ["en", "fr"] {
+    for language in ["en", "fr", "mac/en", "mac/fr"] {
         for shot in ["1-meeting", "2-recording", "3-list", "4-settings"] {
             let file = shots.join(language).join(format!("{shot}.txt"));
             let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
