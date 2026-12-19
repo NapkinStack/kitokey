@@ -299,3 +299,6 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .voice-mark { display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: var(--r-pill); background: currentColor; vertical-align: 1px; }
 .voice-mark[data-shape="1"] { background: transparent; border: 2px solid currentColor; }
 .voice-mark[data-shape="2"] { border-radius: 0; }
+/* Forced colours drop backgrounds: the dot and the square would vanish; the mark keeps its own (currentColor, a system
+   colour there), as the name beside it does. */
+@media (forced-colors: active) { .voice-mark { forced-color-adjust: none; } }

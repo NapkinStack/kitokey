@@ -8000,7 +8000,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
     meetings = WORK / "voices-lines"
     told, other, one = (meetings / name for name in ("2026-12-02_10-00", "2026-12-02_11-00", "2026-12-02_12-00"))
     made = "2026-12-02T10:30:00+01:00"
-    tracks = ("remote", "remote", "remote", "remote", "local")
+    tracks = ("remote", "remote", "remote", "remote", "remote", "local")
     for at, meeting in enumerate((told, other, one)):
         session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
         segments = "".join(
@@ -8009,9 +8009,9 @@ def voices_on_the_lines(now: dt.datetime) -> None:
             for index, track in enumerate(tracks))
         (meeting / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
-            + segments + '{"type":"complete","duration":10.0,"made":"' + made + '"}\n')
+            + segments + '{"type":"complete","duration":12.0,"made":"' + made + '"}\n')
     turns = [{"track": "remote", "start": 0.0, "voice": "1"}, {"track": "remote", "start": 2.0, "voice": "2"},
-             {"track": "remote", "start": 4.0, "voice": "1"}]
+             {"track": "remote", "start": 4.0, "voice": "1"}, {"track": "remote", "start": 6.0, "voice": "3"}]
     for meeting, aligned_on, hint, told_turns in ((told, made, 2, turns), (other, "2026-12-01T09:00:00+01:00", 2, turns), (one, made, 1, [])):
         (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": aligned_on, "engine": "e",
                                                          "model": "m", "made": made, "told": told_turns}))
@@ -8028,21 +8028,36 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 browser.execute_script("location.hash = '#/'")
                 wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
                 browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
-                return wait_for(browser, lambda b: len(b.execute_script(whos)) == 5, 15)
+                return wait_for(browser, lambda b: len(b.execute_script(whos)) == 6, 15)
 
             page(told)
             got = browser.execute_script(whos)
-            check(f"{language}: each line a turn covers reads « {voice} n », marked by a dot, a ring, a dot again, hidden from"
+            check(f"{language}: each line a turn covers reads « {voice} n », marked by a dot, a ring, a dot again, a square, hidden from"
                   f" screen readers; the line no turn covers « {others} », « {you} » never split (PDR-0011 3)",
-                  got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [others, None, None],
+                  got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [f"{voice} 3", "2", "true"], [others, None, None],
                           [you, None, None]], got)
             looks = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) =>"
                      " [getComputedStyle(w).fontStyle, getComputedStyle(w).color])")
             got = browser.execute_script(looks)
             check(f"{language}: the line no turn covers says « {others} » in the design system's quiet tone, italic and its"
                   " colour neither a voice's nor « You »'s (D201's drawing, 3)",
-                  len(got) == 5 and got[3][0] == "italic" and got[3][1] not in (got[0][1], got[4][1])
-                  and all(style == "normal" for style, _ in got[:3] + got[4:]), got)
+                  len(got) == 6 and got[4][0] == "italic" and got[4][1] not in (got[0][1], got[5][1])
+                  and all(style == "normal" for style, _ in got[:4] + got[5:]), got)
+            # The shapes drawn, not only named: a filled dot, a ring (a border, no fill), a filled square (D201's drawing, 3).
+            drawn = ("return [...document.querySelectorAll('#meeting .transcript .lines .voice-mark')].map((m) => {"
+                     " const s = getComputedStyle(m); return [m.dataset.shape, s.borderTopWidth, s.borderRadius,"
+                     " s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent' ? 'none' : 'filled'] })")
+            # Forced colours (High Contrast) drop backgrounds; WebKitGTK cannot emulate them, so the rule is read from the CSSOM.
+            kept = browser.execute_script(
+                "return [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).some((rule) => rule.media?.mediaText.includes('forced-colors')"
+                " && [...rule.cssRules].some((inner) => inner.selectorText === '.voice-mark' && inner.style.getPropertyValue('forced-color-adjust') === 'none'))")
+            check(f"{language}: in forced colours the marks keep their fill: `.voice-mark` opts out of forced-color-adjust (WCAG 1.4.11)", kept, kept)
+            got = browser.execute_script(drawn)
+            shapes = {shape: (border, radius, fill) for shape, border, radius, fill in got}
+            check(f"{language}: the marks drawn apart: a filled round dot, a ring with no fill, a filled square",
+                  len(got) == 4 and len(shapes) == 3 and shapes["0"][0] == "0px" and shapes["0"][1] not in ("0px", "") and shapes["0"][2] == "filled"
+                  and shapes["1"][0] == "2px" and shapes["1"][1] not in ("0px", "") and shapes["1"][2] == "none"
+                  and shapes["2"][0] == "0px" and shapes["2"][1] == "0px" and shapes["2"][2] == "filled", got)
             if language.startswith("fr"):
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
@@ -8052,7 +8067,7 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                     page(meeting)
                     time.sleep(1)
                     got = [w[0] for w in browser.execute_script(whos)]
-                    check(f"{why}: the call's lines keep « Les autres », in their own tone", got == ["Les autres"] * 4 + ["Vous"]
+                    check(f"{why}: the call's lines keep « Les autres », in their own tone", got == ["Les autres"] * 5 + ["Vous"]
                           and all(style == "normal" for style, _ in browser.execute_script(looks)), [got, browser.execute_script(looks)])
                 # Naming the first voice: « Toutes les lignes de cette voix (2) » chosen by default, both its lines named.
                 page(told)
@@ -8068,12 +8083,12 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 shot_themed(browser, "d202-name-voice-fr-light", "light")  # board 4
                 browser.find_element(By.ID, "voice-name").send_keys("Maya")
                 ActionChains(browser).send_keys(Keys.ENTER).perform()
-                named = wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Les autres", "Vous"], 5)
+                named = wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], 5)
                 check("one name names every line of that voice, and those alone; the name drawn with no shape (D113)", named
-                      and [w[1] for w in browser.execute_script(whos)] == [None, "1", None, None, None], browser.execute_script(whos))
+                      and [w[1] for w in browser.execute_script(whos)] == [None, "1", None, "2", None, None], browser.execute_script(whos))
                 page(told)
                 got = [w[0] for w in browser.execute_script(whos)]
-                check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Les autres", "Vous"], got)
+                check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], got)
             else:
                 violations = axe_violations(browser)
                 check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
