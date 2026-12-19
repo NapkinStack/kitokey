@@ -9540,19 +9540,19 @@ def gallery_shown(now: dt.datetime) -> None:
             check(f"{short}, {theme}: Escape closes it, the focus back on what opened it",
                   closed and browser.execute_script("return document.activeElement.id") == "gallery-dialog-open",
                   (closed, browser.execute_script("return document.activeElement.id")))
-            # D120 2b. A toast says itself to a screen reader (`role=status`); a progress's bars are progress bars, each
-            # named and at its value; an option card a native radio in its label, one chosen; the engine card's
+            # D120 2b, D232. A toast says itself to a screen reader (`role=status`); a progress's steps are a list, each
+            # named and its state in words; an option card a native radio in its label, one chosen; the engine card's
             # « Par défaut » and its state are chips.
             parts = browser.execute_script(
                 "const g = document.getElementById('gallery');"
                 "return [[...g.querySelectorAll('.toast')].map((t) => t.getAttribute('role')),"
-                " [...g.querySelectorAll('.progress [role=progressbar]')].map((b) => [!!b.getAttribute('aria-label'), b.getAttribute('aria-valuenow')]),"
+                " [...g.querySelectorAll('.progress ol.steps > li.stage')].map((s) => [s.querySelector('.name')?.textContent ?? '', s.querySelector('.state')?.textContent ?? '']),"
                 " [...g.querySelectorAll('.option-card')].map((c) => [!!c.closest('label') || c.tagName === 'LABEL', c.querySelector('input[type=radio]')?.checked ?? null]),"
                 " [...g.querySelectorAll('.engine-card .default, .engine-card .state')].map((e) => e.classList.contains('chip'))]")
-            toasts, bars, options, chips = parts
+            toasts, stages, options, chips = parts
             check(f"{short}, {theme}: each toast a status (D120 2b)", toasts and set(toasts) == {"status"}, toasts)
-            check(f"{short}, {theme}: each progress bar named, at its value", len(bars) >= 2
-                  and all(named and now is not None for named, now in bars), bars)
+            check(f"{short}, {theme}: each step of a progress named, its state in words (D232)", len(stages) >= 2
+                  and all(name.strip() and state.strip() for name, state in stages), stages)
             check(f"{short}, {theme}: each option card a radio in its label, one chosen", len(options) >= 3
                   and all(label for label, _ in options) and [chosen for _, chosen in options].count(True) == 1, options)
             check(f"{short}, {theme}: the engine card's « Par défaut » and its state are chips", chips and all(chips), chips)
