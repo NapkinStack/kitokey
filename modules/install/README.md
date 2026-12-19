@@ -179,6 +179,14 @@ it on every change to a program on `main` (`.github/workflows/macos-app.yml`, th
 days on the run. Opened the first time through System Settings → Privacy & Security → Open
 Anyway (D38).
 
+For the Mac App Store (D134), the same job makes an installer package from that app with `mac/store.sh`: the
+run's number as its build number, the distribution provisioning profile `mac/embedded.provisionprofile` inside
+(it expires on 2027-12-16: a new one from the developer site before then), each program signed again, then the
+bundle. On `main` it signs with the team's Apple Distribution and installer identities (the `MACOS_APP_*` and
+`MACOS_PKG_INSTALLER_*` secrets) and uploads with `xcrun altool`, the App Store Connect key in the
+`APPSTORE_CONNECT_API_*` secrets and the app's Apple ID in `mac/apple-id`; elsewhere, an identity the run makes
+signs it, and the run's summary names the upload as not run, and why.
+
 On Windows, `nstack release` also makes `dist/install/Kitokey-<version>-x64.msix`, the package the
 Microsoft Store takes (D54, PDR-0004), unsigned; it needs the Windows SDK, and refuses to make it while
 `windows/identity.json` holds a placeholder (D102): the three values Partner Center's *Product identity*

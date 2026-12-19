@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Kitokey.app's entitlements for the Mac App Store (D134, App Review 2.4.5 i): the sandbox, and each door opened
+     in it with its reason. The helper programs beside the shell inherit them (helpers.entitlements). -->
+<plist version="1.0">
+<dict>
+	<!-- The Mac App Store takes only a sandboxed app (App Review 2.4.5 i). -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- kitokey-capture records the person's side of the call with the microphone; macOS asks first, in
+	     NSMicrophoneUsageDescription's words. The Mac's own sound needs no entitlement: NSAudioCaptureUsageDescription. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- Outgoing connections: the models fetched after installation (Hugging Face), Ollama on this Mac, the transcription
+	     and summary services the person chooses, kitokey-send's channels, and the shell asking kitokey-llm. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- kitokey-llm, llama.cpp's server (ADR-0020), listens on 127.0.0.1 alone, on a port the system gives, for the
+	     summary written on this Mac; nothing outside the Mac reaches it. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- What the person picks in the system's dialog: the folder a summary is exported to or kept in (D121), read
+	     and written there alone. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+</dict>
+</plist>
