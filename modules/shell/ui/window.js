@@ -812,12 +812,29 @@ function tipped(button, name, keys) {
   }
   button.removeAttribute("title");
   button.setAttribute("aria-labelledby", tip.id);
-  const wake = () => holder.classList.remove("hushed");
-  button.addEventListener("blur", wake);
-  holder.addEventListener("mouseleave", wake);
+  button.addEventListener("blur", () => holder.classList.remove("hushed"));
+  wakeOnLeave(holder);
   holder.append(button, tip);
   return holder;
 }
+
+// Escape's hush under the pointer: the pointer stays within its control — the button and its tooltip's place, the
+// tooltip hidden and a click let through to what lies under it — until it leaves both (SC 1.4.13 Dismissible; #1755).
+// Hidden, the tooltip no longer holds the hover: WebKit's next reading of it, sooner or later by the load, left the
+// control and lifted the hush.
+let hushedUnder = null;
+const underHush = (holder, event) => hushedUnder?.holder === holder
+  && hushedUnder.places.some((r) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
+function wakeOnLeave(holder) {
+  holder.addEventListener("mouseleave", (event) => {
+    if (!underHush(holder, event)) holder.classList.remove("hushed");
+  });
+}
+document.addEventListener("pointermove", (event) => {
+  if (!hushedUnder || underHush(hushedUnder.holder, event)) return;
+  hushedUnder.holder.classList.remove("hushed");
+  hushedUnder = null;
+}, true);
 
 // One tooltip at a time (D207, #1588; GitHub Primer, MUI): the pointer resting on a tooltip's control hushes any other
 // shown, as Escape does; a focus's comes back when its control is focused again, as after Escape.
@@ -826,7 +843,7 @@ document.addEventListener("pointerover", (event) => {
   if (!holder) return;
   // Its own shown again when the pointer comes to it from outside: hushed while its focus stayed, the pointer asks for
   // it; moving within it keeps Escape's hush (WCAG 1.4.13, dismissible).
-  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget))) holder.classList.remove("hushed");
+  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget)) && !underHush(holder, event)) holder.classList.remove("hushed");
   for (const other of document.querySelectorAll(".tipped:not(.hushed)")) {
     const tip = other !== holder && !other.contains(holder) && other.querySelector(":scope > .tooltip");
     if (tip && getComputedStyle(tip).visibility === "visible") other.classList.add("hushed");
@@ -844,6 +861,8 @@ document.addEventListener("keydown", (event) => {
     const tip = holder.querySelector(":scope > .tooltip");
     if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
     event.preventDefault();
+    if (holder.matches(":hover")) hushedUnder = {holder, places: [holder.getBoundingClientRect(), tip.getBoundingClientRect()]};
+    else if (hushedUnder?.holder === holder) hushedUnder = null;
     holder.classList.add("hushed");
   }
 }, true);
@@ -1627,9 +1646,8 @@ function paintMakings() {
         chip_.setAttribute("aria-label", words.ring_making);
         chip_.removeAttribute("title");
         // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
-        const wake = () => chip_.classList.remove("hushed");
-        chip_.addEventListener("mouseleave", wake);
-        chip_.closest(".session")?.addEventListener("blur", wake);
+        wakeOnLeave(chip_);
+        chip_.closest(".session")?.addEventListener("blur", () => chip_.classList.remove("hushed"));
       }
       continue;
     }

@@ -11487,9 +11487,13 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
             later = browser.execute_script(TIPS)
+            centre = browser.execute_script("const t = arguments[0]?.getBoundingClientRect(); return t ? [t.x + t.width / 2, t.y + t.height / 2] : null", tip)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
             escaped = browser.execute_script(TIPS)
+            # Hidden, it lets a click through to what it lay over: what Escape is for (SC 1.4.13 Dismissible; #1766).
+            through = bool(centre) and browser.execute_script(
+                "const e = document.elementFromPoint(arguments[0], arguments[1]); return !!e && !e.closest('.tooltip')", *centre)
             # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
             # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714). First the hand's own 1 px
             # on the tooltip it hid: the hover is read again there, at once — WebKit does it later by itself, sooner or later
@@ -11505,9 +11509,10 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
                   bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
             check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
-                  " later; Escape hides it, still hidden as the pointer moves within « ⋯ », the focus kept (D207, #1588, WCAG 1.4.13)",
-                  hovered == alone and onto and later == alone and escaped == [] and within == [] and kept,
-                  [hovered, onto, later, escaped, within, kept])
+                  " later; Escape hides it, a click where it was reaching what lies under it, still hidden as the pointer moves within « ⋯ »,"
+                  " the focus kept (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and through and within == [] and kept,
+                  [hovered, onto, later, escaped, through, within, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
@@ -17941,7 +17946,7 @@ RING_READ = (
     "  role: chip?.getAttribute('role'), label: chip?.getAttribute('aria-label'), title: chip?.getAttribute('title'),"
     "  arc: stroke(ring?.querySelector('.arc')), track: stroke(ring?.querySelector('.track')), behind: chip ? behind(chip) : [],"
     "  accent: role('--color-accent'), edge: role('--color-edge'),"
-    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible' && getComputedStyle(tip).opacity !== '0'} : null}")
+    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible'} : null}")
 
 
 def ring_on_row(now: dt.datetime) -> None:
@@ -18047,7 +18052,7 @@ def cloud_chip_left(now: dt.datetime) -> None:
             " const shape = Object.entries(ICONS).find(([n]) => b.querySelector('svg') && icon(n).innerHTML === b.querySelector('svg').innerHTML)?.[0] ?? null;"
             " const lines = [...document.querySelectorAll('#meeting p, #meeting .left')].filter((p) => p.getClientRects().length && /api\\.example\\.com/.test(p.innerText));"
             " return {w: Math.round(r.width), h: Math.round(r.height), words: b.innerText.trim(), shape, title: b.getAttribute('title'), tabbable: b.tabIndex >= 0,"
-            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0' : null, role: t?.getAttribute('role'),"
+            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' : null, role: t?.getAttribute('role'),"
             "  focused: document.activeElement === b, lines: lines.length}")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
         browser.set_window_size(1100, 800)
