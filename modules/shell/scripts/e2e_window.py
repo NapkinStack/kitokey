@@ -198,8 +198,12 @@ VOICES = WORK / "kitokey-voices"
 VOICES.write_text(
     """#!/bin/sh
 while [ -e "$(dirname "$0")/gate-voices" ]; do sleep 0.1; done
+# A step that fails (#1770 F1): it ends in error, its voices not made.
+if [ -e "$(dirname "$0")/fail-voices" ]; then exit 1; fi
 python3 -c "import json, pathlib, sys; f = pathlib.Path(sys.argv[1], 'voices.json'); kept = json.loads(f.read_text());
-kept['made'] = '2026-12-14T10:31:00+01:00'; f.write_text(json.dumps(kept) + chr(10))" "$1"
+lines = [json.loads(l) for l in pathlib.Path(sys.argv[1], 'transcript.jsonl').read_text().splitlines()];
+made = [l.get('made') for l in lines if l.get('type') == 'complete'];
+kept.update(made='2026-12-14T10:31:00+01:00', aligned_on=made[0], told=[]); f.write_text(json.dumps(kept) + chr(10))" "$1"
 """
 )
 VOICES.chmod(0o755)
@@ -7766,6 +7770,7 @@ def steps_named(now: dt.datetime) -> None:
              "  left: l && l.getClientRects().length ? l.textContent : '', cancel: !!c && !!t && t.contains(c) && c.getClientRects().length > 0,"
              "  steps: [...m.querySelectorAll('ol.steps > li.stage')].map((s) => [s.dataset.step, s.dataset.state,"
              "   s.querySelector('.name')?.textContent ?? null, s.querySelector('.state')?.textContent ?? null, own(s)]),"
+             "  role: m.querySelector('ol.steps')?.getAttribute('role') ?? null,"
              "  logo: !!m.querySelector('.wait-mark'), clock: !!m.querySelector('.by'), bars: !!m.querySelector('.bars')}")
     colours = ("const ground = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor;"
                "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
@@ -7809,6 +7814,8 @@ def steps_named(now: dt.datetime) -> None:
                                                  ["voices", "next", names[1], next_, ["audio-lines"]],
                                                  ["minutes", "next", names[2], next_, ["notebook-pen"]]]
                       and got["icons"] == ["file-text"] and got["cancel"] and not got["logo"] and not got["clock"] and not got["bars"], got)
+                check(f"{short}, {theme}: the steps a list by its role too, which WebKit drops for `list-style: none` under VoiceOver"
+                      " (#1770 F2)", got["role"] == "list", got["role"])
                 gates[0].unlink()
                 both = wait_for(browser, lambda b: states(b) == ["done", "running", "running"], 15)
                 got = browser.execute_script(probe)
@@ -7838,10 +7845,32 @@ def steps_named(now: dt.datetime) -> None:
                 gates[2].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
                 check(f"{short}, {theme}: its voices told apart, the card gone (D232)", gone, browser.execute_script(probe))
+                # #1770 F1: a step that fails while the summary is written is never said « done ». Every state the card
+                # shows is read until the step has ended and the summary still runs.
+                (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")
+                (WORK / "fail-voices").touch()
+                gates[0].touch()
+                gates[1].touch()
+                browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
+                wait_for(browser, lambda b: (b.execute_script(probe) or {}).get("step") == said["hearing"], 10)
+                gates[0].unlink()
+                seen = []
+                def ended(b):
+                    got = b.execute_script(probe) or {}
+                    seen.append([s[:2] for s in got.get("steps", [])])
+                    return got.get("steps") is not None and [s[:2] for s in got["steps"]] == [["transcript", "done"], ["minutes", "running"]]
+                left = wait_for(browser, ended, 15)
+                voices_seen = sorted({state for steps in seen for step, state in steps if step == "voices"})
+                got = browser.execute_script(probe)
+                check(f"{short}, {theme}: a voices step that fails while the summary is written is never « {names[1]} {done[1]} » nor"
+                      " checked: it leaves the card, the summary still running (#1770 F1)",
+                      left and "done" not in voices_seen
+                      and not any("check" in (s[4] or []) for s in got["steps"] if s[0] == "voices"), {"voices": voices_seen, "now": got})
             finally:
                 for gate in gates:
                     gate.unlink(missing_ok=True)
                 (WORK / "call-hearing").unlink(missing_ok=True)
+                (WORK / "fail-voices").unlink(missing_ok=True)
 
 
 def voices_number_asked(now: dt.datetime) -> None:

@@ -102,6 +102,13 @@ fn kept_file(folder: &Path) -> Option<Value> {
         .filter(|kept| kept["contract"] == "voices/v1")
 }
 
+/// Whether the voices step made its voices on the transcript as it stands: a `told` aligned on its `made` (voices/v1).
+/// A step failed, never started, or one on a transcript made since, has not.
+pub fn told(folder: &Path) -> bool {
+    let made = made_of(&lines(folder));
+    made.is_some() && kept_file(folder).is_some_and(|kept| kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref())
+}
+
 /// The number of voices kept for the meeting, given by the person.
 pub fn hint(folder: &Path) -> Option<u32> {
     kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())
@@ -247,8 +254,7 @@ impl Steps {
         let Some(kept) = kept_file(folder).filter(|_| asked(folder, on)) else {
             return Ok(None);
         };
-        let made = made_of(&lines(folder));
-        if !kept["hint"].is_u64() || (kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref()) {
+        if !kept["hint"].is_u64() || told(folder) {
             return Ok(None);
         }
         self.start(folder, model).map(Some)

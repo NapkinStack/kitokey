@@ -653,6 +653,8 @@ function galleryProgress(words) {
   cancel.type = "button";
   label.append(icon(STEP_ICONS.voices), element("b", "", words.voices_making), element("span", "left", fill(words.making_left, 2)), cancel);
   const steps = element("ol", "steps");
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  steps.setAttribute("role", "list");
   steps.append(stageOf("transcript", "done"), stageOf("voices", "running"), stageOf("minutes", "next"));
   made.append(label, steps);
   return made;
@@ -1685,11 +1687,21 @@ function barOf(name) {
   // A voices step comes after a transcript: its transcript done, as a summary that follows one.
   const steps = [
     ...(chained || told ? [["transcript", "done"]] : []),
-    ...(told ? [["voices", telling ? "running" : "done"]] : []),
+    // « done » only once the step made its voices on this transcript (#1770 F1): failed, its model not fetched, or not
+    // started yet, never; on its way, « next »; else the step is not shown.
+    ...(told ? [voicesStage(name, telling)].filter(Boolean) : []),
     ...(writing || chained ? [["minutes", writing ? "running" : "done"]] : []),
   ];
   if (writing) return { step: "minutes", steps, shown: minutes?.kind === "making" ? minutes : null };
   return { step: "voices", steps, shown: null };
+}
+
+// The voices step among the card's, once shown: running, done on this transcript, still on its way, or none.
+function voicesStage(name, telling) {
+  if (telling) return ["voices", "running"];
+  if ((makings.voices_told ?? []).includes(name)) return ["voices", "done"];
+  if ((makings.voices_next ?? []).includes(name)) return ["voices", "next"];
+  return null;
 }
 
 // A step among the card's: its pictogram, a check once done; its name; its state in words, never by a shade alone
@@ -5089,6 +5101,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   task.append(icon(STEP_ICONS.transcript), step, element("span", "left"), cancel);
   // Its steps, each in words: their changes said by the step's own live region, never read again whole (D232).
   const steps = element("ol", "steps");
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  steps.setAttribute("role", "list");
   steps.setAttribute("aria-live", "off");
   making.append(task, steps);
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so

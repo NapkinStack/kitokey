@@ -234,6 +234,9 @@ struct Shell {
     llm: llm::Engine,
     /// The voices steps running, one at most a meeting (ADR-0023, D200): never waited for.
     voices: telling::Steps,
+    /// The meetings whose voices step is on its way — its model fetched, its run not started yet —: said « next » on
+    /// the page, never « done » (D232, #1770 F1).
+    voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -588,6 +591,7 @@ fn main() {
                 saving: Mutex::new(()),
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
+                voices_coming: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -1444,24 +1448,34 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
     }
+    // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
+    let shell = app.state::<Shell>();
+    shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
+    let started = voices_started(&shell, folder, given, on);
+    shell.voices_coming.lock().unwrap().remove(folder);
+    if let Err(error) = started {
+        tracing::error!(detail = %error, "shell.voices_not_started");
+    }
+}
+
+/// The voices step's model fetched, then its run started — registered among those running before it is no longer said
+/// on its way.
+fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
     let Some(listed) = registry::voices(registry::SHIPPED)
         .ok()
         .and_then(|listed| listed.into_iter().next())
     else {
-        return tracing::error!("shell.voices_unlisted");
+        tracing::error!("shell.voices_unlisted");
+        return Ok(());
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
     let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
-    let steps = &app.state::<Shell>().voices;
-    let started = match (given, &model) {
-        (Some(hint), _) => steps.given(folder, hint, model.as_ref(), on),
-        (None, Some(model)) => steps.written(folder, model, on),
-        (None, None) => return,
-    };
-    if let Err(error) = started {
-        tracing::error!(detail = %error, "shell.voices_not_started");
+    match (given, &model) {
+        (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
+        (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
+        (None, None) => Ok(()),
     }
 }
 
@@ -4526,6 +4540,9 @@ struct Makings {
     /// number kept, the step on (D232, ADR-0023).
     voices: Vec<String>,
     voices_next: Vec<String>,
+    /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
+    /// very transcript: only they say it « done » (#1770 F1).
+    voices_told: Vec<String>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -4633,8 +4650,18 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             seconds: since.elapsed().as_secs(),
             then: *shell.hearing_then.lock().unwrap(),
         });
-    let between = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
+    let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
     let writing = shell.writing_minutes.lock().unwrap().clone();
+    let voices_told = shell
+        .between
+        .lock()
+        .unwrap()
+        .iter()
+        .cloned()
+        .chain(writing.clone())
+        .filter(|folder| telling::told(folder))
+        .map(|folder| named(&folder))
+        .collect();
     let by = shell.minutes_by.lock().unwrap().clone();
     let settings = shell.settings();
     let left = time_left(&shell, &settings);
@@ -4669,7 +4696,9 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .filter(|folder| settings.voices && telling::hint(folder).is_some())
             .map(named)
             .into_iter()
+            .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
+        voices_told,
         transcripts_waiting,
         model_needed,
         // The default model coming, not another: one fetch at a time, said as such (D37).
