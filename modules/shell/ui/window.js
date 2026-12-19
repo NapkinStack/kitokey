@@ -7910,7 +7910,6 @@ async function showWelcome(again, words) {
       if (await save()) done();
     });
     let primary;
-    let from = null;
     if (online) {
       primary = button("welcome-go", "button primary", words.welcome_choose, async () => {
         if (!(await save())) return;
@@ -7925,25 +7924,21 @@ async function showWelcome(again, words) {
         done();
       });
     } else if (engine === "whisper" && fetchable) {
-      // The tray's own fetch, its size and host shown first (D36); how far is said where Settings
-      // and the tray say it.
-      // Its verb alone; its size and host the caption beside it, never in the label (D174, as the App Store's « Obtenir »).
-      primary = button("welcome-go", "button primary", words.welcome_fetch, async () => {
+      // The default models still to fetch, their total size in the label, asked before anything is
+      // fetched (D221, App Store Review Guidelines 4.2.3(ii)); fetched in the background, how far is said
+      // where Settings and the tray say it.
+      primary = button("welcome-go", "button primary", fill(words.welcome_fetch, size(shown.first_bytes, words)), async () => {
         if (!(await save())) return;
-        await invoke("model_fetch").catch(() => {});
+        await invoke("first_fetch").catch(() => {});
         done();
       });
-      from = element("p", "says welcome-from", fill(words.fetch_once_from, size(fetchable.bytes, words), fetchable.host));
-      from.id = "welcome-host";
     } else {
       primary = button("welcome-go", "button primary", words.welcome_done, async () => {
         if (await save()) done();
       });
     }
     actions.append(later, primary);
-    made.append(actions);
-    if (from) made.append(from);
-    made.append(said);
+    made.append(actions, said);
     return made;
   };
 

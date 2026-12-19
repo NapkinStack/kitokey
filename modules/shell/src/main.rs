@@ -414,6 +414,7 @@ fn main() {
             sound_check_mark,
             sound_check_close,
             model_fetch,
+            first_fetch,
             model_offered_fetch,
             registry_refresh,
             speech_shown,
@@ -684,6 +685,7 @@ fn main() {
             shortcut(app.handle());
             offers(app.handle());
             ends_on_sigterm(app.handle());
+            first_resumed(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -1443,14 +1445,11 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
     }
-    let Some(listed) = registry::voices(registry::SHIPPED)
-        .ok()
-        .and_then(|listed| listed.into_iter().next())
-    else {
+    let Some(listed) = voices_listed() else {
         return tracing::error!("shell.voices_unlisted");
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
-    let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
+    let model = telling::fetch(&listed, voices_store(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
     let steps = &app.state::<Shell>().voices;
@@ -1461,6 +1460,87 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     };
     if let Err(error) = started {
         tracing::error!(detail = %error, "shell.voices_not_started");
+    }
+}
+
+/// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
+/// `KITOKEY_VOICES_PUBLISHED` names them, segmentation then embedding, separated by `;`.
+fn voices_listed() -> Option<registry::Voices> {
+    let shipped = registry::voices(registry::SHIPPED).ok()?.into_iter().next()?;
+    let Ok(named) = std::env::var("KITOKEY_VOICES_PUBLISHED") else {
+        return Some(shipped);
+    };
+    let (segmentation, embedding) = named.split_once(';')?;
+    Some(registry::Voices {
+        segmentation: published_from(segmentation)?,
+        embedding: published_from(embedding)?,
+        ..shipped
+    })
+}
+
+/// Where the voices' files are asked first: a trial's named files are never asked of the store (D192).
+fn voices_store() -> Option<&'static store::Store<'static>> {
+    if std::env::var("KITOKEY_VOICES_PUBLISHED").is_ok() {
+        None
+    } else {
+        store::BUILT.as_ref()
+    }
+}
+
+/// The default models still to fetch, and their bytes (D221): the default transcription model when it
+/// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
+fn first_models(app: &AppHandle) -> (bool, bool, Vec<Published>, u64) {
+    let settings = app.state::<Shell>().settings();
+    let whisper = settings.model == Settings::default().model && !settings.model.is_file();
+    let llm = !llm_here() && llm_published().is_some();
+    let voices: Vec<Published> = voices_listed()
+        .filter(|_| settings.voices)
+        .map(|listed| vec![listed.segmentation, listed.embedding])
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|published| !models_folder().join(model::file(published)).is_file())
+        .collect();
+    let bytes = u64::from(whisper) * published_at(0).bytes
+        + llm_published().filter(|_| llm).map_or(0, |published| published.bytes)
+        + voices.iter().map(|published| published.bytes).sum::<u64>();
+    (whisper, llm, voices, bytes)
+}
+
+/// Fetches the default models still to fetch, one after the other on this thread (D221): on the first
+/// screen's click, and at a start that finds one a quit cut. Each says how it went where it says it.
+fn first_fetch_now(app: &AppHandle) {
+    let (whisper, llm, voices, _) = first_models(app);
+    if whisper {
+        fetch_now(app, 0);
+    }
+    if llm {
+        llm_fetch_now(app);
+    }
+    for published in voices {
+        let to = models_folder().join(model::file(&published));
+        if let Err(failed) = store::fetch(&published, voices_store(), &to, &mut |_| {}) {
+            tracing::error!(?failed, "shell.voices_model_failed");
+        }
+    }
+}
+
+/// The default models, fetched in the background on the first screen's « Download (x GB) » — the
+/// person's agreement, their size said first (D221, App Store Review Guidelines 4.2.3(ii)).
+#[tauri::command]
+fn first_fetch(app: AppHandle) {
+    std::thread::spawn(move || first_fetch_now(&app));
+}
+
+/// At a start, a default model a quit cut is taken up where it stopped; one cancelled left nothing (D221).
+fn first_resumed(app: &AppHandle) {
+    let (whisper, llm, voices, _) = first_models(app);
+    let folder = models_folder();
+    let begun = (whisper && model::begun(&Settings::default().model))
+        || (llm && model::begun(&folder.join(llm::MODEL)))
+        || voices.iter().any(|published| model::begun(&folder.join(model::file(published))));
+    if begun {
+        let app = app.clone();
+        std::thread::spawn(move || first_fetch_now(&app));
     }
 }
 
@@ -3280,6 +3360,8 @@ struct SettingsShown {
     models: Vec<Model>,
     /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
+    /// The bytes of the default models still to fetch, said on the first screen's button (D221).
+    first_bytes: u64,
     /// The services that hear, offered by name (D63).
     hearing: Vec<providers::Hearing>,
     /// The language meetings are spoken in, none: detected; and those offered first (D65).
@@ -3396,6 +3478,7 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
         languages: spoken::OFFERED.to_vec(),
+        first_bytes: first_models(&app).3,
         offered: offered()
             .iter()
             .enumerate()
@@ -5980,19 +6063,22 @@ fn published_at(index: usize) -> Published {
 
 /// What `KITOKEY_MODEL_PUBLISHED` says of one of the models offered, if it says it.
 fn published_named(index: usize) -> Option<Published> {
-    std::env::var("KITOKEY_MODEL_PUBLISHED").ok().and_then(|named| {
-        let named = named.split(';').nth(index)?.to_owned();
-        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
-            return None;
-        };
-        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
-        let host = address.split('/').nth(2).unwrap_or(address);
-        Some(Published {
-            address: leaked(address),
-            host: leaked(host),
-            bytes: bytes.parse().ok()?,
-            sha256: leaked(sha256),
-        })
+    std::env::var("KITOKEY_MODEL_PUBLISHED")
+        .ok()
+        .and_then(|named| published_from(named.split(';').nth(index)?))
+}
+
+/// A model named for a trial: its address, its size in bytes and its SHA-256, separated by spaces.
+fn published_from(named: &str) -> Option<Published> {
+    let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
+    Some(Published {
+        address: leaked(address),
+        host: leaked(registry::host(address)),
+        bytes: bytes.parse().ok()?,
+        sha256: leaked(sha256),
     })
 }
 
@@ -6089,16 +6175,7 @@ fn model_fetch(app: AppHandle) {
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
 fn llm_published() -> Option<Published> {
     if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
-        let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
-            return None;
-        };
-        let leaked = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
-        return Some(Published {
-            address: leaked(address),
-            host: leaked(registry::host(address)),
-            bytes: bytes.parse().ok()?,
-            sha256: leaked(sha256),
-        });
+        return published_from(&named);
     }
     registry::engine(registry::SHIPPED)
         .ok()
@@ -6121,6 +6198,11 @@ fn llm_offer() -> Option<LlmOffer> {
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
 fn llm_fetch(app: AppHandle) {
+    std::thread::spawn(move || llm_fetch_now(&app));
+}
+
+/// As `llm_fetch`, on this thread: returns once the fetch has ended, or at once when one is on.
+fn llm_fetch_now(app: &AppHandle) {
     let Some(wanted) = llm_published() else {
         return tracing::error!("shell.llm_unlisted");
     };
@@ -6133,8 +6215,7 @@ fn llm_fetch(app: AppHandle) {
     }
     *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
     *shell.llm_failed.lock().unwrap() = None;
-    let app = app.clone();
-    std::thread::spawn(move || {
+    {
         // A model named for a trial (the e2e's fakes) is never asked of the store (D192).
         let shop = if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
             None
@@ -6156,15 +6237,15 @@ fn llm_fetch(app: AppHandle) {
         if outcome.is_err() {
             *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
         }
-        tell(&app, &notice);
+        tell(app, &notice);
         // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
             for folder in waited {
-                write_minutes_from(&app, folder, None, None, true, Cancel::default());
+                write_minutes_from(app, folder, None, None, true, Cancel::default());
             }
         }
-    });
+    }
 }
 
 /// One of the models Settings offer, fetched on the user's click, unless it is there (D37).
@@ -6182,6 +6263,12 @@ fn model_offered_fetch(app: AppHandle, file: String) {
 /// the menu and the waiting transcript is made; cut or refused, it is said, and the entry
 /// takes it up again.
 fn fetch(app: &AppHandle, index: usize) {
+    let app = app.clone();
+    std::thread::spawn(move || fetch_now(&app, index));
+}
+
+/// As `fetch`, on this thread: returns once the fetch has ended, or at once when one is on.
+fn fetch_now(app: &AppHandle, index: usize) {
     let shell = app.state::<Shell>();
     if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
         return;
@@ -6211,8 +6298,7 @@ fn fetch(app: &AppHandle, index: usize) {
     let said = move |app: &AppHandle, held: u64| (index == 0).then(|| words::fetching(app.state::<Shell>().language(), held, wanted.bytes));
     *shell.fetched.lock().unwrap() = Some((file.to_owned(), 0, wanted.bytes));
     label(app, said(app, 0), false);
-    let app = app.clone();
-    std::thread::spawn(move || {
+    {
         let mut shown = String::new();
         let outcome = store::fetch(&wanted, shop.as_ref(), &to, &mut |held| {
             if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
@@ -6221,7 +6307,7 @@ fn fetch(app: &AppHandle, index: usize) {
             let text = words::fetching(app.state::<Shell>().language(), held, wanted.bytes);
             if text != shown {
                 shown.clone_from(&text);
-                label(&app, said(&app, held), false);
+                label(app, said(app, held), false);
             }
         })
         .map_err(|failed| failed.to_string());
@@ -6234,13 +6320,13 @@ fn fetch(app: &AppHandle, index: usize) {
         // The one the transcripts are made with: those in line follow it. Another is chosen
         // in Settings, the choice the user's (D37).
         let chosen = shell.settings().model == to;
-        tell(&app, &words::fetched(&outcome, chosen, shell.language()));
+        tell(app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
             let text = words::download(shell.language(), published().bytes, published().host);
-            return label(&app, Some(text), true);
+            return label(app, Some(text), true);
         }
         if index != 0 {
-            return label(&app, None, true);
+            return label(app, None, true);
         }
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
@@ -6249,9 +6335,9 @@ fn fetch(app: &AppHandle, index: usize) {
         });
         // The meetings in line, none other: fetched from Settings, none may wait (D36).
         if chosen {
-            transcribe_next(&app);
+            transcribe_next(app);
         }
-    });
+    }
 }
 
 /// The tray's menu in the language spoken now (D64): each entry's words, as it stands.

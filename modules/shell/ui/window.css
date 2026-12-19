@@ -648,13 +648,11 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 .welcome-facts dd { margin: 0; display: flex; flex-wrap: wrap; column-gap: 8px; }
 .welcome-facts dd .says::before { content: "· "; }
 .welcome-wait { padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
-.welcome-from { margin-top: -8px; font-size: 13px; text-align: right; }
 .welcome-said:empty { display: none; }
 @media (max-width: 480px) {
   .welcome { padding: 18px; }
   .welcome-facts { grid-template-columns: 1fr; gap: 2px; }
   .welcome-facts dd { margin-bottom: 8px; }
-  .welcome-from { text-align: left; }
 }
 
 /* A meeting's settings (D89, board 4): one row of 32 px controls, their sentences under it. */

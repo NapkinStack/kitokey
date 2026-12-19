@@ -2178,10 +2178,10 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), its last step, under its rows; Settings' summary step,
     /// « On this computer ». When: the summary is written here and the engine's model is not here. At most: no limit. Placeholders: none.
     pub engine_not_here: &'static str,
-    /// The gesture alone, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »); its size
-    /// is the caption beside it, `fetch_once_from`, never in the label (D174).
-    /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
-    /// here yet. At most: one line. Placeholders: none.
+    /// The gesture and the total size of the default models still to fetch, asked before any is
+    /// fetched (D221, App Store Review Guidelines 4.2.3(ii)); never « modèle » (D145).
+    /// Shows: the first run's assistant (D58), its last step's button. When: a default model is not
+    /// here yet. At most: one line. Placeholders: {} the size.
     pub welcome_fetch: &'static str,
     /// Shows: the first run's assistant (D58), under that button. When: Whisper's model is not here
     /// yet. At most: no limit. Placeholders: {} the host.
@@ -3005,7 +3005,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_on: "Remind me to tell participants at the start",
             welcome_reminder_off: "Off (you can turn it on in Settings)",
             engine_not_here: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Set up transcription",
+            welcome_fetch: "Download ({})",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
             welcome_later: "Later",
@@ -3734,7 +3734,7 @@ pub fn window(language: Language) -> Window {
             welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             engine_not_here: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Préparer la transcription",
+            welcome_fetch: "Télécharger ({})",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
             welcome_later: "Plus tard",
