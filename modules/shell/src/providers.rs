@@ -64,6 +64,7 @@ fn keyed(address: &str, route: &str, key: Option<&str>) -> Result<String, Cause>
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .http_status_as_error(false)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let mut asked = agent.get(format!("{}/{route}", address.trim_end_matches('/')));
@@ -146,6 +147,7 @@ pub fn hearing() -> Vec<Hearing> {
 pub fn hearing_listed(address: &str) -> Option<Vec<String>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(5)))
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let asked = format!("{}/models?output_modalities=transcription", address.trim_end_matches('/'));
@@ -194,6 +196,7 @@ pub fn ollama_models(base: &str) -> Vec<String> {
 pub fn ollama_listed(base: &str) -> Option<Vec<String>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(2)))
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let answer = agent.get(format!("{}/api/tags", base.trim_end_matches('/'))).call();
@@ -225,6 +228,7 @@ pub fn ollama_pull(base: &str, model: &str, progress: &mut dyn FnMut(u64, u64)) 
         .timeout_connect(Some(Duration::from_secs(5)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
         .http_status_as_error(false)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let asked = serde_json::json!({ "model": model, "stream": true }).to_string();

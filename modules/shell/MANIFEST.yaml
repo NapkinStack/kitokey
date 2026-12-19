@@ -172,7 +172,9 @@ dependencies:
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, tell_opening, in src/main.rs; the toolkit's plugin, the day it tells a click.
   - name: ureq
-    purpose: Fetches the default model, on the user's word, from where its authors publish it
+    purpose: >
+      Fetches the default model, on the user's word, from where its authors publish it; its TLS rustls,
+      but the system's on the Mac (native-tls: Security.framework, src/tls.rs, D140)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, receive, in src/model.rs; any HTTP client that sends a Range.
   - name: sha2
