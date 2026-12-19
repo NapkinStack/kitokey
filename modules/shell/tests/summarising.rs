@@ -226,7 +226,7 @@ fn cancelled_minutes_end_within_two_seconds_with_what_they_started_the_minutes_t
     )
     .unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-    let (making, events) = Summarising::start(&path, &folder.path().join("session"), "http://localhost:11434/v1", "m", None).unwrap();
+    let (making, events) = Summarising::start(&path, &folder.path().join("session"), "http://localhost:8080/v1", "m", None).unwrap();
     let child = folder.path().join("session/child");
     for _ in 0..50 {
         if fs::read_to_string(&child).is_ok_and(|pid| !pid.trim().is_empty()) {

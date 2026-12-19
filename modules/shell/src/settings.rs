@@ -123,8 +123,8 @@ pub struct Settings {
     pub transcription_provider: Option<String>,
     pub transcription_model: Option<String>,
     pub transcription_agreed: Option<String>,
-    /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Ollama on this
-    /// computer is `http://localhost:11434/v1` —, and the model's name as it knows it. None: not
+    /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Kitokey's own
+    /// engine is `llm::MARKER` —, and the model's name as it knows it. None: not
     /// chosen yet.
     pub minutes_provider: Option<String>,
     pub minutes_model: Option<String>,
