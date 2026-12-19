@@ -429,6 +429,8 @@ with tempfile.TemporaryDirectory() as work:
           info.get("CFBundleName") == "Kitokey" and info.get("CFBundleIdentifier") == "com.napkinstack.Kitokey"
           and info.get("CFBundleShortVersionString") == "1.2.3", info)
     check("it opens the shell, the program that finds the others beside it", info.get("CFBundleExecutable") == "kitokey", info)
+    check("export compliance answered in the bundle: no encryption but the system's and authentication (D140)",
+          info.get("ITSAppUsesNonExemptEncryption") is False, info)
     words = json.load(open(os.path.join(mac, "words.json"), encoding="utf-8"))
     asked = ("NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription")
     check("macOS asks for the microphone and the sound the Mac plays with Kitokey's sentences",
