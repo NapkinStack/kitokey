@@ -1646,8 +1646,9 @@ function paintMakings() {
         chip_.setAttribute("aria-label", words.ring_making);
         chip_.removeAttribute("title");
         // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
-        wakeOnLeave(chip_);
-        chip_.closest(".session")?.addEventListener("blur", () => chip_.classList.remove("hushed"));
+        const wake = () => chip_.classList.remove("hushed");
+        chip_.addEventListener("mouseleave", wake);
+        chip_.closest(".session")?.addEventListener("blur", wake);
       }
       continue;
     }
