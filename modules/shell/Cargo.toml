@@ -72,6 +72,8 @@ windows = { version = "0.62", features = ["ApplicationModel", "Services_Store", 
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tauri-plugin-global-shortcut = "2.4.1"
+# Where the bar was left, opened there again on a screen present (D231); GNOME chooses on Linux.
+tauri-plugin-window-state = "2.5.0"
 
 [dev-dependencies]
 # Reads what a test made against a contract's own schema, as capture's tests do (ADR-0005).

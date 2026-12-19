@@ -179,3 +179,29 @@ fn the_bar_is_440_by_48_its_controls_32() {
     );
     assert_eq!(off_size(&format!("{STYLE}\n#small .record:hover {{ height: 40px }}")).len(), 1);
 }
+
+const MANIFEST: &str = include_str!("../Cargo.toml");
+const SETTINGS: &str = include_str!("../src/settings.rs");
+
+/// D231: on Windows and macOS the bar opens where it was left, kept by Tauri's window-state plugin
+/// for the small window alone and for its place alone (its size is the bar's own, its visibility
+/// the user's); the shell's own keeping (D90's `bar_at`) is gone. GNOME chooses: none on Linux.
+#[test]
+fn the_bars_place_is_kept_by_the_window_state_plugin() {
+    let manifest = MANIFEST.replace("\r\n", "\n");
+    let off_linux = manifest
+        .split_once("[target.'cfg(not(target_os = \"linux\"))'.dependencies]\n")
+        .map_or("", |(_, after)| after.split("\n[").next().unwrap_or(""));
+    assert!(off_linux.contains("\ntauri-plugin-window-state = "), "{off_linux}");
+    let shell = SHELL.replace("\r\n", "\n").split_whitespace().collect::<String>();
+    assert!(
+        shell.contains(
+            "tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION).with_filter(|label|label==\"small\")"
+        ),
+        "the plugin registered for the small window's place"
+    );
+    for gone in ["bar_at", "fn on_a_screen(", "fn bar_moved(", "bar_moved:"] {
+        assert!(!SHELL.contains(gone), "{gone} left in main.rs");
+    }
+    assert!(!SETTINGS.contains("bar_at"), "bar_at left in settings.rs");
+}
