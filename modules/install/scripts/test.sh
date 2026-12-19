@@ -386,6 +386,37 @@ check("it waits for the build's processing, then offers it to the internal group
 done, seen, _ = testflight(["PROCESSING", "INVALID"])
 check("a build App Store Connect refused is offered to no one, and the run says so",
       done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
+# The Mac App Store's listing (D140 c2): docs/store/mac-listing.md, its fields within App Store Connect's limits in
+# English and in French, its notes for App Review on 2.4.5 (iv) and 4.2.3 (i), D137's four views at a Mac's size.
+docs = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", "docs", "store")
+try:
+    listing = open(os.path.join(docs, "mac-listing.md"), encoding="utf-8").read()
+except OSError:
+    listing = ""
+LIMITS = {"Name": 30, "Subtitle": 30, "Promotional text": 170, "Description": 4000, "Keywords": 100}
+def fields(language):
+    part = listing.split(f"\n## {language}\n", 1)[-1].split("\n## ", 1)[0] if f"\n## {language}\n" in listing else ""
+    found = dict(re.findall(r"^\*\*([^*]+)\.\*\* ?(.*?)(?=^\*\*[^*]+\.\*\*|\Z)", part, re.M | re.S))
+    return {name: text.strip() for name, text in found.items()}
+for language in ("English", "Français"):
+    said = fields(language)
+    check(f"the Mac listing in {language}: its name, subtitle, promotional text, description and keywords, within App Store Connect's limits",
+          set(said) >= set(LIMITS) and all(0 < len(said[name].encode()) <= most for name, most in LIMITS.items()),
+          {name: len(text.encode()) for name, text in said.items()})
+notes = listing.split("\n## Notes for App Review\n", 1)[-1].split("\n## ", 1)[0] if "\n## Notes for App Review\n" in listing else ""
+check("its notes for App Review say why the models come after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i)",
+      0 < len(notes.encode()) <= 4000 and all(word in notes for word in ("2.4.5 (iv)", "4.2.3 (i)", "Ollama", "model")), notes[:300])
+def size(path):
+    with open(path, "rb") as image:
+        head = image.read(24)
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+VIEWS = ["1-meeting.png", "2-recording.png", "3-list.png", "4-settings.png"]
+named = re.findall(r"`shots/mac/(en|fr)/([\w-]+\.png)`", listing)
+shots = {(language, name): os.path.join(docs, "shots", "mac", language, name) for language, name in named}
+check("its screenshots: D137's four views in each language, in their order, 2880 × 1800 as App Store Connect asks for the Mac",
+      named == [(language, view) for language in ("en", "fr") for view in VIEWS]
+      and all(os.path.exists(path) and size(path) == (2880, 1800) for path in shots.values()),
+      {key: size(path) if os.path.exists(path) else "missing" for key, path in shots.items()} or named)
 done, seen, _ = testflight(["VALID"], encryption=None)
 check("a build whose export compliance is not answered is offered to no one, and the run says why",
       done.returncode == 0 and not seen["posted"]
