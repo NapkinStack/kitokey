@@ -17941,7 +17941,7 @@ RING_READ = (
     "  role: chip?.getAttribute('role'), label: chip?.getAttribute('aria-label'), title: chip?.getAttribute('title'),"
     "  arc: stroke(ring?.querySelector('.arc')), track: stroke(ring?.querySelector('.track')), behind: chip ? behind(chip) : [],"
     "  accent: role('--color-accent'), edge: role('--color-edge'),"
-    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible'} : null}")
+    "  tip: tip ? {text: tip.textContent, shown: getComputedStyle(tip).visibility === 'visible' && getComputedStyle(tip).opacity !== '0'} : null}")
 
 
 def ring_on_row(now: dt.datetime) -> None:
@@ -18047,7 +18047,7 @@ def cloud_chip_left(now: dt.datetime) -> None:
             " const shape = Object.entries(ICONS).find(([n]) => b.querySelector('svg') && icon(n).innerHTML === b.querySelector('svg').innerHTML)?.[0] ?? null;"
             " const lines = [...document.querySelectorAll('#meeting p, #meeting .left')].filter((p) => p.getClientRects().length && /api\\.example\\.com/.test(p.innerText));"
             " return {w: Math.round(r.width), h: Math.round(r.height), words: b.innerText.trim(), shape, title: b.getAttribute('title'), tabbable: b.tabIndex >= 0,"
-            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' : null, role: t?.getAttribute('role'),"
+            "  name: t ? t.textContent : b.getAttribute('aria-label'), tip: t ? getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0' : null, role: t?.getAttribute('role'),"
             "  focused: document.activeElement === b, lines: lines.length}")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
         browser.set_window_size(1100, 800)
