@@ -3435,3 +3435,34 @@ fn no_sentence_waits_for_its_dash_to_be_rewritten() {
         waiting.join("\n")
     );
 }
+
+/// D223: where a key is kept is said in each system's own word, never « the system keychain »: Apple's Keychain (its
+/// app, « Trousseau d'accès » in French), GNOME's and KDE's keyring (« trousseau de clés »), and Windows' Credential
+/// Manager (« Gestionnaire d'identification »). Each word is checked here for each system, whatever system runs this.
+#[test]
+fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
+    use words::{System, key_store};
+    for (system, english, french) in [
+        (System::MacOs, "Keychain", "le Trousseau d’accès"),
+        (System::Linux, "your keyring", "le trousseau de clés"),
+        (System::Windows, "Credential Manager", "le Gestionnaire d’identification"),
+    ] {
+        assert_eq!(key_store(system, Language::English), english, "{system:?}");
+        assert_eq!(key_store(system, Language::French), french, "{system:?}");
+    }
+    for language in BOTH {
+        let said = words::window(language);
+        let store = key_store(System::current(), language);
+        for (name, sentence) in [
+            ("models_note", said.models_note.to_string()),
+            ("destination_address_said", said.destination_address_said.to_string()),
+            ("key_not_kept", said.key_not_kept.to_string()),
+            ("Failure::Keyring", words::failure(Failure::Keyring, language)),
+        ] {
+            assert!(sentence.contains(store), "{name}, {language:?}: {sentence}");
+            for vague in ["system keychain", "trousseau du système"] {
+                assert!(!sentence.contains(vague), "{name}, {language:?}: {sentence}");
+            }
+        }
+    }
+}
