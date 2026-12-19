@@ -794,32 +794,29 @@ def shot(browser, name: str, outside: str | None = None) -> None:
               " Apple HIG: one default action)", primaries is None or len(primaries) <= 1, primaries)
         theme = next((theme for theme in ("light", "dark") if theme in name.split("-")), None)
         if theme:
-            # Lightness weighed by each pixel's opacity: a window clear around what it draws (the bar's pill, D230)
-            # is measured on what it draws. An image with no alpha weighs every pixel alike, as before.
+            # The recording bar's window clear around its pill (D230): WebKitGTK's screenshot has no alpha and draws
+            # that room black, so the bar is measured on its pill's box alone.
             image = str(Path(folder) / f"{name}.png")
-            def weighed(*crop: str) -> tuple[float, float] | None:
-                """The sum of lightness × opacity over the part, and the sum of opacity, both per pixel of the part's
-                area times the area: (grey sum, opacity sum)."""
-                lit = subprocess.run(["magick", image, *crop, "-background", "black", "-alpha", "remove", "-colorspace", "Gray",
-                                      "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
-                seen = subprocess.run(["magick", image, *crop, "-alpha", "extract", "-format", "%[fx:mean]", "info:"],
-                                      capture_output=True, text=True).stdout.split()
-                if len(lit) != 3 or len(seen) != 1:
-                    return None
-                area = int(lit[1]) * int(lit[2])
-                return float(lit[0]) * area, float(seen[0]) * area
-            whole = weighed()
-            mean = whole[0] / whole[1] if whole and whole[1] > 0 else None
-            said = f"{mean}"
+            pill = browser.execute_script(
+                "const e = document.body.classList.contains('small-window') && document.getElementById('small'); if (!e) return null;"
+                " const r = e.getBoundingClientRect(), d = devicePixelRatio; return [r.x * d, r.y * d, r.width * d, r.height * d].map(Math.round)")
+            crop = ["-crop", f"{pill[2]}x{pill[3]}+{pill[0]}+{pill[1]}", "+repage"] if pill else []
+            said = subprocess.run(["magick", image, *crop, "-colorspace", "Gray", "-format", "%[fx:mean]", "info:"],
+                                  capture_output=True, text=True).stdout.strip()
+            mean = float(said) if said.replace(".", "", 1).isdigit() else None
+            if pill:
+                said = f"{mean} in the pill {pill}"
             box = browser.execute_script(
                 "const e = arguments[0] && document.querySelector(arguments[0]); if (!e || !e.getClientRects().length) return null;"
                 " const r = e.getBoundingClientRect(), d = devicePixelRatio; return [r.x * d, r.y * d, r.width * d, r.height * d].map(Math.round)", outside)
             if mean is not None and box:
                 # The whole image's mean less the box's, weighed by their pixels (#1582: the toast's own ground, at
                 # whatever moment of its pop-in, no longer moves the page's).
-                cut = weighed("-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage")
-                left = (whole[0] - cut[0], whole[1] - cut[1]) if cut else None
-                mean = left[0] / left[1] if left and left[1] > 0 else None
+                size = subprocess.run(["magick", image, *crop, "-format", "%w %h", "info:"], capture_output=True, text=True).stdout.split()
+                part = subprocess.run(["magick", image, "-crop", f"{box[2]}x{box[3]}+{box[0]}+{box[1]}", "+repage",
+                                       "-colorspace", "Gray", "-format", "%[fx:mean] %w %h", "info:"], capture_output=True, text=True).stdout.split()
+                whole, cut = int(size[0]) * int(size[1]), int(part[1]) * int(part[2])
+                mean = (mean * whole - float(part[0]) * cut) / (whole - cut) if whole > cut else None
                 said = f"{mean} outside {outside} {box}"
             check(f"{name}: the screenshot is {theme}", mean is not None and (mean >= 0.6 if theme == "light" else mean <= 0.4), said)
 
