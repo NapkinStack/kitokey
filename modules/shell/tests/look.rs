@@ -2614,6 +2614,27 @@ fn under_forced_colours_a_voices_mark_keeps_its_fill() {
     );
 }
 
+/// #1770 F3: a step of the progress card is a pill drawn by its ground, linked to the next by a line drawn by its
+/// background. Forced colours drop both (CSS Color Adjust 1 §3.1): the pill keeps an edge and the link a line, each in the
+/// system's text colour; the states stay said by their words and the check (WCAG 2.2 SC 1.4.1).
+#[test]
+fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
+    let forced = under_forced_colours(STYLE);
+    assert!(
+        forced_gives(&forced, ".progress .stage", &["border", "border-color"], &["canvastext"]),
+        ".progress .stage: no border in CanvasText under forced colours"
+    );
+    assert!(
+        forced_gives(
+            &forced,
+            ".progress .stage + .stage::before",
+            &["border-top", "border"],
+            &["canvastext"]
+        ),
+        ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+    );
+}
+
 #[test]
 fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline() {
     let forced = under_forced_colours(STYLE);

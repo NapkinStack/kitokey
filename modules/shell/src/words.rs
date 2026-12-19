@@ -2014,14 +2014,29 @@ pub struct Window {
     /// making's line, until the next gesture on it. When: the shell refused to end or take out the
     /// making. At most: no limit. Placeholders: {} why it was refused.
     pub making_cancel_failed: &'static str,
-    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92). Shows: in a
-    /// meeting's page bar, after the step. When: both steps' speeds are known and more than thirty
-    /// seconds are left. At most: « about 100 min ». Placeholders: {} the minutes, rounded.
+    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92, D232). Shows: in a
+    /// meeting's progress card, after the step running. When: both steps' speeds are known, more than thirty
+    /// seconds are left, and the step has run 10 s. At most: « about 100 min left ». Placeholders: {} the
+    /// minutes, rounded.
     pub making_left: &'static str,
-    /// The step to come, under a meeting's page bar while its transcript is made and its summary will
-    /// follow (D153, the audit's mock §1). Shows: a meeting's page, the bar's caption. When: the
-    /// transcript is made and a summary is to follow it. At most: as written. Placeholders: none.
-    pub making_then_minutes: &'static str,
+    /// The voices step running, said as the task of a meeting's progress card (D232, D218's screen 11). Shows:
+    /// a meeting's page, the card's task line. When: the voices step runs and no other step of the card does.
+    /// At most: as written. Placeholders: none.
+    pub voices_making: &'static str,
+    /// The voices step's name among the card's steps (D232), beside « Transcription » and « Compte rendu ».
+    /// Shows: a meeting's progress card. When: the voices step runs, or follows the transcript. At most: as
+    /// written. Placeholders: none.
+    pub step_voices: &'static str,
+    /// A step's state once done, after its name, agreeing with it: the transcript's, the voices', the
+    /// summary's (D232). Shows: a meeting's progress card, beside a check. When: that step is done while
+    /// another runs. At most: as written. Placeholders: none.
+    pub step_done: [&'static str; 3],
+    /// A step's state while it runs, after its name (D232). Shows: a meeting's progress card. When: that
+    /// step runs. At most: as written. Placeholders: none.
+    pub step_running: &'static str,
+    /// A step's state while it waits for the one before, after its name (D232). Shows: a meeting's progress
+    /// card. When: that step is to come. At most: as written. Placeholders: none.
+    pub step_next: &'static str,
     /// Said on its page once the user cancelled its transcript, or its minutes: what was there stays.
     /// Shows: a meeting's page, where its transcript is. When: the user cancelled its transcript.
     /// At most: no limit. Placeholders: none.
@@ -3028,8 +3043,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "Waiting for the transcription model (downloading).",
             making_cancel: "Cancel",
             making_cancel_failed: "Kitokey could not cancel: {}",
-            making_left: "about {} min",
-            making_then_minutes: "Step 1 of 2, then the summary",
+            making_left: "about {} min left",
+            voices_making: "Telling the voices apart",
+            step_voices: "Voices",
+            step_done: ["done", "done", "done"],
+            step_running: "in progress",
+            step_next: "next",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
             record_start: "Start recording",
@@ -3775,8 +3794,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "En attente du modèle de transcription (téléchargement en cours).",
             making_cancel: "Annuler",
             making_cancel_failed: "Kitokey n’a pas pu annuler\u{a0}: {}",
-            making_left: "environ {}\u{a0}min",
-            making_then_minutes: "Étape 1 sur 2, puis le compte rendu",
+            making_left: "environ {}\u{a0}min restantes",
+            voices_making: "Distinction des voix",
+            step_voices: "Voix",
+            step_done: ["faite", "faites", "fait"],
+            step_running: "en cours",
+            step_next: "ensuite",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
             record_start: "Démarrer un enregistrement",
