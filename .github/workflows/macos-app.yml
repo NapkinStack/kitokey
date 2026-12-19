@@ -37,6 +37,8 @@ jobs:
     name: macOS — the app
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      uploaded: ${{ steps.store.outputs.uploaded }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -243,6 +245,7 @@ jobs:
       # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
       # and the upload named in the summary as not run, and why. The build number is the run's.
       - name: The app for the Mac App Store
+        id: store
         env:
           BUILD: ${{ github.run_number }}
           ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
@@ -310,11 +313,13 @@ jobs:
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
               --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
             upload="done"
+            echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi
           {
             echo "### The Mac App Store's build"
             echo "Kitokey $version, build $BUILD, commit $GITHUB_SHA: signed by $signer, packaged."
             echo "Upload to App Store Connect: $upload."
+            if [ "$upload" != done ]; then echo "TestFlight: not run: the upload did not run."; fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
@@ -409,3 +414,32 @@ jobs:
           path: dist/install/Kitokey-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
+
+  # D140's first criterion: the build the app job uploaded, once App Store Connect has processed it, offered on
+  # TestFlight to the internal testers (mac/testflight.py). Calls to an API alone: a Linux runner.
+  testflight:
+    name: macOS — TestFlight
+    needs: app
+    if: needs.app.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build, offered to the internal testers
+        env:
+          BUILD: ${{ github.run_number }}
+          ASC_ISSUER: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_ISSUER_ID || '' }}
+          ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
+          ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
+        run: |
+          apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
+          if ! python3 modules/install/mac/testflight.py "$apple_id" "$BUILD" >"$RUNNER_TEMP/said"; then
+            cat "$RUNNER_TEMP/said"
+            echo "TestFlight, build $BUILD, commit $GITHUB_SHA: failed, see the log." >>"$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/said"
+          said=$(tail -n 1 "$RUNNER_TEMP/said")
+          echo "TestFlight, build $BUILD, commit $GITHUB_SHA: $said." >>"$GITHUB_STEP_SUMMARY"
