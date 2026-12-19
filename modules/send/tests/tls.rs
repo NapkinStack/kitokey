@@ -10,7 +10,9 @@ use std::process::Command;
 fn linked(target: &str) -> Vec<String> {
     let output = Command::new(env!("CARGO"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["tree", "--locked", "--edges", "normal", "--prefix", "none", "--format", "{p}", "--target", target])
+        .args([
+            "tree", "--locked", "--edges", "normal", "--prefix", "none", "--format", "{p}", "--target", target,
+        ])
         .output()
         .unwrap();
     assert!(output.status.success(), "cargo tree: {}", String::from_utf8_lossy(&output.stderr));
@@ -37,6 +39,9 @@ fn on_linux_and_windows_the_program_keeps_rustls() {
     for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
         let linked = linked(target);
         assert!(linked.iter().any(|name| name == "rustls"), "{target}: no rustls in {linked:?}");
-        assert!(!linked.iter().any(|name| name == "native-tls"), "{target}: native-tls in {linked:?}");
+        assert!(
+            !linked.iter().any(|name| name == "native-tls"),
+            "{target}: native-tls in {linked:?}"
+        );
     }
 }

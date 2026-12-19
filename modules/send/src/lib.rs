@@ -14,6 +14,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use ureq::Agent;
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 use url::{Host, Url};
@@ -304,6 +305,7 @@ pub(crate) fn agent(policy: Policy) -> Agent {
         .https_only(policy.https_only)
         .timeout_global(Some(policy.bound))
         .timeout_connect(Some(policy.bound / 3))
+        .tls_config(tls())
         .build();
     Agent::with_parts(
         config,
@@ -313,6 +315,19 @@ pub(crate) fn agent(policy: Policy) -> Agent {
             reachable: policy.reachable,
         },
     )
+}
+
+/// The connection's TLS: rustls with its own roots, but on the Mac the system's TLS and roots, so that the
+/// program links no cryptography of its own there (D140, the Mac App Store's export compliance).
+fn tls() -> TlsConfig {
+    if cfg!(target_os = "macos") {
+        TlsConfig::builder()
+            .provider(TlsProvider::NativeTls)
+            .root_certs(RootCerts::PlatformVerifier)
+            .build()
+    } else {
+        TlsConfig::default()
+    }
 }
 
 /// Whether a failure came before anything was sent, or after: only a failure to resolve or to connect
