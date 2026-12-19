@@ -4522,6 +4522,10 @@ struct Makings {
     transcript: Option<Hearing>,
     /// Between their transcript and their summary, not yet in line (D92).
     between: Vec<String>,
+    /// The meetings whose voices step runs, and the one whose step follows the transcript being made: its
+    /// number kept, the step on (D232, ADR-0023).
+    voices: Vec<String>,
+    voices_next: Vec<String>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -4656,6 +4660,16 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         transcript,
         between,
+        voices: shell.voices.running().iter().map(|folder| named(folder)).collect(),
+        voices_next: shell
+            .hearing
+            .lock()
+            .unwrap()
+            .as_deref()
+            .filter(|folder| settings.voices && telling::hint(folder).is_some())
+            .map(named)
+            .into_iter()
+            .collect(),
         transcripts_waiting,
         model_needed,
         // The default model coming, not another: one fetch at a time, said as such (D37).

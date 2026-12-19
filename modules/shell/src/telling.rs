@@ -254,6 +254,19 @@ impl Steps {
         self.start(folder, model).map(Some)
     }
 
+    /// The meetings whose step runs now, for the page's progress card (D232): a run ended, or stopped, is not.
+    pub fn running(&self) -> Vec<PathBuf> {
+        let running = self.running.lock().unwrap();
+        let mut folders: Vec<PathBuf> = running
+            .iter()
+            .filter(|(_, run)| !run.stopped.load(Ordering::SeqCst))
+            .filter(|(_, run)| run.program.lock().is_ok_and(|mut child| matches!(child.try_wait(), Ok(None))))
+            .map(|(folder, _)| folder.clone())
+            .collect();
+        folders.sort();
+        folders
+    }
+
     /// Stops every run: Kitokey is quitting. What is kept is the number; the step runs again then.
     pub fn end(&self) {
         for (_, run) in self.running.lock().unwrap().drain() {

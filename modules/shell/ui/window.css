@@ -540,16 +540,10 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
-/* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
-   the step, for how long, what is left, « Annuler » at its end —, a track per step, the step to come in a caption.
-   The window adds the steps' states alone: done full, running moving across, to come its track, said by the caption. */
+/* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
+   the step running, what is left, « Annuler » at its end —, then its steps, each named with its state. */
 #making .task { flex-wrap: wrap; }
-#making .by { color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
 #making .cancel { margin-left: auto; }
-#making .caption { margin: 0; color: var(--color-text-soft); font-size: var(--fs-caption); }
-#making .bar[data-state="next"] > i { width: 0; }
-#making .bar[data-state="running"] > i { width: 40%; animation: progress-travel calc(var(--d-loop) * 7 / 6) var(--ease-in-out) infinite; }
-@keyframes progress-travel { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 /* D202 (PDR-0011 4, D201's board 1-2): the question after a call, a card under the making — its legend, its hint, the
    answers the design system's segmented control, each 44 px (WCAG 2.2 2.5.8); answered, one line and « Modifier ». */
 #voices-asked { padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--color-surface); }
@@ -565,9 +559,6 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 #voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
 #voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-/* Still, never a partial fill, which reads as progress: the whole track striped --color-accent on --color-sunken, a
-   pattern a step done (one fill) does not have (WCAG 2.2 SC 2.3.3, 1.4.1; #954). */
-@media (prefers-reduced-motion: reduce) { #making .bar[data-state="running"] > i { width: 100%; animation: none; background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, transparent 6px 10px); } }
 
 /* The first run's assistant (D58's board): one card, centred, alone in the window; its answers
    are radio cards, the setting said in a tinted band, then plain rows. */
