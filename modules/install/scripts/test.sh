@@ -311,6 +311,85 @@ steps = ('plutil -replace CFBundleVersion -string "$build"', 'cp "$here/embedded
 check("store.sh: the build number, the profile inside, each program signed then the bundle, then the package (D134 c3)",
       all(step in store for step in steps) and [store.index(step) for step in steps] == sorted(store.index(step) for step in steps)
       and '--component "$app" /Applications' in store and '${installer:+--sign "$installer"}' in store, store)
+# TestFlight (D140 c1): testflight.py, against an App Store Connect played here — the build processed, then offered to
+# the internal groups that do not already take every build; never to an external one, never a build Apple refused.
+import base64, http.server, threading
+def testflight(states, encryption=False):
+    seen = {"posted": [], "tokens": [], "asked": 0}
+    class Connect(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+        def answer(self, code, body=None):
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            if body is not None:
+                self.wfile.write(json.dumps(body).encode())
+        def do_GET(self):
+            seen["tokens"].append(self.headers.get("Authorization", ""))
+            if self.path.startswith("/v1/builds?") and "filter%5Bapp%5D=6848149285" in self.path and "filter%5Bversion%5D=659" in self.path:
+                state = states[min(seen["asked"], len(states) - 1)]
+                seen["asked"] += 1
+                self.answer(200, {"data": [{"type": "builds", "id": "b-659", "attributes": {
+                    "version": "659", "processingState": state, "usesNonExemptEncryption": encryption}}]})
+            elif self.path.startswith("/v1/apps/6848149285/betaGroups"):
+                self.answer(200, {"data": [
+                    {"type": "betaGroups", "id": "g-team", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": False}},
+                    {"type": "betaGroups", "id": "g-all", "attributes": {"name": "All", "isInternalGroup": True, "hasAccessToAllBuilds": True}},
+                    {"type": "betaGroups", "id": "g-out", "attributes": {"name": "Public", "isInternalGroup": False, "hasAccessToAllBuilds": False}}]})
+            else:
+                self.answer(404, {"errors": [{"status": "404"}]})
+        def do_POST(self):
+            seen["tokens"].append(self.headers.get("Authorization", ""))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen["posted"].append((self.path, body))
+            self.answer(204)
+    server = http.server.HTTPServer(("127.0.0.1", 0), Connect)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory() as keys:
+        key = os.path.join(keys, "AuthKey.p8")
+        subprocess.run(f"openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out {key}",
+                       shell=True, check=True)
+        env = {**os.environ, "ASC_API": f"http://127.0.0.1:{server.server_port}", "ASC_EVERY": "0", "ASC_ISSUER": "issuer-1",
+               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read()}
+        done = subprocess.run([sys.executable, os.path.join(mac, "testflight.py"), "6848149285", "659"],
+                              capture_output=True, text=True, env=env, timeout=60)
+        subprocess.run(f"openssl pkey -in {key} -pubout -out {key}.pub", shell=True, check=True)
+        signed = False
+        if seen["tokens"] and seen["tokens"][0].startswith("Bearer "):
+            head, claims, signature = seen["tokens"][0][7:].split(".")
+            raw = base64.urlsafe_b64decode(signature + "==")
+            def integer(half):
+                half = half.lstrip(b"\0")
+                half = b"\0" + half if half[0] & 0x80 else half
+                return b"\x02" + bytes([len(half)]) + half
+            body = integer(raw[:32]) + integer(raw[32:])
+            with open(os.path.join(keys, "sig"), "wb") as out:
+                out.write(b"\x30" + bytes([len(body)]) + body)
+            with open(os.path.join(keys, "signed"), "w") as out:
+                out.write(f"{head}.{claims}")
+            verified = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{key}.pub", "-signature",
+                                       os.path.join(keys, "sig"), os.path.join(keys, "signed")], capture_output=True)
+            decoded = [json.loads(base64.urlsafe_b64decode(part + "==")) for part in (head, claims)]
+            signed = (verified.returncode == 0 and decoded[0] == {"alg": "ES256", "kid": "KEY1234567", "typ": "JWT"}
+                      and decoded[1]["iss"] == "issuer-1" and decoded[1]["aud"] == "appstoreconnect-v1"
+                      and 0 < decoded[1]["exp"] - decoded[1]["iat"] <= 1200)
+    server.shutdown()
+    return done, seen, signed
+done, seen, signed = testflight(["PROCESSING", "PROCESSING", "VALID"])
+check("testflight.py: a token App Store Connect takes — ES256, the key's id, the issuer, 20 minutes at most (D140 c1)",
+      signed, seen["tokens"][:1])
+check("it waits for the build's processing, then offers it to the internal group that does not take every build, only",
+      done.returncode == 0 and seen["asked"] == 3
+      and seen["posted"] == [("/v1/betaGroups/g-team/relationships/builds", {"data": [{"type": "builds", "id": "b-659"}]})]
+      and done.stdout.strip().splitlines()[-1] == "offered to: Team, All", [done, seen])
+done, seen, _ = testflight(["PROCESSING", "INVALID"])
+check("a build App Store Connect refused is offered to no one, and the run says so",
+      done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
+done, seen, _ = testflight(["VALID"], encryption=None)
+check("a build whose export compliance is not answered is offered to no one, and the run says why",
+      done.returncode == 0 and not seen["posted"]
+      and done.stdout.strip().splitlines()[-1] == "not offered: export compliance not answered", [done, seen])
 with tempfile.TemporaryDirectory() as work:
     app = os.path.join(work, "Kitokey.app")
     subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
