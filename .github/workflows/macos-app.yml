@@ -189,13 +189,54 @@ jobs:
           while pgrep -x kitokey >/dev/null; do sleep 1; done
           # Opened again (welcomed by the first start): `--window` opens the compact bar, which at rest asks
           # kitokey-capture what microphones there are (microphones_listed): a helper the sandboxed shell starts.
+          # A helper that inherits has no « Sandbox apply » of its own: the kernel logs it for the shell alone.
+          unread() {
+            cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.microphones_unread"' || true
+          }
+          unread_before=$(unread)
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app" --args --window
-          applied kitokey-capture "$since"
+          applied kitokey "$since"
+          shell=$(kernel "$since" 'eventMessage CONTAINS "Sandbox apply: kitokey["' \
+            | grep -m1 'Sandbox apply: kitokey\[')
+          pid=${shell##*Sandbox apply: kitokey[}
+          pid=${pid%%]*}
+          # The helper executed after the shell was sandboxed (AMFI's line, the kernel's), the shell the only
+          # Kitokey running: its parent. The AMFI line names no parent.
+          for _ in $(seq 10); do
+            helper=$(kernel "$since" 'eventMessage CONTAINS "MacOS/kitokey-capture"' \
+              | grep -m1 "AMFI: '.*/MacOS/kitokey-capture'" || true)
+            [ -n "$helper" ] && break
+            sleep 1
+          done
+          if [ -z "$helper" ]; then
+            echo "::error::kitokey-capture not executed within 10 s of the shell's start"
+            kernel "$since" 'eventMessage CONTAINS "kitokey"' | tail -30; exit 1
+          fi
+          echo "$helper"
+          if ! [[ "${helper:0:23}" > "${shell:0:23}" ]]; then
+            echo "::error::kitokey-capture executed before the shell was sandboxed"; exit 1
+          fi
+          test "$(pgrep -x kitokey)" = "$pid"
+          # Signed to inherit, and nothing else.
+          capture=$unpacked/Kitokey.app/Contents/MacOS/kitokey-capture
+          codesign -d --entitlements :- "$capture" >"$RUNNER_TEMP/capture.plist"
+          python3 - "$RUNNER_TEMP/capture.plist" <<'PY'
+          import plistlib, sys
+          keys = sorted(plistlib.load(open(sys.argv[1], "rb")))
+          print("kitokey-capture:", keys)
+          sys.exit(keys != ["com.apple.security.app-sandbox", "com.apple.security.inherit"])
+          PY
+          # It listed: 10 s on, the shell logged no microphones unread, and no helper ended for want
+          # of a sandbox.
+          sleep 10
+          if [ "$(unread)" -gt "$unread_before" ]; then
+            echo "::error::the shell could not read the microphones"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
           pkill -x kitokey
-          # And no helper ended for want of a sandbox to inherit.
           crashed=$(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep '^kitokey-' || true)
           if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
+          echo "kitokey-capture ran in the shell's sandbox, and listed"
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
