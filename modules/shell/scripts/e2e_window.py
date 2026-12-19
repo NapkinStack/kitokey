@@ -184,10 +184,25 @@ if [ -e "$(dirname "$0")/hold-hearing" ]; then
   echo $$ > "$(dirname "$0")/held-hearing"; ( trap '' TERM; exec sleep 60 ) & echo $! > "$(dirname "$0")/held-hearing-child"; sleep 60; exit 0
 fi
 context=$(python3 -c "$CONTEXT" "$1")
+# A call heard (D232): its transcript holds a line of the call's track and is dated, so that the voices step follows it.
+if [ -e "$(dirname "$0")/call-hearing" ]; then
+  printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"On commence ?"}\\n{"type":"segment","speaker":"others","track":"remote","start":1.5,"end":2.5,"text":"Oui."}\\n{"type":"complete","duration":3.0,"made":"2026-12-14T10:30:00+01:00"}\\n' "$engine" "$model" "$context" > "$1/transcript.jsonl"
+  exit 0
+fi
 printf '{"type":"header","contract":"transcript/v1","engine":"%s","model":"%s","language":null,"context":%s}\\n{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Refait avec %s."}\\n{"type":"complete","duration":1.0}\\n' "$engine" "$model" "$context" "$model" > "$1/transcript.jsonl"
 """
 )
 HEARING.chmod(0o755)
+# The voices step played (D232): held while `gate-voices` is there, then its voices made, as the real step marks them.
+VOICES = WORK / "kitokey-voices"
+VOICES.write_text(
+    """#!/bin/sh
+while [ -e "$(dirname "$0")/gate-voices" ]; do sleep 0.1; done
+python3 -c "import json, pathlib, sys; f = pathlib.Path(sys.argv[1], 'voices.json'); kept = json.loads(f.read_text());
+kept['made'] = '2026-12-14T10:31:00+01:00'; f.write_text(json.dumps(kept) + chr(10))" "$1"
+"""
+)
+VOICES.chmod(0o755)
 # The context of a session's folder as both steps read it — trimmed, none when nothing is left —,
 # quoted as JSON, for the two programs played above.
 os.environ["CONTEXT"] = (
@@ -7750,6 +7765,108 @@ def speakers_by_line(now: dt.datetime) -> None:
     given = [line for line in logged if "shell.voice_given" in line]
     check("each naming is logged, never a name", len(given) >= 3 and not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
           [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
+
+
+def steps_named(now: dt.datetime) -> None:
+    """EB. D232, D218's screen 11: while a call's recording is made, its page's progress card names each step — the
+    transcript, the voices, the summary —, each with its pictogram and its state in words: done with a check, running,
+    next; the task line the step running, its pictogram and its name, « Annuler » for a step that has one; no logo, no
+    clock. The voices step runs beside the summary (ADR-0023): each says its own state. The words and pictograms at
+    4.5:1 on their ground (WCAG 2.2 SC 1.4.3, 1.4.11); axe; the layout audit. In French light, in English dark."""
+    print("EB. the steps after a recording: each named, its pictogram, its state in words, no logo (D232, D218's screen 11)")
+    model = WORK / "steps-named-model.bin"
+    model.write_bytes(b"\0" * 16)
+    settings = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
+                'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n')
+    # The voices model on disk, never fetched by a run (D200 fetches what is absent).
+    data = WORK / "data-steps-named"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / name).write_bytes(b"\0" * 16)
+    probe = ("const m = document.getElementById('making'); if (!m || !m.getClientRects().length) return null;"
+             " const t = m.querySelector('.task'), l = m.querySelector('.left'), c = document.getElementById('making-cancel');"
+             " const own = (e) => e ? [...e.querySelectorAll('svg')].filter((g) => !g.closest('button')).map((g) => g.getAttribute('data-icon')) : null;"
+             " return {step: document.getElementById('making-step')?.textContent ?? null, icons: own(t),"
+             "  left: l && l.getClientRects().length ? l.textContent : '', cancel: !!c && !!t && t.contains(c) && c.getClientRects().length > 0,"
+             "  steps: [...m.querySelectorAll('ol.steps > li.step')].map((s) => [s.dataset.step, s.dataset.state,"
+             "   s.querySelector('.name')?.textContent ?? null, s.querySelector('.state')?.textContent ?? null, own(s)]),"
+             "  logo: !!m.querySelector('.wait-mark'), clock: !!m.querySelector('.by'), bars: !!m.querySelector('.bars')}")
+    colours = ("const ground = (e) => { for (let x = e; x; x = x.parentElement) { const b = getComputedStyle(x).backgroundColor;"
+               "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
+               " return [...document.querySelectorAll('#making ol.steps > li.step')].map((s) => [s.dataset.state, ground(s),"
+               "  ...[s.querySelector('.name'), s.querySelector('.state'), s.querySelector('svg')].map((e) => e ? getComputedStyle(e).color : null)])")
+    rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
+    states = lambda b: [s[1] for s in (b.execute_script(probe) or {}).get("steps", [])]
+    gates = [WORK / name for name in ("gate-hearing", "gate-minutes", "gate-voices")]
+    for language, short, theme, said in (
+        ("fr_FR.UTF-8", "fr", "light", {"hearing": "Transcription en cours", "writing": "Rédaction du compte rendu", "telling": "Distinction des voix",
+                                        "names": ["Transcription", "Voix", "Compte rendu"], "done": ["faite", "faites", "fait"],
+                                        "running": "en cours", "next": "ensuite"}),
+        ("en_US.UTF-8", "en", "dark", {"hearing": "Transcribing", "writing": "Writing summary", "telling": "Telling the voices apart",
+                                       "names": ["Transcript", "Voices", "Summary"], "done": ["done", "done", "done"],
+                                       "running": "in progress", "next": "next"}),
+    ):
+        meetings = WORK / f"steps-named-{short}"
+        meeting = meetings / "2026-12-14_10-30"
+        session(meeting, now - dt.timedelta(hours=1), 1, {"local.wav": 1000, "remote.wav": 1000})
+        # The number of people given while the recording ended (D202): the voices step follows the transcript.
+        (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")
+        window = Window(meetings, language, settings)
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(VOICES))
+        if theme == "dark":
+            window.env.update(GTK_THEME="Adwaita:dark")
+        names, done, running, next_ = said["names"], said["done"], said["running"], said["next"]
+        with window as browser:
+            for gate in gates:
+                gate.touch()
+            (WORK / "call-hearing").touch()
+            try:
+                browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+                wait_for(browser, lambda b: b.find_element(By.ID, "meeting").is_displayed(), 10)
+                browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
+                first = wait_for(browser, lambda b: (b.execute_script(probe) or {}).get("step") == said["hearing"], 10)
+                got = browser.execute_script(probe)
+                check(f"{short}, {theme}: while its transcript is made, each step named with its pictogram and its state in words —"
+                      f" « {names[0]} {running} », « {names[1]} {next_} », « {names[2]} {next_} » —; the task line the transcript's"
+                      " pictogram and name, « Annuler » in it; no logo, no clock, no bar (D232, D218's screen 11)",
+                      first and got["steps"] == [["transcript", "running", names[0], running, ["file-text"]],
+                                                 ["voices", "next", names[1], next_, ["audio-lines"]],
+                                                 ["minutes", "next", names[2], next_, ["notebook-pen"]]]
+                      and got["icons"] == ["file-text"] and got["cancel"] and not got["logo"] and not got["clock"] and not got["bars"], got)
+                gates[0].unlink()
+                both = wait_for(browser, lambda b: states(b) == ["done", "running", "running"], 15)
+                got = browser.execute_script(probe)
+                check(f"{short}, {theme}: its transcript written, the voices and the summary run side by side: « {names[0]} {done[0]} » with a check,"
+                      f" « {names[1]} {running} », « {names[2]} {running} »; the task line the summary's, « Annuler » in it (D232, ADR-0023)",
+                      both and got["steps"] == [["transcript", "done", names[0], done[0], ["check"]],
+                                                ["voices", "running", names[1], running, ["audio-lines"]],
+                                                ["minutes", "running", names[2], running, ["notebook-pen"]]]
+                      and got["step"] == said["writing"] and got["icons"] == ["notebook-pen"] and got["cancel"], got)
+                seen = [(state, round(min(contrast(rgb(c), rgb(behind)) for c in (name, word, glyph) if c), 2))
+                        for state, behind, name, word, glyph in browser.execute_script(colours)]
+                check(f"{short}, {theme}: each step's name, state and pictogram at 4.5:1 at least on its ground (WCAG 2.2 SC 1.4.3, 1.4.11)",
+                      len(seen) == 3 and all(ratio >= 4.5 for _, ratio in seen), seen)
+                print(f"        {short}, {theme}, measured: {seen}")
+                violations = axe_violations(browser)
+                check(f"{short}, {theme}: the steps shown, axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
+                shot_themed(browser, f"d232-steps-{short}-{theme}", theme)
+                gates[1].unlink()
+                alone = wait_for(browser, lambda b: states(b) == ["done", "running", "done"], 15)
+                got = browser.execute_script(probe)
+                check(f"{short}, {theme}: its summary written, the voices still told apart: « {names[2]} {done[2]} » with a check; the task line"
+                      " the voices' pictogram and name, no « Annuler », the voices step having none (D232)",
+                      alone and got["steps"] == [["transcript", "done", names[0], done[0], ["check"]],
+                                                 ["voices", "running", names[1], running, ["audio-lines"]],
+                                                 ["minutes", "done", names[2], done[2], ["check"]]]
+                      and got["step"] == said["telling"] and got["icons"] == ["audio-lines"] and not got["cancel"], got)
+                gates[2].unlink()
+                gone = wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
+                check(f"{short}, {theme}: its voices told apart, the card gone (D232)", gone, browser.execute_script(probe))
+            finally:
+                for gate in gates:
+                    gate.unlink(missing_ok=True)
+                (WORK / "call-hearing").unlink(missing_ok=True)
 
 
 def voices_number_asked(now: dt.datetime) -> None:
@@ -24777,6 +24894,7 @@ def main() -> int:
     cloud_chip_left(now)
     previous_transcript_back(now)
     page_one_bar(now)
+    steps_named(now)
     page_estimate(now)
     recording_found(now)
     recording_found_not_forgotten(now)
