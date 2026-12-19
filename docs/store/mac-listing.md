@@ -1,0 +1,113 @@
+# Kitokey — the Mac App Store's listing
+
+The words App Store Connect is given for macOS, kept here (D140, [ADR-0022](../adr/0022-macos-sold-through-the-mac-app-store.md)).
+They reuse the Microsoft Store's [listing](listing.md) where the product is the same, and claim only what the
+product does on macOS today. Limits, as App Store Connect counts them: name and subtitle 30 characters, promotional
+text 170, description 4000, keywords 100, notes for App Review 4000; `modules/install/scripts/test.sh` checks each,
+in bytes, which is stricter for the French accents.
+
+Not said yet, on purpose: the Mac App Store's trial ([PDR-0010](../pdr/0010-on-macos-a-14-day-trial-through-the-mac-app-store.md))
+is D139's, deferred while testers do not buy (cycle 19). Its paragraph, and the notes' word on the two in-app
+purchases (App Review 2.1 (b)), are added with it, before the paid release.
+
+Not submitted before D221 is merged: the notes below describe its first start, amended by the decider on
+2026-12-19 for App Review 4.2.3 (ii) — the first screen says the total size, and nothing is downloaded before its
+« Download » button.
+
+## Screenshots
+
+D137's four views, the same scenes and captions as the Microsoft Store's ([listing.md](listing.md#screenshots)),
+made by the shell's window e2e at 2880 × 1800, one of the four 16:10 sizes App Store Connect takes for the Mac
+(1280 × 800, 1440 × 900, 2560 × 1600, 2880 × 1800). Uploaded in this order:
+
+- English: `shots/mac/en/1-meeting.png`, `shots/mac/en/2-recording.png`, `shots/mac/en/3-list.png`, `shots/mac/en/4-settings.png`
+- Français : `shots/mac/fr/1-meeting.png`, `shots/mac/fr/2-recording.png`, `shots/mac/fr/3-list.png`, `shots/mac/fr/4-settings.png`
+
+## English
+
+**Name.** Kitokey
+
+**Subtitle.** Meeting minutes, on your Mac
+
+**Promotional text.** Be in the meeting. Kitokey records your call, transcribes it and writes its minutes on your Mac. No bot joins the call, no account is asked for.
+
+**Description.**
+Stay in the conversation: Kitokey records your call, transcribes it and writes its minutes, with
+highlights, actions and key points. The minutes are written by an AI language model, on your Mac by
+default. No bot joins your meeting, and no account is asked for.
+
+Your meetings stay on your Mac. Transcript and minutes are made there by default. If you prefer a
+service you trust, you choose it, with your own key, and you see where a meeting goes before anything
+is sent. A meeting you say confidential never leaves.
+
+You tell the other participants that you are recording: Kitokey shows them nothing, and reminds you to.
+
+What it downloads: at first start, Kitokey says the size of its models — the speech model (874 MB), the
+summary model (5.0 GB) and the voices' model (34 MB) — and downloads them when you click « Download ».
+Choose a service instead, and none is needed.
+
+Features:
+- Records your microphone and your Mac's sound, in any call application
+- No bot in the call, no account
+- Transcript and minutes on your Mac by default
+- Actions listed by who, what and by when
+- Listen again from any line; correct a line of the transcript
+- Minutes copied in one click, to paste where you write
+- A confidential meeting stays on this Mac
+
+**Keywords.** meeting minutes,meeting notes,transcription,call recorder,offline,summary,action items
+
+## Français
+
+**Name.** Kitokey
+
+**Subtitle.** Le compte rendu, sur votre Mac
+
+**Promotional text.** Soyez dans la réunion. Kitokey enregistre votre appel, le transcrit et en écrit le compte rendu sur votre Mac. Aucun robot dans l'appel, aucun compte.
+
+**Description.**
+Restez dans la conversation : Kitokey enregistre votre appel, le transcrit et en écrit le compte
+rendu, avec les points saillants, les actions et les points clés. Le compte rendu est rédigé par un
+modèle de langage (IA), sur votre Mac par défaut. Aucun robot ne rejoint votre réunion, et aucun compte
+n'est demandé.
+
+Vos réunions restent sur votre Mac. La transcription et le compte rendu s'y font par défaut. Si vous
+préférez un service en qui vous avez confiance, vous le choisissez, avec votre propre clé, et vous voyez
+où part une réunion avant tout envoi. Une réunion dite confidentielle ne part jamais.
+
+C'est à vous de prévenir les autres participants que vous enregistrez : Kitokey ne leur montre rien, et
+vous le rappelle.
+
+Ce qu'il télécharge : au premier démarrage, Kitokey dit la taille de ses modèles — le modèle de parole
+(874 Mo), le modèle de rédaction (5,0 Go) et celui des voix (34 Mo) — et les télécharge quand vous
+cliquez sur « Télécharger ». Choisissez plutôt un service, et aucun n'est nécessaire.
+
+Fonctionnalités :
+- Enregistre votre micro et le son de votre Mac, dans toute application d'appel
+- Pas de robot dans l'appel, pas de compte
+- Transcription et compte rendu sur votre Mac par défaut
+- Actions rangées par qui, quoi et pour quand
+- Réécoutez depuis une ligne ; corrigez une ligne de la transcription
+- Compte rendu copié en un clic, à coller là où vous écrivez
+- Une réunion confidentielle reste sur ce Mac
+
+**Keywords.** compte rendu,notes de réunion,transcription,enregistreur,hors ligne,résumé,actions
+
+## Notes for App Review
+
+Kitokey records a meeting from its window or its menu bar item: « Start recording », then « Stop ». No account
+and no sign-in: there is no demo account to give.
+
+Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcribes and writes minutes with
+machine-learning models run on the Mac. They are data files read by the code you review — the speech model
+(Whisper large-v3-turbo, 874 MB), the summary model (Qwen3 8B, 5.0 GB) and the voices' model (34 MB) —, never
+code: nothing downloaded adds a feature or changes the app. At first start, the first screen says their total
+size and downloads them only when the user clicks « Download »; they come from Kitokey's own storage, or from
+huggingface.co when it does not answer, and each file is checked against its signed SHA-256 before use. The
+user may instead choose an online service with their own key, and then nothing is downloaded.
+
+Kitokey works on its own (4.2.3 (i)): its engines are inside the app. It never needs Ollama, nor any other app;
+a person who already runs an Ollama server may name it in Settings, as one more option. Until a model is on the
+Mac, a meeting is still recorded, and the window says what waits.
+
+The microphone and the Mac's sound are recorded only during a recording the user starts; macOS asks for both.
