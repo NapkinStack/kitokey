@@ -267,6 +267,33 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     assert_eq!(telling::Read::of(&folder).voice("remote", 0.0), None);
 }
 
+#[test]
+fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let shown = |folder: &Path| match telling::shown(folder) {
+        kitokey_shell::meeting::Read::Present(transcript) => {
+            transcript.segments.into_iter().map(|segment| segment.voice).collect::<Vec<_>>()
+        }
+        other => panic!("{other:?}"),
+    };
+    let told = |aligned_on: &str| {
+        format!(
+            r#"{{"contract":"voices/v1","hint":2,"aligned_on":"{aligned_on}","engine":"e","model":"m","made":"{MADE}","told":[{{"track":"remote","start":0.0,"voice":"1"}},{{"track":"remote","start":6.0,"voice":"2"}}]}}"#
+        )
+    };
+    let given = Some("#Léa".to_string());
+    assert_eq!(shown(&folder), vec![None, None, given.clone()], "none told: the transcript's own");
+    fs::write(folder.join(telling::FILE), told(MADE)).unwrap();
+    assert_eq!(
+        shown(&folder),
+        vec![Some("1".to_string()), None, given.clone()],
+        "told on this transcript, the person's word first"
+    );
+    fs::write(folder.join(telling::FILE), told("2026-12-14T09:00:00+01:00")).unwrap();
+    assert_eq!(shown(&folder), vec![None, None, given], "told on another transcript: not read");
+}
+
 /// A played host: answers each request with `body`, gives the request lines it was asked.
 fn played(bodies: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

@@ -173,6 +173,21 @@ impl Read {
     }
 }
 
+/// The transcript as the meeting's page shows it (D202): each line's voice read as `Read::voice` says, a person's
+/// word first, then the step's.
+pub fn shown(folder: &Path) -> crate::meeting::Read<crate::meeting::Transcript> {
+    let mut shown = crate::meeting::transcript(folder);
+    if let crate::meeting::Read::Present(transcript) = &mut shown {
+        let read = Read::of(folder);
+        for segment in &mut transcript.segments {
+            if let Some(voice) = read.voice(&segment.track, segment.start) {
+                segment.voice = Some(voice);
+            }
+        }
+    }
+    shown
+}
+
 /// A run of the step: its program, and whether it was stopped on purpose.
 struct Run {
     program: Arc<Mutex<Child>>,
