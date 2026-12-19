@@ -224,6 +224,10 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
   font: var(--fs-caption) var(--font-text); white-space: nowrap; visibility: hidden; }
 .tipped:hover > .tooltip, .tipped:has(> :focus-visible) > .tooltip, [data-keys] .tipped:has(> :focus) > .tooltip { visibility: visible; }
 .tipped.hushed > .tooltip, [data-keys] .tipped.hushed:has(> :focus) > .tooltip { visibility: hidden; }
+/* Hushed under the pointer, it is unseen but still there: the pointer that rested on it stays within its control, and
+   moving back onto the button keeps Escape's hush — hidden from hit-testing, the hover left at WebKit's next look and
+   lifted the hush, sooner or later by the load (#1755). */
+.tipped.hushed:hover > .tooltip { visibility: visible; opacity: 0; }
 
 /* A toast: an action's outcome, said at the content pane's foot, 12 px above it, centred on the pane (D161; GNOME HIG),
    the pane beside the sidebar set by window.css; 5 s, 10 s with an action, waiting while read (`role=status`). In the

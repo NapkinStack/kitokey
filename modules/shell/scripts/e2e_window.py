@@ -11491,7 +11491,10 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
             escaped = browser.execute_script(TIPS)
             # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
-            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714).
+            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714). First the hand's own 1 px
+            # on the tooltip it hid: the hover is read again there, at once — WebKit does it later by itself, sooner or later
+            # by the load (#1755).
+            ActionChains(browser).move_by_offset(1, 0).perform()
             ActionChains(browser).move_to_element(button).perform()
             time.sleep(0.3)
             ActionChains(browser).move_to_element_with_offset(button, 2, 2).perform()
