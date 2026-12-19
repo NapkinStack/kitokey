@@ -50,7 +50,9 @@ fn off_size(style: &str) -> Vec<String> {
     let mut off = Vec::new();
     for control in CONTROLS {
         // `.button.icon` takes its height from `.button`.
-        let height = |body: &str| px(body, "min-height").or_else(|| all.iter().find(|(one, _)| one == ".button").and_then(|(_, b)| px(b, "min-height")));
+        let height = |body: &str| {
+            px(body, "min-height").or_else(|| all.iter().find(|(one, _)| one == ".button").and_then(|(_, b)| px(b, "min-height")))
+        };
         match all.iter().find(|(selector, _)| selector == control) {
             Some((_, body)) if height(body) == Some(32.0) && px(body, "width") == Some(32.0) => {}
             Some((_, body)) => off.push(format!("{control}: {body}")),
@@ -148,7 +150,10 @@ fn the_bar_is_440_by_48_its_controls_32() {
     for (old, new) in [
         ("min-height: 32px; max-width: 100%;", "min-height: 36px; max-width: 100%;"),
         (".button.icon { width: 32px;", ".button.icon { width: 28px;"),
-        ("height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4);", "height: 52px; padding: 0 var(--sp-2) 0 var(--sp-4);"),
+        (
+            "height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4);",
+            "height: 52px; padding: 0 var(--sp-2) 0 var(--sp-4);",
+        ),
         (
             "#small .bar-row .icon-button { width: 32px; min-height: 32px; }",
             "#small .bar-row .icon-button { width: 36px; min-height: 32px; }",
@@ -217,19 +222,43 @@ fn given(style: &str, selector: &str, name: &str) -> Option<String> {
 #[test]
 fn the_bar_is_a_pill_of_the_design_system() {
     assert!(TOKENS_R_XL.contains("--r-xl: 24px"), "half the row: 24 px");
-    for (name, wanted) in [("border-radius", "var(--r-xl)"), ("background", "var(--color-raised)"), ("box-shadow", "var(--e2)")] {
+    for (name, wanted) in [
+        ("border-radius", "var(--r-xl)"),
+        ("background", "var(--color-raised)"),
+        ("box-shadow", "var(--e2)"),
+    ] {
         assert_eq!(given(COMPONENTS, ".recording-bar", name).as_deref(), Some(wanted), "{name}");
     }
     assert_eq!(given(COMPONENTS, ".recording-bar .bar-row", "height").as_deref(), Some("48px"));
     let script = SCRIPT.replace("\r\n", "\n");
-    assert!(script.contains("page.classList.add(\"recording-bar\")"), "#small drawn as the component");
-    for action in ["element(\"button\", \"button primary icon record\")", "element(\"button\", \"button primary icon stop\")"] {
+    assert!(
+        script.contains("page.classList.add(\"recording-bar\")"),
+        "#small drawn as the component"
+    );
+    for action in [
+        "element(\"button\", \"button primary icon record\")",
+        "element(\"button\", \"button primary icon stop\")",
+    ] {
         assert!(script.contains(action), "{action}");
     }
-    for gone in ["#small .bar-row", "#small .bar-separator", "#small .record", "#small .stop", "#small .stop-square"] {
-        assert!(rules(STYLE).iter().all(|(selector, _)| !selector.split(',').any(|one| one.trim() == gone)), "{gone} left in window.css");
+    for gone in [
+        "#small .bar-row",
+        "#small .bar-separator",
+        "#small .record",
+        "#small .stop",
+        "#small .stop-square",
+    ] {
+        assert!(
+            rules(STYLE)
+                .iter()
+                .all(|(selector, _)| !selector.split(',').any(|one| one.trim() == gone)),
+            "{gone} left in window.css"
+        );
     }
-    assert_eq!(given(STYLE, ":root body.small-window", "background").as_deref(), Some("transparent"));
+    assert_eq!(
+        given(STYLE, ":root body.small-window", "background").as_deref(),
+        Some("transparent")
+    );
 }
 
 const TOKENS_R_XL: &str = include_str!("../ui/tokens.css");
@@ -242,13 +271,28 @@ const TOKENS_R_XL: &str = include_str!("../ui/tokens.css");
 fn the_bar_is_rounded_without_a_private_api() {
     let config = CONFIG.split_whitespace().collect::<String>();
     assert!(!config.contains("macOSPrivateApi"), "tauri.conf.json turns on macOSPrivateApi");
-    assert!(!MANIFEST.contains("macos-private-api"), "Cargo.toml asks for tauri's macos-private-api");
+    assert!(
+        !MANIFEST.contains("macos-private-api"),
+        "Cargo.toml asks for tauri's macos-private-api"
+    );
     let small = body(SHELL, "show_small");
-    assert!(small.contains(".transparent(true)") && small.contains(".shadow(false)"), "clear around the pill off macOS");
+    assert!(
+        small.contains(".transparent(true)") && small.contains(".shadow(false)"),
+        "clear around the pill off macOS"
+    );
     assert!(small.contains("bar_rounded(&window)"), "clipped to the pill on macOS");
     let rounded = body(SHELL, "bar_rounded");
-    for call in ["setOpaque(false)", "setCornerRadius(", "setMasksToBounds(true)", "setHasShadow(true)", "invalidateShadow()"] {
+    for call in [
+        "setOpaque(false)",
+        "setCornerRadius(",
+        "setMasksToBounds(true)",
+        "setHasShadow(true)",
+        "invalidateShadow()",
+    ] {
         assert!(rounded.contains(call), "bar_rounded: {call}");
     }
-    assert!(body(SHELL, "bar_fit").contains("bar_rounded(&window)"), "its shadow drawn again at each size");
+    assert!(
+        body(SHELL, "bar_fit").contains("bar_rounded(&window)"),
+        "its shadow drawn again at each size"
+    );
 }
