@@ -131,10 +131,13 @@ fn the_step_is_said_running_while_its_program_runs_and_no_more_once_it_ends() {
     let folder = meeting(root.path(), Some(MADE));
     let gate = root.path().join("gate");
     fs::write(&gate, "").unwrap();
-    let steps = program(root.path(), &format!("while [ -e '{}' ]; do sleep 0.05; done\n{WRITES}", gate.display()));
+    let steps = program(
+        root.path(),
+        &format!("while [ -e '{}' ]; do sleep 0.05; done\n{WRITES}", gate.display()),
+    );
     assert!(steps.running().is_empty());
     let told = steps.given(&folder, 2, Some(&model()), true).unwrap().expect("the step starts");
-    assert_eq!(steps.running(), [folder.clone()]);
+    assert_eq!(steps.running(), std::slice::from_ref(&folder));
     fs::remove_file(&gate).unwrap();
     assert_eq!(end(&told), Told::Made);
     assert!(steps.running().is_empty());
