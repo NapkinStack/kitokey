@@ -17554,12 +17554,21 @@ def player_drawn(now: dt.datetime) -> None:
         got = held[0]
         check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
               drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
+        # Each theme's voices once drawn (#1726): a read taken at once could land in a redraw's frame, its new .wave
+        # without columns yet, and READ gave null (got ['light', False, False, True], twice in 47 runs). The read that
+        # held is the one checked.
         themed = []
         for theme in ("light", "dark"):
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
-            read = browser.execute_script(READ) or {}
-            themed.append([theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
-                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
+
+            def coloured(b) -> bool:
+                read = b.execute_script(READ) or {}
+                held[0] = [theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
+                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")]
+                return held[0][1] and held[0][2]
+
+            wait_for(browser, coloured, 5)
+            themed.append(held[0])
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         check("« Vous » --color-voice-you, « Les autres » --color-voice-others, light and dark (D164 1)",
               all(you and others for _, you, others, _ in themed), themed)
