@@ -68,7 +68,8 @@ pub fn fetch(published: &Published, store: Option<&Store>, to: &Path, progress: 
             // The signed address is a credential for its hour: never said, to the logs or anyone.
             Ok(address) => match model::fetch_checked(published, &address, to, progress) {
                 Ok(()) => return Ok(()),
-                Err(failed @ Failed::NoRoom { .. }) => return Err(failed),
+                // No room is no room on either host; a cancel is the person's, never made up for (D221).
+                Err(failed @ (Failed::NoRoom { .. } | Failed::Cancelled)) => return Err(failed),
                 Err(Failed::NotPublished(_)) => tracing::warn!("shell.store_not_published"),
                 Err(Failed::Cut(_)) => tracing::warn!("shell.store_cut"),
             },

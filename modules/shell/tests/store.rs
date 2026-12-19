@@ -307,3 +307,25 @@ fn the_host_shown_before_a_download_is_the_one_asked_first() {
     );
     assert_eq!(store::shown(listed, None), listed);
 }
+
+#[test]
+fn a_fetch_from_the_bucket_cancelled_is_not_asked_of_hugging_face() {
+    // D221 2: a cancel is the person's — never a refusal the next host makes up for.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, _bucket_asked) = played(vec![(200, file())]);
+    let (worker, _worker_asked) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{FILE}?X-Amz-Signature=fake")))]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    let failed = store::fetch(&published(&silent(), &file()), Some(&store), &to, &mut |held| {
+        if held > 0 {
+            kitokey_shell::model::cancel(&to);
+        }
+    })
+    .unwrap_err();
+    assert!(matches!(failed, kitokey_shell::model::Failed::Cancelled), "{failed}");
+    assert!(!to.exists() && !kitokey_shell::model::part(&to).exists());
+}
