@@ -1093,7 +1093,7 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
     for control in CONTROLS {
         let found = all
             .iter()
-            .find(|(selector, _)| selector == control)
+            .find(|(selector, _)| selector.split(',').any(|one| one.trim() == control))
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
@@ -2596,6 +2596,23 @@ const BORDERED_WHEN_FORCED: [&str; 6] = [
     "select",
     "textarea",
 ];
+
+/// D202: a voice's mark is a dot, a ring or a square in the voice's colour (D201's drawing, 3, WCAG 1.4.1). Forced colours
+/// drop a background (CSS Color Adjust 1 §3.1), and the dot and the square are drawn by theirs: the mark opts out, its
+/// `currentColor` then the system's text colour. WebKitGTK, the e2e's engine, keeps no `forced-color-adjust` in its CSSOM:
+/// the rule is read here.
+#[test]
+fn under_forced_colours_a_voices_mark_keeps_its_fill() {
+    let forced = under_forced_colours(STYLE);
+    assert!(
+        forced.iter().any(|(selector, body)| selector == ".voice-mark"
+            && body
+                .split(';')
+                .filter_map(|part| part.split_once(':'))
+                .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
+        ".voice-mark: no `forced-color-adjust: none` under forced colours"
+    );
+}
 
 #[test]
 fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline() {

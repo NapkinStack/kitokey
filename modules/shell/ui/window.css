@@ -245,7 +245,7 @@ select:hover { border-color: var(--edge); }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover { border-color: var(--edge); }
 .folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
-.field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+.field input, .format-section-fields input[type=text], #voices-exact { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
@@ -550,6 +550,21 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #making .bar[data-state="next"] > i { width: 0; }
 #making .bar[data-state="running"] > i { width: 40%; animation: progress-travel calc(var(--d-loop) * 7 / 6) var(--ease-in-out) infinite; }
 @keyframes progress-travel { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* D202 (PDR-0011 4, D201's board 1-2): the question after a call, a card under the making — its legend, its hint, the
+   answers the design system's segmented control, each 44 px (WCAG 2.2 2.5.8); answered, one line and « Modifier ». */
+#voices-asked { padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--color-surface); }
+#voices-asked fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--sp-2); }
+#voices-line { margin: 0 0 var(--sp-2); font-weight: 600; }
+#voices-asked .hint { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+#voices-asked .seg { justify-self: start; }
+#voices-asked .seg > label { min-height: 44px; min-width: 52px; justify-content: center; }
+#voices-asked .seg > label > svg { display: none; }
+#voices-asked .voices-exact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+#voices-exact { width: 88px; }
+#voices-asked .note.warn { margin: 0; }
+#voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+#voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
+#voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* Still, never a partial fill, which reads as progress: the whole track striped --color-accent on --color-sunken, a
    pattern a step done (one fill) does not have (WCAG 2.2 SC 2.3.3, 1.4.1; #954). */
 @media (prefers-reduced-motion: reduce) { #making .bar[data-state="running"] > i { width: 100%; animation: none; background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, transparent 6px 10px); } }
@@ -989,12 +1004,13 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 @media (forced-colors: active) { .setting:has(select:focus-visible) { outline-color: Highlight; } }
 
 /* D130: Settings' « Formats » (D218 7b): each group its cards, a card its thumbnail, its name and its ⋯, the default's
-   chip in its corner. */
+   chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
 .formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
 #settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 /* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
 .format-track { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); border-radius: var(--r-md); }
 .format-card { position: relative; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
+.format-card.new { padding: 0; border: 0; background: transparent; }
 .format-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .format-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 /* Its ⋯ menu opens upwards, over the thumbnail, inside the card: never past the section's bottom edge. */
@@ -1010,4 +1026,23 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 .format-page-bar.title { width: 60%; height: 9px; margin-bottom: var(--sp-1); background: var(--color-edge); }
 .format-page-bar.short { width: 70%; }
 .format-page-section { margin-top: var(--sp-1); font: 600 var(--fs-caption)/1.2 var(--font-text); color: var(--color-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.format-new { width: 100%; height: 100%; min-height: 224px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-4); border: 1.5px dashed var(--color-edge); border-radius: var(--r-lg); background: transparent; color: var(--color-text); font: 600 var(--fs-body) var(--font-text); text-align: center; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out), border-color var(--d-instant) var(--ease-out); }
+.format-new:hover { border-color: var(--color-accent); background: var(--color-tint); }
+.format-new .glyph { width: 22px; height: 22px; color: var(--color-accent); }
+.format-new small { font: 400 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
 .formats-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; }
+/* The editor (D201 board 2): its sections on a sunken ground, each its place, its fields, its ↑ ↓ ×. */
+.format-editor { width: min(640px, calc(100vw - 32px)); }
+.format-editor .field { display: grid; gap: var(--sp-1); }
+.format-editor .field > .name, .format-sections > legend { font: 600 var(--fs-small) var(--font-text); color: var(--color-text); }
+.format-editor input[aria-invalid=true] { border: 2px solid var(--color-warning); }
+.format-sections { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-2); min-width: 0; }
+.format-sections > legend { padding: 0; margin-bottom: var(--sp-2); }
+.format-section-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.format-section { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+.format-section-place { padding-top: 7px; text-align: center; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+.format-section-fields { display: grid; gap: var(--sp-2); min-width: 0; }
+.format-holds { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); }
+.format-section-tools { display: flex; flex-direction: column; gap: var(--sp-1); }
+.format-add { justify-self: start; }
+.format-editor .format-refused { margin: 0; font-size: var(--fs-small); color: var(--color-warning); }
