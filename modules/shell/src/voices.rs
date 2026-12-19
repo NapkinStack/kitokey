@@ -8,7 +8,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::{correction, speakers};
+use crate::{correction, speakers, telling};
 
 /// The transcript's name, in the meeting's folder.
 pub const TRANSCRIPT: &str = "transcript.jsonl";
@@ -142,9 +142,15 @@ pub fn line_named(folder: &Path, track: &str, start: f64, name: &str, when: &str
 /// of its lines — a producer's label holds within one transcript only (`transcript/v1`).
 pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &str) -> Result<(), Refused> {
     let (mut lines, at, name) = ready(folder, track, start, name)?;
-    let voice = lines.parsed[at]
-        .as_ref()
-        .and_then(|segment| segment["voice"].as_str().map(str::to_string));
+    // A line's voice as the page shows it (D202): a person's word, then the voices step's, then the transcript's own.
+    let read = telling::Read::of(folder);
+    let voice_of = |segment: &Value| {
+        segment["start"]
+            .as_f64()
+            .and_then(|start| read.voice(track_of(segment), start))
+            .or_else(|| segment["voice"].as_str().map(str::to_string))
+    };
+    let voice = lines.parsed[at].as_ref().and_then(voice_of);
     match voice {
         None => {
             let mut sides = speakers::read(folder);
@@ -161,7 +167,7 @@ pub fn voice_named(folder: &Path, track: &str, start: f64, name: &str, when: &st
             speakers::voice_written(folder, &format!("{track}/{label}"), &name).map_err(file_error)?;
             let same: Vec<usize> = lines
                 .segments()
-                .filter(|(_, segment)| track_of(segment) == track && segment["voice"].as_str() == Some(told.as_str()))
+                .filter(|(_, segment)| track_of(segment) == track && voice_of(segment).as_deref() == Some(told.as_str()))
                 .map(|(at, _)| at)
                 .collect();
             for at in same {
