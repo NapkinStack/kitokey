@@ -21621,6 +21621,7 @@ FORMAT_EDITOR = ("const d = document.querySelector('dialog.format-editor[open]')
                  " sections: [...d.querySelectorAll('.format-section')].map((s) => [s.querySelector('[id^=format-title-]')?.value,"
                  " s.querySelector('[id^=format-about-]')?.value, !!s.querySelector('input[type=radio]:checked')]),"
                  " add: document.getElementById('format-add')?.textContent ?? null, judging: document.getElementById('format-judging')?.textContent ?? null,"
+                 " judging_shown: ((j) => !!j && !j.hidden && j.offsetParent !== null)(document.getElementById('format-judging')),"
                  " refused: [...d.querySelectorAll('.format-refused:not([hidden])')].map((r) => [r.id, r.textContent]),"
                  " described: [...d.querySelectorAll('[aria-invalid=true]')].map((f) => [f.id, f.getAttribute('aria-describedby')]),"
                  " focused: document.activeElement?.id ?? null}")
@@ -21736,7 +21737,7 @@ def formats_managed(now: dt.datetime) -> None:
               " focused; « Ajouter une section (3 sur 6) »; the note on judging a person",
               opened and opened["name"] == "" and [s[0] for s in opened["sections"]] == standard
               and [s[2] for s in opened["sections"]] == [False, True, False] and opened["add"] == "Ajouter une section (3 sur 6)"
-              and opened["focused"] == "format-name"
+              and opened["focused"] == "format-name" and opened["judging_shown"]
               and opened["judging"] == "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge"
                                        " quelqu’un («\u00a0Évaluation du candidat\u00a0») sera rédigée, mais relisez-la avant de la partager.",
               opened)
@@ -21780,11 +21781,13 @@ def formats_managed(now: dt.datetime) -> None:
         shot_themed(browser, "dv-refused-fr-dark", "dark")
         typed(browser, "format-about-1", "Qui fait quoi, pour quand.")
         press(browser, "format-down-0")
+        down_focus = browser.execute_script(focused)
         press(browser, "format-remove-2")
         moved = editor(browser)
-        check("D130 c3: ↓ moves a section down, its actions mark with it; a section removed; « Ajouter » counts again",
-              moved and [s[0] for s in moved["sections"]] == ["Actions", "Points saillants"]
-              and [s[2] for s in moved["sections"]] == [True, False] and moved["add"] == "Ajouter une section (2 sur 6)", moved)
+        check("D130 c3: ↓ moves a section down, the focus on its ↓ moved with it, its actions mark with it; a section removed;"
+              " « Ajouter » counts again",
+              down_focus == "format-down-1" and moved and [s[0] for s in moved["sections"]] == ["Actions", "Points saillants"]
+              and [s[2] for s in moved["sections"]] == [True, False] and moved["add"] == "Ajouter une section (2 sur 6)", [down_focus, moved])
         made = saved(browser, lambda b: any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []))
         listed = cards(browser)
         check("D130 c3: saved, the list follows: « Point client » first under « Les vôtres », its thumbnail its sections",
@@ -21860,9 +21863,12 @@ def formats_managed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.execute_script(asked), 3)
         browser.execute_script("[...document.querySelectorAll('dialog[open] button.destructive')].pop()?.click()")
         wait_for(browser, lambda b: not any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        landed = wait_for(browser, lambda b: b.execute_script(focused) == "format-new", 3)
         chips = [c[1] for c in cards(browser) if c[3]]
-        check("D130 c3: deleted after « Supprimer »: gone from the list and the file, the first offered the default",
-              chips == ["one_to_one"] and "Suivi client" not in settings_file(window), (chips, settings_file(window)))
+        check("D130 c3: deleted after « Supprimer »: gone from the list and the file, the first offered the default, the focus on"
+              " « Nouveau format » (WCAG 2.4.3)",
+              landed and chips == ["one_to_one"] and "Suivi client" not in settings_file(window),
+              (chips, browser.execute_script(focused), settings_file(window)))
 
         # Keyboard: the editor holds the focus, Escape closes it, the focus back on « Nouveau format ».
         browser.execute_script("document.getElementById('format-new').focus()")

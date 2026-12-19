@@ -187,7 +187,6 @@ function formatsSection(words, locked) {
 // or null for a new one from `from`'s sections. `asked(change)` answers as `format_changed` does; a refusal is said
 // under its field (board 3), tied by aria-describedby, the focus on the first refused, nothing typed cleared.
 function formatEditor(words, format, from, asked, closed) {
-  const back = document.activeElement;
   const dialog = element("dialog", "dialog format-editor");
   const heading = element("h2", "", format ? words.format_edit_title : words.format_new);
   heading.id = "format-editor-title";
@@ -285,9 +284,9 @@ function formatEditor(words, format, from, asked, closed) {
   wrong.setAttribute("role", "status");
   wrong.hidden = true;
   const close = () => {
+    // Closed, a dialog shown by showModal gives the focus back to what had it (HTML's dialog close steps).
     dialog.close();
     dialog.remove();
-    if (back instanceof HTMLElement && back.isConnected) back.focus();
     closed();
   };
   const cancel = element("button", "button secondary", words.send_cancel);
