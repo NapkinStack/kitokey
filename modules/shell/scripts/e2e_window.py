@@ -363,6 +363,10 @@ MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobr
 # The page's ground in each theme: light, `--ground`; dark, the canvas (`--color-canvas`, #0F1115), one step under a
 # card's surface (D170, `ui/window.css`).
 GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(15, 17, 21)"}
+# A theme token's colour as the page resolves it (#1717): `token('--line')`, or inside an element, where a token may be
+# set again (`token('--color-private', pill)`). Put before a script that calls it.
+TOKEN_COLOUR = ("const token = (name, inside = document.body) => { const t = document.createElement('i');"
+                " t.style.color = 'var(' + name + ')'; inside.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };")
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
 # option chosen — an element's text would hold every option of the list.
 # A line as it is heard (D160): a list by the option it shows, a chip drawn as an image by its name — the whole sentence —,
@@ -448,8 +452,8 @@ def empty_led(browser, name: str) -> None:
     # D171 (the audit's V2; Linear's and Notion's empty states: an action says it is one): the example a secondary button
     # with a leading glyph, hidden from a screen reader, its words in the text's colour at 4.5:1 at least on its ground,
     # light then dark (WCAG 2.2 SC 1.4.3).
-    read = ("const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
-            " const p = document.createElement('i'); p.style.color = 'var(--color-text)'; document.body.append(p); const text = getComputedStyle(p).color; p.remove();"
+    read = (TOKEN_COLOUR + "const x = document.getElementById('empty-example'); if (!x || !x.checkVisibility()) return null;"
+            " const text = token('--color-text');"
             " const g = x.firstElementChild, s = getComputedStyle(x);"
             " return {glyph: !!g && g.tagName.toLowerCase() === 'svg' && g.getAttribute('aria-hidden') === 'true' && g.getBoundingClientRect().width > 0"
             "  && g.getBoundingClientRect().right <= (x.querySelector('span')?.getBoundingClientRect().left ?? 0) + 0.5,"
@@ -475,8 +479,8 @@ def tabs_underlined(browser, root: str, name: str) -> None:
     """D154: the one tab component, as v5 draws the meeting's tabs, read in each theme from the computed styles — the
     list a 1 px `--color-divider` line under it and no ground, the chosen tab a 2 px `--color-accent` line, no tab a
     side border (WCAG 2.2 SC 1.4.11: the chosen state on a line of 3:1 at least, not on a band of 1.05:1)."""
-    read = ("const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
-            " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; l.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
+    read = (TOKEN_COLOUR + "const l = document.querySelector(arguments[0] + ' [role=tablist]'); if (!l) return null;"
+            " const role = (r) => token(r, l);"
             " const s = getComputedStyle(l), tabs = [...l.querySelectorAll('[role=tab]')];"
             " const side = (t) => { const c = getComputedStyle(t); return [c.borderLeftStyle === 'none' || parseFloat(c.borderLeftWidth) === 0, c.borderRightStyle === 'none' || parseFloat(c.borderRightWidth) === 0]; };"
             " const under = (t) => { const c = getComputedStyle(t); return c.borderBottomStyle === 'none' ? [0, null] : [parseFloat(c.borderBottomWidth), c.borderBottomColor]; };"
@@ -1611,9 +1615,8 @@ RING_HOLDER = ".engine-card, .option-card, .choice, .kinds .tile, .seg, .setting
 # (the first opaque ancestor out, the tint in, the field's own ground), no sticky element over its four corners, its box
 # the same focused or not (± 0 px). Says how many were focused and, for each other one, what it drew; the focus given
 # back to nothing and each pane's scroll as it was. A control in a closed disclosure is not reached.
-RINGS = ("const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
-         " const probe = (v) => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };"
-         " const accent = probe('var(--color-accent)'), tint = probe('var(--color-tint)');"
+RINGS = (TOKEN_COLOUR + "const [scope, OUT, IN, PANEL, FIELD, HOLDER] = arguments, root = document.querySelector(scope) ?? document;"
+         " const accent = token('--color-accent'), tint = token('--color-tint');"
          " const rgba = (c) => { const n = (c.match(/[\\d.]+/g) || []).map(Number); return n.length < 3 ? null : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };"
          " const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };"
          " const ratio = (a, b) => { const [x, y] = [lum(rgba(a)), lum(rgba(b))].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 100) / 100; };"
@@ -5665,7 +5668,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle"],
+        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle", "voices-told"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -5774,6 +5777,20 @@ def settings_tabbed(now: dt.datetime) -> None:
         refused = browser.execute_async_script(
             "const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('about_open', { which: 'https://example.org' }).then(() => done('opened'), (why) => done('refused'))")
         check("an address of the page's own is refused (D123)", refused == "refused" and (browsed.read_text().split() if browsed.exists() else []) == handed, refused)
+        # Installed, « Licences des composants » opens the notice its package laid beside the program, from the disk:
+        # Windows' layout, the program's own folder; the others are the shell's tests' (D208).
+        notice = BINARY.resolve().parent / "THIRD-PARTY-NOTICES-kitokey.html"
+        browsed.unlink(missing_ok=True)
+        notice.write_text("<p>The components' licences</p>")
+        try:
+            if browser.find_elements(By.ID, "about-licences"):
+                press(browser, "about-licences")
+                time.sleep(0.4)
+        finally:
+            notice.unlink(missing_ok=True)
+        opened = browsed.read_text().split("\n")[:-1] if browsed.exists() else []
+        check("« Licences des composants »: the notice laid beside the program, opened from the disk, not the forge (D208)",
+              opened == [str(notice)], opened)
         for key in homes:
             browser.execute_script("location.hash = arguments[0]", f"#/settings/{key}")
             time.sleep(0.4)
@@ -7733,6 +7750,239 @@ def speakers_by_line(now: dt.datetime) -> None:
           [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
 
 
+def voices_number_asked(now: dt.datetime) -> None:
+    """DW. D202 (a), PDR-0011 4: a meeting whose transcript is dated (`made`) and whose call's track holds a segment, the
+    voices step on, asks on its page « Combien de personnes vous parlaient ? »: a region, never a dialog, that takes no
+    focus; its one live line (`role="status"`) asks, then says the answer, the same node throughout; the answers
+    1 · 2 · 3 · 4 · 5+ a radio group named by that line, one Tab stop, 44 px each.
+    The arrows move the choice, Enter, Space or a click answers it: one answer, kept in `voices.json`'s hint, folds the
+    question into « 3 personnes vous parlaient. Modifier »; « 5+ » takes the exact number, 5 to 20, in the same place.
+    Ignored, nothing is split and the lines keep « Les autres ». Not asked with no call's line, a transcript not dated,
+    or Settings' « Distinguer les voix des autres » off. Axe in French light and English dark, the layout audit (D157)."""
+    print("DW. after a call, the number of people who spoke asked once on the meeting's page, by keyboard or pointer (D202)")
+    meetings = WORK / "voices-asked"
+    called, alone, undated = (meetings / name for name in ("2026-12-01_10-00", "2026-12-01_11-00", "2026-12-01_12-00"))
+    made = ',"made":"2026-12-01T10:30:00+01:00"'
+    for at, (meeting, track_lines, dated) in enumerate([(called, ("local", "remote", "remote"), True),
+                                                       (alone, ("local", "local"), True), (undated, ("local", "remote"), False)]):
+        session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        segments = "".join(
+            json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                        "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+            for index, track in enumerate(track_lines))
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + segments + '{"type":"complete","duration":6.0' + (made if dated else "") + "}\n")
+    # The voices model on disk, never fetched by a run (D200 fetches what is absent), and a step that ends making nothing:
+    # what it would make is D202 (b)'s.
+    data = WORK / "data-voices-asked"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / name).write_bytes(b"\0" * 16)
+    hint = lambda: (json.loads((called / "voices.json").read_text()).get("hint") if (called / "voices.json").is_file() else None)
+    region = "return document.getElementById('voices-asked')"
+    asked = ("const r = document.getElementById('voices-asked'); if (!r) return null;"
+             " const f = r.querySelector('fieldset'); const radios = [...r.querySelectorAll('input[type=radio]')];"
+             " const l = document.getElementById('voices-line');"
+             " return {role: r.getAttribute('role'), status: [...r.querySelectorAll('[role=status]')].map((n) => n.id),"
+             " legend: f && f.getAttribute('aria-labelledby') === 'voices-line' && l ? l.textContent.trim() : null,"
+             " hint: document.getElementById('voices-hint')?.textContent.trim() ?? null,"
+             " described: f?.getAttribute('aria-describedby') ?? null,"
+             " answers: radios.map((b) => b.labels[0]?.textContent.trim()), names: [...new Set(radios.map((b) => b.name))].length,"
+             " checked: radios.filter((b) => b.checked).map((b) => b.value),"
+             " heights: radios.map((b) => Math.round(b.labels[0]?.getBoundingClientRect().height ?? 0)),"
+             " focused: r.contains(document.activeElement)}")
+    said = "const s = document.getElementById('voices-said'); return s ? s.textContent.trim() : null"
+    focused = "return document.activeElement?.id ?? null"
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        def page(meeting: Path) -> bool:
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            return wait_for(browser, lambda b: b.execute_script(
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0, 15)
+
+        def keys(*pressed: str) -> None:
+            for key in pressed:
+                ActionChains(browser).send_keys(key).perform()
+                time.sleep(0.15)
+
+        page(called)
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 5)
+        got = browser.execute_script(asked)
+        check("a dated transcript with a call's line: the page asks « Combien de personnes vous parlaient ? », a status, its"
+              " answers 1 · 2 · 3 · 4 · 5+ one radio group named by it and its hint, none chosen, no focus taken (PDR-0011 4);"
+              " the question its one live line, the region none",
+              got is not None and got["role"] is None and got["status"] == ["voices-line"]
+              and got["legend"] == "Combien de personnes vous parlaient\u202f?"
+              and got["hint"] == "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel"
+              and got["described"] == "voices-hint" and got["answers"] == ["1", "2", "3", "4", "5+"] and got["names"] == 1
+              and got["checked"] == [] and not got["focused"], got)
+        check("each answer a target of at least 44 px (WCAG 2.2 2.5.8, PDR-0011)", got is not None and min(got["heights"] or [0]) >= 44,
+              got and got["heights"])
+        check("ignored: nothing is split, the call's lines keep « Les autres », nothing written",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres"] and hint() is None,
+              [browser.execute_script(whos), hint()])
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW fr light, asked")
+        # One Tab stop: from the first answer, Tab leaves the group; Shift+Tab comes back to it.
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.TAB)
+        left = browser.execute_script(focused)
+        ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+        time.sleep(0.15)
+        back = browser.execute_script(focused)
+        answers = ("voices-1", "voices-2", "voices-3", "voices-4", "voices-more")
+        check("the answers are one Tab stop: Tab leaves them, Shift+Tab comes back (WAI-ARIA APG radio group), nothing answered",
+              left not in answers and back in answers and hint() is None, [left, back, hint()])
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT)
+        time.sleep(1)
+        moved = [browser.execute_script(focused), browser.execute_script(asked)["checked"], hint()]
+        check("the arrows move the choice, never answering: « 3 » chosen, nothing kept yet", moved == ["voices-3", ["3"], None], moved)
+        browser.execute_script("const l = document.getElementById('voices-line'); if (l) l.dataset.dw = 'asked'")
+        keys(Keys.ENTER)
+        kept = wait_for(browser, lambda b: hint() == 3 and b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        live = browser.execute_script("const l = document.getElementById('voices-line'); return l ? [l.dataset.dw ?? null,"
+                                      " l.getAttribute('role'), l.contains(document.getElementById('voices-said'))] : null")
+        check("Enter answers: « 3 » kept in voices.json's hint, the question folded into « 3 personnes vous parlaient. », said"
+              " in the same live line that asked (a status announced on change, never a new one), the focus on « Modifier »",
+              kept and live == ["asked", "status", True] and browser.execute_script(focused) == "voices-change"
+              and browser.execute_script("return document.getElementById('voices-change')?.textContent.trim()") == "Modifier",
+              [hint(), browser.execute_script(said), live, browser.execute_script(focused)])
+        keys(Keys.ENTER)
+        reopened = wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
+        check("« Modifier » unfolds the answers, the one kept chosen and focused", reopened and browser.execute_script(asked)["checked"] == ["3"],
+              [browser.execute_script(focused), browser.execute_script(asked)])
+        # Space on the answer already checked (ines, #1722): its keydown answers; neither the click its keyup fires on the
+        # radio nor that keyup on « Modifier », focused by then, may answer again or unfold the answers. A real key, through
+        # Mutter: WebDriver's own keys may not play the activation a keyup gives.
+        browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        sent = real_keys("0020")
+        wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        time.sleep(1)
+        once = [sent, browser.execute_script("return window.given"), hint(), browser.execute_script(said), browser.execute_script(focused)]
+        browser.execute_script("window.restore()")
+        check("a real Space on the answer already checked answers once: one voices_given, « 3 » kept and said, the focus on"
+              " « Modifier », the answers not unfolded again", once == [True, 1, 3, "3 personnes vous parlaient.", "voices-change"], once)
+        keys(Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.SPACE)
+        field = wait_for(browser, lambda b: b.execute_script(focused) == "voices-exact", 5)
+        exact = browser.execute_script(
+            "const f = document.getElementById('voices-exact'); return f ? [f.type, f.min, f.max, f.labels[0]?.textContent.trim() ?? f.getAttribute('aria-label'),"
+            " document.getElementById('voices-exact-hint')?.textContent.trim()] : null")
+        check("« 5+ » by Space: a number field in the same place, focused, 5 to 20, labelled, its hint « De 5 à 20, sans vous compter »",
+              field and exact == ["number", "5", "20", "Nombre de personnes", "De 5 à 20, sans vous compter"] and hint() == 3, [exact, hint()])
+        violations = axe_violations(browser) if field else [("the field absent", None, 0, [])]
+        check("axe: the exact number's field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        keys("4", Keys.ENTER)
+        refused = wait_for(browser, lambda b: b.execute_script(
+            "const s = document.getElementById('voices-exact-said'); return s && !s.hidden ? s.textContent.trim() : ''"), 5)
+        check("4 refused: « Saisissez un nombre de 5 à 20. » under the field, the field invalid and kept, nothing written",
+              refused and browser.execute_script("return document.getElementById('voices-exact-said').textContent.trim()") == "Saisissez un nombre de 5 à 20."
+              and browser.execute_script("return document.getElementById('voices-exact').getAttribute('aria-invalid')") == "true"
+              and browser.execute_script(focused) == "voices-exact" and hint() == 3,
+              [browser.execute_script("return document.getElementById('voices-exact-said')?.textContent"), browser.execute_script(focused), hint()])
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("21", Keys.ENTER)
+        time.sleep(1)
+        above = [browser.execute_script("const s = document.getElementById('voices-exact-said'); return s && !s.hidden"),
+                 browser.execute_script("return document.getElementById('voices-exact')?.getAttribute('aria-invalid') ?? null"),
+                 browser.execute_script(focused), hint()]
+        check("21 refused, past the upper bound: the field still invalid and focused, nothing written (ines, #1722)",
+              above == [True, "true", "voices-exact", 3], above)
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("7", Keys.ENTER)
+        seven = wait_for(browser, lambda b: hint() == 7 and b.execute_script(said) == "7 personnes vous parlaient.", 5)
+        check("7 and Enter: kept, said « 7 personnes vous parlaient. »", seven, [hint(), browser.execute_script(said)])
+        # By pointer: « Modifier », « 5+ », « Retour » gives the answers back; « 1 » answers at once.
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-more"), 5)
+        # The question's words a node marked now: through « 5+ » and « Retour » the live line keeps them, never says them again.
+        browser.execute_script("const t = document.getElementById('voices-line')?.firstChild; if (t) t.dwAsked = true")
+        browser.execute_script("document.getElementById('voices-more').labels[0].click()")
+        reopened = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
+        opened = [bool(reopened), browser.execute_script("return document.getElementById('voices-exact')?.value ?? null"),
+                  browser.execute_script(focused)]
+        check("« 5+ », already checked, clicked: the exact number's field opens, 7 in it, focused (ines, #1722)",
+              opened == [True, "7", "voices-exact"], opened)
+        if not reopened:
+            return
+        browser.find_element(By.ID, "voices-exact-back").click()
+        back = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-1") and not b.find_elements(By.ID, "voices-exact"), 5)
+        unsaid = browser.execute_script("return document.getElementById('voices-line')?.firstChild?.dwAsked === true")
+        check("« Retour » gives the answers back, nothing changed, the focus on « 5+ » that holds the 7 kept, the question"
+              " not said again (its words the same node in the live line through « 5+ » and « Retour »)",
+              back and hint() == 7 and unsaid and browser.execute_script(focused) == "voices-more",
+              [back, hint(), unsaid, browser.execute_script(focused)])
+        browser.execute_script("document.getElementById('voices-1').labels[0].click()")
+        one = wait_for(browser, lambda b: hint() == 1 and b.execute_script(said) == "1 personne vous parlait.", 5)
+        check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
+        violations = axe_violations(browser) if one else [("the answer absent", None, 0, [])]
+        check("axe: the question answered, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        page(called)
+        check("the answer is the meeting's: the page opened again says it", wait_for(browser, lambda b: b.execute_script(said) == "1 personne vous parlait.", 5),
+              browser.execute_script(said))
+        for meeting, why in ((alone, "no line of the call"), (undated, "a transcript not dated")):
+            page(meeting)
+            check(f"{why}: nothing asked", browser.execute_script(region) is None)
+        # The focus leaving the answers with another number chosen by the arrows answers it, once (ines, #1722).
+        page(called)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-change"), 5)
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.execute_script(focused) == "voices-1", 5)
+        browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.TAB)
+        wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        time.sleep(1)
+        left = [browser.execute_script("return window.given"), hint(), browser.execute_script(said)]
+        browser.execute_script("window.restore()")
+        check("the arrows to « 3 », then Tab out of the answers: answered once, « 3 » kept and said", left == [1, 3, "3 personnes vous parlaient."], left)
+        # Settings' « Moteurs », under the models: « Distinguer les voix des autres », on by default; off, nothing asked.
+        # Under the models, not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past
+        # the Store shot's frame (D123, D176; 1176 px needed, design-backlog, the coordinator, 2026-12-19).
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
+        got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
+                                     " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.textContent ?? null,"
+                                     " b.closest('label') === b.closest('section')?.lastElementChild] : null")
+        check("Settings' « Moteurs » end on « Distinguer les voix des autres », under the models, a switch, on by default",
+              got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2]
+              and got[3] == "Moteurs" and got[4] is True, got)
+        browser.find_element(By.ID, "voices-told").click()
+        off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
+        page(called)
+        check("turned off: kept in the settings, and the meeting asks nothing", off and browser.execute_script(region) is None, [off, window.file.read_text()])
+    (called / "voices.json").unlink()
+    window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{called.name}")
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 15)
+        got = browser.execute_script(asked)
+        check("in English: « How many people were talking to you? », « not counting you · … »",
+              got is not None and got["legend"] == "How many people were talking to you?"
+              and got["hint"] == "not counting you · to tell their voices apart on the call’s lines", got)
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, asked")
+        browser.execute_script("document.getElementById('voices-more')?.labels[0].click()")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact"), 5)
+        violations = axe_violations(browser)
+        check("axe: the exact number's field, English dark, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, the exact number")
+
+
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
     with Kitokey, is placed as a meeting of its own — its two tracks, its title saying it is an example — and runs
@@ -8110,14 +8360,14 @@ def confidential_sent(now: dt.datetime) -> None:
 # without a DOM change), each block's top and left read at every frame, as Core Web Vitals' layout shift counts a move;
 # WebKitGTK has no `layout-shift` entry. With them, what the drawing holds frame by frame, its height first and last,
 # and its placeholder's bars as first seen.
-ARRIVAL_WATCH = r"""
+ARRIVAL_WATCH = TOKEN_COLOUR + r"""
 const anchors = arguments[0], name = arguments[1];
 const w = window.__arrival = { anchors, first: {}, shifts: [], kinds: [], height: {}, waiting: null, last: performance.now(), start: performance.now(), done: false, before: document.querySelector('#meeting .columns'), arrived: false };
 const scroller = () => document.getElementById('meeting')?.closest('.main, main, body') || document.scrollingElement;
 w.pages = []; w.seen = null;
 const mo = new MutationObserver(() => { w.last = performance.now(); const c = document.querySelector('#meeting .columns'); if (c && c !== w.seen) { w.seen = c; w.pages.push([Math.round(w.last - w.start), document.getElementById('meeting')?.dataset.name, document.querySelector('#meeting .drawing')?.firstElementChild?.getAttribute('class') ?? '']); } });
 mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-const sunken = () => { const t = document.createElement('i'); t.style.color = 'var(--color-sunken)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+const sunken = () => token('--color-sunken');
 const tick = () => {
   const now = performance.now();
   if (!w.arrived) {
@@ -10395,15 +10645,13 @@ def page_one_bar(now: dt.datetime) -> None:
                 # track per step on --color-sunken, filled with --color-accent; « Annuler » a ghost button; no model
                 # id on its line, the step to come said in a caption; the header's chip gone while the card shows.
                 look = browser.execute_script(
-                    "const m = document.getElementById('making'), s = getComputedStyle(m);"
-                    " const colour = (v) => { const p = document.createElement('span'); p.style.color = v; m.append(p);"
-                    "   const c = getComputedStyle(p).color; p.remove(); return c; };"
+                    TOKEN_COLOUR + "const m = document.getElementById('making'), s = getComputedStyle(m);"
                     " return {width: innerWidth, progress: m.classList.contains('progress'),"
                     "  padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],"
                     "  border: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth],"
                     "  bars: [...m.querySelectorAll('.bars > .bar')].map((b) => [b.dataset.state, b.getBoundingClientRect().height,"
                     "    getComputedStyle(b).backgroundColor, b.firstElementChild ? getComputedStyle(b.firstElementChild).backgroundColor : null, b.getAttribute('aria-valuenow')]),"
-                    "  sunken: colour('var(--color-sunken)'), accent: colour('var(--color-accent)'),"
+                    "  sunken: token('--color-sunken', m), accent: token('--color-accent', m),"
                     "  ghost: !!document.querySelector('#making .task #making-cancel'),"
                     "  task: m.querySelector('.task')?.textContent ?? null, caption: m.querySelector('.caption')?.textContent ?? null,"
                     "  head: [...document.querySelectorAll('#meeting .chip.making')].filter((c) => c.getClientRects().length).map((c) => c.textContent)}")
@@ -12813,8 +13061,7 @@ def minutes_checked(now: dt.datetime) -> None:
                   len(parts) == 3 and re.fullmatch({"fr": r"Compte rendu du 13 oct\. à \d\d:\d\d", "en": r"Summary of Oct 13 at \d\d:\d\d [AP]M"}[short], parts[0])
                   and parts[1].endswith(", via openrouter.ai") and parts[2] == cost, parts)
             colours = browser.execute_script(
-                "const m = getComputedStyle(document.querySelector('#meeting .minutes .maker')).color, p = document.createElement('p');"
-                "p.style.color = 'var(--soft)'; document.body.append(p); const s = getComputedStyle(p).color; p.remove(); return [m, s]")
+                TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#meeting .minutes .maker')).color, token('--soft')]")
             check(f"{short}: in the soft colour", colours[0] == colours[1], colours)
             got = browser.execute_script(row_text)
             check(f"{short}: an action's row keeps its three cells, the time beside what, out of by when (D46)",
@@ -13451,8 +13698,7 @@ def renaming(now: dt.datetime) -> None:
         # still red, hovered too (ines on #1714).
         browser.execute_script(f"location.hash = '#/meeting/{bare.name}'")
         wait_for(browser, lambda b: pane_lead(b) and "secondary" in b.find_element(By.ID, "record").get_attribute("class").split(), 10)
-        RED = ("const t = document.createElement('i'); t.style.color = 'var(--red)'; document.body.append(t);"
-               " const red = getComputedStyle(t).color; t.remove(); const r = document.getElementById('record');"
+        RED = (TOKEN_COLOUR + "const red = token('--red'), r = document.getElementById('record');"
                " return [r.classList.contains('secondary'), r.classList.contains('live'), getComputedStyle(r).backgroundColor === red]")
         beside = browser.execute_script(RED)
         ActionChains(browser).move_to_element(browser.find_element(By.ID, "record")).perform()
@@ -13735,7 +13981,7 @@ def bar_stop_neutral(now: dt.datetime) -> None:
              " meters: Math.round(document.querySelector('#small .meters').getBoundingClientRect().width),"
              " separated: !!before && before.classList.contains('bar-separator') && before.getAttribute('aria-hidden') === 'true' && before.getClientRects().length > 0}")
     ring = "const a = document.activeElement; const s = getComputedStyle(a); return [a.id, s.outlineStyle, s.outlineWidth]"
-    hover = "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, (() => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-hover)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()]"
+    hover = TOKEN_COLOUR + "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, token('--color-hover')]"
     for theme in ("light", "dark"):
         taping = WORK / f"bar-stop-{theme}"
         taping.mkdir()
@@ -15086,8 +15332,7 @@ def actions_rows(now: dt.datetime) -> None:
         empties = browser.execute_script("return document.querySelectorAll('#meeting .minutes .body .empty-section').length")
         check("a summary whose sections all hold items says « Rien de noté » nowhere (#1234)", empties == 0, empties)
         looks = browser.execute_script(
-            "const of = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; document.querySelector('#meeting').append(p);"
-            " const c = getComputedStyle(p).color; p.remove(); return c; };"
+            TOKEN_COLOUR + "const of = (v) => token(v, document.querySelector('#meeting'));"
             "const s = (q) => getComputedStyle(document.querySelector(q));"
             "return [s('#meeting table.actions td.who:not(.unsettled)').color === of('--accent'), [s('#meeting table.actions td.when').fontFamily, s('#meeting table.actions td.when').fontVariantNumeric],"
             " s('#meeting table.actions td.who.unsettled').color === of('--soft')]")
@@ -16606,9 +16851,9 @@ def check_buttons_whole(browser, what: str) -> None:
           all(got) and abs(got[0][0] - got[1][0]) <= 1 and got[0][1] == 28 and got[1][1] == 28, got)
 
 
-EMPTY_READ = ("const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
+EMPTY_READ = (TOKEN_COLOUR + "const e = document.getElementById('empty'); if (!e || e.hidden) return null;"
               " const s = e.querySelector('svg.empty-picture'), c = e.querySelector('.card'), t = document.getElementById('none');"
-              " const tone = (v) => { const p = document.createElement('i'); p.style.color = `var(${v})`; e.append(p); const r = getComputedStyle(p).color; p.remove(); return r; };"
+              " const tone = (v) => token(v, e);"
               " const edge = c.getBoundingClientRect();"
               " const box = (i) => { const b = document.getElementById(i); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect();"
               "  return {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), cls: b.className,"
@@ -16963,9 +17208,8 @@ def meeting_details(now: dt.datetime) -> None:
                 g["transform"] == "none" and g["text"][:1] == g["text"][:1].upper() and g["text"] != g["text"].upper() for g in got["groups"])
             check(f"{where}: the sidebar's group titles in sentence case", titled, got["groups"])
 
-    PILL = ("const b = document.getElementById('confidential-switch'); if (!b) return null;"
-            " const probe = document.createElement('span'); probe.style.color = 'var(--color-private)'; document.body.append(probe);"
-            " const violet = getComputedStyle(probe).color; probe.remove();"
+    PILL = (TOKEN_COLOUR + "const b = document.getElementById('confidential-switch'); if (!b) return null;"
+            " const violet = token('--color-private');"
             " return {tag: b.tagName, type: b.type, pressed: b.getAttribute('aria-pressed'), name: b.getAttribute('aria-label') ?? b.textContent.trim(),"
             " role: b.getAttribute('role'), head: !!b.closest('#meeting .meeting-head'), lock: !!b.querySelector('svg'),"
             " violet: getComputedStyle(b).color === violet, switches: document.querySelectorAll('#meeting [role=switch], #meeting input[type=checkbox]').length}")
@@ -17278,9 +17522,9 @@ def player_drawn(now: dt.datetime) -> None:
             " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', { configurable: true, writable: true, value: top });"
             " peaksRead.clear();")
     READ = (
-        "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
+        TOKEN_COLOUR + "const m = document.getElementById('meeting'), w = m.querySelector('.wave'), s = m.querySelector('[role=slider]'), b = document.getElementById('play');"
         " if (!w || !s || !b) return null; const cols = [...w.querySelectorAll('.col')]; if (cols.length < 3) return null;"
-        " const role = (r) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${r})`; w.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };"
+        " const role = (r) => token(r, w);"
         " const box = (e) => e.getBoundingClientRect(); const [a, c] = [box(cols[0].querySelector('.up')), box(cols[1].querySelector('.up'))];"
         " const up = cols[0].querySelector('.up'), down = cols[0].querySelector('.down');"
         " const played = cols.find((x) => x.classList.contains('played')), rest = cols.findLast((x) => !x.classList.contains('played'));"
@@ -17527,9 +17771,9 @@ def player_when_it_plays(now: dt.datetime) -> None:
 # its glyph's shape (the glyph's markup against the `ICONS` entry it should be, or its element names), its name, and
 # the animations on it and under it. The roles are read on the same element, so the theme in force is the one compared.
 MARKS_READ = (
-    "const root = document.querySelector(arguments[0]); if (!root) return null;"
+    TOKEN_COLOUR + "const root = document.querySelector(arguments[0]); if (!root) return null;"
     " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
-    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; root.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const role = (r) => rgba(token(r, root));"
     " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
     " const shape = (s) => !s ? null : Object.entries(ICONS).find(([n]) => icon(n).innerHTML === s.innerHTML)?.[0] ?? [...s.children].map((c) => c.tagName).join(',');"
     " const roles = Object.fromEntries(['--color-private', '--color-accent', '--color-warning', '--color-record', '--color-text-soft'].map((r) => [r, role(r)]));"
@@ -17642,10 +17886,10 @@ def marks_coloured(now: dt.datetime) -> None:
               bool(moving) and all(props == ["opacity"] and (duration or 0) >= 1000 for props, duration, _ in moving), moving[:4])
         # At rest, the page's lock is its switch's (D121 4b): --color-private on its ground, 3:1 at least.
         browser.execute_script(f"location.hash = '#/meeting/{held}'")
-        PILL = ("const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
+        PILL = (TOKEN_COLOUR + "const p = document.querySelector('#confidential-switch.on'), l = p?.querySelector('.lock'); if (!l) return null;"
                 " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
                 " const behind = []; for (let e = p; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { behind.push(c); if (c[3] >= 1) break; } }"
-                " const probe = document.createElement('i'); probe.style.color = 'var(--color-private)'; p.append(probe); const want = rgba(getComputedStyle(probe).color); probe.remove();"
+                " const want = rgba(token('--color-private', p));"
                 " return {colour: rgba(getComputedStyle(l).color), want, behind}")
         wait_for(browser, lambda b: b.execute_script(PILL), 10)
         heads = []
@@ -17684,10 +17928,10 @@ def marks_coloured(now: dt.datetime) -> None:
 # D159 3: the ring on a row whose minutes are being made. Read in `arguments[0]` (the row): the row's height, the
 # making's chip — its words shown, role, name —, the ring's arc and track strokes, the colours under them, its tooltip.
 RING_READ = (
-    "const row = document.querySelector(arguments[0]); if (!row) return null;"
+    TOKEN_COLOUR + "const row = document.querySelector(arguments[0]); if (!row) return null;"
     " const rgba = (t) => { const m = t.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const c = m[1].split(',').map(Number); return c.length < 4 ? [...c, 1] : c; };"
     " const behind = (e) => { const all = []; while (e) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { all.push(c); if (c[3] >= 1) break; } e = e.parentElement; } return all; };"
-    " const role = (r) => { const p = document.createElement('i'); p.style.color = `var(${r})`; row.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; };"
+    " const role = (r) => rgba(token(r, row));"
     " const chip = row.querySelector('.chip.making:not([hidden])'); const ring = chip?.querySelector('svg.ring');"
     " const stroke = (s) => s ? rgba(getComputedStyle(s).stroke) : null; const tip = chip?.querySelector('.tooltip');"
     " return {height: row.getBoundingClientRect().height, chip: !!chip, words: chip ? chip.innerText.trim() : null,"
@@ -19771,7 +20015,7 @@ def window_looks(now: dt.datetime) -> None:
             ".filter(e => e.offsetParent && !e.closest('#small') && !e.matches('.setting select')).map(e => [e.id || e.className, e.getBoundingClientRect().height]).filter(([, h]) => h !== 32)")
         check("every control shown is 32 px high (D89)", tall == [], tall)
         filled = browser.execute_script(
-            "const t = document.createElement('i'); t.style.background = 'var(--surface)'; document.body.append(t); const surface = getComputedStyle(t).backgroundColor; t.remove();"
+            TOKEN_COLOUR + "const surface = token('--surface');"
             " const all = [...document.querySelectorAll('select, .search, .setting')].filter(e => e.offsetParent && !e.closest('#small') && !e.matches('.setting select, .page-model'));"
             " return [all.length > 0, all.filter(e => getComputedStyle(e).backgroundColor !== surface).map(e => e.id || e.className)]")
         check("fields are drawn on the surface, only edged, as board 2 (D89)", filled == [True, []], filled)
@@ -19782,16 +20026,14 @@ def window_looks(now: dt.datetime) -> None:
         # field and a secondary button at once (D123).
         browser.execute_script("location.hash = '#/settings/storage'")
         wait_for(browser, lambda b: b.find_element(By.ID, "settings").is_displayed() and b.find_elements(By.CSS_SELECTOR, "#settings select"), 10)
-        token = ("const token = (v) => { const t = document.createElement('i'); t.style.color = `var(${v})`; document.body.append(t);"
-                 " const c = getComputedStyle(t).color; t.remove(); return c; };")
         edged = browser.execute_script(
-            token + " const all = [...document.querySelectorAll('select, .search, .field input, .setting')].filter(e => e.offsetParent && !e.closest('#small')"
+            TOKEN_COLOUR + " const all = [...document.querySelectorAll('select, .search, .field input, .setting')].filter(e => e.offsetParent && !e.closest('#small')"
             " && !e.matches('.setting select, .page-model'));"
             " return [all.filter(e => e.matches('select')).length > 0, all.filter(e => { const s = getComputedStyle(e);"
             " return s.borderTopColor !== token('--line') || s.borderBottomColor !== token('--edge'); }).map(e => e.id || e.className)]")
         check("fields rest on --line, their bottom edged with --edge (#1094)", edged == [True, []], edged)
         bare = browser.execute_script(
-            token + " const all = [...document.querySelectorAll('#settings .button.secondary')].filter(e => e.offsetParent);"
+            TOKEN_COLOUR + " const all = [...document.querySelectorAll('#settings .button.secondary')].filter(e => e.offsetParent);"
             " return [all.length > 0, all.filter(e => { const s = getComputedStyle(e);"
             " return s.borderTopColor !== token('--color-divider') || s.borderBottomColor !== token('--color-edge') || s.backgroundColor !== token('--color-surface'); })"
             ".map(e => e.id || e.className)]")
@@ -19800,7 +20042,7 @@ def window_looks(now: dt.datetime) -> None:
         if hovered is not None:
             ActionChains(browser).move_to_element(hovered).perform()
             time.sleep(0.3)
-        answered = hovered is not None and browser.execute_script(token + " return getComputedStyle(arguments[0]).backgroundColor === token('--color-hover')", hovered)
+        answered = hovered is not None and browser.execute_script(TOKEN_COLOUR + "return getComputedStyle(arguments[0]).backgroundColor === token('--color-hover')", hovered)
         check("a secondary button hovered takes --color-hover (#1094, D155)", answered, hovered.get_attribute("id") or hovered.text if hovered is not None else None)
         ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, ".brand")).perform()
         browser.execute_script(f"location.hash = '#/meeting/{made.name}'")
@@ -21365,6 +21607,226 @@ def formats_redone(now: dt.datetime) -> None:
               chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
+# Read by the e2e: each format card of Settings' « Formats » as its group, structure, name, default chip, its thumbnail's
+# section titles, and its ⋯ button's name.
+FORMAT_CARDS = ("const s = document.getElementById('formats'); if (!s) return null;"
+                " return [...s.querySelectorAll('.format-card[data-structure]')].map((c) => [c.closest('[data-group]')?.dataset.group, c.dataset.structure,"
+                " c.querySelector('.format-name')?.textContent, !!c.querySelector('.format-default'),"
+                " [...c.querySelectorAll('.format-page .format-page-section')].map((t) => t.textContent),"
+                " c.querySelector('.format-page')?.getAttribute('aria-hidden'),"
+                " document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-label')"
+                " ?? document.getElementById(document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-labelledby'))?.textContent])")
+
+
+def format_menu(browser, structure: str, action: str | None = None) -> list | None:
+    """A format's ⋯ opened: its items' ids, then `action`'s item chosen when given."""
+    press(browser, f"format-more-{structure}")
+    items = ("const m = document.getElementById(arguments[0]); return m && !m.hidden"
+             " ? [...m.querySelectorAll('[role=menuitem]')].map((i) => i.id) : null")
+    wait_for(browser, lambda b: b.execute_script(items, f"format-menu-{structure}"), 3)
+    got = browser.execute_script(items, f"format-menu-{structure}")
+    if action:
+        press(browser, f"format-{action}-{structure}")
+    else:
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+    return got
+
+
+def formats_managed(now: dt.datetime) -> None:
+    """DV. D130, criterion 2 and the list's part of 3 and 5: Settings' « Formats » lists the six built in and a person's
+    own in « Refaire… »'s order, the default marked, a hidden one said, each card its thumbnail drawn from the format's
+    own sections (D218 7b); a format duplicated, made the default, hidden, shown again, deleted after a confirmation,
+    « Refaire… » offering the result at once; a copy's name taken said; axe and the keyboard in both languages and both
+    themes. The editor is D130's next pull request."""
+    print("DV. Settings' « Formats »: listed, duplicated, the default, hidden, deleted; axe and keys (D130)")
+    meetings = WORK / "formats-managed"
+    meeting = meetings / "2026-12-18_09-00"
+    session(meeting, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+    # Minutes made, and a way to make them: « Refaire… » is offered for the minutes only then (as in formats_redone).
+    (meeting / "minutes.md").write_text(
+        "---\ncontract: minutes/v1\nmade: 2026-12-18T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+        "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    kept = 'reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformats_hidden = ["interview"]\n'
+    focused = "return document.activeElement?.id ?? null"
+    offered = ("const p = document.getElementById('redo-format');"
+               " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
+    cards = lambda browser: browser.execute_script(FORMAT_CARDS)
+    settings_file = lambda window: window.file.read_text()
+    wrong = "const w = document.getElementById('formats-wrong'); return w && !w.hidden ? w.textContent : null"
+    asked = ("const d = document.querySelector('dialog[open]');"
+             " return d ? [d.querySelector('h2')?.textContent, d.querySelector('p')?.textContent, document.activeElement?.textContent] : null")
+
+    def listening(browser):
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(FORMAT_CARDS), 10)
+
+    window = Window(meetings, "fr_FR.UTF-8", kept)
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        standard = ["Points saillants", "Actions", "Points clés"]
+        check("D130 c2: « Formats » lists the built-in ones in « Refaire… »'s order, interview hidden, Standard the default by its chip;"
+              " each card's thumbnail its own sections' titles, hidden from a screen reader; its ⋯ named after it",
+              listed and [c[:4] for c in listed] == [["built", s, n, s == "general"] for s, n in (
+                  ("general", "Standard"), ("one_to_one", "Point individuel"), ("stand_up", "Point d’équipe"),
+                  ("client_call", "Appel client"), ("project_review", "Revue de projet"))]
+              and listed[0][4] == standard and listed[2][4] == ["Avancées", "Blocages", "Actions"]
+              and all(c[5] == "true" and c[6] == f"Plus d’actions pour {c[2]}" for c in listed), listed)
+        # Each thumbnail as a page seen in part: every section title it shows whole in its height, never squeezed
+        # (the six sections a format may have cut at the page's bottom); the default's chip clear of the title bar.
+        drawn = browser.execute_script(
+            "return [...document.querySelectorAll('#formats .format-page')].map((p) => { const b = p.getBoundingClientRect().bottom;"
+            " const squeezed = [...p.querySelectorAll('.format-page-section')].filter((t) => t.getBoundingClientRect().top < b"
+            " && t.getBoundingClientRect().height < t.scrollHeight).map((t) => t.textContent);"
+            " const chip = p.parentElement.querySelector('.format-default')?.getBoundingClientRect();"
+            " const bar = p.querySelector('.format-page-bar.title').getBoundingClientRect();"
+            " const over = !!chip && chip.left < bar.right && chip.right > bar.left && chip.top < bar.bottom && chip.bottom > bar.top;"
+            " return [p.closest('[data-structure]')?.dataset.structure, squeezed, over]; })")
+        check("D130 c2: each thumbnail shows its section titles whole, never squeezed, and the default's chip clear of its title bar",
+              drawn and all(not squeezed and not over for _, squeezed, over in drawn), drawn)
+        hidden = browser.execute_script("const h = document.getElementById('formats-hidden'); return h && !h.hidden"
+                                        " ? [h.textContent, [...h.querySelectorAll('button')].map((b) => b.id)] : null")
+        check("D130 c2: the hidden built-in one said as hidden, with its « Afficher »",
+              hidden and "Masqués, non proposés sur les réunions" in hidden[0] and hidden[1] == ["format-show-interview"], hidden)
+        intro = browser.execute_script("const s = document.getElementById('formats'); return s ? [s.querySelector('.says')?.textContent,"
+                                       " !!s.querySelector('[data-group=own]')] : null")
+        check("D130 c2: no format of one's own: one line says what a format is, no empty « Les vôtres »",
+              intro == ["La forme dans laquelle un compte rendu est rédigé\u00a0: ses sections, dans leur ordre. L’un sert par défaut\u202f;"
+                        " chaque réunion peut en prendre un autre.", False], intro)
+        menu = format_menu(browser, "general")
+        check("D130 c3: the default built-in one's ⋯: Dupliquer alone — never « Masquer », never deleted",
+              menu == ["format-duplicate-general"], menu)
+        menu = format_menu(browser, "one_to_one")
+        check("D130 c3: another built-in one's ⋯: Utiliser par défaut, Dupliquer, Masquer",
+              menu == ["format-default-one_to_one", "format-duplicate-one_to_one", "format-hide-one_to_one"], menu)
+        found = axe_violations(browser)
+        check("D130 c5: « Formats » in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # The section framed from its top: it comes after the models, under the window's first screen.
+        frame = "document.getElementById('formats').scrollIntoView({block: 'start'})"
+        browser.execute_script(frame)
+        shot_themed(browser, "dv-formats-fr-light", "light")
+        shot_themed(browser, "dv-formats-fr-dark", "dark")
+
+        # Duplicated, built in: its copy « (copie) », its sections the built-in one's, written; twice, the name taken said.
+        format_menu(browser, "client_call", "duplicate")
+        wait_for(browser, lambda b: any(c[2] == "Appel client (copie)" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        copy = next((c for c in cards(browser) if c[2] == "Appel client (copie)"), None)
+        check("D130 c3: a built-in one duplicated: « Appel client (copie) » first, under « Les vôtres », its sections the built-in"
+              " one's, the focus back on the ⋯",
+              copy and copy[0] == "own" and cards(browser)[0][2] == "Appel client (copie)" and copy[4] == ["Besoins", "Questions", "Prochaines étapes"]
+              and browser.execute_script(focused) == "format-more-client_call", (copy, browser.execute_script(focused)))
+        written = settings_file(window)
+        check("D130 c3: written to the settings file", 'name = "Appel client (copie)"' in written, written)
+        format_menu(browser, "client_call", "duplicate")
+        wait_for(browser, lambda b: b.execute_script(wrong), 5)
+        said = browser.execute_script(wrong)
+        check("D130 c3: duplicated again, the copy's name taken said under the list, nothing added",
+              said == "Un autre de vos formats s’appelle déjà «\u00a0Appel client (copie)\u00a0». Choisissez un autre nom."
+              and sum(c[2] == "Appel client (copie)" for c in cards(browser)) == 1, said)
+
+        # One's own: its ⋯; made the default; Standard hidden; Interview shown again.
+        format_menu(browser, "one_to_one", "duplicate")
+        wait_for(browser, lambda b: any(c[1] == "point_individuel_copie" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        menu = format_menu(browser, "point_individuel_copie")
+        check("D130 c3: one's own ⋯: Utiliser par défaut, Dupliquer, Supprimer…",
+              menu == ["format-default-point_individuel_copie", "format-duplicate-point_individuel_copie", "format-delete-point_individuel_copie"], menu)
+        format_menu(browser, "point_individuel_copie", "default")
+        wait_for(browser, lambda b: [c[1] for c in b.execute_script(FORMAT_CARDS) or [] if c[3]] == ["point_individuel_copie"], 5)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: one's own made the default: its chip alone", chips == ["point_individuel_copie"], chips)
+        menu = format_menu(browser, "general", "hide")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "format-show-general"), 5)
+        check("D130 c3: Standard no longer the default offers « Masquer », and hidden it is said so, the focus on its « Afficher »",
+              "format-hide-general" in (menu or []) and not any(c[1] == "general" for c in cards(browser))
+              and browser.execute_script(focused) == "format-show-general", (menu, cards(browser), browser.execute_script(focused)))
+        press(browser, "format-show-interview")
+        wait_for(browser, lambda b: any(c[1] == "interview" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        check("D130 c3: a hidden one shown again by « Afficher »", any(c[1] == "interview" for c in cards(browser)), cards(browser))
+        # What the shell holds, as Settings drawn again and « Refaire… » read it: the change, without a restart.
+        held = browser.execute_async_script("const d = arguments[arguments.length - 1];"
+                                            " window.__TAURI__.core.invoke('formats_offered').then((f) => d(f.map((o) => [o.structure, o.shown])))")
+        check("D130 c3: the shell holds each change at once: `formats_offered` gives Interview shown, Standard hidden",
+              ["interview", True] in held and ["general", False] in held, held)
+
+        # Deleted after a confirmation: Escape cancels, « Annuler » focused; then deleted, the default the first offered.
+        format_menu(browser, "point_individuel_copie", "delete")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        question = browser.execute_script(asked)
+        check("D130 c3, c5: delete asks first, « Annuler » focused, what the summaries keep and the next default said",
+              question == ["Supprimer le format «\u00a0Point individuel (copie)\u00a0»\u202f?",
+                           "Les comptes rendus déjà rédigés dans ce format restent tels quels. «\u00a0Point individuel\u00a0» devient le format par défaut.",
+                           "Annuler"], question)
+        found = axe_violations(browser)
+        check("D130 c5: the confirmation in French: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-delete-fr-light", "light")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: b.execute_script(asked) is None, 3)
+        check("D130 c5: Escape cancels: nothing deleted, the focus back on the ⋯",
+              any(c[1] == "point_individuel_copie" for c in cards(browser)) and browser.execute_script(focused) == "format-more-point_individuel_copie",
+              (cards(browser), browser.execute_script(focused)))
+        format_menu(browser, "point_individuel_copie", "delete")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        browser.execute_script("[...document.querySelectorAll('dialog[open] button.destructive')].pop()?.click()")
+        wait_for(browser, lambda b: not any(c[1] == "point_individuel_copie" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: deleted after « Supprimer »: gone from the list and the file, the first offered the default, the focus on its ⋯",
+              chips == ["one_to_one"] and "Point individuel (copie)" not in settings_file(window)
+              and browser.execute_script(focused) == "format-more-one_to_one",
+              (chips, settings_file(window), browser.execute_script(focused)))
+
+        # « Refaire… » offers the result at once, no restart.
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        redo_open(browser, "minutes")
+        wait_for(browser, lambda b: len(b.execute_script(offered)) >= 6, 5)
+        listed = browser.execute_script(offered)
+        check("D130 c3: « Refaire… » offers the result at once: Standard hidden, Entretien shown, the copy among them, Point individuel the default",
+              [o[0] for o in listed] == ["one_to_one", "stand_up", "client_call", "interview", "project_review", "appel_client_copie"]
+              and [o[0] for o in listed if o[2]] == ["one_to_one"], listed)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+    # English from what the French part left — the copy, Standard hidden, Interview shown —, the keys the window
+    # writes itself left out.
+    left = "\n".join(line for line in settings_file(window).splitlines() if not re.match(r"(sessions|window|welcomed)\s*=", line))
+
+    # One's own named near the name's limit: its copy's name cut to hold it.
+    long = "Quarterly review of the client accounts"
+    window = Window(meetings, "en_US.UTF-8", left + f'\n\n[[formats]]\nstructure = "quarterly"\nname = "{long}"\nactions = 1\n'
+                    'sections = [{ title = "Status", about = "Where each account stands" }, { title = "Next", about = "Who does what" }]\n')
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        check("D130 c2: in English, the built-in ones by their English names, the copy among one's own",
+              listed and [c[2] for c in listed] == ["Appel client (copie)", long, "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            found = axe_violations(browser)
+            check(f"D130 c5: « Formats » in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            # Framed from its top, as in French: the driver's last click left the ⋯ against the window's edge.
+            browser.execute_script(frame)
+            shot_themed(browser, f"dv-formats-en-{theme}", theme)
+            format_menu(browser, "appel_client_copie", "delete")
+            wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+            found = axe_violations(browser)
+            check(f"D130 c5: the confirmation in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-delete-en-{theme}", theme)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        format_menu(browser, "quarterly", "duplicate")
+        wait_for(browser, lambda b: len(b.execute_script(FORMAT_CARDS) or []) == len(listed) + 1, 5)
+        before = {c[1] for c in listed}
+        copy = next((c[2] for c in cards(browser) or [] if c[1] not in before), None)
+        check("D130 c3: one's own named near the limit duplicated: its copy's name cut to the limit's 40 characters, « copy » whole, no refusal",
+              copy == "Quarterly review of the client acco copy" and len(copy) == 40 and browser.execute_script(wrong) is None,
+              (copy, browser.execute_script(wrong)))
+
+
 def disclosures_alike(now: dt.datetime) -> None:
     """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
     « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
@@ -22311,8 +22773,8 @@ def main() -> int:
                 " return [parseFloat(getComputedStyle(h).fontSize), o.getBoundingClientRect().top < h.getBoundingClientRect().bottom && o.getBoundingClientRect().bottom > h.getBoundingClientRect().top && o.getBoundingClientRect().left > h.getBoundingClientRect().right]")
             check("the meeting's title is 24 px, its bar of actions on the same line, at its right (D89, D121, D152)", head == [24, True], head)
             bar = browser.execute_script(
-                "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
-                " const t = document.createElement('i'); t.style.color = 'var(--line)'; document.body.append(t); const line = getComputedStyle(t).color; t.remove();"
+                TOKEN_COLOUR + "const b = document.querySelector('#meeting .meeting-head'), h = document.querySelector('#meeting h1'), l = document.querySelector('#meeting .lasts'), s = getComputedStyle(b);"
+                " const line = token('--line');"
                 " const on = b.querySelector('.named .on'), gap = parseFloat(getComputedStyle(b.querySelector('.meeting-title')).rowGap);"
                 " const r = document.createRange(); r.selectNodeContents(h); const tops = [...new Set([...r.getClientRects()].map(x => Math.round(x.top)))];"
                 " const hr = h.getBoundingClientRect(), lr = l.getBoundingClientRect(), lines = tops.length, each = hr.height / lines;"
@@ -23547,9 +24009,9 @@ def main() -> int:
             wait_for(browser, lambda b: b.find_elements(By.ID, "small-stop"))
             time.sleep(1.5)
             check("Démarrer un enregistrement records in the same window", browser.window_handles == [small], browser.window_handles)
-            live = ("const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
+            live = (TOKEN_COLOUR + "const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
                     "return {stop: [s.getBoundingClientRect().height, s.getBoundingClientRect().width, s.textContent.trim(), s.getAttribute('aria-label'), s.closest('.bar-row') !== null],"
-                    " dot: [getComputedStyle(d).fill === (() => { const p = document.createElement('i'); p.style.color = 'var(--color-record)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })(), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
+                    " dot: [getComputedStyle(d).fill === token('--color-record'), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
                     " scroll: [document.scrollingElement.scrollHeight, document.scrollingElement.clientHeight], width: innerWidth}")
             got = browser.execute_script(live)
             check("recording: ■ in the row, 32 px, an icon named « Arrêter l’enregistrement »; ● gone", got["stop"] == [32, 32, "", "Arrêter l’enregistrement", True] and got["record"] == 0, got)
@@ -23571,8 +24033,7 @@ def main() -> int:
                   len(after) == len(before) == 40 and any(after[:-k] == before[k:] for k in (1, 2, 3)), [before, after])
             # Each side's colour as board 5 draws it: here in the accent, the meeting in green.
             colours = browser.execute_script(
-                "const as = (v) => { const t = document.createElement('i'); t.style.color = `var(${v})`; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };"
-                " return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === as('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === as('--ok')]")
+                TOKEN_COLOUR + "return [getComputedStyle(document.querySelector('#level-me > i')).backgroundColor === token('--accent'), getComputedStyle(document.querySelector('#level-others > i')).backgroundColor === token('--ok')]")
             check("your level in the accent, the meeting's in green (board 5)", colours == [True, True], colours)
             # What each side is recorded from, named under its level, and followed (D33).
             # Read from the page: WebKitWebDriver leaves this line out of an element's text, though drawn (shot 6-small-devices).
@@ -24014,6 +24475,7 @@ def main() -> int:
     example_tried(now)
     speakers_named(now)
     speakers_by_line(now)
+    voices_number_asked(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -24038,6 +24500,7 @@ def main() -> int:
     bar_opened(now)
     bar_offers_no_engine_nor_language(now)
     formats_redone(now)
+    formats_managed(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
     fields_ringed(now)

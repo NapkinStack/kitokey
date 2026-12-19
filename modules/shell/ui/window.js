@@ -155,6 +155,8 @@ const ICONS = {
   "triangle-alert": ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
   // Lucide's sparkles (ISC): the first run's picture, a summary written (D126).
   sparkles: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3"],
+  // Lucide's users (ISC): the people who spoke on a call (D202).
+  users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", ["circle", { cx: 9, cy: 7, r: 4 }], "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
   pencil: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
 };
 function icon(name) {
@@ -4710,7 +4712,147 @@ function trashedFocused() {
   }
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, minutes_ran_on }, words) {
+// D202 (PDR-0011 4): after a call, « Combien de personnes vous parlaient ? » — a region of the page, never a dialog, that
+// takes no focus and is said politely; its answers the design system's segmented control (`.seg`) of native radios, one
+// Tab stop. As D149's choice (#1592), the arrows move the check and never answer: a click, Space or Enter does, or the
+// focus leaving with a number checked — an arrow passing through « 2 » would run the voices step on it. One answer folds
+// it into « 3 personnes vous parlaient. Modifier »; « 5+ » asks the exact number in the same place, 5 to 20. Through a
+// redraw of the same meeting, the same node, and what the person opened kept (`voicesOpen`).
+let voicesOpen = null;
+function voicesQuestion(session, given, words, same) {
+  const name = nameOf(session);
+  const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
+  const key = JSON.stringify([given, open]);
+  const kept = same && document.getElementById("voices-asked");
+  if (kept && kept.dataset.key === key) return kept;
+  const region = kept || element("section", "voices-asked");
+  region.id = "voices-asked";
+  region.dataset.key = key;
+  // One live line, the same node from the question to its answer (ines' review of #1722): it asks, then says what was
+  // kept, and only it is announced; the rest of the region is redrawn around it.
+  const line = region.querySelector("#voices-line") || element("p");
+  line.id = "voices-line";
+  line.setAttribute("role", "status");
+  const show = (said, ...rest) => {
+    for (const child of [...region.children]) if (child !== line) child.remove();
+    if (line.parentNode !== region) region.prepend(line);
+    region.classList.toggle("is-said", said);
+    region.append(...rest);
+    return region;
+  };
+  const answer = async (hint) => {
+    try {
+      await window.__TAURI__.core.invoke("voices_given", { name, hint });
+    } catch (why) {
+      return pageRefused(sentenceOf(String(why)));
+    }
+    voicesOpen = { name, mode: "said" };
+    voicesQuestion(session, hint, words, true);
+    document.getElementById("voices-change")?.focus();
+  };
+  const reopen = (mode, focus) => {
+    voicesOpen = { name, mode };
+    voicesQuestion(session, given, words, true);
+    document.getElementById(focus)?.focus();
+  };
+  if (open === "said") {
+    line.replaceChildren(icon("users"), element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given)));
+    line.lastChild.id = "voices-said";
+    const change = element("button", "button secondary", words.voices_change);
+    change.type = "button";
+    change.id = "voices-change";
+    change.setAttribute("aria-describedby", "voices-said");
+    change.addEventListener("click", () => reopen("ask", given > 4 ? "voices-more" : given ? `voices-${given}` : "voices-1"));
+    return show(true, change);
+  }
+  // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
+  if (line.textContent !== words.voices_asked) line.replaceChildren(words.voices_asked);
+  const set = element("fieldset");
+  set.setAttribute("aria-labelledby", "voices-line");
+  if (open === "exact") {
+    const field = element("input");
+    field.type = "number";
+    field.id = "voices-exact";
+    field.min = "5";
+    field.max = "20";
+    field.value = given > 4 ? String(given) : "";
+    field.setAttribute("aria-label", words.voices_exact);
+    const hint = element("p", "hint", words.voices_exact_hint);
+    hint.id = "voices-exact-hint";
+    const refused = element("p", "note warn", words.voices_exact_refused);
+    refused.id = "voices-exact-said";
+    refused.setAttribute("role", "alert");
+    refused.hidden = true;
+    field.setAttribute("aria-describedby", "voices-exact-hint voices-exact-said");
+    const ok = element("button", "button primary", words.voices_exact_do[0]);
+    ok.type = "submit";
+    const back = element("button", "button secondary", words.voices_exact_do[1]);
+    back.type = "button";
+    back.id = "voices-exact-back";
+    back.addEventListener("click", () => reopen("ask", given > 4 || !given ? "voices-more" : `voices-${given}`));
+    const form = element("form", "voices-exact");
+    form.noValidate = true;
+    form.append(field, ok, back);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const number = Number(field.value);
+      if (!Number.isInteger(number) || number < 5 || number > 20 || field.value.trim() === "") {
+        refused.hidden = false;
+        field.setAttribute("aria-invalid", "true");
+        return field.focus();
+      }
+      answer(number);
+    });
+    set.append(form, hint, refused);
+    return show(false, set);
+  }
+  const hint = element("p", "hint", words.voices_asked_hint);
+  hint.id = "voices-hint";
+  set.setAttribute("aria-describedby", "voices-hint");
+  const group = element("div", "seg");
+  let arrowed = false;
+  const radios = ["1", "2", "3", "4", "more"].map((value) => {
+    const label = element("label");
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = "voices-number";
+    radio.value = value === "more" ? "5+" : value;
+    radio.id = `voices-${value}`;
+    radio.checked = value === "more" ? given > 4 : given === Number(value);
+    label.append(radio, element("span", "", value === "more" ? words.voices_more : value));
+    group.append(label);
+    return radio;
+  });
+  const chosen = (radio) => (radio.id === "voices-more" ? reopen("exact", "voices-exact") : answer(Number(radio.value)));
+  // A click on the answer already checked changes nothing, so no `change` comes: « 5+ » after « 7 » still opens the
+  // exact number, « 3 » after « 3 » still answers.
+  let checked = radios.find((radio) => radio.checked) ?? null;
+  group.addEventListener("click", (event) => {
+    if (event.target === checked && !arrowed) chosen(event.target);
+  });
+  group.addEventListener("pointerdown", () => (arrowed = false));
+  group.addEventListener("keydown", (event) => {
+    arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
+    if ((event.key === " " || event.key === "Enter") && event.target.type === "radio") {
+      event.preventDefault();
+      event.target.checked = true;
+      chosen(event.target);
+    }
+  });
+  group.addEventListener("change", (event) => {
+    checked = event.target;
+    if (!arrowed) chosen(event.target);
+    arrowed = false;
+  });
+  group.addEventListener("focusout", (event) => {
+    const checked = radios.find((radio) => radio.checked && radio.id !== "voices-more");
+    if (!group.contains(event.relatedTarget) && checked && Number(checked.value) !== given) answer(Number(checked.value));
+  });
+  set.append(hint, group);
+  return show(false, set);
+}
+
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -4991,7 +5133,11 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     banner.append(icon("triangle-alert"), element("p", ""));
     banner.hidden = true;
   }
-  page.replaceChildren(head, making, details, sound, banner, columns);
+  // The question after a call (D202), under the making; the focus it held given back once the page is drawn again.
+  const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
+  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same)] : [];
+  page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
+  if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
   paintBar();
   // The line being said, marked while it plays; the page stays where the user left it (D26, the
   // decider, 2026-10-24: following the line was intrusive).
@@ -5724,6 +5870,20 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   made.setAttribute("role", "radiogroup");
   made.setAttribute("aria-labelledby", "after-title");
   after.append(afterTitle, made);
+  // The voices step after a call, and its question (ADR-0023, D202): on by default, ending « Moteurs », under the models.
+  // Not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past the Store shot's frame
+  // (D123, D176), noted in the design backlog.
+  const told = element("label", "row");
+  const toldBox = element("input");
+  toldBox.type = "checkbox";
+  toldBox.id = "voices-told";
+  toldBox.setAttribute("role", "switch");
+  toldBox.checked = shown.voices;
+  toldBox.disabled = locked;
+  toldBox.addEventListener("change", () => save({ voices: toldBox.checked }));
+  const toldSaid = element("span", "said");
+  toldSaid.append(element("span", "name", words.voices_told[0]), element("span", "says", words.voices_told[1]));
+  told.append(toldSaid, toldBox);
   for (const [value, said] of [["nothing", words.after_nothing], ["transcript", words.after_transcript], ["minutes", words.after_minutes]]) {
     const one = choice("after", value, said, shown.after === value, locked);
     one.querySelector("input").addEventListener("change", () => save({ after: value }));
@@ -6211,7 +6371,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   hereBox.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
   const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
-  models.append(step, minutesStep, element("p", "says", words.models_note));
+  models.append(step, minutesStep, element("p", "says", words.models_note), told);
 
 
   const more = element("section", "card group");
@@ -6589,7 +6749,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, models]],
+      ["listening", listeningName, [after, models, formatsSection(words)]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],
