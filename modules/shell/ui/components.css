@@ -312,3 +312,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .recording-bar .bar-row { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4); }
 .recording-bar .bar-separator { flex: none; width: 1px; height: 20px; background: var(--color-divider); }
 .recording-bar .stop-square { width: 10px; height: 10px; border-radius: var(--r-xs); background: currentColor; }
+/* Forced colours drop the pill's shadow and paint its ground Canvas: an edge in the text colour draws it; « Stop »'s square,
+   drawn by its background, opts out as a voice's mark does (D230, CSS Color Adjust 1 §3.1). */
+@media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }

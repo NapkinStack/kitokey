@@ -995,6 +995,8 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 /* Forced colours (D179, components.css): the window's icon button and the model's select inside a sentence keep a
    border of the system's; a setting's select is ringed on its pill, never twice, in Highlight as every field (D196). */
 @media (forced-colors: active) { .icon-button, .make-with .page-model { border: 1px solid ButtonBorder; } }
+/* The small window's sound check stands in the bar's place, borderless in its clear window: its edge under forced colours (D230). */
+@media (forced-colors: active) { body.small-window .check-sound { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .setting select:focus { outline: none; } }
 @media (forced-colors: active) { .setting:has(select:focus-visible) { outline-color: Highlight; } }
 
