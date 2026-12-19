@@ -5668,7 +5668,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "voices-told", "transcription-title", "meetings-language", "minutes-online", "offered-toggle"],
+        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle", "voices-told"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -7948,13 +7948,17 @@ def voices_number_asked(now: dt.datetime) -> None:
         left = [browser.execute_script("return window.given"), hint(), browser.execute_script(said)]
         browser.execute_script("window.restore()")
         check("the arrows to « 3 », then Tab out of the answers: answered once, « 3 » kept and said", left == [1, 3, "3 personnes vous parlaient."], left)
-        # Settings' « Après un enregistrement »: « Distinguer les voix des autres », on by default; off, nothing asked.
+        # Settings' « Moteurs », under the models: « Distinguer les voix des autres », on by default; off, nothing asked.
+        # Under the models, not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past
+        # the Store shot's frame (D123, D176; 1176 px needed, design-backlog, the coordinator, 2026-12-19).
         browser.execute_script("location.hash = '#/settings/listening'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
         got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
-                                     " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.id ?? null] : null")
-        check("Settings' « Après un enregistrement » offer « Distinguer les voix des autres », a switch, on by default",
-              got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2] and got[3] == "after-title", got)
+                                     " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.textContent ?? null,"
+                                     " b.closest('label') === b.closest('section')?.lastElementChild] : null")
+        check("Settings' « Moteurs » end on « Distinguer les voix des autres », under the models, a switch, on by default",
+              got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2]
+              and got[3] == "Moteurs" and got[4] is True, got)
         browser.find_element(By.ID, "voices-told").click()
         off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
         page(called)
