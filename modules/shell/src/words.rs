@@ -806,7 +806,7 @@ pub struct Window {
     /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
     /// Placeholders: none.
     pub voices_change: &'static str,
-    /// The voices step (ADR-0023, D202). Shows: Settings, « Après un enregistrement », a switch: its name, then its
+    /// The voices step (ADR-0023, D202). Shows: Settings, « Moteurs », under the models, a switch: its name, then its
     /// line under it. When: always. At most: one line for the name, the line wraps. Placeholders: none.
     pub voices_told: [&'static str; 2],
     /// Who spoke over the meeting, for whoever does not see the drawing.

@@ -5870,7 +5870,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   made.setAttribute("role", "radiogroup");
   made.setAttribute("aria-labelledby", "after-title");
   after.append(afterTitle, made);
-  // The voices step after a call, and its question (ADR-0023, D202): on by default, in « Après un enregistrement ».
+  // The voices step after a call, and its question (ADR-0023, D202): on by default, ending « Moteurs », under the models.
+  // Not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past the Store shot's frame
+  // (D123, D176), noted in the design backlog.
   const told = element("label", "row");
   const toldBox = element("input");
   toldBox.type = "checkbox";
@@ -5882,7 +5884,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const toldSaid = element("span", "said");
   toldSaid.append(element("span", "name", words.voices_told[0]), element("span", "says", words.voices_told[1]));
   told.append(toldSaid, toldBox);
-  after.append(told);
   for (const [value, said] of [["nothing", words.after_nothing], ["transcript", words.after_transcript], ["minutes", words.after_minutes]]) {
     const one = choice("after", value, said, shown.after === value, locked);
     one.querySelector("input").addEventListener("change", () => save({ after: value }));
@@ -6370,7 +6371,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   hereBox.append(offeredToggle, ...offeredPanel);
   paintOffered(offered);
   const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
-  models.append(step, minutesStep, element("p", "says", words.models_note));
+  models.append(step, minutesStep, element("p", "says", words.models_note), told);
 
 
   const more = element("section", "card group");
