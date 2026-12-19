@@ -365,6 +365,12 @@ MONTHS_FR = "janvier février mars avril mai juin juillet août septembre octobr
 GROUND = {"light": "rgb(242, 244, 247)", "dark": "rgb(15, 17, 21)"}
 # A theme token's colour as the page resolves it (#1717): `token('--line')`, or inside an element, where a token may be
 # set again (`token('--color-private', pill)`). Put before a script that calls it.
+# The recording bar's window less the room around its pill for the shadow (D230, `BAR_ROOM`), read from the page's
+# padding: what D90's 440 × 48 measures. Any other window has no such padding: there, its inner size.
+BAR_W = ("(innerWidth - parseFloat(getComputedStyle(document.body).paddingLeft)"
+         " - parseFloat(getComputedStyle(document.body).paddingRight))")
+BAR_H = ("(innerHeight - parseFloat(getComputedStyle(document.body).paddingTop)"
+         " - parseFloat(getComputedStyle(document.body).paddingBottom))")
 TOKEN_COLOUR = ("const token = (name, inside = document.body) => { const t = document.createElement('i');"
                 " t.style.color = 'var(' + name + ')'; inside.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };")
 # The lines saying who made a version, as they read (D93): a model a list in its line is said by the
@@ -1597,10 +1603,10 @@ BAR_COLOURS = ("const rgb = (t) => [...t.matchAll(/rgba?\\(([^)]+)\\)/g)].map((m
 # its ring 2 px in, on --color-tint. FIELD: its 1 px border and a 1 px inset shadow, 2 px of --color-accent together.
 # The same lists as the rules of components.css; a control in none, or in two, is a fault of its own. A menu's items,
 # reached by the arrows (tabindex -1, WAI-ARIA APG's roving focus), are among them.
-RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, #small .record, #small .stop, button.setting,"
+RING_OUTSIDE = (".button.primary, .button.secondary, .button.destructive, .privpill, button.setting,"
                 " .setting select, input[type=checkbox], input[type=radio], .drawing")
 RING_INSIDE = (".button.ghost, .button.icon:not(.primary, .secondary, .destructive),"
-               " button:not(.button, .privpill, .record, .stop, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
+               " button:not(.button, .privpill, .setting), a[href]:not(.button), summary, [role=tab]:not(button)")
 # PANEL, a tab's panel, in the Tab order as WAI-ARIA APG's tabs pattern has it: its ring 2 px in with no tint — a
 # deliberate exception to INSIDE's, a whole panel never tinted (a tinted one is a fault: ines's mP1) —, at 3:1 against
 # the page's ground under it.
@@ -6278,7 +6284,7 @@ def announced(now: dt.datetime) -> None:
             before = browser.execute_script(place)
             gone = wait_for(browser, lambda b: not b.execute_script(line)[0], 20)
             check("after fifteen seconds it is gone", gone, browser.execute_script(line))
-            check("gone, the bar is its row alone again: 440 × 48", wait_for(browser, lambda b: b.execute_script("return [innerWidth, innerHeight]") == [440, 48], 3), browser.execute_script("return [innerWidth, innerHeight]"))
+            check("gone, the bar is its row alone again: 440 × 48", wait_for(browser, lambda b: b.execute_script("return [" + BAR_W + ", " + BAR_H + "]") == [440, 48], 3), browser.execute_script("return [" + BAR_W + ", " + BAR_H + "]"))
             check("Arrêter has not moved", browser.execute_script(place) == before, [before, browser.execute_script(place)])
             stop_from_small(browser)
             check("stopped, the tray's icon is blue again", wait_for(None, lambda b: tray_colour() == "blue", 20), tray_colour())
@@ -6338,7 +6344,7 @@ def heard_checked(now: dt.datetime) -> None:
     fits = ("const e = document.scrollingElement;"
             "const outside = [...document.querySelectorAll('#small .bar-row > *, #small .bar-lines > *, #small .meter')].filter(x => { const b = x.getBoundingClientRect();"
             " return b.height > 0 && (b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5); }).map(x => x.className);"
-            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], outside, size: [innerWidth, innerHeight]}")
+            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], outside, size: [" + BAR_W + ", " + BAR_H + "]}")
     def fit(browser, what: str) -> None:
         holds = lambda got: got["scroll"][0] <= got["scroll"][1] and got["scroll"][2] <= got["scroll"][3] and not got["outside"]
         wait_for(browser, lambda b: holds(b.execute_script(fits)), 3)
@@ -6366,7 +6372,7 @@ def heard_checked(now: dt.datetime) -> None:
                 got = browser.execute_script(meters)
                 check("a thin meter per side in the row: its icon, a 14 px trace (#1179), named by its side", got == [[True, 14, me], [True, 14, others]], got)
                 check("at silence, nothing said, the bar its row alone", browser.execute_script(said) == ["", ""]
-                      and wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), [browser.execute_script(said), browser.execute_script("return innerHeight")])
+                      and wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3), [browser.execute_script(said), browser.execute_script("return " + BAR_H)])
                 before = browser.execute_script(place)
                 fit(browser, "listening")
                 (taping / "hush").unlink()
@@ -6454,7 +6460,7 @@ def microphone_chosen(now: dt.datetime) -> None:
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small-microphones'); const r = p.getBoundingClientRect();"
             "const inside = r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;"
             "const cut = [...p.querySelectorAll('.name, .says')].filter(x => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > r.right + 0.5).map(x => x.textContent);"
-            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], inside, cut, wide: [p.scrollWidth, p.clientWidth], size: [innerWidth, innerHeight], rect: [r.left, r.top, r.right, r.bottom]}")
+            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], inside, cut, wide: [p.scrollWidth, p.clientWidth], size: [" + BAR_W + ", " + BAR_H + "], rect: [r.left, r.top, r.right, r.bottom]}")
     def fit(browser, what: str) -> None:
         holds = lambda got: got["scroll"][0] <= got["scroll"][1] and got["scroll"][2] <= got["scroll"][3] and got["inside"] and not got["cut"] and got["wide"][0] <= got["wide"][1]
         # The bar grows to hold the list.
@@ -6515,10 +6521,10 @@ def microphone_chosen(now: dt.datetime) -> None:
             with window as browser:
                 wait_for(browser, lambda b: b.find_element(By.ID, "small-more").is_displayed(), 8)
                 # Read once the bar settled, bounded: « Plus d’options » shows before bar_fit has made it 48 high (#755).
-                wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
+                wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
                 closed = browser.execute_script("return [innerWidth, innerHeight, document.getElementById('small-more').getAttribute('aria-label')]")
                 options(browser)
-                opened = wait_for(browser, lambda b: b.execute_script("return innerHeight") > 48, 3)
+                opened = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) > 48, 3)
                 got = browser.execute_script(state)
                 check(f"{short} {theme}: closed, 440 × 48; « {closed[2]} » opens the options under the row, the bar growing", closed[:2] == [440, 48] and opened
                       and browser.find_element(By.ID, "small-more").get_attribute("aria-expanded") == "true", [closed, browser.execute_script("return innerHeight")])
@@ -6590,7 +6596,7 @@ def microphone_chosen(now: dt.datetime) -> None:
                 # Escape in the options, the list closed: they close, the bar back to its row, the focus on its chevron.
                 to_the_name(browser)
                 keys(browser, Keys.ESCAPE)
-                folded = wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
+                folded = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
                 check(f"{short} {theme}: Escape closes the options, 48 high again, the focus on « Plus d’options »",
                       folded and browser.execute_script("return [document.activeElement.id, document.activeElement.getAttribute('aria-expanded')]") == ["small-more", "false"],
                       browser.execute_script("return [innerHeight, document.activeElement.id]"))
@@ -6786,7 +6792,7 @@ def sound_checked(now: dt.datetime) -> None:
              ".filter((id) => !document.getElementById(id).hidden).map((id) => [id, document.getElementById(id).textContent])}")
     fits = ("const d = document.getElementById('check-sound').getBoundingClientRect(); const e = document.scrollingElement;"
             "const cut = [...document.querySelectorAll('#check-sound button, #check-sound .check-said span')].filter(x => x.getBoundingClientRect().right > d.right + 0.5).map(x => x.textContent);"
-            "return {inside: d.left >= -0.5 && d.right <= innerWidth + 0.5 && d.top >= -0.5 && d.bottom <= innerHeight + 0.5, cut, size: [innerWidth, innerHeight]}")
+            "return {inside: d.left >= -0.5 && d.right <= innerWidth + 0.5 && d.top >= -0.5 && d.bottom <= innerHeight + 0.5, cut, size: [" + BAR_W + ", " + BAR_H + "]}")
     def opened(browser) -> dict | None:
         press(browser, "check-sound-open")
         wait_for(browser, lambda b: (b.execute_script(panel) or {}).get("me"), 5)
@@ -9076,7 +9082,7 @@ def bar_after_stop(now: dt.datetime) -> None:
                 # Two lines (D125), never one cut in its first words: the meeting and the cause's first sentence whole inside
                 # them, the whole of it its tooltip and its live region's; then « Ouvrir », after the words, inside the bar;
                 # the window as tall as it shows — waited for: bar_fit follows the page's size, after it.
-                wait_for(browser, lambda b: b.execute_script("return Math.abs(innerHeight - Math.ceil(document.getElementById('small').getBoundingClientRect().height)) <= 1"), 3)
+                wait_for(browser, lambda b: b.execute_script("return Math.abs(" + BAR_H + " - Math.ceil(document.getElementById('small').getBoundingClientRect().height)) <= 1"), 3)
                 line = browser.execute_script(
                     "const s = document.getElementById('small-last-said'), o = document.getElementById('small-last-open');"
                     " const r = s.getBoundingClientRect(), b = o.getBoundingClientRect(), high = parseFloat(getComputedStyle(s).lineHeight);"
@@ -9084,7 +9090,7 @@ def bar_after_stop(now: dt.datetime) -> None:
                     " const f = [...first.getClientRects()];"
                     " return {lines: Math.round(r.height / high), first: t.textContent.slice(0, end), whole: f.length > 0 && f.every((x) => x.bottom <= r.bottom + 0.5 && x.right <= r.right + 0.5),"
                     " title: s.title, live: document.getElementById('small-last-live').textContent,"
-                    " after: b.left >= r.right - 0.5 && b.right <= innerWidth + 0.5, fits: Math.abs(innerHeight - Math.ceil(document.getElementById('small').getBoundingClientRect().height)) <= 1}")
+                    " after: b.left >= r.right - 0.5 && b.right <= innerWidth + 0.5, fits: Math.abs(" + BAR_H + " - Math.ceil(document.getElementById('small').getBoundingClientRect().height)) <= 1}")
                 check(f"{short}: its summary failing, the bar says so in two lines, the meeting and the cause's first sentence whole, the whole of it its tooltip and its live region's, then « Ouvrir » (D92, D125)",
                       ended and failed and line["lines"] == 2 and line["whole"] and line["title"] == line["live"] == meeting + not_made and line["after"] and line["fits"],
                       [ended, browser.execute_script(said), browser.execute_script(shown), line])
@@ -12443,11 +12449,11 @@ def bar_opened(now: dt.datetime) -> None:
             "const out = [...o.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
             "const cut = [...o.querySelectorAll('button, p, .name, .says')].filter(x => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent);"
-            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], out, cut, size: [innerWidth, innerHeight],"
+            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], out, cut, size: [" + BAR_W + ", " + BAR_H + "],"
             " page: Math.ceil(document.getElementById('small').getBoundingClientRect().height)}")
     panel = ("const d = document.getElementById('check-sound'); if (!d || !d.open) return null; const r = d.getBoundingClientRect();"
              "const cut = [...d.querySelectorAll('button, .check-said span, h2')].filter(x => x.getClientRects().length && (x.getBoundingClientRect().right > r.right + 0.5 || x.scrollWidth > x.clientWidth + 1)).map(x => x.textContent);"
-             "return {inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, cut, height: Math.ceil(r.height), size: [innerWidth, innerHeight], active: d.contains(document.activeElement)}")
+             "return {inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5, cut, height: Math.ceil(r.height), size: [" + BAR_W + ", " + BAR_H + "], active: d.contains(document.activeElement)}")
     def keys(browser, *pressed) -> None:
         ActionChains(browser).send_keys(*pressed).perform()
         time.sleep(0.2)
@@ -12506,7 +12512,7 @@ def bar_opened(now: dt.datetime) -> None:
                     # At rest, by the keyboard alone: « Plus d’options », Enter.
                     reached = to_more(browser)
                     keys(browser, Keys.ENTER)
-                    opened = wait_for(browser, lambda b: b.execute_script("return innerHeight") > 48 and any(e.is_displayed() for e in b.find_elements(By.ID, "small-check")), 3)
+                    opened = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) > 48 and any(e.is_displayed() for e in b.find_elements(By.ID, "small-check")), 3)
                     check(f"{name}: at rest, « Plus d’options » reached by Tab opens the options under the row by Enter", reached and opened, browser.execute_script("return innerHeight"))
                     if not opened:
                         continue
@@ -12549,7 +12555,7 @@ def bar_opened(now: dt.datetime) -> None:
                           back and wait_for(None, lambda b: ended.is_file(), 3), [browser.execute_script(focused), ended.is_file()])
                     fit(browser, f"{name}: closed by ×, the bar back to its options")
                     keys(browser, Keys.ESCAPE)
-                    folded = wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48 and b.execute_script(focused) == "small-more", 3)
+                    folded = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48 and b.execute_script(focused) == "small-more", 3)
                     check(f"{name}: Escape closes the options, 48 high, the focus on « Plus d’options »", folded, [browser.execute_script("return innerHeight"), browser.execute_script(focused)])
                     # A recording started from the panel by the keyboard: the panel goes, the focus follows to ■.
                     keys(browser, Keys.ENTER)
@@ -12596,7 +12602,7 @@ def bar_opened(now: dt.datetime) -> None:
                     keys(browser, Keys.ENTER)
                     wait_for(browser, lambda b: any(e.is_displayed() for e in b.find_elements(By.ID, "small-check")), 3)
                     keys(browser, Keys.ESCAPE)
-                    folded = wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48 and b.execute_script(focused) == "small-more", 3)
+                    folded = wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48 and b.execute_script(focused) == "small-more", 3)
                     check(f"{name}: Escape on « Plus d’options », opened, folds the options, the focus kept on it",
                           reached and folded, [browser.execute_script("return innerHeight"), browser.execute_script(focused)])
                     unfolded = unfold(browser)
@@ -12688,14 +12694,14 @@ def context_before_start(now: dt.datetime) -> None:
                         "const c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;"
                         "const room = a.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);"
                         "return {text: a.placeholder, needs: Math.ceil(c.measureText(a.placeholder).width), room: Math.floor(room),"
-                        " scroll: [a.scrollWidth, a.clientWidth], width: innerWidth,"
+                        " scroll: [a.scrollWidth, a.clientWidth], width: " + BAR_W + ","
                         " others: (arguments[0] || []).map((t) => [t, Math.floor(room) - Math.ceil(c.measureText(t).width)])}")
     fits = ("const e = document.scrollingElement; const p = document.getElementById('small');"
             "const out = [...p.querySelectorAll('*')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0"
             " && (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5); }).map(x => x.id || x.className.baseVal || x.className);"
             "const cut = [...p.querySelectorAll('.bar-row button, .bar-lines p')].filter(x => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1).map(x => x.textContent);"
             "const f = document.getElementById('small-next-context').getBoundingClientRect();"
-            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], out, cut, size: [innerWidth, innerHeight], field: Math.round(f.width),"
+            "return {scroll: [e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth], out, cut, size: [" + BAR_W + ", " + BAR_H + "], field: Math.round(f.width),"
             " page: Math.ceil(p.getBoundingClientRect().height)}")
 
     def keys(browser, *pressed) -> None:
@@ -12733,7 +12739,7 @@ def context_before_start(now: dt.datetime) -> None:
     meeting = meetings / "2026-10-18_12-00"
     with Window(meetings, "fr_FR.UTF-8", settings, small=True) as browser:
         wait_for(browser, lambda b: b.execute_script(focused) == "small-record", 10)
-        wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
+        wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
         got = browser.execute_script(field)
         check("fr light: at rest, the context's field is in the row, empty, named by what it shows (D168, WCAG 2.2 SC 2.5.3), open; no ✕, no sentence, the bar 48 high",
               got["in_row"] and got["shown"] and got["value"] == "" and got["placeholder"] == "Sujet de l’appel, participants"
@@ -12765,7 +12771,7 @@ def context_before_start(now: dt.datetime) -> None:
         check("fr light: typed at rest, the shell keeps it for the next recording; nothing is written anywhere yet",
               held and not any(meetings.iterdir()), [kept(browser), sorted(p.name for p in meetings.iterdir())])
         fit(browser, "fr light: at rest, a context kept, its sentence under the row")
-        check("fr light: kept, the bar grows by its line", browser.execute_script("return innerHeight") > 48, browser.execute_script("return innerHeight"))
+        check("fr light: kept, the bar grows by its line", browser.execute_script("return " + BAR_H) > 48, browser.execute_script("return " + BAR_H))
         time.sleep(0.3)
         shot_themed(browser, "d91-context-rest-fr-light", "light")
         order = tab_round(browser, 2)
@@ -12846,7 +12852,7 @@ def context_before_start(now: dt.datetime) -> None:
         row_alone = ("const lines = [...document.querySelectorAll('#small .bar-lines > *')].filter(e => e.id !== 'small-last' && e.getClientRects().length);"
                      " const p = document.getElementById('small'), l = document.getElementById('small-last');"
                      " return lines.length === 0 && Math.round(document.querySelector('#small .bar-row').getBoundingClientRect().height) === 48"
-                     " && Math.abs(innerHeight - Math.ceil(p.getBoundingClientRect().height)) <= 1 && (l.hidden || l.getBoundingClientRect().height <= 20)")
+                     " && Math.abs(" + BAR_H + " - Math.ceil(p.getBoundingClientRect().height)) <= 1 && (l.hidden || l.getBoundingClientRect().height <= 20)")
         cleared = wait_for(browser, lambda b: kept(b) == "" and b.execute_script(row_alone), 3)
         got = browser.execute_script(field)
         check("fr light: cleared by its ✕, nothing is kept, nothing said of it, the row 48 high and D92's one line alone under it, the focus in the field",
@@ -13955,78 +13961,102 @@ def confidential_locked(now: dt.datetime) -> None:
                 check(f"{short}, {theme}: stopped, at rest: no lock", rest and not (browser.execute_script(lock) or {}).get("shown"), browser.execute_script(lock))
 
 
-def bar_stop_neutral(now: dt.datetime) -> None:
-    """CW. D125: the bar recording, as the decider's Round 4 drew it — 48 px high; the time in the text's colour, red
-    for the live dot alone; a separator, then ■, neutral: 32 px, the small radius, the sunken ground edged by the
-    divider, its square in the text's colour, the hover's ground under the pointer; the row's buttons ringed by the
-    focus from the keyboard alone (:focus-visible)."""
-    print("CW. the bar recording: 48 px, the time in the text's colour, red for the live dot alone, a separator then a neutral ■ of 32 px, "
-          "the focus ring from the keyboard alone — both themes (D125)")
+def bar_is_a_pill(now: dt.datetime) -> None:
+    """CW. D230 (D218's board 12): the bar a pill — 440 × 48, its radius half its height, the raised surface, opaque,
+    and the soft shadow, the window clear around it —; its one primary action filled, « Enregistrer » at rest and
+    « Arrêter » recording, icon buttons of 32 px named and titled; the time in the text's colour at 4.5:1 on the pill,
+    red for the live dot alone; a separator before « Arrêter »; the row's buttons ringed by the focus from the
+    keyboard alone (D125's :focus-visible), both themes."""
+    print("CW. the bar a pill: 440 × 48, radius 24, raised and shadowed, the window clear around it; one primary action filled, "
+          "32 px icon buttons named and titled; the time at 4.5:1; red for the live dot alone; the ring from the keyboard alone — both themes (D230)")
     # A token's value as the page resolves it, read through a probe of the same property.
-    looks = ("const probe = (property, value) => { const p = document.createElement('i'); p.style[property] = value; document.body.append(p);"
-             " const got = getComputedStyle(p)[property]; p.remove(); return got; };"
-             " const stop = document.getElementById('small-stop'), square = stop.querySelector('.stop-square'), row = stop.closest('.bar-row');"
-             " const s = getComputedStyle(stop), r = stop.getBoundingClientRect(), before = stop.previousElementSibling;"
+    probe = ("const probe = (property, value) => { const p = document.createElement('i'); p.style[property] = value; document.body.append(p);"
+             " const got = getComputedStyle(p)[property]; p.remove(); return got; };")
+    action = (" const button = (id) => { const b = document.getElementById(id), s = getComputedStyle(b), r = b.getBoundingClientRect();"
+              "  return {size: [Math.round(r.width), Math.round(r.height)], ground: s.backgroundColor, colour: s.color, radius: s.borderTopLeftRadius,"
+              "   name: b.getAttribute('aria-label'), title: b.title, primary: b.matches('.button.primary.icon'), text: b.textContent.trim()}; };")
+    pill = (" const page = document.getElementById('small'), p = getComputedStyle(page), r = page.getBoundingClientRect();"
+            " const pill = {size: [Math.round(r.width), Math.round(r.height)], radius: p.borderTopLeftRadius, wanted_radius: probe('borderTopLeftRadius', 'var(--r-xl)'),"
+            "  ground: p.backgroundColor, raised: probe('backgroundColor', 'var(--color-raised)'), shadow: p.boxShadow, wanted_shadow: probe('boxShadow', 'var(--e2)'),"
+            "  around: [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor],"
+            "  accent: probe('backgroundColor', 'var(--color-accent)'), on_accent: probe('color', 'var(--color-on-accent)'), wanted_button_radius: probe('borderTopLeftRadius', 'var(--r-sm)')};")
+    at_rest = probe + action + pill + " return {...pill, record: button('small-record'), mic: !!document.querySelector('#small-record svg.glyph'), primaries: document.querySelectorAll('#small .button.primary').length};"
+    looks = (probe + action + pill +
+             " const stop = document.getElementById('small-stop'), square = stop.querySelector('.stop-square'), row = stop.closest('.bar-row'), before = stop.previousElementSibling;"
              " const live = document.querySelector('#small .handle .dot'), time = document.querySelector('#small .time');"
              " const reds = [...row.querySelectorAll('*')].filter((x) => x.getClientRects().length && x !== live"
              "   && [getComputedStyle(x).color, getComputedStyle(x).backgroundColor, getComputedStyle(x).fill].includes(probe('color', 'var(--color-record)'))).map((x) => x.id || x.className.baseVal || x.className);"
-             " return {row: Math.round(row.getBoundingClientRect().height), height: innerHeight, size: [Math.round(r.width), Math.round(r.height)],"
-             " radius: s.borderTopLeftRadius, wanted_radius: probe('borderTopLeftRadius', 'var(--r-sm)'),"
-             " ground: s.backgroundColor, sunken: probe('backgroundColor', 'var(--color-sunken)'),"
-             " edge: [s.borderTopWidth, s.borderTopColor], divider: probe('borderTopColor', 'var(--color-divider)'),"
-             " square: getComputedStyle(square).backgroundColor, text: probe('backgroundColor', 'var(--color-text)'), time: getComputedStyle(time).color, text_colour: probe('color', 'var(--color-text)'),"
+             " return {...pill, row: Math.round(row.getBoundingClientRect().height), stop: button('small-stop'), square: getComputedStyle(square).backgroundColor,"
+             " primaries: document.querySelectorAll('#small .button.primary').length, time: getComputedStyle(time).color, text_colour: probe('color', 'var(--color-text)'),"
              " live: getComputedStyle(live).fill, record: probe('color', 'var(--color-record)'), reds,"
-             " out: [...row.children].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().left < -0.5 || x.getBoundingClientRect().right > innerWidth + 0.5)).map((x) => x.id || x.className),"
+             " out: [...row.children].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().left < r.left - 0.5 || x.getBoundingClientRect().right > r.right + 0.5)).map((x) => x.id || x.className),"
              " scroll: [row.scrollWidth, row.clientWidth], gap: getComputedStyle(row).columnGap, wanted_gap: probe('columnGap', 'var(--sp-2)'),"
-             " meters: Math.round(document.querySelector('#small .meters').getBoundingClientRect().width),"
-             " separated: !!before && before.classList.contains('bar-separator') && before.getAttribute('aria-hidden') === 'true' && before.getClientRects().length > 0}")
+             " separated: !!before && before.classList.contains('bar-separator') && before.getAttribute('aria-hidden') === 'true' && before.getClientRects().length > 0};")
     ring = "const a = document.activeElement; const s = getComputedStyle(a); return [a.id, s.outlineStyle, s.outlineWidth]"
-    hover = TOKEN_COLOUR + "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, token('--color-hover')]"
+    hover = TOKEN_COLOUR + "return [getComputedStyle(document.getElementById('small-stop')).backgroundColor, token('--color-accent-hover')]"
+    rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
+    clear = lambda colour: colour in ("transparent", "rgba(0, 0, 0, 0)")
     for theme in ("light", "dark"):
-        taping = WORK / f"bar-stop-{theme}"
+        taping = WORK / f"bar-pill-{theme}"
         taping.mkdir()
         window = Window(taping, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n', small=True)
         if theme == "dark":
             window.env.update(GTK_THEME="Adwaita:dark")
         with window as browser:
             wait_for(browser, lambda b: b.execute_script("return document.activeElement.id") == "small-record", 10)
-            # Opened, no key pressed yet: ● holds the focus, unringed — the ring shows once the keyboard is used (D125).
+            # Opened, no key pressed yet: « Enregistrer » holds the focus, unringed — the ring shows once the keyboard is used (D125).
             time.sleep(0.3)
             ring_open = browser.execute_script(ring)
-            check(f"{theme}: opened, ● focused and not ringed: no key used yet", ring_open[0] == "small-record" and (ring_open[1] == "none" or ring_open[2] == "0px"), ring_open)
-            # Tab, then Shift+Tab back to ●: the keyboard used, the focus ringed.
+            check(f"{theme}: opened, « Enregistrer » focused and not ringed: no key used yet", ring_open[0] == "small-record" and (ring_open[1] == "none" or ring_open[2] == "0px"), ring_open)
+            wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
+            got = browser.execute_script(at_rest)
+            check(f"{theme}: at rest, a pill of 440 × 48, its radius half its height, the raised surface, the soft shadow; the window clear around it",
+                  got["size"] == [440, 48] and got["radius"] == got["wanted_radius"] == "24px" and got["ground"] == got["raised"]
+                  and got["shadow"] == got["wanted_shadow"] and all(clear(c) for c in got["around"]), got)
+            check(f"{theme}: at rest, one primary action, « Enregistrer », filled: a 32 px icon button, the microphone, named and titled",
+                  got["primaries"] == 1 and got["record"]["primary"] and got["mic"] and got["record"]["size"] == [32, 32] and got["record"]["text"] == ""
+                  and got["record"]["ground"] == got["accent"] and got["record"]["radius"] == got["wanted_button_radius"]
+                  and got["record"]["name"].startswith("Démarrer") and got["record"]["title"].startswith(got["record"]["name"]), got)
+            shot_themed(browser, f"cw-bar-rest-{theme}", theme)
+            # Tab, then Shift+Tab back: the keyboard used, the focus ringed.
             ActionChains(browser).send_keys(Keys.TAB).perform()
             time.sleep(0.2)
             ring_tab = browser.execute_script(ring)
             ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
             time.sleep(0.2)
             ring_back = browser.execute_script(ring)
-            check(f"{theme}: Tab, then Shift+Tab back to ●: each focus ringed",
+            check(f"{theme}: Tab, then Shift+Tab back to « Enregistrer »: each focus ringed",
                   ring_tab[1] != "none" and ring_tab[2] != "0px" and ring_back[0] == "small-record" and ring_back[1] != "none" and ring_back[2] != "0px", [ring_tab, ring_back])
             rings = rings_off(browser, "#small")
             check(f"{theme}: at rest, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
             browser.execute_script("document.getElementById('small-record').focus()")
-            check(f"{theme}: at rest, the bar 48 high", wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3), browser.execute_script("return innerHeight"))
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 10)
-            wait_for(browser, lambda b: b.execute_script("return innerHeight") == 48, 3)
+            wait_for(browser, lambda b: b.execute_script("return " + BAR_H) == 48, 3)
             time.sleep(0.5)
             got = browser.execute_script(looks)
-            check(f"{theme}: recording, the row and the bar 48 high", got["row"] == 48 and got["height"] == 48, got)
-            check(f"{theme}: a separator, unseen by a screen reader, then ■", got["separated"], got)
-            check(f"{theme}: recording, the row's items 8 px apart (Round 4), the whole row inside the bar, nothing to scroll",
+            check(f"{theme}: recording, the pill still 440 × 48, its row 48 high", got["size"] == [440, 48] and got["row"] == 48, got)
+            check(f"{theme}: a separator, unseen by a screen reader, then « Arrêter »", got["separated"], got)
+            check(f"{theme}: recording, the row's items 8 px apart (Round 4), the whole row inside the pill, nothing to scroll",
                   got["gap"] == got["wanted_gap"] and got["out"] == [] and got["scroll"][0] <= got["scroll"][1], got)
-            check(f"{theme}: ■ neutral — 32 × 32, the small radius, the sunken ground edged 1 px by the divider, its square in the text's colour",
-                  got["size"] == [32, 32] and got["radius"] == got["wanted_radius"] and got["ground"] == got["sunken"]
-                  and got["edge"] == ["1px", got["divider"]] and got["square"] == got["text"], got)
-            check(f"{theme}: the time in the text's colour; red for the live dot alone", got["time"] == got["text_colour"] and got["live"] == got["record"] and got["reds"] == [], got)
-            # The focus on ■ from the keyboard: ringed. Given by a click: none.
+            check(f"{theme}: recording, one primary action, « Arrêter », filled: a 32 px icon button in the accent, its square in the colour on it, named and titled",
+                  got["primaries"] == 1 and got["stop"]["primary"] and got["stop"]["size"] == [32, 32] and got["stop"]["ground"] == got["accent"]
+                  and got["square"] == got["stop"]["colour"] == got["on_accent"] and got["stop"]["name"] == "Arrêter l’enregistrement"
+                  and got["stop"]["title"].startswith(got["stop"]["name"]), got)
+            check(f"{theme}: « Arrêter »'s square at 3:1 on its ground (WCAG 2.2 SC 1.4.11)", contrast(rgb(got["square"]), rgb(got["stop"]["ground"])) >= 3,
+                  [got["square"], got["stop"]["ground"], round(contrast(rgb(got["square"]), rgb(got["stop"]["ground"])), 2)])
+            check(f"{theme}: the time in the text's colour, at 4.5:1 on the pill (WCAG 2.2 SC 1.4.3); red for the live dot alone",
+                  got["time"] == got["text_colour"] and contrast(rgb(got["time"]), rgb(got["ground"])) >= 4.5 and got["live"] == got["record"] and got["reds"] == [],
+                  [got["time"], got["ground"], round(contrast(rgb(got["time"]), rgb(got["ground"])), 2), got["reds"]])
+            # The focus on « Arrêter » from the keyboard: ringed. Given by a click: none.
             ring_key = browser.execute_script(ring)
-            check(f"{theme}: ■ reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
+            check(f"{theme}: « Arrêter » reached from the keyboard, ringed by the focus", ring_key[0] == "small-stop" and ring_key[1] != "none" and ring_key[2] != "0px", ring_key)
             rings = rings_off(browser, "#small")
             check(f"{theme}: recording, every control of the bar reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
+            violations = axe_violations(browser)
+            check(f"{theme}: the pill recording: axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-lock")).click().perform()
             time.sleep(0.3)
             ring_click = browser.execute_script(ring)
@@ -14034,11 +14064,11 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             ActionChains(browser).move_to_element(browser.find_element(By.ID, "small-stop")).perform()
             time.sleep(0.4)
             under = browser.execute_script(hover)
-            check(f"{theme}: ■ under the pointer, the hover's ground", under[0] == under[1], under)
+            check(f"{theme}: « Arrêter » under the pointer, the primary's hover ground", under[0] == under[1], under)
             shot_themed(browser, f"cw-bar-recording-{theme}", theme)
             stop_from_small(browser)
-            # A key first, then ● by the pointer: the pointer takes the keyboard's ring away — ■, focused by the bar, unringed
-            # (ines, #1308: the case the pointer's listener is for).
+            # A key first, then « Enregistrer » by the pointer: the pointer takes the keyboard's ring away — « Arrêter »,
+            # focused by the bar, unringed (ines, #1308: the case the pointer's listener is for).
             wait_for(browser, lambda b: b.find_element(By.ID, "small-record").is_displayed(), 10)
             time.sleep(0.6)
             ActionChains(browser).send_keys(Keys.TAB).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
@@ -14048,10 +14078,9 @@ def bar_stop_neutral(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.find_element(By.ID, "small-stop").is_displayed(), 10)
             time.sleep(0.6)
             ring_after = browser.execute_script(ring)
-            check(f"{theme}: a key first, then ● by the pointer: ■ focused and not ringed",
+            check(f"{theme}: a key first, then « Enregistrer » by the pointer: « Arrêter » focused and not ringed",
                   keyed[1] != "none" and ring_after[0] == "small-stop" and (ring_after[1] == "none" or ring_after[2] == "0px"), [keyed, ring_after])
             stop_from_small(browser)
-
 
 def keys_taught(now: dt.datetime) -> None:
     """CX. D128a, Kitokey by the keyboard: Ctrl+R records and stops, Ctrl+F reaches the page's search, Ctrl+, opens
@@ -18937,7 +18966,7 @@ def context_written(now: dt.datetime) -> None:
         check("nothing is left beside it", sorted(p.name for p in meeting.iterdir()) == ["context.txt", "session.json"], sorted(p.name for p in meeting.iterdir()))
         time.sleep(0.3)
         check("open and written, it holds in the bar — 440 wide, as tall as it shows", fits(browser)[0] <= fits(browser)[1]
-              and browser.execute_script("return innerWidth") == 440, (fits(browser), browser.execute_script("return [innerWidth, innerHeight]")))
+              and browser.execute_script("return " + BAR_W) == 440, (fits(browser), browser.execute_script("return [" + BAR_W + ", " + BAR_H + "]")))
         seen(browser, "d59-2-small-open-light")
         # Another script: said in the count, the window still whole.
         keys(browser, " Γιώργος Παπαδόπουλος.")
@@ -19231,7 +19260,7 @@ def context_gaps(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_element(By.ID, "small-context").is_displayed(), 2)
         browser.find_element(By.ID, "small-context").send_keys("Константинопольская-Переяславская " * 3)
         time.sleep(0.5)
-        wide = browser.execute_script("const e = document.scrollingElement; return [e.scrollWidth, e.clientWidth, innerWidth]")
+        wide = browser.execute_script("const e = document.scrollingElement; return [e.scrollWidth, e.clientWidth, " + BAR_W + "]")
         check("440 wide, the field open and a long name typed, nothing overflows sideways", wide[0] <= wide[1] and wide[2] == 440, wide)
         stop_from_small(browser)
 
@@ -19342,7 +19371,7 @@ def confidential_kept(now: dt.datetime) -> None:
               marked and (meeting / "confidential").read_bytes() == b"" and names(meeting) == ["confidential", "session.json"], names(meeting))
         held = wait_for(browser, whole, 5)
         check("on, with its context, the bar holds whole — 440 wide, as tall as it shows", held
-              and browser.execute_script("return innerWidth") == 440, (fits(browser), browser.execute_script("return [innerWidth, innerHeight]")))
+              and browser.execute_script("return " + BAR_W) == 440, (fits(browser), browser.execute_script("return [" + BAR_W + ", " + BAR_H + "]")))
         seen(browser, "d60-2-small-on-light")
         stop_from_small(browser)
         made = wait_for(browser, lambda b: front(meeting, "provider") == "local", 20)
@@ -23986,7 +24015,7 @@ def main() -> int:
             # The bar as the decider's boards draw it (D90): one row, its buttons icons alone, 32 px, each
             # named by its words — its tooltip too, the shortcut beside ● when the desktop granted one.
             row = ("const shown = (q) => [...document.querySelectorAll(q)].filter(b => b.getClientRects().length);"
-                   "return {size: [innerWidth, innerHeight], row: document.querySelector('#small .bar-row').getBoundingClientRect().height,"
+                   "return {size: [" + BAR_W + ", " + BAR_H + "], row: document.querySelector('#small .bar-row').getBoundingClientRect().height,"
                    " mark: shown('#small .handle svg.mark').length, buttons: shown('#small .bar-row button').map(b => [b.id, b.getBoundingClientRect().height, b.getBoundingClientRect().width, b.textContent.trim(), b.getAttribute('aria-label'), b.title]),"
                    " gone: shown('#small .last, #small-keys, #small .none').length, scroll: [document.scrollingElement.scrollHeight, document.scrollingElement.clientHeight]}")
             rest = wait_for(browser, lambda b: b.execute_script(row)["size"] == [440, 48], 5)
@@ -24012,11 +24041,11 @@ def main() -> int:
             live = (TOKEN_COLOUR + "const s = document.getElementById('small-stop'); const d = document.querySelector('#small .handle .dot'); const t = document.querySelector('#small .bar-row .time');"
                     "return {stop: [s.getBoundingClientRect().height, s.getBoundingClientRect().width, s.textContent.trim(), s.getAttribute('aria-label'), s.closest('.bar-row') !== null],"
                     " dot: [getComputedStyle(d).fill === token('--color-record'), d.getAttribute('r')], time: [t.getClientRects().length, getComputedStyle(t).fontVariantNumeric], record: document.getElementById('small-record').getClientRects().length,"
-                    " scroll: [document.scrollingElement.scrollHeight, document.scrollingElement.clientHeight], width: innerWidth}")
+                    " scroll: [document.scrollingElement.scrollHeight, document.scrollingElement.clientHeight], width: " + BAR_W + "}")
             got = browser.execute_script(live)
             check("recording: ■ in the row, 32 px, an icon named « Arrêter l’enregistrement »; ● gone", got["stop"] == [32, 32, "", "Arrêter l’enregistrement", True] and got["record"] == 0, got)
-            check("the handle's dot red — the recording's red, ■ neutral (D125) — and larger; the time in the row, in tabular figures", got["dot"] == [True, "2.2"] and got["time"] == [1, "tabular-nums"], got)
-            check("as at rest, 440 × 48: the row alone, its meters in it (D90)", wait_for(browser, lambda b: b.execute_script("return [innerWidth, innerHeight]") == [440, 48], 3), browser.execute_script("return [innerWidth, innerHeight]"))
+            check("the handle's dot red — the recording's red, « Arrêter » in the accent (D230) — and larger; the time in the row, in tabular figures", got["dot"] == [True, "2.2"] and got["time"] == [1, "tabular-nums"], got)
+            check("as at rest, 440 × 48: the row alone, its meters in it (D90)", wait_for(browser, lambda b: b.execute_script("return [" + BAR_W + ", " + BAR_H + "]") == [440, 48], 3), browser.execute_script("return [" + BAR_W + ", " + BAR_H + "]"))
             shot(browser, "6-small")
             fits = browser.execute_script("const e = document.scrollingElement; return [e.scrollHeight, e.clientHeight];")
             check("it holds in its window, nothing to scroll", fits[0] <= fits[1], fits)
@@ -24100,8 +24129,8 @@ def main() -> int:
             # that meeting (#939), as context_before_start reads it.
             rest_alone = ("const lines = [...document.querySelectorAll('#small .bar-lines > *')].filter(e => e.id !== 'small-last' && e.getClientRects().length);"
                           " const p = document.getElementById('small'), l = document.getElementById('small-last');"
-                          " return innerWidth === 440 && lines.length === 0 && Math.round(document.querySelector('#small .bar-row').getBoundingClientRect().height) === 48"
-                          " && Math.abs(innerHeight - Math.ceil(p.getBoundingClientRect().height)) <= 1 && (l.hidden || l.getBoundingClientRect().height <= 20)")
+                          " return " + BAR_W + " === 440 && lines.length === 0 && Math.round(document.querySelector('#small .bar-row').getBoundingClientRect().height) === 48"
+                          " && Math.abs(" + BAR_H + " - Math.ceil(p.getBoundingClientRect().height)) <= 1 && (l.hidden || l.getBoundingClientRect().height <= 20)")
             back = wait_for(browser, lambda b: b.execute_script(rest_alone), 5)
             check("at rest, in English, 440 wide again: its row of 48, and D92's one line alone under it (#939)", back,
                   browser.execute_script("return [innerWidth, innerHeight, document.getElementById('small-last')?.textContent]"))
@@ -24457,7 +24486,7 @@ def main() -> int:
     found_by_what_was_said(now)
     titled_from_highlight(now)
     confidential_locked(now)
-    bar_stop_neutral(now)
+    bar_is_a_pill(now)
     announced(now)
     heard_checked(now)
     microphone_chosen(now)

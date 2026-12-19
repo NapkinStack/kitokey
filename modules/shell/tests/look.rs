@@ -658,15 +658,9 @@ fn rules(style: &str) -> Vec<(String, String)> {
 }
 
 /// What draws a recording, the one use of the red (D89): the header's button and the name's dot while it
-/// records, a row's live chip, the bar's ● and ■, its handle's dot while it records (D90).
-const RECORDING: [&str; 6] = [
-    ".brand.live #name-dot",
-    ".chip.live",
-    ".act #record.live",
-    "#small .handle.live .dot",
-    "#small .record",
-    "#small .record .record-dot",
-];
+/// records, a row's live chip, the bar's handle's dot while it records (D90); the bar's actions are the accent's since
+/// D230.
+const RECORDING: [&str; 4] = [".brand.live #name-dot", ".chip.live", ".act #record.live", "#small .handle.live .dot"];
 
 /// CSS Color 4's named colours, its table of 148 (https://www.w3.org/TR/css-color-4/#named-colors):
 /// a colour written by its name is a value as `#RRGGBB` is, `crimson` a red as `red` is.

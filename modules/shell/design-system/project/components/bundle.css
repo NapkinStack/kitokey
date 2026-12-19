@@ -291,3 +291,12 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 @media (forced-colors: active) { .tab { border-bottom-width: 2px; } }
 @media (forced-colors: active) { .tab[aria-selected="true"] { border-bottom-color: Highlight; } }
 @media (forced-colors: active) { input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, select:focus, textarea:focus { outline: 2px solid Highlight; } }
+
+/* The recording bar (D230; D218's board 12, as Apple's floating panels and GNOME's on-screen pills draw it): a pill
+   whose radius is half its 48 px row, opaque, raised by the soft shadow; opened, the same surface is a card of that
+   radius. Its actions are icon buttons of 32 px, one primary, filled: « Enregistrer » at rest, « Arrêter » while it
+   records (D206). A line between the time and the actions is drawn, never read. */
+.recording-bar { border-radius: var(--r-xl); background: var(--color-raised); box-shadow: var(--e2); }
+.recording-bar .bar-row { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4); }
+.recording-bar .bar-separator { flex: none; width: 1px; height: 20px; background: var(--color-divider); }
+.recording-bar .stop-square { width: 10px; height: 10px; border-radius: var(--r-xs); background: currentColor; }

@@ -991,6 +991,19 @@ fn show_welcome(app: &AppHandle) {
 const BAR: (f64, f64) = (440.0, 48.0);
 /// As tall as the bar may grow: what it holds beyond that scrolls.
 const BAR_TALLEST: f64 = 720.0;
+/// The room around the pill for its shadow (D230), its sides, over it and under it: `--e2` reaches 12 px beside it and
+/// 22 under it; the window is clear there, as `body.small-window`'s padding (`window.css`). None on macOS, whose shadow
+/// the system draws outside the window.
+#[cfg(not(target_os = "macos"))]
+const BAR_ROOM: (f64, f64, f64) = (12.0, 4.0, 24.0);
+#[cfg(target_os = "macos")]
+const BAR_ROOM: (f64, f64, f64) = (0.0, 0.0, 0.0);
+
+/// The bar's window for a pill — or, opened, a card — so tall: the room for its shadow around it.
+fn bar_window(height: f64) -> tauri::LogicalSize<f64> {
+    let (side, over, under) = BAR_ROOM;
+    tauri::LogicalSize::new(BAR.0 + 2.0 * side, height + over + under)
+}
 
 /// The recording bar, in place of the full window, which is hidden: at rest, or showing the
 /// recording above the other windows (D35, D90).
@@ -1009,12 +1022,18 @@ fn show_small(app: &AppHandle) {
     let recording = shell.recording.lock().unwrap().is_some();
     // Without the system's title bar (D90, board 8): moved by its handle, hidden by its own button.
     // Where it was left: the window-state plugin places it as it is made (D231, `setup`).
+    let size = bar_window(BAR.1);
     let bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
         .title("Kitokey")
-        .inner_size(BAR.0, BAR.1)
+        .inner_size(size.width, size.height)
         .decorations(false)
         .always_on_top(recording);
+    // A pill (D230): clear around it where a web page may be drawn so, the system's own rectangle and shadow taken
+    // away (Windows draws both around a window without its title bar); on macOS, `bar_rounded`.
+    #[cfg(not(target_os = "macos"))]
+    let bar = bar.transparent(true).shadow(false);
     if let Ok(window) = bar.build() {
+        bar_rounded(&window);
         bar_shown(app, true);
         let app = app.clone();
         window.on_window_event(move |event| {
@@ -1926,13 +1945,48 @@ async fn small_window(app: AppHandle) {
 fn bar_fit(window: tauri::WebviewWindow, height: f64) {
     if window.label() == "small" && height.is_finite() {
         // Its size bounded to the one asked: the user does not resize the bar, its content does.
-        let size = tauri::LogicalSize::new(BAR.0, height.clamp(BAR.1, BAR_TALLEST));
-        let _ = window.set_min_size(Some(tauri::LogicalSize::new(BAR.0, BAR.1)));
-        let _ = window.set_max_size(Some(tauri::LogicalSize::new(BAR.0, BAR_TALLEST)));
+        let size = bar_window(height.clamp(BAR.1, BAR_TALLEST));
+        let _ = window.set_min_size(Some(bar_window(BAR.1)));
+        let _ = window.set_max_size(Some(bar_window(BAR_TALLEST)));
         let _ = window.set_size(size);
         let _ = window.set_min_size(Some(size));
         let _ = window.set_max_size(Some(size));
+        bar_rounded(&window);
     }
+}
+
+/// On macOS, the bar a pill by AppKit's public API alone (D230): a web page is drawn through a clear window only by
+/// Tauri's `macOSPrivateApi`, which the App Store refuses (Review Guidelines 2.5.1). The window's view is clipped to a
+/// rounded rectangle whose radius is half the row's height — the pill, or opened, the card the style draws —, the
+/// window clear around it, and the system draws its shadow from that shape, again at each size. Elsewhere, nothing:
+/// the window is clear and the style draws the pill.
+fn bar_rounded(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSColor, NSWindow};
+        let Ok(pointer) = window.ns_window() else {
+            return;
+        };
+        // An address, not a pointer, crosses to the main thread, where AppKit is used.
+        let pointer = pointer as usize;
+        let _ = window.run_on_main_thread(move || {
+            // SAFETY: Tauri's own NSWindow for this window, alive while the window is, used on the main thread.
+            let window = unsafe { &*(pointer as *const NSWindow) };
+            window.setOpaque(false);
+            window.setBackgroundColor(Some(&NSColor::clearColor()));
+            if let Some(view) = window.contentView() {
+                view.setWantsLayer(true);
+                if let Some(layer) = view.layer() {
+                    layer.setCornerRadius(BAR.1 / 2.0);
+                    layer.setMasksToBounds(true);
+                }
+            }
+            window.setHasShadow(true);
+            window.invalidateShadow();
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 /// The bar's handle, or its row, pressed (D90): the system moves the bar as the pointer goes.

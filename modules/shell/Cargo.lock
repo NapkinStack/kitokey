@@ -2458,6 +2458,8 @@ dependencies = [
  "minisign",
  "minisign-verify",
  "notify-rust",
+ "objc2-app-kit",
+ "objc2-quartz-core",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
