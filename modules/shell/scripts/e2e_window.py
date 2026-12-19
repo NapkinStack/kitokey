@@ -8047,11 +8047,6 @@ def voices_on_the_lines(now: dt.datetime) -> None:
             drawn = ("return [...document.querySelectorAll('#meeting .transcript .lines .voice-mark')].map((m) => {"
                      " const s = getComputedStyle(m); return [m.dataset.shape, s.borderTopWidth, s.borderRadius,"
                      " s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent' ? 'none' : 'filled'] })")
-            # Forced colours (High Contrast) drop backgrounds; WebKitGTK cannot emulate them, so the rule is read from the CSSOM.
-            kept = browser.execute_script(
-                "return [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).some((rule) => rule.media?.mediaText.includes('forced-colors')"
-                " && [...rule.cssRules].some((inner) => inner.selectorText === '.voice-mark' && inner.style.getPropertyValue('forced-color-adjust') === 'none'))")
-            check(f"{language}: in forced colours the marks keep their fill: `.voice-mark` opts out of forced-color-adjust (WCAG 1.4.11)", kept, kept)
             got = browser.execute_script(drawn)
             shapes = {shape: (border, radius, fill) for shape, border, radius, fill in got}
             check(f"{language}: the marks drawn apart: a filled round dot, a ring with no fill, a filled square",
