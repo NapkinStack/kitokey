@@ -2266,7 +2266,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
     };
     Ok(Opened {
         session,
-        transcript: meeting::transcript(&folder),
+        transcript: telling::shown(&folder),
         minutes,
         minutes_ran_on,
         developer: shell.settings().developer,
