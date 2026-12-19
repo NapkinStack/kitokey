@@ -265,6 +265,52 @@ check("the app is sandboxed with the microphone, the network as a client, and ea
 helpers_held, helpers_unsaid = entitled("helpers.entitlements")
 check("its helper programs inherit the app's sandbox and ask for nothing more, with their reasons (D134 c1)",
       helpers_held == {SANDBOX: True, "com.apple.security.inherit": True} and not helpers_unsaid, [helpers_held, helpers_unsaid])
+# The Mac App Store's build (D134 c3): the distribution profile in the repository, the app's entitlements plus the
+# two it authorises, written by store.py; store.sh signs each program, then the bundle, then packages it.
+def profiled(path):
+    """A provisioning profile's property list: CMS-signed, its content carried whole inside."""
+    raw = open(path, "rb").read()
+    return plistlib.loads(raw[raw.index(b"<?xml"):raw.index(b"</plist>") + len(b"</plist>")])
+try:
+    profile = profiled(os.path.join(mac, "embedded.provisionprofile"))
+except (OSError, ValueError) as error:
+    profile = {"error": str(error)}
+team = (profile.get("TeamIdentifier") or [""])[0]
+check("the Mac App Store's provisioning profile is the repository's, for Kitokey's id, on macOS, for no device (D134 c3)",
+      profile.get("Entitlements", {}).get("com.apple.application-identifier") == f"{team}.com.napkinstack.Kitokey"
+      and profile.get("Platform") == ["OSX"] and "ProvisionedDevices" not in profile and len(team) == 10,
+      {key: profile.get(key) for key in ("Entitlements", "Platform", "TeamIdentifier", "error")})
+with tempfile.TemporaryDirectory() as work:
+    def stored(fixture):
+        with open(os.path.join(work, "profile.plist"), "wb") as out:
+            plistlib.dump(fixture, out)
+        return subprocess.run([sys.executable, os.path.join(mac, "store.py"), os.path.join(mac, "Kitokey.entitlements"),
+                               os.path.join(work, "profile.plist"), "com.napkinstack.Kitokey"], capture_output=True)
+    granted = {"com.apple.application-identifier": "ABCDE12345.com.napkinstack.Kitokey",
+               "com.apple.developer.team-identifier": "ABCDE12345", "keychain-access-groups": ["ABCDE12345.*"]}
+    done = stored({"Entitlements": granted})
+    written = plistlib.loads(done.stdout) if done.returncode == 0 else done.stderr
+    check("store.py: the app's entitlements, plus its application and team identifiers as the profile grants them",
+          written == {**app_held, "com.apple.application-identifier": "ABCDE12345.com.napkinstack.Kitokey",
+                      "com.apple.developer.team-identifier": "ABCDE12345"}, written)
+    other = stored({"Entitlements": {**granted, "com.apple.application-identifier": "ABCDE12345.com.example.Other"}})
+    check("store.py refuses a profile made for another app", other.returncode != 0 and other.stdout == b"", other)
+try:
+    apple_id = open(os.path.join(mac, "apple-id"), encoding="utf-8").read().strip()
+except OSError as error:
+    apple_id = str(error)
+check("the app's Apple ID, which the upload names, is the repository's: digits, or empty until it is known",
+      apple_id == "" or apple_id.isdigit(), apple_id)
+try:
+    store = open(os.path.join(mac, "store.sh"), encoding="utf-8").read()
+except OSError:
+    store = ""
+steps = ('plutil -replace CFBundleVersion -string "$build"', 'cp "$here/embedded.provisionprofile" "$app/Contents/embedded.provisionprofile"',
+         'codesign --force --sign "$identity" -i "com.napkinstack.Kitokey.${program##*/}" --entitlements "$here/helpers.entitlements" "$program"',
+         'codesign --force --sign "$identity" --entitlements "$work/Kitokey.entitlements" "$app"', "productbuild ")
+check("store.sh: the build number, the profile inside, each program signed then the bundle, then the package (D134 c3)",
+      all(step in store for step in steps) and [store.index(step) for step in steps] == sorted(store.index(step) for step in steps)
+      and '--component "$app" /Applications' in store and '${installer:+--sign "$installer"}' in store, store)
 with tempfile.TemporaryDirectory() as work:
     app = os.path.join(work, "Kitokey.app")
     subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
