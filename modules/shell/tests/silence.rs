@@ -116,7 +116,7 @@ const SILENT: &[(&str, usize, &str)] = &[
     (
         "registry_refresh",
         1,
-        "`.then(() => true, () => false)`: the answer is said by the lines after it",
+        "`.catch(() => null)`: a refusal is said once by the lines after it, the list held kept (D221)",
     ),
     (
         "speech_installed",

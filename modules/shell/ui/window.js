@@ -5284,6 +5284,8 @@ let testing = false;
 let generalAdvanced = false;
 // « Modèles à télécharger » unfolded by the user, kept over the page's drawings (#782).
 let offeredOpen = false;
+// The list read again at this opening of Settings was refused: said until Settings close (D221).
+let listRefused = false;
 // The form adding a destination unfolded (D110): folded at first, no address asked in the common
 // case (E5); kept while Settings are drawn again, as a destination added redraws them.
 let destinationOpen = false;
@@ -6298,23 +6300,11 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   engineSaid.append(element("span", "name", `${modelSaid(minutes.llm_model)} · ${words.offered_llm_size}`), element("span", "says", words.offered_llm_good));
   engineRow.append(engineSaid, element("span", "state"));
   offered.append(engineRow);
-  // The list read again from where it is kept, only on this click, its host shown (D40): read,
-  // the page is drawn with it; refused, the list above stays, and it is said — signed by the
-  // decider's key alone, built in since D56.
-  const refreshed = element("p", "says");
+  // The list read again when Settings open, with no button (D221): refused, said here once, under
+  // the panel's fold so that it is seen folded too (#826).
+  const refreshed = element("p", "says", listRefused ? words.offered_refresh_failed : "");
   refreshed.id = "offered-refreshed";
   refreshed.setAttribute("role", "status");
-  const refresh_ = element("button", "button secondary", fill(words.offered_refresh, shown.registry_host));
-  refresh_.type = "button";
-  refresh_.id = "offered-refresh";
-  refresh_.addEventListener("click", async () => {
-    waiting(refresh_, true);
-    refreshed.textContent = "";
-    const read = await window.__TAURI__.core.invoke("registry_refresh").then(() => true, () => false);
-    if (read) return refresh();
-    waiting(refresh_, false);
-    refreshed.textContent = words.offered_refresh_failed;
-  });
   // Folded at first (#782): a disclosure (ARIA APG), as « Avancé », left as the user leaves it when
   // the page is drawn again — a download running in it goes on either way.
   const offeredToggle = element("button", "disclose-advanced");
@@ -6322,7 +6312,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   offeredToggle.id = "offered-toggle";
   offeredToggle.setAttribute("aria-controls", "offered");
   offeredToggle.append(icon("chevron-right"), element("span", "", words.offered_title));
-  const offeredPanel = [offered, refresh_, refreshed];
+  const offeredPanel = [offered];
   const unfoldOffered = (now) => {
     offeredOpen = now;
     offeredToggle.setAttribute("aria-expanded", String(now));
@@ -6331,7 +6321,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   };
   offeredToggle.addEventListener("click", () => unfoldOffered(!offeredOpen));
   unfoldOffered(offeredOpen);
-  hereBox.append(offeredToggle, ...offeredPanel);
+  hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered);
   const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
   models.append(step, minutesStep, element("p", "says", words.models_note), told);
@@ -8128,6 +8118,21 @@ function placeBack(place) {
 // `again`: the list's address drawn once more after a page gone — never more than once.
 // Whoever asked: a drawing still the current one that fails says so; one superseded answers for
 // nothing. The failure goes on to `page_failed`, with its stack.
+// The signed list read again, with no gesture, as Settings open (D221): a newer one taken, Settings are
+// drawn again with it; refused, it is said once — the shell answers `false` to a refusal already said
+// (#826). Its answer late, once Settings are left, draws nothing.
+async function listReadAgain() {
+  listRefused = false;
+  const taken = await window.__TAURI__.core.invoke("registry_refresh").catch(() => null);
+  if (!location.hash.startsWith("#/settings")) return;
+  if (taken === null) {
+    listRefused = true;
+    const said = document.getElementById("offered-refreshed");
+    if (said) said.textContent = words.offered_refresh_failed;
+  }
+  else if (taken) refresh();
+}
+
 async function refresh(again = false) {
   const mine = ++drawing;
   const place = placeOf();
@@ -8819,6 +8824,8 @@ window.addEventListener("focus", () => {
   if (!choosing && !menu) refresh();
 });
 window.addEventListener("hashchange", (event) => {
+  // Settings opened from elsewhere, not a tab of theirs: the list read again (D221).
+  if (location.hash.startsWith("#/settings") && !new URL(event.oldURL).hash.startsWith("#/settings")) listReadAgain();
   // « Réglages » asked while Settings are drawn at one of their tabs: the same page — its tab's address kept,
   // nothing drawn, what is typed stays (D123), as when Settings were one address. Only from that tab itself: from
   // another address asked meanwhile (a meeting still opening), Settings are drawn anew, and that meeting's late
