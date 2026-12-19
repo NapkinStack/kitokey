@@ -14,6 +14,12 @@ Not submitted before D221 is merged: the notes below describe its first start, a
 2026-12-19 for App Review 4.2.3 (ii) — the first screen says the total size, and nothing is downloaded before its
 « Download » button.
 
+Export compliance: `ITSAppUsesNonExemptEncryption` is `false` in the Info.plist (decided 2026-12-19 by the decider, through
+the coordinator). On macOS every HTTPS connection goes through the system's TLS (Security.framework): Kitokey links
+no TLS library of its own there. Its other uses of cryptography are authentication and integrity only: HMAC, SHA-2,
+and minisign's signature on the list of models it offers. Under the EAR these are decontrolled (Category 5, Part 2). So the answer
+stays « no » for every build, and App Store Connect asks no question at upload.
+
 ## Screenshots
 
 D137's four views, the same scenes and captions as the Microsoft Store's ([listing.md](listing.md#screenshots)),
