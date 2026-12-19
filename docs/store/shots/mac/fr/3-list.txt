@@ -1,0 +1,769 @@
+Démarrer un enregistrement
+
+Comptes rendus
+L’Atelier Lumen valide le périmètre : la boutique en ligne avant les fêtes, le paiement en trois fois au second lot. Le devis révisé passe à 21 400 € HT, en…
+Atelier Lumen, devis et planning
+L’Atelier Lumen veut une boutique en ligne avant les fêtes : 400 produits, un budget autour de 20 000 €.
+Atelier Lumen, cadrage du projet
+Transcriptions
+01:13
+Il faudra aussi former l’équipe de la boutique.
+Atelier Lumen, devis et planning
+00:10
+Nos ventes en ligne passent par Instagram, on veut une vraie boutique.
+Atelier Lumen, cadrage du projet
+149 Mo
+·
+6 réunions
+ven. 11 déc. · 10:15 Titre proposé par Kitokey
+Atelier Lumen, cadrage du projet
+25 min
+
+Partager
+Confidentielle
+Rien ne quitte cet ordinateur
+Détails de la réunion
+Vous (votre micro)
+Les autres (le son de l’appel)
+00:00 – 24:45
+0:00 / 24:45
+
+COMPTE RENDU
+
+Qwen3 8b
+11 déc. à 10:43
+
+Rédigé par une IA : relisez-le avant de le partager.
+
+Points saillants
+
+L’Atelier Lumen veut une boutique en ligne avant les fêtes : 400 produits, un budget autour de 20 000 €.
+
+Actions
+QuiQuoiPour quand
+Vous	Envoyer une proposition chiffrée 24:24	vendredi
+Vous	Chiffrer à part le paiement en plusieurs fois 24:38	vendredi
+Points clés
+Les fêtes font 40 % des ventes de l’année. 00:22
+400 produits, avec leurs déclinaisons de couleur. 00:29
+TRANSCRIPTION
+
+Whisper large v3 turbo
+
+00:03
+Vous
+Merci d’être venus. Racontez-nous ce qui vous amène.
+00:10
+Les autres
+Nos ventes en ligne passent par Instagram, on veut une vraie boutique.
+00:19
+Vous
+Pour quand ?
+00:22
+Les autres
+Avant les fêtes, c’est là qu’on fait 40 % de l’année.
+00:29
+Les autres
+Et on a 400 produits, avec leurs déclinaisons de couleur.
+00:36
+Vous
+Vous avez une enveloppe en tête ?
+00:41
+Les autres
+Autour de 20 000 €, un peu plus si ça vaut le coup.
+00:48
+Les autres
+Parfait, ça nous fera gagner du temps.
+00:56
+Les autres
+Qui validera les maquettes chez vous ?
+01:04
+Les autres
+Moi, avec Léa pour les textes.
+01:09
+Les autres
+On vous propose un point toutes les deux semaines.
+01:18
+Les autres
+Ça nous va très bien.
+01:22
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+01:30
+Les autres
+Sur un tableur, et les paiements par virement.
+01:39
+Vous
+Et les stocks, ils sont à jour où ?
+01:45
+Vous
+Dans le même tableur, mis à jour le soir.
+01:52
+Vous
+On pourra le relier à la boutique.
+01:58
+Vous
+Vous avez déjà des photos des produits ?
+02:05
+Vous
+Oui, pour la plupart, sur fond blanc.
+02:13
+Vous
+Parfait, ça nous fera gagner du temps.
+02:21
+Vous
+Qui validera les maquettes chez vous ?
+02:26
+Vous
+Moi, avec Léa pour les textes.
+02:31
+Vous
+On vous propose un point toutes les deux semaines.
+02:37
+Vous
+Ça nous va très bien.
+02:41
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+02:49
+Vous
+Sur un tableur, et les paiements par virement.
+02:57
+Les autres
+Et les stocks, ils sont à jour où ?
+03:02
+Les autres
+Dans le même tableur, mis à jour le soir.
+03:09
+Les autres
+On pourra le relier à la boutique.
+03:15
+Les autres
+Vous avez déjà des photos des produits ?
+03:22
+Les autres
+Oui, pour la plupart, sur fond blanc.
+03:28
+Les autres
+Parfait, ça nous fera gagner du temps.
+03:35
+Vous
+Qui validera les maquettes chez vous ?
+03:42
+Vous
+Moi, avec Léa pour les textes.
+03:46
+Vous
+On vous propose un point toutes les deux semaines.
+03:55
+Vous
+Ça nous va très bien.
+03:59
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+04:06
+Vous
+Sur un tableur, et les paiements par virement.
+04:11
+Vous
+Et les stocks, ils sont à jour où ?
+04:16
+Les autres
+Dans le même tableur, mis à jour le soir.
+04:24
+Les autres
+On pourra le relier à la boutique.
+04:30
+Les autres
+Vous avez déjà des photos des produits ?
+04:37
+Les autres
+Oui, pour la plupart, sur fond blanc.
+04:43
+Les autres
+Parfait, ça nous fera gagner du temps.
+04:50
+Les autres
+Qui validera les maquettes chez vous ?
+04:54
+Vous
+Moi, avec Léa pour les textes.
+05:00
+Vous
+On vous propose un point toutes les deux semaines.
+05:07
+Vous
+Ça nous va très bien.
+05:14
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+05:21
+Vous
+Sur un tableur, et les paiements par virement.
+05:27
+Vous
+Et les stocks, ils sont à jour où ?
+05:33
+Vous
+Dans le même tableur, mis à jour le soir.
+05:40
+Vous
+On pourra le relier à la boutique.
+05:44
+Vous
+Vous avez déjà des photos des produits ?
+05:49
+Vous
+Oui, pour la plupart, sur fond blanc.
+05:57
+Vous
+Parfait, ça nous fera gagner du temps.
+06:03
+Vous
+Qui validera les maquettes chez vous ?
+06:09
+Vous
+Moi, avec Léa pour les textes.
+06:16
+Vous
+On vous propose un point toutes les deux semaines.
+06:23
+Vous
+Ça nous va très bien.
+06:28
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+06:35
+Vous
+Sur un tableur, et les paiements par virement.
+06:40
+Vous
+Et les stocks, ils sont à jour où ?
+06:46
+Les autres
+Dans le même tableur, mis à jour le soir.
+06:52
+Les autres
+On pourra le relier à la boutique.
+06:56
+Les autres
+Vous avez déjà des photos des produits ?
+07:02
+Les autres
+Oui, pour la plupart, sur fond blanc.
+07:09
+Les autres
+Parfait, ça nous fera gagner du temps.
+07:15
+Les autres
+Qui validera les maquettes chez vous ?
+07:22
+Les autres
+Moi, avec Léa pour les textes.
+07:26
+Les autres
+On vous propose un point toutes les deux semaines.
+07:34
+Les autres
+Ça nous va très bien.
+07:40
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+07:47
+Les autres
+Sur un tableur, et les paiements par virement.
+07:54
+Les autres
+Et les stocks, ils sont à jour où ?
+08:01
+Les autres
+Dans le même tableur, mis à jour le soir.
+08:07
+Les autres
+On pourra le relier à la boutique.
+08:12
+Les autres
+Vous avez déjà des photos des produits ?
+08:19
+Les autres
+Oui, pour la plupart, sur fond blanc.
+08:26
+Les autres
+Parfait, ça nous fera gagner du temps.
+08:32
+Les autres
+Qui validera les maquettes chez vous ?
+08:39
+Vous
+Moi, avec Léa pour les textes.
+08:43
+Vous
+On vous propose un point toutes les deux semaines.
+08:51
+Vous
+Ça nous va très bien.
+08:57
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+09:02
+Vous
+Sur un tableur, et les paiements par virement.
+09:10
+Vous
+Et les stocks, ils sont à jour où ?
+09:15
+Vous
+Dans le même tableur, mis à jour le soir.
+09:22
+Vous
+On pourra le relier à la boutique.
+09:28
+Vous
+Vous avez déjà des photos des produits ?
+09:33
+Vous
+Oui, pour la plupart, sur fond blanc.
+09:39
+Vous
+Parfait, ça nous fera gagner du temps.
+09:45
+Vous
+Qui validera les maquettes chez vous ?
+09:51
+Vous
+Moi, avec Léa pour les textes.
+09:57
+Les autres
+On vous propose un point toutes les deux semaines.
+10:03
+Les autres
+Ça nous va très bien.
+10:08
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+10:14
+Les autres
+Sur un tableur, et les paiements par virement.
+10:20
+Les autres
+Et les stocks, ils sont à jour où ?
+10:26
+Les autres
+Dans le même tableur, mis à jour le soir.
+10:32
+Les autres
+On pourra le relier à la boutique.
+10:37
+Les autres
+Vous avez déjà des photos des produits ?
+10:42
+Les autres
+Oui, pour la plupart, sur fond blanc.
+10:50
+Les autres
+Parfait, ça nous fera gagner du temps.
+10:56
+Les autres
+Qui validera les maquettes chez vous ?
+11:03
+Les autres
+Moi, avec Léa pour les textes.
+11:08
+Les autres
+On vous propose un point toutes les deux semaines.
+11:13
+Les autres
+Ça nous va très bien.
+11:18
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+11:24
+Les autres
+Sur un tableur, et les paiements par virement.
+11:28
+Les autres
+Et les stocks, ils sont à jour où ?
+11:35
+Les autres
+Dans le même tableur, mis à jour le soir.
+11:42
+Vous
+On pourra le relier à la boutique.
+11:47
+Vous
+Vous avez déjà des photos des produits ?
+11:53
+Vous
+Oui, pour la plupart, sur fond blanc.
+12:00
+Vous
+Parfait, ça nous fera gagner du temps.
+12:07
+Vous
+Qui validera les maquettes chez vous ?
+12:12
+Vous
+Moi, avec Léa pour les textes.
+12:19
+Vous
+On vous propose un point toutes les deux semaines.
+12:26
+Les autres
+Ça nous va très bien.
+12:32
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+12:38
+Les autres
+Sur un tableur, et les paiements par virement.
+12:44
+Les autres
+Et les stocks, ils sont à jour où ?
+12:50
+Les autres
+Dans le même tableur, mis à jour le soir.
+12:56
+Les autres
+On pourra le relier à la boutique.
+13:01
+Vous
+Vous avez déjà des photos des produits ?
+13:07
+Vous
+Oui, pour la plupart, sur fond blanc.
+13:12
+Vous
+Parfait, ça nous fera gagner du temps.
+13:19
+Vous
+Qui validera les maquettes chez vous ?
+13:26
+Vous
+Moi, avec Léa pour les textes.
+13:32
+Vous
+On vous propose un point toutes les deux semaines.
+13:39
+Vous
+Ça nous va très bien.
+13:42
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+13:49
+Vous
+Sur un tableur, et les paiements par virement.
+13:54
+Les autres
+Et les stocks, ils sont à jour où ?
+14:01
+Les autres
+Dans le même tableur, mis à jour le soir.
+14:08
+Les autres
+On pourra le relier à la boutique.
+14:12
+Les autres
+Vous avez déjà des photos des produits ?
+14:19
+Les autres
+Oui, pour la plupart, sur fond blanc.
+14:27
+Les autres
+Parfait, ça nous fera gagner du temps.
+14:34
+Les autres
+Qui validera les maquettes chez vous ?
+14:40
+Les autres
+Moi, avec Léa pour les textes.
+14:45
+Les autres
+On vous propose un point toutes les deux semaines.
+14:53
+Les autres
+Ça nous va très bien.
+14:57
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+15:02
+Les autres
+Sur un tableur, et les paiements par virement.
+15:09
+Les autres
+Et les stocks, ils sont à jour où ?
+15:16
+Les autres
+Dans le même tableur, mis à jour le soir.
+15:22
+Les autres
+On pourra le relier à la boutique.
+15:29
+Les autres
+Vous avez déjà des photos des produits ?
+15:34
+Vous
+Oui, pour la plupart, sur fond blanc.
+15:41
+Vous
+Parfait, ça nous fera gagner du temps.
+15:49
+Vous
+Qui validera les maquettes chez vous ?
+15:55
+Vous
+Moi, avec Léa pour les textes.
+16:00
+Vous
+On vous propose un point toutes les deux semaines.
+16:06
+Vous
+Ça nous va très bien.
+16:12
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+16:20
+Vous
+Sur un tableur, et les paiements par virement.
+16:28
+Vous
+Et les stocks, ils sont à jour où ?
+16:34
+Vous
+Dans le même tableur, mis à jour le soir.
+16:40
+Vous
+On pourra le relier à la boutique.
+16:45
+Vous
+Vous avez déjà des photos des produits ?
+16:53
+Les autres
+Oui, pour la plupart, sur fond blanc.
+16:58
+Les autres
+Parfait, ça nous fera gagner du temps.
+17:06
+Les autres
+Qui validera les maquettes chez vous ?
+17:11
+Les autres
+Moi, avec Léa pour les textes.
+17:18
+Les autres
+On vous propose un point toutes les deux semaines.
+17:24
+Les autres
+Ça nous va très bien.
+17:29
+Les autres
+Aujourd’hui, comment vous gérez les commandes ?
+17:34
+Les autres
+Sur un tableur, et les paiements par virement.
+17:40
+Les autres
+Et les stocks, ils sont à jour où ?
+17:47
+Les autres
+Dans le même tableur, mis à jour le soir.
+17:53
+Les autres
+On pourra le relier à la boutique.
+17:58
+Les autres
+Vous avez déjà des photos des produits ?
+18:02
+Les autres
+Oui, pour la plupart, sur fond blanc.
+18:10
+Vous
+Parfait, ça nous fera gagner du temps.
+18:16
+Vous
+Qui validera les maquettes chez vous ?
+18:23
+Vous
+Moi, avec Léa pour les textes.
+18:30
+Vous
+On vous propose un point toutes les deux semaines.
+18:36
+Vous
+Ça nous va très bien.
+18:42
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+18:48
+Les autres
+Sur un tableur, et les paiements par virement.
+18:54
+Les autres
+Et les stocks, ils sont à jour où ?
+19:01
+Les autres
+Dans le même tableur, mis à jour le soir.
+19:09
+Les autres
+On pourra le relier à la boutique.
+19:15
+Les autres
+Vous avez déjà des photos des produits ?
+19:21
+Les autres
+Oui, pour la plupart, sur fond blanc.
+19:28
+Les autres
+Parfait, ça nous fera gagner du temps.
+19:33
+Les autres
+Qui validera les maquettes chez vous ?
+19:38
+Les autres
+Moi, avec Léa pour les textes.
+19:44
+Vous
+On vous propose un point toutes les deux semaines.
+19:51
+Vous
+Ça nous va très bien.
+19:56
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+20:02
+Vous
+Sur un tableur, et les paiements par virement.
+20:09
+Vous
+Et les stocks, ils sont à jour où ?
+20:14
+Vous
+Dans le même tableur, mis à jour le soir.
+20:19
+Vous
+On pourra le relier à la boutique.
+20:25
+Vous
+Vous avez déjà des photos des produits ?
+20:31
+Vous
+Oui, pour la plupart, sur fond blanc.
+20:36
+Vous
+Parfait, ça nous fera gagner du temps.
+20:43
+Vous
+Qui validera les maquettes chez vous ?
+20:48
+Vous
+Moi, avec Léa pour les textes.
+20:54
+Vous
+On vous propose un point toutes les deux semaines.
+21:03
+Vous
+Ça nous va très bien.
+21:10
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+21:16
+Vous
+Sur un tableur, et les paiements par virement.
+21:23
+Vous
+Et les stocks, ils sont à jour où ?
+21:27
+Les autres
+Dans le même tableur, mis à jour le soir.
+21:33
+Les autres
+On pourra le relier à la boutique.
+21:38
+Les autres
+Vous avez déjà des photos des produits ?
+21:44
+Les autres
+Oui, pour la plupart, sur fond blanc.
+21:50
+Les autres
+Parfait, ça nous fera gagner du temps.
+21:56
+Les autres
+Qui validera les maquettes chez vous ?
+22:02
+Vous
+Moi, avec Léa pour les textes.
+22:08
+Vous
+On vous propose un point toutes les deux semaines.
+22:15
+Vous
+Ça nous va très bien.
+22:20
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+22:26
+Vous
+Sur un tableur, et les paiements par virement.
+22:33
+Vous
+Et les stocks, ils sont à jour où ?
+22:39
+Vous
+Dans le même tableur, mis à jour le soir.
+22:46
+Vous
+On pourra le relier à la boutique.
+22:52
+Vous
+Vous avez déjà des photos des produits ?
+22:59
+Vous
+Oui, pour la plupart, sur fond blanc.
+23:06
+Vous
+Parfait, ça nous fera gagner du temps.
+23:11
+Vous
+Qui validera les maquettes chez vous ?
+23:19
+Vous
+Moi, avec Léa pour les textes.
+23:25
+Vous
+On vous propose un point toutes les deux semaines.
+23:31
+Vous
+Ça nous va très bien.
+23:34
+Vous
+Aujourd’hui, comment vous gérez les commandes ?
+23:41
+Vous
+Sur un tableur, et les paiements par virement.
+23:48
+Vous
+Et les stocks, ils sont à jour où ?
+23:52
+Les autres
+Dans le même tableur, mis à jour le soir.
+23:58
+Les autres
+On pourra le relier à la boutique.
+24:04
+Les autres
+Vous avez déjà des photos des produits ?
+24:10
+Les autres
+Oui, pour la plupart, sur fond blanc.
+24:15
+Les autres
+Parfait, ça nous fera gagner du temps.
+24:24
+Vous
+Je vous envoie une proposition chiffrée d’ici vendredi.
+24:31
+Les autres
+Pensez au paiement en plusieurs fois, nos clients le demandent.
+24:38
+Vous
+C’est noté, on le chiffre à part.
