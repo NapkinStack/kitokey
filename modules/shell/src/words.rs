@@ -1743,13 +1743,19 @@ pub struct Window {
     /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
     /// ones. When: always. At most: about 20 characters each. Placeholders: none.
     pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the tile that makes a format, and the editor's title for it.
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub format_new: &'static str,
+    /// Shows: Settings, « Formats », under « New format ». When: the person has no format of their
+    /// own. At most: about 70 characters. Placeholders: none.
+    pub format_new_says: &'static str,
     /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
     /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
     pub format_more: &'static str,
-    /// Shows: a format's ⋯ menu, its actions: use by default, duplicate, delete (the person's own,
-    /// asked first), hide (a built-in one). When: the menu is open. At most: about 20 characters
-    /// each. Placeholders: none.
-    pub format_actions: [&'static str; 4],
+    /// Shows: a format's ⋯ menu, its actions: edit (the person's own), use by default, duplicate,
+    /// delete (the person's own, asked first), hide (a built-in one). When: the menu is open.
+    /// At most: about 20 characters each. Placeholders: none.
+    pub format_actions: [&'static str; 5],
     /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
     /// At most: about 40 characters. Placeholders: none.
     pub formats_hidden: &'static str,
@@ -1759,11 +1765,43 @@ pub struct Window {
     /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
     /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
     pub format_copy: &'static str,
-    /// Shows: Settings, « Formats », under the list. When: a copy's name is another of the
-    /// person's formats'. At most: about 100 characters. Placeholders: {} the copy's name.
+    /// Shows: the format editor's title, for one of the person's own. When: « Edit ». At most: about
+    /// 30 characters. Placeholders: none.
+    pub format_edit_title: &'static str,
+    /// Shows: the format editor, the labels of its name and of its list of sections. When: the
+    /// editor is open. At most: about 30 characters each. Placeholders: none.
+    pub format_fields: [&'static str; 2],
+    /// Shows: the format editor, a section's two fields: its title, and what goes in it. When: the
+    /// editor is open. At most: about 40 characters each. Placeholders: {} the section's place.
+    pub format_section_fields: [&'static str; 2],
+    /// Shows: the format editor, beside each section, the choice of the one holding the actions.
+    /// When: the editor is open. At most: about 40 characters. Placeholders: none.
+    pub format_holds_actions: &'static str,
+    /// Shows: the format editor, a section's buttons, read by a screen reader and in their tooltips:
+    /// up, down, removed. When: the editor is open. At most: about 40 characters each.
+    /// Placeholders: {} the section's place.
+    pub format_section_moves: [&'static str; 3],
+    /// Shows: the format editor, the button that adds a section. When: fewer than six sections.
+    /// At most: about 40 characters. Placeholders: {} the sections there are, then {} the most.
+    pub format_add: &'static str,
+    /// Shows: the format editor, an information banner: a summary does not judge a person (#1309's
+    /// follow-up; the AI Act, Annex III 4). When: always. At most: about 200 characters.
+    /// Placeholders: none.
+    pub format_judging: &'static str,
+    /// Shows: the format editor's button that saves it. When: always. At most: about 25 characters.
+    /// Placeholders: none.
+    pub format_save: &'static str,
+    /// Shows: the format editor, under the name. When: the name is refused, empty or too long.
+    /// At most: about 60 characters. Placeholders: none.
+    pub format_refused_name: &'static str,
+    /// Shows: the format editor, under the name. When: another of the person's formats has it.
+    /// At most: about 100 characters. Placeholders: {} the name typed.
     pub format_refused_taken: &'static str,
-    /// Shows: Settings, « Formats », under the list. When: a change is refused: the formats changed
-    /// meanwhile. At most: about 110 characters. Placeholders: none.
+    /// Shows: the format editor, under a section. When: its title or what it holds is refused.
+    /// At most: about 140 characters. Placeholders: {} the section's place.
+    pub format_refused_section: &'static str,
+    /// Shows: Settings, « Formats », or the editor. When: a change is refused for a reason no field
+    /// names: the formats changed meanwhile. At most: about 110 characters. Placeholders: none.
     pub format_refused_other: &'static str,
     /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
     /// no limit. Placeholders: {} failure sentence.
@@ -2901,12 +2939,24 @@ pub fn window(language: Language) -> Window {
             formats_title: "Formats",
             formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
             formats_groups: ["Yours", "Built in"],
+            format_new: "New format",
+            format_new_says: "Starts from Standard. Or duplicate a built-in one below.",
             format_more: "More actions for {}",
-            format_actions: ["Use by default", "Duplicate", "Delete", "Hide"],
+            format_actions: ["Edit", "Use by default", "Duplicate", "Delete", "Hide"],
             formats_hidden: "Hidden, not offered on meetings:",
             format_show: "Show {}",
             format_copy: "{} copy",
+            format_edit_title: "Edit the format",
+            format_fields: ["Name", "Sections, in their order"],
+            format_section_fields: ["Title of section {}", "What section {} holds"],
+            format_holds_actions: "This section holds the actions",
+            format_section_moves: ["Move section {} up", "Move section {} down", "Remove section {}"],
+            format_add: "Add a section ({} of {})",
+            format_judging: "A summary says what was said, not what a person is worth. A section that judges someone (“Candidate’s assessment”) will be written, but reread it before sharing it.",
+            format_save: "Save the format",
+            format_refused_name: "Give the format a name, of 40 characters at most.",
             format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_section: "Section {}: give it a title of 40 characters at most, and say what it holds in one line of 200 characters at most.",
             format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
             formats_not_read: "Couldn’t load the formats: {}",
             format_delete: [
@@ -3636,12 +3686,24 @@ pub fn window(language: Language) -> Window {
             formats_title: "Formats",
             formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
             formats_groups: ["Les vôtres", "Intégrés"],
+            format_new: "Nouveau format",
+            format_new_says: "Part du format Standard. Ou dupliquez un format intégré ci-dessous.",
             format_more: "Plus d’actions pour {}",
-            format_actions: ["Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            format_actions: ["Modifier", "Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
             formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
             format_show: "Afficher {}",
             format_copy: "{} (copie)",
+            format_edit_title: "Modifier le format",
+            format_fields: ["Nom", "Sections, dans leur ordre"],
+            format_section_fields: ["Titre de la section {}", "Ce que contient la section {}"],
+            format_holds_actions: "Cette section porte les actions",
+            format_section_moves: ["Monter la section {}", "Descendre la section {}", "Retirer la section {}"],
+            format_add: "Ajouter une section ({} sur {})",
+            format_judging: "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge quelqu’un («\u{a0}Évaluation du candidat\u{a0}») sera rédigée, mais relisez-la avant de la partager.",
+            format_save: "Enregistrer le format",
+            format_refused_name: "Donnez un nom au format, en 40 caractères au plus.",
             format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_section: "Section {}\u{a0}: donnez-lui un titre de 40 caractères au plus, et dites ce qu’elle contient en une ligne de 200 caractères au plus.",
             format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
             formats_not_read: "Impossible de lire les formats\u{a0}: {}",
             format_delete: [
