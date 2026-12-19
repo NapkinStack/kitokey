@@ -335,7 +335,12 @@ fn tls() -> TlsConfig {
 fn failed(error: &ureq::Error) -> Outcome {
     use ureq::Error::*;
     match error {
-        HostNotFound | ConnectionFailed | Tls(_) | Rustls(_) => Outcome::Unreachable,
+        HostNotFound | ConnectionFailed | Tls(_) => Outcome::Unreachable,
+        // The handshake refused, by the TLS this system's program links (D140): nothing was sent.
+        #[cfg(not(target_os = "macos"))]
+        Rustls(_) => Outcome::Unreachable,
+        #[cfg(target_os = "macos")]
+        NativeTls(_) => Outcome::Unreachable,
         Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => Outcome::Unreachable,
         Io(error)
             if matches!(
