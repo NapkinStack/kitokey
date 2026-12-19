@@ -238,6 +238,85 @@ jobs:
           if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
           echo "kitokey-capture ran in the shell's sandbox, and listed"
 
+      # D134's third criterion: the Mac App Store's build (mac/store.sh). On main, the team's Apple Distribution
+      # and installer identities, then the upload to App Store Connect; elsewhere an identity the run makes — no
+      # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
+      # and the upload named in the summary as not run, and why. The build number is the run's.
+      - name: The app for the Mac App Store
+        env:
+          BUILD: ${{ github.run_number }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          APP_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_P12_BASE64 || '' }}
+          APP_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_PASSWORD || '' }}
+          APP_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_SIGNING_IDENTITY || '' }}
+          PKG_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_P12_BASE64 || '' }}
+          PKG_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_PASSWORD || '' }}
+          PKG_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_SIGNING_IDENTITY || '' }}
+          ASC_ISSUER: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_ISSUER_ID || '' }}
+          ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
+          ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
+        run: |
+          keychain=$RUNNER_TEMP/store.keychain-db
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          missing=""
+          for secret in APP_CERT APP_CERT_PASSWORD APP_IDENTITY PKG_CERT PKG_CERT_PASSWORD PKG_IDENTITY \
+            ASC_ISSUER ASC_KEY_ID ASC_KEY; do
+            [ -n "${!secret}" ] || missing="$missing $secret"
+          done
+          if [ -z "$missing" ]; then
+            echo "$APP_CERT" | base64 -d >"$RUNNER_TEMP/app.p12"
+            echo "$PKG_CERT" | base64 -d >"$RUNNER_TEMP/pkg.p12"
+            security import "$RUNNER_TEMP/app.p12" -k "$keychain" -P "$APP_CERT_PASSWORD" -T /usr/bin/codesign
+            security import "$RUNNER_TEMP/pkg.p12" -k "$keychain" -P "$PKG_CERT_PASSWORD" -T /usr/bin/productbuild
+            identity=$APP_IDENTITY installer=$PKG_IDENTITY signer="the team's Apple Distribution"
+          else
+            # An identity the run makes: a key and a certificate for code signing, for this run alone.
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Kitokey run $GITHUB_RUN_ID" \
+              -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" \
+              -keyout "$RUNNER_TEMP/run.key" -out "$RUNNER_TEMP/run.pem"
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/run.key" -in "$RUNNER_TEMP/run.pem" -passout "pass:$password" \
+              -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$RUNNER_TEMP/run.p12"
+            security import "$RUNNER_TEMP/run.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign
+            identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
+            installer="" signer="an identity the run made"
+          fi
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          pkg=$RUNNER_TEMP/Kitokey.pkg
+          bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
+            "$installer"
+          # The app as the package holds it: its seal whole, its entitlements those store.py wrote.
+          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded"
+          app=$(find "$RUNNER_TEMP/expanded" -maxdepth 3 -name Kitokey.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - -
+          test -f "$app/Contents/embedded.provisionprofile"
+          if [ -n "$installer" ]; then pkgutil --check-signature "$pkg"; fi
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
+          if [ "$ON_MAIN" != true ]; then
+            upload="not run: not on main"
+          elif [ -n "$missing" ]; then
+            upload="not run:$missing not set"
+          elif [ -z "$apple_id" ]; then
+            upload="not run: apple-id not set"
+          else
+            mkdir -p "$RUNNER_TEMP/keys"
+            printf '%s\n' "$ASC_KEY" >"$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
+              --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+            upload="done"
+          fi
+          {
+            echo "### The Mac App Store's build"
+            echo "Kitokey $version, build $BUILD, commit $GITHUB_SHA: signed by $signer, packaged."
+            echo "Upload to App Store Connect: $upload."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
       - name: Whisper on the Mac, and where it ran
