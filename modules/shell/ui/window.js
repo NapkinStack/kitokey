@@ -7084,12 +7084,16 @@ function barMark() {
   return svg;
 }
 
-// The recording bar (D90, replacing D35's small window): one row of 44 px — the mark as its handle,
-// ● at rest or, recording, the time and ■ —, its options under it once opened; the window as tall
-// as it shows. The recording asked ten times a second.
+// The recording bar (D90, replacing D35's small window; a pill since D230): one row of 48 px — the mark as its
+// handle, « Enregistrer » at rest or, recording, the time and « Arrêter » —, its options under it once opened; the
+// window as tall as it shows. The recording asked ten times a second.
 function showSmall(words) {
   const page = document.getElementById("small");
   document.body.classList.add("small-window");
+  // D218's pill (D230), a component; macOS clips the window to it and draws its shadow itself (`bar_rounded`), with no
+  // room around it for the style's.
+  page.classList.add("recording-bar");
+  document.body.classList.toggle("system-shadow", /Mac/.test(navigator.platform));
   const invoke = (...asked) => window.__TAURI__.core.invoke(...asked);
   const full = (where) => invoke("full_window", { page: where ?? null });
   // As tall as it shows — « Vérifier le son »'s panel too, while it shows in place of the options.
@@ -7104,7 +7108,8 @@ function showSmall(words) {
   toFull.addEventListener("click", () => full());
   const handle = element("span", "handle");
   handle.append(barMark());
-  // ● and ■ (D90's second round): icons alone, their words the tooltip — with the shortcut — and the name.
+  // « Enregistrer » and « Arrêter » (D90's second round): icons alone, their words the system's tooltip — with the
+  // shortcut — and the name. The system's, not the page's (D230): the window is the pill, a tooltip under it would be cut.
   let keys = null;
   const named = (button, said) => {
     button.setAttribute("aria-label", said);
@@ -7125,14 +7130,14 @@ function showSmall(words) {
       named(button, back);
     }
   };
-  const start = element("button", "record");
+  // Its one primary action, filled (D206, D230): « Enregistrer » at rest, « Arrêter » while it records.
+  const start = element("button", "button primary icon record");
   start.type = "button";
   start.id = "small-record";
-  start.append(element("span", "record-dot"));
+  start.append(icon("mic"));
   named(start, words.record_start);
   start.addEventListener("click", () => asking(start, words.record_starting, true, words.record_start));
-  // ■ neutral (D125, Round 4): the sunken ground and the text's colour; red is the live dot's alone.
-  const stop = element("button", "stop");
+  const stop = element("button", "button primary icon stop");
   stop.type = "button";
   stop.id = "small-stop";
   stop.append(element("span", "stop-square"));
@@ -7203,7 +7208,7 @@ function showSmall(words) {
     if (event.button === 0 && !event.target.closest("button, input, textarea, select")) invoke("bar_drag");
   });
   const rest = element("div", "small-rest");
-  // The focus on something shown, or else the state's own gesture — ■ recording, ● at rest (#754): after
+  // The focus on something shown, or else the state's own gesture — « Arrêter » recording, « Enregistrer » at rest (#754): after
   // each change of state, and once « Vérifier le son »'s panel has closed, whichever ends first. The
   // options never fold under a focus of theirs but at a change of state: Escape and their chevron leave
   // it on « Plus d’options ».
