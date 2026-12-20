@@ -3620,10 +3620,13 @@ def kitokey_llm_written(now: dt.datetime) -> None:
     (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
     # The engine stood in: it says its arguments, its pid and its port, and answers /health as llama.cpp's server does.
     engine, said, pid_file, bound = WORK / "kitokey-llm-engine", WORK / "llm-args", WORK / "llm-pid", WORK / "llm-port"
+    # The key it was given, as llama.cpp's server reads it (`LLAMA_API_KEY`, D220).
+    engine_key = WORK / "llm-key"
     engine.write_text(
         "#!/usr/bin/env python3\n"
         "import http.server, os, sys\n"
         f"open({str(said)!r}, 'w').write(' '.join(sys.argv[1:]))\n"
+        f"open({str(engine_key)!r}, 'w').write(os.environ.get('LLAMA_API_KEY', ''))\n"
         f"open({str(pid_file)!r}, 'w').write(str(os.getpid()))\n"
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
@@ -3663,6 +3666,14 @@ def kitokey_llm_written(now: dt.datetime) -> None:
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
+            key, given = read(engine_key), read(WORK / "summary-key")
+            check("kitokey-llm answers Kitokey alone: a key of 256 bits drawn at its launch, given to kitokey-summary, never an argument (D220)",
+                  len(key) == 64 and all(c in "0123456789abcdef" for c in key) and given == key and key not in " ".join(args) + read(writing),
+                  [len(key), given == key, key in " ".join(args) + read(writing)])
+            # The settings file as Kitokey keeps it, read once the minutes are written (D220 2).
+            kept = window.file.read_text()
+            check("kitokey-llm's key written nowhere: not in the settings file Kitokey keeps (D220)",
+                  len(key) == 64 and key not in kept, [len(key), key in kept])
             started = int(read(pid_file)) if read(pid_file).strip().isdigit() else None
             # Kitokey ended by SIGTERM, as a session's end (#961), from within the window: the window left first, its
             # session would end Kitokey its own way, never through SIGTERM, and nothing of Kitokey's own would run.

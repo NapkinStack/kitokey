@@ -5060,9 +5060,10 @@ fn write_minutes_from(
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
         // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
         let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address());
-        let address = match &engine {
-            Some(Ok((address, _held))) => address.clone(),
-            _ => provider.clone(),
+        // Its own key for this start, in place of a service's (D220).
+        let (address, key) = match &engine {
+            Some(Ok((address, held))) => (address.clone(), Some(held.key.clone())),
+            _ => (provider.clone(), key),
         };
         let started = if here() {
             Err(std::io::Error::other("the meeting was said confidential"))
