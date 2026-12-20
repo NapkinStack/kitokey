@@ -45,7 +45,7 @@ words_folded 10.6
 found_by_what_was_said 17.8
 titled_from_highlight 3.0
 confidential_locked 9.2
-bar_stop_neutral 11.4
+bar_is_a_pill 11.4
 announced 38.2
 heard_checked 27.9
 microphone_chosen 169.4

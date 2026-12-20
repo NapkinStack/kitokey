@@ -10,6 +10,11 @@
 //! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
 //! is held in memory only: never logged, never written.
 //!
+//! It answers Kitokey alone (D220): each start draws a key of 256 bits, given to the engine through
+//! its environment (`LLAMA_API_KEY`, llama.cpp's `--api-key` without an argument any user of the computer
+//! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
+//! is held in memory only: never logged, never written.
+//!
 //! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
 //! fires when the thread that started it ends — hence one thread of its own, as long-lived as
 //! Kitokey); on Windows a job closed with Kitokey stops it; everywhere, a pid file names it, and
