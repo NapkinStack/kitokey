@@ -12668,6 +12668,7 @@ def bar_opened(now: dt.datetime) -> None:
                     shot_themed(browser, f"d90-opened-rest-{short}-{theme}", theme)
                     # « Vérifier le son » by the keyboard, the focus on it: D88's panel, in the bar, the bar as tall as it.
                     (WORK / "listen-args").unlink(missing_ok=True)
+                    pill_at = browser.execute_script("const r = document.getElementById('small').getBoundingClientRect(); return [r.left, r.top, r.width]")
                     on = browser.execute_script(focused)
                     keys(browser, Keys.ENTER)
                     shown = wait_for(browser, lambda b: b.execute_script(panel) and (WORK / "listen-args").is_file(), 5)
@@ -12676,6 +12677,20 @@ def bar_opened(now: dt.datetime) -> None:
                     check(f"{name}: Enter on « {said['check']} » opens its panel, capture listening", on == "small-check" and shown, [on, got])
                     check(f"{name}: the panel inside the bar, the bar as tall as it, nothing cut, the focus inside",
                           got and got["inside"] and not got["cut"] and got["size"][0] == 440 and got["size"][1] >= got["height"] and got["active"], got)
+                    # The same card as the pill (D230): in its place and as wide, its radius and its shadow, the window's
+                    # clear room left around it for that shadow — but where the system draws the shadow (macOS).
+                    card = browser.execute_script(
+                        "const probe = (property, value) => { const p = document.createElement('i'); p.style[property] = value; document.body.append(p);"
+                        " const got = getComputedStyle(p)[property]; p.remove(); return got; };"
+                        " const d = document.getElementById('check-sound'), s = getComputedStyle(d), r = d.getBoundingClientRect();"
+                        " return {at: [r.left, r.top, r.width], bottom: r.bottom, room: innerHeight, system: document.body.classList.contains('system-shadow'),"
+                        "  radius: s.borderTopLeftRadius, wanted_radius: probe('borderTopLeftRadius', 'var(--r-xl)'),"
+                        "  shadow: s.boxShadow, wanted_shadow: probe('boxShadow', 'var(--e2)')}")
+                    if not card["system"]:
+                        check(f"{name}: the panel the pill's card, in its place and as wide, its radius and its shadow, whole in the window's"
+                              " clear room (D230, #1769 e5)",
+                              all(abs(a - b) <= 0.5 for a, b in zip(card["at"], pill_at)) and card["at"][0] >= 12 and card["bottom"] <= card["room"] - 24
+                              and card["radius"] == card["wanted_radius"] and card["shadow"] == card["wanted_shadow"], {"pill": pill_at, "card": card})
                     check_buttons_whole(browser, name)
                     shot_themed(browser, f"d90-opened-check-{short}-{theme}", theme)
                     shot_themed(browser, f"d168-check-panel-{short}-{theme}", theme)
