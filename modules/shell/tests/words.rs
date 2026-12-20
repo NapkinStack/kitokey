@@ -1134,12 +1134,34 @@ fn the_announcement_is_in_the_meetings_language_when_it_says_french_or_english_e
     assert_eq!(announcement(None, Language::English), english);
 }
 
+/// `src/words/` as one text (D237): its `mod.rs`, then each topic in the order `mod.rs` declares it — the
+/// sentences in the order the shell had them in one file. Every file of the folder is a declared topic.
+fn words_source() -> String {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/words/");
+    let root = std::fs::read_to_string(format!("{folder}mod.rs")).unwrap();
+    let topics: Vec<String> = root
+        .lines()
+        .filter_map(|line| line.strip_prefix("mod ")?.strip_suffix(';').map(str::to_owned))
+        .collect();
+    let files = std::fs::read_dir(folder)
+        .unwrap()
+        .filter(|entry| entry.as_ref().unwrap().path().extension().is_some_and(|e| e == "rs"));
+    assert_eq!(
+        files.count(),
+        topics.len() + 1,
+        "every file of src/words/ is a topic mod.rs declares"
+    );
+    topics.iter().fold(root.clone(), |text, topic| {
+        text + &std::fs::read_to_string(format!("{folder}{topic}.rs")).unwrap()
+    })
+}
+
 /// The French sentences of `src/words.rs`, read from its structure: each string literal after the
 /// word `French` and before the next `English`, as every arm of the file is written. Its escapes
 /// (`\u{a0}`, `\u{202f}`, `\"`) are read as the compiler reads them. Also the literals after
 /// `English`, for the test to hold that the structure was read right.
 fn literals_by_language() -> (Vec<String>, Vec<String>) {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap();
+    let source = words_source();
     let (mut french, mut english) = (Vec::new(), Vec::new());
     let mut in_french = false;
     let mut word = String::new();
@@ -1313,7 +1335,7 @@ fn context(comment: &str) -> bool {
 /// Every sentence of `src/words.rs`: each string literal of a function, its escapes read as the
 /// compiler reads them, with the comment that covers it.
 fn sentences() -> Vec<Sentence> {
-    sentences_in(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap())
+    sentences_in(&words_source())
 }
 
 /// The sentences of a source written as `words.rs` is.
@@ -3119,7 +3141,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
 
 #[test]
 fn a_notification_s_title_holds_50_characters() {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap();
+    let source = words_source();
     // Read over the whole file, not line by line: a signature may span several lines.
     let notifying: Vec<_> = source
         .match_indices("fn ")
