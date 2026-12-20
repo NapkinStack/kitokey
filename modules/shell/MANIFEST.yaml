@@ -476,6 +476,15 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(0\)\)\)")'
       level: error
       scenario: DW
+    # The window's EB: a voices step that exits 1 while the summary is written; it leaves the card (#1770 F1).
+    - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(256\)\)\)")'
+      level: error
+      scenario: EB
+    # The window's EB: the voices model fetched through a proxy closed while it held the fetch; the step leaves the
+    # card (#1770 G2).
+    - pattern: '^(?=.*"message":"shell\.voices_model_failed")'
+      level: error
+      scenario: EB
 
 docs:
   readme: README.md
