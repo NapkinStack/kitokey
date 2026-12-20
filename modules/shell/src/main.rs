@@ -2958,8 +2958,8 @@ fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host: String, r
     Ok(())
 }
 
-/// Written on this computer instead: « Auto », Kitokey's own engine, chosen for these minutes and
-/// the next ones (D219); nothing is agreed to, nothing leaves.
+/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
+/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
 #[tauri::command]
 fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
@@ -2969,8 +2969,8 @@ fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Resul
     {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        settings.minutes_provider = None;
-        settings.minutes_model = None;
+        settings.minutes_provider = Some(llm::MARKER.to_string());
+        settings.minutes_model = Some(llm::MODEL.to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }

@@ -63,7 +63,9 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     const service = services.find((known) => known.address === address);
     return service ? { name: words.engine_online_kind, caption: service.name } : { name: words.engine_yours, caption: null };
   };
-  const autoDetails = [auto.model, writing ? auto.provider : null, auto.bytes ? size(auto.bytes, words) : null];
+  // Behind « Détails », a server's address — never Kitokey's own engine's marker, the address of no server (D145, D219).
+  const address = (provider) => (ownEngine(provider) ? null : provider);
+  const autoDetails = [auto.model, writing ? address(auto.provider) : null, auto.bytes ? size(auto.bytes, words) : null];
   const cards = [];
   if (scope === "first") {
     // The first run: three cards by kind, no list of models (mock-up v6, the decider's).
@@ -96,7 +98,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
       // Settings' own, first, marked: what the meeting is made by when it chose none.
       const named = settingsValue === "" ? words.engine_auto : settingsRole.name;
       const at = writing && settingsValue !== "" && !ownEngine(offered.minutes_provider) ? "online" : "here";
-      const settingsDetails = writing ? [offered.minutes_model, offered.minutes_provider] : [offered.engine === "service" ? offered.transcription_model : offered.model];
+      const settingsDetails = writing ? [offered.minutes_model, address(offered.minutes_provider)] : [offered.engine === "service" ? offered.transcription_model : offered.model];
       card(settingsValue === "" ? "auto" : "settings", "", named, at, settingsValue === "" ? auto.state : "ready", settingsValue === "" ? autoDetails : settingsDetails,
         { mark: words.engine_default, said: settingsValue === "" ? autoSaid : settingsRole.caption ? said("ready", null, settingsRole.caption, true) : said("ready") });
     } else {
