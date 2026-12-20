@@ -11578,6 +11578,7 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             # pointer resting on « ⋯ », only « ⋯ »'s shows; hoverable, the pointer moved onto it, and 5 s later still the one
             # shown; Escape hides it, the focus kept on the switch (SC 1.4.13 Dismissible).
             more = next(c for c in controls if c["id"] == "more-open")
+            alone = [more["id"] + "-tip"]
             other = next((c for c in controls if c["id"] == "confidential-switch"), None) \
                 or next((c for c in reversed(controls) if c["id"] != "more-open"), None)
             TIPS = ("return [...document.querySelectorAll('.tooltip')].filter((t) => t.getClientRects().length"
@@ -11609,24 +11610,50 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
             later = browser.execute_script(TIPS)
+            centre = browser.execute_script("const t = arguments[0]?.getBoundingClientRect(); return t ? [t.x + t.width / 2, t.y + t.height / 2] : null", tip)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
             escaped = browser.execute_script(TIPS)
+            # Hidden, it lets a click through to what it lay over: what Escape is for (SC 1.4.13 Dismissible; #1766).
+            through = bool(centre) and browser.execute_script(
+                "const e = document.elementFromPoint(arguments[0], arguments[1]); return !!e && !e.closest('.tooltip')", *centre)
             # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
-            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714).
+            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714). First the hand's own 1 px
+            # on the tooltip it hid: the hover is read again there, at once — WebKit does it later by itself, sooner or later
+            # by the load (#1755).
+            ActionChains(browser).move_by_offset(1, 0).perform()
             ActionChains(browser).move_to_element(button).perform()
             time.sleep(0.3)
             ActionChains(browser).move_to_element_with_offset(button, 2, 2).perform()
             time.sleep(0.3)
             within = browser.execute_script(TIPS)
+            # Dismissed, not lost: the pointer gone out of « ⋯ » and its tooltip's place, then back on « ⋯ », it shows again.
+            ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+            ActionChains(browser).move_to_element(button).perform()
+            back = wait_for(browser, lambda b: b.execute_script(TIPS) == alone, 2)
+            # Its own state: shown, the pointer on it, Escape, the hand's 1 px — its mouseleave falls inside the kept places
+            # and lifts nothing —, then out straight from the tooltip's place, never back over « ⋯ »: only the move out can
+            # lift the hush, and « ⋯ » shows it again (ines F1 on #1766).
+            back2 = False
+            if tip is not None:
+                ActionChains(browser).move_to_element_with_offset(button, 0, button.size["height"] // 2 + 2).perform()
+                ActionChains(browser).move_to_element_with_offset(button, by[0], by[1]).perform()
+                wait_for(browser, lambda b: b.execute_script(TIPS) == alone and bool(seen(b, more).get("shown")), 2)
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
+                ActionChains(browser).move_by_offset(1, 0).perform()
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                ActionChains(browser).move_to_element(button).perform()
+                back2 = wait_for(browser, lambda b: b.execute_script(TIPS) == alone, 2)
             kept = bool(other) and bool(seen(browser, other).get("focused"))
-            alone = [more["id"] + "-tip"]
             check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
                   bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
             check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
-                  " later; Escape hides it, still hidden as the pointer moves within « ⋯ », the focus kept (D207, #1588, WCAG 1.4.13)",
-                  hovered == alone and onto and later == alone and escaped == [] and within == [] and kept,
-                  [hovered, onto, later, escaped, within, kept])
+                  " later; Escape hides it, a click where it was reaching what lies under it, still hidden as the pointer moves within « ⋯ »,"
+                  " shown again once it has left and come back, from « ⋯ » or straight from its tooltip's place, the focus kept"
+                  " (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and through and within == [] and back and back2 and kept,
+                  [hovered, onto, later, escaped, through, within, back, back2, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
