@@ -80,14 +80,41 @@ fn stand_in() {
             written += line.len();
         }
     }
+    // Its key, as llama.cpp's server takes it from `LLAMA_API_KEY` (b12774, `common/arg.cpp`, `--api-key`): never
+    // one of its arguments, which any user of the computer reads (D220). Given one, every request but `/health`
+    // without `Authorization: Bearer <key>` is refused 401 (b12774, `tools/server/server-http.cpp`, its public
+    // endpoints `/health` and `/v1/health`).
+    let key = std::env::var("LLAMA_API_KEY").ok().filter(|key| !key.is_empty());
+    if let Some(key) = &key {
+        assert!(
+            !args.iter().any(|arg| arg.contains(key.as_str())),
+            "the key among the arguments: {args:?}"
+        );
+    }
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
-        let mut line = String::new();
-        let _ = BufReader::new(&stream).read_line(&mut line);
+        let mut reader = BufReader::new(&stream);
+        let (mut line, mut header) = (String::new(), String::new());
+        let _ = reader.read_line(&mut line);
+        let mut authorised = None;
+        while reader.read_line(&mut header).is_ok_and(|read| read > 2) {
+            if let Some((name, value)) = header.split_once(':')
+                && name.eq_ignore_ascii_case("authorization")
+            {
+                authorised = Some(value.trim().to_string());
+            }
+            header.clear();
+        }
         let ready = ready_at.is_some_and(|at| Instant::now() >= at);
-        let answer = match (line.starts_with("GET /health "), ready) {
+        let public = line.starts_with("GET /health ") || line.starts_with("GET /v1/health ");
+        let let_in = key
+            .as_ref()
+            .is_none_or(|key| authorised.as_deref() == Some(format!("Bearer {key}").as_str()));
+        let answer = match (public, ready) {
             (true, true) => "HTTP/1.1 200 OK\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{\"status\":\"ok\"}",
             (true, false) => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            _ if !let_in => "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            _ if line.starts_with("GET /v1/models ") => "HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"data\":[]}",
             _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         };
         let _ = stream.write_all(answer.as_bytes());
@@ -249,6 +276,80 @@ fn the_engine_is_started_on_this_computer_and_checked_ready_before_its_address_i
     assert_eq!((again, engine.pid()), (address, Some(pid)));
     engine.stop();
     assert!(gone_within(pid, Duration::from_secs(5)), "stopped, no process left");
+}
+
+/// What the engine answers `GET <address>/models` with this `Authorization`, if any.
+fn models(address: &str, authorization: Option<&str>) -> u16 {
+    let mut asked = ureq::get(format!("{address}/models"));
+    if let Some(authorization) = authorization {
+        asked = asked.header("Authorization", authorization);
+    }
+    match asked.call() {
+        Ok(answer) => answer.status().as_u16(),
+        Err(ureq::Error::StatusCode(status)) => status,
+        Err(_) => 0,
+    }
+}
+
+#[test]
+fn the_engine_answers_its_launchs_key_alone_and_health_without_one() {
+    // D220: llama.cpp's own `--api-key`, given through its environment, a key drawn at the launch.
+    let folder = Folder::new("key");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let (address, held) = engine.address().expect("the engine started");
+    assert!(
+        held.key.len() == 64 && held.key.chars().all(|c| c.is_ascii_hexdigit()),
+        "256 bits, in hex: {:?}",
+        held.key.len()
+    );
+    assert_eq!(models(&address, None), 401, "no key: refused");
+    assert_eq!(models(&address, Some("Bearer not-the-key")), 401, "another key: refused");
+    assert_eq!(
+        models(&address, Some(&format!("Bearer {}", held.key))),
+        200,
+        "the launch's key: answered"
+    );
+    assert_eq!(health(&address), 200, "/health answers without a key");
+    // Started again, once idle or stopped: a key of its own.
+    let first = held.key.clone();
+    drop(held);
+    engine.stop();
+    let (again, held) = engine.address().expect("started again");
+    assert_ne!(held.key, first, "each launch draws its key");
+    assert_eq!(
+        models(&again, Some(&format!("Bearer {first}"))),
+        401,
+        "the last launch's key: refused"
+    );
+    assert_eq!(models(&again, Some(&format!("Bearer {}", held.key))), 200);
+}
+
+#[test]
+fn two_launches_draw_two_keys_written_nowhere() {
+    kept_log();
+    let (one, two) = (Folder::new("key-one"), Folder::new("key-two"));
+    let (first, second) = (
+        Engine::new(launch(&one, "0", Duration::from_secs(20), Duration::from_secs(300))),
+        Engine::new(launch(&two, "0", Duration::from_secs(20), Duration::from_secs(300))),
+    );
+    let ((_, a), (_, b)) = (first.address().unwrap(), second.address().unwrap());
+    assert_ne!(a.key, b.key, "two launches, two keys");
+    let log = String::from_utf8(kept_log().0.lock().unwrap().clone()).unwrap();
+    assert!(log.contains("shell.llm_ready"), "the log was kept: {log}");
+    for key in [&a.key, &b.key] {
+        assert!(!log.contains(key.as_str()), "a key in the log");
+        assert!(!format!("{a:?}{b:?}").contains(key.as_str()), "a key in what `Held` says of itself");
+        for folder in [&one, &two] {
+            for file in std::fs::read_dir(&folder.0).unwrap().flatten() {
+                let written = std::fs::read(file.path()).unwrap_or_default();
+                assert!(
+                    !String::from_utf8_lossy(&written).contains(key.as_str()),
+                    "a key in {}",
+                    file.path().display()
+                );
+            }
+        }
+    }
 }
 
 #[test]
