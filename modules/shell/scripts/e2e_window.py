@@ -7791,6 +7791,13 @@ def steps_named(now: dt.datetime) -> None:
                "  if (b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent') return b; } return 'rgb(255, 255, 255)'; };"
                " return [...document.querySelectorAll('#making ol.steps > li.stage')].map((s) => [s.dataset.state, ground(s),"
                "  ...[s.querySelector('.name'), s.querySelector('.state'), s.querySelector('svg')].map((e) => e ? getComputedStyle(e).color : null)])")
+    # #1770 c2: each step's ground and colour as computed, beside the tokens D218's screen 11 draws them with, resolved
+    # in the same theme by an element of the card.
+    painted = ("const tok = (v) => { const e = document.createElement('span'); e.style.color = 'var(' + v + ')';"
+               " document.getElementById('making').append(e); const c = getComputedStyle(e).color; e.remove(); return c; };"
+               " return {steps: [...document.querySelectorAll('#making ol.steps > li.stage')].map((s) => [s.dataset.state,"
+               "  getComputedStyle(s).backgroundColor, getComputedStyle(s).color]),"
+               " done: [tok('--color-success-ground'), tok('--color-success')], running: [tok('--color-tint'), tok('--color-accent')]}")
     rgb = lambda colour: [float(x) for x in re.findall(r"[\d.]+", colour)[:3]]
     states = lambda b: [s[1] for s in (b.execute_script(probe) or {}).get("steps", [])]
     gates = [WORK / name for name in ("gate-hearing", "gate-minutes", "gate-voices")]
@@ -7850,6 +7857,12 @@ def steps_named(now: dt.datetime) -> None:
                 check(f"{short}, {theme}: each step's name, state and pictogram at 4.5:1 at least on its ground (WCAG 2.2 SC 1.4.3, 1.4.11)",
                       len(seen) == 3 and all(ratio >= 4.5 for _, ratio in seen), seen)
                 print(f"        {short}, {theme}, measured: {seen}")
+                tint = browser.execute_script(painted)
+                check(f"{short}, {theme}: a step done drawn on the success ground in the success colour, a step running on the tint"
+                      " in the accent, as D218's screen 11 draws them (#1770 c2)",
+                      tint["done"][0] != tint["running"][0]
+                      and [s[1:] for s in tint["steps"] if s[0] == "done"] == [tint["done"]]
+                      and [s[1:] for s in tint["steps"] if s[0] == "running"] == [tint["running"]] * 2, tint)
                 violations = axe_violations(browser)
                 check(f"{short}, {theme}: the steps shown, axe finds no violation of WCAG 2.2 A and AA", violations == [], violations)
                 shot_themed(browser, f"d232-steps-{short}-{theme}", theme)
@@ -7865,6 +7878,19 @@ def steps_named(now: dt.datetime) -> None:
                 gates[2].unlink()
                 gone = wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
                 check(f"{short}, {theme}: its voices told apart, the card gone (D232)", gone, browser.execute_script(probe))
+                # #1770 w9: the number given once the transcript is written, the voices step starts at once, never said
+                # « next » before: the card shows it running, after its transcript done.
+                gates[2].touch()
+                browser.execute_script("window.__TAURI__.core.invoke('voices_given', {name: arguments[0], hint: 3})", meeting.name)
+                given = wait_for(browser, lambda b: states(b) == ["done", "running"], 15)
+                got = browser.execute_script(probe)
+                check(f"{short}, {theme}: the number given after its transcript is written, the voices step starts at once:"
+                      f" « {names[0]} {done[0]} » with a check, « {names[1]} {running} »; the task line the voices', no « Annuler » (#1770 w9)",
+                      given and got["steps"] == [["transcript", "done", names[0], done[0], ["check"]],
+                                                 ["voices", "running", names[1], running, ["audio-lines"]]]
+                      and got["step"] == said["telling"] and got["icons"] == ["audio-lines"] and not got["cancel"], got)
+                gates[2].unlink()
+                wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
                 # #1770 F1: a step that fails while the summary is written is never said « done ». Every state the card
                 # shows is read until the step has ended and the summary still runs.
                 (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")

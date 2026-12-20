@@ -1769,8 +1769,8 @@ function paintBar() {
     list.replaceChildren(...state.steps.map(([name, now]) => stageOf(name, now)));
   }
   // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4). The voices step
-  // has none.
-  const card = document.getElementById(state.step === "transcript" ? "transcript-state" : state.step === "minutes" ? "minutes-state" : "");
+  // has none: its `shown` is null.
+  const card = document.getElementById(state.step === "transcript" ? "transcript-state" : "minutes-state");
   const holder = bar.querySelector(".cancel");
   if (state.shown === null || !card) holder.replaceChildren();
   else if (holder.dataset.for !== state.step || !holder.firstChild) {
