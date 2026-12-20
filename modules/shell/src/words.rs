@@ -734,6 +734,10 @@ pub struct Window {
     /// Shows: a meeting's page, as a label. When: a voice told apart within a side. At most: about
     /// 12 characters. Placeholders: {} number.
     pub voice: &'static str,
+    /// A voice the voices step told on the call's track (D202).
+    /// Shows: a meeting's page, as a label. When: a line of the call whose voice the voices step told. At most: about
+    /// 12 characters. Placeholders: {} number.
+    pub voice_told: &'static str,
     /// Shows: a meeting's page, as a label. When: legend of the speaking-time drawing. At most: no
     /// limit. Placeholders: none.
     pub here_described: &'static str,
@@ -767,7 +771,8 @@ pub struct Window {
     /// At most: about 25 characters. Placeholders: none.
     pub who_line_only: &'static str,
     /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
-    /// voice. At most: about 35 characters. Placeholders: none.
+    /// voice, with how many lines it holds when the voices step told it. At most: about 40 characters. Placeholders: {}
+    /// number of lines.
     pub who_everywhere: &'static str,
     /// Shows: a meeting's page, as an error under the field, what was typed kept. When: a line's speaker named with
     /// nothing but spaces. At most: one line. Placeholders: none.
@@ -781,6 +786,34 @@ pub struct Window {
     /// Shows: a meeting's page, as a status on the transcript. When: a redo left several lines a person named
     /// without a line in the new transcript; plural. At most: two lines. Placeholders: {} how many.
     pub voices_lost: &'static str,
+    /// The question after a call (PDR-0011 4, D202), its legend. Shows: a meeting's page, under its progress. When:
+    /// the voices step on, a dated transcript with a line of the call. At most: one line. Placeholders: none.
+    pub voices_asked: &'static str,
+    /// Shows: under the question's legend. When: with it. At most: one line. Placeholders: none.
+    pub voices_asked_hint: &'static str,
+    /// The last answer, the exact number asked next. Shows: an answer of the question. When: with it. At most: 3
+    /// characters. Placeholders: none.
+    pub voices_more: &'static str,
+    /// Shows: the exact number's field, its label. When: « 5+ » chosen. At most: 25 characters. Placeholders: none.
+    pub voices_exact: &'static str,
+    /// Shows: under the exact number's field. When: with it. At most: one line. Placeholders: none.
+    pub voices_exact_hint: &'static str,
+    /// Shows: the exact number's field, its buttons: keep it, then back to the answers. When: with it. At most: 12
+    /// characters each. Placeholders: none.
+    pub voices_exact_do: [&'static str; 2],
+    /// Shows: under the exact number's field, as an error. When: a number outside 5 to 20, or none. At most: one
+    /// line. Placeholders: none.
+    pub voices_exact_refused: &'static str,
+    /// Shows: the question answered « 1 ». When: kept. At most: one line. Placeholders: none.
+    pub voices_given_one: &'static str,
+    /// Shows: the question answered, 2 or more. When: kept. At most: one line. Placeholders: {} the number.
+    pub voices_given: &'static str,
+    /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
+    /// Placeholders: none.
+    pub voices_change: &'static str,
+    /// The voices step (ADR-0023, D202). Shows: Settings, « Moteurs », under the models, a switch: its name, then its
+    /// line under it. When: always. At most: one line for the name, the line wraps. Placeholders: none.
+    pub voices_told: [&'static str; 2],
     /// Who spoke over the meeting, for whoever does not see the drawing.
     /// Shows: a meeting's page, as a name for a screen reader. When: screen reader: the
     /// speaking-time drawing. At most: no limit. Placeholders: none.
@@ -1701,6 +1734,85 @@ pub struct Window {
     /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
     /// line. Placeholders: none.
     pub format_abouts: [&'static [&'static str]; 6],
+    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub formats_title: &'static str,
+    /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140
+    /// characters. Placeholders: none.
+    pub formats_intro: &'static str,
+    /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
+    /// ones. When: always. At most: about 20 characters each. Placeholders: none.
+    pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the tile that makes a format, and the editor's title for it.
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub format_new: &'static str,
+    /// Shows: Settings, « Formats », under « New format ». When: the person has no format of their
+    /// own. At most: about 70 characters. Placeholders: none.
+    pub format_new_says: &'static str,
+    /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
+    /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
+    pub format_more: &'static str,
+    /// Shows: a format's ⋯ menu, its actions: edit (the person's own), use by default, duplicate,
+    /// delete (the person's own, asked first), hide (a built-in one). When: the menu is open.
+    /// At most: about 20 characters each. Placeholders: none.
+    pub format_actions: [&'static str; 5],
+    /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
+    /// At most: about 40 characters. Placeholders: none.
+    pub formats_hidden: &'static str,
+    /// Shows: Settings, « Formats », the button that shows a hidden format again. When: one is
+    /// hidden. At most: about 30 characters. Placeholders: {} the format's name.
+    pub format_show: &'static str,
+    /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
+    /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
+    pub format_copy: &'static str,
+    /// Shows: the format editor's title, for one of the person's own. When: « Edit ». At most: about
+    /// 30 characters. Placeholders: none.
+    pub format_edit_title: &'static str,
+    /// Shows: the format editor, the labels of its name and of its list of sections. When: the
+    /// editor is open. At most: about 30 characters each. Placeholders: none.
+    pub format_fields: [&'static str; 2],
+    /// Shows: the format editor, a section's two fields: its title, and what goes in it. When: the
+    /// editor is open. At most: about 40 characters each. Placeholders: {} the section's place.
+    pub format_section_fields: [&'static str; 2],
+    /// Shows: the format editor, beside each section, the choice of the one holding the actions.
+    /// When: the editor is open. At most: about 40 characters. Placeholders: none.
+    pub format_holds_actions: &'static str,
+    /// Shows: the format editor, a section's buttons, read by a screen reader and in their tooltips:
+    /// up, down, removed. When: the editor is open. At most: about 40 characters each.
+    /// Placeholders: {} the section's place.
+    pub format_section_moves: [&'static str; 3],
+    /// Shows: the format editor, the button that adds a section. When: fewer than six sections.
+    /// At most: about 40 characters. Placeholders: {} the sections there are, then {} the most.
+    pub format_add: &'static str,
+    /// Shows: the format editor, an information banner: a summary does not judge a person (#1309's
+    /// follow-up; the AI Act, Annex III 4). When: always. At most: about 200 characters.
+    /// Placeholders: none.
+    pub format_judging: &'static str,
+    /// Shows: the format editor's button that saves it. When: always. At most: about 25 characters.
+    /// Placeholders: none.
+    pub format_save: &'static str,
+    /// Shows: the format editor, under the name. When: the name is refused, empty or too long.
+    /// At most: about 60 characters. Placeholders: none.
+    pub format_refused_name: &'static str,
+    /// Shows: the format editor, under the name. When: another of the person's formats has it.
+    /// At most: about 100 characters. Placeholders: {} the name typed.
+    pub format_refused_taken: &'static str,
+    /// Shows: the format editor, under a section. When: its title or what it holds is refused.
+    /// At most: about 140 characters. Placeholders: {} the section's place.
+    pub format_refused_section: &'static str,
+    /// Shows: Settings, « Formats », or the editor. When: a change is refused for a reason no field
+    /// names: the formats changed meanwhile. At most: about 110 characters. Placeholders: none.
+    pub format_refused_other: &'static str,
+    /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
+    /// no limit. Placeholders: {} failure sentence.
+    pub formats_not_read: &'static str,
+    /// Shows: the question asked before a format is deleted (PDR-0008): its title, what it says, and
+    /// its button that deletes. When: « Delete… ». At most: about 60, 80 and 15 characters.
+    /// Placeholders: {} the format's name, in the title.
+    pub format_delete: [&'static str; 3],
+    /// Shows: the question asked before a format is deleted, after what it says. When: the format is
+    /// the default. At most: about 50 characters. Placeholders: {} the format that becomes it.
+    pub format_delete_default: &'static str,
     /// Shows: a meeting's page, its Redo… panel, as the label of the list of formats. When: redo the
     /// minutes. At most: about 12 characters. Placeholders: none.
     pub redo_format: &'static str,
@@ -1902,14 +2014,29 @@ pub struct Window {
     /// making's line, until the next gesture on it. When: the shell refused to end or take out the
     /// making. At most: no limit. Placeholders: {} why it was refused.
     pub making_cancel_failed: &'static str,
-    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92). Shows: in a
-    /// meeting's page bar, after the step. When: both steps' speeds are known and more than thirty
-    /// seconds are left. At most: « about 100 min ». Placeholders: {} the minutes, rounded.
+    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92, D232). Shows: in a
+    /// meeting's progress card, after the step running. When: both steps' speeds are known, more than thirty
+    /// seconds are left, and the step has run 10 s. At most: « about 100 min left ». Placeholders: {} the
+    /// minutes, rounded.
     pub making_left: &'static str,
-    /// The step to come, under a meeting's page bar while its transcript is made and its summary will
-    /// follow (D153, the audit's mock §1). Shows: a meeting's page, the bar's caption. When: the
-    /// transcript is made and a summary is to follow it. At most: as written. Placeholders: none.
-    pub making_then_minutes: &'static str,
+    /// The voices step running, said as the task of a meeting's progress card (D232, D218's screen 11). Shows:
+    /// a meeting's page, the card's task line. When: the voices step runs and no other step of the card does.
+    /// At most: as written. Placeholders: none.
+    pub voices_making: &'static str,
+    /// The voices step's name among the card's steps (D232), beside « Transcription » and « Compte rendu ».
+    /// Shows: a meeting's progress card. When: the voices step runs, or follows the transcript. At most: as
+    /// written. Placeholders: none.
+    pub step_voices: &'static str,
+    /// A step's state once done, after its name, agreeing with it: the transcript's, the voices', the
+    /// summary's (D232). Shows: a meeting's progress card, beside a check. When: that step is done while
+    /// another runs. At most: as written. Placeholders: none.
+    pub step_done: [&'static str; 3],
+    /// A step's state while it runs, after its name (D232). Shows: a meeting's progress card. When: that
+    /// step runs. At most: as written. Placeholders: none.
+    pub step_running: &'static str,
+    /// A step's state while it waits for the one before, after its name (D232). Shows: a meeting's progress
+    /// card. When: that step is to come. At most: as written. Placeholders: none.
+    pub step_next: &'static str,
     /// Said on its page once the user cancelled its transcript, or its minutes: what was there stays.
     /// Shows: a meeting's page, where its transcript is. When: the user cancelled its transcript.
     /// At most: no limit. Placeholders: none.
@@ -2439,6 +2566,7 @@ pub fn window(language: Language) -> Window {
             here: "You",
             remote: "Others",
             voice: "voice {}",
+            voice_told: "Voice {}",
             here_described: "You (your microphone)",
             remote_described: "Others (the call’s audio)",
             speakers_open: "Name the speakers…",
@@ -2449,11 +2577,25 @@ pub fn window(language: Language) -> Window {
             who_change: "{}: change who speaks at {}",
             who_field: "Who speaks on this line?",
             who_line_only: "This line only",
-            who_everywhere: "Every line of this voice",
+            who_everywhere: "Every line of this voice ({})",
             who_empty: "Type a name, or press Escape to cancel.",
             who_failed: "Name not saved: {}",
             voices_lost_one: "1 named line was not found in this version. The previous version keeps it.",
             voices_lost: "{} named lines were not found in this version. The previous version keeps them.",
+            voices_asked: "How many people were talking to you?",
+            voices_asked_hint: "not counting you · to tell their voices apart on the call’s lines",
+            voices_more: "5+",
+            voices_exact: "Number of people",
+            voices_exact_hint: "5 to 20, not counting you",
+            voices_exact_do: ["OK", "Back"],
+            voices_exact_refused: "Enter a number from 5 to 20.",
+            voices_given_one: "1 person was talking to you.",
+            voices_given: "{} people were talking to you.",
+            voices_change: "Change",
+            voices_told: [
+                "Tell the others’ voices apart",
+                "After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.",
+            ],
             who_spoke: "Who spoke when: you on top, others below",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             no_transcript: "No transcript yet.",
@@ -2809,6 +2951,35 @@ pub fn window(language: Language) -> Window {
                     "Every task agreed on or asked for: what, who and by when.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
+            formats_groups: ["Yours", "Built in"],
+            format_new: "New format",
+            format_new_says: "Starts from Standard. Or duplicate a built-in one below.",
+            format_more: "More actions for {}",
+            format_actions: ["Edit", "Use by default", "Duplicate", "Delete", "Hide"],
+            formats_hidden: "Hidden, not offered on meetings:",
+            format_show: "Show {}",
+            format_copy: "{} copy",
+            format_edit_title: "Edit the format",
+            format_fields: ["Name", "Sections, in their order"],
+            format_section_fields: ["Title of section {}", "What section {} holds"],
+            format_holds_actions: "This section holds the actions",
+            format_section_moves: ["Move section {} up", "Move section {} down", "Remove section {}"],
+            format_add: "Add a section ({} of {})",
+            format_judging: "A summary says what was said, not what a person is worth. A section that judges someone (“Candidate’s assessment”) will be written, but reread it before sharing it.",
+            format_save: "Save the format",
+            format_refused_name: "Give the format a name, of 40 characters at most.",
+            format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_section: "Section {}: give it a title of 40 characters at most, and say what it holds in one line of 200 characters at most.",
+            format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
+            formats_not_read: "Couldn’t load the formats: {}",
+            format_delete: [
+                "Delete the format “{}”?",
+                "The summaries already written in this format stay as they are.",
+                "Delete",
+            ],
+            format_delete_default: "“{}” becomes the default.",
             redo_format: "Format",
             format_default: "{} (default)",
             minutes_format: "{} format",
@@ -2872,8 +3043,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "Waiting for the transcription model (downloading).",
             making_cancel: "Cancel",
             making_cancel_failed: "Kitokey could not cancel: {}",
-            making_left: "about {} min",
-            making_then_minutes: "Step 1 of 2, then the summary",
+            making_left: "about {} min left",
+            voices_making: "Telling the voices apart",
+            step_voices: "Voices",
+            step_done: ["done", "done", "done"],
+            step_running: "in progress",
+            step_next: "next",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
             record_start: "Start recording",
@@ -3121,6 +3296,7 @@ pub fn window(language: Language) -> Window {
             here: "Vous",
             remote: "Les autres",
             voice: "voix {}",
+            voice_told: "Voix {}",
             here_described: "Vous (votre micro)",
             remote_described: "Les autres (le son de l’appel)",
             speakers_open: "Nommer les intervenants…",
@@ -3131,11 +3307,25 @@ pub fn window(language: Language) -> Window {
             who_change: "{}\u{a0}: changer qui parle à {}",
             who_field: "Qui parle sur cette ligne\u{202f}?",
             who_line_only: "Cette ligne seulement",
-            who_everywhere: "Toutes les lignes de cette voix",
+            who_everywhere: "Toutes les lignes de cette voix ({})",
             who_empty: "Saisissez un nom, ou appuyez sur Échap pour annuler.",
             who_failed: "Nom non enregistré\u{a0}: {}",
             voices_lost_one: "1 ligne nommée n’a pas été retrouvée dans cette version. La version précédente la garde.",
             voices_lost: "{} lignes nommées n’ont pas été retrouvées dans cette version. La version précédente les garde.",
+            voices_asked: "Combien de personnes vous parlaient\u{202f}?",
+            voices_asked_hint: "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel",
+            voices_more: "5+",
+            voices_exact: "Nombre de personnes",
+            voices_exact_hint: "De 5 à 20, sans vous compter",
+            voices_exact_do: ["Valider", "Retour"],
+            voices_exact_refused: "Saisissez un nombre de 5 à 20.",
+            voices_given_one: "1 personne vous parlait.",
+            voices_given: "{} personnes vous parlaient.",
+            voices_change: "Modifier",
+            voices_told: [
+                "Distinguer les voix des autres",
+                "Après l’appel, Kitokey demande combien de personnes parlaient, puis marque chaque voix sur les lignes de l’appel\u{a0}: «\u{a0}Voix 1\u{a0}», «\u{a0}Voix 2\u{a0}» et ainsi de suite. Sur cet ordinateur, rien ne part.",
+            ],
             who_spoke: "Temps de parole au fil de la réunion\u{a0}: vous en haut, les autres en bas",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             no_transcript: "Pas encore de transcription.",
@@ -3512,6 +3702,35 @@ pub fn window(language: Language) -> Window {
                     "Chaque tâche convenue ou demandée\u{a0}: quoi, qui et pour quand.",
                 ],
             ],
+            formats_title: "Formats",
+            formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
+            formats_groups: ["Les vôtres", "Intégrés"],
+            format_new: "Nouveau format",
+            format_new_says: "Part du format Standard. Ou dupliquez un format intégré ci-dessous.",
+            format_more: "Plus d’actions pour {}",
+            format_actions: ["Modifier", "Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
+            format_show: "Afficher {}",
+            format_copy: "{} (copie)",
+            format_edit_title: "Modifier le format",
+            format_fields: ["Nom", "Sections, dans leur ordre"],
+            format_section_fields: ["Titre de la section {}", "Ce que contient la section {}"],
+            format_holds_actions: "Cette section porte les actions",
+            format_section_moves: ["Monter la section {}", "Descendre la section {}", "Retirer la section {}"],
+            format_add: "Ajouter une section ({} sur {})",
+            format_judging: "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge quelqu’un («\u{a0}Évaluation du candidat\u{a0}») sera rédigée, mais relisez-la avant de la partager.",
+            format_save: "Enregistrer le format",
+            format_refused_name: "Donnez un nom au format, en 40 caractères au plus.",
+            format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_section: "Section {}\u{a0}: donnez-lui un titre de 40 caractères au plus, et dites ce qu’elle contient en une ligne de 200 caractères au plus.",
+            format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
+            formats_not_read: "Impossible de lire les formats\u{a0}: {}",
+            format_delete: [
+                "Supprimer le format «\u{a0}{}\u{a0}»\u{202f}?",
+                "Les comptes rendus déjà rédigés dans ce format restent tels quels.",
+                "Supprimer",
+            ],
+            format_delete_default: "«\u{a0}{}\u{a0}» devient le format par défaut.",
             redo_format: "Format",
             format_default: "{} (par défaut)",
             minutes_format: "Format «\u{a0}{}\u{a0}»",
@@ -3575,8 +3794,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "En attente du modèle de transcription (téléchargement en cours).",
             making_cancel: "Annuler",
             making_cancel_failed: "Kitokey n’a pas pu annuler\u{a0}: {}",
-            making_left: "environ {}\u{a0}min",
-            making_then_minutes: "Étape 1 sur 2, puis le compte rendu",
+            making_left: "environ {}\u{a0}min restantes",
+            voices_making: "Distinction des voix",
+            step_voices: "Voix",
+            step_done: ["faite", "faites", "fait"],
+            step_running: "en cours",
+            step_next: "ensuite",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
             record_start: "Démarrer un enregistrement",

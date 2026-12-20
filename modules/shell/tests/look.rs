@@ -658,14 +658,13 @@ fn rules(style: &str) -> Vec<(String, String)> {
 }
 
 /// What draws a recording, the one use of the red (D89): the header's button and the name's dot while it
-/// records, a row's live chip, the bar's ● and ■, its handle's dot while it records (D90).
-const RECORDING: [&str; 6] = [
+/// records, a row's live chip, the bar's handle's dot while it records (D90); the bar's actions are the accent's since
+/// D230.
+const RECORDING: [&str; 4] = [
     ".brand.live #name-dot",
     ".chip.live",
     ".act #record.live",
     "#small .handle.live .dot",
-    "#small .record",
-    "#small .record .record-dot",
 ];
 
 /// CSS Color 4's named colours, its table of 148 (https://www.w3.org/TR/css-color-4/#named-colors):
@@ -1093,7 +1092,7 @@ fn controls_are_32_px_high_on_a_4_px_grid() {
     for control in CONTROLS {
         let found = all
             .iter()
-            .find(|(selector, _)| selector == control)
+            .find(|(selector, _)| selector.split(',').any(|one| one.trim() == control))
             .unwrap_or_else(|| panic!("{control}"));
         assert_eq!(px(&found.1, "min-height"), Some(32.0), "{control}");
     }
@@ -1567,11 +1566,16 @@ fn buttons_of_an_old_family(page: &str, html: &str) -> Vec<String> {
 /// `.button` with its variant, never one of the old `.open`, `.primary` or `.link`.
 #[test]
 fn every_button_is_the_design_systems() {
-    // The window's script, and the two it loads: its first run's and its engines' cards'.
-    let scripts = [PAGE, include_str!("../ui/first-run.js"), include_str!("../ui/engines.js")];
+    // The window's script, and those it loads: its first run's, its engines' cards' and its formats' (D130).
+    let scripts = [
+        PAGE,
+        include_str!("../ui/first-run.js"),
+        include_str!("../ui/engines.js"),
+        include_str!("../ui/formats.js"),
+    ];
     let found: Vec<String> = scripts
         .iter()
-        .zip(["window.js", "first-run.js", "engines.js"])
+        .zip(["window.js", "first-run.js", "engines.js", "formats.js"])
         .flat_map(|(script, name)| {
             buttons_of_an_old_family(script, if name == "window.js" { HTML } else { "" })
                 .into_iter()
@@ -2591,6 +2595,68 @@ const BORDERED_WHEN_FORCED: [&str; 6] = [
     "select",
     "textarea",
 ];
+
+/// D202: a voice's mark is a dot, a ring or a square in the voice's colour (D201's drawing, 3, WCAG 1.4.1). Forced colours
+/// drop a background (CSS Color Adjust 1 §3.1), and the dot and the square are drawn by theirs: the mark opts out, its
+/// `currentColor` then the system's text colour. WebKitGTK, the e2e's engine, keeps no `forced-color-adjust` in its CSSOM:
+/// the rule is read here.
+#[test]
+fn under_forced_colours_a_voices_mark_keeps_its_fill() {
+    let forced = under_forced_colours(STYLE);
+    assert!(
+        forced.iter().any(|(selector, body)| selector == ".voice-mark"
+            && body
+                .split(';')
+                .filter_map(|part| part.split_once(':'))
+                .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
+        ".voice-mark: no `forced-color-adjust: none` under forced colours"
+    );
+}
+
+/// #1770 F3: a step of the progress card is a pill drawn by its ground, linked to the next by a line drawn by its
+/// background. Forced colours drop both (CSS Color Adjust 1 §3.1): the pill keeps an edge and the link a line, each in the
+/// system's text colour; the states stay said by their words and the check (WCAG 2.2 SC 1.4.1).
+#[test]
+fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
+    let forced = under_forced_colours(STYLE);
+    assert!(
+        forced_gives(&forced, ".progress .stage", &["border", "border-color"], &["canvastext"]),
+        ".progress .stage: no border in CanvasText under forced colours"
+    );
+    assert!(
+        forced_gives(
+            &forced,
+            ".progress .stage + .stage::before",
+            &["border-top", "border"],
+            &["canvastext"]
+        ),
+        ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+    );
+}
+
+/// D230: the recording bar is a pill drawn by its ground and its shadow, in a clear window. Forced colours drop the shadow
+/// and paint the ground Canvas (CSS Color Adjust 1 §3.1), so the pill — and the sound check the small window draws in its
+/// place — keeps an edge in the system's text colour; « Stop »'s square is drawn by its background, and opts out as a
+/// voice's mark does, its `currentColor` then the button's text colour. Read here: WebKitGTK keeps no
+/// `forced-color-adjust` in its CSSOM.
+#[test]
+fn under_forced_colours_the_recording_bar_keeps_its_edge_and_stop_its_square() {
+    let forced = under_forced_colours(STYLE);
+    for one in [".recording-bar", "body.small-window .check-sound"] {
+        assert!(
+            forced_gives(&forced, one, &["border", "border-color"], &["canvastext"]),
+            "{one}: no border in CanvasText under forced colours"
+        );
+    }
+    assert!(
+        forced.iter().any(|(selector, body)| selector == ".recording-bar .stop-square"
+            && body
+                .split(';')
+                .filter_map(|part| part.split_once(':'))
+                .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
+        ".recording-bar .stop-square: no `forced-color-adjust: none` under forced colours"
+    );
+}
 
 #[test]
 fn under_forced_colours_each_control_keeps_its_border_and_each_ring_its_outline() {

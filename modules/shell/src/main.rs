@@ -178,8 +178,6 @@ struct Shell {
     download: MenuItem<Wry>,
     /// The menu's « Afficher la barre d’enregistrement », in it only while the bar is hidden (D90).
     show_bar: MenuItem<Wry>,
-    /// When the bar was last moved: its place is kept once it stays still (D90).
-    bar_moved: Mutex<Option<Instant>>,
     /// The host the transcript being made is sent to, when a service hears it (D60).
     hearing_host: Mutex<Option<String>>,
     /// The host the minutes being written are sent to, when it is not this computer (D60).
@@ -234,6 +232,9 @@ struct Shell {
     llm: llm::Engine,
     /// The voices steps running, one at most a meeting (ADR-0023, D200): never waited for.
     voices: telling::Steps,
+    /// The meetings whose voices step is on its way — its model fetched, its run not started yet —: said « next » on
+    /// the page, never « done » (D232, #1770 F1).
+    voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -494,6 +495,19 @@ fn main() {
             page_failed
         ])
         .setup(|app| {
+            // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
+            // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
+            #[cfg(not(target_os = "linux"))]
+            {
+                use tauri_plugin_window_state::StateFlags;
+                let kept = tauri_plugin_window_state::Builder::new()
+                    .with_state_flags(StateFlags::POSITION)
+                    .with_filter(|label| label == "small")
+                    .build();
+                if let Err(error) = app.handle().plugin(kept) {
+                    tracing::warn!(detail = %error, "shell.bar_place_unkept");
+                }
+            }
             let system = Language::system();
             // Wholeheard became Kitokey (D86), Summit Wholeheard (D28): what the user held under an earlier name, carried over
             // once, before anything is read; a failure leaves everything where it was, and says so.
@@ -588,6 +602,7 @@ fn main() {
                 saving: Mutex::new(()),
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
+                voices_coming: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -633,7 +648,6 @@ fn main() {
                 menu,
                 download,
                 show_bar,
-                bar_moved: Mutex::new(None),
                 hearing_host: Mutex::new(None),
                 minutes_host: Mutex::new(None),
                 heard_here: Mutex::default(),
@@ -981,6 +995,19 @@ fn show_welcome(app: &AppHandle) {
 const BAR: (f64, f64) = (440.0, 48.0);
 /// As tall as the bar may grow: what it holds beyond that scrolls.
 const BAR_TALLEST: f64 = 720.0;
+/// The room around the pill for its shadow (D230), its sides, over it and under it: `--e2` reaches 12 px beside it and
+/// 22 under it; the window is clear there, as `body.small-window`'s padding (`window.css`). None on macOS, whose shadow
+/// the system draws outside the window.
+#[cfg(not(target_os = "macos"))]
+const BAR_ROOM: (f64, f64, f64) = (12.0, 4.0, 24.0);
+#[cfg(target_os = "macos")]
+const BAR_ROOM: (f64, f64, f64) = (0.0, 0.0, 0.0);
+
+/// The bar's window for a pill — or, opened, a card — so tall: the room for its shadow around it.
+fn bar_window(height: f64) -> tauri::LogicalSize<f64> {
+    let (side, over, under) = BAR_ROOM;
+    tauri::LogicalSize::new(BAR.0 + 2.0 * side, height + over + under)
+}
 
 /// The recording bar, in place of the full window, which is hidden: at rest, or showing the
 /// recording above the other windows (D35, D90).
@@ -998,45 +1025,29 @@ fn show_small(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let recording = shell.recording.lock().unwrap().is_some();
     // Without the system's title bar (D90, board 8): moved by its handle, hidden by its own button.
-    let mut bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
+    // Where it was left: the window-state plugin places it as it is made (D231, `setup`).
+    let size = bar_window(BAR.1);
+    let bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
         .title("Kitokey")
-        .inner_size(BAR.0, BAR.1)
+        .inner_size(size.width, size.height)
         .decorations(false)
         .always_on_top(recording);
-    // Where it was left, where the system lets an application place itself (Windows, macOS) and
-    // a screen holds it still: GNOME chooses, and a screen gone leaves the system to choose too.
-    if !cfg!(target_os = "linux")
-        && let Some([x, y]) = shell.settings().bar_at
-        && on_a_screen(app, x, y)
-    {
-        bar = bar.position(f64::from(x), f64::from(y));
-    }
+    // A pill (D230): clear around it where a web page may be drawn so, the system's own rectangle and shadow taken
+    // away (Windows draws both around a window without its title bar); on macOS, `bar_rounded`.
+    #[cfg(not(target_os = "macos"))]
+    let bar = bar.transparent(true).shadow(false);
     if let Ok(window) = bar.build() {
+        bar_rounded(&window);
         bar_shown(app, true);
         let app = app.clone();
-        window.on_window_event(move |event| match event {
-            // GNOME says « Moved » at each configure, at (0, 0): no place to keep there.
-            tauri::WindowEvent::Moved(_) if !cfg!(target_os = "linux") => bar_moved(&app),
+        window.on_window_event(move |event| {
             // Closed by any path — the full window opened on a page, a notification —: nothing
             // left to show from the tray.
-            tauri::WindowEvent::Destroyed => bar_shown(&app, true),
-            _ => {}
+            if let tauri::WindowEvent::Destroyed = event {
+                bar_shown(&app, true);
+            }
         });
     }
-}
-
-/// Whether a screen of this computer holds the point, in logical pixels: a place kept on a screen
-/// since unplugged is not used.
-fn on_a_screen(app: &AppHandle, x: i32, y: i32) -> bool {
-    app.available_monitors().is_ok_and(|monitors| {
-        monitors.iter().any(|monitor| {
-            let scale = monitor.scale_factor();
-            let at = monitor.position().to_logical::<f64>(scale);
-            let size = monitor.size().to_logical::<f64>(scale);
-            let (x, y) = (f64::from(x), f64::from(y));
-            x >= at.x && y >= at.y && x < at.x + size.width && y < at.y + size.height
-        })
-    })
 }
 
 /// The tray's « Afficher la barre d’enregistrement »: in its menu while the bar is hidden, after the recording's
@@ -1047,44 +1058,6 @@ fn bar_shown(app: &AppHandle, shown: bool) {
     if !shown {
         let _ = shell.menu.insert(&shell.show_bar, 2);
     }
-}
-
-/// The bar moved: its place kept once it has stayed still half a second, not at each step of a drag.
-fn bar_moved(app: &AppHandle) {
-    let at = Instant::now();
-    *app.state::<Shell>().bar_moved.lock().unwrap() = Some(at);
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(500));
-        let shell = app.state::<Shell>();
-        if *shell.bar_moved.lock().unwrap() != Some(at) {
-            return;
-        }
-        let Some(window) = app.get_webview_window("small") else {
-            return;
-        };
-        // Minimized, Windows says it is at (-32000, -32000): no place the user left it.
-        if window.is_minimized().unwrap_or(true) {
-            return;
-        }
-        let (Ok(place), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
-            return;
-        };
-        let place = place.to_logical::<i32>(scale);
-        let _saving = shell.saving.lock().unwrap();
-        let Ok(mut settings) = shell.reread() else {
-            return;
-        };
-        if settings.bar_at == Some([place.x, place.y]) {
-            return;
-        }
-        settings.bar_at = Some([place.x, place.y]);
-        if let Some(file) = settings::file()
-            && settings::write(&file, &settings).is_ok()
-        {
-            *shell.settings.lock().unwrap() = settings;
-        }
-    });
 }
 
 /// A recording begins or ends: the small window, when open, is above the others while it runs
@@ -1420,6 +1393,11 @@ fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: String) -> Resul
 fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
+    // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
+    shell
+        .voices
+        .given(&folder, hint, None, on)
+        .map_err(|error| shell.told(Failure::MeetingFile, error.to_string()))?;
     std::thread::spawn(move || voices_run(&app, &folder, on, Some(hint)));
     Ok(())
 }
@@ -1439,24 +1417,34 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
     }
+    // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
+    let shell = app.state::<Shell>();
+    shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
+    let started = voices_started(&shell, folder, given, on);
+    shell.voices_coming.lock().unwrap().remove(folder);
+    if let Err(error) = started {
+        tracing::error!(detail = %error, "shell.voices_not_started");
+    }
+}
+
+/// The voices step's model fetched, then its run started — registered among those running before it is no longer said
+/// on its way.
+fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
     let Some(listed) = registry::voices(registry::SHIPPED)
         .ok()
         .and_then(|listed| listed.into_iter().next())
     else {
-        return tracing::error!("shell.voices_unlisted");
+        tracing::error!("shell.voices_unlisted");
+        return Ok(());
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
     let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
-    let steps = &app.state::<Shell>().voices;
-    let started = match (given, &model) {
-        (Some(hint), _) => steps.given(folder, hint, model.as_ref(), on),
-        (None, Some(model)) => steps.written(folder, model, on),
-        (None, None) => return,
-    };
-    if let Err(error) = started {
-        tracing::error!(detail = %error, "shell.voices_not_started");
+    match (given, &model) {
+        (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
+        (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
+        (None, None) => Ok(()),
     }
 }
 
@@ -1504,7 +1492,7 @@ fn minutes_redo(
 /// The formats: those offered in Settings' order, then the built-in ones hidden (`formats::offered`).
 #[tauri::command]
 fn formats_offered(shell: State<'_, Shell>) -> Vec<formats::Offered> {
-    formats::offered(&shell.settings().formats)
+    formats::offered(&shell.settings().formats, shell.language())
 }
 
 /// What Settings is told of a change to the formats (D130): the structure it concerns, or why it was
@@ -1527,11 +1515,11 @@ fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<Fo
         return Ok(FormatAnswer {
             structure: None,
             refused: Some(refused),
-            formats: formats::offered(&settings.formats),
+            formats: formats::offered(&settings.formats, shell.language()),
         });
     }
     tracing::info!("shell.format_changed");
-    let formats = formats::offered(&settings.formats);
+    let formats = formats::offered(&settings.formats, shell.language());
     *shell.settings.lock().unwrap() = settings;
     Ok(FormatAnswer {
         structure: answer.ok(),
@@ -1971,13 +1959,48 @@ async fn small_window(app: AppHandle) {
 fn bar_fit(window: tauri::WebviewWindow, height: f64) {
     if window.label() == "small" && height.is_finite() {
         // Its size bounded to the one asked: the user does not resize the bar, its content does.
-        let size = tauri::LogicalSize::new(BAR.0, height.clamp(BAR.1, BAR_TALLEST));
-        let _ = window.set_min_size(Some(tauri::LogicalSize::new(BAR.0, BAR.1)));
-        let _ = window.set_max_size(Some(tauri::LogicalSize::new(BAR.0, BAR_TALLEST)));
+        let size = bar_window(height.clamp(BAR.1, BAR_TALLEST));
+        let _ = window.set_min_size(Some(bar_window(BAR.1)));
+        let _ = window.set_max_size(Some(bar_window(BAR_TALLEST)));
         let _ = window.set_size(size);
         let _ = window.set_min_size(Some(size));
         let _ = window.set_max_size(Some(size));
+        bar_rounded(&window);
     }
+}
+
+/// On macOS, the bar a pill by AppKit's public API alone (D230): a web page is drawn through a clear window only by
+/// Tauri's `macOSPrivateApi`, which the App Store refuses (Review Guidelines 2.5.1). The window's view is clipped to a
+/// rounded rectangle whose radius is half the row's height — the pill, or opened, the card the style draws —, the
+/// window clear around it, and the system draws its shadow from that shape, again at each size. Elsewhere, nothing:
+/// the window is clear and the style draws the pill.
+fn bar_rounded(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSColor, NSWindow};
+        let Ok(pointer) = window.ns_window() else {
+            return;
+        };
+        // An address, not a pointer, crosses to the main thread, where AppKit is used.
+        let pointer = pointer as usize;
+        let _ = window.run_on_main_thread(move || {
+            // SAFETY: Tauri's own NSWindow for this window, alive while the window is, used on the main thread.
+            let window = unsafe { &*(pointer as *const NSWindow) };
+            window.setOpaque(false);
+            window.setBackgroundColor(Some(&NSColor::clearColor()));
+            if let Some(view) = window.contentView() {
+                view.setWantsLayer(true);
+                if let Some(layer) = view.layer() {
+                    layer.setCornerRadius(BAR.1 / 2.0);
+                    layer.setMasksToBounds(true);
+                }
+            }
+            window.setHasShadow(true);
+            window.invalidateShadow();
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 /// The bar's handle, or its row, pressed (D90): the system moves the bar as the pointer goes.
@@ -2061,6 +2084,11 @@ struct Opened {
     /// The lines given a voice in the newest transcript kept that the one shown holds no line for (D131):
     /// the page says how many, the earlier version keeping them.
     voices_lost: usize,
+    /// The number of people who spoke on the call is asked on the page (PDR-0011 4, D202): the voices step on, a
+    /// dated transcript, a line on the call's track.
+    voices_asked: bool,
+    /// The number a person gave, as `voices.json` keeps it; none, not given.
+    voices_given: Option<u32>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -2256,7 +2284,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
     };
     Ok(Opened {
         session,
-        transcript: meeting::transcript(&folder),
+        transcript: telling::shown(&folder),
         minutes,
         minutes_ran_on,
         developer: shell.settings().developer,
@@ -2273,6 +2301,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
         voices_lost,
+        voices_asked: telling::asked(&folder, shell.settings().voices),
+        voices_given: telling::hint(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
     })
@@ -3246,6 +3276,8 @@ struct SettingsShown {
     reminder: bool,
     /// J, K and « ? » taken as shortcuts (D128).
     single_keys: bool,
+    /// The voices step after a transcript, and its question (D202).
+    voices: bool,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -3367,6 +3399,7 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
         after: settings.after,
         reminder: settings.reminder,
         single_keys: settings.single_keys,
+        voices: settings.voices,
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -3440,6 +3473,8 @@ struct Change {
     folded: Option<bool>,
     /// J, K and « ? » taken as shortcuts or not (D128).
     single_keys: Option<bool>,
+    /// The voices step after a transcript, on or off (D202).
+    voices: Option<bool>,
     /// The language Kitokey speaks (D64): `fr`, `en`, or empty for the system's.
     language: Option<String>,
     /// Every window's look (D98).
@@ -3528,6 +3563,9 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     }
     if let Some(single_keys) = change.single_keys {
         settings.single_keys = single_keys;
+    }
+    if let Some(voices) = change.voices {
+        settings.voices = voices;
     }
     if let Some(appearance) = change.appearance {
         settings.appearance = appearance;
@@ -4502,6 +4540,13 @@ struct Makings {
     transcript: Option<Hearing>,
     /// Between their transcript and their summary, not yet in line (D92).
     between: Vec<String>,
+    /// The meetings whose voices step runs, and the one whose step follows the transcript being made: its
+    /// number kept, the step on (D232, ADR-0023).
+    voices: Vec<String>,
+    voices_next: Vec<String>,
+    /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
+    /// very transcript: only they say it « done » (#1770 F1).
+    voices_told: Vec<String>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -4609,8 +4654,18 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             seconds: since.elapsed().as_secs(),
             then: *shell.hearing_then.lock().unwrap(),
         });
-    let between = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
+    let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
     let writing = shell.writing_minutes.lock().unwrap().clone();
+    let voices_told = shell
+        .between
+        .lock()
+        .unwrap()
+        .iter()
+        .cloned()
+        .chain(writing.clone())
+        .filter(|folder| telling::told(folder))
+        .map(|folder| named(&folder))
+        .collect();
     let by = shell.minutes_by.lock().unwrap().clone();
     let settings = shell.settings();
     let left = time_left(&shell, &settings);
@@ -4636,6 +4691,18 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         transcript,
         between,
+        voices: shell.voices.running().iter().map(|folder| named(folder)).collect(),
+        voices_next: shell
+            .hearing
+            .lock()
+            .unwrap()
+            .as_deref()
+            .filter(|folder| settings.voices && telling::hint(folder).is_some())
+            .map(named)
+            .into_iter()
+            .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
+            .collect(),
+        voices_told,
         transcripts_waiting,
         model_needed,
         // The default model coming, not another: one fetch at a time, said as such (D37).
