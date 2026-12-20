@@ -18,9 +18,9 @@ deliverables:
   - id: D208
     title: "« À propos » opens the components' licences shipped with Kitokey, with no network"
     module: shell
-    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id, criteria unchanged; #1720, merged first
+    state: ready          # back from cycle 18 (deferred at its early closure, 2026-12-18) under its id; its criterion amended by #1720 (#1716); #1720, merged first
     acceptance:
-      - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths read from `modules/install` as it lays them; closes #1331"
+      - "Given Kitokey installed from its package on Linux (`/usr/share/licenses/kitokey/`), macOS (`Contents/Resources/`) or Windows (the notices `windows/notices.py` lays), when « Licences des composants » is pressed, then the shell opens the notice installed beside it, and the GitHub address only when none is found (a build run from the tree); held by the shell's tests on each layout, the paths as modules/install's README lays them; closes #1331"
   - id: D130
     title: "The formats a summary is written in are managed in Settings: made, duplicated, renamed, changed, deleted, the built-in ones hidden only, one the default"
     module: shell

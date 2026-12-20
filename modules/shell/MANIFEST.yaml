@@ -467,6 +467,11 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.page_failed")(?=.*"kind":"URIError")'
       level: error
       scenario: BL
+    # The window's DW: a number given starts the voices step, played by `true`, which ends making no voices.json:
+    # its failure logged, the lines keep « Les autres » (D202).
+    - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(0\)\)\)")'
+      level: error
+      scenario: DW
 
 docs:
   readme: README.md

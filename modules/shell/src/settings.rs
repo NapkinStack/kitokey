@@ -518,6 +518,21 @@ pub fn write(path: &Path, settings: &Settings) -> io::Result<()> {
     write_clearing(path, settings, &[])
 }
 
+/// A change to the formats Settings asks (D130), applied to `settings`, then written by `write`
+/// when it is made: a change refused writes nothing. What the command and its tests both run.
+pub fn format_changed<E>(
+    settings: &mut Settings,
+    change: crate::formats::Change,
+    language: Language,
+    write: impl FnOnce(&Settings) -> Result<(), E>,
+) -> Result<Result<String, crate::formats::Refused>, E> {
+    let answer = settings.formats.change(change, language);
+    if answer.is_ok() {
+        write(settings)?;
+    }
+    Ok(answer)
+}
+
 /// What « Auto » to hear clears (D122): Settings name no engine nor model, as a file without them reads.
 /// A service to hear, once `None`, is removed by `write` itself.
 pub const AUTO_HEARING: &[&str] = &["engine", "model"];

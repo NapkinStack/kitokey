@@ -5478,7 +5478,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle"],
+        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle", "voices-told"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -5587,6 +5587,20 @@ def settings_tabbed(now: dt.datetime) -> None:
         refused = browser.execute_async_script(
             "const done = arguments[arguments.length - 1]; window.__TAURI__.core.invoke('about_open', { which: 'https://example.org' }).then(() => done('opened'), (why) => done('refused'))")
         check("an address of the page's own is refused (D123)", refused == "refused" and (browsed.read_text().split() if browsed.exists() else []) == handed, refused)
+        # Installed, « Licences des composants » opens the notice its package laid beside the program, from the disk:
+        # Windows' layout, the program's own folder; the others are the shell's tests' (D208).
+        notice = BINARY.resolve().parent / "THIRD-PARTY-NOTICES-kitokey.html"
+        browsed.unlink(missing_ok=True)
+        notice.write_text("<p>The components' licences</p>")
+        try:
+            if browser.find_elements(By.ID, "about-licences"):
+                press(browser, "about-licences")
+                time.sleep(0.4)
+        finally:
+            notice.unlink(missing_ok=True)
+        opened = browsed.read_text().split("\n")[:-1] if browsed.exists() else []
+        check("« Licences des composants »: the notice laid beside the program, opened from the disk, not the forge (D208)",
+              opened == [str(notice)], opened)
         for key in homes:
             browser.execute_script("location.hash = arguments[0]", f"#/settings/{key}")
             time.sleep(0.4)
@@ -6000,7 +6014,7 @@ def minutes_copied(now: dt.datetime) -> None:
         told = wait_for(browser, lambda b: toast_now(b) == ["status", "Copié", True, True], 3)
         lines = browser.execute_script("return window.__copied")
         check("« Copier la transcription »: each line with its time and who said it, as the page names them; « Copié » said by the window's toast, nothing in place (D109, D120)",
-              told and lines == [{"text/plain": "[00:00] Vous\u00a0: Bonjour.\n[01:15] Les autres · voix 2\u00a0: Le devis part vendredi.\n"}]
+              told and lines == [{"text/plain": "[00:00] Vous\u00a0: Bonjour.\n[01:15] Voix 2\u00a0: Le devis part vendredi.\n"}]
               and said_in_place(browser, "Copié") == [], (lines, toast_now(browser), said_in_place(browser, "Copié")))
         browser.execute_script(stand_in, True)
         press(browser, "copy-transcript")
@@ -7434,8 +7448,10 @@ def speakers_by_line(now: dt.datetime) -> None:
             ActionChains(browser).send_keys(Keys.ENTER).perform()
             if not wait_for(browser, panel_open, 5):
                 return False
-            if everywhere and browser.find_elements(By.ID, "voice-all"):
-                browser.execute_script("document.getElementById('voice-all').click(); document.getElementById('voice-name').focus()")
+            # The scope always chosen: a line with a voice opens with « Toutes les lignes de cette voix » (D202).
+            scope = "voice-all" if everywhere else "voice-line"
+            if browser.find_elements(By.ID, scope):
+                browser.execute_script("document.getElementById(arguments[0]).click(); document.getElementById('voice-name').focus()", scope)
             field = browser.find_element(By.ID, "voice-name")
             field.send_keys(Keys.CONTROL, "a")
             field.send_keys(typed)
@@ -7545,6 +7561,344 @@ def speakers_by_line(now: dt.datetime) -> None:
     check("each naming is logged, never a name", len(given) >= 3 and not any(n in line for line in logged for n in ("Maya", "Sarah", "Personne")),
           [len(given), [line for line in logged if any(n in line for n in ("Maya", "Sarah", "Personne"))][:3]])
 
+
+def voices_number_asked(now: dt.datetime) -> None:
+    """DW. D202 (a), PDR-0011 4: a meeting whose transcript is dated (`made`) and whose call's track holds a segment, the
+    voices step on, asks on its page « Combien de personnes vous parlaient ? »: a region, never a dialog, that takes no
+    focus; its one live line (`role="status"`) asks, then says the answer, the same node throughout; the answers
+    1 · 2 · 3 · 4 · 5+ a radio group named by that line, one Tab stop, 44 px each.
+    The arrows move the choice, Enter, Space or a click answers it: one answer, kept in `voices.json`'s hint, folds the
+    question into « 3 personnes vous parlaient. Modifier »; « 5+ » takes the exact number, 5 to 20, in the same place.
+    Ignored, nothing is split and the lines keep « Les autres ». Not asked with no call's line, a transcript not dated,
+    or Settings' « Distinguer les voix des autres » off. Axe in French light and English dark, the layout audit (D157)."""
+    print("DW. after a call, the number of people who spoke asked once on the meeting's page, by keyboard or pointer (D202)")
+    meetings = WORK / "voices-asked"
+    called, alone, undated = (meetings / name for name in ("2026-12-01_10-00", "2026-12-01_11-00", "2026-12-01_12-00"))
+    made = ',"made":"2026-12-01T10:30:00+01:00"'
+    for at, (meeting, track_lines, dated) in enumerate([(called, ("local", "remote", "remote"), True),
+                                                       (alone, ("local", "local"), True), (undated, ("local", "remote"), False)]):
+        session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        segments = "".join(
+            json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                        "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+            for index, track in enumerate(track_lines))
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + segments + '{"type":"complete","duration":6.0' + (made if dated else "") + "}\n")
+    # The voices model on disk, never fetched by a run (D200 fetches what is absent), and a step that ends making nothing:
+    # what it would make is D202 (b)'s.
+    data = WORK / "data-voices-asked"
+    models = data / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / name).write_bytes(b"\0" * 16)
+    hint = lambda: (json.loads((called / "voices.json").read_text()).get("hint") if (called / "voices.json").is_file() else None)
+    region = "return document.getElementById('voices-asked')"
+    asked = ("const r = document.getElementById('voices-asked'); if (!r) return null;"
+             " const f = r.querySelector('fieldset'); const radios = [...r.querySelectorAll('input[type=radio]')];"
+             " const l = document.getElementById('voices-line');"
+             " return {role: r.getAttribute('role'), status: [...r.querySelectorAll('[role=status]')].map((n) => n.id),"
+             " legend: f && f.getAttribute('aria-labelledby') === 'voices-line' && l ? l.textContent.trim() : null,"
+             " hint: document.getElementById('voices-hint')?.textContent.trim() ?? null,"
+             " described: f?.getAttribute('aria-describedby') ?? null,"
+             " answers: radios.map((b) => b.labels[0]?.textContent.trim()), names: [...new Set(radios.map((b) => b.name))].length,"
+             " checked: radios.filter((b) => b.checked).map((b) => b.value),"
+             " heights: radios.map((b) => Math.round(b.labels[0]?.getBoundingClientRect().height ?? 0)),"
+             " focused: r.contains(document.activeElement)}")
+    said = "const s = document.getElementById('voices-said'); return s ? s.textContent.trim() : null"
+    focused = "return document.activeElement?.id ?? null"
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    window = Window(meetings, "fr_FR.UTF-8", 'after = "nothing"\nreminder = false\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        def page(meeting: Path) -> bool:
+            browser.execute_script("location.hash = '#/'")
+            wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+            browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+            return wait_for(browser, lambda b: b.execute_script(
+                "return document.querySelectorAll('#meeting .transcript .lines .who').length") > 0, 15)
+
+        def keys(*pressed: str) -> None:
+            for key in pressed:
+                ActionChains(browser).send_keys(key).perform()
+                time.sleep(0.15)
+
+        page(called)
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 5)
+        got = browser.execute_script(asked)
+        check("a dated transcript with a call's line: the page asks « Combien de personnes vous parlaient ? », a status, its"
+              " answers 1 · 2 · 3 · 4 · 5+ one radio group named by it and its hint, none chosen, no focus taken (PDR-0011 4);"
+              " the question its one live line, the region none",
+              got is not None and got["role"] is None and got["status"] == ["voices-line"]
+              and got["legend"] == "Combien de personnes vous parlaient\u202f?"
+              and got["hint"] == "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel"
+              and got["described"] == "voices-hint" and got["answers"] == ["1", "2", "3", "4", "5+"] and got["names"] == 1
+              and got["checked"] == [] and not got["focused"], got)
+        check("each answer a target of at least 44 px (WCAG 2.2 2.5.8, PDR-0011)", got is not None and min(got["heights"] or [0]) >= 44,
+              got and got["heights"])
+        check("ignored: nothing is split, the call's lines keep « Les autres », nothing written",
+              browser.execute_script(whos) == ["Vous", "Les autres", "Les autres"] and hint() is None,
+              [browser.execute_script(whos), hint()])
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW fr light, asked")
+        shot_themed(browser, "d202-asked-fr-light", "light")  # beside D201's board 1
+        # One Tab stop: from the first answer, Tab leaves the group; Shift+Tab comes back to it.
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.TAB)
+        left = browser.execute_script(focused)
+        ActionChains(browser).key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT).perform()
+        time.sleep(0.15)
+        back = browser.execute_script(focused)
+        answers = ("voices-1", "voices-2", "voices-3", "voices-4", "voices-more")
+        check("the answers are one Tab stop: Tab leaves them, Shift+Tab comes back (WAI-ARIA APG radio group), nothing answered",
+              left not in answers and back in answers and hint() is None, [left, back, hint()])
+        browser.execute_script("document.getElementById('voices-1')?.focus()")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT)
+        time.sleep(1)
+        moved = [browser.execute_script(focused), browser.execute_script(asked)["checked"], hint()]
+        check("the arrows move the choice, never answering: « 3 » chosen, nothing kept yet", moved == ["voices-3", ["3"], None], moved)
+        browser.execute_script("const l = document.getElementById('voices-line'); if (l) l.dataset.dw = 'asked'")
+        keys(Keys.ENTER)
+        kept = wait_for(browser, lambda b: hint() == 3 and b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        live = browser.execute_script("const l = document.getElementById('voices-line'); return l ? [l.dataset.dw ?? null,"
+                                      " l.getAttribute('role'), l.contains(document.getElementById('voices-said'))] : null")
+        check("Enter answers: « 3 » kept in voices.json's hint, the question folded into « 3 personnes vous parlaient. », said"
+              " in the same live line that asked (a status announced on change, never a new one), the focus on « Modifier »",
+              kept and live == ["asked", "status", True] and browser.execute_script(focused) == "voices-change"
+              and browser.execute_script("return document.getElementById('voices-change')?.textContent.trim()") == "Modifier",
+              [hint(), browser.execute_script(said), live, browser.execute_script(focused)])
+        keys(Keys.ENTER)
+        reopened = wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
+        check("« Modifier » unfolds the answers, the one kept chosen and focused", reopened and browser.execute_script(asked)["checked"] == ["3"],
+              [browser.execute_script(focused), browser.execute_script(asked)])
+        # Space on the answer already checked (ines, #1722): its keydown answers; neither the click its keyup fires on the
+        # radio nor that keyup on « Modifier », focused by then, may answer again or unfold the answers. A real key, through
+        # Mutter: WebDriver's own keys may not play the activation a keyup gives.
+        browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        sent = real_keys("0020")
+        wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        time.sleep(1)
+        once = [sent, browser.execute_script("return window.given"), hint(), browser.execute_script(said), browser.execute_script(focused)]
+        browser.execute_script("window.restore()")
+        check("a real Space on the answer already checked answers once: one voices_given, « 3 » kept and said, the focus on"
+              " « Modifier », the answers not unfolded again", once == [True, 1, 3, "3 personnes vous parlaient.", "voices-change"], once)
+        keys(Keys.ENTER)
+        wait_for(browser, lambda b: b.execute_script(focused) == "voices-3", 5)
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.SPACE)
+        field = wait_for(browser, lambda b: b.execute_script(focused) == "voices-exact", 5)
+        exact = browser.execute_script(
+            "const f = document.getElementById('voices-exact'); return f ? [f.type, f.min, f.max, f.labels[0]?.textContent.trim() ?? f.getAttribute('aria-label'),"
+            " document.getElementById('voices-exact-hint')?.textContent.trim()] : null")
+        check("« 5+ » by Space: a number field in the same place, focused, 5 to 20, labelled, its hint « De 5 à 20, sans vous compter »",
+              field and exact == ["number", "5", "20", "Nombre de personnes", "De 5 à 20, sans vous compter"] and hint() == 3, [exact, hint()])
+        violations = axe_violations(browser) if field else [("the field absent", None, 0, [])]
+        check("axe: the exact number's field, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        shot_themed(browser, "d202-exact-fr-light", "light")  # board 2, « 5+ »
+        keys("4", Keys.ENTER)
+        refused = wait_for(browser, lambda b: b.execute_script(
+            "const s = document.getElementById('voices-exact-said'); return s && !s.hidden ? s.textContent.trim() : ''"), 5)
+        check("4 refused: « Saisissez un nombre de 5 à 20. » under the field, the field invalid and kept, nothing written",
+              refused and browser.execute_script("return document.getElementById('voices-exact-said').textContent.trim()") == "Saisissez un nombre de 5 à 20."
+              and browser.execute_script("return document.getElementById('voices-exact').getAttribute('aria-invalid')") == "true"
+              and browser.execute_script(focused) == "voices-exact" and hint() == 3,
+              [browser.execute_script("return document.getElementById('voices-exact-said')?.textContent"), browser.execute_script(focused), hint()])
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("21", Keys.ENTER)
+        time.sleep(1)
+        above = [browser.execute_script("const s = document.getElementById('voices-exact-said'); return s && !s.hidden"),
+                 browser.execute_script("return document.getElementById('voices-exact')?.getAttribute('aria-invalid') ?? null"),
+                 browser.execute_script(focused), hint()]
+        check("21 refused, past the upper bound: the field still invalid and focused, nothing written (ines, #1722)",
+              above == [True, "true", "voices-exact", 3], above)
+        browser.execute_script("document.getElementById('voices-exact')?.select()")
+        keys("7", Keys.ENTER)
+        seven = wait_for(browser, lambda b: hint() == 7 and b.execute_script(said) == "7 personnes vous parlaient.", 5)
+        check("7 and Enter: kept, said « 7 personnes vous parlaient. »", seven, [hint(), browser.execute_script(said)])
+        # By pointer: « Modifier », « 5+ », « Retour » gives the answers back; « 1 » answers at once.
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-more"), 5)
+        # The question's words a node marked now: through « 5+ » and « Retour » the live line keeps them, never says them again.
+        browser.execute_script("const t = document.getElementById('voices-line')?.firstChild; if (t) t.dwAsked = true")
+        browser.execute_script("document.getElementById('voices-more').labels[0].click()")
+        reopened = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact-back"), 5)
+        opened = [bool(reopened), browser.execute_script("return document.getElementById('voices-exact')?.value ?? null"),
+                  browser.execute_script(focused)]
+        check("« 5+ », already checked, clicked: the exact number's field opens, 7 in it, focused (ines, #1722)",
+              opened == [True, "7", "voices-exact"], opened)
+        if not reopened:
+            return
+        browser.find_element(By.ID, "voices-exact-back").click()
+        back = wait_for(browser, lambda b: b.find_elements(By.ID, "voices-1") and not b.find_elements(By.ID, "voices-exact"), 5)
+        unsaid = browser.execute_script("return document.getElementById('voices-line')?.firstChild?.dwAsked === true")
+        check("« Retour » gives the answers back, nothing changed, the focus on « 5+ » that holds the 7 kept, the question"
+              " not said again (its words the same node in the live line through « 5+ » and « Retour »)",
+              back and hint() == 7 and unsaid and browser.execute_script(focused) == "voices-more",
+              [back, hint(), unsaid, browser.execute_script(focused)])
+        browser.execute_script("document.getElementById('voices-1').labels[0].click()")
+        one = wait_for(browser, lambda b: hint() == 1 and b.execute_script(said) == "1 personne vous parlait.", 5)
+        check("« 1 » clicked: answered at once, « 1 personne vous parlait. »", one, [hint(), browser.execute_script(said)])
+        violations = axe_violations(browser) if one else [("the answer absent", None, 0, [])]
+        check("axe: the question answered, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        shot_themed(browser, "d202-answered-fr-light", "light")  # board 2, answered
+        page(called)
+        check("the answer is the meeting's: the page opened again says it", wait_for(browser, lambda b: b.execute_script(said) == "1 personne vous parlait.", 5),
+              browser.execute_script(said))
+        for meeting, why in ((alone, "no line of the call"), (undated, "a transcript not dated")):
+            page(meeting)
+            check(f"{why}: nothing asked", browser.execute_script(region) is None)
+        # The focus leaving the answers with another number chosen by the arrows answers it, once (ines, #1722).
+        page(called)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-change"), 5)
+        browser.find_element(By.ID, "voices-change").click()
+        wait_for(browser, lambda b: b.execute_script(focused) == "voices-1", 5)
+        browser.execute_script("window.given = 0; const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) =>"
+                               " { if (asked === 'voices_given') window.given += 1; return real.invoke(asked, ...rest); } };"
+                               " window.restore = () => { window.__TAURI__.core = real; };")
+        keys(Keys.ARROW_RIGHT, Keys.ARROW_RIGHT, Keys.TAB)
+        wait_for(browser, lambda b: b.execute_script(said) == "3 personnes vous parlaient.", 5)
+        time.sleep(1)
+        left = [browser.execute_script("return window.given"), hint(), browser.execute_script(said)]
+        browser.execute_script("window.restore()")
+        check("the arrows to « 3 », then Tab out of the answers: answered once, « 3 » kept and said", left == [1, 3, "3 personnes vous parlaient."], left)
+        # Settings' « Moteurs », under the models: « Distinguer les voix des autres », on by default; off, nothing asked.
+        # Under the models, not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past
+        # the Store shot's frame (D123, D176; 1176 px needed, design-backlog, the coordinator, 2026-12-19).
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
+        got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
+                                     " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.textContent ?? null,"
+                                     " b.closest('label') === b.closest('section')?.lastElementChild] : null")
+        check("Settings' « Moteurs » end on « Distinguer les voix des autres », under the models, a switch, on by default",
+              got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2]
+              and got[3] == "Moteurs" and got[4] is True, got)
+        browser.find_element(By.ID, "voices-told").click()
+        off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
+        page(called)
+        check("turned off: kept in the settings, and the meeting asks nothing", off and browser.execute_script(region) is None, [off, window.file.read_text()])
+    (called / "voices.json").unlink()
+    window = Window(meetings, "en_US.UTF-8", 'after = "nothing"\nreminder = false\nappearance = "dark"\n')
+    window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=shutil.which("true") or "/bin/true")
+    with window as browser:
+        browser.execute_script("location.hash = arguments[0]", f"#/meeting/{called.name}")
+        wait_for(browser, lambda b: b.execute_script(asked) is not None, 15)
+        got = browser.execute_script(asked)
+        check("in English: « How many people were talking to you? », « not counting you · … »",
+              got is not None and got["legend"] == "How many people were talking to you?"
+              and got["hint"] == "not counting you · to tell their voices apart on the call’s lines", got)
+        violations = axe_violations(browser) if got else [("the question absent", None, 0, [])]
+        check("axe: the question asked, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, asked")
+        shot_themed(browser, "d202-asked-en-dark", "dark")
+        browser.execute_script("document.getElementById('voices-more')?.labels[0].click()")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "voices-exact"), 5)
+        violations = axe_violations(browser)
+        check("axe: the exact number's field, English dark, no violation", violations == [], violations)
+        layout_audit(browser, "DW en dark, the exact number")
+
+
+def voices_on_the_lines(now: dt.datetime) -> None:
+    """DX. D202 (b), PDR-0011 3: a `voices.json` aligned on the transcript (`aligned_on` its `made`) tells the call's
+    lines apart: each line a turn covers reads « Voix 1 », « Voix 2 »…, marked by a shape too (a dot, a ring, a square,
+    never colour alone, D201's drawing); a line no turn covers keeps « Les autres », « Vous » is never split. A
+    `voices.json` aligned on another transcript, or one whose hint is 1, changes nothing. Naming one voice names every
+    line of it (D113), « Toutes les lignes de cette voix (n) » chosen by default. In both languages; axe in French
+    light and English dark, the layout audit (D157)."""
+    print("DX. the call's lines read « Voix 1 », « Voix 2 » from voices.json, one name names a voice (D202)")
+    meetings = WORK / "voices-lines"
+    told, other, one = (meetings / name for name in ("2026-12-02_10-00", "2026-12-02_11-00", "2026-12-02_12-00"))
+    made = "2026-12-02T10:30:00+01:00"
+    tracks = ("remote", "remote", "remote", "remote", "remote", "local")
+    for at, meeting in enumerate((told, other, one)):
+        session(meeting, now - dt.timedelta(hours=3 - at), 1, {}, form="v3")
+        segments = "".join(
+            json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                        "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+            for index, track in enumerate(tracks))
+        (meeting / "transcript.jsonl").write_text(
+            '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+            + segments + '{"type":"complete","duration":12.0,"made":"' + made + '"}\n')
+    turns = [{"track": "remote", "start": 0.0, "voice": "1"}, {"track": "remote", "start": 2.0, "voice": "2"},
+             {"track": "remote", "start": 4.0, "voice": "1"}, {"track": "remote", "start": 6.0, "voice": "3"}]
+    for meeting, aligned_on, hint, told_turns in ((told, made, 2, turns), (other, "2026-12-01T09:00:00+01:00", 2, turns), (one, made, 1, [])):
+        (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": hint, "aligned_on": aligned_on, "engine": "e",
+                                                         "model": "m", "made": made, "told": told_turns}))
+    whos = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) => [w.textContent.trim(),"
+            " w.querySelector('.voice-mark')?.dataset.shape ?? null, w.querySelector('.voice-mark')?.getAttribute('aria-hidden') ?? null])")
+    # English first: French then names a voice, which writes the transcript.
+    for language, look, voice, others, you in (("en_US.UTF-8", 'appearance = "dark"\n', "Voice", "Others", "You"),
+                                               ("fr_FR.UTF-8", "", "Voix", "Les autres", "Vous")):
+        # No step runs on opening a meeting (`voices_run` follows a transcript written or a number given): what is
+        # read is the voices.json written here.
+        window = Window(meetings, language, 'after = "nothing"\nreminder = false\n' + look)
+        with window as browser:
+            def page(meeting: Path) -> bool:
+                browser.execute_script("location.hash = '#/'")
+                wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting"), 5)
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+                return wait_for(browser, lambda b: len(b.execute_script(whos)) == 6, 15)
+
+            page(told)
+            got = browser.execute_script(whos)
+            check(f"{language}: each line a turn covers reads « {voice} n », marked by a dot, a ring, a dot again, a square, hidden from"
+                  f" screen readers; the line no turn covers « {others} », « {you} » never split (PDR-0011 3)",
+                  got == [[f"{voice} 1", "0", "true"], [f"{voice} 2", "1", "true"], [f"{voice} 1", "0", "true"], [f"{voice} 3", "2", "true"], [others, None, None],
+                          [you, None, None]], got)
+            looks = ("return [...document.querySelectorAll('#meeting .transcript .lines .who')].map((w) =>"
+                     " [getComputedStyle(w).fontStyle, getComputedStyle(w).color])")
+            got = browser.execute_script(looks)
+            check(f"{language}: the line no turn covers says « {others} » in the design system's quiet tone, italic and its"
+                  " colour neither a voice's nor « You »'s (D201's drawing, 3)",
+                  len(got) == 6 and got[4][0] == "italic" and got[4][1] not in (got[0][1], got[5][1])
+                  and all(style == "normal" for style, _ in got[:4] + got[5:]), got)
+            # The shapes drawn, not only named: a filled dot, a ring (a border, no fill), a filled square (D201's drawing, 3).
+            drawn = ("return [...document.querySelectorAll('#meeting .transcript .lines .voice-mark')].map((m) => {"
+                     " const s = getComputedStyle(m); return [m.dataset.shape, s.borderTopWidth, s.borderRadius,"
+                     " s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent' ? 'none' : 'filled'] })")
+            got = browser.execute_script(drawn)
+            shapes = {shape: (border, radius, fill) for shape, border, radius, fill in got}
+            check(f"{language}: the marks drawn apart: a filled round dot, a ring with no fill, a filled square",
+                  len(got) == 4 and len(shapes) == 3 and shapes["0"][0] == "0px" and shapes["0"][1] not in ("0px", "") and shapes["0"][2] == "filled"
+                  and shapes["1"][0] == "2px" and shapes["1"][1] not in ("0px", "") and shapes["1"][2] == "none"
+                  and shapes["2"][0] == "0px" and shapes["2"][1] == "0px" and shapes["2"][2] == "filled", got)
+            if language.startswith("fr"):
+                violations = axe_violations(browser)
+                check("axe: the call's voices on the lines, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
+                layout_audit(browser, "DX fr light, the voices")
+                shot_themed(browser, "d202-lines-fr-light", "light")  # board 3
+                for meeting, why in ((other, "a voices.json aligned on another transcript"), (one, "a voices.json whose hint is 1")):
+                    page(meeting)
+                    time.sleep(1)
+                    got = [w[0] for w in browser.execute_script(whos)]
+                    check(f"{why}: the call's lines keep « Les autres », in their own tone", got == ["Les autres"] * 5 + ["Vous"]
+                          and all(style == "normal" for style, _ in browser.execute_script(looks)), [got, browser.execute_script(looks)])
+                # Naming the first voice: « Toutes les lignes de cette voix (2) » chosen by default, both its lines named.
+                page(told)
+                first = browser.find_elements(By.CSS_SELECTOR, "#meeting .transcript .lines .who")[0]
+                browser.execute_script("arguments[0].focus()", first)
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                wait_for(browser, lambda b: b.find_elements(By.ID, "voice-name"), 5)
+                scope = browser.execute_script(
+                    "const a = document.getElementById('voice-all'); const l = document.getElementById('voice-line');"
+                    " return a && l ? [a.checked, l.checked, a.labels[0]?.textContent.trim()] : null")
+                check("a line with a voice: « Toutes les lignes de cette voix (2) » chosen by default (D201's drawing, 4)",
+                      scope == [True, False, "Toutes les lignes de cette voix (2)"], scope)
+                shot_themed(browser, "d202-name-voice-fr-light", "light")  # board 4
+                browser.find_element(By.ID, "voice-name").send_keys("Maya")
+                ActionChains(browser).send_keys(Keys.ENTER).perform()
+                named = wait_for(browser, lambda b: [w[0] for w in b.execute_script(whos)] == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], 5)
+                check("one name names every line of that voice, and those alone; the name drawn with no shape (D113)", named
+                      and [w[1] for w in browser.execute_script(whos)] == [None, "1", None, "2", None, None], browser.execute_script(whos))
+                page(told)
+                got = [w[0] for w in browser.execute_script(whos)]
+                check("the name is the meeting's: the page opened again says it", got == ["Maya", "Voix 2", "Maya", "Voix 3", "Les autres", "Vous"], got)
+            else:
+                violations = axe_violations(browser)
+                check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
+                layout_audit(browser, "DX en dark, the voices")
+                shot_themed(browser, "d202-lines-en-dark", "dark")
 
 def example_tried(now: dt.datetime) -> None:
     """CR. D126: « Essayer sur un exemple » from the empty window. The example of the window's language, bundled
@@ -11019,6 +11373,7 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
             # pointer resting on « ⋯ », only « ⋯ »'s shows; hoverable, the pointer moved onto it, and 5 s later still the one
             # shown; Escape hides it, the focus kept on the switch (SC 1.4.13 Dismissible).
             more = next(c for c in controls if c["id"] == "more-open")
+            alone = [more["id"] + "-tip"]
             other = next((c for c in controls if c["id"] == "confidential-switch"), None) \
                 or next((c for c in reversed(controls) if c["id"] != "more-open"), None)
             TIPS = ("return [...document.querySelectorAll('.tooltip')].filter((t) => t.getClientRects().length"
@@ -11050,24 +11405,50 @@ def meeting_icon_tooltips(now: dt.datetime) -> None:
                 onto = bool(seen(browser, more).get("shown"))
             time.sleep(5)
             later = browser.execute_script(TIPS)
+            centre = browser.execute_script("const t = arguments[0]?.getBoundingClientRect(); return t ? [t.x + t.width / 2, t.y + t.height / 2] : null", tip)
             ActionChains(browser).send_keys(Keys.ESCAPE).perform()
             wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
             escaped = browser.execute_script(TIPS)
+            # Hidden, it lets a click through to what it lay over: what Escape is for (SC 1.4.13 Dismissible; #1766).
+            through = bool(centre) and browser.execute_script(
+                "const e = document.elementFromPoint(arguments[0], arguments[1]); return !!e && !e.closest('.tooltip')", *centre)
             # Dismissed, it stays so while the pointer moves within its control — from the tooltip back onto « ⋯ » —; only a
-            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714).
+            # pointer coming from outside asks for it again (SC 1.4.13 Dismissible; ines on #1714). First the hand's own 1 px
+            # on the tooltip it hid: the hover is read again there, at once — WebKit does it later by itself, sooner or later
+            # by the load (#1755).
+            ActionChains(browser).move_by_offset(1, 0).perform()
             ActionChains(browser).move_to_element(button).perform()
             time.sleep(0.3)
             ActionChains(browser).move_to_element_with_offset(button, 2, 2).perform()
             time.sleep(0.3)
             within = browser.execute_script(TIPS)
+            # Dismissed, not lost: the pointer gone out of « ⋯ » and its tooltip's place, then back on « ⋯ », it shows again.
+            ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+            ActionChains(browser).move_to_element(button).perform()
+            back = wait_for(browser, lambda b: b.execute_script(TIPS) == alone, 2)
+            # Its own state: shown, the pointer on it, Escape, the hand's 1 px — its mouseleave falls inside the kept places
+            # and lifts nothing —, then out straight from the tooltip's place, never back over « ⋯ »: only the move out can
+            # lift the hush, and « ⋯ » shows it again (ines F1 on #1766).
+            back2 = False
+            if tip is not None:
+                ActionChains(browser).move_to_element_with_offset(button, 0, button.size["height"] // 2 + 2).perform()
+                ActionChains(browser).move_to_element_with_offset(button, by[0], by[1]).perform()
+                wait_for(browser, lambda b: b.execute_script(TIPS) == alone and bool(seen(b, more).get("shown")), 2)
+                ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+                wait_for(browser, lambda b: not b.execute_script(TIPS), 1)
+                ActionChains(browser).move_by_offset(1, 0).perform()
+                ActionChains(browser).move_to_element(browser.find_element(By.CSS_SELECTOR, "#meeting h1")).perform()
+                ActionChains(browser).move_to_element(button).perform()
+                back2 = wait_for(browser, lambda b: b.execute_script(TIPS) == alone, 2)
             kept = bool(other) and bool(seen(browser, other).get("focused"))
-            alone = [more["id"] + "-tip"]
             check(f"{short}, {width} px: the focus on « {other['name'] if other else '—'} », its tooltip alone shown 5 s later (WCAG 1.4.13)",
                   bool(other) and len(focused) == 1 and focused[0] != alone[0], focused)
             check(f"{short}, {width} px: the pointer on « ⋯ », its tooltip the only one shown, also once the pointer is on it and 5 s"
-                  " later; Escape hides it, still hidden as the pointer moves within « ⋯ », the focus kept (D207, #1588, WCAG 1.4.13)",
-                  hovered == alone and onto and later == alone and escaped == [] and within == [] and kept,
-                  [hovered, onto, later, escaped, within, kept])
+                  " later; Escape hides it, a click where it was reaching what lies under it, still hidden as the pointer moves within « ⋯ »,"
+                  " shown again once it has left and come back, from « ⋯ » or straight from its tooltip's place, the focus kept"
+                  " (D207, #1588, WCAG 1.4.13)",
+                  hovered == alone and onto and later == alone and escaped == [] and through and within == [] and back and back2 and kept,
+                  [hovered, onto, later, escaped, through, within, back, back2, kept])
             shot_themed(browser, f"d144-tips-{short}-{width}-{theme}", theme)
 
 
@@ -16969,12 +17350,21 @@ def player_drawn(now: dt.datetime) -> None:
         got = held[0]
         check("its waveform columns 3 px wide and 2 px apart, « Vous » above the centre line and « Les autres » below (D164 1)",
               drawn and got.get("width") == 3 and got.get("gap") == 2 and got.get("above"), got)
+        # Each theme's voices once drawn (#1726): a read taken at once could land in a redraw's frame, its new .wave
+        # without columns yet, and READ gave null (got ['light', False, False, True], twice in 47 runs). The read that
+        # held is the one checked.
         themed = []
         for theme in ("light", "dark"):
             browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
-            read = browser.execute_script(READ) or {}
-            themed.append([theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
-                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")])
+
+            def coloured(b) -> bool:
+                read = b.execute_script(READ) or {}
+                held[0] = [theme, bool(read.get("you")) and read.get("you") == read.get("wantYou"),
+                           bool(read.get("others")) and read.get("others") == read.get("wantOthers"), read.get("fill") == read.get("accent")]
+                return held[0][1] and held[0][2]
+
+            wait_for(browser, coloured, 5)
+            themed.append(held[0])
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         check("« Vous » --color-voice-you, « Les autres » --color-voice-others, light and dark (D164 1)",
               all(you and others for _, you, others, _ in themed), themed)
@@ -20888,6 +21278,374 @@ def formats_redone(now: dt.datetime) -> None:
               chosen[-2:] == ["--structure", "stand_up"] and made and made[-2:] == ["--format", str(file)], (chosen, made))
 
 
+# Read by the e2e: each format card of Settings' « Formats » as its group, structure, name, default chip, its thumbnail's
+# section titles, and its ⋯ button's name.
+FORMAT_CARDS = ("const s = document.getElementById('formats'); if (!s) return null;"
+                " return [...s.querySelectorAll('.format-card[data-structure]')].map((c) => [c.closest('[data-group]')?.dataset.group, c.dataset.structure,"
+                " c.querySelector('.format-name')?.textContent, !!c.querySelector('.format-default'),"
+                " [...c.querySelectorAll('.format-page .format-page-section')].map((t) => t.textContent),"
+                " c.querySelector('.format-page')?.getAttribute('aria-hidden'),"
+                " document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-label')"
+                " ?? document.getElementById(document.getElementById('format-more-' + c.dataset.structure)?.getAttribute('aria-labelledby'))?.textContent])")
+FORMAT_EDITOR = ("const d = document.querySelector('dialog.format-editor[open]'); if (!d) return null;"
+                 " return {title: d.querySelector('h2')?.textContent, name: document.getElementById('format-name')?.value,"
+                 " sections: [...d.querySelectorAll('.format-section')].map((s) => [s.querySelector('[id^=format-title-]')?.value,"
+                 " s.querySelector('[id^=format-about-]')?.value, !!s.querySelector('input[type=radio]:checked')]),"
+                 " add: document.getElementById('format-add')?.textContent ?? null, judging: document.getElementById('format-judging')?.textContent ?? null,"
+                 " judging_shown: ((j) => !!j && !j.hidden && j.offsetParent !== null)(document.getElementById('format-judging')),"
+                 " refused: [...d.querySelectorAll('.format-refused:not([hidden])')].map((r) => [r.id, r.textContent]),"
+                 " described: [...d.querySelectorAll('[aria-invalid=true]')].map((f) => [f.id, f.getAttribute('aria-describedby')]),"
+                 " focused: document.activeElement?.id ?? null}")
+
+
+def format_menu(browser, structure: str, action: str | None = None) -> list | None:
+    """A format's ⋯ opened: its items' ids, then `action`'s item chosen when given."""
+    press(browser, f"format-more-{structure}")
+    items = ("const m = document.getElementById(arguments[0]); return m && !m.hidden"
+             " ? [...m.querySelectorAll('[role=menuitem]')].map((i) => i.id) : null")
+    wait_for(browser, lambda b: b.execute_script(items, f"format-menu-{structure}"), 3)
+    got = browser.execute_script(items, f"format-menu-{structure}")
+    if action:
+        press(browser, f"format-{action}-{structure}")
+    else:
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+    return got
+
+
+def formats_managed(now: dt.datetime) -> None:
+    """DV. D130, criteria 2 to 6: Settings' « Formats » lists the six built in and a person's own in « Refaire… »'s order,
+    the default marked, a hidden one said; none of one's own, one line says what a format is and offers to make one;
+    a format made, duplicated, renamed, changed, deleted after a confirmation, hidden, shown again, made the default,
+    « Refaire… » offering the result at once; a refused field said under it, what was typed kept; the note on judging
+    a person; axe, the keyboard and the layout audit in both languages and both themes. Each card its thumbnail drawn
+    from the format's own sections (D218 7b)."""
+    print("DV. Settings' « Formats »: listed, made, duplicated, changed, deleted, hidden, the default; refused fields; axe and keys (D130)")
+    meetings = WORK / "formats-managed"
+    meeting = meetings / "2026-12-18_09-00"
+    session(meeting, now - dt.timedelta(days=1), 10, {"local.wav": 1000})
+    (meeting / "transcript.jsonl").write_text(
+        '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+        '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n{"type":"complete","duration":1.0}\n')
+    # Minutes made, and a way to make them: « Refaire… » is offered for the minutes only then (as in formats_redone).
+    (meeting / "minutes.md").write_text(
+        "---\ncontract: minutes/v1\nmade: 2026-12-18T10:00:00+01:00\nprovider: local\nmodel: m\ncontext: null\n---\n\n"
+        "## 1.\n\nLe point.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    kept = 'reminder = false\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "m"\nformats_hidden = ["interview"]\n'
+    focused = "return document.activeElement?.id ?? null"
+    offered = ("const p = document.getElementById('redo-format');"
+               " return p ? [...p.options].map((o) => [o.value, o.textContent, o.selected]) : []")
+    editor = lambda browser: browser.execute_script(FORMAT_EDITOR)
+    cards = lambda browser: browser.execute_script(FORMAT_CARDS)
+    settings_file = lambda window: window.file.read_text()
+    wrong = "const w = document.getElementById('formats-wrong'); return w && !w.hidden ? w.textContent : null"
+
+    def listening(browser):
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.execute_script(FORMAT_CARDS), 10)
+
+    def saved(browser, then):
+        press(browser, "format-save")
+        return wait_for(browser, lambda b: b.execute_script(FORMAT_EDITOR) is None and then(b), 5)
+
+    def typed(browser, element_id, text):
+        field = browser.find_element(By.ID, element_id)
+        field.clear()
+        if text:
+            field.send_keys(text)
+
+    window = Window(meetings, "fr_FR.UTF-8", kept)
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        standard = ["Points saillants", "Actions", "Points clés"]
+        check("D130 c2: « Formats » lists the built-in ones in « Refaire… »'s order, interview hidden, Standard the default by its chip;"
+              " each card's thumbnail its own sections' titles, hidden from a screen reader; its ⋯ named after it",
+              listed and [c[:4] for c in listed] == [["built", s, n, s == "general"] for s, n in (
+                  ("general", "Standard"), ("one_to_one", "Point individuel"), ("stand_up", "Point d’équipe"),
+                  ("client_call", "Appel client"), ("project_review", "Revue de projet"))]
+              and listed[0][4] == standard and listed[2][4] == ["Avancées", "Blocages", "Actions"]
+              and all(c[5] == "true" and c[6] == f"Plus d’actions pour {c[2]}" for c in listed), listed)
+        # Each thumbnail as a page seen in part: every section title it shows whole in its height, never squeezed
+        # (the six sections a format may have cut at the page's bottom); the default's chip clear of the title bar.
+        drawn = browser.execute_script(
+            "return [...document.querySelectorAll('#formats .format-page')].map((p) => { const b = p.getBoundingClientRect().bottom;"
+            " const squeezed = [...p.querySelectorAll('.format-page-section')].filter((t) => t.getBoundingClientRect().top < b"
+            " && t.getBoundingClientRect().height < t.scrollHeight).map((t) => t.textContent);"
+            " const chip = p.parentElement.querySelector('.format-default')?.getBoundingClientRect();"
+            " const bar = p.querySelector('.format-page-bar.title').getBoundingClientRect();"
+            " const over = !!chip && chip.left < bar.right && chip.right > bar.left && chip.top < bar.bottom && chip.bottom > bar.top;"
+            " return [p.closest('[data-structure]')?.dataset.structure, squeezed, over]; })")
+        check("D130 c2: each thumbnail shows its section titles whole, never squeezed, and the default's chip clear of its title bar",
+              drawn and all(not squeezed and not over for _, squeezed, over in drawn), drawn)
+        hidden = browser.execute_script("const h = document.getElementById('formats-hidden'); return h && !h.hidden"
+                                        " ? [h.textContent, [...h.querySelectorAll('button')].map((b) => b.id)] : null")
+        check("D130 c2: the hidden built-in one said as hidden, with its « Afficher »",
+              hidden and "Masqués, non proposés sur les réunions" in hidden[0] and hidden[1] == ["format-show-interview"], hidden)
+        none = browser.execute_script("const n = document.getElementById('format-new'); return n ? n.textContent : null")
+        check("D130 c2: no format of one's own: « Nouveau format » says in one line what to start from",
+              none == "Nouveau formatPart du format Standard. Ou dupliquez un format intégré ci-dessous.", none)
+        menu = format_menu(browser, "general")
+        check("D130 c3: the default built-in one's ⋯: Dupliquer alone — never « Masquer », never renamed, changed nor deleted",
+              menu == ["format-duplicate-general"], menu)
+        menu = format_menu(browser, "one_to_one")
+        check("D130 c3: another built-in one's ⋯: Utiliser par défaut, Dupliquer, Masquer",
+              menu == ["format-default-one_to_one", "format-duplicate-one_to_one", "format-hide-one_to_one"], menu)
+        found = axe_violations(browser)
+        check("D130 c5: « Formats » in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        # The section framed from its top: it comes after the models, under the window's first screen.
+        frame = "document.getElementById('formats').scrollIntoView({block: 'start'})"
+        browser.execute_script(frame)
+        shot_themed(browser, "dv-formats-fr-light", "light")
+        shot_themed(browser, "dv-formats-fr-dark", "dark")
+
+        # Made: from Standard's sections; refused fields said under them, what was typed kept.
+        browser.execute_script("document.getElementById('format-new').focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        wait_for(browser, editor, 5)
+        opened = editor(browser)
+        check("D130 c3, c4: « Nouveau format » opens the editor by Enter on Standard's sections, its actions the 2nd; the name"
+              " focused; « Ajouter une section (3 sur 6) »; the note on judging a person",
+              opened and opened["name"] == "" and [s[0] for s in opened["sections"]] == standard
+              and [s[2] for s in opened["sections"]] == [False, True, False] and opened["add"] == "Ajouter une section (3 sur 6)"
+              and opened["focused"] == "format-name" and opened["judging_shown"]
+              and opened["judging"] == "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge"
+                                       " quelqu’un («\u00a0Évaluation du candidat\u00a0») sera rédigée, mais relisez-la avant de la partager.",
+              opened)
+        found = axe_violations(browser)
+        check("D130 c5: the editor in French, light: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-editor-fr-light", "light")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        refused = editor(browser)
+        check("D130 c3: an empty name refused under its field, tied by aria-describedby, the focus on it",
+              refused and refused["refused"] == [["format-name-refused", "Donnez un nom au format, en 40 caractères au plus."]]
+              and refused["described"] == [["format-name", "format-name-refused"]] and refused["focused"] == "format-name", refused)
+        typed(browser, "format-name", "Point client")
+        typed(browser, "format-about-1", "")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused", [[None]])[0][0] == "format-section-refused-1", 3)
+        refused = editor(browser)
+        check("D130 c3: an empty section refused under it, the empty field alone marked and focused, its valid title not (WCAG 3.3.1),"
+              " the name typed kept",
+              refused and refused["refused"] == [["format-section-refused-1", "Section 2\u00a0: donnez-lui un titre de 40 caractères au plus,"
+                                                  " et dites ce qu’elle contient en une ligne de 200 caractères au plus."]]
+              and refused["name"] == "Point client" and refused["focused"] == "format-about-1"
+              and ["format-about-1", "format-section-refused-1"] in refused["described"]
+              and not any(d[0] == "format-title-1" for d in refused["described"])
+              and browser.execute_script("return document.getElementById('format-title-1').getAttribute('aria-invalid')") is None, refused)
+        # The refusal on its section's sunken ground, in both themes: axe reads its words (1.4.3); the field's warning edge
+        # against that ground, 3:1 at least, as axe does not measure it (1.4.11; ines on #1757).
+        rgb = lambda text: [float(n) for n in re.findall(r"[\d.]+", text)[:3]]
+        refusal_read = {}
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            found = axe_violations(browser)
+            edge, ground = browser.execute_script("return [getComputedStyle(document.getElementById('format-about-1')).borderTopColor,"
+                                                  " getComputedStyle(document.querySelectorAll('.format-section')[1]).backgroundColor]")
+            refusal_read[theme] = [found, round(contrast(rgb(edge), rgb(ground)), 2)]
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        check("D130 c5: a section refused, light and dark: no violation of axe's WCAG 2.2 A and AA rules, its field's warning edge"
+              " at 3:1 at least on the section (WCAG 1.4.3, 1.4.11)",
+              all(found == [] and ratio >= 3.0 for found, ratio in refusal_read.values()), refusal_read)
+        shot_themed(browser, "dv-refused-fr-light", "light")
+        shot_themed(browser, "dv-refused-fr-dark", "dark")
+        typed(browser, "format-about-1", "Qui fait quoi, pour quand.")
+        press(browser, "format-down-0")
+        down_focus = browser.execute_script(focused)
+        press(browser, "format-remove-2")
+        moved = editor(browser)
+        check("D130 c3: ↓ moves a section down, the focus on its ↓ moved with it, its actions mark with it; a section removed;"
+              " « Ajouter » counts again",
+              down_focus == "format-down-1" and moved and [s[0] for s in moved["sections"]] == ["Actions", "Points saillants"]
+              and [s[2] for s in moved["sections"]] == [True, False] and moved["add"] == "Ajouter une section (2 sur 6)", [down_focus, moved])
+        made = saved(browser, lambda b: any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []))
+        listed = cards(browser)
+        check("D130 c3: saved, the list follows: « Point client » first under « Les vôtres », its thumbnail its sections",
+              made and listed and listed[0][:5] == ["own", "point_client", "Point client", False, ["Actions", "Points saillants"]], listed)
+        written = settings_file(window)
+        check("D130 c3: written to the settings file, its sections in their order, the actions the first",
+              'name = "Point client"' in written and "actions = 0" in written
+              and written.index('title = "Actions"') < written.index('title = "Points saillants"'), written)
+
+        # Duplicated, built in: its copy « (copie) », its sections the built-in one's.
+        format_menu(browser, "client_call", "duplicate")
+        wait_for(browser, lambda b: any(c[2] == "Appel client (copie)" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        copy = next((c for c in cards(browser) if c[2] == "Appel client (copie)"), None)
+        check("D130 c3: a built-in one duplicated: « Appel client (copie) » among one's own, its sections the built-in one's",
+              copy and copy[0] == "own" and copy[4] == ["Besoins", "Questions", "Prochaines étapes"], copy)
+
+        # Changed and renamed: a name taken refused; then renamed, its structure kept.
+        menu = format_menu(browser, "point_client", "edit")
+        check("D130 c3: one's own ⋯: Modifier, Utiliser par défaut, Dupliquer, Supprimer…",
+              menu == ["format-edit-point_client", "format-default-point_client", "format-duplicate-point_client", "format-delete-point_client"], menu)
+        wait_for(browser, editor, 5)
+        typed(browser, "format-name", "Appel client (copie)")
+        press(browser, "format-save")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        refused = editor(browser)
+        check("D130 c3: a name another of one's formats holds refused under the name, what was typed kept",
+              refused and refused["refused"] == [["format-name-refused", "Un autre de vos formats s’appelle déjà «\u00a0Appel client (copie)\u00a0». Choisissez un autre nom."]]
+              and refused["name"] == "Appel client (copie)", refused)
+        typed(browser, "format-name", "Suivi client")
+        typed(browser, "format-title-1", "Contexte")
+        renamed = saved(browser, lambda b: any(c[2] == "Suivi client" for c in b.execute_script(FORMAT_CARDS) or []))
+        mine = next((c for c in cards(browser) if c[1] == "point_client"), None)
+        check("D130 c3: renamed and changed: « Suivi client », its structure kept, its sections changed",
+              renamed and mine and mine[2] == "Suivi client" and mine[4] == ["Actions", "Contexte"], mine)
+
+        # The default, then hidden and shown again.
+        format_menu(browser, "point_client", "default")
+        wait_for(browser, lambda b: [c[1] for c in b.execute_script(FORMAT_CARDS) or [] if c[3]] == ["point_client"], 5)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: one's own made the default: its chip alone", chips == ["point_client"], chips)
+        menu = format_menu(browser, "general", "hide")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "format-show-general"), 5)
+        check("D130 c3: Standard no longer the default offers « Masquer », and hidden it is said so",
+              "format-hide-general" in (menu or []) and not any(c[1] == "general" for c in cards(browser)), (menu, cards(browser)))
+        press(browser, "format-show-interview")
+        wait_for(browser, lambda b: any(c[1] == "interview" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        check("D130 c3: a hidden one shown again by « Afficher »", any(c[1] == "interview" for c in cards(browser)), cards(browser))
+        # What the shell holds, as Settings drawn again and « Refaire… » read it: the change, without a restart.
+        held = browser.execute_async_script("const d = arguments[arguments.length - 1];"
+                                            " window.__TAURI__.core.invoke('formats_offered').then((f) => d(f.map((o) => [o.structure, o.shown])))")
+        check("D130 c3: the shell holds each change at once: `formats_offered` gives Interview shown, Standard hidden",
+              ["interview", True] in held and ["general", False] in held, held)
+
+        # Deleted after a confirmation: Escape cancels, « Annuler » focused; then deleted, the default the first offered.
+        format_menu(browser, "point_client", "delete")
+        asked = ("const d = [...document.querySelectorAll('dialog[open]')].find((d) => !d.classList.contains('format-editor'));"
+                 " return d ? [d.querySelector('h2')?.textContent, d.querySelector('p')?.textContent, document.activeElement?.textContent] : null")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        question = browser.execute_script(asked)
+        check("D130 c3, c5: delete asks first, « Annuler » focused, what the summaries keep and the next default said",
+              question == ["Supprimer le format «\u00a0Suivi client\u00a0»\u202f?",
+                           "Les comptes rendus déjà rédigés dans ce format restent tels quels. «\u00a0Point individuel\u00a0» devient le format par défaut.",
+                           "Annuler"], question)
+        found = axe_violations(browser)
+        check("D130 c5: the confirmation in French: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        shot_themed(browser, "dv-delete-fr-light", "light")
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: b.execute_script(asked) is None, 3)
+        check("D130 c5: Escape cancels: nothing deleted, the focus back on the ⋯",
+              any(c[1] == "point_client" for c in cards(browser)) and browser.execute_script(focused) == "format-more-point_client",
+              (cards(browser), browser.execute_script(focused)))
+        format_menu(browser, "point_client", "delete")
+        wait_for(browser, lambda b: b.execute_script(asked), 3)
+        browser.execute_script("[...document.querySelectorAll('dialog[open] button.destructive')].pop()?.click()")
+        wait_for(browser, lambda b: not any(c[1] == "point_client" for c in b.execute_script(FORMAT_CARDS) or []), 5)
+        landed = wait_for(browser, lambda b: b.execute_script(focused) == "format-new", 3)
+        chips = [c[1] for c in cards(browser) if c[3]]
+        check("D130 c3: deleted after « Supprimer »: gone from the list and the file, the first offered the default, the focus on"
+              " « Nouveau format » (WCAG 2.4.3)",
+              landed and chips == ["one_to_one"] and "Suivi client" not in settings_file(window),
+              (chips, browser.execute_script(focused), settings_file(window)))
+
+        # Keyboard: the editor holds the focus, Escape closes it, the focus back on « Nouveau format ».
+        browser.execute_script("document.getElementById('format-new').focus()")
+        ActionChains(browser).send_keys(Keys.ENTER).perform()
+        wait_for(browser, editor, 5)
+        stops = []
+        for _ in range(40):
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            stops.append(browser.execute_script("return document.activeElement?.closest('dialog.format-editor') ? document.activeElement.id || 'in' : 'out'"))
+        # Forty Tabs end on a section's icon button, its tooltip shown by the focus: the first Escape is the tooltip's
+        # (WCAG 2.2 SC 1.4.13 Dismissible, #1576), the editor kept; the second closes the editor.
+        tipped = ("const at = document.activeElement; const tip = at?.closest('.tipped')?.querySelector(':scope > .tooltip');"
+                  " return [at?.id ?? null, !!tip && getComputedStyle(tip).visibility === 'visible', !!document.querySelector('dialog.format-editor[open]')]")
+        before = browser.execute_script(tipped)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        wait_for(browser, lambda b: not b.execute_script(tipped)[1], 3)
+        hushed = browser.execute_script(tipped)
+        ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+        back = wait_for(browser, lambda b: editor(b) is None and b.execute_script(focused) == "format-new", 3)
+        check("D130 c5: Tab goes round the editor's controls, never out (APG Dialog); a tooltip's Escape first, then Escape closes it, the focus back on « Nouveau format »",
+              "out" not in stops and "format-save" in stops and "format-add" in stops
+              and before[1:] == [True, True] and hushed == [before[0], False, True] and back,
+              (stops, before, hushed, browser.execute_script(focused)))
+
+        # « Refaire… » offers the result at once, no restart.
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "share-open"), 10)
+        redo_open(browser, "minutes")
+        wait_for(browser, lambda b: len(b.execute_script(offered)) >= 6, 5)
+        listed = browser.execute_script(offered)
+        check("D130 c3: « Refaire… » offers the result at once: Standard hidden, Entretien shown, the copy among them, Point individuel the default",
+              [o[0] for o in listed] == ["one_to_one", "stand_up", "client_call", "interview", "project_review", "appel_client_copie"]
+              and [o[0] for o in listed if o[2]] == ["one_to_one"], listed)
+        press(browser, "redo-dialog-cancel")
+        redo_closed(browser)
+    # English from what the French part left — the copy, Standard hidden, Interview shown —, the keys the window
+    # writes itself left out.
+    left = "\n".join(line for line in settings_file(window).splitlines() if not re.match(r"(sessions|window|welcomed)\s*=", line))
+
+    # One's own named near the name's limit: its copy's name cut to hold it.
+    long = "Quarterly review of the client accounts"
+    window = Window(meetings, "en_US.UTF-8", left + f'\n\n[[formats]]\nstructure = "quarterly"\nname = "{long}"\nactions = 1\n'
+                    'sections = [{ title = "Status", about = "Where each account stands" }, { title = "Next", about = "Who does what" }]\n')
+    with window as browser:
+        browser.set_window_size(1100, 900)
+        listening(browser)
+        listed = cards(browser)
+        check("D130 c2: in English, the built-in ones by their English names, the copy among one's own",
+              listed and [c[2] for c in listed] == ["Appel client (copie)", long, "One-to-one", "Stand-up", "Client call", "Interview", "Project review"], listed)
+        for theme in ("light", "dark"):
+            browser.execute_script("document.documentElement.setAttribute('data-theme', arguments[0])", theme)
+            found = axe_violations(browser)
+            check(f"D130 c5: « Formats » in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            # Framed from its top, as in French: the driver's last click left the ⋯ against the window's edge.
+            browser.execute_script(frame)
+            shot_themed(browser, f"dv-formats-en-{theme}", theme)
+            press(browser, "format-new")
+            wait_for(browser, editor, 5)
+            press(browser, "format-save")
+            wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+            refused = editor(browser)
+            check(f"D130 c3, c4: the editor in English, {theme}: the note, an empty name refused in English",
+                  refused and refused["judging"].startswith("A summary says what was said, not what a person is worth.")
+                  and refused["refused"] == [["format-name-refused", "Give the format a name, of 40 characters at most."]], refused)
+            found = axe_violations(browser)
+            check(f"D130 c5: the editor in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-editor-en-{theme}", theme)
+            press(browser, "format-cancel")
+            wait_for(browser, lambda b: editor(b) is None, 3)
+            format_menu(browser, "appel_client_copie", "delete")
+            wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+            found = axe_violations(browser)
+            check(f"D130 c5: the confirmation in English, {theme}: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            shot_themed(browser, f"dv-delete-en-{theme}", theme)
+            ActionChains(browser).send_keys(Keys.ESCAPE).perform()
+            wait_for(browser, lambda b: not b.execute_script("return !!document.querySelector('dialog[open]')"), 3)
+        browser.execute_script("document.documentElement.removeAttribute('data-theme')")
+        # The editor's bounds (ines on #1757): Escape while a save is asked leaves the dialog, its answer still to come;
+        # six sections at most offered; the last one never removed.
+        press(browser, "format-new")
+        wait_for(browser, editor, 5)
+        kept_open = browser.execute_script(
+            "const d = document.querySelector('dialog.format-editor'); document.getElementById('format-save').click();"
+            " d.dispatchEvent(new Event('cancel', {cancelable: true})); return d.isConnected && d.open")
+        wait_for(browser, lambda b: (editor(b) or {}).get("refused"), 3)
+        check("D130 c5: Escape while a save is asked closes nothing: the dialog stays for its answer, here a refusal",
+              kept_open and bool((editor(browser) or {}).get("refused")), kept_open)
+        for _ in range(3):
+            press(browser, "format-add")
+        bounds = browser.execute_script("return [document.querySelectorAll('.format-section').length, document.getElementById('format-add').hidden]")
+        check("D130 c3: six sections at most: the sixth added, « Add a section » no longer offered", bounds == [6, True], bounds)
+        for _ in range(5):
+            press(browser, "format-remove-0")
+        bounds = browser.execute_script("return [document.querySelectorAll('.format-section').length, document.getElementById('format-remove-0').disabled]")
+        check("D130 c3: one section at least: the last one's × disabled", bounds == [1, True], bounds)
+        press(browser, "format-cancel")
+        wait_for(browser, lambda b: editor(b) is None, 3)
+        format_menu(browser, "quarterly", "duplicate")
+        wait_for(browser, lambda b: len(b.execute_script(FORMAT_CARDS) or []) == len(listed) + 1, 5)
+        before = {c[1] for c in listed}
+        copy = next((c[2] for c in cards(browser) or [] if c[1] not in before), None)
+        check("D130 c3: one's own named near the limit duplicated: its copy's name cut to the limit's 40 characters, « copy » whole, no refusal",
+              copy == "Quarterly review of the client acco copy" and len(copy) == 40 and browser.execute_script(wrong) is None,
+              (copy, browser.execute_script(wrong)))
+
+
 def disclosures_alike(now: dt.datetime) -> None:
     """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
     « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
@@ -23474,6 +24232,8 @@ def main() -> int:
     example_tried(now)
     speakers_named(now)
     speakers_by_line(now)
+    voices_number_asked(now)
+    voices_on_the_lines(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
@@ -23498,6 +24258,7 @@ def main() -> int:
     bar_opened(now)
     bar_offers_no_engine_nor_language(now)
     formats_redone(now)
+    formats_managed(now)
     engine_cards_drawn(now)
     settings_engine_cards(now)
     fields_ringed(now)
