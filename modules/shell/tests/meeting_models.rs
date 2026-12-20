@@ -10,14 +10,14 @@ use std::{
 };
 
 use kitokey_shell::{
-    confidential,
+    confidential, llm,
     meeting_models::{self, Hearing, Models, Step, Writer},
     settings::{Engine, Settings},
     transcription::Hearer,
 };
 
 const SERVICE: &str = "https://api.groq.com/openai/v1";
-const OLLAMA: &str = "http://localhost:11434/v1";
+const LOCAL: &str = "http://localhost:8080/v1";
 
 fn meeting_folder() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -84,7 +84,7 @@ fn the_choice_is_written_whole_read_back_and_removed_when_none_is_left() {
     assert_eq!(meeting_models::read(folder.path()), Models::default());
     let chosen = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),
-        minutes: Some(writer(OLLAMA, "qwen3:8b")),
+        minutes: Some(writer(LOCAL, "qwen3:8b")),
     };
     meeting_models::write(folder.path(), &chosen).unwrap();
     assert_eq!(meeting_models::read(folder.path()), chosen);
@@ -94,12 +94,12 @@ fn the_choice_is_written_whole_read_back_and_removed_when_none_is_left() {
     assert_eq!(
         written,
         serde_json::json!({"transcription": {"engine": "whisper", "model": "ggml-small-q8_0.bin"},
-                           "minutes": {"provider": OLLAMA, "model": "qwen3:8b"}})
+                           "minutes": {"provider": LOCAL, "model": "qwen3:8b"}})
     );
     // One part taken back: the other stays.
     let one = Models {
         transcription: None,
-        minutes: Some(writer(OLLAMA, "qwen3:8b")),
+        minutes: Some(writer(LOCAL, "qwen3:8b")),
     };
     meeting_models::write(folder.path(), &one).unwrap();
     assert_eq!(meeting_models::read(folder.path()), one);
@@ -126,19 +126,19 @@ fn a_part_the_contract_refuses_reads_as_absent_and_the_rest_still_reads() {
     let folder = meeting_folder();
     let file = folder.path().join("models.json");
     let cases = [
-        r#"{"transcription": {"engine": "whisper", "model": "../x.bin"}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": {"engine": "whisper", "model": "C:\\m\\x.bin"}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": {"engine": "whisper", "model": ".."}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": {"engine": "whisper"}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": {"engine": "another", "model": "m"}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": {"engine": "service", "provider": "", "model": "m"}, "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b"}}"#,
-        r#"{"transcription": "ggml-small.bin", "minutes": {"provider": "http://localhost:11434/v1", "model": "qwen3:8b", "added_later": 1}}"#,
+        r#"{"transcription": {"engine": "whisper", "model": "../x.bin"}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": {"engine": "whisper", "model": "C:\\m\\x.bin"}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": {"engine": "whisper", "model": ".."}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": {"engine": "whisper"}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": {"engine": "another", "model": "m"}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": {"engine": "service", "provider": "", "model": "m"}, "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b"}}"#,
+        r#"{"transcription": "ggml-small.bin", "minutes": {"provider": "http://localhost:8080/v1", "model": "qwen3:8b", "added_later": 1}}"#,
     ];
     for text in cases {
         fs::write(&file, text).unwrap();
         let read = meeting_models::read(folder.path());
         assert_eq!(read.transcription, None, "{text}");
-        assert_eq!(read.minutes, Some(writer(OLLAMA, "qwen3:8b")), "{text}");
+        assert_eq!(read.minutes, Some(writer(LOCAL, "qwen3:8b")), "{text}");
     }
     // A field it does not name is left aside: `model` beside `speechanalyzer`.
     fs::write(&file, r#"{"transcription": {"engine": "speechanalyzer", "model": "x"}}"#).unwrap();
@@ -157,13 +157,13 @@ fn what_the_meeting_names_stands_in_for_settings_choice_and_settings_are_unchang
     let before = settings.clone();
     let chosen = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),
-        minutes: Some(writer(OLLAMA, "qwen3:8b")),
+        minutes: Some(writer(LOCAL, "qwen3:8b")),
     };
     let applied = meeting_models::applied(&settings, &chosen, &listed);
     assert_eq!(applied.gone, Vec::<Step>::new());
     assert_eq!(applied.settings.engine, Engine::Whisper);
     assert_eq!(applied.settings.model, models.path().join("ggml-small-q8_0.bin"));
-    assert_eq!(applied.settings.minutes_provider.as_deref(), Some(OLLAMA));
+    assert_eq!(applied.settings.minutes_provider.as_deref(), Some(LOCAL));
     assert_eq!(applied.settings.minutes_model.as_deref(), Some("qwen3:8b"));
     assert_eq!(
         Hearer::of(&applied.settings, "fr", || false),
@@ -255,7 +255,7 @@ fn a_confidential_meeting_never_goes_to_a_service_whatever_the_file_names() {
     let applied = meeting_models::applied(&settings, &chosen, &listed);
     // Not confidential, the service the meeting named hears it.
     assert!(matches!(Hearer::of(&applied.settings, "fr", || false), Hearer::Service { .. }));
-    // Confidential: Whisper on this computer, and the minutes by Ollama here, never the service.
+    // Confidential: Whisper on this computer, and the minutes by Kitokey's own engine, never the service (D219).
     let hearer = confidential::hearer(&applied.settings, "fr", || false);
     assert_eq!(hearer, Hearer::Model(models.path().join("ggml-large-v3-turbo-q8_0.bin")));
     let named = applied
@@ -263,8 +263,8 @@ fn a_confidential_meeting_never_goes_to_a_service_whatever_the_file_names() {
         .minutes_provider
         .clone()
         .zip(applied.settings.minutes_model.clone());
-    let written = confidential::writer(named, "http://localhost:11434", || Some(vec!["qwen3:8b".into()])).unwrap();
-    assert_eq!(written, ("http://localhost:11434/v1".to_string(), "qwen3:8b".to_string()));
+    let written = confidential::writer(named, true).unwrap();
+    assert_eq!(written, (llm::MARKER.to_string(), llm::MODEL.to_string()));
     // A Whisper model the meeting chose is the one heard, confidential too.
     let small = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),
@@ -301,11 +301,11 @@ fn a_provider_to_write_is_taken_only_when_settings_set_it_or_it_is_on_this_compu
     assert_eq!(same.gone, vec![]);
     assert_eq!(same.settings.minutes_provider.as_deref(), Some("https://openrouter.ai/api/v1"));
     assert_eq!(same.settings.minutes_model.as_deref(), Some("openai/gpt-4.1-mini"));
-    // Ollama on this computer: nothing leaves it, whoever Settings name, or none.
+    // A server of this computer: nothing leaves it, whoever Settings name, or none.
     for base in [&settings, &unset] {
-        let here = meeting_models::applied(base, &minutes(OLLAMA, "qwen3:8b"), &listed);
+        let here = meeting_models::applied(base, &minutes(LOCAL, "qwen3:8b"), &listed);
         assert_eq!(here.gone, vec![]);
-        assert_eq!(here.settings.minutes_provider.as_deref(), Some(OLLAMA));
+        assert_eq!(here.settings.minutes_provider.as_deref(), Some(LOCAL));
         assert_eq!(here.settings.minutes_model.as_deref(), Some("qwen3:8b"));
         assert_eq!(here.settings.minutes_agreed, base.minutes_agreed);
     }
@@ -335,10 +335,10 @@ fn a_choice_the_contract_refuses_is_never_written() {
         (Some(service(SERVICE, "")), None),
         (Some(service(SERVICE, "a\nb")), None),
         (None, Some(writer("", "qwen3:8b"))),
-        (None, Some(writer(OLLAMA, ""))),
-        (None, Some(writer(OLLAMA, "a\nb"))),
-        (None, Some(writer("http://localhost:11434/v1\r", "qwen3:8b"))),
-        (Some(whisper("ggml-small-q8_0.bin")), Some(writer(OLLAMA, ""))),
+        (None, Some(writer(LOCAL, ""))),
+        (None, Some(writer(LOCAL, "a\nb"))),
+        (None, Some(writer("http://localhost:8080/v1\r", "qwen3:8b"))),
+        (Some(whisper("ggml-small-q8_0.bin")), Some(writer(LOCAL, ""))),
     ];
     for (transcription, minutes) in refused {
         let chosen = Models { transcription, minutes };
@@ -359,9 +359,9 @@ fn what_is_refused_by_the_contract_when_read_is_each_rule_of_its_names() {
         r#"{"transcription": {"engine": "service", "provider": "https://api.groq.com/openai/v1", "model": "a\rb"}}"#,
         r#"{"transcription": {"engine": "whisper", "model": "ggml\nsmall.bin"}}"#,
         r#"{"minutes": {"provider": "", "model": "m"}}"#,
-        r#"{"minutes": {"provider": "http://localhost:11434/v1", "model": ""}}"#,
-        r#"{"minutes": {"provider": "http://localhost:11434/v1", "model": "a\nb"}}"#,
-        r#"{"minutes": {"provider": "http://localhost:11434/v1"}}"#,
+        r#"{"minutes": {"provider": "http://localhost:8080/v1", "model": ""}}"#,
+        r#"{"minutes": {"provider": "http://localhost:8080/v1", "model": "a\nb"}}"#,
+        r#"{"minutes": {"provider": "http://localhost:8080/v1"}}"#,
     ];
     for text in cases {
         fs::write(&file, text).unwrap();
@@ -432,7 +432,7 @@ fn a_reader_of_the_models_before_a_write_reads_them_whole_never_half_written() {
     use std::io::Read;
     let first = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),
-        minutes: Some(writer(OLLAMA, "qwen3:8b")),
+        minutes: Some(writer(LOCAL, "qwen3:8b")),
     };
     let second = Models {
         transcription: Some(Hearing::SpeechAnalyzer),
