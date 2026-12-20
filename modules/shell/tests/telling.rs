@@ -133,6 +133,25 @@ fn a_number_given_once_the_transcript_is_complete_starts_the_step_at_once() {
     assert_eq!(runs(root.path()).len(), 1);
 }
 
+/// The meetings whose step runs, for the page's progress card (D232): one while its program runs, none once it ends.
+#[test]
+fn the_step_is_said_running_while_its_program_runs_and_no_more_once_it_ends() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let gate = root.path().join("gate");
+    fs::write(&gate, "").unwrap();
+    let steps = program(
+        root.path(),
+        &format!("while [ -e '{}' ]; do sleep 0.05; done\n{WRITES}", gate.display()),
+    );
+    assert!(steps.running().is_empty());
+    let told = steps.given(&folder, 2, Some(&model()), true).unwrap().expect("the step starts");
+    assert_eq!(steps.running(), std::slice::from_ref(&folder));
+    fs::remove_file(&gate).unwrap();
+    assert_eq!(end(&told), Told::Made);
+    assert!(steps.running().is_empty());
+}
+
 #[test]
 fn a_number_given_while_the_step_runs_stops_it_and_starts_it_again_with_that_number() {
     let root = tempfile::tempdir().unwrap();

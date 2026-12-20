@@ -197,24 +197,25 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
 .seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
-/* A progress: what is being made, how long is left, its cancel; a bar per step, each a progress bar named and at
-   its value. */
-.progress { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+/* A progress (D232, D218's screen 11): what is being made, how long is left, its cancel; then each step in order, a
+   pill — its pictogram, a check once done; its name; its state in words —, joined to the one before by a short line. */
+.progress { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
 .progress .task { display: flex; align-items: center; gap: var(--sp-3); }
 .progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .progress .task .left { color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
-.progress .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-1); }
-.progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
-.progress .bar > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--color-accent); }
-/* A long wait (D165): Kitokey's mark leads the task line, 48 px, its box held from the card's first frame and seen from
-   1 s on — a wait under 1 s shows none; its dot breathes twice, then rests (window.js; none under less motion). */
-.progress .task > .wait-mark { width: 48px; height: 48px; flex: none; visibility: hidden; }
-.progress .task > .wait-mark.seen { visibility: visible; }
-.progress .task > .wait-mark > svg { display: block; width: 100%; height: 100%; }
-.progress .task > .wait-mark .ground { fill: var(--color-accent); }
-.progress .task > .wait-mark .figure { fill: var(--color-on-accent); }
-.progress .task > .wait-mark .arms { fill: none; stroke: var(--color-on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.progress .stage { position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text); font-weight: 600; }
+.progress .stage + .stage::before { content: ""; position: absolute; right: 100%; top: 50%; width: var(--sp-4); height: 1px; background: var(--color-edge); }
+.progress .stage > svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .stage > .state { font: var(--fs-caption) var(--font-text); color: var(--color-text-soft); }
+.progress .stage[data-state="done"] { background: var(--color-success-ground); color: var(--color-success); }
+.progress .stage[data-state="running"] { background: var(--color-tint); color: var(--color-accent); }
+.progress .stage[data-state="done"] > .state, .progress .stage[data-state="running"] > .state { color: inherit; }
+/* Forced colours drop the grounds: each step keeps its pill by an edge, the link between two by a line in the text
+   colour (#1770 F3, CSS Color Adjust 1 §3.1). */
+@media (forced-colors: active) { .progress .stage { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .progress .stage + .stage::before { height: 0; border-top: 1px solid CanvasText; } }
 
 /* A tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): an icon button's name, under it, at its end. Shown on
    hover and on the keyboard's focus at once; kept while the pointer is on it — its top edge, transparent, bridges
