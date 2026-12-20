@@ -11240,6 +11240,9 @@ def page_estimate(now: dt.datetime) -> None:
             check("fr, a confidential meeting: while its transcript is made, its summary's model not known yet: no number left, past 10 s (D92, D232)",
                   heard and got is not None and got["left"] == "", got)
             gates[0].unlink()
+            # Its summary follows (after = "minutes") and is measured once written: nothing is made for an instant
+            # between the two, so `idle` alone may read `before` ahead of that measure (#1777). Its speed written first.
+            summarised = wait_for(browser, lambda b: kept()["minutes"] != json.loads(measured)["minutes"], 15)
             wait_for(browser, lambda b: b.execute_script(idle), 15)
             before = kept()
             (WORK / "fail-hearing").touch()
@@ -11252,7 +11255,7 @@ def page_estimate(now: dt.datetime) -> None:
             browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", written.name)
             failed = wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then(m => arguments[0] in m.failed)", written.name), 15)
             check("fr, a summary that fails: not measured, the speed kept before left as it was (D92)",
-                  failed and kept()["minutes"] == before["minutes"], [failed, before, kept()])
+                  summarised and failed and kept()["minutes"] == before["minutes"], [summarised, failed, before, kept()])
         finally:
             for gate in gates:
                 gate.unlink(missing_ok=True)
