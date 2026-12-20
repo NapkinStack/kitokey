@@ -21225,6 +21225,24 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         check("then Kitokey's own engine, on this computer, and the service set up, online — no other engine of this computer (D219)",
               [c["engine"] for c in write[1:]] == ["local", "service"] and [c["at"] for c in write[1:]] == ["here", "online"],
               write)
+        # Kitokey's own engine's marker is the address of no server: behind « Détails », its model and size alone — in the
+        # first run's cards, in Settings', and in Refaire's « Par défaut » when Settings name that engine (D145, D219).
+        # Cards built aside, never put in the page: the choices told below stay those of the cards above.
+        shown = browser.execute_async_script("""
+            const done = arguments[arguments.length - 1];
+            (async () => {
+              const core = window.__TAURI__.core;
+              const next = await core.invoke('models_offered', { name: null });
+              const meeting = await core.invoke('models_offered', { name: '2026-11-26_10-00' });
+              const own = { ...meeting, minutes_provider: meeting.auto_writing.provider, minutes_model: meeting.auto_writing.model };
+              const built = [...['first', 'settings'].map((scope) => [scope, next]), ['meeting', own]]
+                .map(([scope, offered]) => engineCards({ words, job: 'write', offered, scope, services: [] }).box);
+              done(built.map((box) => [...box.querySelectorAll('.engine-card')].map((card) => card.querySelector(':scope > details')?.textContent ?? '')));
+            })().catch((why) => done(String(why)));""")
+        check("no engine card's « Détails » shows Kitokey's own engine's marker, the address of no server: its model, behind it (D145, D219)",
+              isinstance(shown, list) and all(any(LLM_MODEL in text for text in scope) for scope in shown)
+              and not any(LLM_MARKER in text for scope in shown for text in scope),
+              shown)
         # Settings' cards drawn again in a dialog as Refaire's, so that the layout audit (D157) reads them as it reads that
         # dialog: none of the text a card draws over another, its spans measured too.
         browser.execute_script("""
@@ -23229,9 +23247,13 @@ def main() -> int:
             press(browser, "minutes-online")
             key = browser.find_element(By.ID, "minutes-key")
             check("a key is typed where it is not shown, and never filled in", key.get_attribute("type") == "password" and key.get_attribute("value") == "")
-            press(browser, "minutes-advanced")
-            browser.find_element(By.ID, "minutes-address").send_keys("https://openrouter.ai/api/v1")
-            browser.find_element(By.ID, "minutes-model").send_keys("anthropic/claude-sonnet")
+            # The address of the person's own saved just above opens « Avancé », its fields filled with it (D219: no
+            # longer Ollama's, so no longer « on this computer »): pressed only if closed, each field typed anew.
+            if browser.find_element(By.ID, "minutes-advanced").get_attribute("aria-expanded") != "true":
+                press(browser, "minutes-advanced")
+            for field, typed in (("minutes-address", "https://openrouter.ai/api/v1"), ("minutes-model", "anthropic/claude-sonnet")):
+                browser.find_element(By.ID, field).clear()
+                browser.find_element(By.ID, field).send_keys(typed)
             key.send_keys("sk-scenario")
             before = browser.find_element(By.ID, "minutes-here")
             browser.find_element(By.ID, "minutes-own-save").click()
