@@ -178,8 +178,6 @@ struct Shell {
     download: MenuItem<Wry>,
     /// The menu's « Afficher la barre d’enregistrement », in it only while the bar is hidden (D90).
     show_bar: MenuItem<Wry>,
-    /// When the bar was last moved: its place is kept once it stays still (D90).
-    bar_moved: Mutex<Option<Instant>>,
     /// The host the transcript being made is sent to, when a service hears it (D60).
     hearing_host: Mutex<Option<String>>,
     /// The host the minutes being written are sent to, when it is not this computer (D60).
@@ -497,6 +495,19 @@ fn main() {
             page_failed
         ])
         .setup(|app| {
+            // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
+            // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
+            #[cfg(not(target_os = "linux"))]
+            {
+                use tauri_plugin_window_state::StateFlags;
+                let kept = tauri_plugin_window_state::Builder::new()
+                    .with_state_flags(StateFlags::POSITION)
+                    .with_filter(|label| label == "small")
+                    .build();
+                if let Err(error) = app.handle().plugin(kept) {
+                    tracing::warn!(detail = %error, "shell.bar_place_unkept");
+                }
+            }
             let system = Language::system();
             // Wholeheard became Kitokey (D86), Summit Wholeheard (D28): what the user held under an earlier name, carried over
             // once, before anything is read; a failure leaves everything where it was, and says so.
@@ -637,7 +648,6 @@ fn main() {
                 menu,
                 download,
                 show_bar,
-                bar_moved: Mutex::new(None),
                 hearing_host: Mutex::new(None),
                 minutes_host: Mutex::new(None),
                 heard_here: Mutex::default(),
@@ -985,6 +995,19 @@ fn show_welcome(app: &AppHandle) {
 const BAR: (f64, f64) = (440.0, 48.0);
 /// As tall as the bar may grow: what it holds beyond that scrolls.
 const BAR_TALLEST: f64 = 720.0;
+/// The room around the pill for its shadow (D230), its sides, over it and under it: `--e2` reaches 12 px beside it and
+/// 22 under it; the window is clear there, as `body.small-window`'s padding (`window.css`). None on macOS, whose shadow
+/// the system draws outside the window.
+#[cfg(not(target_os = "macos"))]
+const BAR_ROOM: (f64, f64, f64) = (12.0, 4.0, 24.0);
+#[cfg(target_os = "macos")]
+const BAR_ROOM: (f64, f64, f64) = (0.0, 0.0, 0.0);
+
+/// The bar's window for a pill — or, opened, a card — so tall: the room for its shadow around it.
+fn bar_window(height: f64) -> tauri::LogicalSize<f64> {
+    let (side, over, under) = BAR_ROOM;
+    tauri::LogicalSize::new(BAR.0 + 2.0 * side, height + over + under)
+}
 
 /// The recording bar, in place of the full window, which is hidden: at rest, or showing the
 /// recording above the other windows (D35, D90).
@@ -1002,45 +1025,29 @@ fn show_small(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let recording = shell.recording.lock().unwrap().is_some();
     // Without the system's title bar (D90, board 8): moved by its handle, hidden by its own button.
-    let mut bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
+    // Where it was left: the window-state plugin places it as it is made (D231, `setup`).
+    let size = bar_window(BAR.1);
+    let bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
         .title("Kitokey")
-        .inner_size(BAR.0, BAR.1)
+        .inner_size(size.width, size.height)
         .decorations(false)
         .always_on_top(recording);
-    // Where it was left, where the system lets an application place itself (Windows, macOS) and
-    // a screen holds it still: GNOME chooses, and a screen gone leaves the system to choose too.
-    if !cfg!(target_os = "linux")
-        && let Some([x, y]) = shell.settings().bar_at
-        && on_a_screen(app, x, y)
-    {
-        bar = bar.position(f64::from(x), f64::from(y));
-    }
+    // A pill (D230): clear around it where a web page may be drawn so, the system's own rectangle and shadow taken
+    // away (Windows draws both around a window without its title bar); on macOS, `bar_rounded`.
+    #[cfg(not(target_os = "macos"))]
+    let bar = bar.transparent(true).shadow(false);
     if let Ok(window) = bar.build() {
+        bar_rounded(&window);
         bar_shown(app, true);
         let app = app.clone();
-        window.on_window_event(move |event| match event {
-            // GNOME says « Moved » at each configure, at (0, 0): no place to keep there.
-            tauri::WindowEvent::Moved(_) if !cfg!(target_os = "linux") => bar_moved(&app),
+        window.on_window_event(move |event| {
             // Closed by any path — the full window opened on a page, a notification —: nothing
             // left to show from the tray.
-            tauri::WindowEvent::Destroyed => bar_shown(&app, true),
-            _ => {}
+            if let tauri::WindowEvent::Destroyed = event {
+                bar_shown(&app, true);
+            }
         });
     }
-}
-
-/// Whether a screen of this computer holds the point, in logical pixels: a place kept on a screen
-/// since unplugged is not used.
-fn on_a_screen(app: &AppHandle, x: i32, y: i32) -> bool {
-    app.available_monitors().is_ok_and(|monitors| {
-        monitors.iter().any(|monitor| {
-            let scale = monitor.scale_factor();
-            let at = monitor.position().to_logical::<f64>(scale);
-            let size = monitor.size().to_logical::<f64>(scale);
-            let (x, y) = (f64::from(x), f64::from(y));
-            x >= at.x && y >= at.y && x < at.x + size.width && y < at.y + size.height
-        })
-    })
 }
 
 /// The tray's « Afficher la barre d’enregistrement »: in its menu while the bar is hidden, after the recording's
@@ -1051,44 +1058,6 @@ fn bar_shown(app: &AppHandle, shown: bool) {
     if !shown {
         let _ = shell.menu.insert(&shell.show_bar, 2);
     }
-}
-
-/// The bar moved: its place kept once it has stayed still half a second, not at each step of a drag.
-fn bar_moved(app: &AppHandle) {
-    let at = Instant::now();
-    *app.state::<Shell>().bar_moved.lock().unwrap() = Some(at);
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(500));
-        let shell = app.state::<Shell>();
-        if *shell.bar_moved.lock().unwrap() != Some(at) {
-            return;
-        }
-        let Some(window) = app.get_webview_window("small") else {
-            return;
-        };
-        // Minimized, Windows says it is at (-32000, -32000): no place the user left it.
-        if window.is_minimized().unwrap_or(true) {
-            return;
-        }
-        let (Ok(place), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
-            return;
-        };
-        let place = place.to_logical::<i32>(scale);
-        let _saving = shell.saving.lock().unwrap();
-        let Ok(mut settings) = shell.reread() else {
-            return;
-        };
-        if settings.bar_at == Some([place.x, place.y]) {
-            return;
-        }
-        settings.bar_at = Some([place.x, place.y]);
-        if let Some(file) = settings::file()
-            && settings::write(&file, &settings).is_ok()
-        {
-            *shell.settings.lock().unwrap() = settings;
-        }
-    });
 }
 
 /// A recording begins or ends: the small window, when open, is above the others while it runs
@@ -1990,13 +1959,48 @@ async fn small_window(app: AppHandle) {
 fn bar_fit(window: tauri::WebviewWindow, height: f64) {
     if window.label() == "small" && height.is_finite() {
         // Its size bounded to the one asked: the user does not resize the bar, its content does.
-        let size = tauri::LogicalSize::new(BAR.0, height.clamp(BAR.1, BAR_TALLEST));
-        let _ = window.set_min_size(Some(tauri::LogicalSize::new(BAR.0, BAR.1)));
-        let _ = window.set_max_size(Some(tauri::LogicalSize::new(BAR.0, BAR_TALLEST)));
+        let size = bar_window(height.clamp(BAR.1, BAR_TALLEST));
+        let _ = window.set_min_size(Some(bar_window(BAR.1)));
+        let _ = window.set_max_size(Some(bar_window(BAR_TALLEST)));
         let _ = window.set_size(size);
         let _ = window.set_min_size(Some(size));
         let _ = window.set_max_size(Some(size));
+        bar_rounded(&window);
     }
+}
+
+/// On macOS, the bar a pill by AppKit's public API alone (D230): a web page is drawn through a clear window only by
+/// Tauri's `macOSPrivateApi`, which the App Store refuses (Review Guidelines 2.5.1). The window's view is clipped to a
+/// rounded rectangle whose radius is half the row's height — the pill, or opened, the card the style draws —, the
+/// window clear around it, and the system draws its shadow from that shape, again at each size. Elsewhere, nothing:
+/// the window is clear and the style draws the pill.
+fn bar_rounded(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSColor, NSWindow};
+        let Ok(pointer) = window.ns_window() else {
+            return;
+        };
+        // An address, not a pointer, crosses to the main thread, where AppKit is used.
+        let pointer = pointer as usize;
+        let _ = window.run_on_main_thread(move || {
+            // SAFETY: Tauri's own NSWindow for this window, alive while the window is, used on the main thread.
+            let window = unsafe { &*(pointer as *const NSWindow) };
+            window.setOpaque(false);
+            window.setBackgroundColor(Some(&NSColor::clearColor()));
+            if let Some(view) = window.contentView() {
+                view.setWantsLayer(true);
+                if let Some(layer) = view.layer() {
+                    layer.setCornerRadius(BAR.1 / 2.0);
+                    layer.setMasksToBounds(true);
+                }
+            }
+            window.setHasShadow(true);
+            window.invalidateShadow();
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 /// The bar's handle, or its row, pressed (D90): the system moves the bar as the pointer goes.

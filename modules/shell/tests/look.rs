@@ -658,14 +658,13 @@ fn rules(style: &str) -> Vec<(String, String)> {
 }
 
 /// What draws a recording, the one use of the red (D89): the header's button and the name's dot while it
-/// records, a row's live chip, the bar's ● and ■, its handle's dot while it records (D90).
-const RECORDING: [&str; 6] = [
+/// records, a row's live chip, the bar's handle's dot while it records (D90); the bar's actions are the accent's since
+/// D230.
+const RECORDING: [&str; 4] = [
     ".brand.live #name-dot",
     ".chip.live",
     ".act #record.live",
     "#small .handle.live .dot",
-    "#small .record",
-    "#small .record .record-dot",
 ];
 
 /// CSS Color 4's named colours, its table of 148 (https://www.w3.org/TR/css-color-4/#named-colors):
@@ -2632,6 +2631,30 @@ fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
             &["canvastext"]
         ),
         ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+    );
+}
+
+/// D230: the recording bar is a pill drawn by its ground and its shadow, in a clear window. Forced colours drop the shadow
+/// and paint the ground Canvas (CSS Color Adjust 1 §3.1), so the pill — and the sound check the small window draws in its
+/// place — keeps an edge in the system's text colour; « Stop »'s square is drawn by its background, and opts out as a
+/// voice's mark does, its `currentColor` then the button's text colour. Read here: WebKitGTK keeps no
+/// `forced-color-adjust` in its CSSOM.
+#[test]
+fn under_forced_colours_the_recording_bar_keeps_its_edge_and_stop_its_square() {
+    let forced = under_forced_colours(STYLE);
+    for one in [".recording-bar", "body.small-window .check-sound"] {
+        assert!(
+            forced_gives(&forced, one, &["border", "border-color"], &["canvastext"]),
+            "{one}: no border in CanvasText under forced colours"
+        );
+    }
+    assert!(
+        forced.iter().any(|(selector, body)| selector == ".recording-bar .stop-square"
+            && body
+                .split(';')
+                .filter_map(|part| part.split_once(':'))
+                .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
+        ".recording-bar .stop-square: no `forced-color-adjust: none` under forced colours"
     );
 }
 
