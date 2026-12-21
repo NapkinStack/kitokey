@@ -173,9 +173,6 @@ jobs:
           if sandboxed $$; then echo "::error::sandbox_check says the runner's shell is sandboxed"; exit 1; fi
           # The shell sandboxed within 10 s of its start; its pid kept. The kernel's words of Kitokey on failure.
           kernel() { log show --start "$1" --style compact --debug --predicate "process == \"kernel\" AND $2"; }
-          # PROBE #1782, removed before merge: the kernel's « Sandbox apply » line missed while the process is
-          # sandboxed, as in run 50701661626.
-          log() { command log "$@" | grep -v 'Sandbox apply: kitokey\['; }
           running_sandboxed() {
             for _ in $(seq 10); do
               pid=$(pgrep -x kitokey) && sandboxed "$pid" && echo "kitokey[$pid] sandboxed" && return 0
