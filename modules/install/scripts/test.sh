@@ -388,6 +388,21 @@ check("it waits for the build's processing, then offers it to the internal group
 done, seen, _ = testflight(["PROCESSING", "INVALID"])
 check("a build App Store Connect refused is offered to no one, and the run says so",
       done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
+# A build uploaded, then failed by a check after it, is offered to no one: the run's summary says which (D140 c1).
+workflow_path = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", ".github", "workflows", "macos-app.yml")
+workflow = open(workflow_path, encoding="utf-8").read()
+outcomes = {"store": "success", "whisper": "success", "changed": "success", "metal": "failure", "kept": "skipped"}
+said = subprocess.run([sys.executable, os.path.join(mac, "skipped.py"), workflow_path], capture_output=True, text=True,
+                      env={**os.environ, "STEPS": json.dumps({step: {"outcome": o} for step, o in outcomes.items()})})
+check("a check failed after the upload: « TestFlight skipped: <its name> failed » (D140 c1)",
+      said.returncode == 0 and said.stdout.strip()
+      == "TestFlight skipped: Whisper on Metal against the processor, words wrong and their times failed.", said)
+app = workflow.split("\n  app:\n", 1)[-1].split("\n  testflight:\n", 1)[0]
+after = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[1:]
+check("every step after the upload has its id, and the last says, on a failure after an upload, why TestFlight is skipped",
+      after and all("\n        id: " in step for step in after[:-1])
+      and "if: failure() && steps.store.outputs.uploaded == 'true'" in after[-1] and "STEPS: ${{ toJSON(steps) }}" in after[-1]
+      and "mac/skipped.py .github/workflows/macos-app.yml >>\"$GITHUB_STEP_SUMMARY\"" in after[-1], after[-1:])
 # The Mac App Store's listing (D140 c2): docs/store/mac-listing.md, its fields within App Store Connect's limits in
 # English and in French, its notes for App Review on 2.4.5 (iv) and 4.2.3 (i), D137's four views at a Mac's size.
 docs = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", "docs", "store")

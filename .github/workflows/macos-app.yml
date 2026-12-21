@@ -325,6 +325,7 @@ jobs:
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
       - name: Whisper on the Mac, and where it ran
+        id: whisper
         run: |
           model=$RUNNER_TEMP/ggml-small-q8_0.bin
           # The model the app offers as « faster », its sum as the shell's registry holds it.
@@ -354,6 +355,7 @@ jobs:
       # headset condition, heard by the Metal build and by the processor build — the module built without
       # `metal` — then words wrong (bench/counts.py), Metal at most one point above, each word at its time.
       - name: Whisper on Metal against the processor, words wrong and their times
+        id: metal
         if: steps.changed.outputs.whisper == 'true'
         env:
           # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
@@ -408,12 +410,20 @@ jobs:
           EOF
 
       - name: The app, kept for the colleagues
+        id: kept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kitokey-macos-arm64
           path: dist/install/Kitokey-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
+
+      # D140: a build uploaded, then failed by a check after it, is not offered on TestFlight; the summary says which.
+      - name: TestFlight, skipped after a failed check
+        if: failure() && steps.store.outputs.uploaded == 'true'
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 modules/install/mac/skipped.py .github/workflows/macos-app.yml >>"$GITHUB_STEP_SUMMARY"
 
   # D140's first criterion: the build the app job uploaded, once App Store Connect has processed it, offered on
   # TestFlight to the internal testers (mac/testflight.py). Calls to an API alone: a Linux runner.
