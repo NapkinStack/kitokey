@@ -734,6 +734,10 @@ pub struct Window {
     /// Shows: a meeting's page, as a label. When: a voice told apart within a side. At most: about
     /// 12 characters. Placeholders: {} number.
     pub voice: &'static str,
+    /// A voice the voices step told on the call's track (D202).
+    /// Shows: a meeting's page, as a label. When: a line of the call whose voice the voices step told. At most: about
+    /// 12 characters. Placeholders: {} number.
+    pub voice_told: &'static str,
     /// Shows: a meeting's page, as a label. When: legend of the speaking-time drawing. At most: no
     /// limit. Placeholders: none.
     pub here_described: &'static str,
@@ -767,7 +771,8 @@ pub struct Window {
     /// At most: about 25 characters. Placeholders: none.
     pub who_line_only: &'static str,
     /// Shows: a meeting's page, as a choice. When: a line's speaker being named, the name for every line of its
-    /// voice. At most: about 35 characters. Placeholders: none.
+    /// voice, with how many lines it holds when the voices step told it. At most: about 40 characters. Placeholders: {}
+    /// number of lines.
     pub who_everywhere: &'static str,
     /// Shows: a meeting's page, as an error under the field, what was typed kept. When: a line's speaker named with
     /// nothing but spaces. At most: one line. Placeholders: none.
@@ -900,8 +905,8 @@ pub struct Window {
     /// computer. At most: one line. Placeholders: none.
     pub offered_fetch: &'static str,
     /// Shows: a meeting's summary card and Settings' list of models to download, as a button (D143), its
-    /// size in the caption under it (D165). When: Ollama does not answer and `kitokey-llm`'s summary engine
-    /// can be fetched. At most: 28 characters (D165). Placeholders: none.
+    /// size in the caption under it (D165). When: `kitokey-llm`'s summary engine is not here and can be
+    /// fetched. At most: 28 characters (D165). Placeholders: none.
     pub llm_offer: &'static str,
     /// Shows: under that button, and under the transcription model's in Settings (D145), its size and
     /// where it is fetched from (D126's welcome caption, #1461, D165). When: the button is offered. At most:
@@ -921,27 +926,20 @@ pub struct Window {
     /// downloaded. At most: one line. Placeholders: none.
     pub fetching_writing: &'static str,
     /// Shows: a confidential meeting's summary card, before the button that fetches the summary
-    /// engine (D143). When: Ollama does not answer, and the engine can be fetched. At most: one line.
+    /// engine (D143). When: its model is not here, and the engine can be fetched. At most: one line.
     /// Placeholders: none.
     pub llm_needed: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, the Whisper model chosen, in the
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
     pub model_chosen_missing: &'static str,
-    /// The minutes' model of the list, fetched by Ollama (D37): its size, what it is good for,
-    /// and Ollama needed when none answers.
+    /// The minutes' model of the list, Kitokey's own engine's (D143, D219): its size, what it is good for.
     /// Shows: Settings, « Modèles », models to download, the summary's model's size. When: always.
     /// At most: one line. Placeholders: none.
-    pub offered_ollama_size: &'static str,
-    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for.
-    /// When: always. At most: one line. Placeholders: none.
-    pub offered_ollama_good: &'static str,
-    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When: no
-    /// Ollama answers, Kitokey's own engine runs it (D143). At most: one line. Placeholders: none.
+    pub offered_llm_size: &'static str,
+    /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When:
+    /// always; also Settings' summary step, « On this computer » (D219). At most: one line. Placeholders: none.
     pub offered_llm_good: &'static str,
-    /// Shows: Settings, « Modèles », models to download, beside the summary's model. When: no
-    /// Ollama answers on this computer. At most: one line. Placeholders: none.
-    pub offered_needs_ollama: &'static str,
     /// The list read again on the user's gesture (D40): the button, its host filled in; and
     /// what is said when it could not be.
     /// Shows: Settings, « Modèles », models to download, a button: the list read again, its host
@@ -1246,10 +1244,6 @@ pub struct Window {
     /// Shows: a meeting's page, as a status. When: written by the summary model when an action has
     /// no owner/date; MATCHED by code. At most: no limit. Placeholders: none.
     pub unsettled: &'static str,
-    /// A model of this computer that holds the minutes' form, as Settings offer it ({}).
-    /// Shows: Settings, « Modèles », the summary's step, a model of this computer in the list.
-    /// When: it holds the summary's form. At most: one line. Placeholders: {} the model.
-    pub model_recommended: &'static str,
     /// A meeting's player (D26): its button, both ways, and why a meeting has none.
     /// Shows: a meeting's page, as a button. When: player button at rest. At most: about 12
     /// characters. Placeholders: none.
@@ -1500,10 +1494,6 @@ pub struct Window {
     /// The first run's third card (D122). Shows: an engine card, as its name. When: the first run.
     /// At most: about 20 characters. Placeholders: none.
     pub engine_online_kind: &'static str,
-    /// An engine Kitokey does not ship, on this computer, by its role (D145: never its name). Shows:
-    /// an engine card, as its name. When: Ollama's models. At most: about 20 characters.
-    /// Placeholders: none.
-    pub engine_external: &'static str,
     /// An online engine at an address no known service names, by its role (D145). Shows: an engine
     /// card, as its name. When: the person's own server. At most: about 20 characters.
     /// Placeholders: none.
@@ -1525,11 +1515,8 @@ pub struct Window {
     /// An engine's state (D122). Shows: an engine card, as its state. When: its model to download
     /// first. At most: about 25 characters. Placeholders: {} its size.
     pub engine_download: &'static str,
-    /// An engine's state (D122). Shows: an engine card, as its state. When: its program not on this
-    /// computer. At most: about 20 characters. Placeholders: none.
-    pub engine_install: &'static str,
     /// An engine's state when its size is not known (D122). Shows: an engine card, as its state.
-    /// When: its model to download first, Ollama's. At most: about 20 characters. Placeholders: none.
+    /// When: its model to download first, its size not known. At most: about 20 characters. Placeholders: none.
     pub engine_download_unsized: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: an online service with
     /// no key kept. At most: about 20 characters. Placeholders: none.
@@ -1738,13 +1725,19 @@ pub struct Window {
     /// Shows: Settings, « Formats », the names of its two groups: the person's own, then the built-in
     /// ones. When: always. At most: about 20 characters each. Placeholders: none.
     pub formats_groups: [&'static str; 2],
+    /// Shows: Settings, « Formats », the tile that makes a format, and the editor's title for it.
+    /// When: always. At most: about 20 characters. Placeholders: none.
+    pub format_new: &'static str,
+    /// Shows: Settings, « Formats », under « New format ». When: the person has no format of their
+    /// own. At most: about 70 characters. Placeholders: none.
+    pub format_new_says: &'static str,
     /// Shows: Settings, « Formats », the name of a card's ⋯ button, read by a screen reader and in
     /// its tooltip. When: always. At most: about 50 characters. Placeholders: {} the format's name.
     pub format_more: &'static str,
-    /// Shows: a format's ⋯ menu, its actions: use by default, duplicate, delete (the person's own,
-    /// asked first), hide (a built-in one). When: the menu is open. At most: about 20 characters
-    /// each. Placeholders: none.
-    pub format_actions: [&'static str; 4],
+    /// Shows: a format's ⋯ menu, its actions: edit (the person's own), use by default, duplicate,
+    /// delete (the person's own, asked first), hide (a built-in one). When: the menu is open.
+    /// At most: about 20 characters each. Placeholders: none.
+    pub format_actions: [&'static str; 5],
     /// Shows: Settings, « Formats », before the built-in formats hidden. When: one is hidden.
     /// At most: about 40 characters. Placeholders: none.
     pub formats_hidden: &'static str,
@@ -1754,11 +1747,43 @@ pub struct Window {
     /// Shows: Settings, « Formats », the name of a format's copy. When: a format is duplicated.
     /// At most: 40 characters, the name cut to fit. Placeholders: {} the format's name.
     pub format_copy: &'static str,
-    /// Shows: Settings, « Formats », under the list. When: a copy's name is another of the
-    /// person's formats'. At most: about 100 characters. Placeholders: {} the copy's name.
+    /// Shows: the format editor's title, for one of the person's own. When: « Edit ». At most: about
+    /// 30 characters. Placeholders: none.
+    pub format_edit_title: &'static str,
+    /// Shows: the format editor, the labels of its name and of its list of sections. When: the
+    /// editor is open. At most: about 30 characters each. Placeholders: none.
+    pub format_fields: [&'static str; 2],
+    /// Shows: the format editor, a section's two fields: its title, and what goes in it. When: the
+    /// editor is open. At most: about 40 characters each. Placeholders: {} the section's place.
+    pub format_section_fields: [&'static str; 2],
+    /// Shows: the format editor, beside each section, the choice of the one holding the actions.
+    /// When: the editor is open. At most: about 40 characters. Placeholders: none.
+    pub format_holds_actions: &'static str,
+    /// Shows: the format editor, a section's buttons, read by a screen reader and in their tooltips:
+    /// up, down, removed. When: the editor is open. At most: about 40 characters each.
+    /// Placeholders: {} the section's place.
+    pub format_section_moves: [&'static str; 3],
+    /// Shows: the format editor, the button that adds a section. When: fewer than six sections.
+    /// At most: about 40 characters. Placeholders: {} the sections there are, then {} the most.
+    pub format_add: &'static str,
+    /// Shows: the format editor, an information banner: a summary does not judge a person (#1309's
+    /// follow-up; the AI Act, Annex III 4). When: always. At most: about 200 characters.
+    /// Placeholders: none.
+    pub format_judging: &'static str,
+    /// Shows: the format editor's button that saves it. When: always. At most: about 25 characters.
+    /// Placeholders: none.
+    pub format_save: &'static str,
+    /// Shows: the format editor, under the name. When: the name is refused, empty or too long.
+    /// At most: about 60 characters. Placeholders: none.
+    pub format_refused_name: &'static str,
+    /// Shows: the format editor, under the name. When: another of the person's formats has it.
+    /// At most: about 100 characters. Placeholders: {} the name typed.
     pub format_refused_taken: &'static str,
-    /// Shows: Settings, « Formats », under the list. When: a change is refused: the formats changed
-    /// meanwhile. At most: about 110 characters. Placeholders: none.
+    /// Shows: the format editor, under a section. When: its title or what it holds is refused.
+    /// At most: about 140 characters. Placeholders: {} the section's place.
+    pub format_refused_section: &'static str,
+    /// Shows: Settings, « Formats », or the editor. When: a change is refused for a reason no field
+    /// names: the formats changed meanwhile. At most: about 110 characters. Placeholders: none.
     pub format_refused_other: &'static str,
     /// Shows: Settings, « Formats », under the list. When: the formats could not be read. At most:
     /// no limit. Placeholders: {} failure sentence.
@@ -1905,16 +1930,13 @@ pub struct Window {
     /// Shows: a meeting's page, its transcript's card, as a button (#933). When: the transcript was not made.
     /// At most: one line in the card. Placeholders: none.
     pub transcript_try_again: &'static str,
-    /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made, or
-    /// Ollama did not answer. At most: one line in the card. Placeholders: none.
+    /// Shows: a meeting's page, its summary's card, as a button (#933). When: the summary was not made.
+    /// At most: one line in the card. Placeholders: none.
     pub minutes_try_again: &'static str,
     /// Shows: a meeting's page, its transcript's card, as a button (#933), its size and host in the caption
     /// under it (D145, D165). When: the model is missing; once fetched, the transcript is made. At most: 28
     /// characters (D165). Placeholders: none.
     pub transcript_fetch_then: &'static str,
-    /// Shows: a meeting's page, its summary's card, as a button (#933). When: Ollama holds no model; once
-    /// fetched, the summary is made. At most: one line. Placeholders: none (D145: never the model's id).
-    pub minutes_fetch_then: &'static str,
     /// Shows: the sidebar, as a list label. When: row: minutes being written. At most: 18
     /// characters. Placeholders: none.
     pub chip_making: &'static str,
@@ -1971,14 +1993,29 @@ pub struct Window {
     /// making's line, until the next gesture on it. When: the shell refused to end or take out the
     /// making. At most: no limit. Placeholders: {} why it was refused.
     pub making_cancel_failed: &'static str,
-    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92). Shows: in a
-    /// meeting's page bar, after the step. When: both steps' speeds are known and more than thirty
-    /// seconds are left. At most: « about 100 min ». Placeholders: {} the minutes, rounded.
+    /// What is left of a meeting's making, in minutes, from the speeds measured here (D92, D232). Shows: in a
+    /// meeting's progress card, after the step running. When: both steps' speeds are known, more than thirty
+    /// seconds are left, and the step has run 10 s. At most: « about 100 min left ». Placeholders: {} the
+    /// minutes, rounded.
     pub making_left: &'static str,
-    /// The step to come, under a meeting's page bar while its transcript is made and its summary will
-    /// follow (D153, the audit's mock §1). Shows: a meeting's page, the bar's caption. When: the
-    /// transcript is made and a summary is to follow it. At most: as written. Placeholders: none.
-    pub making_then_minutes: &'static str,
+    /// The voices step running, said as the task of a meeting's progress card (D232, D218's screen 11). Shows:
+    /// a meeting's page, the card's task line. When: the voices step runs and no other step of the card does.
+    /// At most: as written. Placeholders: none.
+    pub voices_making: &'static str,
+    /// The voices step's name among the card's steps (D232), beside « Transcription » and « Compte rendu ».
+    /// Shows: a meeting's progress card. When: the voices step runs, or follows the transcript. At most: as
+    /// written. Placeholders: none.
+    pub step_voices: &'static str,
+    /// A step's state once done, after its name, agreeing with it: the transcript's, the voices', the
+    /// summary's (D232). Shows: a meeting's progress card, beside a check. When: that step is done while
+    /// another runs. At most: as written. Placeholders: none.
+    pub step_done: [&'static str; 3],
+    /// A step's state while it runs, after its name (D232). Shows: a meeting's progress card. When: that
+    /// step runs. At most: as written. Placeholders: none.
+    pub step_running: &'static str,
+    /// A step's state while it waits for the one before, after its name (D232). Shows: a meeting's progress
+    /// card. When: that step is to come. At most: as written. Placeholders: none.
+    pub step_next: &'static str,
     /// Said on its page once the user cancelled its transcript, or its minutes: what was there stays.
     /// Shows: a meeting's page, where its transcript is. When: the user cancelled its transcript.
     /// At most: no limit. Placeholders: none.
@@ -2047,9 +2084,6 @@ pub struct Window {
     /// Shows: the agreement before a meeting leaves, as a link. When: alternative: write locally.
     /// At most: no limit. Placeholders: none.
     pub agree_local: &'static str,
-    /// Shows: the agreement before a meeting leaves, as a button. When: confirm local writing.
-    /// At most: about 30 characters. Placeholders: none.
-    pub agree_local_write: &'static str,
     /// The global shortcut: its keys as granted, none granted, where it changes, the button there.
     /// Shows: Settings, « Général », a row: its name, then its line under it. When: always. At
     /// most: one line for the name, the line wraps. Placeholders: none.
@@ -2071,7 +2105,7 @@ pub struct Window {
     /// model is a service's. At most: no limit. Placeholders: {} the host.
     pub test_sends: &'static str,
     /// Shows: Settings, « Modèles », the summary's step, beside « Tester » while it asks. When: the
-    /// model is this computer's Ollama's (#1080): no address said. At most: no limit. Placeholders: none.
+    /// model is a server of this computer's (#1080): no address said. At most: no limit. Placeholders: none.
     pub test_sends_here: &'static str,
     /// Shows: Settings, « Modèles », beside « Tester » or a key's test. When: while it asks. At
     /// most: one line. Placeholders: none.
@@ -2133,14 +2167,6 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the summary's step, the line under its choice. When: a service
     /// writes the summary. At most: one line. Placeholders: none.
     pub where_online: &'static str,
-    /// The model saved, which this computer's Ollama does not have ({} the model).
-    /// Shows: Settings, « Modèles », the summary's step, under its choice. When: the model saved is
-    /// not in Ollama. At most: no limit. Placeholders: {} the model.
-    pub ollama_lacks: &'static str,
-    /// This computer's Ollama, saved, not answering — or answering with no model.
-    /// Shows: Settings, « Modèles », the summary's step, under its choice. When: Ollama is saved
-    /// and does not answer, or has no model. At most: no limit. Placeholders: none.
-    pub ollama_silent: &'static str,
     /// The first run's assistant (D58): its question, who writes the minutes, the setting said
     /// plainly, and its way back from Settings. Each answer is its name and its line.
     /// Shows: the first run's assistant (D58), above its question. When: always. At most: one line.
@@ -2209,13 +2235,10 @@ pub struct Window {
     /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is off. At
     /// most: one line. Placeholders: none.
     pub welcome_reminder_off: &'static str,
-    /// Shows: the first run's assistant and a meeting's page, as an error. When: Ollama not
-    /// answering: minutes wait. At most: no limit. Placeholders: none.
-    pub welcome_ollama_silent: &'static str,
-    /// Ollama answers without the summary's engine, said as such (D145).
-    /// Shows: the first run's assistant (D58), its last step, under its rows. When: Ollama answers
-    /// without the summary's model. At most: no limit. Placeholders: none.
-    pub welcome_ollama_lacks: &'static str,
+    /// Kitokey's own engine's model not here yet, said as the summary's engine (D145, D219).
+    /// Shows: the first run's assistant (D58), its last step, under its rows; Settings' summary step,
+    /// « On this computer ». When: the summary is written here and the engine's model is not here. At most: no limit. Placeholders: none.
+    pub engine_not_here: &'static str,
     /// The gesture alone, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »); its size
     /// is the caption beside it, `fetch_once_from`, never in the label (D174).
     /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
@@ -2378,7 +2401,7 @@ pub struct Window {
     pub context_not_saved: &'static str,
     /// A meeting said confidential (D60): the switch's name and its words; the list's word beside
     /// the lock; what had left before ({} what, then each: the sound, the transcript, {} a host);
-    /// the switch not saved; the minutes waiting for Ollama holding no model, and the fetch of {}.
+    /// the switch not saved; the minutes waiting for Kitokey's own engine's model.
     /// Shows: a meeting's page and the recording bar, as a label. When: switch name. At most: about
     /// 24 characters. Placeholders: none.
     pub confidential_name: &'static str,
@@ -2403,9 +2426,9 @@ pub struct Window {
     /// Shows: a meeting's page, as an error. When: switch not saved. At most: no limit.
     /// Placeholders: none.
     pub confidential_not_saved: &'static str,
-    /// Shows: a meeting's page, as an error. When: confidential + Ollama has no model. At most: no
+    /// Shows: a meeting's page, as an error. When: confidential + Kitokey's own engine's model not here, nor offered. At most: no
     /// limit. Placeholders: none.
-    pub confidential_ollama_empty: &'static str,
+    pub confidential_engine_missing: &'static str,
 }
 
 pub fn window(language: Language) -> Window {
@@ -2508,6 +2531,7 @@ pub fn window(language: Language) -> Window {
             here: "You",
             remote: "Others",
             voice: "voice {}",
+            voice_told: "Voice {}",
             here_described: "You (your microphone)",
             remote_described: "Others (the call’s audio)",
             speakers_open: "Name the speakers…",
@@ -2518,7 +2542,7 @@ pub fn window(language: Language) -> Window {
             who_change: "{}: change who speaks at {}",
             who_field: "Who speaks on this line?",
             who_line_only: "This line only",
-            who_everywhere: "Every line of this voice",
+            who_everywhere: "Every line of this voice ({})",
             who_empty: "Type a name, or press Escape to cancel.",
             who_failed: "Name not saved: {}",
             voices_lost_one: "1 named line was not found in this version. The previous version keeps it.",
@@ -2575,10 +2599,8 @@ pub fn window(language: Language) -> Window {
             fetching_writing: "Downloading the summary engine",
             llm_needed: "This summary is written on this computer. Download its engine once.",
             model_chosen_missing: "{} (not downloaded yet)",
-            offered_ollama_size: "about 5 GB",
-            offered_ollama_good: "For summaries, on this computer, with an external engine",
+            offered_llm_size: "about 5 GB",
             offered_llm_good: "For summaries, on this computer",
-            offered_needs_ollama: "Install Ollama (free)",
             offered_refresh: "Refresh list ({})",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
@@ -2703,7 +2725,6 @@ pub fn window(language: Language) -> Window {
             ],
             actions_cells: ["Who", "What", "When"],
             unsettled: "not specified",
-            model_recommended: "{} (recommended)",
             play: "Play",
             pause: "Pause",
             time_listen: "Play from {}",
@@ -2789,7 +2810,6 @@ pub fn window(language: Language) -> Window {
             engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
             engine_online_kind: "Online service",
-            engine_external: "External engine",
             engine_yours: "Your server",
             engine_apple: "Apple’s transcription",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
@@ -2797,7 +2817,6 @@ pub fn window(language: Language) -> Window {
             engine_ready: "Ready",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
-            engine_install: "To install",
             engine_key: "Key missing",
             engine_details: "Details",
             first_title: "Two questions, and you’re ready.",
@@ -2895,12 +2914,24 @@ pub fn window(language: Language) -> Window {
             formats_title: "Formats",
             formats_intro: "The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.",
             formats_groups: ["Yours", "Built in"],
+            format_new: "New format",
+            format_new_says: "Starts from Standard. Or duplicate a built-in one below.",
             format_more: "More actions for {}",
-            format_actions: ["Use by default", "Duplicate", "Delete", "Hide"],
+            format_actions: ["Edit", "Use by default", "Duplicate", "Delete", "Hide"],
             formats_hidden: "Hidden, not offered on meetings:",
             format_show: "Show {}",
             format_copy: "{} copy",
+            format_edit_title: "Edit the format",
+            format_fields: ["Name", "Sections, in their order"],
+            format_section_fields: ["Title of section {}", "What section {} holds"],
+            format_holds_actions: "This section holds the actions",
+            format_section_moves: ["Move section {} up", "Move section {} down", "Remove section {}"],
+            format_add: "Add a section ({} of {})",
+            format_judging: "A summary says what was said, not what a person is worth. A section that judges someone (“Candidate’s assessment”) will be written, but reread it before sharing it.",
+            format_save: "Save the format",
+            format_refused_name: "Give the format a name, of 40 characters at most.",
             format_refused_taken: "Another of your formats is already called “{}”. Choose another name.",
+            format_refused_section: "Section {}: give it a title of 40 characters at most, and say what it holds in one line of 200 characters at most.",
             format_refused_other: "This change was not made: the formats changed meanwhile, and are shown as they stand.",
             formats_not_read: "Couldn’t load the formats: {}",
             format_delete: [
@@ -2954,7 +2985,6 @@ pub fn window(language: Language) -> Window {
             transcript_try_again: "Try the transcript again",
             minutes_try_again: "Try the summary again",
             transcript_fetch_then: "Set up transcription",
-            minutes_fetch_then: "Download the engine and write the summary",
             chip_making: "Summary…",
             ring_making: "Summary in progress",
             chip_waiting: "Waiting",
@@ -2972,8 +3002,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "Waiting for the transcription model (downloading).",
             making_cancel: "Cancel",
             making_cancel_failed: "Kitokey could not cancel: {}",
-            making_left: "about {} min",
-            making_then_minutes: "Step 1 of 2, then the summary",
+            making_left: "about {} min left",
+            voices_making: "Telling the voices apart",
+            step_voices: "Voices",
+            step_done: ["done", "done", "done"],
+            step_running: "in progress",
+            step_next: "next",
             transcript_stopped: "Transcription stopped. You can start it again, with another model if you like.",
             minutes_stopped: "Minutes stopped. You can start them again, with another model if you like.",
             record_start: "Start recording",
@@ -2994,7 +3028,6 @@ pub fn window(language: Language) -> Window {
             agree_send: "Send and write",
             agree_not: "Don’t send",
             agree_local: "Write the summary on this computer instead",
-            agree_local_write: "Write the summary here",
             shortcut: ["Keyboard shortcut", "Starts or stops a recording from anywhere."],
             shortcut_none: "No shortcut set",
             shortcut_where: "You can change it in your system’s keyboard settings.",
@@ -3023,8 +3056,6 @@ pub fn window(language: Language) -> Window {
             key_test: "Check the key",
             save: "Save",
             where_online: "Online (the transcript text is sent)",
-            ollama_lacks: "The external engine doesn’t have {} on this computer. Pick another from the list, or download it.",
-            ollama_silent: "The external engine isn’t responding, or has nothing to write with. Open Ollama, then try again.",
             welcome_title: "Let’s set up Kitokey with one question.",
             welcome_question: "Do your meetings cover confidential topics?",
             welcome_examples: "Clients, HR, health, legal, unpublished figures…",
@@ -3052,8 +3083,7 @@ pub fn window(language: Language) -> Window {
             welcome_online_chosen: "An online service",
             welcome_reminder_on: "Remind me to tell participants at the start",
             welcome_reminder_off: "Off (you can turn it on in Settings)",
-            welcome_ollama_silent: "The engine on this computer isn’t responding, so the summary will wait.",
-            welcome_ollama_lacks: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
+            engine_not_here: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
             welcome_fetch: "Set up transcription",
             welcome_fetch_from: "From {}, verified before use.",
             welcome_done: "Finish",
@@ -3121,7 +3151,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "the transcript to {}",
             confidential_left_summary: "the summary to “{}”",
             confidential_not_saved: "Couldn’t mark the meeting as confidential. Try again.",
-            confidential_ollama_empty: "The summary engine is missing, so the summary will wait.",
+            confidential_engine_missing: "The summary engine is missing, so the summary will wait.",
         },
         Language::French => Window {
             locale: "fr",
@@ -3221,6 +3251,7 @@ pub fn window(language: Language) -> Window {
             here: "Vous",
             remote: "Les autres",
             voice: "voix {}",
+            voice_told: "Voix {}",
             here_described: "Vous (votre micro)",
             remote_described: "Les autres (le son de l’appel)",
             speakers_open: "Nommer les intervenants…",
@@ -3231,7 +3262,7 @@ pub fn window(language: Language) -> Window {
             who_change: "{}\u{a0}: changer qui parle à {}",
             who_field: "Qui parle sur cette ligne\u{202f}?",
             who_line_only: "Cette ligne seulement",
-            who_everywhere: "Toutes les lignes de cette voix",
+            who_everywhere: "Toutes les lignes de cette voix ({})",
             who_empty: "Saisissez un nom, ou appuyez sur Échap pour annuler.",
             who_failed: "Nom non enregistré\u{a0}: {}",
             voices_lost_one: "1 ligne nommée n’a pas été retrouvée dans cette version. La version précédente la garde.",
@@ -3291,10 +3322,8 @@ pub fn window(language: Language) -> Window {
             fetching_writing: "Téléchargement du moteur de rédaction",
             llm_needed: "Ce compte rendu s’écrit sur cet ordinateur. Téléchargez son moteur une seule fois.",
             model_chosen_missing: "{} (pas encore téléchargé)",
-            offered_ollama_size: "environ 5 Go",
-            offered_ollama_good: "Pour le compte rendu, sur cet ordinateur, avec un moteur externe",
+            offered_llm_size: "environ 5 Go",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
-            offered_needs_ollama: "Installez Ollama (gratuit)",
             offered_refresh: "Actualiser la liste ({})",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",
@@ -3427,7 +3456,6 @@ pub fn window(language: Language) -> Window {
             ],
             actions_cells: ["Qui", "Quoi", "Pour quand"],
             unsettled: "non précisé",
-            model_recommended: "{} (recommandé)",
             play: "Écouter",
             pause: "Pause",
             time_listen: "Écouter à partir de {}",
@@ -3513,7 +3541,6 @@ pub fn window(language: Language) -> Window {
             engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
             engine_online_kind: "Service en ligne",
-            engine_external: "Moteur externe",
             engine_yours: "Votre serveur",
             engine_apple: "Transcription d’Apple",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
@@ -3521,7 +3548,6 @@ pub fn window(language: Language) -> Window {
             engine_ready: "Prêt",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
-            engine_install: "À installer",
             engine_key: "Clé manquante",
             engine_details: "Détails",
             first_title: "Deux questions, et c’est prêt.",
@@ -3629,12 +3655,24 @@ pub fn window(language: Language) -> Window {
             formats_title: "Formats",
             formats_intro: "La forme dans laquelle un compte rendu est rédigé\u{a0}: ses sections, dans leur ordre. L’un sert par défaut\u{202f}; chaque réunion peut en prendre un autre.",
             formats_groups: ["Les vôtres", "Intégrés"],
+            format_new: "Nouveau format",
+            format_new_says: "Part du format Standard. Ou dupliquez un format intégré ci-dessous.",
             format_more: "Plus d’actions pour {}",
-            format_actions: ["Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
+            format_actions: ["Modifier", "Utiliser par défaut", "Dupliquer", "Supprimer", "Masquer"],
             formats_hidden: "Masqués, non proposés sur les réunions\u{a0}:",
             format_show: "Afficher {}",
             format_copy: "{} (copie)",
+            format_edit_title: "Modifier le format",
+            format_fields: ["Nom", "Sections, dans leur ordre"],
+            format_section_fields: ["Titre de la section {}", "Ce que contient la section {}"],
+            format_holds_actions: "Cette section porte les actions",
+            format_section_moves: ["Monter la section {}", "Descendre la section {}", "Retirer la section {}"],
+            format_add: "Ajouter une section ({} sur {})",
+            format_judging: "Un compte rendu dit ce qui a été dit, pas ce que vaut une personne. Une section qui juge quelqu’un («\u{a0}Évaluation du candidat\u{a0}») sera rédigée, mais relisez-la avant de la partager.",
+            format_save: "Enregistrer le format",
+            format_refused_name: "Donnez un nom au format, en 40 caractères au plus.",
             format_refused_taken: "Un autre de vos formats s’appelle déjà «\u{a0}{}\u{a0}». Choisissez un autre nom.",
+            format_refused_section: "Section {}\u{a0}: donnez-lui un titre de 40 caractères au plus, et dites ce qu’elle contient en une ligne de 200 caractères au plus.",
             format_refused_other: "Ce changement n’a pas été fait\u{a0}: les formats ont changé entre-temps, ils sont affichés tels qu’ils sont.",
             formats_not_read: "Impossible de lire les formats\u{a0}: {}",
             format_delete: [
@@ -3688,7 +3726,6 @@ pub fn window(language: Language) -> Window {
             transcript_try_again: "Réessayer la transcription",
             minutes_try_again: "Réessayer le compte rendu",
             transcript_fetch_then: "Préparer la transcription",
-            minutes_fetch_then: "Télécharger le moteur de rédaction et rédiger le compte rendu",
             chip_making: "Compte rendu…",
             ring_making: "Compte rendu en cours",
             chip_waiting: "En attente",
@@ -3706,8 +3743,12 @@ pub fn window(language: Language) -> Window {
             transcript_model_coming: "En attente du modèle de transcription (téléchargement en cours).",
             making_cancel: "Annuler",
             making_cancel_failed: "Kitokey n’a pas pu annuler\u{a0}: {}",
-            making_left: "environ {}\u{a0}min",
-            making_then_minutes: "Étape 1 sur 2, puis le compte rendu",
+            making_left: "environ {}\u{a0}min restantes",
+            voices_making: "Distinction des voix",
+            step_voices: "Voix",
+            step_done: ["faite", "faites", "fait"],
+            step_running: "en cours",
+            step_next: "ensuite",
             transcript_stopped: "Transcription arrêtée. Vous pouvez la relancer, avec un autre modèle si besoin.",
             minutes_stopped: "Compte rendu arrêté. Vous pouvez le relancer, avec un autre modèle si besoin.",
             record_start: "Démarrer un enregistrement",
@@ -3731,7 +3772,6 @@ pub fn window(language: Language) -> Window {
             agree_send: "Envoyer et rédiger",
             agree_not: "Ne pas envoyer",
             agree_local: "Rédiger plutôt le compte rendu sur cet ordinateur",
-            agree_local_write: "Rédiger le compte rendu ici",
             shortcut: ["Raccourci clavier", "Démarre ou arrête un enregistrement, où que vous soyez."],
             shortcut_none: "Aucun raccourci défini",
             shortcut_where: "Vous pouvez le modifier dans les réglages clavier du système.",
@@ -3760,8 +3800,6 @@ pub fn window(language: Language) -> Window {
             key_test: "Vérifier la clé",
             save: "Enregistrer",
             where_online: "En ligne (le texte de la transcription est envoyé)",
-            ollama_lacks: "Le moteur externe n’a pas {} sur cet ordinateur. Choisissez-en un autre dans la liste, ou téléchargez-le.",
-            ollama_silent: "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
             welcome_title: "Configurons Kitokey en une question.",
             welcome_question: "Vos réunions abordent-elles des sujets confidentiels\u{202f}?",
             welcome_examples: "Clients, ressources humaines, santé, juridique, chiffres non publiés…",
@@ -3792,8 +3830,7 @@ pub fn window(language: Language) -> Window {
             welcome_online_chosen: "Un service en ligne",
             welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
             welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
-            welcome_ollama_silent: "Le moteur de cet ordinateur ne répond pas\u{a0}: le compte rendu attendra.",
-            welcome_ollama_lacks: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
+            engine_not_here: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
             welcome_fetch: "Préparer la transcription",
             welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
             welcome_done: "Terminer",
@@ -3861,7 +3898,7 @@ pub fn window(language: Language) -> Window {
             confidential_left_transcript: "la transcription à {}",
             confidential_left_summary: "le compte rendu à « {} »",
             confidential_not_saved: "Impossible de marquer la réunion comme confidentielle. Réessayez.",
-            confidential_ollama_empty: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
+            confidential_engine_missing: "Il manque le moteur de rédaction\u{a0}: le compte rendu attendra.",
         },
     }
 }
@@ -4490,10 +4527,8 @@ pub enum Minutes {
     NoProvider(String),
     /// The last recording has no whole transcript.
     NoTranscript,
-    /// The meeting is confidential, and Ollama does not answer (`silent`) or holds no model (D60).
-    OllamaWaits {
-        silent: bool,
-    },
+    /// The meeting is confidential, and Kitokey's own engine's model is not here yet (D60, D219).
+    EngineWaits,
 }
 
 impl Minutes {
@@ -4664,19 +4699,11 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
         // Shows: a notification, its title then its body. When: a confidential meeting's minutes
         // wait for the engine on this computer. At most: the title, 50 characters; the body, no
         // limit. Placeholders: none.
-        (Minutes::OllamaWaits { silent: true }, English) => (
-            "The summary is waiting for its engine",
-            "Confidential meeting: the summary must be written on this computer, but the engine here isn’t responding.".to_string(),
-        ),
-        (Minutes::OllamaWaits { silent: true }, French) => (
-            "Le compte rendu attend son moteur",
-            "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur ne répond pas.".to_string(),
-        ),
-        (Minutes::OllamaWaits { silent: false }, English) => (
+        (Minutes::EngineWaits, English) => (
             "The summary is waiting for its engine",
             "Confidential meeting: the summary must be written on this computer, but its engine isn’t downloaded yet. Download it in one click in the Kitokey window.".to_string(),
         ),
-        (Minutes::OllamaWaits { silent: false }, French) => (
+        (Minutes::EngineWaits, French) => (
             "Le compte rendu attend son moteur",
             "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur n’est pas encore téléchargé. Téléchargez-le en un clic dans la fenêtre de Kitokey.".to_string(),
         ),
@@ -5113,29 +5140,6 @@ pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
             format!(
                 "Il se télécharge une seule fois, avec votre accord\u{a0}: choisissez «\u{a0}{entry}\u{a0}» dans le menu de Kitokey. L’enregistrement est conservé."
             ),
-        ),
-    };
-    notice(title, body).expect("always said")
-}
-
-/// Said when Ollama's pull of a model ended: there, offered first for the minutes — or not, and
-/// offered again (D37).
-pub fn pulled(outcome: &Result<(), String>, language: Language) -> Notice {
-    // Shows: a notification, its title then its body. When: Ollama's pull of a model ended.
-    // At most: the title, 50 characters; the body, no limit. Placeholders: none.
-    let (title, body) = match (outcome, language) {
-        (Ok(()), Language::English) => (
-            "Model ready",
-            "The summary engine is installed and suggested first for summaries.".into(),
-        ),
-        (Ok(()), Language::French) => (
-            "Modèle prêt",
-            "Le moteur de rédaction est installé et proposé en premier pour le compte rendu.".into(),
-        ),
-        (Err(_), Language::English) => ("Model download failed", "Nothing was changed. You can try again.".into()),
-        (Err(_), Language::French) => (
-            "Échec du téléchargement du modèle",
-            "Rien n’a été modifié. Vous pouvez réessayer.".into(),
         ),
     };
     notice(title, body).expect("always said")

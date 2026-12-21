@@ -102,6 +102,13 @@ fn kept_file(folder: &Path) -> Option<Value> {
         .filter(|kept| kept["contract"] == "voices/v1")
 }
 
+/// Whether the voices step made its voices on the transcript as it stands: a `told` aligned on its `made` (voices/v1).
+/// A step failed, never started, or one on a transcript made since, has not.
+pub fn told(folder: &Path) -> bool {
+    let made = made_of(&lines(folder));
+    made.is_some() && kept_file(folder).is_some_and(|kept| kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref())
+}
+
 /// The number of voices kept for the meeting, given by the person.
 pub fn hint(folder: &Path) -> Option<u32> {
     kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())
@@ -173,6 +180,21 @@ impl Read {
     }
 }
 
+/// The transcript as the meeting's page shows it (D202): each line's voice read as `Read::voice` says, a person's
+/// word first, then the step's.
+pub fn shown(folder: &Path) -> crate::meeting::Read<crate::meeting::Transcript> {
+    let mut shown = crate::meeting::transcript(folder);
+    if let crate::meeting::Read::Present(transcript) = &mut shown {
+        let read = Read::of(folder);
+        for segment in &mut transcript.segments {
+            if let Some(voice) = read.voice(&segment.track, segment.start) {
+                segment.voice = Some(voice);
+            }
+        }
+    }
+    shown
+}
+
 /// A run of the step: its program, and whether it was stopped on purpose.
 struct Run {
     program: Arc<Mutex<Child>>,
@@ -232,11 +254,23 @@ impl Steps {
         let Some(kept) = kept_file(folder).filter(|_| asked(folder, on)) else {
             return Ok(None);
         };
-        let made = made_of(&lines(folder));
-        if !kept["hint"].is_u64() || (kept.get("told").is_some() && kept["aligned_on"].as_str() == made.as_deref()) {
+        if !kept["hint"].is_u64() || told(folder) {
             return Ok(None);
         }
         self.start(folder, model).map(Some)
+    }
+
+    /// The meetings whose step runs now, for the page's progress card (D232): a run ended, or stopped, is not.
+    pub fn running(&self) -> Vec<PathBuf> {
+        let running = self.running.lock().unwrap();
+        let mut folders: Vec<PathBuf> = running
+            .iter()
+            .filter(|(_, run)| !run.stopped.load(Ordering::SeqCst))
+            .filter(|(_, run)| run.program.lock().is_ok_and(|mut child| matches!(child.try_wait(), Ok(None))))
+            .map(|(folder, _)| folder.clone())
+            .collect();
+        folders.sort();
+        folders
     }
 
     /// Stops every run: Kitokey is quitting. What is kept is the number; the step runs again then.
