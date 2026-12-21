@@ -10,7 +10,7 @@ why() { # why <the tool's output> <its exit code>
     *"MAC verification failed"*) echo "macOS could not open it with this password" ;;
     *"Unknown format"*) echo "not a p12" ;;
     *"already exists in the keychain"*) echo "its certificate is already in the keychain: both p12 hold the same one" ;;
-    *"no identity found"*) echo "no such identity in the keychain" ;;
+    *"no identity found"*) echo "no identity it can sign with: none by that name, or one not valid (expired, its chain to Apple incomplete)" ;;
     *"unable to build chain"*) echo "its certificate's chain to Apple is incomplete" ;;
     *errSecInternalComponent*) echo "the keychain refused its private key" ;;
     *) echo "exit $2" ;;

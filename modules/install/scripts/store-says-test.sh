@@ -21,20 +21,23 @@ case $1 in
     grep -qi "^MAC:" <<<"$info" || { echo "security: SecKeychainItemImport: Unknown format in import."; exit 1; }
     # An identity is a certificate with its private key: a certificate alone is held, and listed by no find-identity.
     openssl pkcs12 -in "$2" -passin "pass:$6" -nocerts -nodes 2>/dev/null | grep -q "PRIVATE KEY" || exit 0
-    openssl pkcs12 -in "$2" -passin "pass:$6" -nokeys 2>/dev/null | openssl x509 -noout -subject -nameopt multiline |
-      sed -n 's/^ *commonName *= \(.*\)/  1) 0A "\1"/p' >>"$4" ;;
+    openssl pkcs12 -in "$2" -passin "pass:$6" -nokeys 2>/dev/null | openssl x509 -noout -fingerprint -sha1 -subject -nameopt multiline |
+      sed -n -e '/ingerprint=/{s/.*=//;s/://g;h;}' -e '/^ *commonName *= /{s///;G;s/\(.*\)\n\(.*\)/  1) \2 "\1"/p;}' >>"$4" ;;
   find-identity) cat "$2" ;;
   cms) [ -z "${CMS_FAILS:-}" ] || exit 1; echo profile ;;
 esac
 STUB
 cat > "$work/bin/codesign" <<'STUB'
 #!/usr/bin/env bash
-echo "codesign $*"
-[ -z "${CODESIGN_FAILS:-}" ] || { echo "$4: no identity found"; exit 1; }
+echo "codesign $*" | tee -a "$CALLS"
+case ${CODESIGN_FAILS:-}$1 in
+  sign--force) echo "$4: no identity found"; exit 1 ;;
+  verify--verify) exit 1 ;;
+esac
 STUB
 cat > "$work/bin/productbuild" <<'STUB'
 #!/usr/bin/env bash
-echo "productbuild $*"
+echo "productbuild $*" | tee -a "$CALLS"
 [ -z "${PRODUCTBUILD_FAILS:-}" ] || { echo "productbuild: error: Cannot write product to $5"; exit 1; }
 STUB
 cat > "$work/bin/ditto" <<'STUB'
@@ -43,7 +46,7 @@ mkdir -p "$4/Kitokey.app/Contents/MacOS" && touch "$4/Kitokey.app/Contents/MacOS
 STUB
 printf '#!/usr/bin/env bash\n' > "$work/bin/plutil"
 # store.py's own refusals are test.sh's: here the profile it is given is no property list. Any other Python is real.
-printf '#!/usr/bin/env bash\ncase $1 in */store.py) ;; *) exec "%s" "$@" ;; esac\n' "$(command -v python3)" > "$work/bin/python3"
+printf '#!/usr/bin/env bash\ncase $1 in */store.py) [ -z "${STORE_PY_FAILS:-}" ] ;; *) exec "%s" "$@" ;; esac\n' "$(command -v python3)" > "$work/bin/python3"
 chmod +x "$work"/bin/*
 made() { # made <file> <common name>: a throwaway key and its certificate
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$2" -keyout "$work/$1.key" -out "$work/$1.pem" 2>/dev/null
@@ -98,11 +101,21 @@ said "the password right, a format macOS does not read: said, the password not b
 identities "APP_IDENTITY=Apple Distribution"
 said "a part of the name, which codesign takes: nothing said" 0
 identities "APP_IDENTITY=Apple Distribution: Fake 0ne"
-said "a name one letter off: no identity has it, the certificate being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "names no identity" "is the provisioning profile's"
+said "a name one letter off: no identity has it, the certificate being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "is not the name of the certificate in MACOS_APP_CERT_P12_BASE64" "which is the provisioning profile's"
 identities "APP_CERT=$(p12 other app-pass-7Q "${old[@]}")"
-said "another certificate: no identity has the name, the certificate not being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "names no identity" "is not the provisioning profile's"
+said "another certificate: no identity has the name, the certificate not being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "is not the name of the certificate in MACOS_APP_CERT_P12_BASE64" "which is not the provisioning profile's"
 identities "PKG_IDENTITY=Installer: Fake Tw0"
-said "the installer's name one letter off" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "names no identity"
+said "the installer's name one letter off" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "is not the name of the certificate in MACOS_PKG_INSTALLER_CERT_P12_BASE64"
+identities "APP_IDENTITY=Installer: Fake Two"
+said "the installer's name given for the app, though the keychain has it" 1 MACOS_APP_SIGNING_IDENTITY "is not the name of the certificate in MACOS_APP_CERT_P12_BASE64"
+identities "PKG_IDENTITY=Apple Distribution: Fake One"
+said "the app's name given for the installer" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "is not the name of the certificate in MACOS_PKG_INSTALLER_CERT_P12_BASE64"
+identities "APP_IDENTITY=Installer: Fake Two" "PKG_IDENTITY=Apple Distribution: Fake One"
+said "the two names swapped: the certificates not blamed" 1 "MACOS_APP_SIGNING_IDENTITY and MACOS_PKG_INSTALLER_SIGNING_IDENTITY are swapped"
+identities "APP_IDENTITY=Fake" "PKG_IDENTITY=Fake"
+said "a part both names share is no swap" 0
+identities "APP_IDENTITY=$(openssl x509 -in "$work/app.pem" -noout -fingerprint -sha1 | sed 's/.*=//;s/://g')"
+said "the certificate's SHA-1, which codesign takes: nothing said" 0
 identities "APP_IDENTITY=Apple Distribution: Fake One "
 said "a name that matches but for a space at its end" 1 MACOS_APP_SIGNING_IDENTITY "spaces or line breaks around"
 identities "PKG_IDENTITY=Installer: Fake Two"$'\n'
@@ -110,19 +123,30 @@ said "the installer's, but for a line break" 1 MACOS_PKG_INSTALLER_SIGNING_IDENT
 identities "APP_CERT=$(p12 again app-pass-7Q "${old[@]}")"
 said "the right name on another certificate than the profile's" 1 MACOS_APP_CERT_P12_BASE64 "is not the provisioning profile's"
 identities "APP_CERT=$pkg" "APP_CERT_PASSWORD=pkg-pass-9Z" "PKG_CERT=$app" "PKG_CERT_PASSWORD=app-pass-7Q"
-said "the two p12 swapped" 1 MACOS_APP_CERT_P12_BASE64 MACOS_PKG_INSTALLER_CERT_P12_BASE64 swapped
+said "the two p12 swapped" 1 MACOS_APP_CERT_P12_BASE64 "MACOS_APP_CERT_P12_BASE64 and MACOS_PKG_INSTALLER_CERT_P12_BASE64 are swapped"
 identities "APP_CERT=$(openssl pkcs12 -export -nokeys -in "$work/app.pem" -passout pass:app-pass-7Q "${old[@]}" | base64)"
 said "a certificate without its private key" 1 MACOS_APP_CERT_P12_BASE64 "without its private key"
 store() { # store <VAR=value…>
   values=("Apple Distribution: Fake One" "Installer: Fake Two") got=0
-  env "$@" PATH="$work/bin:$PATH" bash "$mac/store.sh" app.zip 7 "Apple Distribution: Fake One" "$work/out.pkg" "Installer: Fake Two" >"$work/out" 2>&1 || got=$?
+  : >"$work/calls"
+  env "$@" CALLS="$work/calls" PATH="$work/bin:$PATH" bash "$mac/store.sh" app.zip 7 "Apple Distribution: Fake One" "$work/out.pkg" "Installer: Fake Two" >"$work/out" 2>&1 || got=$?
 }
 store A=
 said "signed and packaged: nothing said" 0
+called() { # called <what> <a call's start> <its end>
+  if grep -q -- "^$2.*$3\$" "$work/calls"; then echo "  ok    $1"; else echo "  FAIL  $1"; sed 's/^/        /' "$work/calls"; failed=1; fi
+}
+called "the helper is signed with the app's identity" "codesign --force --sign Apple Distribution: Fake One " "/kitokey-capture"
+called "the bundle too" "codesign --force --sign Apple Distribution: Fake One " "/Kitokey.app"
+called "the package is signed with the installer's" "productbuild --sign Installer: Fake Two " "/out.pkg"
 store CMS_FAILS=1
 said "a profile that does not read is said" 1 "provisioning profile"
-store CODESIGN_FAILS=1
-said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "no such identity"
+store STORE_PY_FAILS=1
+said "a profile of another app is said" 1 "is not Kitokey's"
+store CODESIGN_FAILS=verify
+said "a bundle that does not verify once signed is said" 1 "the signed Kitokey.app does not verify"
+store CODESIGN_FAILS=sign
+said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "not valid"
 store PRODUCTBUILD_FAILS=1
 said "a package refused names the installer's secret" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY
 if [ "$failed" = 0 ]; then echo "store-says: passed"; else echo "store-says: FAILED"; exit 1; fi
