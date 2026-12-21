@@ -559,7 +559,7 @@ body.small-window .check-sound::backdrop { background: transparent; }
    parts the design system's own — the progress, the chips, the buttons, the sound lines and the dots (components.css). */
 #welcome { min-height: 100vh; justify-content: center; align-items: center; padding: var(--sp-6) var(--sp-4); }
 /* Nothing of it moves on arrival but its picture (D228). */
-.first-run { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); text-align: center; }
+.first-run { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); padding: var(--sp-6); text-align: center; }
 .first-run h1 { margin: 0; font: 700 var(--fs-title-lg) var(--font-display); }
 .first-run h1:focus { outline: none; }
 .first-run > .says { margin: 0; }

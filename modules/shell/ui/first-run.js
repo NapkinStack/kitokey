@@ -148,6 +148,8 @@ function showFirstSound(words, back) {
   made.append(chip, heading, element("p", "says", words.first_sound_lead));
   // A line per side, as D218 draws it: its name, whose colour, its meter (Settings' own, `levelTrack`), « Heard ».
   const rows = element("div", "first-rows");
+  // « Heard » shown is said by a screen reader (WCAG 4.1.3, ines's F2 on #1788): the meters change no text.
+  rows.setAttribute("aria-live", "polite");
   const side = (glyph, name, who, kind) => {
     const row = element("div", "first-row");
     row.dataset.side = kind;
@@ -234,9 +236,15 @@ function showFirstSound(words, back) {
     play.disabled = held || listened.ended;
     const missing = [near, far].filter((line) => line.row.dataset.heard !== "true");
     made.dataset.checked = String(missing.length === 0);
+    const gone = far.row.dataset.heard === "true" && !play.hidden;
+    // The test sound pressed, then hidden: its focus goes to « Continue », never to the body (WCAG 2.4.3, ines's F1).
+    const focused = gone && (document.activeElement === play || document.activeElement === document.body);
     play.hidden = far.row.dataset.heard === "true";
+    if (focused) document.getElementById("first-next")?.focus();
     const quiet = missing.length > 0 && performance.now() - started > SILENT_AFTER;
-    if (quiet) silent.textContent = fill(words.first_silent, missing.map((line) => line.name.toLocaleLowerCase(words.locale)).join(", "));
+    // Written when it changes alone: a status rewritten each 100 ms may be said again (ines's F3).
+    const sentence = quiet ? fill(words.first_silent, missing.map((line) => line.name.toLocaleLowerCase(words.locale)).join(", ")) : silent.textContent;
+    if (sentence !== silent.textContent) silent.textContent = sentence;
     silent.hidden = !quiet;
   };
   invoke("sound_check_open").catch(() => ({ opened: false })).then(({ opened }) => {
