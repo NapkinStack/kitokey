@@ -180,7 +180,10 @@ impl Settings {
     /// gives way to the default one, the list's « Recommended »; another model deleted changes nothing.
     pub fn model_deleted(self, deleted: &Path) -> Settings {
         if self.model == deleted {
-            Settings { model: Settings::default().model, ..self }
+            Settings {
+                model: Settings::default().model,
+                ..self
+            }
         } else {
             self
         }

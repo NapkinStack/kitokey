@@ -27,7 +27,10 @@ fn the_model_in_use_deleted_gives_way_to_the_recommended_one_and_another_changes
     // D222 2: the transcription model in use deleted, the default — the list's « Recommended » — takes its place.
     let recommended = Settings::default().model;
     let small = recommended.with_file_name("ggml-small.bin");
-    let using = Settings { model: small.clone(), ..Settings::default() };
+    let using = Settings {
+        model: small.clone(),
+        ..Settings::default()
+    };
     assert_eq!(using.clone().model_deleted(&small).model, recommended);
     assert_eq!(using.clone().model_deleted(Path::new("/elsewhere/ggml-base.bin")), using);
 }
