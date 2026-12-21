@@ -1,35 +1,35 @@
 Start recording
 
-This week
+Last week
 Weekly product review
-Fri, Dec 11 · 2:30 PM 
+Sat, Dec 19 · 2:30 PM 
 21 min
 Steering committee Q4
-Wed, Dec 9 · 11:00 AM 
+Thu, Dec 17 · 11:00 AM 
 45 min
 Lumen Studio, quote call
-Mon, Dec 7 · 4:30 PM 
+Tue, Dec 15 · 4:30 PM 
 29 min
-Last week
+Earlier in December
 Lumen Studio, project kickoff
-Sat, Dec 5 · 10:15 AM 
+Sun, Dec 13 · 10:15 AM 
 24 min
 1:1 with Hugo
-Thu, Dec 3 · 2:00 PM 
+Fri, Dec 11 · 2:00 PM 
 30 min
 Weekly team check-in
-Tue, Dec 1 · 9:30 AM 
+Wed, Dec 9 · 9:30 AM 
 25 min
 143 MB
 ·
 6 meetings
-Fri, Dec 11 · 2:30 PM Title suggested by Kitokey
+Sat, Dec 19 · 2:30 PM Title suggested by Kitokey
 Weekly product review
 21 min
 
 Share
 Calendar
-2
+3
 Confidential
 Nothing leaves this computer
 Meeting details
@@ -40,8 +40,8 @@ Others (the call’s audio)
 
 SUMMARY
 
-Qwen3 8b
-Dec 11 at 2:54 PM
+Qwen3 8B
+Dec 19 at 2:54 PM
 
 Written by AI: read it before you share it.
 
