@@ -7557,7 +7557,12 @@ def speakers_by_line(now: dt.datetime) -> None:
 
         # Criterion 3: a redo keeps them. The stand-in writes one line, local, 0.0–1.0: « Vous »'s line given to
         # Sarah falls within it; the call's two named lines have none and are said.
-        name(0, "Sarah")
+        named = name(0, "Sarah")
+        # The name held by the meeting before the redo is asked: a red below then says the redo lost it, never that
+        # the naming was lost first (#1779).
+        saved = wait_for(None, lambda b: (held()[1:2] or [{}])[0].get("voice") is not None and "Sarah" in (voices() or {}).values(), 5)
+        check("the name given to « Vous »'s line is held by the meeting before the redo is asked (D113, #1779)",
+              named and saved, [named, held()[1:2], voices()])
         browser.execute_script("window.__TAURI__.core.invoke('transcript_redo', {name: arguments[0], model: arguments[1]})",
                                meeting.name, str(model))
         made = wait_for(browser, lambda b: "Refait avec" in text() and b.execute_script(idle), 20)
