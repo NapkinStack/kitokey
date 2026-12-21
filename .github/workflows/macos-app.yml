@@ -83,9 +83,31 @@ jobs:
             kitokey-export kitokey-send kitokey-llm; do
             test -x "$app/Contents/MacOS/$program"
           done
+          # D134's first criterion: the shell and each program beside it signed with the repository's entitlements,
+          # exactly those, read back as `codesign -d --entitlements :-` shows them.
+          for signed in "$app" "$app"/Contents/MacOS/kitokey-*; do
+            case $signed in
+              *.app) wanted=modules/install/mac/Kitokey.entitlements ;;
+              *) wanted=modules/install/mac/helpers.entitlements ;;
+            esac
+            codesign -d --entitlements :- "$signed" >"$RUNNER_TEMP/shown.plist"
+            python3 - "$RUNNER_TEMP/shown.plist" "$wanted" "$signed" <<'PY'
+          import plistlib, sys
+          shown, wanted = (plistlib.load(open(path, "rb")) for path in sys.argv[1:3])
+          print(f"{sys.argv[3].rsplit('/', 1)[-1]}: {sorted(shown)}")
+          sys.exit(0 if shown == wanted else f"signed with {shown}, the repository's {sys.argv[2]} says {wanted}")
+          PY
+          done
+          # A helper inherits the sandbox of the shell that starts it; run alone, macOS ends it at once (Apple,
+          # « Embedding a command-line tool in a sandboxed app »). Run here, it is a copy signed without them.
+          bare() {
+            cp "$1" "$RUNNER_TEMP/${1##*/}"
+            codesign --force --sign - "$RUNNER_TEMP/${1##*/}"
+            echo "$RUNNER_TEMP/${1##*/}"
+          }
           # kitokey-llm (ADR-0020, D142): llama.cpp's server at llm/PIN's tag, linking the system's alone.
           tag=$(sed -n 's/^tag=//p' modules/install/llm/PIN)
-          said=$("$app/Contents/MacOS/kitokey-llm" --version 2>&1)
+          said=$("$(bare "$app/Contents/MacOS/kitokey-llm")" --version 2>&1)
           echo "$said"
           grep -qF "(build ${tag#b}, commit $tag)" <<<"$said"
           # kitokey-transcription too, now built with Metal (D182): Apple's frameworks, nothing beside.
@@ -128,15 +150,31 @@ jobs:
 
       # D197 (#426's first steps, up to Gatekeeper's refusal, a person's): the app opened as Finder opens it,
       # its first window shown — its log says so —, and still running 15 s later. Unzipped here, never
-      # downloaded: no quarantine, so Gatekeeper does not ask.
-      - name: The app, opened and still running
+      # downloaded: no quarantine, so Gatekeeper does not ask. D134's second: the shell sandboxed; then, opened
+      # again, its compact bar asks kitokey-capture for the microphones, and the helper runs in the sandbox.
+      - name: The app, opened, sandboxed and still running
         run: |
           unpacked=$(mktemp -d)
           ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
-          logs=$HOME/Library/Logs/Kitokey
+          # Sandboxed, the app's home is its container's: its logs are there.
+          logs=$HOME/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey
           shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
+          # D134: a program is sandboxed when the kernel says « Sandbox apply: <program>[pid] » — within 10 s
+          # of the start that runs it, or the check names it and shows what the kernel said of Kitokey.
+          kernel() { log show --start "$1" --style compact --debug --predicate "process == \"kernel\" AND $2"; }
+          applied() {
+            for _ in $(seq 10); do
+              kernel "$2" "eventMessage CONTAINS \"Sandbox apply: $1[\"" | grep -m1 "Sandbox apply: $1\[" && return 0
+              sleep 1
+            done
+            echo "::error::no « Sandbox apply: $1 » in the kernel's log within 10 s"
+            kernel "$2" 'eventMessage CONTAINS "kitokey"' | tail -30
+            return 1
+          }
           before=$(shown)
+          since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app"
+          applied kitokey "$since"
           for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
           if [ "$(shown)" -le "$before" ]; then
             echo "::error::no first window within 60 s"; tail -20 "$logs"/shell.*.jsonl; exit 1
@@ -148,6 +186,136 @@ jobs:
           fi
           echo "still running 15 s later"
           pkill -x kitokey
+          while pgrep -x kitokey >/dev/null; do sleep 1; done
+          # Opened again (welcomed by the first start): `--window` opens the compact bar, which at rest asks
+          # kitokey-capture what microphones there are (microphones_listed): a helper the sandboxed shell starts.
+          # A helper that inherits has no « Sandbox apply » of its own: the kernel logs it for the shell alone.
+          unread() {
+            cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.microphones_unread"' || true
+          }
+          unread_before=$(unread)
+          since=$(date '+%Y-%m-%d %H:%M:%S')
+          open "$unpacked/Kitokey.app" --args --window
+          applied kitokey "$since"
+          shell=$(kernel "$since" 'eventMessage CONTAINS "Sandbox apply: kitokey["' \
+            | grep -m1 'Sandbox apply: kitokey\[')
+          pid=${shell##*Sandbox apply: kitokey[}
+          pid=${pid%%]*}
+          # The helper executed after the shell was sandboxed (AMFI's line, the kernel's), the shell the only
+          # Kitokey running: its parent. The AMFI line names no parent.
+          for _ in $(seq 10); do
+            helper=$(kernel "$since" 'eventMessage CONTAINS "MacOS/kitokey-capture"' \
+              | grep -m1 "AMFI: '.*/MacOS/kitokey-capture'" || true)
+            [ -n "$helper" ] && break
+            sleep 1
+          done
+          if [ -z "$helper" ]; then
+            echo "::error::kitokey-capture not executed within 10 s of the shell's start"
+            kernel "$since" 'eventMessage CONTAINS "kitokey"' | tail -30; exit 1
+          fi
+          echo "$helper"
+          if ! [[ "${helper:0:23}" > "${shell:0:23}" ]]; then
+            echo "::error::kitokey-capture executed before the shell was sandboxed"; exit 1
+          fi
+          test "$(pgrep -x kitokey)" = "$pid"
+          # Signed to inherit, and nothing else.
+          capture=$unpacked/Kitokey.app/Contents/MacOS/kitokey-capture
+          codesign -d --entitlements :- "$capture" >"$RUNNER_TEMP/capture.plist"
+          python3 - "$RUNNER_TEMP/capture.plist" <<'PY'
+          import plistlib, sys
+          keys = sorted(plistlib.load(open(sys.argv[1], "rb")))
+          print("kitokey-capture:", keys)
+          sys.exit(keys != ["com.apple.security.app-sandbox", "com.apple.security.inherit"])
+          PY
+          # It listed: 10 s on, the shell logged no microphones unread, and no helper ended for want
+          # of a sandbox.
+          sleep 10
+          if [ "$(unread)" -gt "$unread_before" ]; then
+            echo "::error::the shell could not read the microphones"; tail -20 "$logs"/shell.*.jsonl; exit 1
+          fi
+          pkill -x kitokey
+          crashed=$(ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep '^kitokey-' || true)
+          if [ -n "$crashed" ]; then echo "::error::a helper crashed: $crashed"; exit 1; fi
+          echo "kitokey-capture ran in the shell's sandbox, and listed"
+
+      # D134's third criterion: the Mac App Store's build (mac/store.sh). On main, the team's Apple Distribution
+      # and installer identities, then the upload to App Store Connect; elsewhere an identity the run makes — no
+      # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
+      # and the upload named in the summary as not run, and why. The build number is the run's.
+      - name: The app for the Mac App Store
+        env:
+          BUILD: ${{ github.run_number }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          APP_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_P12_BASE64 || '' }}
+          APP_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_CERT_PASSWORD || '' }}
+          APP_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_APP_SIGNING_IDENTITY || '' }}
+          PKG_CERT: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_P12_BASE64 || '' }}
+          PKG_CERT_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_CERT_PASSWORD || '' }}
+          PKG_IDENTITY: ${{ github.ref == 'refs/heads/main' && secrets.MACOS_PKG_INSTALLER_SIGNING_IDENTITY || '' }}
+          ASC_ISSUER: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_ISSUER_ID || '' }}
+          ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
+          ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
+        run: |
+          keychain=$RUNNER_TEMP/store.keychain-db
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          missing=""
+          for secret in APP_CERT APP_CERT_PASSWORD APP_IDENTITY PKG_CERT PKG_CERT_PASSWORD PKG_IDENTITY \
+            ASC_ISSUER ASC_KEY_ID ASC_KEY; do
+            [ -n "${!secret}" ] || missing="$missing $secret"
+          done
+          if [ -z "$missing" ]; then
+            echo "$APP_CERT" | base64 -d >"$RUNNER_TEMP/app.p12"
+            echo "$PKG_CERT" | base64 -d >"$RUNNER_TEMP/pkg.p12"
+            security import "$RUNNER_TEMP/app.p12" -k "$keychain" -P "$APP_CERT_PASSWORD" -T /usr/bin/codesign
+            security import "$RUNNER_TEMP/pkg.p12" -k "$keychain" -P "$PKG_CERT_PASSWORD" -T /usr/bin/productbuild
+            identity=$APP_IDENTITY installer=$PKG_IDENTITY signer="the team's Apple Distribution"
+          else
+            # An identity the run makes: a key and a certificate for code signing, for this run alone.
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Kitokey run $GITHUB_RUN_ID" \
+              -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" \
+              -keyout "$RUNNER_TEMP/run.key" -out "$RUNNER_TEMP/run.pem"
+            openssl pkcs12 -export -inkey "$RUNNER_TEMP/run.key" -in "$RUNNER_TEMP/run.pem" -passout "pass:$password" \
+              -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$RUNNER_TEMP/run.p12"
+            security import "$RUNNER_TEMP/run.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign
+            identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
+            installer="" signer="an identity the run made"
+          fi
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          pkg=$RUNNER_TEMP/Kitokey.pkg
+          bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
+            "$installer"
+          # The app as the package holds it: its seal whole, its entitlements those store.py wrote.
+          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded"
+          app=$(find "$RUNNER_TEMP/expanded" -maxdepth 3 -name Kitokey.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - -
+          test -f "$app/Contents/embedded.provisionprofile"
+          if [ -n "$installer" ]; then pkgutil --check-signature "$pkg"; fi
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
+          if [ "$ON_MAIN" != true ]; then
+            upload="not run: not on main"
+          elif [ -n "$missing" ]; then
+            upload="not run:$missing not set"
+          elif [ -z "$apple_id" ]; then
+            upload="not run: apple-id not set"
+          else
+            mkdir -p "$RUNNER_TEMP/keys"
+            printf '%s\n' "$ASC_KEY" >"$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
+              --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+            upload="done"
+          fi
+          {
+            echo "### The Mac App Store's build"
+            echo "Kitokey $version, build $BUILD, commit $GITHUB_SHA: signed by $signer, packaged."
+            echo "Upload to App Store Connect: $upload."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
@@ -159,6 +327,8 @@ jobs:
           echo "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f  $model" | shasum -a 256 -c
           unpacked=$(mktemp -d)
           ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
+          # Run alone, outside the shell's sandbox: signed again without the helper's entitlements (D134).
+          codesign --force --sign - "$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription"
           python3 modules/transcription/scripts/where_it_ran.py \
             "$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription" "$model" --want card
 
@@ -188,6 +358,8 @@ jobs:
           unpacked=$(mktemp -d)
           ditto -x -k dist/install/Kitokey-*-macos-arm64.zip "$unpacked"
           metal=$unpacked/Kitokey.app/Contents/MacOS/kitokey-transcription
+          # Run alone, outside the shell's sandbox: signed again without the helper's entitlements (D134).
+          codesign --force --sign - "$metal"
           (cd modules/platform && uv run python -m piper.download_voices fr_FR-siwis-medium fr_FR-tom-medium \
             fr_FR-upmc-medium fr_FR-gilles-low --download-dir "$RUNNER_TEMP/voices" &&
             uv run python -m bench.render "$RUNNER_TEMP/voices" "$RUNNER_TEMP/bench" 1)
