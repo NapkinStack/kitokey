@@ -67,7 +67,7 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 8. **Un diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ».
    Collez-le dans votre réponse. Il ne contient aucun mot de la réunion.
 
-**Ce que vous renvoyez**, en commentaire du ticket [#482](https://github.com/NapkinStack/kitokey/issues/482) :
+**Ce que vous renvoyez**, par courriel à support@kitokey.com, objet « Test privé Kitokey » :
 - votre PC (modèle) et la version de Windows (touche Windows, tapez `winver`) ;
 - la version de Kitokey (Paramètres → Applications → Applications installées → Kitokey) ;
 - l'application de l'appel ;
@@ -87,5 +87,5 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 | Step 1, 3 or 4 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
 | Step 7: minutes not written, or something else asked to install | An issue in `shell`: Kitokey writes the minutes with its own engine (cycle 19) |
 
-Nothing a tester sends is committed to this repository: their answers stay in #482, and the issues opened
-from them carry only what the table above names.
+Nothing a tester sends is committed to this repository: their answers stay in the mailbox, and the issues
+carry only what the table above names.

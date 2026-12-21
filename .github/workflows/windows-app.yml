@@ -70,10 +70,15 @@ jobs:
           # A release's build reads main's history: its tag must be on it to be signed (D192, below).
           fetch-depth: ${{ env.RELEASE_TAG == '' && 1 || 0 }}
 
-      # D229: a release's package carries its version — the tag's, the shell's at that tag — or none is made.
-      - name: The release's tag names the shell's version
+      # D229: a release's tag — published, or named by a dispatch from any branch, main's included — exists,
+      # names the shell's version at it, and is on main's history, or nothing is built: checked here, before
+      # any step reads the signing worker's secret (D192). Played on a throwaway repository by
+      # modules/install/scripts/release-tag-test.sh.
+      - name: The release's tag names the shell's version, and is on main
         if: env.RELEASE_TAG != ''
-        run: test "$RELEASE_TAG" = "v$(jq -r .version modules/shell/tauri.conf.json)"
+        run: >-
+          bash modules/install/windows/release-tag.sh "$RELEASE_TAG"
+          "$(jq -r .version modules/shell/tauri.conf.json)" origin/main
 
       # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
       # D229: never in a release's build — what it ships is built from its tag alone, cold: no cache restored
@@ -116,17 +121,11 @@ jobs:
           "VULKAN_SDK=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "$root\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      # D229: a published release gets the signing worker below only if its tag is on main's history: a tag
-      # pushed off main never receives it.
-      - name: The published release's commit is on main
-        if: github.event_name == 'release'
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-
       - name: Every program, then the zip
         run: nstack release
         env:
           # D192: the decider's signing worker, its address and its secret, built into the shell; only on
-          # main or a published release (its commit on main, checked above), never on a pull request nor a
+          # main or a published release (its tag on main, checked after the checkout), never on a pull request nor a
           # run started on another branch: there the build downloads from Hugging Face alone, as a build
           # without them does.
           KITOKEY_SIGNER_URL: >-
