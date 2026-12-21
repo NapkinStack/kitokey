@@ -278,8 +278,8 @@ pub(crate) fn make_minutes(app: &AppHandle, folder: PathBuf) {
 pub(crate) fn minutes_ended(app: &AppHandle, folder: &Path, failed: Option<(String, Option<summarising::Cause>)>, own: Option<&str>) {
     let shell = app.state::<Shell>();
     // What says it is being written goes first, the meeting freed last: nothing started in
-    // between is left without its model, nor the tray's entry greyed off.
-    let by = shell.minutes_by.lock().unwrap().take();
+    // between is left without its model, nor the tray's entry greyed off; its model freed with the meeting (#1754).
+    let by = shell.minutes_by.lock().unwrap().clone();
     shell.minutes_host.lock().unwrap().take();
     if failed.is_none() {
         measured(&shell, Step::Minutes, folder, by.map(|(model, _, since)| (model, since)));
@@ -306,10 +306,11 @@ pub(crate) fn minutes_next(app: &AppHandle) {
     let shell = app.state::<Shell>();
     minuting(app, false);
     {
-        // Freed with its token, under the one lock: « Annuler » after this finds none.
+        // Freed with its token and its model, under the one lock: « Annuler » and `makings` after this find none (#1754).
         let mut writing = shell.writing_minutes.lock().unwrap();
         let ended = writing.take();
         shell.minutes_token.lock().unwrap().take();
+        shell.minutes_by.lock().unwrap().take();
         // Said confidential while it was written, and a service wrote the minutes there: written
         // again here, next (D60). Decided under the lock `confidential_set` reads it under: after
         // this, that one finds it freed and writes them again itself (#1545).
@@ -365,7 +366,6 @@ pub(crate) fn minutes_ended_here(app: &AppHandle, folder: &Path) {
         cancel: Cancel::default(),
     });
     drop(waiting);
-    shell.minutes_by.lock().unwrap().take();
     shell.minutes_host.lock().unwrap().take();
     minutes_next(app);
 }
@@ -374,7 +374,6 @@ pub(crate) fn minutes_ended_here(app: &AppHandle, folder: &Path) {
 /// told; the next ones asked meanwhile started.
 pub(crate) fn minutes_cancelled(app: &AppHandle, folder: &Path) {
     let shell = app.state::<Shell>();
-    shell.minutes_by.lock().unwrap().take();
     shell.minutes_host.lock().unwrap().take();
     shell.stopped.lock().unwrap().insert(folder.to_path_buf(), "minutes");
     minutes_next(app);
@@ -497,7 +496,11 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             then: *shell.hearing_then.lock().unwrap(),
         });
     let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
-    let writing = shell.writing_minutes.lock().unwrap().clone();
+    // The meeting and its model read under the lock they are set and freed under: never one without the other (#1754).
+    let (writing, by) = {
+        let writing = shell.writing_minutes.lock().unwrap();
+        (writing.clone(), shell.minutes_by.lock().unwrap().clone())
+    };
     let voices_told = shell
         .between
         .lock()
@@ -508,9 +511,8 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         .filter(|folder| telling::told(folder))
         .map(|folder| named(&folder))
         .collect();
-    let by = shell.minutes_by.lock().unwrap().clone();
     let settings = shell.settings();
-    let left = time_left(&shell, &settings);
+    let left = time_left(&shell, &settings, writing.clone().zip(by.clone()));
     let (transcripts_waiting, model_needed) = {
         let waiting = shell.waiting.lock().unwrap();
         let names = waiting.iter().map(|(folder, ..)| named(folder)).collect();
@@ -625,8 +627,8 @@ pub(crate) type Ahead = (Step, String, Option<f64>);
 /// The minutes left of each meeting being made, from its length and the speeds measured here: its
 /// step running less what it has run, and its summary when one follows (D92). One step with no speed
 /// kept, or the model of its summary not known yet — a confidential meeting's is chosen as it starts —:
-/// no number, never half of one.
-pub(crate) fn time_left(shell: &Shell, settings: &Settings) -> HashMap<String, u64> {
+/// no number, never half of one. The minutes being written as `makings` read them, with their model (#1754).
+pub(crate) fn time_left(shell: &Shell, settings: &Settings, written: Option<(PathBuf, (String, String, Instant))>) -> HashMap<String, u64> {
     let kept = shell.speeds.lock().unwrap().clone();
     let next = |folder: &Path| {
         if confidential::marked(folder) {
@@ -655,9 +657,7 @@ pub(crate) fn time_left(shell: &Shell, settings: &Settings) -> HashMap<String, u
         let steps = next(&folder).map(|minutes| vec![(Step::Minutes, minutes, None)]);
         making.push((folder, steps));
     }
-    let writing = shell.writing_minutes.lock().unwrap().clone();
-    let minutes_by = shell.minutes_by.lock().unwrap().clone();
-    if let (Some(folder), Some((model, _, since))) = (writing, minutes_by) {
+    if let Some((folder, (model, _, since))) = written {
         making.push((folder, Some(vec![(Step::Minutes, model, Some(since.elapsed().as_secs_f64()))])));
     }
     making

@@ -3,6 +3,10 @@
 //! a lock the main thread then takes — `show`'s, the transcription's line — waits for ever, the
 //! window frozen and nothing told. Read from the source: the race it guards is not one a test can
 //! make happen at will.
+//!
+//! The minutes being written and their model are set and freed under the meeting's one lock, and
+//! read under it (#1754): read apart, `makings` said nothing was being written while `making` still
+//! refused « Refaire ». Read from the source for the same reason.
 
 mod shell_sources;
 
@@ -53,4 +57,76 @@ fn the_focus_is_asked_on_the_main_thread_alone() {
         .expect("tell_made hands the focus's question to the main thread");
     let asked = told.find("window_focused(").unwrap();
     assert!(asked > handed, "tell_made asks the focus on its caller's thread:\n{told}");
+}
+
+/// Whether the guard `let [mut ]writing = shell.writing_minutes.lock()…;` is held at `at` in `body`:
+/// bound before it, not dropped, and its block not closed in between.
+fn writing_held(body: &str, at: usize) -> bool {
+    let Some(bound) = [
+        "let mut writing = shell.writing_minutes.lock().unwrap();",
+        "let writing = shell.writing_minutes.lock().unwrap();",
+    ]
+    .iter()
+    .filter_map(|guard| body[..at].rfind(guard))
+    .max() else {
+        return false;
+    };
+    // A `drop(writing)` inside a block it then leaves (an early return) does not end the hold.
+    let between = &body[bound..at];
+    let mut depth = 0i32;
+    for (i, c) in between.char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+        }
+        if depth < 0 || (depth == 0 && between[i..].starts_with("drop(writing)")) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Where the minutes' model is read apart from their meeting's lock, and why it may be.
+const MODEL_READ_ALONE: [(&str, &str); 1] = [(
+    "minutes_ended",
+    "the thread that wrote the minutes reads their model to measure them; it is freed later, with the meeting, by minutes_next",
+)];
+
+#[test]
+fn the_minutes_model_is_set_freed_and_read_with_their_meeting() {
+    // Every hold of its lock, whatever it does with it, under the meeting's: set, freed or read.
+    let held: Vec<usize> = MAIN.match_indices("minutes_by.lock()").map(|(at, _)| at).collect();
+    let mut alone = Vec::new();
+    for at in &held {
+        let from = MAIN[..*at].rfind("\nfn ").expect("inside a function");
+        let name = &MAIN[from + 4..];
+        let name = &name[..name.find('(').unwrap()];
+        if MODEL_READ_ALONE.iter().any(|(named, _)| *named == name) {
+            // Read only: what it does with the lock, a copy, never a change.
+            assert!(
+                MAIN[*at..].starts_with("minutes_by.lock().unwrap().clone()"),
+                "{name} may only read the minutes' model alone, never set or free it"
+            );
+            alone.push(name);
+            continue;
+        }
+        assert!(
+            writing_held(body(name), at - from),
+            "{name} holds the minutes' model's lock outside their meeting's: `makings` can read one without the other"
+        );
+    }
+    // Each exception still in use, and the model set, freed and read by `makings` somewhere.
+    for (named, why) in MODEL_READ_ALONE {
+        assert!(
+            alone.contains(&named),
+            "{named} no longer reads the minutes' model alone ({why}): remove it from MODEL_READ_ALONE"
+        );
+    }
+    for name in ["write_minutes_from", "minutes_next", "makings"] {
+        assert!(
+            body(name).contains("minutes_by.lock()"),
+            "{name} no longer holds the minutes' model's lock"
+        );
+    }
 }

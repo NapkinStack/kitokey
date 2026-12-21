@@ -151,11 +151,11 @@ pub(crate) fn write_minutes_from(
     // Begun, its token with it under the lock « Annuler » reads it under.
     *writing = Some(folder.clone());
     *shell.minutes_token.lock().unwrap() = Some(cancel.clone());
+    *shell.minutes_by.lock().unwrap() = Some((model.clone(), host.clone(), Instant::now()));
     drop(writing);
     // Started: out of the line, its agreement given, its last failure gone.
     shell.minutes_waiting.lock().unwrap().retain(|queued| queued.folder != folder);
     shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
-    *shell.minutes_by.lock().unwrap() = Some((model.clone(), host.clone(), Instant::now()));
     // The meeting's own model, chosen in « Avancé » (D91): a failure names it, and where it is chosen.
     let own_model = meeting_models::read(&folder)
         .minutes
