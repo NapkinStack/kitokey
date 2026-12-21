@@ -968,9 +968,6 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the transcription's step, an error under the choice. When:
     /// macOS did not download Apple's model. At most: no limit. Placeholders: none.
     pub speech_failed: &'static str,
-    /// A service that hears (D43): its fields, the agreement before anything is sent to its host,
-    /// the gestures, and what they say.
-    pub service_option: &'static str,
     /// Shows: Settings, « Modèles », the transcription's step, folded « Avancé »: a field's label,
     /// an address of one's own. When: a service hears. At most: one line. Placeholders: none.
     pub service_address: &'static str,
@@ -1524,47 +1521,63 @@ pub struct Window {
     /// The disclosure that holds an engine's id, address and size (D122). Shows: an engine card, as a
     /// disclosure. When: always, folded. At most: 12 characters. Placeholders: none.
     pub engine_details: &'static str,
-    /// The first run's first screen, its title (D126, mock-up v5's screen 1). Shows: the first run,
-    /// as its heading. When: Kitokey's first start. At most: about 40 characters. Placeholders: none.
-    pub first_title: &'static str,
-    /// Under the first run's title: what is asked, and that it is not final (D126). Shows: the first
-    /// run, under its heading. When: Kitokey's first start. At most: two lines. Placeholders: none.
-    pub first_lead: &'static str,
-    /// Leaves the choice to « Auto » and goes on (D126). Shows: the first run, as a button. When:
-    /// Kitokey's first start. At most: about 25 characters. Placeholders: none.
-    pub first_later: &'static str,
-    /// Goes on with the engine chosen (D126). Shows: the first run, as its primary button. When:
-    /// Kitokey's first start. At most: 12 characters. Placeholders: none.
-    pub first_next: &'static str,
-    /// Where the user is among the first run's screens, read by a screen reader on its three marks
-    /// (D126, mock-up v5). Shows: the first run, its top right, as marks. When: Kitokey's first
-    /// start. At most: about 20 characters. Placeholders: {} the screen's number.
-    pub first_step: &'static str,
-    /// The first run's second screen, its title (D126, mock-up v5's screen 1b). Shows: the first run,
-    /// as its heading. When: after the first screen. At most: about 50 characters. Placeholders: none.
-    pub first_sound_title: &'static str,
-    /// Under it: what to do so that the two meters move (D126). Shows: the first run, under its
-    /// heading. When: after the first screen. At most: one line. Placeholders: none.
-    pub first_sound_lead: &'static str,
-    /// What is prepared meanwhile: the engine that hears, downloading (D126). Shows: the first run's
-    /// second screen, above its progress. When: it downloads. At most: about 40 characters.
+    /// The first run's first screen, its title (D227, D218's screen 5): what Kitokey promises. Shows: the first run,
+    /// as its heading. When: Kitokey's first start, and Settings' « Run setup again ». At most: about 40 characters.
     /// Placeholders: none.
+    pub first_title: &'static str,
+    /// Under it: what Kitokey does, and where (D227). Shows: the first run's first screen, under its heading. When:
+    /// with it. At most: two lines. Placeholders: none.
+    pub first_lead: &'static str,
+    /// Goes on to the next screen (D227). Shows: the first run, as its primary button. When: its first and second
+    /// screens. At most: 12 characters. Placeholders: none.
+    pub first_next: &'static str,
+    /// Where the user is among the first run's screens, read by a screen reader on its three dots (D227). Shows: the
+    /// first run, above its buttons, as dots. When: its first and second screens. At most: about 20 characters.
+    /// Placeholders: {} the screen's number.
+    pub first_step: &'static str,
+    /// The first run's second screen, its title (D227, D218's screen 6). Shows: the first run, as its heading. When:
+    /// after the first screen. At most: about 30 characters. Placeholders: none.
+    pub first_sound_title: &'static str,
+    /// Under it: what to do so that both lines are heard (D227). Shows: the first run, under its heading. When: after
+    /// the first screen. At most: one line. Placeholders: none.
+    pub first_sound_lead: &'static str,
+    /// The engines coming (D227). Shows: the first run's first screen, in its progress. When: they download.
+    /// At most: about 30 characters. Placeholders: none.
     pub first_getting: &'static str,
-    /// How far it came, before its speed is known (D126). Shows: under the progress. When: it
-    /// downloads. At most: about 25 characters. Placeholders: {} the size come, {} the whole size.
+    /// How far they came (D227). Shows: beside `first_getting`. When: they download. At most: about 25 characters.
+    /// Placeholders: {} the size come, {} the whole size.
     pub first_got: &'static str,
-    /// How far it came and how long is left (D126). Shows: under the progress. When: it downloads.
+    /// How far a model came and how long is left (D126). Shows: under a model's progress. When: it downloads.
     /// At most: about 40 characters. Placeholders: {} the size come, {} the whole size, {} the time left.
     pub first_got_left: &'static str,
-    /// That it comes once (D126), before `welcome_fetch_from`, which says where from and that it is checked.
-    /// Shows: under the progress. When: it downloads. At most: one line. Placeholders: none.
-    pub first_once: &'static str,
-    /// Back to the first screen (D126). Shows: the first run's second screen, as a button. When:
-    /// always there. At most: 12 characters. Placeholders: none.
+    /// That recording does not wait for the engines, in positive words (D227). Shows: the first run's first screen,
+    /// under its progress. When: they download. At most: two lines. Placeholders: none.
+    pub first_can_record: &'static str,
+    /// How far the engines came, on the sound's screen (D227). Shows: the first run's second screen, above its
+    /// heading, as a chip. When: they download. At most: about 16 characters. Placeholders: {} the share come, 0 to 100.
+    pub first_engines: &'static str,
+    /// The microphone's line: whose voice it is, as the meetings colour it (D227). Shows: the first run's second
+    /// screen, under « Your microphone ». When: always. At most: about 25 characters. Placeholders: none.
+    pub first_mic_who: &'static str,
+    /// The call's sound, named on its line (D227). Shows: the first run's second screen, as a line's name. When:
+    /// always. At most: about 20 characters. Placeholders: none.
+    pub first_call: &'static str,
+    /// The call's line: whose voices they are, as the meetings colour them (D227). Shows: under `first_call`. When:
+    /// always. At most: about 25 characters. Placeholders: none.
+    pub first_call_who: &'static str,
+    /// A line whose meter moved (D227). Shows: the first run's second screen, as a chip at a line's end. When: that
+    /// side heard. At most: 10 characters. Placeholders: none.
+    pub first_heard: &'static str,
+    /// A side still silent after a while, by name, and that the person may go on (D227). Shows: the first run's
+    /// second screen, under its lines. When: one side or both unheard after 8 s. At most: two lines. Placeholders: {}
+    /// the sides unheard, their names in lower case, joined by a comma.
+    pub first_silent: &'static str,
+    /// Leaves the sound's screen for the window, ready (D227). Shows: the first run's second screen, as a button.
+    /// When: always. At most: 12 characters. Placeholders: none.
+    pub first_skip: &'static str,
+    /// Back to the first screen (D126). Shows: the first run's second screen, as a button. When: always there.
+    /// At most: 12 characters. Placeholders: none.
     pub first_back: &'static str,
-    /// The sound heard, on to the last screen (D126). Shows: the first run's second screen, as its
-    /// primary button. When: always there. At most: 16 characters. Placeholders: none.
-    pub first_works: &'static str,
     /// Shows: the recording bar and Redo…, as an error. When: choice not saved. At most: no limit.
     /// Placeholders: {} failure sentence.
     pub models_not_kept: &'static str,
@@ -2167,99 +2180,14 @@ pub struct Window {
     /// Shows: Settings, « Modèles », the summary's step, the line under its choice. When: a service
     /// writes the summary. At most: one line. Placeholders: none.
     pub where_online: &'static str,
-    /// The first run's assistant (D58): its question, who writes the minutes, the setting said
-    /// plainly, and its way back from Settings. Each answer is its name and its line.
-    /// Shows: the first run's assistant (D58), above its question. When: always. At most: one line.
-    /// Placeholders: none.
-    pub welcome_title: &'static str,
-    /// Shows: the first run's assistant (D58), its first question, a heading. When: its first step.
-    /// At most: one line. Placeholders: none.
-    pub welcome_question: &'static str,
-    /// Shows: the first run's assistant (D58), under its first question. When: its first step. At
-    /// most: no limit. Placeholders: none.
-    pub welcome_examples: &'static str,
-    /// Shows: the first run's assistant (D58), an answer to its first question: its name, then its
-    /// line under it. When: its first step. At most: one line each. Placeholders: none.
-    pub welcome_often: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), an answer to its first question: its name, then its
-    /// line under it. When: its first step. At most: one line each. Placeholders: none.
-    pub welcome_rarely: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), an answer to its first question: its name, then its
-    /// line under it. When: its first step. At most: one line each. Placeholders: none.
-    pub welcome_unsure: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), a link under its first step. When: the first run. At
-    /// most: one line. Placeholders: none.
-    pub welcome_skip: &'static str,
-    /// Shows: the first run's assistant (D58), a link under its first step. When: opened again from
-    /// Settings, « Général ». At most: one line. Placeholders: none.
-    pub welcome_cancel: &'static str,
-    /// Shows: the first run's assistant (D58), its button to the next step. When: its first two
-    /// steps. At most: one line. Placeholders: none.
-    pub welcome_next: &'static str,
-    /// Shows: the first run's assistant (D58), its link to the step before. When: its second and
-    /// last steps. At most: one line. Placeholders: none.
-    pub welcome_back: &'static str,
-    /// Shows: the first run's assistant (D58), its second question, a heading. When: its second
-    /// step, after « Rarement ou jamais ». At most: one line. Placeholders: none.
-    pub welcome_writer: &'static str,
-    /// Shows: the first run's assistant (D58), an answer to its second question: its name, then its
-    /// line under it. When: its second step. At most: one line each. Placeholders: none.
-    pub welcome_here: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), an answer to its second question: its name, then its
-    /// line under it. When: its second step. At most: one line each. Placeholders: none.
-    pub welcome_service: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), its last step's heading: its name, then its line
-    /// under it. When: everything on this computer. At most: one line each. Placeholders: none.
-    pub welcome_private: [&'static str; 2],
-    /// Shows: the first run's assistant (D58), its last step's heading: its name, then its line
-    /// under it. When: a service writes the summary. At most: one line each. Placeholders: none.
-    pub welcome_connected: [&'static str; 2],
-    /// The summary's rows: who transcribes, who writes the minutes, the reminder.
-    /// Shows: the first run's assistant (D58), its last step: the names of its three rows. When:
-    /// its last step. At most: one line each. Placeholders: none.
-    pub welcome_rows: [&'static str; 3],
     /// Shows: the first run's assistant (D58), a row's value; and Settings, « Modèles », the
     /// summary's step, its first choice. When: a step is on this computer. At most: one line.
     /// Placeholders: none.
     pub welcome_on_this_computer: &'static str,
-    /// Online, no service chosen yet; one chosen already.
-    /// Shows: the first run's assistant (D58), the summary's row. When: a service is to be chosen.
-    /// At most: one line. Placeholders: none.
-    pub welcome_online: &'static str,
-    /// Shows: the first run's assistant (D58), the summary's row. When: a service is chosen
-    /// already. At most: one line. Placeholders: none.
-    pub welcome_online_chosen: &'static str,
-    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is on. At
-    /// most: one line. Placeholders: none.
-    pub welcome_reminder_on: &'static str,
-    /// Shows: the first run's assistant (D58), the reminder's row. When: the reminder is off. At
-    /// most: one line. Placeholders: none.
-    pub welcome_reminder_off: &'static str,
     /// Kitokey's own engine's model not here yet, said as the summary's engine (D145, D219).
     /// Shows: the first run's assistant (D58), its last step, under its rows; Settings' summary step,
     /// « On this computer ». When: the summary is written here and the engine's model is not here. At most: no limit. Placeholders: none.
     pub engine_not_here: &'static str,
-    /// The gesture alone, as a meeting's `transcript_fetch_then` says it (D145: never « modèle »); its size
-    /// is the caption beside it, `fetch_once_from`, never in the label (D174).
-    /// Shows: the first run's assistant (D58), its last step's button. When: Whisper's model is not
-    /// here yet. At most: one line. Placeholders: none.
-    pub welcome_fetch: &'static str,
-    /// Shows: the first run's assistant (D58), under that button. When: Whisper's model is not here
-    /// yet. At most: no limit. Placeholders: {} the host.
-    pub welcome_fetch_from: &'static str,
-    /// Shows: the first run's assistant (D58), its last step's button. When: on this computer, no
-    /// model left to fetch. At most: one line. Placeholders: none.
-    pub welcome_done: &'static str,
-    /// Shows: the first run's assistant (D58), its last step, a link. When: no model is left to
-    /// fetch (`welcome_later_waits` else). At most: one line. Placeholders: none.
-    pub welcome_later: &'static str,
-    /// The welcome's « Later » when the transcription's model is still to be downloaded, saying what it
-    /// leaves waiting (#781). Shows: the welcome's last screen, a link-styled button. When: the model is
-    /// not on this computer and the welcome offers to download it. At most: about 50 characters. Placeholders: none.
-    pub welcome_later_waits: &'static str,
-    /// Shows: the first run's assistant (D58), its last step's button: to Settings' summary choice.
-    /// When: a service writes the summary. At most: one line. Placeholders: none.
-    pub welcome_choose: &'static str,
     /// Shows: Settings, « Général », the row that opens the first run's assistant (D58) again: its
     /// name, then its line under it. When: always. At most: one line for the name, the line wraps.
     /// Placeholders: none.
@@ -2608,7 +2536,6 @@ pub fn window(language: Language) -> Window {
             speech_fetch: "Set up transcription (macOS downloads it from Apple)",
             speech_fetching: "macOS is downloading Apple’s model…",
             speech_failed: "Couldn’t download Apple’s transcription. Try again later; Kitokey’s own is still available.",
-            service_option: "A service I name",
             service_address: "Service address",
             service_model: "Model",
             service_key: "API key (if required)",
@@ -2819,19 +2746,24 @@ pub fn window(language: Language) -> Window {
             engine_download_unsized: "To download",
             engine_key: "Key missing",
             engine_details: "Details",
-            first_title: "Two questions, and you’re ready.",
-            first_lead: "Who writes your summaries? You can change it later, meeting by meeting.",
-            first_later: "I’ll choose later",
+            first_title: "Everything stays on this computer.",
+            first_lead: "Kitokey listens to your calls, then writes the transcript and the summary right here. Nothing is sent anywhere.",
             first_next: "Continue",
             first_step: "Step {} of 3",
-            first_sound_title: "Let’s check the sound while everything gets ready.",
-            first_sound_lead: "Say a few words. Both meters should move.",
-            first_getting: "Downloading the listening engine",
+            first_sound_title: "Let’s check the sound.",
+            first_sound_lead: "Say a few words, then play the test sound.",
+            first_getting: "Getting the engines ready",
             first_got: "{} of {}",
             first_got_left: "{} of {} · about {}",
-            first_once: "Only once.",
+            first_can_record: "You can already record. Transcription starts as soon as its engine is ready.",
+            first_engines: "Engines · {}%",
+            first_mic_who: "You, in your colour",
+            first_call: "The call’s sound",
+            first_call_who: "The others, in theirs",
+            first_heard: "Heard",
+            first_silent: "Not heard yet: {}. You can go on all the same.",
+            first_skip: "Skip",
             first_back: "Back",
-            first_works: "It works",
             models_not_kept: "Choice not saved: {}",
             models_not_read: "Couldn’t load the models: {}",
             models_gone_transcription: "The transcription model chosen for this meeting is no longer installed. The one in Settings will be used.",
@@ -3056,40 +2988,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Check the key",
             save: "Save",
             where_online: "Online (the transcript text is sent)",
-            welcome_title: "Let’s set up Kitokey with one question.",
-            welcome_question: "Do your meetings cover confidential topics?",
-            welcome_examples: "Clients, HR, health, legal, unpublished figures…",
-            welcome_often: ["Yes, often", "Nothing must leave this computer."],
-            welcome_rarely: ["Rarely or never", "I’m fine sending a meeting’s text to a service I choose."],
-            welcome_unsure: ["I’m not sure", "Kitokey will pick the most private option."],
-            welcome_skip: "Skip (keep everything on this computer)",
-            welcome_cancel: "Cancel",
-            welcome_next: "Next",
-            welcome_back: "Back",
-            welcome_writer: "Who writes the summary?",
-            welcome_here: ["This computer", "Nothing is sent; a bit slower."],
-            welcome_service: [
-                "An online service",
-                "Faster and more accurate. Only the meeting’s text is sent, never the audio. You’ll pick the service in Settings, and you’ll be asked before the first send.",
-            ],
-            welcome_private: ["Private mode", "Your meetings never leave this computer."],
-            welcome_connected: [
-                "Connected mode",
-                "Summaries are written by an online service; transcription stays on this computer.",
-            ],
-            welcome_rows: ["Transcription", "Summary", "Reminder"],
             welcome_on_this_computer: "On this computer",
-            welcome_online: "An online service (to choose)",
-            welcome_online_chosen: "An online service",
-            welcome_reminder_on: "Remind me to tell participants at the start",
-            welcome_reminder_off: "Off (you can turn it on in Settings)",
             engine_not_here: "The summary will wait: its engine isn’t downloaded yet. Download it in one click in Settings.",
-            welcome_fetch: "Set up transcription",
-            welcome_fetch_from: "From {}, verified before use.",
-            welcome_done: "Finish",
-            welcome_later: "Later",
-            welcome_later_waits: "Later (your meetings will wait for the model)",
-            welcome_choose: "Choose my service",
             welcome_again: [
                 "Run setup again",
                 "Goes back through the first-launch questions with your current choices. Nothing changes until the last step.",
@@ -3331,7 +3231,6 @@ pub fn window(language: Language) -> Window {
             speech_fetch: "Préparer la transcription (macOS la télécharge depuis Apple)",
             speech_fetching: "macOS télécharge le modèle d’Apple…",
             speech_failed: "Impossible de télécharger la transcription d’Apple. Réessayez plus tard\u{202f}; celle de Kitokey reste disponible.",
-            service_option: "Un service que je choisis",
             service_address: "Adresse du service",
             service_model: "Modèle",
             service_key: "Clé d’API (si demandée)",
@@ -3550,19 +3449,24 @@ pub fn window(language: Language) -> Window {
             engine_download_unsized: "À télécharger",
             engine_key: "Clé manquante",
             engine_details: "Détails",
-            first_title: "Deux questions, et c’est prêt.",
-            first_lead: "Qui écrit vos comptes rendus\u{202f}? Vous pourrez changer plus tard, réunion par réunion.",
-            first_later: "Je choisirai plus tard",
+            first_title: "Tout reste sur cet ordinateur.",
+            first_lead: "Kitokey écoute vos appels, puis écrit la transcription et le compte rendu ici même. Rien n’est envoyé nulle part.",
             first_next: "Continuer",
             first_step: "Étape {} sur 3",
-            first_sound_title: "On vérifie le son pendant que tout se prépare.",
-            first_sound_lead: "Parlez un peu. Les deux jauges doivent bouger.",
-            first_getting: "Téléchargement du moteur d’écoute",
+            first_sound_title: "Vérifions le son.",
+            first_sound_lead: "Dites quelques mots, puis jouez le son de test.",
+            first_getting: "Préparation des moteurs",
             first_got: "{} sur {}",
             first_got_left: "{} sur {} · environ {}",
-            first_once: "Une seule fois.",
+            first_can_record: "Vous pouvez déjà enregistrer. La transcription démarre dès que son moteur est prêt.",
+            first_engines: "Moteurs · {}\u{a0}%",
+            first_mic_who: "Vous, dans votre couleur",
+            first_call: "Le son de l’appel",
+            first_call_who: "Les autres, dans la leur",
+            first_heard: "Entendu",
+            first_silent: "Pas encore entendu\u{a0}: {}. Vous pouvez continuer quand même.",
+            first_skip: "Passer",
             first_back: "Retour",
-            first_works: "Ça marche",
             models_not_kept: "Choix non enregistré\u{a0}: {}",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
             models_gone_transcription: "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé.",
@@ -3800,43 +3704,8 @@ pub fn window(language: Language) -> Window {
             key_test: "Vérifier la clé",
             save: "Enregistrer",
             where_online: "En ligne (le texte de la transcription est envoyé)",
-            welcome_title: "Configurons Kitokey en une question.",
-            welcome_question: "Vos réunions abordent-elles des sujets confidentiels\u{202f}?",
-            welcome_examples: "Clients, ressources humaines, santé, juridique, chiffres non publiés…",
-            welcome_often: ["Oui, souvent", "Rien ne doit quitter cet ordinateur."],
-            welcome_rarely: [
-                "Rarement ou jamais",
-                "Je peux confier le texte d’une réunion à un service de mon choix.",
-            ],
-            welcome_unsure: ["Je ne sais pas", "Kitokey choisira l’option la plus discrète."],
-            welcome_skip: "Passer (tout sur cet ordinateur)",
-            welcome_cancel: "Annuler",
-            welcome_next: "Suivant",
-            welcome_back: "Retour",
-            welcome_writer: "Qui rédige le compte rendu\u{202f}?",
-            welcome_here: ["Cet ordinateur", "Rien n’est envoyé\u{202f}; un peu plus lent."],
-            welcome_service: [
-                "Un service en ligne",
-                "Plus rapide et plus précis. Seul le texte de la réunion est envoyé, jamais le son. Vous choisirez le service dans les Réglages\u{202f}; votre accord sera demandé avant le premier envoi.",
-            ],
-            welcome_private: ["Mode privé", "Vos réunions ne quittent pas cet ordinateur."],
-            welcome_connected: [
-                "Mode connecté",
-                "Le compte rendu est rédigé par un service en ligne\u{202f}; la transcription reste sur cet ordinateur.",
-            ],
-            welcome_rows: ["Transcription", "Compte rendu", "Rappel"],
             welcome_on_this_computer: "Sur cet ordinateur",
-            welcome_online: "Un service en ligne, à choisir",
-            welcome_online_chosen: "Un service en ligne",
-            welcome_reminder_on: "Prévenir les participants au début de chaque réunion",
-            welcome_reminder_off: "Désactivé (réactivable dans les Réglages)",
             engine_not_here: "Le moteur de rédaction n’est pas encore téléchargé\u{a0}: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.",
-            welcome_fetch: "Préparer la transcription",
-            welcome_fetch_from: "Depuis {}, vérifié avant utilisation.",
-            welcome_done: "Terminer",
-            welcome_later: "Plus tard",
-            welcome_later_waits: "Plus tard (vos réunions attendront le modèle)",
-            welcome_choose: "Choisir mon service",
             welcome_again: [
                 "Refaire la configuration",
                 "Reprend les questions du premier lancement, avec vos choix actuels. Rien ne change avant la dernière étape.",

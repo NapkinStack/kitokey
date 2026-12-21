@@ -10,7 +10,6 @@ models_guided 8.6
 transcription_guided 5.3
 kitokey_llm_fetched 15.2
 kitokey_llm_written 1.7
-first_run 37.5
 first_run_ready 35.5
 first_run_screens 28.3
 context_written 24.1

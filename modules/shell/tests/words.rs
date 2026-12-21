@@ -979,10 +979,9 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
     let french = words::window(Language::French);
     let english = words::window(Language::English);
     let said = [
-        french.welcome_question,
-        french.welcome_writer,
-        french.welcome_here[1],
-        french.welcome_connected[1],
+        french.first_lead,
+        french.first_silent,
+        french.first_call,
         french.engine_not_here,
         french.welcome_again[1],
     ];
@@ -993,11 +992,11 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         }
         assert!(!sentence.contains('\''), "{sentence}");
     }
-    assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
+    assert!(french.first_silent.contains("entendu\u{a0}:"), "{}", french.first_silent);
     assert!(french.engine_not_here.contains("téléchargé\u{a0}:"), "{}", french.engine_not_here);
-    assert_eq!(french.welcome_private[0], "Mode privé");
-    assert_eq!(english.welcome_private[0], "Private mode");
-    assert_eq!(english.welcome_connected[0], "Connected mode");
+    // D218's screen 5, its promise, in both languages.
+    assert_eq!(french.first_title, "Tout reste sur cet ordinateur.");
+    assert_eq!(english.first_title, "Everything stays on this computer.");
 }
 
 #[test]
