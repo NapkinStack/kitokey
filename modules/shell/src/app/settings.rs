@@ -141,11 +141,11 @@ pub(crate) fn registry_address() -> String {
 pub(crate) async fn registry_refresh() -> Result<(), ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
-    let read = tauri::async_runtime::spawn_blocking(move || registry::fetch(&address, registry::PUBLIC_KEY)).await;
+    let read = tauri::async_runtime::spawn_blocking(move || registry::fetch(&address, registry::PUBLIC_KEY, 0)).await;
     match read.unwrap_or_else(|error| Err(error.to_string())) {
-        Ok(listed) => {
-            tracing::info!(host = %host, models = listed.len(), "shell.registry_read");
-            *offered_list().write().unwrap() = listed;
+        Ok(fetched) => {
+            tracing::info!(host = %host, models = fetched.listed.len(), "shell.registry_read");
+            *offered_list().write().unwrap() = fetched.listed;
             Ok(())
         }
         Err(detail) => {

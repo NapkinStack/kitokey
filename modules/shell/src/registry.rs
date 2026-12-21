@@ -59,7 +59,7 @@ pub fn host(address: &str) -> &str {
 /// `key`, and as a list this build would ship: one that reads, its first model this build's
 /// default (ADR-0003), the model a transcript waits for and the tray fetches. With no key, nothing
 /// is asked of anyone.
-pub fn fetch(address: &str, key: Option<&str>) -> Result<Vec<Listed>, String> {
+pub fn fetch(address: &str, key: Option<&str>, held: u64) -> Result<Fetched, String> {
     let key = key.ok_or(WAITS)?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(10)))
@@ -77,11 +77,40 @@ pub fn fetch(address: &str, key: Option<&str>) -> Result<Vec<Listed>, String> {
         answered(&agent, &format!("{address}.minisig"), SIGNATURE_LIMIT, true).map_err(|why| format!("the list's signature {why}"))?;
     // Nothing of the list is read before it is known to be the decider's.
     verify(&text, &signature, key)?;
+    // Signed before the one held, it would bring an older list back with no gesture (#826).
+    let signed_at = signed_at(&signature)?;
+    if signed_at < held {
+        return Err(format!("the list was signed at {signed_at}, older than the one held ({held})"));
+    }
     let listed = read(&text)?;
     if listed[0].published != model::DEFAULT {
         return Err("the list's first model is not this build's default".into());
     }
-    Ok(listed)
+    Ok(Fetched { listed, signed_at })
+}
+
+/// A list read again and taken, with the time its signature says it was signed at.
+#[derive(Debug)]
+pub struct Fetched {
+    pub listed: Vec<Listed>,
+    pub signed_at: u64,
+}
+
+/// The time the shipped list's signature says it was signed at: the list held when Kitokey starts.
+pub fn shipped_signed_at() -> u64 {
+    signed_at(include_str!("../registry/models.json.minisig")).expect("the shipped signature says its time: the shell's tests read it")
+}
+
+/// The time a signature's trusted comment says, `timestamp:<seconds>` as `minisign -S` writes it:
+/// covered by the signature, so read only once it verifies.
+fn signed_at(signature: &str) -> Result<u64, String> {
+    let signature = minisign_verify::Signature::decode(signature).map_err(|error| format!("the list's signature does not read ({error})"))?;
+    signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|field| field.strip_prefix("timestamp:"))
+        .and_then(|at| at.parse().ok())
+        .ok_or_else(|| "the list's signature says no time it was signed at".to_string())
 }
 
 /// The text `address` answers, read up to one byte over `limit`. With `again`, asked once more when
