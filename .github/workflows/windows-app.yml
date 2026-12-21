@@ -72,13 +72,15 @@ jobs:
 
       # D229: a release's tag — published, or named by a dispatch from any branch, main's included — exists,
       # names the shell's version at it, and is on main's history, or nothing is built: checked here, before
-      # any step reads the signing worker's secret (D192). Played on a throwaway repository by
+      # any step reads the signing worker's secret (D192). The guard is read at the workflow's own commit,
+      # never from the tag's checkout: a tag off main cannot bring a guard that lets it pass. The job's shell,
+      # bash -eo pipefail, fails the step if git show finds no guard there. Played on a throwaway repository by
       # modules/install/scripts/release-tag-test.sh.
       - name: The release's tag names the shell's version, and is on main
         if: env.RELEASE_TAG != ''
         run: >-
-          bash modules/install/windows/release-tag.sh "$RELEASE_TAG"
-          "$(jq -r .version modules/shell/tauri.conf.json)" origin/main
+          git show "$GITHUB_SHA:modules/install/windows/release-tag.sh"
+          | bash -s -- "$RELEASE_TAG" "$(jq -r .version modules/shell/tauri.conf.json)" origin/main
 
       # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
       # D229: never in a release's build — what it ships is built from its tag alone, cold: no cache restored
