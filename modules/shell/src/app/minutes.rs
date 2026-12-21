@@ -709,7 +709,7 @@ pub(crate) fn read_minutes(folder: &Path, language: Language) -> Read<minutes::M
     let words = words::window(language);
     minutes::minutes_named(
         folder,
-        words.minutes_sections,
-        &minutes::named_by_id(words.minutes_sections, words.structure_sections),
+        words.meeting.minutes_sections,
+        &minutes::named_by_id(words.meeting.minutes_sections, words.meeting.structure_sections),
     )
 }

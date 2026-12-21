@@ -144,12 +144,12 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         .ok_or_else(gone)?;
     // The minutes kept (D113, D189), named by id as the page names v5's sections.
     let said = words::window(shell.language());
-    let by_id = minutes::named_by_id(said.minutes_sections, said.structure_sections);
+    let by_id = minutes::named_by_id(said.meeting.minutes_sections, said.meeting.structure_sections);
     let kept_minutes = newest_first(
         &folder,
         versions::kept(&folder, versions::Step::Minutes)
             .into_iter()
-            .filter_map(|file| match minutes::kept(&file, said.minutes_sections, &by_id) {
+            .filter_map(|file| match minutes::kept(&file, said.meeting.minutes_sections, &by_id) {
                 Read::Present(kept) => Some(Previous {
                     id: versions::id(&folder, &file),
                     made: kept.made,
@@ -215,7 +215,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         voices_asked: telling::asked(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
         kept_transcripts,
-        minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
+        minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
     })
 }
 

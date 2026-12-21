@@ -298,7 +298,7 @@ fn the_menu_and_the_shells_own_troubles_are_said_in_both_languages() {
         (english.stop, french.stop),
         (english.stopping, french.stopping),
         (english.quit, french.quit),
-        (english.recording, french.recording),
+        (english.bar.recording, french.bar.recording),
         (english.transcribe, french.transcribe),
         (english.transcribing, french.transcribing),
     ] {
@@ -666,11 +666,11 @@ fn minutes_not_made_say_their_cause_and_its_gesture_when_the_program_named_one()
 fn the_minutes_sections_are_named_as_the_contract_and_d11_name_them() {
     // minutes/v1's own names in English; D11's second board's in French.
     assert_eq!(
-        words::window(Language::English).minutes_sections,
+        words::window(Language::English).meeting.minutes_sections,
         ["Highlights", "Actions", "Key points"]
     );
     assert_eq!(
-        words::window(Language::French).minutes_sections,
+        words::window(Language::French).meeting.minutes_sections,
         ["Points saillants", "Actions", "Points clés"]
     );
 }
@@ -975,132 +975,6 @@ fn a_microphone_is_said_changed_only_from_the_last_name_said() {
     sides.told(&lost, false, French);
     assert_eq!(said(&mut sides, &b), None);
     assert_eq!(said(&mut sides, &a), named("Micro du portable"));
-}
-
-#[test]
-fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    let said = [
-        french.welcome_question,
-        french.welcome_writer,
-        french.welcome_here[1],
-        french.welcome_connected[1],
-        french.engine_not_here,
-        french.welcome_again[1],
-    ];
-    for sentence in said {
-        // A space before ? ! ; is a narrow one, before : a no-break one — never a plain space.
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
-    assert!(french.engine_not_here.contains("téléchargé\u{a0}:"), "{}", french.engine_not_here);
-    assert_eq!(french.welcome_private[0], "Mode privé");
-    assert_eq!(english.welcome_private[0], "Private mode");
-    assert_eq!(english.welcome_connected[0], "Connected mode");
-}
-
-#[test]
-fn the_context_s_words_are_said_in_both_languages_french_typeset_as_french() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    // The field's name, as D59's criterion says it.
-    assert_eq!(french.context_label, "De quoi parle la réunion\u{202f}? Qui y participe\u{202f}?");
-    assert_eq!(english.context_label, "What’s the meeting about? Who’s attending?");
-    // Its button names what it starts (D113, the decider, 2026-11-18): the transcript, and the summary
-    // after it where one follows — as `context_changed` says what was made.
-    assert_eq!(
-        french.context_redo,
-        ["Refaire la transcription", "Refaire la transcription et le compte rendu"]
-    );
-    assert_eq!(
-        english.context_redo,
-        ["Write the transcript again", "Write the transcript and the summary again"]
-    );
-    // So does the summary's, made again with a transcript's corrections (D113).
-    assert_eq!(french.redo_corrections, "Refaire le compte rendu avec les corrections");
-    assert_eq!(english.redo_corrections, "Write the summary again with your edits");
-    // The transcript's redo panel says the summary there is kept (the decider, 2026-11-18).
-    assert_eq!(
-        french.redo_keeps_minutes,
-        "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin."
-    );
-    assert_eq!(
-        english.redo_keeps_minutes,
-        "The current summary is kept; write it again afterwards if needed."
-    );
-    for sentence in [
-        french.redo_keeps_minutes,
-        french.context_label,
-        french.context_example,
-        french.context_why,
-        french.context_script,
-        french.context_making,
-        french.context_unfinished,
-        french.context_changed[0],
-        french.context_changed[1],
-    ] {
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    // The count's two halves, each with its number.
-    for (most, left) in [
-        (french.context_most, french.context_left),
-        (english.context_most, english.context_left),
-    ] {
-        assert_eq!(most.matches("{}").count(), 1);
-        assert!(left.iter().all(|left| left.matches("{}").count() == 1));
-    }
-    // What a script Whisper does not take whole may do to the context, said without the engine's name (R2).
-    assert!(french.context_script.contains("tronqué") && english.context_script.contains("cut short"));
-}
-
-#[test]
-fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_french() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    // The switch's name and words, as D60's criterion says them.
-    assert_eq!(french.confidential_name, "Réunion confidentielle");
-    assert_eq!(french.confidential_says, "Rien ne quitte cet ordinateur");
-    assert_eq!(english.confidential_name, "Confidential meeting");
-    for sentence in [
-        french.confidential_left,
-        french.confidential_not_saved,
-        french.confidential_engine_missing,
-    ] {
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    for (said, holes) in [
-        (french.confidential_left, 1),
-        (english.confidential_left, 1),
-        (french.confidential_left_sound, 1),
-        (english.confidential_left_sound, 1),
-        (french.confidential_left_transcript, 1),
-        (english.confidential_left_transcript, 1),
-    ] {
-        assert_eq!(said.matches("{}").count(), holes, "{said}");
-    }
-    // Waiting for the engine on this computer, said in a notification too, by its role: never the id
-    // of the model it would fetch (D145).
-    for language in [Language::French, Language::English] {
-        let said = words::minutes(&words::Minutes::EngineWaits, language);
-        assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
-        assert!(
-            !said.body.contains(kitokey_shell::llm::MODEL) && !said.body.contains("Qwen"),
-            "{}",
-            said.body
-        );
-    }
-    let said = words::minutes(&words::Minutes::EngineWaits, Language::French);
-    assert!(!said.body.contains(" :"), "{}", said.body);
 }
 
 #[test]
@@ -1836,32 +1710,32 @@ fn broken(text: &str) -> Vec<&'static str> {
 const KEPT: [(&str, &str, &str); 32] = [
     (
         "ellipsis",
-        r#"window.seeking[0] "Searching…""#,
+        r#"window.list.seeking[0] "Searching…""#,
         "an action in progress, the search still reading (D127 c2)",
     ),
     (
         "ellipsis",
-        r#"window.seeking[0] "Recherche…""#,
+        r#"window.list.seeking[0] "Recherche…""#,
         "an action in progress, the search still reading (D127 c2)",
     ),
     (
         "ellipsis",
-        r#"window.version_forget[0] "Delete…""#,
+        r#"window.models.version_forget[0] "Delete…""#,
         "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
     ),
     (
         "ellipsis",
-        r#"window.version_forget[0] "Supprimer…""#,
+        r#"window.models.version_forget[0] "Supprimer…""#,
         "an entry that opens a dialog, « Versions »' delete asked first (D121 4a)",
     ),
     (
         "ellipsis",
-        r#"window.meeting_redo[0] "Redo…""#,
+        r#"window.meeting.meeting_redo[0] "Redo…""#,
         "a button that opens a dialog, a card's redo set to its step (D160)",
     ),
     (
         "ellipsis",
-        r#"window.meeting_redo[0] "Refaire…""#,
+        r#"window.meeting.meeting_redo[0] "Refaire…""#,
         "a button that opens a dialog, a card's redo set to its step (D160)",
     ),
     (
@@ -1896,76 +1770,96 @@ const KEPT: [(&str, &str, &str); 32] = [
     ),
     (
         "ellipsis",
-        r#"window.chip_making[0] "Compte rendu…""#,
+        r#"window.minutes.chip_making[0] "Compte rendu…""#,
         "a meeting's label while its summary is written",
     ),
     (
         "ellipsis",
-        r#"window.chip_making[0] "Summary…""#,
+        r#"window.minutes.chip_making[0] "Summary…""#,
         "a meeting's label while its summary is written",
     ),
     (
         "ellipsis",
-        r#"window.chip_transcribing[0] "Transcript…""#,
+        r#"window.minutes.chip_transcribing[0] "Transcript…""#,
         "a meeting's label while it is transcribed",
     ),
     (
         "ellipsis",
-        r#"window.chip_transcribing[0] "Transcription…""#,
+        r#"window.minutes.chip_transcribing[0] "Transcription…""#,
         "a meeting's label while it is transcribed",
     ),
-    ("ellipsis", r#"window.choose[0] "Choisir…""#, "opens the system's folder chooser"),
-    ("ellipsis", r#"window.choose[0] "Choose…""#, "opens the system's folder chooser"),
     (
         "ellipsis",
-        r#"window.keep_other[0] "Autre durée…""#,
+        r#"window.settings.choose[0] "Choisir…""#,
+        "opens the system's folder chooser",
+    ),
+    (
+        "ellipsis",
+        r#"window.settings.choose[0] "Choose…""#,
+        "opens the system's folder chooser",
+    ),
+    (
+        "ellipsis",
+        r#"window.settings.keep_other[0] "Autre durée…""#,
         "an entry that opens the field of a duration",
     ),
     (
         "ellipsis",
-        r#"window.keep_other[0] "Other duration…""#,
+        r#"window.settings.keep_other[0] "Other duration…""#,
         "an entry that opens the field of a duration",
     ),
     (
         "ellipsis",
-        r#"window.record_starting[0] "Démarrage…""#,
+        r#"window.bar.record_starting[0] "Démarrage…""#,
         "the record button while the recording starts",
     ),
     (
         "ellipsis",
-        r#"window.record_starting[0] "Starting…""#,
+        r#"window.bar.record_starting[0] "Starting…""#,
         "the record button while the recording starts",
     ),
     (
         "ellipsis",
-        r#"window.record_stopping[0] "Arrêt…""#,
+        r#"window.bar.record_stopping[0] "Arrêt…""#,
         "the record button while the recording stops",
     ),
     (
         "ellipsis",
-        r#"window.record_stopping[0] "Stopping…""#,
+        r#"window.bar.record_stopping[0] "Stopping…""#,
         "the record button while the recording stops",
     ),
-    ("ellipsis", r#"window.send_open[0] "Envoyer…""#, "opens the choice of a channel"),
-    ("ellipsis", r#"window.send_open[0] "Send…""#, "opens the choice of a channel"),
     (
         "ellipsis",
-        r#"window.send_sending[0] "Envoi vers «\u{a0}{}\u{a0}»…""#,
+        r#"window.meeting.send_open[0] "Envoyer…""#,
+        "opens the choice of a channel",
+    ),
+    (
+        "ellipsis",
+        r#"window.meeting.send_open[0] "Send…""#,
+        "opens the choice of a channel",
+    ),
+    (
+        "ellipsis",
+        r#"window.meeting.send_sending[0] "Envoi vers «\u{a0}{}\u{a0}»…""#,
         "a sending in progress",
     ),
-    ("ellipsis", r#"window.send_sending[0] "Sending to “{}”…""#, "a sending in progress"),
     (
         "ellipsis",
-        r#"window.speakers_open[0] "Name the speakers…""#,
+        r#"window.meeting.send_sending[0] "Sending to “{}”…""#,
+        "a sending in progress",
+    ),
+    (
+        "ellipsis",
+        r#"window.transcript.speakers_open[0] "Name the speakers…""#,
         "opens the naming of the speakers",
     ),
     (
         "ellipsis",
-        r#"window.speakers_open[0] "Nommer les intervenants…""#,
+        r#"window.transcript.speakers_open[0] "Nommer les intervenants…""#,
         "opens the naming of the speakers",
     ),
-    ("ellipsis", r#"window.testing[0] "Test en cours…""#, "a test in progress"),
-    ("ellipsis", r#"window.testing[0] "Testing…""#, "a test in progress"),
+    ("ellipsis", r#"window.settings.testing[0] "Test en cours…""#, "a test in progress"),
+    ("ellipsis", r#"window.settings.testing[0] "Testing…""#, "a test in progress"),
 ];
 
 /// D124: no em dash, no arrow, no decorative « … », no « modèle » nor "model", no host, port,
@@ -2242,18 +2136,18 @@ fn the_bar_says_a_silence_as_the_notifications_do() {
     ];
     for (language, me, others, gesture, silent) in cases {
         let page = words::window(language);
-        assert_eq!(page.small_mic, me);
-        assert_eq!(page.small_meeting, others);
+        assert_eq!(page.bar.small_mic, me);
+        assert_eq!(page.bar.small_meeting, others);
         let told = words::of(&Said::Nothing, true, language).unwrap();
         assert!(told.body.contains(gesture), "{}", told.body);
-        assert!(page.small_nothing.contains(gesture), "{}", page.small_nothing);
-        assert!(page.bar_silent_me.contains(silent) && page.bar_silent_others.contains(silent));
+        assert!(page.bar.small_nothing.contains(gesture), "{}", page.bar.small_nothing);
+        assert!(page.bar.bar_silent_me.contains(silent) && page.bar.bar_silent_others.contains(silent));
         for said in [
-            page.bar_silent_me,
-            page.bar_silent_others,
-            page.small_nothing,
-            page.small_waiting_me,
-            page.small_waiting_others,
+            page.bar.bar_silent_me,
+            page.bar.bar_silent_others,
+            page.bar.small_nothing,
+            page.bar.small_waiting_me,
+            page.bar.small_waiting_others,
         ] {
             assert!(
                 !said.is_empty() && said.chars().count() <= 110,
@@ -2268,51 +2162,54 @@ fn the_bar_says_a_silence_as_the_notifications_do() {
 fn the_review_s_wording_is_what_the_window_says_in_french() {
     let french = words::window(Language::French);
     for (said, wanted) in [
-        (french.transcript, "Transcription"),
-        (french.transcript_title, "Transcription"),
-        (french.chip_transcribing, "Transcription…"),
-        (french.heard_by, "Transcrit par {}, sur cet ordinateur"),
-        (french.remote_described, "Les autres (le son de l’appel)"),
-        (french.no_match, "Aucun résultat."),
-        (french.search, "Rechercher dans le texte"),
-        (french.interrupted, "Interrompu"),
-        (french.undated, "Sans date"),
-        (french.chip_awaiting, "Accord requis"),
-        (french.minutes_waiting, "En attente · {} avant"),
-        (french.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
-        (french.test_sends, "Le test envoie une courte phrase à {}, rien de vos réunions."),
-        (french.test_answered, "Ça fonctionne\u{a0}: le modèle répond."),
+        (french.list.transcript, "Transcription"),
+        (french.list.transcript_title, "Transcription"),
+        (french.minutes.chip_transcribing, "Transcription…"),
+        (french.transcript.heard_by, "Transcrit par {}, sur cet ordinateur"),
+        (french.bar.remote_described, "Les autres (le son de l’appel)"),
+        (french.transcript.no_match, "Aucun résultat."),
+        (french.transcript.search, "Rechercher dans le texte"),
+        (french.list.interrupted, "Interrompu"),
+        (french.list.undated, "Sans date"),
+        (french.minutes.chip_awaiting, "Accord requis"),
+        (french.minutes.minutes_waiting, "En attente · {} avant"),
+        (french.settings.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
         (
-            french.developer[1],
+            french.settings.test_sends,
+            "Le test envoie une courte phrase à {}, rien de vos réunions.",
+        ),
+        (french.settings.test_answered, "Ça fonctionne\u{a0}: le modèle répond."),
+        (
+            french.settings.developer[1],
             "Affiche le détail technique sous chaque erreur, pour aider au diagnostic.",
         ),
-        (french.log_level[1], "S’applique au prochain lancement de Kitokey."),
-        (french.playback, "Position de lecture"),
-        (french.not_playable, "Cet audio ne peut pas être lu dans Kitokey."),
+        (french.settings.log_level[1], "S’applique au prochain lancement de Kitokey."),
+        (french.transcript.playback, "Position de lecture"),
+        (french.transcript.not_playable, "Cet audio ne peut pas être lu dans Kitokey."),
         (
-            french.not_played,
+            french.transcript.not_played,
             "Lecture impossible ici. Ouvrez le dossier pour l’écouter avec un autre lecteur.",
         ),
-        (french.no_player, "L’audio a été supprimé pour faire de la place."),
-        (french.no_player_kept[0], "La transcription reste."),
-        (french.no_player_kept[1], "Le compte rendu reste."),
-        (french.no_player_kept[2], "La transcription et le compte rendu restent."),
-        (french.time_listen, "Écouter à partir de {}"),
-        (french.time_passage, "Voir le passage à {}"),
-        (french.bar_more, "Plus d’options"),
-        (french.shortcut_none, "Aucun raccourci défini"),
+        (french.transcript.no_player, "L’audio a été supprimé pour faire de la place."),
+        (french.transcript.no_player_kept[0], "La transcription reste."),
+        (french.transcript.no_player_kept[1], "Le compte rendu reste."),
+        (french.transcript.no_player_kept[2], "La transcription et le compte rendu restent."),
+        (french.transcript.time_listen, "Écouter à partir de {}"),
+        (french.transcript.time_passage, "Voir le passage à {}"),
+        (french.bar.bar_more, "Plus d’options"),
+        (french.settings.shortcut_none, "Aucun raccourci défini"),
         (
-            french.shortcut_where,
+            french.settings.shortcut_where,
             "Vous pouvez le modifier dans les réglages clavier du système.",
         ),
-        (french.key, "Clé d’API"),
+        (french.bar.key, "Clé d’API"),
         // #933: a button that starts a making names it, as D113's Refaire… does.
-        (french.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
+        (french.meeting.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
     ] {
         assert_eq!(said, wanted);
     }
     let menu = words::menu(Language::French);
-    assert_eq!(menu.start, french.record_start);
+    assert_eq!(menu.start, french.bar.record_start);
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
     assert_eq!(
         words::minutes(&words::Minutes::Unchosen, Language::French).title,
@@ -2323,8 +2220,8 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
 #[test]
 fn the_review_s_english_sentences_are_rewritten() {
     let english = words::window(Language::English);
-    assert_eq!(english.interrupted, "Interrupted");
-    assert_eq!(english.keep_not_days, "“{}” isn’t a valid number of days (1 to 36,500)");
+    assert_eq!(english.list.interrupted, "Interrupted");
+    assert_eq!(english.settings.keep_not_days, "“{}” isn’t a valid number of days (1 to 36,500)");
 }
 
 /// *Transcript* is the English word: French says *Transcription*, feminine, everywhere (D47).
@@ -2640,10 +2537,10 @@ fn what_is_left_of_the_trial_is_said_in_days_and_in_meetings_each_in_its_number(
         assert_eq!(said(days, meetings, Language::French), french);
     }
     for language in BOTH {
-        assert!(!words::window(language).trial.is_empty());
+        assert!(!words::window(language).settings.trial.is_empty());
     }
-    assert_eq!(words::window(Language::French).trial, "Essai gratuit");
-    assert_eq!(words::window(Language::English).trial, "Free trial");
+    assert_eq!(words::window(Language::French).settings.trial, "Essai gratuit");
+    assert_eq!(words::window(Language::English).settings.trial, "Free trial");
 }
 
 #[test]
@@ -3210,8 +3107,12 @@ fn a_confidential_meeting_is_said_asked_once_more_never_never_sent() {
         {
             assert!(!sentence.text.contains(never), "{}", sentence.name());
         }
-        assert!(window.destinations_said.contains(confirm), "{}", window.destinations_said);
-        assert!(window.send_confidential.contains(confirm), "{}", window.send_confidential);
+        assert!(window.list.destinations_said.contains(confirm), "{}", window.list.destinations_said);
+        assert!(
+            window.meeting.send_confidential.contains(confirm),
+            "{}",
+            window.meeting.send_confidential
+        );
     }
 }
 
@@ -3224,7 +3125,7 @@ fn making_room_says_the_trash_and_never_that_nothing_is_kept() {
         (Language::French, "corbeille", "rien n’est conservé"),
     ] {
         let window = words::window(language);
-        for said in [window.free_whole[1], window.free_note] {
+        for said in [window.settings.free_whole[1], window.settings.free_note] {
             assert!(said.contains(trash), "{said}");
             assert!(!said.to_lowercase().contains(kept), "{said}");
         }
@@ -3238,10 +3139,10 @@ fn making_room_says_the_trash_and_never_that_nothing_is_kept() {
 fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lacks() {
     for (language, verb) in [(Language::English, "Copy"), (Language::French, "Copiez")] {
         let window = words::window(language);
-        assert!(window.copy_minutes.starts_with(&verb[..4]), "{}", window.copy_minutes);
-        assert!(window.send_too_large.contains(verb), "{}", window.send_too_large);
+        assert!(window.list.copy_minutes.starts_with(&verb[..4]), "{}", window.list.copy_minutes);
+        assert!(window.meeting.send_too_large.contains(verb), "{}", window.meeting.send_too_large);
         for export in ["Export", "export", "PDF"] {
-            assert!(!window.send_too_large.contains(export), "{}", window.send_too_large);
+            assert!(!window.meeting.send_too_large.contains(export), "{}", window.meeting.send_too_large);
         }
     }
 }
@@ -3276,7 +3177,7 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         (Language::English, "You (your microphone)", "Others (the call’s audio)"),
     ] {
         let said = words::window(language);
-        assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
+        assert_eq!((said.bar.here_described, said.bar.remote_described), (here, remote), "{language:?}");
     }
 }
 
@@ -3399,8 +3300,8 @@ fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
     // D168: a short verb, so that « Vérifier le son »'s two buttons hold one line at 420 px; in French the
     // empty window's own, never a second word for the same gesture.
     let french = words::window(Language::French);
-    assert_eq!(french.check_record, french.ready_record);
-    assert_eq!(words::window(Language::English).check_record, "Start recording");
+    assert_eq!(french.settings.check_record, french.list.ready_record);
+    assert_eq!(words::window(Language::English).settings.check_record, "Start recording");
 }
 
 /// D186: where an engine ran, said after a maker line in the voice guide's words — « carte graphique »,
@@ -3410,18 +3311,18 @@ fn where_an_engine_ran_is_said_as_the_graphics_card_or_the_processor() {
     let french = words::window(Language::French);
     let english = words::window(Language::English);
     assert_eq!(
-        (french.on_graphics_card, french.on_processor),
+        (french.models.on_graphics_card, french.models.on_processor),
         ("sur la carte graphique", "sur le processeur")
     );
     assert_eq!(
-        (english.on_graphics_card, english.on_processor),
+        (english.models.on_graphics_card, english.models.on_processor),
         ("on the graphics card", "on the processor")
     );
     for said in [
-        french.on_graphics_card,
-        french.on_processor,
-        english.on_graphics_card,
-        english.on_processor,
+        french.models.on_graphics_card,
+        french.models.on_processor,
+        english.models.on_graphics_card,
+        english.models.on_processor,
     ] {
         assert_eq!(technical(said), Vec::<&str>::new(), "{said}");
     }

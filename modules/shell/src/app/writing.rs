@@ -289,7 +289,7 @@ pub(crate) fn write_minutes_from(
         if matches!(made, summarising::Made::Written(_)) {
             // Written by kitokey-llm: where it ran, kept with the minutes' own time (D186).
             if let Some(Ok((_, llm::Held { ran_on: Some(ran_on), .. }))) = &engine
-                && let Read::Present(written) = minutes::minutes(&folder, words::window(shell.language()).minutes_sections)
+                && let Read::Present(written) = minutes::minutes(&folder, words::window(shell.language()).meeting.minutes_sections)
                 && let (Some(made), Some(meeting)) = (written.made, folder.file_name().and_then(|name| name.to_str()))
                 && let Err(error) = llm::keep_ran(&minutes_ran_file(), meeting, &made, ran_on)
             {
@@ -335,7 +335,7 @@ pub(crate) fn previous_back(shell: State<'_, Shell>, name: String, step: String,
     }
     // A transcript and the summary made from it are one version (#1070): they come back together.
     let paired = match step {
-        versions::Step::Transcript => versions(&folder, words::window(shell.language()).minutes_sections).paired(&kept),
+        versions::Step::Transcript => versions(&folder, words::window(shell.language()).meeting.minutes_sections).paired(&kept),
         versions::Step::Minutes => None,
     };
     let unwritten = |error: std::io::Error| shell.told(Failure::MeetingFile, error);
@@ -371,7 +371,7 @@ pub(crate) fn previous_forgotten(shell: State<'_, Shell>, name: String, step: St
     }
     let paired = match step {
         versions::Step::Transcript => {
-            let all = versions(&folder, words::window(shell.language()).minutes_sections);
+            let all = versions(&folder, words::window(shell.language()).meeting.minutes_sections);
             all.transcripts
                 .iter()
                 .find(|(file, _)| *file == kept)

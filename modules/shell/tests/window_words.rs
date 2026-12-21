@@ -1,0 +1,160 @@
+//! A screen's words in both languages, the French typeset as French: a space before ? ! ; is a narrow one, before :
+//! a no-break one, never a plain space, and no straight apostrophe. Moved from `tests/words.rs` (D237), unchanged.
+
+use kitokey_shell::words::{self, Language};
+
+#[test]
+fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
+    let french = words::window(Language::French);
+    let english = words::window(Language::English);
+    let said = [
+        french.first_run.welcome_question,
+        french.first_run.welcome_writer,
+        french.first_run.welcome_here[1],
+        french.first_run.welcome_connected[1],
+        french.settings.engine_not_here,
+        french.settings.welcome_again[1],
+    ];
+    for sentence in said {
+        // A space before ? ! ; is a narrow one, before : a no-break one — never a plain space.
+        for mark in ['?', '!', ';', ':'] {
+            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
+        }
+        assert!(!sentence.contains('\''), "{sentence}");
+    }
+    assert!(french.first_run.welcome_question.ends_with("confidentiels\u{202f}?"));
+    assert!(
+        french.settings.engine_not_here.contains("téléchargé\u{a0}:"),
+        "{}",
+        french.settings.engine_not_here
+    );
+    assert_eq!(french.first_run.welcome_private[0], "Mode privé");
+    assert_eq!(english.first_run.welcome_private[0], "Private mode");
+    assert_eq!(english.first_run.welcome_connected[0], "Connected mode");
+}
+
+#[test]
+fn the_context_s_words_are_said_in_both_languages_french_typeset_as_french() {
+    let french = words::window(Language::French);
+    let english = words::window(Language::English);
+    // The field's name, as D59's criterion says it.
+    assert_eq!(
+        french.bar.context_label,
+        "De quoi parle la réunion\u{202f}? Qui y participe\u{202f}?"
+    );
+    assert_eq!(english.bar.context_label, "What’s the meeting about? Who’s attending?");
+    // Its button names what it starts (D113, the decider, 2026-11-18): the transcript, and the summary
+    // after it where one follows — as `context_changed` says what was made.
+    assert_eq!(
+        french.meeting.context_redo,
+        ["Refaire la transcription", "Refaire la transcription et le compte rendu"]
+    );
+    assert_eq!(
+        english.meeting.context_redo,
+        ["Write the transcript again", "Write the transcript and the summary again"]
+    );
+    // So does the summary's, made again with a transcript's corrections (D113).
+    assert_eq!(french.minutes.redo_corrections, "Refaire le compte rendu avec les corrections");
+    assert_eq!(english.minutes.redo_corrections, "Write the summary again with your edits");
+    // The transcript's redo panel says the summary there is kept (the decider, 2026-11-18).
+    assert_eq!(
+        french.list.redo_keeps_minutes,
+        "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin."
+    );
+    assert_eq!(
+        english.list.redo_keeps_minutes,
+        "The current summary is kept; write it again afterwards if needed."
+    );
+    for sentence in [
+        french.list.redo_keeps_minutes,
+        french.bar.context_label,
+        french.meeting.context_example,
+        french.meeting.context_why,
+        french.meeting.context_script,
+        french.meeting.context_making,
+        french.meeting.context_unfinished,
+        french.meeting.context_changed[0],
+        french.meeting.context_changed[1],
+    ] {
+        for mark in ['?', '!', ';', ':'] {
+            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
+        }
+        assert!(!sentence.contains('\''), "{sentence}");
+    }
+    // The count's two halves, each with its number.
+    for (most, left) in [
+        (french.meeting.context_most, french.meeting.context_left),
+        (english.meeting.context_most, english.meeting.context_left),
+    ] {
+        assert_eq!(most.matches("{}").count(), 1);
+        assert!(left.iter().all(|left| left.matches("{}").count() == 1));
+    }
+    // What a script Whisper does not take whole may do to the context, said without the engine's name (R2).
+    assert!(french.meeting.context_script.contains("tronqué") && english.meeting.context_script.contains("cut short"));
+}
+
+#[test]
+fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_french() {
+    let french = words::window(Language::French);
+    let english = words::window(Language::English);
+    // The switch's name and words, as D60's criterion says them.
+    assert_eq!(french.bar.confidential_name, "Réunion confidentielle");
+    assert_eq!(french.list.confidential_says, "Rien ne quitte cet ordinateur");
+    assert_eq!(english.bar.confidential_name, "Confidential meeting");
+    for sentence in [
+        french.list.confidential_left,
+        french.bar.confidential_not_saved,
+        french.minutes.confidential_engine_missing,
+    ] {
+        for mark in ['?', '!', ';', ':'] {
+            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
+        }
+        assert!(!sentence.contains('\''), "{sentence}");
+    }
+    for (said, holes) in [
+        (french.list.confidential_left, 1),
+        (english.list.confidential_left, 1),
+        (french.list.confidential_left_sound, 1),
+        (english.list.confidential_left_sound, 1),
+        (french.list.confidential_left_transcript, 1),
+        (english.list.confidential_left_transcript, 1),
+    ] {
+        assert_eq!(said.matches("{}").count(), holes, "{said}");
+    }
+    // Waiting for the engine on this computer, said in a notification too, by its role: never the id
+    // of the model it would fetch (D145).
+    for language in [Language::French, Language::English] {
+        let said = words::minutes(&words::Minutes::EngineWaits, language);
+        assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
+        assert!(
+            !said.body.contains(kitokey_shell::llm::MODEL) && !said.body.contains("Qwen"),
+            "{}",
+            said.body
+        );
+    }
+    let said = words::minutes(&words::Minutes::EngineWaits, Language::French);
+    assert!(!said.body.contains(" :"), "{}", said.body);
+}
+
+#[test]
+fn the_window_s_words_are_one_object_each_screen_s_keys_its_own() {
+    // D237: each screen's words in its own file, flattened into the one object the page reads. Two screens
+    // naming one key would leave one of them unseen in that object: every key is a screen's alone.
+    for language in [Language::English, Language::French] {
+        let said = words::window(language);
+        let keys = |value: serde_json::Value| value.as_object().unwrap().len();
+        let screens = [
+            serde_json::to_value(&said.bar).unwrap(),
+            serde_json::to_value(&said.first_run).unwrap(),
+            serde_json::to_value(&said.list).unwrap(),
+            serde_json::to_value(&said.meeting).unwrap(),
+            serde_json::to_value(&said.minutes).unwrap(),
+            serde_json::to_value(&said.models).unwrap(),
+            serde_json::to_value(&said.settings).unwrap(),
+            serde_json::to_value(&said.transcript).unwrap(),
+        ];
+        let each: usize = screens.into_iter().map(keys).sum();
+        // `locale` and `units`, every screen's, are the window's own.
+        assert_eq!(keys(serde_json::to_value(&said).unwrap()), each + 2, "{language:?}");
+    }
+}
