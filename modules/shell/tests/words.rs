@@ -1788,16 +1788,8 @@ const KEPT: [(&str, &str, &str); 32] = [
         r#"window.chip_transcribing[0] "Transcription…""#,
         "a meeting's label while it is transcribed",
     ),
-    (
-        "ellipsis",
-        r#"window.choose[0] "Choisir…""#,
-        "opens the system's folder chooser",
-    ),
-    (
-        "ellipsis",
-        r#"window.choose[0] "Choose…""#,
-        "opens the system's folder chooser",
-    ),
+    ("ellipsis", r#"window.choose[0] "Choisir…""#, "opens the system's folder chooser"),
+    ("ellipsis", r#"window.choose[0] "Choose…""#, "opens the system's folder chooser"),
     (
         "ellipsis",
         r#"window.keep_other[0] "Autre durée…""#,
@@ -1828,26 +1820,14 @@ const KEPT: [(&str, &str, &str); 32] = [
         r#"window.record_stopping[0] "Stopping…""#,
         "the record button while the recording stops",
     ),
-    (
-        "ellipsis",
-        r#"window.send_open[0] "Envoyer…""#,
-        "opens the choice of a channel",
-    ),
-    (
-        "ellipsis",
-        r#"window.send_open[0] "Send…""#,
-        "opens the choice of a channel",
-    ),
+    ("ellipsis", r#"window.send_open[0] "Envoyer…""#, "opens the choice of a channel"),
+    ("ellipsis", r#"window.send_open[0] "Send…""#, "opens the choice of a channel"),
     (
         "ellipsis",
         r#"window.send_sending[0] "Envoi vers «\u{a0}{}\u{a0}»…""#,
         "a sending in progress",
     ),
-    (
-        "ellipsis",
-        r#"window.send_sending[0] "Sending to “{}”…""#,
-        "a sending in progress",
-    ),
+    ("ellipsis", r#"window.send_sending[0] "Sending to “{}”…""#, "a sending in progress"),
     (
         "ellipsis",
         r#"window.speakers_open[0] "Name the speakers…""#,

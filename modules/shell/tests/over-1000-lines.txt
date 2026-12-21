@@ -2,6 +2,6 @@
 # A file named here may only shrink: tests/file_size.rs fails when it grows, and when it shrinks until its
 # line is lowered to its new count, or removed once it is within 1000. Never add a line: split the file.
 2106 scripts/e2e_window.py
-3343 tests/words.rs
+3324 tests/words.rs
 2712 tests/look.rs
 1036 ui/window.css
