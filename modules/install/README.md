@@ -185,7 +185,8 @@ run's number as its build number, the distribution provisioning profile `mac/emb
 bundle. On `main` it signs with the team's Apple Distribution and installer identities (the `MACOS_APP_*` and
 `MACOS_PKG_INSTALLER_*` secrets) and uploads with `xcrun altool`, the App Store Connect key in the
 `APPSTORE_CONNECT_API_*` secrets and the app's Apple ID in `mac/apple-id`; elsewhere, an identity the run makes
-signs it, and the run's summary names the upload as not run, and why.
+signs it, and the run's summary names the upload as not run, and why. A failure of that step says its cause in an
+annotation of the run: the check, and the secret by its name, never a value nor a tool's own output (`mac/tried.sh`).
 
 On Windows, `nstack release` also makes `dist/install/Kitokey-<version>-x64.msix`, the package the
 Microsoft Store takes (D54, PDR-0004), unsigned; it needs the Windows SDK, and refuses to make it while

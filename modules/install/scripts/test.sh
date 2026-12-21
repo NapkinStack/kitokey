@@ -6,6 +6,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 # D229: a release's tag, checked before its build reads the signing worker's secret.
 bash "$here/scripts/release-tag-test.sh"
+# D140: the Mac App Store's step says its own cause, and never a secret's value.
+bash "$here/scripts/store-says-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
@@ -424,6 +426,9 @@ check("every step after the upload has its id, and the last says, on a failure a
       after and all("\n        id: " in step for step in after[:-1])
       and "if: failure() && steps.store.outputs.uploaded == 'true'" in after[-1] and "STEPS: ${{ toJSON(steps) }}" in after[-1]
       and "mac/skipped.py .github/workflows/macos-app.yml >>\"$GITHUB_STEP_SUMMARY\"" in after[-1], after[-1:])
+held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
+check("the Store's step takes its certificates through mac/identities.sh, which says a failure's cause (D140)",
+      'bash modules/install/mac/identities.sh "$keychain"' in held and "base64 -d" not in held and '-P "$APP_CERT_PASSWORD"' not in held, held)
 # The Mac App Store's listing (D140 c2): docs/store/mac-listing.md, its fields within App Store Connect's limits in
 # English and in French, its notes for App Review on 2.4.5 (iv) and 4.2.3 (i), D137's four views at a Mac's size.
 docs = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", "docs", "store")

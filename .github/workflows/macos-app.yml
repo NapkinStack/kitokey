@@ -264,6 +264,8 @@ jobs:
           ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
           ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
         run: |
+          # A failure says its cause in an annotation, the secret by its name, never a value (mac/tried.sh).
+          source modules/install/mac/tried.sh
           keychain=$RUNNER_TEMP/store.keychain-db
           password=$(uuidgen)
           security create-keychain -p "$password" "$keychain"
@@ -276,10 +278,7 @@ jobs:
             [ -n "${!secret}" ] || missing="$missing $secret"
           done
           if [ -z "$missing" ]; then
-            echo "$APP_CERT" | base64 -d >"$RUNNER_TEMP/app.p12"
-            echo "$PKG_CERT" | base64 -d >"$RUNNER_TEMP/pkg.p12"
-            security import "$RUNNER_TEMP/app.p12" -k "$keychain" -P "$APP_CERT_PASSWORD" -T /usr/bin/codesign
-            security import "$RUNNER_TEMP/pkg.p12" -k "$keychain" -P "$PKG_CERT_PASSWORD" -T /usr/bin/productbuild
+            bash modules/install/mac/identities.sh "$keychain"
             identity=$APP_IDENTITY installer=$PKG_IDENTITY signer="the team's Apple Distribution"
           else
             # An identity the run makes: a key and a certificate for code signing, for this run alone.
@@ -292,17 +291,23 @@ jobs:
             identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
             installer="" signer="an identity the run made"
           fi
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          tried "opening the keychain's keys to codesign" \
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
           pkg=$RUNNER_TEMP/Kitokey.pkg
           bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
             "$installer"
           # The app as the package holds it: its seal whole, its entitlements those store.py wrote.
-          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded"
+          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded" || failed "the package does not open"
           app=$(find "$RUNNER_TEMP/expanded" -maxdepth 3 -name Kitokey.app | head -1)
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - -
-          test -f "$app/Contents/embedded.provisionprofile"
-          if [ -n "$installer" ]; then pkgutil --check-signature "$pkg"; fi
+          codesign --verify --deep --strict --verbose=2 "$app" ||
+            failed "the packaged Kitokey.app does not verify"
+          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - - ||
+            failed "its entitlements do not read"
+          test -f "$app/Contents/embedded.provisionprofile" || failed "the packaged Kitokey.app has no profile"
+          if [ -n "$installer" ]; then
+            pkgutil --check-signature "$pkg" ||
+                failed "the package's signature, MACOS_PKG_INSTALLER_SIGNING_IDENTITY's, is refused"
+          fi
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
           apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
           if [ "$ON_MAIN" != true ]; then
@@ -316,7 +321,8 @@ jobs:
             printf '%s\n' "$ASC_KEY" >"$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
             API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
-              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" ||
+              failed "the upload to App Store Connect failed (APPSTORE_CONNECT_API_* secrets): see the log"
             upload="done"
             echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi
