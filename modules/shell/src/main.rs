@@ -4402,8 +4402,9 @@ struct Queued {
 fn minutes_ended(app: &AppHandle, folder: &Path, failed: Option<(String, Option<summarising::Cause>)>, own: Option<&str>) {
     let shell = app.state::<Shell>();
     // What says it is being written goes first, the meeting freed last: nothing started in
-    // between is left without its model, nor the tray's entry greyed off.
-    let by = shell.minutes_by.lock().unwrap().take();
+    // between is left without its model, nor the tray's entry greyed off. Its model is freed with
+    // the meeting, under the one lock (#1754).
+    let by = shell.minutes_by.lock().unwrap().clone();
     shell.minutes_host.lock().unwrap().take();
     if failed.is_none() {
         measured(&shell, Step::Minutes, folder, by.map(|(model, _, since)| (model, since)));
@@ -4431,9 +4432,11 @@ fn minutes_next(app: &AppHandle) {
     minuting(app, false);
     {
         // Freed with its token, under the one lock: « Annuler » after this finds none.
+        // Its model with them: `makings` never reads the meeting held without it (#1754).
         let mut writing = shell.writing_minutes.lock().unwrap();
         let ended = writing.take();
         shell.minutes_token.lock().unwrap().take();
+        shell.minutes_by.lock().unwrap().take();
         // Said confidential while it was written, and a service wrote the minutes there: written
         // again here, next (D60). Decided under the lock `confidential_set` reads it under: after
         // this, that one finds it freed and writes them again itself (#1545).
@@ -4489,7 +4492,6 @@ fn minutes_ended_here(app: &AppHandle, folder: &Path) {
         cancel: Cancel::default(),
     });
     drop(waiting);
-    shell.minutes_by.lock().unwrap().take();
     shell.minutes_host.lock().unwrap().take();
     minutes_next(app);
 }
@@ -4498,7 +4500,6 @@ fn minutes_ended_here(app: &AppHandle, folder: &Path) {
 /// told; the next ones asked meanwhile started.
 fn minutes_cancelled(app: &AppHandle, folder: &Path) {
     let shell = app.state::<Shell>();
-    shell.minutes_by.lock().unwrap().take();
     shell.minutes_host.lock().unwrap().take();
     shell.stopped.lock().unwrap().insert(folder.to_path_buf(), "minutes");
     minutes_next(app);
@@ -4628,7 +4629,12 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             then: *shell.hearing_then.lock().unwrap(),
         });
     let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
-    let writing = shell.writing_minutes.lock().unwrap().clone();
+    // The meeting and its model read under one hold of the meeting's lock, the one they are set
+    // and freed under: never the meeting without its model (#1754).
+    let (writing, by) = {
+        let writing = shell.writing_minutes.lock().unwrap();
+        (writing.clone(), shell.minutes_by.lock().unwrap().clone())
+    };
     let voices_told = shell
         .between
         .lock()
@@ -4639,7 +4645,6 @@ fn makings(shell: State<'_, Shell>) -> Makings {
         .filter(|folder| telling::told(folder))
         .map(|folder| named(&folder))
         .collect();
-    let by = shell.minutes_by.lock().unwrap().clone();
     let settings = shell.settings();
     let left = time_left(&shell, &settings);
     let (transcripts_waiting, model_needed) = {
@@ -4978,11 +4983,11 @@ fn write_minutes_from(
     // Begun, its token with it under the lock « Annuler » reads it under.
     *writing = Some(folder.clone());
     *shell.minutes_token.lock().unwrap() = Some(cancel.clone());
+    *shell.minutes_by.lock().unwrap() = Some((model.clone(), host.clone(), Instant::now()));
     drop(writing);
     // Started: out of the line, its agreement given, its last failure gone.
     shell.minutes_waiting.lock().unwrap().retain(|queued| queued.folder != folder);
     shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
-    *shell.minutes_by.lock().unwrap() = Some((model.clone(), host.clone(), Instant::now()));
     // The meeting's own model, chosen in « Avancé » (D91): a failure names it, and where it is chosen.
     let own_model = meeting_models::read(&folder)
         .minutes
