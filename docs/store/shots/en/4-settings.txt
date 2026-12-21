@@ -1,24 +1,24 @@
 Start recording
 
-This week
+Last week
 Weekly product review
-Fri, Dec 11 · 2:30 PM 
+Sat, Dec 19 · 2:30 PM 
 21 min
 Steering committee Q4
-Wed, Dec 9 · 11:00 AM 
+Thu, Dec 17 · 11:00 AM 
 45 min
 Lumen Studio, quote call
-Mon, Dec 7 · 4:30 PM 
+Tue, Dec 15 · 4:30 PM 
 29 min
-Last week
+Earlier in December
 Lumen Studio, project kickoff
-Sat, Dec 5 · 10:15 AM 
+Sun, Dec 13 · 10:15 AM 
 24 min
 1:1 with Hugo
-Thu, Dec 3 · 2:00 PM 
+Fri, Dec 11 · 2:00 PM 
 30 min
 Weekly team check-in
-Tue, Dec 1 · 9:30 AM 
+Wed, Dec 9 · 9:30 AM 
 25 min
 143 MB
 ·
@@ -71,10 +71,46 @@ Details
 
 On this computer, nothing is sent
 
-Model
-Save
-Test
+For summaries, on this computer
 
-The test sends a short sentence to the engine on this computer, nothing from your meetings.
+Save
 
 “On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.
+
+Tell the others’ voices apart
+After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.
+Formats
+
+The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.
+
+Yours
+New format
+Starts from Standard. Or duplicate a built-in one below.
+Built in
+Highlights
+Actions
+Key points
+Standard
+Default
+Updates
+Feedback
+Actions
+One-to-one
+Progress
+Blockers
+Actions
+Stand-up
+Needs
+Questions
+Next steps
+Client call
+Background
+Answers
+Questions
+Next steps
+Interview
+Status
+Risks
+Decisions
+Actions
+Project review
