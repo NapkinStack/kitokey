@@ -10714,6 +10714,51 @@ def channel_added_from_page(now: dt.datetime) -> None:
                   nothing and old == "", [page_said(browser), old])
 
 
+def after_offered_under_first_summary(now: dt.datetime) -> None:
+    """DY. D227, criterion 4 (PDR-0013 decision 2): « Change what happens after a recording » is offered once, under the
+    first summary — the oldest meeting that has one —, never on a later summary's page nor on a meeting without one; it
+    opens Settings at « After a recording », the first section of its tab. French light, English dark; axe on the page."""
+    print("DY. Under the first summary, once: « Change what happens after a recording », to Settings at that section (D227)")
+    meetings = WORK / "after-offered"
+    first = meetings / "2026-11-20_10-00"
+    later = meetings / "2026-11-24_10-00"
+    bare = meetings / "2026-11-26_09-00"
+    session(first, now - dt.timedelta(days=3), 20, {"local.wav": 1000})
+    session(later, now - dt.timedelta(days=1), 20, {"local.wav": 1000})
+    session(bare, now - dt.timedelta(hours=6), 20, {"local.wav": 1000})
+    for folder in (first, later):
+        (folder / "minutes.md").write_text(
+            "---\ncontract: minutes/v3\nmade: 2026-11-25T10:30:00+01:00\nprovider: local\nmodel: qwen3:8b\ncontext: null\n---\n\n"
+            "## 1.\n\nLe devis est validé.\n\n## 2.\n\n- Rien\n\n## 3.\n\n- Rien\n")
+    offers = ("return [...document.querySelectorAll('#meeting #after-offer')].filter((o) => o.getClientRects().length)"
+              ".map((o) => [o.textContent.trim(), o.getAttribute('href'), !!o.closest('#meeting .minutes')])")
+    for language, theme, said in (("fr_FR.UTF-8", "light", "Modifier ce qui se passe après un enregistrement"),
+                                  ("en_US.UTF-8", "dark", "Change what happens after a recording")):
+        short = language[:2]
+        window = Window(meetings, language, "reminder = false\n")
+        window.env.update(GTK_THEME="Adwaita:dark" if theme == "dark" else "Adwaita")
+        with window as browser:
+            browser.set_window_size(1100, 800)
+            seen = {}
+            for folder in (later, bare, first):
+                browser.execute_script(f"location.hash = '#/meeting/{folder.name}'")
+                wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == folder.name
+                         and b.find_elements(By.ID, "share-open"), 10)
+                time.sleep(0.6)
+                seen[folder.name] = browser.execute_script(offers)
+            check(f"{short}: « {said} » under the first summary alone, once; none under a later summary nor on a meeting without one",
+                  seen == {later.name: [], bare.name: [], first.name: [[said, "#/settings/listening", True]]}, seen)
+            found = axe_violations(browser)
+            check(f"{short}, {theme}: the first summary's page with its offer, no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+            if not seen[first.name]:
+                continue
+            press(browser, "after-offer")
+            opened = wait_for(browser, lambda b: b.execute_script(
+                "const h = document.getElementById('after-title'), r = h?.getBoundingClientRect();"
+                " return location.hash === '#/settings/listening' && !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight"), 5)
+            check(f"{short}: « {said} » opens Settings at « After a recording », its heading in view",
+                  opened, browser.execute_script("const h = document.getElementById('after-title'); return [location.hash, h ? h.getBoundingClientRect().top : null, innerHeight]"))
+
 def meeting_actions_bar(now: dt.datetime) -> None:
     """MA. D121, criteria 1 and 6: a meeting's page holds one bar of actions — « Partager », « Agenda (n) » once a date
     is found, « Refaire » and « Plus » —, each its words and its icon, its accessible name beginning with its words
@@ -23904,6 +23949,7 @@ def main() -> int:
     menus_answer_keys(now)
     meeting_icon_tooltips(now)
     channel_added_from_page(now)
+    after_offered_under_first_summary(now)
     meeting_exported(now)
     redo_from_the_bar(now)
     meeting_trashed(now)
