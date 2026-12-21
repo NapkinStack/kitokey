@@ -255,14 +255,14 @@ EMPTY_READ = (TOKEN_COLOUR + "const e = document.getElementById('empty'); if (!e
               "  record: box('empty-record'), example: box('empty-example'), keys: box('empty-keys'),"
               "  first: !!(record.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING) && record.tabIndex >= 0 && example.tabIndex >= 0,"
               "  keysOwn: document.getElementById('empty-keys')?.parentElement === c,"
-              "  illus: !!e.querySelector('svg.illus'), moving: s ? s.getAnimations({subtree: true}).length : null}")
+              "  moving: s ? s.getAnimations({subtree: true}).length : null}")
 
 
 def empty_pictured(now: dt.datetime) -> None:
     """D163. The empty pane says what Kitokey does in one picture: the two voices' bars become a page of minutes marked
     with the K (direction 1, mocks §10), a title that is the region's heading, one sentence, « Démarrer » primary and the
     example secondary side by side, the shortcut below; its motion once, none if less is asked (AdwStatusPage,
-    ContentUnavailableView; D126's convention). The first run's ready pane keeps its own picture (D126 3c)."""
+    ContentUnavailableView; D126's convention). The first run's ready pane has none (D218's board 7)."""
     print("D163. the empty pane: direction 1's picture, a heading, one sentence, two actions side by side, the shortcut below, motion once")
     meetings = WORK / "empty-pictured"
     meetings.mkdir()
@@ -276,8 +276,8 @@ def empty_pictured(now: dt.datetime) -> None:
             reads[theme] = browser.execute_script(EMPTY_READ) or {}
         browser.execute_script("document.documentElement.removeAttribute('data-theme')")
         got = reads["light"]
-        check("no meeting: the pane shows direction 1's picture, hidden from a screen reader, no first-run picture (D163)",
-              drawn and got.get("picture") and got.get("hidden") == "true" and not got.get("illus"), {k: got.get(k) for k in ("picture", "hidden", "illus")})
+        check("no meeting: the pane shows direction 1's picture, hidden from a screen reader (D163)",
+              drawn and got.get("picture") and got.get("hidden") == "true", {k: got.get(k) for k in ("picture", "hidden")})
         wrong = [[theme, r.get("cols"), r.get("twoVoices"), r.get("fills"), r.get("voices"), r.get("card"), r.get("k"), r.get("accent")]
                  for theme, r in reads.items()
                  if not (r.get("cols", 0) >= 8 and r.get("twoVoices") and r.get("fills") == r.get("voices") and r.get("card") and r.get("k") == r.get("accent"))]
@@ -298,7 +298,7 @@ def empty_pictured(now: dt.datetime) -> None:
         still = wait_for(browser, lambda b: (b.execute_script(EMPTY_READ) or {}).get("moving") == 0, 5)
         check("its motion run once, then none: getAnimations() on the picture empty (D163, D126's convention)", still, (browser.execute_script(EMPTY_READ) or {}).get("moving"))
         # The list drawn again, as a setting written or a meeting ended draws it: the same picture kept, its motion not
-        # started over (D126's convention, as the first run's picture, nora #1372).
+        # started over (D126's convention, nora #1372).
         browser.execute_script("document.querySelector('#empty svg.empty-picture').dataset.mark = 'kept'; return refresh()")
         again = browser.execute_script("const s = document.querySelector('#empty svg.empty-picture');"
                                        " return s ? [s.dataset.mark ?? null, s.getAnimations({subtree: true}).length] : null")

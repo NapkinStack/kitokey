@@ -5,46 +5,18 @@
 // done with no button pressed; one silent, said by name, the person let go on. Back, Skip, Continue. (3) The window,
 // ready (`firstRunEnded`, the empty pane). No screen asks a question: the engines, confidentiality, sharing and what
 // follows a recording stay Settings'. Settings' « Run setup again » opens it again (`#/welcome/again`).
-// It uses the window's own `element`, `fill`, `icon`, `size`, `emptyPicture`, `levelTrack`, `paintLevel`, `testSound`
-// and `firstRunEnded` (window.js).
+// It uses the window's own `element`, `fill`, `icon`, `size`, `emptyPicture`, `levelTrack`, `paintLevel`, `testSound`,
+// `waiting` and `firstRunEnded` (window.js).
 
-// Where the user is among the screens, as D218 draws it: three dots over the actions, « Step 1 of 3 » to a screen reader.
+// Where the user is among the screens, as D218 draws it: three dots over the actions, the
+// current one filled, « Step 1 of 3 » to a screen reader.
 function firstSteps(words, at) {
   const steps = element("span", "first-steps");
   steps.id = "first-steps";
   steps.setAttribute("role", "img");
   steps.setAttribute("aria-label", fill(words.first_step, at));
-  steps.append(...[1, 2, 3].map((step) => element("i", step <= at ? "on" : "")));
+  steps.append(...[1, 2, 3].map((step) => element("i", step === at ? "on" : "")));
   return steps;
-}
-
-// The ready screen's picture (D126 3c), drawn by the window's empty pane: the recording bar into a summary, in the
-// tokens alone, so both themes follow; decorative, hidden from a screen reader; its motion over within 5 s (WCAG 2.2
-// SC 2.2.2), none under reduced motion (window.css). Screen (1)'s is the empty pane's « Direction 1 » (`emptyPicture`,
-// D163, D228).
-function firstPicture() {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "illus");
-  svg.setAttribute("viewBox", "0 0 320 128");
-  svg.setAttribute("aria-hidden", "true");
-  svg.dataset.step = 3;
-  svg.innerHTML = `<rect class="doc" x="12" y="44" width="184" height="40" rx="20"/>
-    <circle class="dot" cx="34" cy="64" r="6" fill="var(--color-record)"/>
-    <path d="M52 58q8-7 16 0t16 0 16 0 16 0 16 0" fill="none" stroke="var(--color-voice-you)" stroke-width="3" stroke-linecap="round"/>
-    <path d="M52 71q8 7 16 0t16 0 16 0 16 0 16 0" fill="none" stroke="var(--color-voice-others)" stroke-width="3" stroke-linecap="round"/>
-    <rect x="160" y="52" width="24" height="24" rx="7" fill="var(--color-sunken)" stroke="var(--color-divider)"/><rect x="167" y="59" width="10" height="10" rx="2" fill="var(--color-text)"/>
-    <line x1="206" y1="64" x2="226" y2="64" stroke="var(--color-edge)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 8"/>
-    <rect class="doc" x="236" y="24" width="72" height="84" rx="12"/>
-    <line class="ln" x1="252" y1="46" x2="292" y2="46"/><line class="ln" x1="252" y1="60" x2="284" y2="60"/><line class="ln" x1="252" y1="74" x2="292" y2="74"/>
-    <line x1="252" y1="90" x2="266" y2="90" stroke="var(--color-voice-you)" stroke-width="4" stroke-linecap="round"/><line x1="274" y1="90" x2="288" y2="90" stroke="var(--color-voice-others)" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="304" cy="26" r="12" fill="var(--color-accent)"/>`;
-  // The window's own glyph (`icon`), placed and coloured as v5 places its sprite's.
-  const glyph = icon("check");
-  for (const [key, value] of Object.entries({ x: 296, y: 18, width: 16, height: 16 })) glyph.setAttribute(key, value);
-  glyph.style.cssText = "width: 16px; height: 16px; stroke: var(--color-on-accent); stroke-width: 2";
-  svg.append(glyph);
-  return svg;
 }
 
 function firstButton(id, className, text, act) {
@@ -91,7 +63,7 @@ async function showFirstRun(words) {
   const { invoke } = window.__TAURI__.core;
   const offered = await invoke("models_offered", { name: null }).catch(() => null);
   const fetching = offered?.auto_hearing.state === "download";
-  const made = element("section", "card welcome first-run");
+  const made = element("section", "first-run");
   made.id = "first-promise";
   const heading = element("h1", "", words.first_title);
   heading.id = "welcome-heading";
@@ -137,7 +109,7 @@ async function showFirstRun(words) {
 function showFirstSound(words, back) {
   const page = document.getElementById("welcome");
   const { invoke } = window.__TAURI__.core;
-  const made = element("section", "card welcome first-run");
+  const made = element("section", "first-run");
   made.id = "first-sound";
   const chip = element("span", "chip accent", "");
   chip.id = "first-engines";
@@ -166,14 +138,18 @@ function showFirstSound(words, back) {
   };
   const near = side("mic", words.small_mic, words.first_mic_who, "near");
   const far = side("volume-2", words.first_call, words.first_call_who, "far");
-  // The test sound, Settings' own (D88): never while a call holds a microphone, it would go into the call.
+  // The test sound, Settings' own (D88): never while a call holds a microphone, it would go into the call. Held back by
+  // `waiting`, never `disabled`: the focus stays on it while it plays (WCAG 2.4.3).
+  let playing = false;
   const play = firstButton("first-play", "button secondary small", words.check_play, async () => {
-    play.disabled = true;
+    playing = true;
+    waiting(play, true);
     const { marked } = await invoke("sound_check_mark").catch(() => ({ marked: false }));
     if (marked) await testSound();
-    play.disabled = false;
+    playing = false;
+    waiting(play, false);
   });
-  play.disabled = true;
+  waiting(play, true);
   far.row.append(play);
   const silent = element("p", "says first-silent", "");
   silent.id = "first-silent";
@@ -233,12 +209,12 @@ function showFirstSound(words, back) {
         line.heard.hidden = false;
       }
     }
-    play.disabled = held || listened.ended;
+    waiting(play, playing || held || listened.ended);
     const missing = [near, far].filter((line) => line.row.dataset.heard !== "true");
     made.dataset.checked = String(missing.length === 0);
     const gone = far.row.dataset.heard === "true" && !play.hidden;
     // The test sound pressed, then hidden: its focus goes to « Continue », never to the body (WCAG 2.4.3, ines's F1).
-    const focused = gone && (document.activeElement === play || document.activeElement === document.body);
+    const focused = gone && document.activeElement === play;
     play.hidden = far.row.dataset.heard === "true";
     if (focused) document.getElementById("first-next")?.focus();
     const quiet = missing.length > 0 && performance.now() - started > SILENT_AFTER;

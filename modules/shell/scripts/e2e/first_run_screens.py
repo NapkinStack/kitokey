@@ -8,7 +8,7 @@ import re
 import threading
 import time
 from selenium.webdriver.common.by import By
-from e2e.look import axe_violations, rings_off, shot_themed
+from e2e.look import axe_themed, rings_off, shot_themed
 from e2e.page import face_plain, press, real_keys
 from e2e.report import check
 from e2e.standins import LLM_MODEL, WORK
@@ -84,19 +84,27 @@ def first_run_screens(now: dt.datetime) -> None:
               count == 0 and not forbidden.search(text), (count, text))
 
     def looked(browser, lang: str, screen: str, name: str) -> None:
-        violations = axe_violations(browser)
-        check(f"{lang}: {screen} no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
+        for theme in ("light", "dark"):
+            violations = axe_themed(browser, theme)
+            check(f"{lang}, {theme}: {screen} no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
         rings = rings_off(browser, "#welcome")
         check(f"{lang}: {screen} every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
               rings["focused"] > 0 and rings["off"] == [], rings)
         face_plain(browser, "#welcome", f"{lang}: {screen}")
-        # ines's F4 on #1788: the screen's card holds its content inside its padding, nothing on or against its edge.
-        edged = browser.execute_script(
-            "const c = document.querySelector('#welcome > .first-run'); if (!c) return null; const r = c.getBoundingClientRect();"
-            " return [...c.children].filter((e) => e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect();"
-            "   return [e.id || e.getAttribute('class'), Math.round(Math.min(b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom))]; })"
-            "   .filter(([, gap]) => gap < 16)")
-        check(f"{lang}: {screen} its content 16 px at least inside the card's edge, none on it (ines's F4)", edged == [], edged)
+        # D218's boards 5 and 6: one column centred on the window's ground, no card around it; its blocks — the progress, the
+        # sound's lines — hold their content inside their padding, nothing on or against their edge (ines's F4 on #1788).
+        column = browser.execute_script(
+            "const c = document.querySelector('#welcome > .first-run'); if (!c) return null; const s = getComputedStyle(c), r = c.getBoundingClientRect();"
+            " return [s.backgroundColor, s.borderTopWidth, s.boxShadow, Math.round((r.left + r.right - document.documentElement.clientWidth) / 2)]")
+        check(f"{lang}: {screen} on the window's ground, no card around it, centred (D218)",
+              column is not None and column[:3] == ["rgba(0, 0, 0, 0)", "0px", "none"] and abs(column[3]) <= 1, column)
+        blocks = browser.execute_script(
+            "return [...document.querySelectorAll('#welcome .progress, #welcome .first-row')].filter((b) => b.checkVisibility()).map((b) => {"
+            "   const r = b.getBoundingClientRect(), in_ = [...b.children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());"
+            "   return [Math.round(Math.min(...in_.map((e) => Math.min(e.left - r.left, r.right - e.right)))),"
+            "     Math.round(Math.min(...in_.map((e) => Math.min(e.top - r.top, r.bottom - e.bottom))))]; })")
+        check(f"{lang}: {screen} its blocks' content 16 px at least from their sides, 12 px from their top and bottom (ines's F4)",
+              len(blocks) == (1 if name == "promise" else 2) and all(side >= 16 and over >= 12 for side, over in blocks), blocks)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d227-{name}-{lang}-{theme}", theme)
         wide = browser.get_window_size()
@@ -141,6 +149,16 @@ def first_run_screens(now: dt.datetime) -> None:
                     " return [ends.length > 0, Math.max(...ends), others]")
                 check(f"{lang}: (1) « Direction 1 » moves, then rests within 5 s; nothing else of the screen moves on arrival (D228 2)",
                       bool(timed) and timed[0] and timed[1] <= 5000 and timed[2] == [], timed)
+                # D218's board 5: the document marked with the K in its upper left corner, three lines under it, a dotted
+                # line from the voices to it.
+                board = browser.execute_script(
+                    "const s = document.querySelector('#first-promise svg.empty-picture'), at = (q) => s?.querySelector(q)?.getBBox();"
+                    " const p = at('.page'), k = at('.k'), l = at('.link'), v = at('.es-col:nth-of-type(12) .you'); if (!p || !k || !l || !v) return null;"
+                    " return [k.x > p.x && k.y > p.y && k.x + k.width < p.x + p.width / 2 + 8 && k.y + k.height < p.y + p.height / 2,"
+                    "   [...s.querySelectorAll('.ln')].filter((n) => n.getBBox().y > k.y + k.height).length, l.x > v.x + v.width && l.x + l.width < p.x,"
+                    "   getComputedStyle(s.querySelector('.link')).strokeDasharray !== 'none', !!s.querySelector('.k-mark .arms')]")
+                check(f"{lang}: (1) « Direction 1 » as the board draws it: the K in the document, three lines, a dotted line to it (D218 5)",
+                      board == [True, 3, True, True, True], board)
                 fetching = wait_for(browser, lambda b: "/model.bin" in asked, 5)
                 check(f"{lang}: (1) the downloads start at once, before any click (D221)", fetching, asked)
                 flowing.set()
@@ -176,7 +194,7 @@ def first_run_screens(now: dt.datetime) -> None:
                                                  " return [!!p && r?.contains(p), !!p && p.getClientRects().length > 0, !!r?.querySelector('.chip.success:not([hidden])')]")
                 check(f"{lang}: (2) the call heard: « Heard » in its line where the test sound (D88) was", swapped == [True, False, True], swapped)
                 steps = browser.execute_script("const s = document.getElementById('first-steps'); return s ? [...s.children].map((i) => i.classList.contains('on')) : null")
-                check(f"{lang}: (2) its steps « 2 of 3 »", steps == [True, True, False], steps)
+                check(f"{lang}: (2) its steps « 2 of 3 »", steps == [False, True, False], steps)
                 nothing_asked(browser, lang, "(2)")
                 looked(browser, lang, "(2)", "sound")
                 if lang == "fr":
@@ -249,6 +267,19 @@ def first_run_screens(now: dt.datetime) -> None:
             # ines's F2 (WCAG 4.1.3): « Heard » appears in a polite live region, so a screen reader says the check done.
             live = browser.execute_script("const c = document.querySelector('#first-sound .first-row .chip.success'); return c?.closest('[aria-live]')?.getAttribute('aria-live') ?? null")
             check("(2) « Entendu » is said by a screen reader: its lines a polite live region (ines's F2, WCAG 4.1.3)", live == "polite", live)
+            # The call staying silent (WCAG 2.4.3): the test sound pressed from the keyboard keeps the focus while it plays, held
+            # back, and once over, offered again.
+            pressed = ("const p = document.getElementById('first-play'); return [document.activeElement === p, p.disabled, p.getAttribute('aria-disabled')]")
+            wait_for(browser, lambda b: b.execute_script(pressed)[1:] == [False, None], 5)
+            browser.execute_script("document.getElementById('first-play').focus()")
+            real_keys("ff0d")
+            time.sleep(0.3)
+            playing = browser.execute_script(pressed)
+            offered = wait_for(browser, lambda b: b.execute_script(pressed)[1:] == [False, None], 5)
+            time.sleep(0.3)
+            over = browser.execute_script(pressed)
+            check("(2) the call silent, the test sound pressed by the keyboard: held back while it plays, then offered again, the focus on it throughout (WCAG 2.4.3)",
+                  playing == [True, False, "true"] and offered and over == [True, False, None], [playing, over])
             # ines's F1 (WCAG 2.4.3): the test sound pressed from the keyboard, the call then heard, the button gone: the focus
             # goes to « Continuer », never to the page's body.
             browser.execute_script("document.getElementById('first-play').focus()")

@@ -6,10 +6,10 @@ import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LESS_MOTION, axe_violations, empty_led, rings_in, shot, shot_themed, tokens
+from e2e.look import LESS_MOTION, axe_themed, empty_led, rings_in, shot_themed
 from e2e.page import press
 from e2e.report import check
-from e2e.standins import PICTURE, WORK, picture
+from e2e.standins import WORK
 from e2e.window import Window, asking_less_motion, wait_for
 
 
@@ -32,13 +32,23 @@ def first_read_said(browser, ids, expected, got) -> None:
     print(f"  #965  first read {got}, a second later {later}; the page just after the first read: {now}")
 
 
-# Under less motion asked (SC 2.3.3), the first run's two pictures drawn by the window's own functions — screen (1)'s
-# « Direction 1 » (`emptyPicture`, D228) and the ready one (`firstPicture`): nothing of them moves. Expected: [[], []].
-STILL_PICTURES = ("const made = [emptyPicture(), firstPicture()];"
-                  " const box = document.createElement('div'); box.append(...made); document.body.append(box);"
-                  " const moving = made.map((m) => [...m.querySelectorAll('*')].filter((e) => getComputedStyle(e).animationName !== 'none')"
-                  ".map((e) => e.getAttribute('class')).concat(m.getAnimations({ subtree: true }).map((a) => a.animationName)));"
-                  " box.remove(); return moving")
+# Under less motion asked (SC 2.3.3), « Direction 1 » (`emptyPicture`, D228), screen (1)'s and the empty pane's: nothing of
+# it moves. Expected: [].
+STILL_PICTURE = ("const made = emptyPicture(); document.body.append(made);"
+                 " const moving = [...made.querySelectorAll('*')].filter((e) => getComputedStyle(e).animationName !== 'none')"
+                 ".map((e) => e.getAttribute('class')).concat(made.getAnimations({ subtree: true }).map((a) => a.animationName));"
+                 " made.remove(); return moving")
+
+
+# The third screen as D218's board 7 draws it: how far its words stand from the pane's centre, across and down; what its
+# block wears of a card; the pictures but the buttons' glyphs; the two actions on one row, the shortcut under them.
+READY_PLACED = ("const e = document.getElementById('empty'), c = document.getElementById('none').parentElement, s = getComputedStyle(c);"
+                " const p = document.getElementById('pane').getBoundingClientRect(), r = c.getBoundingClientRect();"
+                " const box = (id) => document.getElementById(id).getBoundingClientRect(), b = box('empty-record'), x = box('empty-example'), k = box('empty-keys');"
+                " return {off: [(r.left + r.right - p.left - p.right) / 2, (r.top + r.bottom - p.top - p.bottom) / 2].map(Math.round),"
+                " card: [s.backgroundColor, s.borderTopWidth, s.boxShadow], centred: s.textAlign,"
+                " pictures: [...e.querySelectorAll('svg')].filter((g) => !g.closest('button')).length,"
+                " row: Math.abs(b.top - x.top) <= 1 && x.left > b.right, keys: k.height > 0 && k.top >= b.bottom}")
 
 
 def first_run_ready(now: dt.datetime) -> None:
@@ -47,16 +57,13 @@ def first_run_ready(now: dt.datetime) -> None:
     shortcut, « Enregistrer » and « Essayer sur un exemple », the sidebar's record button the window's one primary
     action — its sidebar there, so that nothing is a
     dead end. Each gesture does what it says: the example opens its meeting, « Enregistrer » records. Started
-    again later, the empty pane says what it said before. In both languages and themes, axe clean. Its
-    picture before « Prêt », as the other two screens have theirs (D126 3c)."""
+    again later, the empty pane says what it said before. In both languages and themes, axe clean. Placed as
+    D218's board 7: centred in the pane, no card, no picture (D227)."""
     print("CU. the first run ends on « Prêt. Enregistrez votre premier appel. », record or try the example (D126)")
     pane = ("return document.getElementById('empty').hidden ? null : [document.getElementById('none').textContent,"
             " document.getElementById('none-do').textContent, document.getElementById('empty-record').textContent,"
             " document.getElementById('empty-example').textContent,"
             " [...document.querySelectorAll('#empty .button.primary')].filter((b) => b.offsetParent).length]")
-    # No disk path in a published shot (the decider, 2026-11-27): the bench's folder shown by its name alone.
-    neutral = ("const f = document.getElementById('empty-folder');"
-               " if (f) f.textContent = f.textContent.replace(/(dans|in) .*$/, '$1 Kitokey.')")
     for language, texts, example_opens in (
         ("fr_FR.UTF-8", ["Prêt. Enregistrez votre premier appel.",
                          "Kitokey écoute votre micro et le son de l’appel, puis écrit le compte rendu.",
@@ -80,33 +87,20 @@ def first_run_ready(now: dt.datetime) -> None:
             shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
             check(f"{short}: answered, the first run ends on its third screen: ready, what Kitokey does, « Enregistrer », the example; one primary action in the pane (D150)",
                   shown, browser.execute_script(pane))
-            empty_led(browser, f"{short}: (3) the first run's end")
+            empty_led(browser, f"{short}: (3) the first run's end", ready=True)
             rings = rings_in(browser, "#empty")
             check(f"{short}: (3) every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
                   rings["focused"] > 0 and rings["off"] == [], rings)
-            drawn = browser.execute_script(PICTURE, "#empty")
-            check(f"{short}: (3) v5's picture of the recording bar into a summary, before « Prêt », hidden from a screen reader, its tokens' colours, its motion over within 5 s",
-                  drawn == picture(3), drawn)
-            check(f"{short}: (3) the ready pane keeps the first run's picture, not the empty pane's (D163, D126 3c)",
-                  browser.execute_script("return document.querySelector('#empty svg.empty-picture') === null"))
-            # The same node after the list is drawn again: its motion is not started over (nora, #1372).
-            browser.execute_script("document.querySelector('#empty svg.illus').dataset.mark = 'kept'; return refresh()")
-            kept = browser.execute_script("return document.querySelector('#empty svg.illus')?.dataset.mark ?? null")
-            check(f"{short}: (3) the list drawn again, the same picture kept, its motion not started over", kept == "kept", kept)
+            placed = browser.execute_script(READY_PLACED)
+            check(f"{short}: (3) as D218's board 7: centred in the pane, no card, no picture, the two actions on a row, the shortcut under them",
+                  max(map(abs, placed["off"])) <= 2 and placed["card"] == ["rgba(0, 0, 0, 0)", "0px", "none"] and placed["centred"] == "center"
+                  and placed["pictures"] == 0 and placed["row"] and placed["keys"], placed)
             check(f"{short}: the third screen keeps the sidebar: nothing is a dead end",
                   browser.find_element(By.ID, "sidebar").is_displayed() and browser.find_element(By.ID, "settings-link").is_displayed())
-            # axe in each theme, its colours put on the page where the desktop shows the other one (as shot_themed does).
             for theme in ("light", "dark"):
-                forced = (theme == "dark") != browser.execute_script("return matchMedia('(prefers-color-scheme: dark)').matches")
-                if forced:
-                    browser.execute_script("document.documentElement.style.cssText = arguments[0] + '; color-scheme: ' + arguments[1]", tokens(theme), theme)
-                    time.sleep(0.3)
-                violations = axe_violations(browser)
+                violations = axe_themed(browser, theme)
                 check(f"{short}, {theme}: the third screen has no violation of WCAG 2.2 A and AA (axe)", violations == [], violations)
-                browser.execute_script(neutral)
-                shot(browser, f"d126-ready-{short}-{theme}")
-                if forced:
-                    browser.execute_script("document.documentElement.style.cssText = ''")
+                shot_themed(browser, f"d126-ready-{short}-{theme}", theme)
             if example_opens:
                 # From « Enregistrer », Tab reaches the example, and Enter starts it (D171, criterion 2; WCAG 2.1.1, 2.4.3).
                 browser.execute_script("document.getElementById('empty-record').focus()")
@@ -127,8 +121,9 @@ def first_run_ready(now: dt.datetime) -> None:
                 plain = wait_for(browser, lambda b: (b.execute_script(pane) or [None])[0] not in (None, texts[0]), 10)
                 check("a meeting there once, then gone in the same session: the empty window says its ordinary words, no longer ready",
                       plain, browser.execute_script(pane))
-                gone = browser.execute_script("return document.querySelector('#empty svg.illus') === null")
-                check("no longer ready: screen (3)'s picture gone from the empty pane", gone)
+                back = browser.execute_script("const c = document.getElementById('none').parentElement;"
+                                              " return [c.classList.contains('card'), !!c.querySelector('svg.empty-picture')]")
+                check("no longer ready: the empty pane's card and its picture (D163) again", back == [True, True], back)
             else:
                 press(browser, "empty-record")
                 live = wait_for(browser, lambda b: b.execute_script("return document.getElementById('record').classList.contains('live')"), 10)
@@ -147,11 +142,9 @@ def first_run_ready(now: dt.datetime) -> None:
                 shown = wait_for(browser, lambda b: b.execute_script(pane) == texts, 10)
                 check(f"{short}, less motion asked: the same third screen", shown and browser.execute_script(LESS_MOTION),
                       (browser.execute_script(pane), browser.execute_script(LESS_MOTION)))
-                still_pictures = browser.execute_script(STILL_PICTURES)
-                check(f"{short}, less motion asked: the first run's two pictures still (WCAG 2.2 SC 2.3.3)",
-                      still_pictures == [[], []], still_pictures)
+                moving = browser.execute_script(STILL_PICTURE)
+                check(f"{short}, less motion asked: « Direction 1 » still (WCAG 2.2 SC 2.3.3)", moving == [], moving)
                 for theme in ("light", "dark"):
-                    browser.execute_script(neutral)
                     shot_themed(browser, f"d126-ready-{short}-still-{theme}", theme)
         if not example_opens:
             # Started again, welcomed, still no meeting: the empty pane says what it says outside a first run.

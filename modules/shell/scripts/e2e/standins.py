@@ -369,20 +369,6 @@ LLM_MARKER = "http://127.0.0.1/kitokey-llm"
 BY_OWN_ENGINE = re.compile(r"--provider http://127\.0\.0\.1:\d+/v1(?!\S)")
 
 
-# D126 3c: a first-run screen's picture, as v5's illus(step) draws it: right before its title, hidden from a screen
-# reader, its colours the tokens' alone (no colour written in it), its motion ended within 5 s (WCAG 2.2 SC 2.2.2:
-# v5's meters and dot loop forever). Expected: picture(n). Reduced motion: STILL_PICTURES, in CU's less-motion window.
-PICTURE = ("const s = document.querySelector(arguments[0] + ' svg.illus'); if (!s) return null;"
-           " const ends = s.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime);"
-           " return [s.dataset.step, s.getAttribute('aria-hidden'), !!s.nextElementSibling?.matches('h1, #none'),"
-           " s.getAttribute('viewBox'), /#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(s.outerHTML),"
-           " ends.length > 0 && ends.every((t) => Number.isFinite(t) && t <= 5000)]")
-
-
-def picture(step: int) -> list:
-    return [str(step), "true", True, "0 0 320 128", False, True]
-
-
 # Another application, as the user's: a window of its own the desktop gives the focus to, as it
 # gives it any window shown (headless.sh's extension) — Kitokey's own window still seen beside it.
 ELSEWHERE = """

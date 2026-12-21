@@ -563,8 +563,8 @@ body.small-window .check-sound::backdrop { background: transparent; }
    parts the design system's own — the progress, the chips, the buttons, the sound lines and the dots (components.css). */
 #welcome { min-height: 100vh; justify-content: center; align-items: center; padding: var(--sp-6) var(--sp-4); }
 /* Nothing of it moves on arrival but its picture (D228). */
-.first-run { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); padding: var(--sp-6); text-align: center; }
-.first-run h1 { margin: 0; font: 700 var(--fs-title-lg) var(--font-display); }
+.first-run, .empty.ready > div { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); text-align: center; }
+.first-run h1, .empty.ready h1.none { margin: 0; font: 700 var(--fs-title-lg) var(--font-display); }
 .first-run h1:focus { outline: none; }
 .first-run > .says { margin: 0; }
 .first-run > .progress, .first-run > .first-rows { width: 100%; text-align: left; }
@@ -572,21 +572,13 @@ body.small-window .check-sound::backdrop { background: transparent; }
 .first-run .progress > .says { margin: 0; font-size: var(--fs-small); }
 .first-silent { margin: 0; font-size: var(--fs-small); }
 .welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
-/* Its track edged in the edge role: 3:1 on the card, where the sunken ground alone is 1.1:1 (WCAG 2.2 SC 1.4.11). */
+/* Its track edged in the edge role: 3:1 on the block, where the sunken ground alone is 1.1:1 (WCAG 2.2 SC 1.4.11). */
 .first-progress { height: 8px; border: 1px solid var(--color-edge); border-radius: var(--r-xs); background: var(--color-sunken); overflow: hidden; }
 .first-progress > i { display: block; width: 0; height: 100%; border-radius: var(--r-xs); background: var(--color-accent); }
 /* Each side's meter in its voice's colour (D228). */
 .first-meter { width: 48px; height: 20px; }
 .first-meter > i { background: var(--color-voice-you); }
 .first-row[data-side="far"] .first-meter > i { background: var(--color-voice-others); }
-/* The ready screen's picture (D126 3c), in the tokens alone. Its motion is over within 5 s — the dot breathes twice
-   (WCAG 2.2 SC 2.2.2) —, ending where it rests; none if reduced. Screen (1)'s is the empty pane's (`.empty-picture`). */
-.illus { display: block; width: min(360px, 100%); height: auto; margin: 0 auto var(--sp-2); overflow: visible; }
-.illus .doc { fill: var(--color-surface); stroke: var(--illus-edge); stroke-width: 1.5; filter: var(--illus-shadow); }
-.illus .ln { stroke: var(--color-text-faint); stroke-width: 4; stroke-linecap: round; opacity: .55; }
-.illus .dot { transform-box: fill-box; transform-origin: center; animation: illus-breathe calc(var(--d-picture) * 4 / 3) var(--ease-in-out) 2 alternate forwards; }
-@keyframes illus-breathe { from { transform: scale(1); } to { transform: scale(1.15); } }
-@media (prefers-reduced-motion: reduce) { .illus .dot { animation: none; } }
 
 /* A meeting's settings (D89, board 4): one row of 32 px controls, their sentences under it. */
 .settings { display: flex; flex-direction: column; gap: 8px; }
@@ -756,16 +748,15 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 /* No meeting (D163): direction 1's picture, its title a heading, the two actions side by side, wrapping when narrow. */
 .empty h1.none { font: 700 var(--fs-title-sm) var(--font-display); color: var(--color-text); }
 .empty-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.empty-picture { display: block; width: 244px; max-width: 100%; height: auto; }
-.empty-picture .centre { stroke: var(--color-divider); stroke-dasharray: 2 3; }
+.empty-picture { display: block; width: 225px; max-width: 100%; height: auto; overflow: visible; }
+.empty-picture .link { stroke: var(--color-edge); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0 4; }
 .empty-picture .you { fill: var(--color-voice-you); }
 .empty-picture .others { fill: var(--color-voice-others); }
-.empty-picture .page { fill: var(--color-surface); stroke: var(--color-divider); stroke-width: 1.5; }
-.empty-picture .head { fill: var(--color-text); }
-.empty-picture .ln { fill: var(--color-edge); opacity: .55; }
-.empty-picture .tick { fill: none; stroke: var(--color-accent); stroke-width: 2; }
+.empty-picture .page { fill: var(--color-surface); stroke: var(--illus-edge); filter: var(--illus-shadow); }
+.empty-picture .ln { fill: var(--color-divider); }
 .empty-picture .k { fill: var(--color-accent); }
-.empty-picture .k-arms { fill: none; stroke: var(--color-on-accent); stroke-width: 2.4; stroke-linecap: round; }
+.empty-picture .k-mark { width: 22px; height: 22px; fill: var(--color-on-accent); }
+.empty-picture .k-mark .arms { stroke: var(--color-on-accent); }
 /* Once, then at rest where it is drawn: backwards, so that no animation outlives its run (getAnimations() empty). */
 .empty-picture .es-col { transform-box: fill-box; transform-origin: center; animation: es-rise calc(var(--d-picture) / 2) var(--ease-out) backwards; }
 .empty-picture .es-card { animation: es-in calc(var(--d-picture) / 3) var(--ease-out) calc(var(--d-picture) / 2) backwards; }
@@ -773,6 +764,12 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 @keyframes es-in { from { opacity: 0; transform: translateX(-6px); } }
 @media (prefers-reduced-motion: reduce) { .empty-picture .es-col, .empty-picture .es-card { animation: none; } }
 .empty .says { margin: 0; }
+/* The first run's third screen (D227, D218's board 7): centred in the pane, on its ground; as much above as the toast's
+   lane leaves under it. */
+.pane:has(> .empty.ready:not([hidden])) { display: flex; flex-direction: column; }
+.empty.ready { flex: 1; display: grid; place-items: center; padding: calc(var(--sp-8) * 2) var(--sp-6) 0; }
+.empty.ready .empty-actions { justify-content: center; }
+.empty.ready .keys { padding: 0; background: none; color: var(--color-text-soft); font: var(--fs-small) var(--font-text); }
 .empty .folder { margin: 0; color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
 /* Waiting for what it needs, the transcript says that alone (#775): not also that there is none. */
 #transcript-state:not([hidden]) ~ .none { display: none; }

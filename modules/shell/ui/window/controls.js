@@ -183,10 +183,11 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
-// The empty pane's picture (D163, the decider's direction 1, mocks §10): the player's two voices as bars, rising once,
-// flowing into a page of minutes marked with the K, which slides in once; then nothing moves (D126's convention), and
-// nothing at all under less motion (window.css). An empty state made of the product's own fragments, as Linear's and
-// Notion's; the pattern AdwStatusPage's and ContentUnavailableView's. Hidden from a screen reader: the title says it.
+// « Direction 1 » as D218's board 5 draws it, the empty pane's picture (D163) and the first run's (D228): two voices as
+// bars, rising once, a dotted line, then a document marked with the K, which slides in once; then nothing moves (D126's
+// convention), and nothing at all under less motion (window.css). An empty state made of the product's own fragments, as
+// Linear's and Notion's; the pattern AdwStatusPage's and ContentUnavailableView's. Hidden from a screen reader: the title
+// says it.
 function emptyPicture() {
   const ns = "http://www.w3.org/2000/svg";
   const shape = (tag, attributes) => {
@@ -194,25 +195,23 @@ function emptyPicture() {
     for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, String(value));
     return one;
   };
-  const svg = shape("svg", { viewBox: "0 0 244 120", class: "empty-picture", "aria-hidden": "true" });
-  svg.append(shape("line", { x1: 6, y1: 60.5, x2: 132, y2: 60.5, class: "centre" }));
-  const you = [3, 11.4, 17.3, 18.9, 15.9, 9.1, 5.5, 13.4, 18.2, 18.6, 14.3, 6.7, 8, 15.2, 18.8, 17.8, 12.4, 4.2];
-  const others = [17, 15.8, 12.3, 7.3, 4.5, 10.1, 14.4, 16.7, 16.7, 14.2, 9.9, 4.3, 7.5, 12.5, 15.9, 17, 15.7, 12.2];
-  you.forEach((up, index) => {
-    const column = shape("g", { class: "es-col", style: `animation-delay: ${index * 40}ms; opacity: ${(0.35 + (0.65 * index) / (you.length - 1)).toFixed(2)}` });
-    const x = 8 + index * 7;
-    column.append(shape("rect", { x, y: 59 - up, width: 3.5, height: up, rx: 1.75, class: "you" }),
-      shape("rect", { x, y: 61, width: 3.5, height: others[index], rx: 1.75, class: "others" }));
+  const svg = shape("svg", { viewBox: "0 0 225 104", class: "empty-picture", "aria-hidden": "true" });
+  const others = [6, 12, 20, 28, 14, 24, 10, 30, 18, 8, 16, 22];
+  [10, 22, 30, 16, 26, 12, 20, 8, 18, 28, 14, 6].forEach((up, index) => {
+    const column = shape("g", { class: "es-col", style: `animation-delay: ${index * 40}ms` });
+    const x = index * 7;
+    column.append(shape("rect", { x, y: 50 - up, width: 4, height: up, rx: 2, class: "you" }),
+      shape("rect", { x, y: 54, width: 4, height: others[index], rx: 2, class: "others" }));
     svg.append(column);
   });
+  svg.append(shape("line", { x1: 98, y1: 52, x2: 125, y2: 52, class: "link" }));
   const card = shape("g", { class: "es-card" });
-  card.append(shape("rect", { x: 138, y: 14, width: 94, height: 92, rx: 12, class: "page" }),
-    shape("rect", { x: 150, y: 28, width: 46, height: 7, rx: 3.5, class: "head" }),
-    ...[[44, 70], [55, 62]].map(([y, width]) => shape("rect", { x: 150, y, width, height: 5, rx: 2.5, class: "ln" })),
-    ...[[74, 44], [88, 34]].flatMap(([y, width]) => [shape("circle", { cx: 153, cy: y, r: 3.5, class: "tick" }),
-      shape("rect", { x: 162, y: y - 2.5, width, height: 5, rx: 2.5, class: "ln" })]),
-    shape("rect", { x: 214, y: 6, width: 24, height: 24, rx: 7, class: "k" }),
-    shape("path", { d: "M222 13v10M222 18.5 230 12M224 17l6 6", class: "k-arms" }));
+  // The K is the mark's own (`barMark`), at rest.
+  const mark = barMark();
+  for (const [key, value] of Object.entries({ class: "mark k-mark", x: 159, y: 18, width: 22, height: 22 })) mark.setAttribute(key, String(value));
+  card.append(shape("rect", { x: 141, y: 0, width: 84, height: 104, rx: 12, class: "page" }),
+    shape("rect", { x: 153, y: 12, width: 34, height: 34, rx: 8, class: "k" }), mark,
+    ...[[54.5, 60], [68.5, 42], [83.5, 51]].map(([y, width]) => shape("rect", { x: 153, y, width, height: 5, rx: 2.5, class: "ln" })));
   svg.append(card);
   return svg;
 }
