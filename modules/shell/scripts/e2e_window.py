@@ -3121,6 +3121,13 @@ def first_run_screens(now: dt.datetime) -> None:
         check(f"{lang}: {screen} every control reached by the keyboard ringed as its family, at 3:1, uncovered, unmoved (D155, D162)",
               rings["focused"] > 0 and rings["off"] == [], rings)
         face_plain(browser, "#welcome", f"{lang}: {screen}")
+        # ines's F4 on #1788: the screen's card holds its content inside its padding, nothing on or against its edge.
+        edged = browser.execute_script(
+            "const c = document.querySelector('#welcome > .first-run'); if (!c) return null; const r = c.getBoundingClientRect();"
+            " return [...c.children].filter((e) => e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect();"
+            "   return [e.id || e.getAttribute('class'), Math.round(Math.min(b.left - r.left, r.right - b.right, b.top - r.top, r.bottom - b.bottom))]; })"
+            "   .filter(([, gap]) => gap < 16)")
+        check(f"{lang}: {screen} its content 16 px at least inside the card's edge, none on it (ines's F4)", edged == [], edged)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d227-{name}-{lang}-{theme}", theme)
         wide = browser.get_window_size()
@@ -3264,11 +3271,30 @@ def first_run_screens(now: dt.datetime) -> None:
             check("(2) the call silent: its line offers the test sound, Settings' own (D88)",
                   browser.execute_script("const p = document.getElementById('first-play'); return !!p && !!p.closest('.first-row[data-side=\"far\"]') && p.getClientRects().length > 0"),
                   browser.execute_script(rows))
+            # ines's F3 on #1788: the status's sentence is written when it changes, never again every 100 ms (a reader may say it again).
+            rewritten = browser.execute_async_script(
+                "const done = arguments[arguments.length - 1], s = document.getElementById('first-silent'); let n = 0;"
+                " const o = new MutationObserver((m) => (n += m.length)); o.observe(s, { childList: true, characterData: true, subtree: true });"
+                " setTimeout(() => (o.disconnect(), done(n)), 1000)")
+            check("(2) the call silent: its status not written again while its sentence stays (ines's F3)", rewritten == 0, rewritten)
+            # ines's F2 (WCAG 4.1.3): « Heard » appears in a polite live region, so a screen reader says the check done.
+            live = browser.execute_script("const c = document.querySelector('#first-sound .first-row .chip.success'); return c?.closest('[aria-live]')?.getAttribute('aria-live') ?? null")
+            check("(2) « Entendu » is said by a screen reader: its lines a polite live region (ines's F2, WCAG 4.1.3)", live == "polite", live)
+            # ines's F1 (WCAG 2.4.3): the test sound pressed from the keyboard, the call then heard, the button gone: the focus
+            # goes to « Continuer », never to the page's body.
+            browser.execute_script("document.getElementById('first-play').focus()")
+            real_keys("ff0d")
+            silent.unlink(missing_ok=True)
+            heard_far = wait_for(browser, lambda b: [r[:2] for r in b.execute_script(rows)] == [["near", True], ["far", True]], 5)
+            time.sleep(0.3)
+            kept = browser.execute_script("return [document.activeElement?.id ?? null, document.activeElement === document.body]")
+            check("(2) the test sound pressed by the keyboard, the call heard: the focus on « Continuer », never lost to the body (ines's F1, WCAG 2.4.3)",
+                  heard_far and kept == ["first-next", False], [heard_far, kept])
             check("(2) « Passer » offered beside it", browser.execute_script("return document.getElementById('first-skip')?.textContent.trim()") == "Passer")
             press(browser, "first-skip")
             ready = wait_for(browser, lambda b: b.find_element(By.ID, "none").is_displayed()
                              and b.find_element(By.ID, "none").text == "Prêt. Enregistrez votre premier appel.", 10)
-            check("(2) « Passer »: the window opens ready, the call never heard", ready, browser.find_element(By.ID, "none").text)
+            check("(2) « Passer »: the window opens ready", ready, browser.find_element(By.ID, "none").text)
             check("(2) skipped, the sound no longer listened to", wait_for(browser, lambda b: b.execute_script(listening) is False, 3))
             browser.execute_script("location.hash = '#/welcome/again'")
             wait_for(browser, lambda b: b.execute_script(title) is not None, 5)
