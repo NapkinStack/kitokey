@@ -853,6 +853,9 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », its heading. When: always. At most: one line.
     /// Placeholders: none.
     pub after_title: &'static str,
+    /// Shows: a meeting's page, a link under its summary to Settings at « Après un enregistrement » (D227). When: the
+    /// first summary's page alone. At most: one line. Placeholders: none.
+    pub after_offer: &'static str,
     /// Each choice of what follows a recording: its name, then what it does.
     /// Shows: Settings, « Après un enregistrement », a choice: its name, then its line under it.
     /// When: always. At most: one line each. Placeholders: none.
@@ -2501,6 +2504,7 @@ pub fn window(language: Language) -> Window {
             no_match: "No results.",
             settings: "Settings",
             after_title: "After a recording",
+            after_offer: "Change what happens after a recording",
             after_nothing: ["Do nothing", "The audio is kept. Transcribe it whenever you like."],
             after_transcript: ["Transcribe", "On this computer, offline."],
             after_minutes: [
@@ -3193,6 +3197,7 @@ pub fn window(language: Language) -> Window {
             no_match: "Aucun résultat.",
             settings: "Réglages",
             after_title: "Après un enregistrement",
+            after_offer: "Modifier ce qui se passe après un enregistrement",
             after_nothing: [
                 "Ne rien faire",
                 "L’audio est conservé. Vous lancez la transcription quand vous voulez.",
