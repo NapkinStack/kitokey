@@ -8,6 +8,7 @@ use std::{fs, io, path::Path};
 use serde::Serialize;
 
 use crate::{
+    llm,
     meeting::{Read, Transcript},
     minutes::Minutes,
     providers,
@@ -59,36 +60,17 @@ pub fn hearer(settings: &Settings, language: &str, apple_ready: impl FnOnce() ->
     Hearer::chosen(engine, &settings.model, language, apple_ready)
 }
 
-/// Why a confidential meeting's minutes wait: Ollama does not answer, or holds no model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Wait {
-    Silent,
-    Empty,
-}
-
 /// Who writes a confidential meeting's minutes, as `(provider, model)`: the one `named` — the
-/// settings', or a Refaire…'s — when it is this computer's; else Ollama at `base`, with the
-/// recommended model when it holds it, else the first it holds (`held`, asked only then). An
-/// Ollama elsewhere than this computer is asked nothing and waited for, silent.
-pub fn writer(named: Option<(String, String)>, base: &str, held: impl FnOnce() -> Option<Vec<String>>) -> Result<(String, String), Wait> {
+/// settings', or a Refaire…'s — when it is this computer's; else Kitokey's own engine when its model
+/// is `here` (D143, D219). None: the minutes wait for that model.
+pub fn writer(named: Option<(String, String)>, here: bool) -> Option<(String, String)> {
     if let Some((provider, model)) = named
         && providers::local(&provider)
         && !model.trim().is_empty()
     {
-        return Ok((provider, model));
+        return Some((provider, model));
     }
-    let address = providers::ollama_address(base);
-    if !providers::local(&address) {
-        return Err(Wait::Silent);
-    }
-    let held = held().ok_or(Wait::Silent)?;
-    let model = held
-        .iter()
-        .find(|model| *model == providers::RECOMMENDED)
-        .or(held.first())
-        .ok_or(Wait::Empty)?;
-    Ok((address, model.clone()))
+    here.then(|| (llm::MARKER.into(), llm::MODEL.into()))
 }
 
 /// What had left the computer.

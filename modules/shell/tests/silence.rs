@@ -108,16 +108,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: how the fetch goes is said where it is shown",
     ),
     (
-        "ollama_pull_offered",
-        1,
-        "returns no `Result`: how the fetch goes is said where it is shown",
-    ),
-    (
         "llm_fetch",
         1,
         "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
     ),
-    ("asked", 1, "model_offered_fetch or ollama_pull_offered: neither returns a `Result`"),
+    ("asked", 1, "model_offered_fetch returns no `Result`"),
     (
         "registry_refresh",
         1,

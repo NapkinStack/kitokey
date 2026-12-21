@@ -62,8 +62,9 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 
    Notez pour chacune : la voix, le silence, ou rien à cliquer. Si la transcription n'a pas encore de
    lignes, attendez qu'elle soit faite.
-7. **Le compte rendu.** Attendu : il s'écrit après la transcription, sans que vous ayez rien installé d'autre
-   que Kitokey. Notez s'il vous a demandé quoi que ce soit, et combien de temps il a pris.
+7. **Le compte rendu.** Si le moteur de rédaction est téléchargé, le compte rendu s'écrit après la
+   transcription. Sinon, la page dit qu'il attend son moteur et propose de le télécharger : c'est le
+   comportement attendu, notez-le.
 8. **Un diagnostic.** Sur la page de la réunion, ouvrez « Plus d'actions », puis « Copier un diagnostic ».
    Collez-le dans votre réponse. Il ne contient aucun mot de la réunion.
 
@@ -85,7 +86,7 @@ Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 | Step 6: both voices heard at the start, middle and end, on at least one PC | The listing's first promise is held on Windows. Visibility goes **public**, and « What holds each promise » cites this test, the PC and the date |
 | Step 6: one track silent, or missing | **Stop**: Kitokey stays private. An issue in `capture` carries the PC, Windows' version, the call's application and the diagnostic. The listing's first line changes, or waits for the fix |
 | Step 1, 3 or 4 not as expected | An issue: the install (`install`) or the licence (`shell`). The public release waits for it if a buyer would hit it |
-| Step 7: minutes not written, or something else asked to install | An issue in `shell`: Kitokey writes the minutes with its own engine (cycle 19) |
+| Step 7: minutes waiting for the summary engine's model | Expected: the listing says the model is downloaded on a click |
 
 Nothing a tester sends is committed to this repository: their answers stay in the mailbox, and the issues
 carry only what the table above names.

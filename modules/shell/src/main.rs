@@ -33,7 +33,7 @@ use kitokey_shell::cancel::Cancel;
 use kitokey_shell::microphone;
 use kitokey_shell::{
     autostart, canvas,
-    confidential::{self, Left, Wait, What},
+    confidential::{self, Left, What},
     context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
     llm, log,
@@ -178,8 +178,6 @@ struct Shell {
     download: MenuItem<Wry>,
     /// The menu's « Afficher la barre d’enregistrement », in it only while the bar is hidden (D90).
     show_bar: MenuItem<Wry>,
-    /// When the bar was last moved: its place is kept once it stays still (D90).
-    bar_moved: Mutex<Option<Instant>>,
     /// The host the transcript being made is sent to, when a service hears it (D60).
     hearing_host: Mutex<Option<String>>,
     /// The host the minutes being written are sent to, when it is not this computer (D60).
@@ -213,8 +211,8 @@ struct Shell {
     /// What had left before a meeting was said confidential, and to which host: said on its page
     /// while it stays so, until Kitokey quits (D60).
     left: Mutex<HashMap<PathBuf, Vec<Left>>>,
-    /// Confidential meetings whose minutes wait for Ollama: silent, or holding no model (D60).
-    ollama_waiting: Mutex<HashMap<PathBuf, Wait>>,
+    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
+    llm_waiting: Mutex<std::collections::HashSet<PathBuf>>,
     /// The model is coming.
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
@@ -234,6 +232,9 @@ struct Shell {
     llm: llm::Engine,
     /// The voices steps running, one at most a meeting (ADR-0023, D200): never waited for.
     voices: telling::Steps,
+    /// The meetings whose voices step is on its way — its model fetched, its run not started yet —: said « next » on
+    /// the page, never « done » (D232, #1770 F1).
+    voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl Shell {
@@ -421,7 +422,6 @@ fn main() {
             transcription_tested,
             transcription_models,
             speech_installed,
-            ollama_pull_offered,
             llm_fetch,
             header,
             meeting_seen,
@@ -494,6 +494,19 @@ fn main() {
             page_failed
         ])
         .setup(|app| {
+            // Where the bar was left, on Windows and macOS (D231): its place alone — its size is the
+            // bar's, its being shown the user's —, opened again only on a screen present; GNOME chooses.
+            #[cfg(not(target_os = "linux"))]
+            {
+                use tauri_plugin_window_state::StateFlags;
+                let kept = tauri_plugin_window_state::Builder::new()
+                    .with_state_flags(StateFlags::POSITION)
+                    .with_filter(|label| label == "small")
+                    .build();
+                if let Err(error) = app.handle().plugin(kept) {
+                    tracing::warn!(detail = %error, "shell.bar_place_unkept");
+                }
+            }
             let system = Language::system();
             // Wholeheard became Kitokey (D86), Summit Wholeheard (D28): what the user held under an earlier name, carried over
             // once, before anything is read; a failure leaves everything where it was, and says so.
@@ -588,6 +601,7 @@ fn main() {
                 saving: Mutex::new(()),
                 llm: llm::Engine::new(llm_launch()),
                 voices: telling::Steps::new(program(telling::PROGRAM, "KITOKEY_VOICES")),
+                voices_coming: Mutex::default(),
                 keyring: Mutex::new(None),
                 searches: search::Searches::default(),
                 corpus: search::Corpus::default(),
@@ -633,7 +647,6 @@ fn main() {
                 menu,
                 download,
                 show_bar,
-                bar_moved: Mutex::new(None),
                 hearing_host: Mutex::new(None),
                 minutes_host: Mutex::new(None),
                 heard_here: Mutex::default(),
@@ -648,7 +661,7 @@ fn main() {
                 between: Mutex::default(),
                 speeds: Mutex::new(speeds_file().map(|file| speeds::read(&file)).unwrap_or_default()),
                 left: Mutex::default(),
-                ollama_waiting: Mutex::default(),
+                llm_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
                 llm_failed: Mutex::new(None),
@@ -981,6 +994,19 @@ fn show_welcome(app: &AppHandle) {
 const BAR: (f64, f64) = (440.0, 48.0);
 /// As tall as the bar may grow: what it holds beyond that scrolls.
 const BAR_TALLEST: f64 = 720.0;
+/// The room around the pill for its shadow (D230), its sides, over it and under it: `--e2` reaches 12 px beside it and
+/// 22 under it; the window is clear there, as `body.small-window`'s padding (`window.css`). None on macOS, whose shadow
+/// the system draws outside the window.
+#[cfg(not(target_os = "macos"))]
+const BAR_ROOM: (f64, f64, f64) = (12.0, 4.0, 24.0);
+#[cfg(target_os = "macos")]
+const BAR_ROOM: (f64, f64, f64) = (0.0, 0.0, 0.0);
+
+/// The bar's window for a pill — or, opened, a card — so tall: the room for its shadow around it.
+fn bar_window(height: f64) -> tauri::LogicalSize<f64> {
+    let (side, over, under) = BAR_ROOM;
+    tauri::LogicalSize::new(BAR.0 + 2.0 * side, height + over + under)
+}
 
 /// The recording bar, in place of the full window, which is hidden: at rest, or showing the
 /// recording above the other windows (D35, D90).
@@ -998,45 +1024,29 @@ fn show_small(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let recording = shell.recording.lock().unwrap().is_some();
     // Without the system's title bar (D90, board 8): moved by its handle, hidden by its own button.
-    let mut bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
+    // Where it was left: the window-state plugin places it as it is made (D231, `setup`).
+    let size = bar_window(BAR.1);
+    let bar = WebviewWindowBuilder::new(app, "small", WebviewUrl::App("index.html#/small".into()))
         .title("Kitokey")
-        .inner_size(BAR.0, BAR.1)
+        .inner_size(size.width, size.height)
         .decorations(false)
         .always_on_top(recording);
-    // Where it was left, where the system lets an application place itself (Windows, macOS) and
-    // a screen holds it still: GNOME chooses, and a screen gone leaves the system to choose too.
-    if !cfg!(target_os = "linux")
-        && let Some([x, y]) = shell.settings().bar_at
-        && on_a_screen(app, x, y)
-    {
-        bar = bar.position(f64::from(x), f64::from(y));
-    }
+    // A pill (D230): clear around it where a web page may be drawn so, the system's own rectangle and shadow taken
+    // away (Windows draws both around a window without its title bar); on macOS, `bar_rounded`.
+    #[cfg(not(target_os = "macos"))]
+    let bar = bar.transparent(true).shadow(false);
     if let Ok(window) = bar.build() {
+        bar_rounded(&window);
         bar_shown(app, true);
         let app = app.clone();
-        window.on_window_event(move |event| match event {
-            // GNOME says « Moved » at each configure, at (0, 0): no place to keep there.
-            tauri::WindowEvent::Moved(_) if !cfg!(target_os = "linux") => bar_moved(&app),
+        window.on_window_event(move |event| {
             // Closed by any path — the full window opened on a page, a notification —: nothing
             // left to show from the tray.
-            tauri::WindowEvent::Destroyed => bar_shown(&app, true),
-            _ => {}
+            if let tauri::WindowEvent::Destroyed = event {
+                bar_shown(&app, true);
+            }
         });
     }
-}
-
-/// Whether a screen of this computer holds the point, in logical pixels: a place kept on a screen
-/// since unplugged is not used.
-fn on_a_screen(app: &AppHandle, x: i32, y: i32) -> bool {
-    app.available_monitors().is_ok_and(|monitors| {
-        monitors.iter().any(|monitor| {
-            let scale = monitor.scale_factor();
-            let at = monitor.position().to_logical::<f64>(scale);
-            let size = monitor.size().to_logical::<f64>(scale);
-            let (x, y) = (f64::from(x), f64::from(y));
-            x >= at.x && y >= at.y && x < at.x + size.width && y < at.y + size.height
-        })
-    })
 }
 
 /// The tray's « Afficher la barre d’enregistrement »: in its menu while the bar is hidden, after the recording's
@@ -1047,44 +1057,6 @@ fn bar_shown(app: &AppHandle, shown: bool) {
     if !shown {
         let _ = shell.menu.insert(&shell.show_bar, 2);
     }
-}
-
-/// The bar moved: its place kept once it has stayed still half a second, not at each step of a drag.
-fn bar_moved(app: &AppHandle) {
-    let at = Instant::now();
-    *app.state::<Shell>().bar_moved.lock().unwrap() = Some(at);
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(500));
-        let shell = app.state::<Shell>();
-        if *shell.bar_moved.lock().unwrap() != Some(at) {
-            return;
-        }
-        let Some(window) = app.get_webview_window("small") else {
-            return;
-        };
-        // Minimized, Windows says it is at (-32000, -32000): no place the user left it.
-        if window.is_minimized().unwrap_or(true) {
-            return;
-        }
-        let (Ok(place), Ok(scale)) = (window.outer_position(), window.scale_factor()) else {
-            return;
-        };
-        let place = place.to_logical::<i32>(scale);
-        let _saving = shell.saving.lock().unwrap();
-        let Ok(mut settings) = shell.reread() else {
-            return;
-        };
-        if settings.bar_at == Some([place.x, place.y]) {
-            return;
-        }
-        settings.bar_at = Some([place.x, place.y]);
-        if let Some(file) = settings::file()
-            && settings::write(&file, &settings).is_ok()
-        {
-            *shell.settings.lock().unwrap() = settings;
-        }
-    });
 }
 
 /// A recording begins or ends: the small window, when open, is above the others while it runs
@@ -1420,6 +1392,11 @@ fn minutes_asked(app: AppHandle, shell: State<'_, Shell>, name: String) -> Resul
 fn voices_given(app: AppHandle, shell: State<'_, Shell>, name: String, hint: u32) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
     let on = shell.settings().voices;
+    // Kept before the page is answered, the run on another number stopped: the page drawn again says it at once.
+    shell
+        .voices
+        .given(&folder, hint, None, on)
+        .map_err(|error| shell.told(Failure::MeetingFile, error.to_string()))?;
     std::thread::spawn(move || voices_run(&app, &folder, on, Some(hint)));
     Ok(())
 }
@@ -1439,24 +1416,34 @@ fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
     }
+    // On its way until its run starts, or it cannot: the page says it « next » meanwhile (#1770 F1).
+    let shell = app.state::<Shell>();
+    shell.voices_coming.lock().unwrap().insert(folder.to_path_buf());
+    let started = voices_started(&shell, folder, given, on);
+    shell.voices_coming.lock().unwrap().remove(folder);
+    if let Err(error) = started {
+        tracing::error!(detail = %error, "shell.voices_not_started");
+    }
+}
+
+/// The voices step's model fetched, then its run started — registered among those running before it is no longer said
+/// on its way.
+fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
     let Some(listed) = registry::voices(registry::SHIPPED)
         .ok()
         .and_then(|listed| listed.into_iter().next())
     else {
-        return tracing::error!("shell.voices_unlisted");
+        tracing::error!("shell.voices_unlisted");
+        return Ok(());
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
     let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
-    let steps = &app.state::<Shell>().voices;
-    let started = match (given, &model) {
-        (Some(hint), _) => steps.given(folder, hint, model.as_ref(), on),
-        (None, Some(model)) => steps.written(folder, model, on),
-        (None, None) => return,
-    };
-    if let Err(error) = started {
-        tracing::error!(detail = %error, "shell.voices_not_started");
+    match (given, &model) {
+        (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
+        (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
+        (None, None) => Ok(()),
     }
 }
 
@@ -1504,7 +1491,7 @@ fn minutes_redo(
 /// The formats: those offered in Settings' order, then the built-in ones hidden (`formats::offered`).
 #[tauri::command]
 fn formats_offered(shell: State<'_, Shell>) -> Vec<formats::Offered> {
-    formats::offered(&shell.settings().formats)
+    formats::offered(&shell.settings().formats, shell.language())
 }
 
 /// What Settings is told of a change to the formats (D130): the structure it concerns, or why it was
@@ -1527,11 +1514,11 @@ fn format_changed(shell: State<'_, Shell>, change: formats::Change) -> Result<Fo
         return Ok(FormatAnswer {
             structure: None,
             refused: Some(refused),
-            formats: formats::offered(&settings.formats),
+            formats: formats::offered(&settings.formats, shell.language()),
         });
     }
     tracing::info!("shell.format_changed");
-    let formats = formats::offered(&settings.formats);
+    let formats = formats::offered(&settings.formats, shell.language());
     *shell.settings.lock().unwrap() = settings;
     Ok(FormatAnswer {
         structure: answer.ok(),
@@ -1971,13 +1958,48 @@ async fn small_window(app: AppHandle) {
 fn bar_fit(window: tauri::WebviewWindow, height: f64) {
     if window.label() == "small" && height.is_finite() {
         // Its size bounded to the one asked: the user does not resize the bar, its content does.
-        let size = tauri::LogicalSize::new(BAR.0, height.clamp(BAR.1, BAR_TALLEST));
-        let _ = window.set_min_size(Some(tauri::LogicalSize::new(BAR.0, BAR.1)));
-        let _ = window.set_max_size(Some(tauri::LogicalSize::new(BAR.0, BAR_TALLEST)));
+        let size = bar_window(height.clamp(BAR.1, BAR_TALLEST));
+        let _ = window.set_min_size(Some(bar_window(BAR.1)));
+        let _ = window.set_max_size(Some(bar_window(BAR_TALLEST)));
         let _ = window.set_size(size);
         let _ = window.set_min_size(Some(size));
         let _ = window.set_max_size(Some(size));
+        bar_rounded(&window);
     }
+}
+
+/// On macOS, the bar a pill by AppKit's public API alone (D230): a web page is drawn through a clear window only by
+/// Tauri's `macOSPrivateApi`, which the App Store refuses (Review Guidelines 2.5.1). The window's view is clipped to a
+/// rounded rectangle whose radius is half the row's height — the pill, or opened, the card the style draws —, the
+/// window clear around it, and the system draws its shadow from that shape, again at each size. Elsewhere, nothing:
+/// the window is clear and the style draws the pill.
+fn bar_rounded(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSColor, NSWindow};
+        let Ok(pointer) = window.ns_window() else {
+            return;
+        };
+        // An address, not a pointer, crosses to the main thread, where AppKit is used.
+        let pointer = pointer as usize;
+        let _ = window.run_on_main_thread(move || {
+            // SAFETY: Tauri's own NSWindow for this window, alive while the window is, used on the main thread.
+            let window = unsafe { &*(pointer as *const NSWindow) };
+            window.setOpaque(false);
+            window.setBackgroundColor(Some(&NSColor::clearColor()));
+            if let Some(view) = window.contentView() {
+                view.setWantsLayer(true);
+                if let Some(layer) = view.layer() {
+                    layer.setCornerRadius(BAR.1 / 2.0);
+                    layer.setMasksToBounds(true);
+                }
+            }
+            window.setHasShadow(true);
+            window.invalidateShadow();
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 /// The bar's handle, or its row, pressed (D90): the system moves the bar as the pointer goes.
@@ -2061,6 +2083,11 @@ struct Opened {
     /// The lines given a voice in the newest transcript kept that the one shown holds no line for (D131):
     /// the page says how many, the earlier version keeping them.
     voices_lost: usize,
+    /// The number of people who spoke on the call is asked on the page (PDR-0011 4, D202): the voices step on, a
+    /// dated transcript, a line on the call's track.
+    voices_asked: bool,
+    /// The number a person gave, as `voices.json` keeps it; none, not given.
+    voices_given: Option<u32>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -2256,7 +2283,7 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
     };
     Ok(Opened {
         session,
-        transcript: meeting::transcript(&folder),
+        transcript: telling::shown(&folder),
         minutes,
         minutes_ran_on,
         developer: shell.settings().developer,
@@ -2273,6 +2300,8 @@ fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
         voices_lost,
+        voices_asked: telling::asked(&folder, shell.settings().voices),
+        voices_given: telling::hint(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).minutes_sections).minutes_on_other(),
     })
@@ -2380,7 +2409,7 @@ fn meeting_models_shown(shell: State<'_, Shell>, name: String) -> Result<OwnMode
 
 /// What « Avancé » offers (D91), for a meeting or — none named — the next recording: Settings'
 /// choice first, then the Whisper models of this computer, SpeechAnalyzer where Settings hear by it,
-/// the service Settings set, and Ollama's models here. A meeting said confidential is offered no
+/// the service Settings set. A meeting said confidential is offered no
 /// service: it is made here alone, whatever is chosen (D60).
 #[derive(serde::Serialize)]
 struct ModelsOffered {
@@ -2394,8 +2423,6 @@ struct ModelsOffered {
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
-    ollama_address: String,
-    ollama: Vec<String>,
     confidential: bool,
     chosen: meeting_models::Models,
     gone: Vec<meeting_models::Step>,
@@ -2408,8 +2435,8 @@ struct ModelsOffered {
     auto_writing: engines::Writing,
 }
 
-/// Read off the window's thread: Ollama asked for its models may take its two seconds, and a meeting's
-/// page asks it as it opens (D93) — never the window frozen meanwhile.
+/// Read off the window's thread: a meeting's page asks it as it opens (D93) — never the window
+/// frozen meanwhile.
 #[tauri::command]
 async fn models_offered(app: AppHandle, name: Option<String>) -> Result<ModelsOffered, Told> {
     let reading = app.clone();
@@ -2437,10 +2464,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
         None => (meeting_models::Models::default(), Vec::new(), false),
     };
     let file_name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
-    let base = ollama();
-    let ollama_listed = providers::ollama_listed(&base);
-    let ollama_models = ollama_listed.clone().unwrap_or_default();
-    let auto_writing = llm::instead(engines::writing(&base, || ollama_listed), llm_here());
+    let auto_writing = engines::writing(llm_here());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -2458,7 +2482,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
             _ => Engine::Whisper,
         };
         let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-        let here = confidential::writer(named, &base, || Some(ollama_models.clone())).ok();
+        let here = confidential::writer(named, llm_here());
         (engine, None, here)
     } else {
         (
@@ -2481,8 +2505,6 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
         whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
-        ollama_address: providers::ollama_address(&base),
-        ollama: ollama_models,
         transcription_provider,
         transcription_model,
         minutes_provider,
@@ -2578,8 +2600,8 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
     confidential::mark(&folder, on).map_err(|error| shell.told(Failure::MeetingFile, error))?;
     tracing::info!(on, "shell.confidential");
     if !on {
-        // Waiting for Ollama no longer: the page offers them again, made as the settings say.
-        shell.ollama_waiting.lock().unwrap().remove(&folder);
+        // Waiting for the engine's model no longer: the page offers them again, made as the settings say.
+        shell.llm_waiting.lock().unwrap().remove(&folder);
         return Ok(confidential_of(&shell, &folder));
     }
     let mut left = confidential::left(&meeting::transcript(&folder), &read_minutes(&folder, shell.language()));
@@ -2854,8 +2876,8 @@ fn open_logs(shell: State<'_, Shell>) -> Result<(), Told> {
 
 /// What the agreement page shows before a meeting first leaves for a host (D11's fifth board):
 /// to whom, with which model, and what goes — the transcript, its length and how many words; the
-/// context the user attached, how many words —; the audio stays. And the models that would write
-/// the minutes on this computer instead.
+/// context the user attached, how many words —; the audio stays. And whether Kitokey's own engine
+/// could write them on this computer instead, its model here (D219).
 #[derive(serde::Serialize)]
 struct Agreement {
     host: String,
@@ -2863,7 +2885,7 @@ struct Agreement {
     seconds: f64,
     words: usize,
     context_words: Option<usize>,
-    ollama: Vec<String>,
+    here: bool,
 }
 
 #[tauri::command]
@@ -2885,10 +2907,6 @@ async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Result<Agreem
         .into_iter()
         .find(|listed| listed.folder == folder);
     let said_until = transcript.segments.iter().map(|segment| segment.end).fold(0.0, f64::max);
-    let base = ollama();
-    let ollama = tauri::async_runtime::spawn_blocking(move || providers::ollama_models(&base))
-        .await
-        .unwrap_or_default();
     Ok(Agreement {
         host: providers::host(&provider).unwrap_or(provider),
         model,
@@ -2898,7 +2916,7 @@ async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Result<Agreem
             .ok()
             .map(|context| words(&context))
             .filter(|&n| n > 0),
-        ollama,
+        here: llm_here(),
     })
 }
 
@@ -2940,19 +2958,19 @@ fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host: String, r
     Ok(())
 }
 
-/// Written on this computer instead: Ollama's model chosen for these minutes and the next ones;
-/// nothing is agreed to, nothing leaves.
+/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
+/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
 #[tauri::command]
-fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String, model: String) -> Result<(), Told> {
+fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    if model.trim().is_empty() {
-        return Err(shell.told(Failure::ModelUnnamed, "no model is named"));
+    if !llm_here() {
+        return Err(shell.told(Failure::ModelUnnamed, "Kitokey's own engine has no model here"));
     }
     {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        settings.minutes_provider = Some(providers::ollama_address(&ollama()));
-        settings.minutes_model = Some(model.trim().to_string());
+        settings.minutes_provider = Some(llm::MARKER.to_string());
+        settings.minutes_model = Some(llm::MODEL.to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }
@@ -3246,6 +3264,8 @@ struct SettingsShown {
     reminder: bool,
     /// J, K and « ? » taken as shortcuts (D128).
     single_keys: bool,
+    /// The voices step after a transcript, and its question (D202).
+    voices: bool,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -3367,6 +3387,7 @@ async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<Setti
         after: settings.after,
         reminder: settings.reminder,
         single_keys: settings.single_keys,
+        voices: settings.voices,
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -3440,6 +3461,8 @@ struct Change {
     folded: Option<bool>,
     /// J, K and « ? » taken as shortcuts or not (D128).
     single_keys: Option<bool>,
+    /// The voices step after a transcript, on or off (D202).
+    voices: Option<bool>,
     /// The language Kitokey speaks (D64): `fr`, `en`, or empty for the system's.
     language: Option<String>,
     /// Every window's look (D98).
@@ -3528,6 +3551,9 @@ fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Re
     }
     if let Some(single_keys) = change.single_keys {
         settings.single_keys = single_keys;
+    }
+    if let Some(voices) = change.voices {
+        settings.voices = voices;
     }
     if let Some(appearance) = change.appearance {
         settings.appearance = appearance;
@@ -3656,21 +3682,14 @@ async fn choose_folder(app: AppHandle) -> Option<PathBuf> {
     chosen.into_path().ok()
 }
 
-/// Ollama on this computer — or, for whoever tries Kitokey, where `KITOKEY_OLLAMA` says.
-fn ollama() -> String {
-    std::env::var("KITOKEY_OLLAMA").unwrap_or_else(|_| providers::OLLAMA.to_string())
-}
-
 /// Who can write the minutes, and who does: the page never receives a key, only whether one is
 /// kept for the chosen provider.
 #[derive(serde::Serialize)]
 struct MinutesShown {
-    ollama: Vec<String>,
-    /// Whether Ollama answers here: one with no model is not one missing (D37).
-    ollama_answers: bool,
-    ollama_address: String,
-    /// The local model recommended for the minutes, said so when Ollama holds it (#261).
-    recommended: &'static str,
+    /// Kitokey's own engine, as Settings save it by name, and whether its model is here (D143, D219).
+    llm_provider: &'static str,
+    llm_model: &'static str,
+    llm_here: bool,
     online: Vec<OnlineOffered>,
     provider: Option<String>,
     model: Option<String>,
@@ -3689,19 +3708,12 @@ async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShown, Told> {
         .and_then(providers::host)
         .and_then(|host| keys::key(&host).ok().flatten())
         .is_some();
-    // Ollama is asked away from the window and the tray: one that does not answer holds neither.
-    let base = ollama();
-    let models = tauri::async_runtime::spawn_blocking(move || providers::ollama_listed(&base))
-        .await
-        .ok()
-        .flatten();
     let provider_local = settings.minutes_provider.as_deref().is_some_and(providers::local);
     Ok(MinutesShown {
+        llm_provider: llm::MARKER,
+        llm_model: llm::MODEL,
+        llm_here: llm_here(),
         provider_local,
-        ollama_answers: models.is_some(),
-        ollama: models.unwrap_or_default(),
-        ollama_address: providers::ollama_address(&ollama()),
-        recommended: providers::RECOMMENDED,
         online: providers::online(),
         provider: settings.minutes_provider,
         model: settings.minutes_model,
@@ -4502,6 +4514,13 @@ struct Makings {
     transcript: Option<Hearing>,
     /// Between their transcript and their summary, not yet in line (D92).
     between: Vec<String>,
+    /// The meetings whose voices step runs, and the one whose step follows the transcript being made: its
+    /// number kept, the step on (D232, ADR-0023).
+    voices: Vec<String>,
+    voices_next: Vec<String>,
+    /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
+    /// very transcript: only they say it « done » (#1770 F1).
+    voices_told: Vec<String>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -4520,14 +4539,13 @@ struct Makings {
     failed_said: HashMap<String, String>,
     awaiting: HashMap<String, String>,
     made: HashMap<String, u64>,
-    /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
-    ollama_waiting: HashMap<String, Wait>,
-    ollama_recommended: &'static str,
-    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
+    llm_waiting: Vec<String>,
+    /// `kitokey-llm`'s model, offered while it is not here: shipped, absent, listed (D143).
     llm_offer: Option<LlmOffer>,
     /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
     llm_failed_said: Option<String>,
-    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    /// Its model is here: Settings' list says it on this computer (D143).
     llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
@@ -4609,8 +4627,18 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             seconds: since.elapsed().as_secs(),
             then: *shell.hearing_then.lock().unwrap(),
         });
-    let between = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
+    let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
     let writing = shell.writing_minutes.lock().unwrap().clone();
+    let voices_told = shell
+        .between
+        .lock()
+        .unwrap()
+        .iter()
+        .cloned()
+        .chain(writing.clone())
+        .filter(|folder| telling::told(folder))
+        .map(|folder| named(&folder))
+        .collect();
     let by = shell.minutes_by.lock().unwrap().clone();
     let settings = shell.settings();
     let left = time_left(&shell, &settings);
@@ -4636,6 +4664,18 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .collect(),
         transcript,
         between,
+        voices: shell.voices.running().iter().map(|folder| named(folder)).collect(),
+        voices_next: shell
+            .hearing
+            .lock()
+            .unwrap()
+            .as_deref()
+            .filter(|folder| settings.voices && telling::hint(folder).is_some())
+            .map(named)
+            .into_iter()
+            .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
+            .collect(),
+        voices_told,
         transcripts_waiting,
         model_needed,
         // The default model coming, not another: one fetch at a time, said as such (D37).
@@ -4673,14 +4713,7 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .iter()
             .map(|(folder, host)| (named(folder), host.clone()))
             .collect(),
-        ollama_waiting: shell
-            .ollama_waiting
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(folder, wait)| (named(folder), *wait))
-            .collect(),
-        ollama_recommended: providers::RECOMMENDED,
+        llm_waiting: shell.llm_waiting.lock().unwrap().iter().map(|folder| named(folder)).collect(),
         llm_offer: llm_offer(),
         llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
         llm_here: llm_here(),
@@ -4861,38 +4894,30 @@ fn write_minutes_from(
     // Made again with another model, this time only; or by whoever the meeting chose, else the settings.
     let made_with = own(&settings, &folder);
     let wanted = chosen.or(made_with.minutes_provider.zip(made_with.minutes_model));
-    // Said confidential: on this computer alone, whatever was named — Ollama silent or holding no
-    // model, they wait, said, and nothing is asked nor sent (D60).
+    // Said confidential: on this computer alone, whatever was named — Kitokey's own engine's model
+    // not here, they wait, said, and nothing is asked nor sent (D60, D219).
     let wanted = if confidential::marked(&folder) {
-        let base = ollama();
-        match llm::instead_of_silent(confidential::writer(wanted, &base, || providers::ollama_listed(&base)), llm_here()) {
-            Ok(choice) => {
-                shell.ollama_waiting.lock().unwrap().remove(&folder);
+        match confidential::writer(wanted, llm_here()) {
+            Some(choice) => {
+                shell.llm_waiting.lock().unwrap().remove(&folder);
                 tracing::info!(model = %choice.1, "shell.confidential_written");
                 Some(choice)
             }
-            Err(wait) => {
+            None => {
                 shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
                 shell.asked_again.lock().unwrap().remove(&folder);
                 shell.minutes_failed.lock().unwrap().remove(&folder);
-                shell.ollama_waiting.lock().unwrap().insert(folder.clone(), wait);
-                tracing::info!(wait = ?wait, "shell.confidential_waits");
+                shell.llm_waiting.lock().unwrap().insert(folder.clone());
+                tracing::info!("shell.confidential_waits");
                 if from_line {
                     return;
                 }
-                let said = words::Minutes::OllamaWaits {
-                    silent: wait == Wait::Silent,
-                };
-                return told(words::minutes(&said, shell.language()));
+                return told(words::minutes(&words::Minutes::EngineWaits, shell.language()));
             }
         }
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
-        let base = ollama();
-        engines::writer(
-            None,
-            &llm::instead(engines::writing(&base, || providers::ollama_listed(&base)), llm_here()),
-        )
+        engines::writer(None, &engines::writing(llm_here()))
     } else {
         wanted
     };
@@ -4993,9 +5018,10 @@ fn write_minutes_from(
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
         // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
         let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address());
-        let address = match &engine {
-            Some(Ok((address, _held))) => address.clone(),
-            _ => provider.clone(),
+        // Its own key for this start, in place of a service's (D220).
+        let (address, key) = match &engine {
+            Some(Ok((address, held))) => (address.clone(), Some(held.key.clone())),
+            _ => (provider.clone(), key),
         };
         let started = if here() {
             Err(std::io::Error::other("the meeting was said confidential"))
@@ -6104,52 +6130,6 @@ fn model_fetch(app: AppHandle) {
     }
 }
 
-/// The minutes' recommended model, fetched by Ollama on the user's click, unless a fetch is on (D37).
-#[tauri::command]
-fn ollama_pull_offered(app: AppHandle) {
-    pull(&app);
-}
-
-/// Ollama's own pull of the minutes' recommended model, one fetch at a time with the Whisper ones:
-/// how far said as theirs is, the tray's entry waiting meanwhile (D37).
-fn pull(app: &AppHandle) {
-    let shell = app.state::<Shell>();
-    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
-        return;
-    }
-    *shell.fetched.lock().unwrap() = Some((providers::RECOMMENDED.to_owned(), 0, 0));
-    let waiting = |app: &AppHandle, enabled: bool| {
-        let app = app.clone();
-        let _ = app.clone().run_on_main_thread(move || {
-            let _ = app.state::<Shell>().download.set_enabled(enabled);
-        });
-    };
-    waiting(app, false);
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let outcome = providers::ollama_pull(&ollama(), providers::RECOMMENDED, &mut |held, bytes| {
-            if let Some((_, far, all)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
-                (*far, *all) = (held, bytes);
-            }
-        });
-        let shell = app.state::<Shell>();
-        *shell.fetched.lock().unwrap() = None;
-        *shell.fetching.lock().unwrap() = false;
-        if let Err(why) = &outcome {
-            tracing::error!(detail = %why, "shell.model_pull_failed");
-        }
-        tell(&app, &words::pulled(&outcome, shell.language()));
-        waiting(&app, true);
-        // The confidential minutes that waited for a model of Ollama's: made now (D60).
-        if outcome.is_ok() {
-            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
-            for folder in waited {
-                write_minutes_from(&app, folder, None, None, true, Cancel::default());
-            }
-        }
-    });
-}
-
 /// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
 fn llm_published() -> Option<Published> {
@@ -6182,7 +6162,7 @@ fn llm_offer() -> Option<LlmOffer> {
     })
 }
 
-/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// `kitokey-llm`'s model, fetched on the user's click (D143), unless it is here
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
 fn llm_fetch(app: AppHandle) {
@@ -6224,7 +6204,7 @@ fn llm_fetch(app: AppHandle) {
         tell(&app, &notice);
         // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
-            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
             for folder in waited {
                 write_minutes_from(&app, folder, None, None, true, Cancel::default());
             }

@@ -5,14 +5,13 @@
 use std::{fs, io::ErrorKind, path::Path};
 
 use kitokey_shell::{
-    confidential::{self, Left, Wait, What},
-    meeting, minutes, providers, sessions,
+    confidential::{self, Left, What},
+    llm, meeting, minutes, sessions,
     settings::{Engine, Settings},
     transcription::Hearer,
 };
 
 const SECTIONS: [&str; 3] = ["Points saillants", "Actions", "Points clés"];
-const OLLAMA: &str = "http://localhost:11434";
 
 fn meeting_folder() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -141,77 +140,35 @@ fn named(provider: &str, model: &str) -> Option<(String, String)> {
     Some((provider.to_string(), model.to_string()))
 }
 
-fn held(models: &[&str]) -> impl FnOnce() -> Option<Vec<String>> {
-    let models: Vec<String> = models.iter().map(|model| model.to_string()).collect();
-    move || Some(models)
+#[test]
+fn a_confidential_meeting_s_minutes_are_written_by_the_server_of_this_computer_the_settings_name() {
+    // A server of this computer the person named: nothing leaves it, it is kept.
+    for here in [true, false] {
+        assert_eq!(
+            confidential::writer(named("http://127.0.0.1:8080/v1", "llama"), here),
+            Some(("http://127.0.0.1:8080/v1".to_string(), "llama".to_string()))
+        );
+    }
 }
 
 #[test]
-fn a_confidential_meeting_s_minutes_are_written_by_ollama_s_model_the_settings_name() {
-    let ollama = providers::ollama_address(OLLAMA);
-    // The settings name Ollama's: that model, and Ollama is not even asked.
-    let asked = std::cell::Cell::new(false);
-    let chosen = confidential::writer(named(&ollama, "mistral:7b"), OLLAMA, || {
-        asked.set(true);
-        Some(vec![])
-    });
-    assert_eq!(chosen, Ok((ollama.clone(), "mistral:7b".to_string())));
-    assert!(!asked.get());
-    // Another server of this computer: nothing leaves it either, it is kept.
-    assert_eq!(
-        confidential::writer(named("http://127.0.0.1:8080/v1", "llama"), OLLAMA, held(&[])),
-        Ok(("http://127.0.0.1:8080/v1".to_string(), "llama".to_string()))
-    );
-}
-
-#[test]
-fn a_service_named_gives_way_to_the_recommended_model_else_the_first_ollama_holds() {
-    let ollama = providers::ollama_address(OLLAMA);
+fn a_service_named_gives_way_to_kitokey_s_own_engine() {
+    // D219: Kitokey's own engine, never another one of this computer looked for.
+    let own = Some((llm::MARKER.to_string(), llm::MODEL.to_string()));
     let service = named("https://openrouter.ai/api/v1", "mistralai/mistral-small");
-    // The recommended one held, among others: it — wherever it is in the list.
-    assert_eq!(
-        confidential::writer(service.clone(), OLLAMA, held(&["gemma3:4b", providers::RECOMMENDED, "mistral:7b"])),
-        Ok((ollama.clone(), providers::RECOMMENDED.to_string()))
-    );
-    // Not held: the first Ollama holds.
-    assert_eq!(
-        confidential::writer(service.clone(), OLLAMA, held(&["mistral:7b", "gemma3:4b"])),
-        Ok((ollama.clone(), "mistral:7b".to_string()))
-    );
-    // Nobody named at all: the same.
-    assert_eq!(
-        confidential::writer(None, OLLAMA, held(&[providers::RECOMMENDED])),
-        Ok((ollama.clone(), providers::RECOMMENDED.to_string()))
-    );
-    // This computer's Ollama named with no model: no model is none — Ollama's own is taken.
-    assert_eq!(
-        confidential::writer(named(&ollama, "  "), OLLAMA, held(&["mistral:7b"])),
-        Ok((ollama.clone(), "mistral:7b".to_string()))
-    );
+    assert_eq!(confidential::writer(service, true), own);
+    assert_eq!(confidential::writer(None, true), own);
+    // A server of this computer named with no model: no model is none.
+    assert_eq!(confidential::writer(named("http://127.0.0.1:8080/v1", "  "), true), own);
 }
 
 #[test]
-fn ollama_silent_or_empty_the_minutes_wait_and_nothing_is_sent() {
+fn its_model_not_here_the_minutes_wait_and_nothing_is_sent() {
     let service = named("https://openrouter.ai/api/v1", "mistralai/mistral-small");
-    assert_eq!(confidential::writer(service.clone(), OLLAMA, || None), Err(Wait::Silent));
-    assert_eq!(confidential::writer(service, OLLAMA, held(&[])), Err(Wait::Empty));
-    assert_eq!(confidential::writer(None, OLLAMA, || None), Err(Wait::Silent));
+    assert_eq!(confidential::writer(service, false), None);
+    assert_eq!(confidential::writer(None, false), None);
     // An address that is none is never taken for this computer's.
-    assert_eq!(
-        confidential::writer(named("localhost:11434", "qwen3:8b"), OLLAMA, || None),
-        Err(Wait::Silent)
-    );
-    // An Ollama elsewhere is asked nothing: waited for, silent.
-    let asked = std::cell::Cell::new(false);
-    let elsewhere = confidential::writer(
-        named("https://openrouter.ai/api/v1", "mistralai/mistral-small"),
-        "http://192.0.2.7:11434",
-        || {
-            asked.set(true);
-            Some(vec![providers::RECOMMENDED.to_string()])
-        },
-    );
-    assert_eq!((elsewhere, asked.get()), (Err(Wait::Silent), false));
+    assert_eq!(confidential::writer(named("localhost:8080", "llama"), false), None);
 }
 
 fn transcript_by(folder: &Path, engine: &str) {

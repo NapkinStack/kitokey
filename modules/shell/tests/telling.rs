@@ -10,7 +10,7 @@ use std::{
     net::TcpListener,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    sync::{Mutex, mpsc::Receiver},
+    sync::{Mutex, MutexGuard, mpsc::Receiver},
     thread,
     time::{Duration, Instant},
 };
@@ -49,11 +49,17 @@ fn model() -> Model {
     }
 }
 
+/// A test at a time, for its whole run, from writing its script to its last start: another test's
+/// fork while the script is still open for writing keeps it so until that child executes, and the
+/// script then cannot be run (ETXTBSY, #1772; #459's rule).
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// The voices program, a script: each run appends its arguments and the hint it read to `runs`
-/// beside the meeting, then does `then`.
+/// beside the meeting, then does `then`. Written under `one_at_a_time`, held by the test.
 fn program(root: &Path, then: &str) -> Steps {
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _held = ONE_AT_A_TIME.lock().unwrap();
     let path = root.join("kitokey-voices");
     let script = format!(
         "#!/bin/sh\nhint=$(sed -n 's/.*\"hint\": *\\([0-9]*\\).*/\\1/p' \"$1/voices.json\")\n\
@@ -87,6 +93,7 @@ fn kept(folder: &Path) -> serde_json::Value {
 fn a_number_given_before_the_transcript_is_complete_is_kept_alone_and_starts_nothing() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), None);
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     assert!(steps.given(&folder, 3, Some(&model()), true).unwrap().is_none());
     assert_eq!(kept(&folder), serde_json::json!({"contract": "voices/v1", "hint": 3}));
@@ -99,6 +106,7 @@ fn a_number_given_before_the_transcript_is_complete_is_kept_alone_and_starts_not
 fn once_the_transcript_is_complete_the_number_kept_starts_the_step_with_the_models() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), None);
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     steps.given(&folder, 2, Some(&model()), true).unwrap();
     meeting(root.path(), Some(MADE));
@@ -118,16 +126,37 @@ fn once_the_transcript_is_complete_the_number_kept_starts_the_step_with_the_mode
 fn a_number_given_once_the_transcript_is_complete_starts_the_step_at_once() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     let told = steps.given(&folder, 2, Some(&model()), true).unwrap().expect("the step starts");
     assert_eq!(end(&told), Told::Made);
     assert_eq!(runs(root.path()).len(), 1);
 }
 
+/// The meetings whose step runs, for the page's progress card (D232): one while its program runs, none once it ends.
+#[test]
+fn the_step_is_said_running_while_its_program_runs_and_no_more_once_it_ends() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let gate = root.path().join("gate");
+    fs::write(&gate, "").unwrap();
+    let steps = program(
+        root.path(),
+        &format!("while [ -e '{}' ]; do sleep 0.05; done\n{WRITES}", gate.display()),
+    );
+    assert!(steps.running().is_empty());
+    let told = steps.given(&folder, 2, Some(&model()), true).unwrap().expect("the step starts");
+    assert_eq!(steps.running(), std::slice::from_ref(&folder));
+    fs::remove_file(&gate).unwrap();
+    assert_eq!(end(&told), Told::Made);
+    assert!(steps.running().is_empty());
+}
+
 #[test]
 fn a_number_given_while_the_step_runs_stops_it_and_starts_it_again_with_that_number() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), &format!("sleep 5\n{WRITES}"));
     let first = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
     thread::sleep(Duration::from_millis(300));
@@ -145,6 +174,7 @@ fn a_number_given_again_later_runs_the_step_again_and_never_touches_the_transcri
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     let transcript = fs::read(folder.join("transcript.jsonl")).unwrap();
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     assert_eq!(end(&steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap()), Told::Made);
     assert_eq!(end(&steps.given(&folder, 3, Some(&model()), true).unwrap().unwrap()), Told::Made);
@@ -159,6 +189,7 @@ fn a_number_given_again_later_runs_the_step_again_and_never_touches_the_transcri
 fn the_step_that_ends_badly_says_why_with_its_last_line() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), "echo 'the models were refused' >&2; exit 1");
     let told = steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap();
     assert_eq!(end(&told), Told::Failed("the models were refused".into()));
@@ -168,6 +199,7 @@ fn the_step_that_ends_badly_says_why_with_its_last_line() {
 fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_nothing_runs() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     assert!(telling::asked(&folder, true));
     // « Auto » and no number given: nothing runs.
@@ -210,6 +242,7 @@ fn without_a_number_the_step_turned_off_or_no_call_track_nothing_is_asked_and_no
 fn the_step_once_made_on_this_transcript_is_not_run_again_when_it_is_said_written() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     assert_eq!(end(&steps.given(&folder, 2, Some(&model()), true).unwrap().unwrap()), Told::Made);
     assert!(steps.written(&folder, &model(), true).unwrap().is_none());
@@ -228,6 +261,7 @@ fn the_minutes_never_wait_for_the_voices_the_step_starts_and_returns_at_once() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
     telling::keep(&folder, 2).unwrap();
+    let _one = one_at_a_time();
     let steps = program(root.path(), &format!("sleep 3\n{WRITES}"));
     let started = Instant::now();
     let told = steps.written(&folder, &model(), true).unwrap().unwrap();
@@ -265,6 +299,33 @@ fn a_voice_is_read_given_first_then_from_voices_json_of_the_same_transcript_then
     // A file that does not read is no voice, never a failure.
     fs::write(folder.join(telling::FILE), "{").unwrap();
     assert_eq!(telling::Read::of(&folder).voice("remote", 0.0), None);
+}
+
+#[test]
+fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let shown = |folder: &Path| match telling::shown(folder) {
+        kitokey_shell::meeting::Read::Present(transcript) => {
+            transcript.segments.into_iter().map(|segment| segment.voice).collect::<Vec<_>>()
+        }
+        other => panic!("{other:?}"),
+    };
+    let told = |aligned_on: &str| {
+        format!(
+            r#"{{"contract":"voices/v1","hint":2,"aligned_on":"{aligned_on}","engine":"e","model":"m","made":"{MADE}","told":[{{"track":"remote","start":0.0,"voice":"1"}},{{"track":"remote","start":6.0,"voice":"2"}}]}}"#
+        )
+    };
+    let given = Some("#Léa".to_string());
+    assert_eq!(shown(&folder), vec![None, None, given.clone()], "none told: the transcript's own");
+    fs::write(folder.join(telling::FILE), told(MADE)).unwrap();
+    assert_eq!(
+        shown(&folder),
+        vec![Some("1".to_string()), None, given.clone()],
+        "told on this transcript, the person's word first"
+    );
+    fs::write(folder.join(telling::FILE), told("2026-12-14T09:00:00+01:00")).unwrap();
+    assert_eq!(shown(&folder), vec![None, None, given], "told on another transcript: not read");
 }
 
 /// A played host: answers each request with `body`, gives the request lines it was asked.
@@ -360,6 +421,7 @@ fn the_step_is_on_by_default_and_turned_off_in_the_settings_file() {
 fn a_number_given_without_the_models_files_is_kept_and_starts_nothing() {
     let root = tempfile::tempdir().unwrap();
     let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
     let steps = program(root.path(), WRITES);
     assert!(steps.given(&folder, 2, None, true).unwrap().is_none());
     assert_eq!(telling::hint(&folder), Some(2));

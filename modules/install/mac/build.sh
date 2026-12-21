@@ -34,7 +34,10 @@ install -m644 "$artefacts/summary/THIRD-PARTY-NOTICES.html" "$app/Contents/Resou
 install -m644 "$artefacts/export/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-export.html"
 install -m644 "$artefacts/send/THIRD-PARTY-NOTICES.html" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-send.html"
 install -m644 "$artefacts/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES-kitokey-llm.txt"
-# Each program, then the bundle: its seal covers the Info.plist and the resources added above.
-for program in "$app"/Contents/MacOS/kitokey-*; do codesign --force --sign - "$program"; done
-codesign --force --sign - "$app"
+# Each program, then the bundle: its seal covers the Info.plist and the resources added above. Sandboxed for the
+# Mac App Store (D134): the helpers inherit the shell's sandbox, the shell holds the app's entitlements.
+for program in "$app"/Contents/MacOS/kitokey-*; do
+  codesign --force --sign - --entitlements "$here/helpers.entitlements" "$program"
+done
+codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"
 ditto -c -k --keepParent "$app" "$out/Kitokey-$version-macos-$(uname -m).zip"
