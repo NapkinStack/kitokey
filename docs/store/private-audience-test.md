@@ -31,7 +31,8 @@ The steps are written in French, the testers' language. The words in « » are K
 
 **Il vous faut** :
 - un PC sous Windows 11 ou Windows 10 (version 2004 ou plus récente), en x64 ;
-- le compte Microsoft *personnel* que vous avez donné pour l'audience privée ;
+- le compte Microsoft *personnel* dont vous avez donné l'adresse : c'est elle que le décideur a ajoutée à
+  l'audience privée. Un compte professionnel ou scolaire ne peut pas installer Kitokey ainsi ;
 - un vrai appel d'au moins cinq minutes avec au moins une autre personne (Teams, Meet, Zoom…, dans son
   application ou dans un navigateur). Choisissez un appel sans rien de confidentiel : vous n'enverrez ni son
   son ni ses mots, mais vous allez les écouter.
@@ -40,8 +41,9 @@ Comptez environ trente minutes, plus le temps de l'appel.
 
 Pour chaque étape, notez **oui** ou **non**, et ce qui vous a surpris.
 
-1. **Installé depuis le Store.** Ouvrez le lien du Store reçu par courriel, connecté avec votre compte
-   personnel, puis **Obtenir**. Attendu : Kitokey s'installe sans avertissement de Windows (pas de
+1. **Installé depuis le Store.** Ouvrez le lien privé du Store qu'on vous a envoyé, connecté avec ce compte
+   personnel, puis **Obtenir**. Ce lien est le seul chemin : Kitokey n'apparaît pas dans une recherche du
+   Store. Attendu : Kitokey s'installe sans avertissement de Windows (pas de
    « Windows a protégé votre ordinateur »).
 2. **Premier démarrage.** Lancez Kitokey depuis le menu Démarrer. Attendu : l'assistant s'ouvre une fois et
    vous pose ses questions. Acceptez le téléchargement du modèle de parole (874 Mo). Attendu : rien n'est

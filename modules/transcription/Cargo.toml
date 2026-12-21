@@ -5,8 +5,6 @@ edition = "2024"
 publish = false
 
 [dependencies]
-# The transcription service the user names (D43, ADR-0013), as the shell and summary reach theirs.
-ureq = { version = "3.4.2", features = ["json"] }
 rubato = "5.0.1"
 # When the transcript was made whole, written on its `complete` line (transcript/v1, D93).
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
@@ -19,6 +17,14 @@ tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
 # whisper.cpp's own log, through tracing: where it says it runs is read from it (D185).
 whisper-rs = { version = "0.16.0", features = ["tracing_backend"], optional = true }
+
+# The transcription service the user names (D43, ADR-0013), as the shell and summary reach theirs. Its
+# TLS rustls, but on the Mac the system's (native-tls: Security.framework, the system's roots; D140).
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+ureq = { version = "3.4.2", features = ["json"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ureq = { version = "3.4.2", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
 
 # The graphics card, where the system has Vulkan and its headers: a tenth of the meeting's
 # length on the laptop the engine was chosen on, against most of it on the processor (ADR-0003).

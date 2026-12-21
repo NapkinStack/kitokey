@@ -61,6 +61,7 @@ fn keyed(address: &str, route: &str, key: Option<&str>) -> Result<String, Cause>
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .http_status_as_error(false)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let mut asked = agent.get(format!("{}/{route}", address.trim_end_matches('/')));
@@ -143,6 +144,7 @@ pub fn hearing() -> Vec<Hearing> {
 pub fn hearing_listed(address: &str) -> Option<Vec<String>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(5)))
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let asked = format!("{}/models?output_modalities=transcription", address.trim_end_matches('/'));
