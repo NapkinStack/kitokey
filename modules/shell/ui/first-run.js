@@ -1,6 +1,6 @@
 // D126: the first run, its screens (1) and (2) (mock-up v5's screens 1 and 1b, criterion 1 as #1280 amended it).
 // (1) Who writes the summaries, as three cards by kind of engine (`engines.js`, scope "first"), « Auto » checked;
-// what « Auto » needs to hear downloads at once, while the user reads — what needs an install (Ollama) is only said.
+// what « Auto » needs to hear downloads at once, while the user reads.
 // « Je choisirai plus tard » keeps « Auto » and writes nothing. (2) The sound checked while it downloads: the two
 // meters Settings' « Vérifier le son » reads (`sound_check_*`), listened to only while the screen shows, and under
 // them how far the download came, its size and the time left; « Ça marche » ends on the ready screen (CU).
@@ -111,10 +111,10 @@ async function showFirstRun(words) {
         location.hash = "#/settings/listening";
         return;
       }
-      // This computer, named: Ollama's model « Auto » resolves to, saved as Settings save it.
+      // This computer, named: Kitokey's own engine « Auto » resolves to, saved as Settings save it (D219).
       if (chosen === "local") {
         try {
-          await invoke("minutes_saved", { provider: offered.ollama_address, model: offered.auto_writing.model, key: null });
+          await invoke("minutes_saved", { provider: offered.auto_writing.provider, model: offered.auto_writing.model, key: null });
         } catch (why) {
           said.textContent = fill(words.not_saved, why);
           return;

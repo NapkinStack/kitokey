@@ -119,13 +119,6 @@ fn a_file_refused_names_the_setting_and_its_line() {
             },
         ),
         (
-            "  bar_at = [1]\n",
-            Refused::Unparsed {
-                line: 1,
-                key: Some("bar_at"),
-            },
-        ),
-        (
             "reminder = false\nreminder = true\n",
             Refused::Unparsed {
                 line: 2,
@@ -228,7 +221,7 @@ fn the_settings_written_read_back_as_they_were_the_user_s_lines_kept() {
     .unwrap();
     let mut settings = read(&path).unwrap();
     settings.after = After::Minutes;
-    settings.minutes_provider = Some("ollama".into());
+    settings.minutes_provider = Some("local".into());
     settings.minutes_model = Some("mistral".into());
     settings.keep_audio = KeepAudio::Days(30);
     write(&path, &settings).unwrap();
@@ -589,24 +582,18 @@ fn the_sidebar_is_open_until_folded_and_kept_folded_by_every_other_write() {
 }
 
 #[test]
-fn the_bar_is_opened_where_it_was_left() {
-    // D90: none until the user leaves it somewhere; written, and read again as it was left.
-    assert_eq!(Settings::default().bar_at, None);
-    assert_eq!(written("bar_at = [1500, -20]\n").unwrap().bar_at, Some([1500, -20]));
-    assert!(written("bar_at = [1500]\n").is_err());
-    assert!(written("bar_at = \"top\"\n").is_err());
+fn a_place_kept_before_the_window_state_plugin_is_read_past() {
+    // D231: the bar's place is the window-state plugin's; a file D90 wrote still reads, its
+    // `bar_at` ignored and left as it was, as any key this build does not know.
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("settings.toml");
-    fs::write(&path, "# mine\nreminder = false\n").unwrap();
+    fs::write(&path, "bar_at = [1500, -20]\nreminder = false\n").unwrap();
     let mut settings = read(&path).unwrap();
-    settings.bar_at = Some([1460, 980]);
-    write(&path, &settings).unwrap();
-    assert!(fs::read_to_string(&path).unwrap().contains("bar_at = [1460, 980]"));
+    assert!(!settings.reminder);
     settings.offer = false;
     write(&path, &settings).unwrap();
-    let again = read(&path).unwrap();
-    assert_eq!((again.bar_at, again.offer), (Some([1460, 980]), false));
-    assert!(fs::read_to_string(&path).unwrap().contains("# mine"));
+    assert!(!read(&path).unwrap().offer);
+    assert!(fs::read_to_string(&path).unwrap().contains("bar_at = [1500, -20]"));
 }
 
 #[test]
@@ -818,7 +805,7 @@ fn auto_leaves_no_engine_in_the_file_both_ways_and_a_file_without_one_reads_as_a
     fs::write(
         &path,
         format!(
-            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:11434/v1\"\nminutes_model = \"mistral\"\n",
+            "reminder = false\nengine = \"speechanalyzer\"\nmodel = '{}'\nminutes_provider = \"http://localhost:8080/v1\"\nminutes_model = \"mistral\"\n",
             other.display()
         ),
     )

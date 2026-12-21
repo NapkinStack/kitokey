@@ -192,10 +192,9 @@ They are chosen in **« Avancé »** ([board 6](../../docs/project/drawings/d89-
 closed by default, in each *Refaire…* — the compact bar chooses no engine (D122, D125) —: two lists, the transcription's
 model and the minutes', under « Pour cette réunion seule ; les Réglages ne changent pas. », each
 « Réglages : … » first — Settings' model never offered a second time —, then the Whisper models listed,
-SpeechAnalyzer where Settings hear by it, the service Settings set, and Ollama's models here
-(`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
+SpeechAnalyzer where Settings hear by it, and the service Settings set (`models_offered`). A native list never wraps: a chosen name wider than its list is said whole under
 it, at 12 px, measured again whenever the list's width changes (a `ResizeObserver`) or a choice is made. A confidential meeting is offered no service: Settings' entry says who makes it here
-— Whisper, Ollama on this computer —, a service it chose is said unused, never shown chosen, and
+— Whisper, Kitokey's own engine on this computer —, a service it chose is said unused, never shown chosen, and
 `meeting_models_chosen` refuses one. Settings unreadable, it is offered from those last read, and said. In *Refaire…* it is kept once
 *Refaire* is pressed — *Annuler* changes nothing —, then the transcript is made again by them
 (`transcript_redo_own`) or the minutes. The transcript made again is made alone: where the meeting
@@ -215,8 +214,8 @@ flowchart LR
     H -->|else| W["Whisper<br/>the settings' model"]:::here
     F --> M{"Who writes"}:::shell
     M -->|settings name this computer's| O1["that model"]:::here
-    M -->|else| O2["Ollama: qwen3:8b,<br/>else its first model"]:::here
-    M -->|Ollama silent or empty| X["the minutes wait, said"]:::wait
+    M -->|else, its model here| O2["Kitokey's own engine<br/>kitokey-llm"]:::here
+    M -->|its model not here| X["the minutes wait, said"]:::wait
     classDef user fill:#1e3a8a,color:#fff
     classDef file fill:#374151,color:#fff
     classDef shell fill:#5b21b6,color:#fff
@@ -236,8 +235,8 @@ after a service wrote the minutes, they are written again here. What had left �
 host that heard it, the transcript to the one that wrote — is said on the page, from what the
 shell saw of the makings and what the transcript's header and the minutes' front matter name; it
 is kept in memory, until Kitokey quits. A Whisper model missing is offered as for any meeting;
-Ollama silent or holding no model, the minutes wait, said, its recommended model offered, made
-once it is there. Turned off, the settings choose again for what is made next.
+Kitokey's own engine's model not here, the minutes wait, said, its model offered, made once it is
+there (D219: no other engine of this computer is looked for). Turned off, the settings choose again for what is made next.
 
 **The transcript follows the stop.** Once a recording is stopped, its transcript is made
 without another gesture, on this machine, with the model the settings name; a notification
@@ -261,12 +260,12 @@ taken up where it stopped, and the model is used only whole and with the SHA-256
 publish. Then the waiting transcripts are made, none other. The window offers the same fetch where it says
 the model is missing: in *Réglages*, and on a meeting waiting for it (D36). *Réglages* also list the models to download, each with its size, its host and what it is good for —
 the Whisper models of [`registry/models.json`](registry/models.json), the list shipped (D40,
-ADR-0010), and for the minutes `qwen3:8b` fetched by Ollama's own pull (`POST /api/pull`) —,
+ADR-0010), and for the minutes the model of Kitokey's own engine, `kitokey-llm` (D143) —,
 one fetch at a time. The Whisper models are read again from `main` only on *Mettre à jour la
 liste (raw.githubusercontent.com)*, and offered then until Kitokey quits, only when the
 decider's minisign key signed them (D56): its public key, `28AD0E835D7AF31E`, is built in
 (`registry::PUBLIC_KEY`). A list that cannot be read, unsigned, signed by another key or changed since leaves the one offered, and says so; a model fetched joins those to choose, the choice staying the
-user's. With no Ollama answering, the row says where to get it: Kitokey never installs it (D37). A model the settings name, and which is not
+user's. A model the settings name, and which is not
 there, is said with where it was looked for: it is the user's own, never fetched.
 
 ```bash
@@ -291,10 +290,9 @@ sed "s#^Exec=kitokey#Exec=$PWD/modules/shell/target/release/kitokey#" modules/sh
 reads and writes without Kitokey: `reminder = false` to stop the reminder; `sessions = "…"` for
 where sessions go; `after = "nothing"`, `"transcript"` or `"minutes"` for what follows a
 recording (`transcript = false`, from before, still means nothing); `model = "…"` for the
-Whisper model; `minutes_provider` — a provider's address, `"http://localhost:11434/v1"` for Ollama
-on this computer — and `minutes_model`
-for who writes the minutes (of this computer's models, Settings offer `qwen3:8b` first, as
-recommended: it holds the minutes' form where Mistral 7B and models for code do not, #261); `minutes_agreed = "…"`, the host the user agreed to send a meeting to
+Whisper model; `minutes_provider` — a provider's address, `"http://127.0.0.1/kitokey-llm"` for Kitokey's own
+engine, any server the person names otherwise, spoken to by OpenAI's protocol — and `minutes_model`
+for who writes the minutes (none: « Auto », Kitokey's own engine, D122, D219); `minutes_agreed = "…"`, the host the user agreed to send a meeting to
 the first time — another host asks again, one on this computer never asks; `keep_audio = "always"` or a number of days; `developer = true` for the developer mode (*Settings → Advanced*); `log = "debug"` for detailed logs from the next start, the shell's and its programs' (`KITOKEY_LOG`, when set, wins). Out of the box,
 sessions go to a folder `Kitokey` in the user's documents, the transcript follows alone, and the
 model is `kitokey/models/ggml-large-v3-turbo-q8_0.bin` in the user's data folder — fetched there
