@@ -13,11 +13,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 API = os.environ.get("ASC_API", "https://api.appstoreconnect.apple.com")
 WAIT, EVERY = int(os.environ.get("ASC_WAIT", "2400")), int(os.environ.get("ASC_EVERY", "30"))
+BACKOFF = float(os.environ.get("ASC_BACKOFF", "2"))
 
 
 def encoded(data):
@@ -43,11 +45,21 @@ def token():
 
 
 def asked(method, path, body=None):
-    request = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body else None,
-                                     headers={"Authorization": f"Bearer {token()}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        said = answer.read()
-    return json.loads(said) if said else None
+    """One call, asked again on a 429 (after its Retry-After) or a 5xx, three times at most; any other error fails."""
+    for attempt in range(3):
+        request = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body else None,
+                                         headers={"Authorization": f"Bearer {token()}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                said = answer.read()
+            return json.loads(said) if said else None
+        except urllib.error.HTTPError as error:
+            if attempt == 2 or not (error.code == 429 or error.code >= 500):
+                raise
+            later = error.headers.get("Retry-After", "") if error.code == 429 else ""
+            wait = int(later) if later.isdigit() else BACKOFF * 2 ** attempt
+            print(f"{method} {path}: {error.code}, asked again in {wait} s", flush=True)
+            time.sleep(wait)
 
 
 apple_id, build = sys.argv[1], sys.argv[2]

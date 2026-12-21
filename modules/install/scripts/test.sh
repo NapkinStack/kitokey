@@ -316,8 +316,8 @@ check("store.sh: the build number, the profile inside, each program signed then 
 # TestFlight (D140 c1): testflight.py, against an App Store Connect played here — the build processed, then offered to
 # the internal groups that do not already take every build; never to an external one, never a build Apple refused.
 import base64, http.server, threading
-def testflight(states, encryption=False):
-    seen = {"posted": [], "tokens": [], "asked": 0}
+def testflight(states, encryption=False, errors=()):
+    seen = {"posted": [], "tokens": [], "asked": 0, "calls": 0}
     class Connect(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
@@ -329,7 +329,10 @@ def testflight(states, encryption=False):
                 self.wfile.write(json.dumps(body).encode())
         def do_GET(self):
             seen["tokens"].append(self.headers.get("Authorization", ""))
-            if self.path.startswith("/v1/builds?") and "filter%5Bapp%5D=6848149285" in self.path and "filter%5Bversion%5D=659" in self.path:
+            seen["calls"] += 1
+            if seen["calls"] <= len(errors):
+                self.answer(errors[seen["calls"] - 1], {"errors": [{"status": str(errors[seen["calls"] - 1])}]})
+            elif self.path.startswith("/v1/builds?") and "filter%5Bapp%5D=6848149285" in self.path and "filter%5Bversion%5D=659" in self.path:
                 state = states[min(seen["asked"], len(states) - 1)]
                 seen["asked"] += 1
                 self.answer(200, {"data": [{"type": "builds", "id": "b-659", "attributes": {
@@ -353,7 +356,7 @@ def testflight(states, encryption=False):
         subprocess.run(f"openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out {key}",
                        shell=True, check=True)
         env = {**os.environ, "ASC_API": f"http://127.0.0.1:{server.server_port}", "ASC_EVERY": "0", "ASC_ISSUER": "issuer-1",
-               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read()}
+               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read(), "ASC_BACKOFF": "0"}
         done = subprocess.run([sys.executable, os.path.join(mac, "testflight.py"), "6848149285", "659"],
                               capture_output=True, text=True, env=env, timeout=60)
         subprocess.run(f"openssl pkey -in {key} -pubout -out {key}.pub", shell=True, check=True)
@@ -388,6 +391,15 @@ check("it waits for the build's processing, then offers it to the internal group
 done, seen, _ = testflight(["PROCESSING", "INVALID"])
 check("a build App Store Connect refused is offered to no one, and the run says so",
       done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(503, 503))
+check("App Store Connect answering 503 twice: asked again, three times at most, then the build offered",
+      done.returncode == 0 and seen["calls"] == 4 and len(seen["posted"]) == 1, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(503, 503, 503))
+check("a third 503 fails the run, asked no more", done.returncode != 0 and seen["calls"] == 3 and not seen["posted"] and "503" in done.stderr,
+      [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(401,))
+check("a 401 is not asked again: the run fails at once", done.returncode != 0 and seen["calls"] == 1 and not seen["posted"],
+      [done, seen])
 # A build uploaded, then failed by a check after it, is offered to no one: the run's summary says which (D140 c1).
 workflow_path = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", ".github", "workflows", "macos-app.yml")
 workflow = open(workflow_path, encoding="utf-8").read()
