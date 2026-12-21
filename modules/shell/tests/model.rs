@@ -206,3 +206,47 @@ fn room_counts_what_the_part_already_holds() {
     let begun_nowhere = folder.path().join("other.bin");
     assert!(matches!(model::room(&model, &begun_nowhere), Err(model::Failed::NoRoom { .. })));
 }
+
+#[test]
+fn a_fetch_cancelled_keeps_no_part_and_is_not_begun_so_it_comes_back_only_on_a_click() {
+    // D221 2: cancelled, nothing of it is taken — no model, no `.part` a next start would resume.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    let (address, _server) = served(vec![Serve::Well]);
+    let cancelled = model::fetch_checked(&published(&file()), &address, &to, &mut |held| {
+        if held > 100_000 {
+            model::cancel(&to);
+        }
+    })
+    .unwrap_err();
+    assert!(matches!(cancelled, model::Failed::Cancelled), "{cancelled}");
+    assert!(!to.exists() && !model::part(&to).exists());
+    assert!(model::begun(folder.path(), &[published(&file())]).is_empty());
+}
+
+#[test]
+fn a_fetch_cut_by_quitting_is_begun_and_resumed_at_the_next_start() {
+    // D221 2: Kitokey quit during a fetch leaves its `.part`: the next start takes it up from there.
+    let folder = tempfile::tempdir().unwrap();
+    let mut listed = published(&file());
+    listed.address = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml.bin";
+    let other = Published { address: "https://huggingface.co/x/y/resolve/main/other.bin", ..listed };
+    let to = folder.path().join(model::file(&listed));
+    fs::write(model::part(&to), &file()[..120_000]).unwrap();
+    assert_eq!(model::begun(folder.path(), &[other, listed]), [listed]);
+    let (address, server) = served(vec![Serve::Well]);
+    model::fetch(&listed, &address, &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(server.join().unwrap(), [Some(120_000)]);
+    assert!(model::begun(folder.path(), &[listed]).is_empty(), "whole, nothing left to resume");
+}
+
+#[test]
+fn a_cancel_asked_for_no_fetch_running_stops_none_started_after_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    model::cancel(&to);
+    let (address, _server) = served(vec![Serve::Well]);
+    model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
+    assert_eq!(fs::read(&to).unwrap(), file());
+}
