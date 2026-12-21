@@ -3182,7 +3182,10 @@ def first_run_screens(now: dt.datetime) -> None:
                                               " document.querySelector('#first-sound .primary')?.textContent.trim()]")
                 check(f"{lang}: (2) both heard: the check done with no button pressed, « Continue » the next",
                       done == ["true", "first-next", "Continuer" if lang == "fr" else "Continue"], done)
-                check(f"{lang}: (2) the test sound offered, Settings' own (D88)", shown(browser, "first-play"), browser.execute_script(welcome))
+                # D218's board (l. 334-335): a line heard wears « Heard » where the test sound was; the sound is offered while the call is not.
+                swapped = browser.execute_script("const p = document.getElementById('first-play'), r = document.querySelector('.first-row[data-side=\"far\"]');"
+                                                 " return [!!p && r?.contains(p), !!p && p.getClientRects().length > 0, !!r?.querySelector('.chip.success:not([hidden])')]")
+                check(f"{lang}: (2) the call heard: « Heard » in its line where the test sound (D88) was", swapped == [True, False, True], swapped)
                 steps = browser.execute_script("const s = document.getElementById('first-steps'); return s ? [...s.children].map((i) => i.classList.contains('on')) : null")
                 check(f"{lang}: (2) its steps « 2 of 3 »", steps == [True, True, False], steps)
                 nothing_asked(browser, lang, "(2)")
@@ -3245,6 +3248,9 @@ def first_run_screens(now: dt.datetime) -> None:
             state = browser.execute_script(rows)
             check("(2) the call silent: it says which, the microphone heard, and lets the person go on with « Continuer »",
                   said and "appel" in line and [r[:2] for r in state] == [["near", True], ["far", False]] and shown(browser, "first-next"), (line, state))
+            check("(2) the call silent: its line offers the test sound, Settings' own (D88)",
+                  browser.execute_script("const p = document.getElementById('first-play'); return !!p && !!p.closest('.first-row[data-side=\"far\"]') && p.getClientRects().length > 0"),
+                  browser.execute_script(rows))
             check("(2) « Passer » offered beside it", browser.execute_script("return document.getElementById('first-skip')?.textContent.trim()") == "Passer")
             press(browser, "first-skip")
             ready = wait_for(browser, lambda b: b.find_element(By.ID, "none").is_displayed()
