@@ -7,7 +7,9 @@ import time
 from pathlib import Path
 from selenium.common.exceptions import ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
+from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import TOKEN_COLOUR
 from e2e.report import check
 from e2e.standins import ELSEWHERE, FACE
@@ -459,3 +461,13 @@ def arrival(browser, name: str) -> dict:
     browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
     wait_for(browser, lambda b: b.execute_script(ARRIVAL_SETTLED), 15)
     return browser.execute_script(ARRIVAL_READ) or {}
+
+
+# Back to Settings from another page: its last drawing stays in the hidden page until the
+# new one replaces it — waited for, so that nothing is clicked or read on the old one.
+def to_settings(browser):
+    old = browser.find_elements(By.ID, "reminder")
+    browser.execute_script("location.hash = '#/settings/general'")
+    if old:
+        WebDriverWait(browser, 5).until(staleness_of(old[0]))
+    wait_for(browser, lambda b: b.find_elements(By.ID, "developer"))
