@@ -290,12 +290,13 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | C | D227, D228 | shell | the first run | 650 lines |
 | W | D229, D134, D140 | install | the builds testers install | 500 lines |
 | E | D230, D231, D232 | shell | the bar and the steps' progress | 500 lines |
-| R1 | D233, D234 | shell | the size limit, then the end-to-end suite split | one pull request each, lines moved |
-| R2 | D235, D236, D237 | shell | the page's script, `main.rs`, the sentences split | one pull request each, lines moved |
+| R1 | D233 | shell | the size limit | one pull request (#1750) |
+| R | D234, D235, D236, D237 | shell | the end-to-end suite, the page's script, `main.rs`, the sentences split | one pull request, lines moved; over budget, mechanical |
 
-Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R2 splits a
-file they change. Then R1 then R2, one file at a time, each merged while no open pull request changes that file; a lot that touches a
-file branches after its split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
+Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
+file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
+2026-12-20: one pull request per lot), merged while no open pull request changes a file it splits; a lot that touches a
+file branches after the split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
 needs D218, and D232 needs D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
