@@ -403,8 +403,8 @@ scattered. The four files: `scripts/e2e_window.py` (24 076 lines), `ui/window.js
 ESLint's `max-lines` with bulk suppressions and pylint's `max-module-lines` for the limit (Clippy's `too_many_lines`
 counts a function, not a file); the Rust Book's thin `main.rs` and Tauri v2's commands in modules; classic scripts
 kept, the end-to-end suite calling the page's functions; Selenium's page objects for the suite's helpers; Fluent's
-per-feature catalogues for the sentences. A pull request per file, lines moved only: its size is the file's, under
-the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
+per-feature catalogues for the sentences. D233 in its own pull request, the four splits in one (lot R), lines moved
+only: its size is the files', under the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
 model's cost; its verifier is one of the team's.
 
 ## What needs a person
