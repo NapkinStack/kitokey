@@ -1,0 +1,450 @@
+//! The window's words for a meeting's page: its head, context, sending and the agreement asked before.
+
+use super::*;
+
+/// The window's words. A `{}` is where the window puts a number, a size or a month: it formats
+/// those itself, in the language named by `locale`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Window {
+    /// Shows: the trash's question, under its title: what the meeting holds (D100). When: it holds an
+    /// audio, a transcript or a summary. At most: one line. Placeholders: {} the parts it holds, listed
+    /// in the window's language from `trash_parts`.
+    pub trash_holds: &'static str,
+    /// Shows: inside `trash_holds`, its audio, its transcript, its summary (D100). When: the meeting
+    /// holds it. At most: one line each. Placeholders: none.
+    pub trash_parts: [&'static str; 3],
+    /// Shows: the trash's question, under its buttons, said to assistive technology too (D100). When: the
+    /// meeting is being recorded or made, or the system's trash refused it. At most: no limit.
+    /// Placeholders: {} the reason.
+    pub trash_refused: &'static str,
+    /// D121, a meeting's bar of actions: each its words beside its icon. « Partager »: the summary's sends, its copy
+    /// and its files. Shows: a meeting's page, the bar of actions, a button. When: always. At most: about 12
+    /// characters. Placeholders: none.
+    pub meeting_share: &'static str,
+    /// D121, « Partager »'s export of the summary alone as a PDF, written where the user chooses in the system's
+    /// dialog. Shows: a meeting's page, « Partager »'s menu, an item. When: always. At most: about 24 characters.
+    /// Placeholders: none.
+    pub export_pdf: &'static str,
+    /// D121, the same export as Markdown. Shows: a meeting's page, « Partager »'s menu, an item. When: always. At most:
+    /// about 24 characters. Placeholders: none.
+    pub export_md: &'static str,
+    /// D121, an export written, said once under the bar. Shows: a meeting's page, under its bar of actions. When: the
+    /// file is written. At most: one line. Placeholders: {} the file's name, never its folder.
+    pub export_done: &'static str,
+    /// PDR-0007, amended 2026-11-24: how a confidential meeting is shared, a send asked again, an export kept here.
+    /// Shows: a meeting's page, atop « Partager »'s menu, and its description for a screen reader. When: the meeting
+    /// is confidential. At most: two short lines. Placeholders: none.
+    pub share_confidential: &'static str,
+    /// Makes a card's summary or transcript again, in a dialog (D160): the name and tooltip of an icon button.
+    /// Shows: a meeting's page, each card's header. When: the card holds its summary or transcript. At most: about
+    /// 12 characters, its ellipsis saying a dialog follows. Placeholders: none.
+    pub meeting_redo: &'static str,
+    /// Shows: a meeting's page, as a name for a screen reader. When: name of the two tabs, the summary
+    /// and the transcript, under 1400 px (D121). At most: about 30 characters. Placeholders: none.
+    pub meeting_tabs: &'static str,
+    /// Shows: a meeting's page, as a disclosure's summary. When: above the context, the spoken language and the
+    /// folder, folded (D121). At most: about 30 characters. Placeholders: none.
+    pub meeting_details: &'static str,
+    /// Shows: a meeting's page, as a label. When: speaker side in the transcript: the user's
+    /// microphone. At most: about 12 characters. Placeholders: none.
+    pub here: &'static str,
+    /// The question after a call (PDR-0011 4, D202), its legend. Shows: a meeting's page, under its progress. When:
+    /// the voices step on, a dated transcript with a line of the call. At most: one line. Placeholders: none.
+    pub voices_asked: &'static str,
+    /// Shows: under the question's legend. When: with it. At most: one line. Placeholders: none.
+    pub voices_asked_hint: &'static str,
+    /// The last answer, the exact number asked next. Shows: an answer of the question. When: with it. At most: 3
+    /// characters. Placeholders: none.
+    pub voices_more: &'static str,
+    /// Shows: the exact number's field, its label. When: « 5+ » chosen. At most: 25 characters. Placeholders: none.
+    pub voices_exact: &'static str,
+    /// Shows: under the exact number's field. When: with it. At most: one line. Placeholders: none.
+    pub voices_exact_hint: &'static str,
+    /// Shows: the exact number's field, its buttons: keep it, then back to the answers. When: with it. At most: 12
+    /// characters each. Placeholders: none.
+    pub voices_exact_do: [&'static str; 2],
+    /// Shows: under the exact number's field, as an error. When: a number outside 5 to 20, or none. At most: one
+    /// line. Placeholders: none.
+    pub voices_exact_refused: &'static str,
+    /// Shows: the question answered « 1 ». When: kept. At most: one line. Placeholders: none.
+    pub voices_given_one: &'static str,
+    /// Shows: the question answered, 2 or more. When: kept. At most: one line. Placeholders: {} the number.
+    pub voices_given: &'static str,
+    /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
+    /// Placeholders: none.
+    pub voices_change: &'static str,
+    /// Shows: a meeting's page, in its who-spoke area (#1116). When: the meeting has no transcript yet. At most:
+    /// one line. Placeholders: none.
+    pub who_spoke_later: &'static str,
+    /// The settings' page.
+    /// Shows: the sidebar, as a name for a screen reader. When: icon link to Settings (tooltip) and
+    /// Settings page title. At most: no limit. Placeholders: none.
+    pub settings: &'static str,
+    /// The button that opens the send panel (D110). Shows: a meeting's page, the summary's actions. When: a
+    /// summary, a destination set up, the meeting not confidential. At most: one word. Placeholders: none.
+    pub send_open: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » has nothing to send (D67, #1333). Shows: a meeting's page, under
+    /// the bar. When: a channel set up, no summary yet. At most: one sentence. Placeholders: none.
+    pub send_nothing: &'static str,
+    /// Said beside « Partager » when its « Envoyer… » is pressed before the channels are read, or when they could not be
+    /// (D67, #1333). Shows: a meeting's page, under the bar. When: `sending_of` not answered. At most: one sentence.
+    /// Placeholders: none.
+    pub send_unread: &'static str,
+    /// Before a destination's first send, what leaves and where, by its name, and that it cannot be taken back
+    /// (PDR-0007 §3). Shows: a meeting's page, the send panel. When: the destination was never sent to. At most:
+    /// three lines. Placeholders: {} the destination's name.
+    pub send_notice: &'static str,
+    /// While kitokey-send runs. Shows: a meeting's page, as a status. When: a send was asked. At most: one line.
+    /// Placeholders: {} the destination's name.
+    pub send_sending: &'static str,
+    /// A send that arrived. Shows: a meeting's page, as a status. When: kitokey-send said sent. At most: one line.
+    /// Placeholders: {} the destination's name, {} the time.
+    pub send_done: &'static str,
+    /// Each send recorded, listed under the summary (PDR-0007 §5). Shows: a meeting's page, a list item. When: the
+    /// meeting was sent. At most: one line. Placeholders: {} the destination's name, {} the day and time.
+    pub send_listed: &'static str,
+    /// posting/v1's address.refused: what to do. Shows: a meeting's page, as a status. When: a send refused before
+    /// it left. At most: two lines. Placeholders: {} the destination's name.
+    pub send_address_refused: &'static str,
+    /// posting/v1's meeting.unreadable. Shows: a meeting's page, as a status. When: a send failed. At most: one
+    /// line. Placeholders: none.
+    pub send_unreadable: &'static str,
+    /// posting/v1's meeting.confidential. Shows: a meeting's page, as a status. When: a confidential meeting's
+    /// send not confirmed (D119). At most: one line. Placeholders: none.
+    pub send_confidential: &'static str,
+    /// posting/v1's meeting.no_summary. Shows: a meeting's page, as a status. When: a send failed. At most: one
+    /// line. Placeholders: none.
+    pub send_no_summary: &'static str,
+    /// posting/v1's summary.too_large: send it as a file instead. Shows: a meeting's page, as a status. When: a
+    /// send failed. At most: one line. Placeholders: {} the destination's name.
+    pub send_too_large: &'static str,
+    /// posting/v1's network.unreachable: nothing left. Shows: a meeting's page, as a status. When: a send failed.
+    /// At most: one line. Placeholders: none.
+    pub send_offline: &'static str,
+    /// posting/v1's destination.silent: it may have arrived, look before sending again. Shows: a meeting's page, as
+    /// a status. When: no answer in time. At most: two lines. Placeholders: {} the destination's name.
+    pub send_silent: &'static str,
+    /// posting/v1's destination.gone: set it up again. Shows: a meeting's page, as a status. When: the webhook is
+    /// deleted or revoked. At most: two lines. Placeholders: {} the destination's name.
+    pub send_gone: &'static str,
+    /// posting/v1's destination.busy: wait, then send again. Shows: a meeting's page, as a status. When: the
+    /// destination said 429. At most: one line. Placeholders: {} the destination's name, {} seconds.
+    pub send_busy: &'static str,
+    /// posting/v1's destination.busy when the destination said no delay: wait, then send again. Shows: a meeting's
+    /// page, as a status. When: the destination said 429 without Retry-After. At most: one line. Placeholders: {}
+    /// the destination's name.
+    pub send_busy_later: &'static str,
+    /// posting/v1's destination.refused: the kind may not match. Shows: a meeting's page, as a status. When:
+    /// another 3xx or 4xx. At most: two lines. Placeholders: {} the destination's name.
+    pub send_refused: &'static str,
+    /// posting/v1's destination.failed: try later. Shows: a meeting's page, as a status. When: a 5xx. At most: one
+    /// line. Placeholders: {} the destination's name.
+    pub send_failed: &'static str,
+    /// A send that failed without a code a person acts on. Shows: a meeting's page, as a status. When: kitokey-send
+    /// failed otherwise. At most: one line. Placeholders: none.
+    pub send_not_sent: &'static str,
+    /// A meeting's minutes, their three sections as the page names them (D11's second board),
+    /// whatever titles the model wrote: `minutes/v1` holds them in this order.
+    /// Shows: a meeting's page, as a heading. When: the three section titles of minutes. At most:
+    /// about 20 characters. Placeholders: none.
+    pub minutes_sections: [&'static str; 3],
+    /// A meeting's minutes in a structure (`minutes/v5`, D111): the sections of the five
+    /// structures beyond `general`, as the page names them, whatever titles the model wrote, in the
+    /// order of `minutes::SECTION_IDS` after its first three — updates, feedback, progress, blockers,
+    /// needs, questions, next steps, background, answers, status, risks, decisions.
+    /// Shows: a meeting's page, as a heading. When: the section titles of minutes made in a
+    /// structure. At most: about 20 characters. Placeholders: none.
+    pub structure_sections: [&'static str; 12],
+    /// Shows: a meeting's page, as a menu entry. When: developer: menu item copies a diagnostic.
+    /// At most: about 30 characters. Placeholders: none.
+    pub copy_diagnostic: &'static str,
+    /// Shows: a meeting's page, as a status. When: after copying. At most: about 24 characters.
+    /// Placeholders: none.
+    pub diagnostic_copied: &'static str,
+    /// Shows: a meeting's page, as a status. When: nothing to copy. At most: no limit.
+    /// Placeholders: none.
+    pub diagnostic_empty: &'static str,
+    /// Shows: a meeting's page, as an error. When: copy failed. At most: about 24 characters.
+    /// Placeholders: none.
+    pub diagnostic_not_copied: &'static str,
+    /// Shows: a meeting's page, « Refaire ▾ », as a menu item, and its dialog's title (D121 4a). When: a version
+    /// of the summary or the transcript is kept (D113). At most: one word. Placeholders: none.
+    pub versions: &'static str,
+    /// The agreement before a meeting first leaves for a host (D11's fifth board): what leaves,
+    /// what stays, to whom; the user's word, once or for this service; on this computer instead.
+    /// Shows: the agreement before a meeting leaves, as a label. When: small heading above the
+    /// title. At most: no limit. Placeholders: none.
+    pub agree_eyebrow: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a heading. When: always. At most: no limit.
+    /// Placeholders: {} meeting name.
+    pub agree_title: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a help line. When: under the title.
+    /// At most: no limit. Placeholders: none.
+    pub agree_lead: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a name, then its line. When: what leaves:
+    /// the transcript. At most: no limit. Placeholders: in the line, {} the minutes, then {} the
+    /// words.
+    pub agree_leaves: [&'static str; 2],
+    /// Shows: the agreement before a meeting leaves, as a name, then its line. When: what leaves:
+    /// the context; {} words. At most: no limit. Placeholders: {} the context's number of words.
+    pub agree_context: [&'static str; 2],
+    /// Shows: the agreement before a meeting leaves, as a name, then its line. When: what stays:
+    /// the audio. At most: no limit. Placeholders: none.
+    pub agree_stays: [&'static str; 2],
+    /// Shows: the agreement before a meeting leaves, as a label. When: recipient row. At most:
+    /// about 16 characters. Placeholders: none.
+    pub agree_to: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a label. When: model row. At most: about 16
+    /// characters. Placeholders: none.
+    pub agree_model: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a label. When: checkbox: don't ask again
+    /// for this service. At most: no limit. Placeholders: none.
+    pub agree_remember: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a button. When: primary: send. At most:
+    /// about 30 characters. Placeholders: none.
+    pub agree_send: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a button. When: refuse. At most: about 20
+    /// characters. Placeholders: none.
+    pub agree_not: &'static str,
+    /// Shows: the agreement before a meeting leaves, as a link. When: alternative: write locally.
+    /// At most: no limit. Placeholders: none.
+    pub agree_local: &'static str,
+    /// The settings file could not be read: why.
+    /// A change could not be saved: why.
+    /// Shows: the window, as an error. When: a setting/change not saved. At most: no limit.
+    /// Placeholders: {} failure sentence (lower-case start).
+    pub not_saved: &'static str,
+    /// A meeting's context (D59): its button's value while none is written; the field's
+    /// label, its example and why it helps; its count ({} the most, {} what is left — one, then
+    /// more); another script than Latin or Cyrillic; why it is closed; what changed, the
+    /// transcript alone or with the minutes, and the gesture that makes them again.
+    /// Shows: a meeting's page, as a button. When: context empty: add one. At most: about 24
+    /// characters. Placeholders: none.
+    pub context_add: &'static str,
+    /// Shows: a meeting's page, as a label. When: context row name, followed by ':'. At most: about
+    /// 16 characters. Placeholders: none.
+    pub context_title: &'static str,
+    /// Shows: a meeting's page, as a field's placeholder. When: context field example. At most: no
+    /// limit. Placeholders: none.
+    pub context_example: &'static str,
+    /// Shows: a meeting's page, as a help line. When: why context helps. At most: no limit.
+    /// Placeholders: none.
+    pub context_why: &'static str,
+    /// Shows: a meeting's page, as a status. When: count. At most: no limit. Placeholders: {} max
+    /// characters.
+    pub context_most: &'static str,
+    /// Shows: a meeting's page, as a status. When: count left; [one, many]. At most: no limit.
+    /// Placeholders: {} number.
+    pub context_left: [&'static str; 2],
+    /// Shows: a meeting's page, as a help line. When: non-Latin script warning. At most: no limit.
+    /// Placeholders: none.
+    pub context_script: &'static str,
+    /// Shows: a meeting's page, as a status. When: context locked during processing. At most: no
+    /// limit. Placeholders: none.
+    pub context_making: &'static str,
+    /// Shows: a meeting's page, as a status. When: context locked: transcript unfinished. At most:
+    /// no limit. Placeholders: none.
+    pub context_unfinished: &'static str,
+    /// Shows: a meeting's page, as a help line. When: transcript (or + minutes) made with another
+    /// context; [transcript only, both]. At most: no limit. Placeholders: none.
+    pub context_changed: [&'static str; 2],
+    /// Shows: a meeting's context card, the button under `context_changed`, naming what it starts (D113):
+    /// the transcript, then the summary when one follows it. When: the context changed after they were
+    /// made; the second where the meeting has a summary or Settings make one after a transcript, else the
+    /// first. At most: about 45 characters. Placeholders: none.
+    pub context_redo: [&'static str; 2],
+}
+
+pub fn window(language: Language) -> Window {
+    match language {
+        Language::English => Window {
+            trash_holds: "It holds {}.",
+            trash_parts: ["its audio", "its transcript", "its summary"],
+            trash_refused: "Not moved to the trash: {}",
+            meeting_share: "Share",
+            export_pdf: "Export to PDF",
+            export_md: "Export to Markdown",
+            export_done: "Exported: “{}”.",
+            share_confidential: "Confidential: a send asks you first, an export stays on this computer.",
+            meeting_redo: "Redo…",
+            meeting_tabs: "The meeting’s summary and transcript",
+            meeting_details: "Meeting details",
+            here: "You",
+            voices_asked: "How many people were talking to you?",
+            voices_asked_hint: "not counting you · to tell their voices apart on the call’s lines",
+            voices_more: "5+",
+            voices_exact: "Number of people",
+            voices_exact_hint: "5 to 20, not counting you",
+            voices_exact_do: ["OK", "Back"],
+            voices_exact_refused: "Enter a number from 5 to 20.",
+            voices_given_one: "1 person was talking to you.",
+            voices_given: "{} people were talking to you.",
+            voices_change: "Change",
+            who_spoke_later: "Who spoke when appears once it is transcribed.",
+            settings: "Settings",
+            send_open: "Send…",
+            send_nothing: "Nothing to send: the summary is not written yet.",
+            send_unread: "The channels to send to are not read yet.",
+            send_notice: "The title, the summary and its actions go to “{}”. Never the audio, never the transcript. A summary sent cannot be taken back.",
+            send_sending: "Sending to “{}”…",
+            send_done: "Sent to “{}” at {}.",
+            send_listed: "Sent to “{}” on {}",
+            send_address_refused: "The address of “{}” is refused. Remove it, then add the channel’s https webhook address in Settings.",
+            send_unreadable: "Kitokey couldn’t read this meeting. Check its folder, then try again.",
+            send_confidential: "This meeting is confidential: it’s sent only once you confirm.",
+            send_no_summary: "There’s no summary to send yet.",
+            send_too_large: "This summary is too long for “{}”. Copy it to share it another way.",
+            send_offline: "No connection: nothing was sent. Check your connection, then try again.",
+            send_silent: "“{}” didn’t answer: the summary may have arrived; look in the channel before sending again.",
+            send_gone: "“{}” no longer exists or was revoked. Set the destination up again, with a new address.",
+            send_busy: "“{}” is receiving too many sends. Try again in {} s.",
+            send_busy_later: "“{}” is receiving too many sends. Try again later.",
+            send_refused: "“{}” refused it. Check that the destination’s kind matches its address.",
+            send_failed: "“{}” has a problem. Try again later.",
+            send_not_sent: "The summary couldn’t be sent. Try again.",
+            minutes_sections: ["Highlights", "Actions", "Key points"],
+            structure_sections: [
+                "Updates",
+                "Feedback",
+                "Progress",
+                "Blockers",
+                "Needs",
+                "Questions",
+                "Next steps",
+                "Background",
+                "Answers",
+                "Status",
+                "Risks",
+                "Decisions",
+            ],
+            copy_diagnostic: "Copy a diagnostic",
+            diagnostic_copied: "Diagnostic copied",
+            diagnostic_empty: "No logs for this meeting",
+            diagnostic_not_copied: "Couldn’t copy",
+            versions: "Versions",
+            agree_eyebrow: "First online summary",
+            agree_title: "The text of “{}” is about to leave your computer",
+            agree_lead: "To write the summary, Kitokey sends the transcript to the service you chose. Here’s exactly what’s sent.",
+            agree_leaves: ["Sent: the transcript", "What everyone said ({} minutes, about {} words)."],
+            agree_context: ["Sent: the context you added", "About {} words."],
+            agree_stays: ["Stays here: the audio", "No audio is ever sent."],
+            agree_to: "Recipient",
+            agree_model: "Model",
+            agree_remember: "Don’t ask again for this service",
+            agree_send: "Send and write",
+            agree_not: "Don’t send",
+            agree_local: "Write the summary on this computer instead",
+            not_saved: "Not saved: {}",
+            context_add: "Add context",
+            context_title: "Context",
+            context_example: "E.g. Q4 budget with Inès Durand and the purchasing team",
+            context_why: "Helps the transcript spell names and terms correctly, and the summary assign each action to the right person.",
+            context_most: "{} characters max",
+            context_left: ["{} left", "{} left"],
+            context_script: "In this script, the context may be cut short or refused by some services.",
+            context_making: "You can’t edit the context while the transcript or summary is being made.",
+            context_unfinished: "The transcript isn’t finished. Click Try again to finish it before editing the context.",
+            context_changed: [
+                "The transcript was made with a different context.",
+                "The transcript and summary were made with a different context.",
+            ],
+            context_redo: ["Write the transcript again", "Write the transcript and the summary again"],
+        },
+        Language::French => Window {
+            trash_holds: "Elle contient {}.",
+            trash_parts: ["son audio", "sa transcription", "son compte rendu"],
+            trash_refused: "Pas mise à la corbeille\u{a0}: {}",
+            meeting_share: "Partager",
+            export_pdf: "Exporter en PDF",
+            export_md: "Exporter en Markdown",
+            export_done: "Exporté\u{a0}: «\u{a0}{}\u{a0}».",
+            share_confidential: "Confidentielle\u{a0}: un envoi vous est redemandé, un export reste sur cet ordinateur.",
+            meeting_redo: "Refaire…",
+            meeting_tabs: "Compte rendu et transcription de la réunion",
+            meeting_details: "Détails de la réunion",
+            here: "Vous",
+            voices_asked: "Combien de personnes vous parlaient\u{202f}?",
+            voices_asked_hint: "sans vous compter · pour distinguer leurs voix sur les lignes de l’appel",
+            voices_more: "5+",
+            voices_exact: "Nombre de personnes",
+            voices_exact_hint: "De 5 à 20, sans vous compter",
+            voices_exact_do: ["Valider", "Retour"],
+            voices_exact_refused: "Saisissez un nombre de 5 à 20.",
+            voices_given_one: "1 personne vous parlait.",
+            voices_given: "{} personnes vous parlaient.",
+            voices_change: "Modifier",
+            who_spoke_later: "Le temps de parole s’affichera après la transcription.",
+            settings: "Réglages",
+            send_open: "Envoyer…",
+            send_nothing: "Rien à envoyer\u{a0}: le compte rendu n’est pas encore rédigé.",
+            send_unread: "Les canaux d’envoi ne sont pas encore lus.",
+            send_notice: "Le titre, le compte rendu et ses actions partent vers « {} ». Jamais le son, jamais la transcription. Un compte rendu envoyé ne peut pas être repris.",
+            send_sending: "Envoi vers « {} »…",
+            send_done: "Envoyé à « {} » à {}.",
+            send_listed: "Envoyé à « {} » le {}",
+            send_address_refused: "L’adresse de « {} » est refusée. Retirez-la, puis ajoutez l’adresse https du webhook du canal dans les Réglages.",
+            send_unreadable: "Kitokey n’a pas pu lire cette réunion. Vérifiez son dossier, puis réessayez.",
+            send_confidential: "Réunion confidentielle\u{a0}: elle n’est envoyée qu’après votre confirmation.",
+            send_no_summary: "Pas encore de compte rendu à envoyer.",
+            send_too_large: "Ce compte rendu est trop long pour « {} ». Copiez-le pour le partager autrement.",
+            send_offline: "Pas de connexion : rien n’est parti. Vérifiez la connexion, puis réessayez.",
+            send_silent: "« {} » n’a pas répondu : le compte rendu est peut-être arrivé ; regardez dans le canal avant de renvoyer.",
+            send_gone: "« {} » n’existe plus ou a été révoqué. Reconfigurez la destination avec une nouvelle adresse.",
+            send_busy: "« {} » reçoit trop d’envois. Réessayez dans {} s.",
+            send_busy_later: "« {} » reçoit trop d’envois. Réessayez plus tard.",
+            send_refused: "« {} » a refusé l’envoi. Vérifiez que le type de la destination correspond à son adresse.",
+            send_failed: "« {} » a un problème. Réessayez plus tard.",
+            send_not_sent: "Le compte rendu n’a pas pu partir. Réessayez.",
+            minutes_sections: ["Points saillants", "Actions", "Points clés"],
+            structure_sections: [
+                "Avancement",
+                "Retours",
+                "Avancées",
+                "Blocages",
+                "Besoins",
+                "Questions",
+                "Prochaines étapes",
+                "Parcours",
+                "Réponses",
+                "État",
+                "Risques",
+                "Décisions",
+            ],
+            copy_diagnostic: "Copier un diagnostic",
+            diagnostic_copied: "Diagnostic copié",
+            diagnostic_empty: "Aucun journal pour cette réunion",
+            diagnostic_not_copied: "Copie impossible",
+            versions: "Versions",
+            agree_eyebrow: "Premier compte rendu en ligne",
+            agree_title: "Le texte de «\u{a0}{}\u{a0}» va quitter votre ordinateur",
+            agree_lead: "Pour rédiger le compte rendu, Kitokey envoie la transcription au service que vous avez choisi. Voici exactement ce qui est envoyé.",
+            agree_leaves: [
+                "Envoyé\u{a0}: la transcription",
+                "Les paroles de tous les participants ({} minutes, environ {} mots).",
+            ],
+            agree_context: ["Envoyé\u{a0}: le contexte que vous avez ajouté", "Environ {} mots."],
+            agree_stays: ["Reste ici\u{a0}: l’audio", "Aucun son n’est jamais envoyé."],
+            agree_to: "Destinataire",
+            agree_model: "Modèle",
+            agree_remember: "Ne plus demander pour ce service",
+            agree_send: "Envoyer et rédiger",
+            agree_not: "Ne pas envoyer",
+            agree_local: "Rédiger plutôt le compte rendu sur cet ordinateur",
+            not_saved: "Non enregistré\u{a0}: {}",
+            context_add: "Ajouter un contexte",
+            context_title: "Contexte",
+            context_example: "Ex.\u{a0}: budget du T4 avec Inès Durand et l’équipe achats",
+            context_why: "Aide la transcription à bien écrire les noms et les termes du métier, et le compte rendu à attribuer chaque action à la bonne personne.",
+            context_most: "{} caractères maximum",
+            context_left: ["{} restant", "{} restants"],
+            context_script: "Dans cet alphabet, le contexte peut être tronqué ou refusé par certains services.",
+            context_making: "Le contexte ne peut pas être modifié pendant la transcription ou la rédaction du compte rendu.",
+            context_unfinished: "La transcription n’est pas terminée. Cliquez sur Réessayer pour la finir avant de modifier le contexte.",
+            context_changed: [
+                "La transcription a été faite avec un autre contexte.",
+                "La transcription et le compte rendu ont été faits avec un autre contexte.",
+            ],
+            context_redo: ["Refaire la transcription", "Refaire la transcription et le compte rendu"],
+        },
+    }
+}

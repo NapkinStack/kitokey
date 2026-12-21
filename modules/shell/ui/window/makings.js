@@ -1,0 +1,561 @@
+"use strict";
+// What Kitokey makes in the background (D25): read with the header, painted where it is shown.
+let makings = null;
+const chipsMaking = new Set();
+// The meeting last stopped, as the header says it, and the bar's way to say it with its stage (D92).
+let lastStopped = null;
+let paintLast = null;
+
+function minutesState(name) {
+  if (makings === null) return null;
+  if (makings.minutes?.name === name) return { kind: "making", ...makings.minutes };
+  const waiting = makings.minutes_waiting.indexOf(name);
+  if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
+  if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
+  // Confidential, waiting for Kitokey's own engine's model (D60, D219): offered when it can be fetched (#1461).
+  if (makings.llm_waiting.includes(name)) {
+    return { kind: "engine", busy: makings.model_fetching !== null, llm: llmShown() };
+  }
+  if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
+  // Cancelled by the user (D92): said, until it is made again.
+  if (makings.stopped[name] === "minutes") return { kind: "stopped" };
+  return null;
+}
+
+function transcriptState(name) {
+  if (makings === null) return null;
+  if (makings.transcript?.name === name) return { kind: "making", ...makings.transcript };
+  const waiting = makings.transcripts_waiting.indexOf(name);
+  // Nothing being made and the model not there: the line waits for it, not for a turn.
+  if (waiting >= 0 && makings.transcript === null && makings.model_needed) {
+    return { kind: "model", coming: makings.model_coming, busy: makings.model_fetching !== null && !makings.model_coming };
+  }
+  if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
+  if (makings.transcripts_failed[name] !== undefined) return { kind: "failed", why: makings.transcripts_failed[name] };
+  if (makings.stopped[name] === "transcript") return { kind: "stopped" };
+  return null;
+}
+
+// The card whose « Annuler » was pressed, and its meeting: once it says stopped and offers to make it
+// again, the focus goes there — kept until then, the offer drawn only when the page is drawn anew.
+let cancelledFrom = null;
+
+// A refused « Annuler », said for the line `of` (D92): an alert, which a screen reader says as it
+// is inserted — a status says its changes, not its arrival (WAI-ARIA, the APG's alert pattern).
+function refusalNote(of, text) {
+  const note = element("p", "note warn", text);
+  note.dataset.refused = of;
+  note.setAttribute("role", "alert");
+  return note;
+}
+
+// « Annuler » (D92): what is made of the meeting ends within two seconds, or leaves the line.
+function cancelButton(said, id, look = "button secondary", glyph = null) {
+  const cancel = element("button", look, glyph ? "" : words.making_cancel);
+  // An icon button (D165): its glyph alone, its name kept for assistive technologies and said by its tooltip.
+  if (glyph) {
+    cancel.append(icon(glyph));
+    cancel.setAttribute("aria-label", words.making_cancel);
+  }
+  cancel.type = "button";
+  if (id) cancel.id = id;
+  // Its card read by its id when clicked: the page drawn again since has replaced it, not « Annuler » (#1502).
+  const card = () => document.getElementById(said.id) ?? said;
+  cancel.addEventListener("click", async () => {
+    waiting(cancel, true);
+    cancelledFrom = { id: said.id, name: said.dataset.name };
+    // A refusal said before was the last gesture's: this one says its own.
+    document.querySelector(`.note[data-refused="${said.id}"]`)?.remove();
+    const ended = await window.__TAURI__.core.invoke("making_cancelled", { name: said.dataset.name }).then(() => true, (why) => {
+      // Said beside the line, which is drawn again as the makings are read: kept until the next gesture.
+      card().after(refusalNote(said.id, fill(words.making_cancel_failed, why)));
+      cancelledFrom = null;
+      waiting(cancel, false);
+      return false;
+    });
+    // Asked: it ends within two seconds; read again until its line says it, not at the page's
+    // next reading, a second and a half later (D92).
+    for (let tries = 0; tries < (ended ? 15 : 1); tries++) {
+      if (tries > 0) await new Promise((wait) => setTimeout(wait, 200));
+      await readMakings();
+      if (!card().classList.contains("making") && !card().classList.contains("waiting")) break;
+    }
+  });
+  return cancel;
+}
+
+// One card's state, said where its content is: what makes it and for how long, its place in
+// line, the word it waits for, or why it was not made, with Try again (D25).
+function paintState(said, shown, of) {
+  said.hidden = shown === null;
+  said.className = `making-state ${shown?.kind ?? ""}`;
+  // Being made, waiting, or failed with Try again: not offered a second time. Stopped, it is.
+  const offered = document.getElementById(of.offer);
+  if (offered) offered.hidden = shown !== null && shown.kind !== "stopped";
+  // The engine offered: no model to choose on the page until it is here (#1461).
+  const withLine = said.parentElement?.querySelector(".make-with");
+  if (withLine) withLine.hidden = !!shown?.llm;
+  // Drawn again only when it says something else — a link or a button under the pointer or the
+  // keyboard's focus stays the same one —; while it is made, only its time moves.
+  const { seconds, ...same } = shown ?? {};
+  const key = shown === null ? "" : JSON.stringify(same);
+  const minutes = `${Math.floor((seconds ?? 0) / 60)}:${String((seconds ?? 0) % 60).padStart(2, "0")}`;
+  const by = shown?.kind !== "making" ? "" : shown.host === undefined ? spoken(shown.model) : `${modelSaid(shown.model)} · ${shown.host}`;
+  if (said.dataset.key === key && said.childElementCount > 0) {
+    const time = said.querySelector(".by");
+    if (time) time.textContent = `${by} · ${minutes}`;
+    // A fetch measured in its button (D165): its value moved in place.
+    return measuredAgain(said, makings?.model_fetching);
+  }
+  said.dataset.key = key;
+  return keepingFocus(said, () => drawState(said, shown, of, offered));
+}
+function drawState(said, shown, of, offered) {
+  if (shown === null) return said.replaceChildren();
+  // Being made: said by the page's one bar across both steps, not by its card (D92, `paintBar`).
+  if (shown.kind === "making") {
+    said.hidden = true;
+    said.replaceChildren();
+  } else if (shown.kind === "waiting") {
+    said.replaceChildren(element("span", "what", fill(words.minutes_waiting, shown.before)), cancelButton(said));
+  } else if (shown.kind === "stopped") {
+    const stopped = element("span", "what", of.stopped);
+    stopped.id = "making-stopped";
+    said.replaceChildren(stopped);
+    if (cancelledFrom?.id === said.id && cancelledFrom.name === said.dataset.name && offered && !offered.hidden) {
+      tabHolding(offered);
+      offered.focus();
+      cancelledFrom = null;
+    }
+  } else if (shown.kind === "model") {
+    // Coming: its offer measured in its own box (D165) — what it waits for said as before, so nothing before the
+    // box moves; the progress says it comes. Fetched from elsewhere, no box: said coming in words.
+    if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
+    else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
+    else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
+  } else if (shown.kind === "engine") {
+    // Kitokey's own engine's model not here: offered, as Settings offer it — once it is there, the minutes are
+    // made (D143, D219); not offered (not shipped, or not listed), the wait is said.
+    if (shown.llm) {
+      const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
+      // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
+      const held = said.contains(document.activeElement);
+      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+      // Become its progress, the focus on it (D101, D165): never left to the page's start.
+      if (held) said.querySelector("button, .measured")?.focus();
+    } else said.replaceChildren(element("span", "what", words.confidential_engine_missing));
+  } else if (shown.kind === "awaiting") {
+    const agree = element("a", "button secondary", words.agree_open);
+    agree.id = "minutes-agree";
+    agree.href = `#/agree/${said.dataset.name}`;
+    said.replaceChildren(element("span", "what", fill(words.minutes_awaiting, shown.host)), agree);
+  } else {
+    const again = element("button", "button secondary", of.try_again);
+    again.type = "button";
+    again.id = of.again;
+    again.addEventListener("click", () => askAgain(of, said, again));
+    // What the program said, only in developer mode: the shell sends nothing else (D29).
+    const detail = shown.why ? [element("code", "detail", fill(words.program_said, shown.why))] : [];
+    // Its cause and gesture, when the program named one (D29): else the step's sentence alone.
+    const what = shown.said ? `${of.not_made} ${shown.said}` : of.not_made;
+    said.replaceChildren(element("span", "what", what), again, ...detail);
+  }
+}
+
+// A model's fetch measured where it was asked (D165): the button's own box becomes its progress, as the App Store's
+// and GNOME Software's do (Apple HIG: « When possible, use a determinate progress indicator »). Its label, unseen,
+// holds the box; the share done fills its foot and is said in it; the bytes beside, in its caption, then the time
+// left once its speed is measured over 2 s (D143). Focusable by script alone: the focus that pressed it stays (D101).
+let fetchSpeed = null;
+// A model's fetch — its button or its progress — drawn, or gone, under the focus: the focus on what takes its place —
+// the same id, else the nearest control left —, never the page's start (WCAG 2.2 SC 2.4.3, D101; ines on #1572).
+// Only a fetch's: any other state of a card keeps its own way.
+function keepingFocus(root, draw) {
+  const at = document.activeElement;
+  const fetch_ = at && root?.contains(at) && (at.matches(".measured") || at.id === "model-fetch" || at.id.startsWith("fetch-"));
+  const place = fetch_ ? placeOf() : null;
+  const drawn = draw();
+  if (place) placeBack(place);
+  return drawn;
+}
+function measure(bar, says, coming) {
+  const share = Math.min(100, Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)));
+  bar.setAttribute("aria-valuenow", String(share));
+  bar.querySelector(".done").style.width = `${share}%`;
+  bar.querySelector(".share").textContent = fill(words.fetch_share, share);
+  const now = Date.now();
+  if (fetchSpeed?.file !== coming.file || coming.held < fetchSpeed.held) fetchSpeed = { file: coming.file, at: now, held: coming.held };
+  const seconds = (now - fetchSpeed.at) / 1000;
+  const rate = seconds >= 2 ? (coming.held - fetchSpeed.held) / seconds : 0;
+  says.textContent = rate > 0 && coming.held < coming.bytes
+    ? fill(words.first_got_left, size(coming.held, words), size(coming.bytes, words), length((coming.bytes - coming.held) / rate))
+    : fill(words.first_got, size(coming.held, words), size(coming.bytes, words));
+  // Heard as its share alone: the bytes are its description, the caption, said once (ines on #1572).
+  bar.setAttribute("aria-valuetext", fill(words.fetch_share, share));
+}
+function measured(button, says, task, coming) {
+  const bar = element("div", `${button.className} measured`);
+  bar.id = button.id;
+  bar.tabIndex = -1;
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", task);
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  if (says.id) bar.setAttribute("aria-describedby", says.id);
+  const label = element("span", "held");
+  label.append(...button.childNodes);
+  bar.append(label, element("span", "share"), element("i", "done"));
+  measure(bar, says, coming);
+  return bar;
+}
+// Drawn again while its fetch comes: the same progress, its value moved — never a new one under the focus.
+function measuredAgain(root, coming) {
+  const bar = root?.querySelector(".measured");
+  const says = bar && document.getElementById(bar.getAttribute("aria-describedby") ?? "");
+  if (bar && says && coming) measure(bar, says, coming);
+}
+
+// The tray's own fetch of the default model, offered where the window says it is missing (D36).
+// On a meeting's page it names what follows, the transcript (#933); in Settings, the download alone.
+// Drawn as its button and the caption that says its size and host (D145, D165); coming, as its progress.
+function modelFetch(busy = false, said = words.model_offer, coming = null) {
+  const fetch_ = element("button", "button secondary", said);
+  fetch_.type = "button";
+  fetch_.id = "model-fetch";
+  // Fetched from Hugging Face: its mark before the words (#1238), its host in the caption under it (D145).
+  if (/(^|\.)huggingface\.co$/.test(makings.model_offer_host ?? "")) fetch_.prepend(brandMark("huggingface"));
+  fetch_.disabled = busy;
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says the model coming takes its place (D101).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  // Its size and host under the button, never in it, as `kitokey-llm`'s offer says it (D145, #1461, D165).
+  const bytes = size(makings.model_offer_bytes, words);
+  const from = element("span", "says llm-from", said === words.model_offer ? fill(words.llm_from, bytes, makings.model_offer_host) : fill(words.fetch_once_from, bytes, makings.model_offer_host));
+  from.id = "model-fetch-from";
+  fetch_.setAttribute("aria-describedby", from.id);
+  return [coming ? measured(fetch_, from, words.fetching_hearing, coming) : fetch_, from];
+}
+
+// `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
+// comes (D165), or why it failed.
+function llmShown() {
+  const offer = makings?.llm_offer;
+  const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
+  if (!offer) return null;
+  if (coming) return { state: "far" };
+  const busy = makings.model_fetching !== null;
+  return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
+}
+
+// What `llmShown` says, drawn: how far, or the button that fetches it — after why it failed, Try again.
+function llmDrawn(shown, id) {
+  const offer = makings.llm_offer;
+  const label = shown.state === "failed" ? words.try_again : words.llm_offer;
+  const fetch_ = element("button", "button secondary", label);
+  fetch_.type = "button";
+  fetch_.id = id;
+  fetch_.disabled = shown.busy;
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("llm_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  if (shown.state === "failed") return [element("span", "what", shown.said), fetch_];
+  // Its size and host under the button, never in it, as the welcome says it (D126, #1461, D165).
+  const from = element("span", "says llm-from", fill(words.llm_from, size(offer.bytes, words), offer.host));
+  from.id = `${id}-from`;
+  fetch_.setAttribute("aria-describedby", from.id);
+  if (shown.state === "far") return [measured(fetch_, from, words.fetching_writing, makings.model_fetching), from];
+  return [fetch_, from];
+}
+
+// Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
+function paintOffered(list = document.getElementById("offered")) {
+  if (!list || makings === null) return;
+  const coming = makings.model_fetching;
+  for (const item of list.children) {
+    const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
+    // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
+    const engine = item.dataset.by === "engine";
+    const here = engine ? makings.llm_here : item.dataset.here === "true";
+    const llm = engine && !here ? llmShown() : null;
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
+    if (item.dataset.kind === kind) {
+      measuredAgain(item.querySelector(".state"), coming);
+      continue;
+    }
+    item.dataset.kind = kind;
+    const state = item.querySelector(".state");
+    keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
+  }
+}
+function drawOffered(item, state, kind, llm, far, coming) {
+  if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
+  else if (llm) {
+    const held = state.contains(document.activeElement);
+    state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+    if (held) state.querySelector("button, .measured")?.focus();
+  }
+  else if (kind === "unoffered") state.replaceChildren();
+  else {
+    const fetch_ = element("button", "button secondary", words.offered_fetch);
+    fetch_.type = "button";
+    // Its id, its progress's too: the focus that pressed it found again on each drawing (D101, ines on #1572).
+    fetch_.id = `fetch-${item.dataset.offered}`;
+    fetch_.disabled = kind === "busy";
+    fetch_.addEventListener("click", async () => {
+      waiting(fetch_, true);
+      const { invoke } = window.__TAURI__.core;
+      const asked = invoke("model_offered_fetch", { file: item.dataset.offered });
+      await asked.catch(() => {});
+      readMakings();
+    });
+    // Coming: measured in its own box, the bytes beside (D165).
+    if (far !== null) {
+      const says = element("span", "says");
+      says.id = `${item.dataset.offered}-far`;
+      state.replaceChildren(measured(fetch_, says, words.fetching_hearing, coming), says);
+    } else state.replaceChildren(fetch_);
+  }
+}
+
+// Settings' model, not on this computer: coming, offered, or one the user named — theirs (D36).
+function paintModel(state = document.getElementById("model-state")) {
+  if (!state?.dataset.missing || makings === null) return;
+  const busy = makings.model_fetching !== null && !makings.model_coming;
+  const kind = makings.model_coming ? "coming" : makings.model_needed ? (busy ? "needed busy" : "needed") : "named";
+  if (state.dataset.kind === kind) return measuredAgain(state, makings.model_fetching);
+  // Offered or coming, and now neither: the default model came — the page drawn as it now is,
+  // once: the drawing paints the makings again, this card still in it.
+  const came = kind === "named" && state.dataset.kind;
+  state.dataset.kind = kind;
+  if (came) return refresh();
+  state.querySelector(".says").textContent = { coming: words.model_coming, named: words.model_named_missing }[kind] ?? words.model_missing;
+  keepingFocus(state, () => {
+    state.querySelector("#model-fetch")?.remove();
+    state.querySelector("#model-fetch-from")?.remove();
+    // Another model coming: offered, not yet clickable — one fetch at a time (D37).
+    if (kind.startsWith("needed")) state.append(...modelFetch(busy));
+    // Coming: its button measured in its own box (D165).
+    else if (kind === "coming" && makings.model_fetching) state.append(...modelFetch(false, words.model_offer, makings.model_fetching));
+  });
+}
+
+// The model being fetched when the page was last painted: once it ends, Settings are drawn again.
+let lastFetching = null;
+
+function paintMakings() {
+  paintLast?.();
+  // Drawn again first, never painted then drawn over: what is under the focus stays one drawing.
+  const fetching = makings?.model_fetching?.file ?? null;
+  const ended = lastFetching !== null && fetching === null;
+  lastFetching = fetching;
+  if (ended && document.getElementById("offered")) return refresh();
+  paintModel();
+  paintOffered();
+  for (const chip_ of document.querySelectorAll(".chip.making")) {
+    // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
+    const chipped = (state) => (state?.kind === "stopped" ? null : state);
+    const minutes = chipped(minutesState(chip_.dataset.name));
+    const transcript = chipped(transcriptState(chip_.dataset.name));
+    const state = minutes ?? transcript;
+    // Said once: on its page, by the bar while it shows, never by the header's chip as well (D153).
+    chip_.hidden = state === null || (chip_.closest("#meeting") !== null && barOf(chip_.dataset.name) !== null);
+    if (state === null) continue;
+    if (minutes && chip_.dataset.first === "true") chipsMaking.add(chip_.dataset.name);
+    // On a row, minutes being written: a ring, not words (D159 3), as Linear's status icons; its name in its label
+    // and the design system's tooltip. No share in the listing: the ring turns, it does not fill. Drawn once, so
+    // that the header's reads do not start its turn over.
+    const ringed = minutes?.kind === "making" && chip_.closest("#meeting") === null;
+    chip_.classList.toggle("tipped", ringed);
+    if (ringed) {
+      // Among the row's marks, on its first line: the row keeps its height (± 0 px).
+      const marks_ = chip_.closest(".session")?.querySelector(".marks");
+      if (marks_ && chip_.parentElement !== marks_) marks_.append(chip_);
+      if (!chip_.querySelector(":scope > .ring")) {
+        chip_.replaceChildren(makingRing(), element("span", "tooltip", words.ring_making));
+        chip_.setAttribute("role", "img");
+        chip_.setAttribute("aria-label", words.ring_making);
+        chip_.removeAttribute("title");
+        // Escape's hush lifted as tipped() lifts it: the pointer gone, or the row's focus (SC 1.4.13; ines F1, #1584).
+        const wake = () => chip_.classList.remove("hushed");
+        chip_.addEventListener("mouseleave", wake);
+        chip_.closest(".session")?.addEventListener("blur", wake);
+      }
+      continue;
+    }
+    // Back among the row's states once the ring is gone.
+    if (chip_.parentElement?.classList.contains("marks")) chip_.closest(".session").querySelector(".holds")?.append(chip_);
+    // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
+    const kept = chip_.dataset.first === "false";
+    chip_.textContent = minutes
+      ? { making: words.chip_making, waiting: words.chip_waiting, engine: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
+      : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
+    chip_.classList.toggle("failed", state.kind === "failed");
+    // Being made, its role's colour; failed, the warning's and its triangle (D159).
+    stateChip(chip_, state.kind === "failed" ? icon("triangle-alert") : null);
+  }
+  const minutes = document.getElementById("minutes-state");
+  if (minutes) {
+    paintState(minutes, minutesState(minutes.dataset.name), {
+      offer: "make-minutes", again: "minutes-again", try_again: words.minutes_try_again, ask: "minutes_again", making: words.minutes_making, stopped: words.minutes_stopped,
+      // The minutes kept (#772): the redo failed, the ones shown are those before it.
+      not_made: minutes.dataset.kept === "true" ? words.minutes_redo_failed : words.minutes_not_made,
+    });
+  }
+  // The summary not written to the export folder, or a confidential meeting's never (D109, D60).
+  const exported = document.getElementById("export-said");
+  if (exported) {
+    const failed = makings?.not_exported.includes(exported.dataset.name);
+    const kept = makings?.export && exported.dataset.confidential === "true";
+    const text = failed ? words.export_failed : kept ? words.export_confidential : "";
+    if (exported.textContent !== text) exported.textContent = text;
+    exported.hidden = text === "";
+  }
+  // No line corrected while the transcript is made or waits to be (D62): its pencils hidden.
+  for (const pencil of document.querySelectorAll("#meeting .lines .edit")) {
+    if (pencil.closest("li").querySelector(".correcting")) continue;
+    const kind = transcriptState(pencil.dataset.name)?.kind;
+    // Nor while its minutes are written: they read the transcript before (#528's verification).
+    pencil.hidden = (kind !== undefined && kind !== "failed" && kind !== "stopped") || minutesState(pencil.dataset.name)?.kind === "making";
+  }
+  const transcript = document.getElementById("transcript-state");
+  if (transcript) {
+    paintState(transcript, transcriptState(transcript.dataset.name), {
+      offer: "make-transcript", again: "transcript-again", try_again: words.transcript_try_again, ask: "transcript_again", making: words.transcript_making, not_made: words.transcript_not_made, stopped: words.transcript_stopped,
+    });
+  }
+  paintContext();
+  // A meeting's steps all ended — its page shown or not —: its summary made again alone later is one part.
+  const allEnded = (name) => transcriptState(name)?.kind !== "making" && !makings?.between.includes(name)
+    && minutesState(name)?.kind !== "making" && !(makings?.voices ?? []).includes(name);
+  for (const name of barChained) if (allEnded(name)) barChained.delete(name);
+  for (const name of barTold) if (allEnded(name)) barTold.delete(name);
+  paintBar();
+}
+
+// A meeting's page while it is made (D92, D232, D218's screen 11): its steps in order — its transcript, its voices when
+// their step follows it, its summary when one follows —, each done, running or to come, never moving back; the task
+// line the step running, « Annuler » in it for a step that has one. The voices step runs beside the summary, never
+// waited for (ADR-0023): each step says its own state.
+const barChained = new Set();
+// The meetings whose voices step the card has shown: kept among its steps, done once it ends, while another runs.
+const barTold = new Set();
+const STEP_ICONS = { transcript: "file-text", voices: "audio-lines", minutes: "notebook-pen" };
+
+function barOf(name) {
+  if (makings === null) return null;
+  const heard = transcriptState(name);
+  const minutes = minutesState(name);
+  const telling = (makings.voices ?? []).includes(name);
+  if (heard?.kind === "making") {
+    if (heard.then) barChained.add(name);
+    const next = (makings.voices_next ?? []).includes(name);
+    if (next) barTold.add(name);
+    return { step: "transcript", shown: heard,
+      steps: [["transcript", "running"], ...(next ? [["voices", "next"]] : []), ...(heard.then ? [["minutes", "next"]] : [])] };
+  }
+  if (telling) barTold.add(name);
+  const between = makings.between.includes(name);
+  const writing = minutes?.kind === "making" || between;
+  if (!writing && !telling) return null;
+  const chained = between || barChained.has(name);
+  const told = barTold.has(name);
+  // A voices step comes after a transcript: its transcript done, as a summary that follows one.
+  const steps = [
+    ...(chained || told ? [["transcript", "done"]] : []),
+    // « done » only once the step made its voices on this transcript (#1770 F1): failed, its model not fetched, or not
+    // started yet, never; on its way, « next »; else the step is not shown.
+    ...(told ? [voicesStage(name, telling)].filter(Boolean) : []),
+    ...(writing || chained ? [["minutes", writing ? "running" : "done"]] : []),
+  ];
+  if (writing) return { step: "minutes", steps, shown: minutes?.kind === "making" ? minutes : null };
+  return { step: "voices", steps, shown: null };
+}
+
+// The voices step among the card's, once shown: running, done on this transcript, still on its way, or none.
+function voicesStage(name, telling) {
+  if (telling) return ["voices", "running"];
+  if ((makings.voices_told ?? []).includes(name)) return ["voices", "done"];
+  if ((makings.voices_next ?? []).includes(name)) return ["voices", "next"];
+  return null;
+}
+
+// A step among the card's: its pictogram, a check once done; its name; its state in words, never by a shade alone
+// (WCAG 2.2 SC 1.4.1).
+function stageOf(name, now) {
+  const at = ["transcript", "voices", "minutes"].indexOf(name);
+  const stage = element("li", "stage");
+  stage.dataset.step = name;
+  stage.dataset.state = now;
+  const said = now === "done" ? words.step_done[at] : now === "running" ? words.step_running : words.step_next;
+  stage.append(icon(now === "done" ? "check" : STEP_ICONS[name]), element("span", "name", [words.transcript, words.step_voices, words.minutes][at]),
+    element("small", "state", said));
+  return stage;
+}
+
+function paintBar() {
+  const bar = document.getElementById("making");
+  if (!bar || document.getElementById("meeting").hidden) return;
+  const state = barOf(bar.dataset.name);
+  bar.hidden = state === null;
+  // Being made, said busy; done, not (D165).
+  bar.setAttribute("aria-busy", String(state !== null));
+  // Nothing made: « Annuler » goes with its step, so the next making of the same meeting has a button of its own (#1502).
+  if (state === null) {
+    bar.querySelector(".cancel").replaceChildren();
+    return;
+  }
+  // The step running, its pictogram and its name, said by a polite live region: its text changes only when the step does.
+  const step = document.getElementById("making-step");
+  const said = { transcript: words.transcript_making, voices: words.voices_making, minutes: words.minutes_making }[state.step];
+  if (step.textContent !== said) step.textContent = said;
+  const glyph = bar.querySelector(".task > .glyph");
+  if (glyph && glyph.getAttribute("data-icon") !== STEP_ICONS[state.step]) glyph.replaceWith(icon(STEP_ICONS[state.step]));
+  // What is left, from the speeds measured here, once the step has run 10 s (D232; NN/g, progress indicators): none
+  // known, nothing said — never a number made up (D92).
+  const minutesLeft = makings.left?.[bar.dataset.name];
+  const left = bar.querySelector(".left");
+  const known = minutesLeft !== undefined && (state.shown?.seconds ?? 0) >= 10;
+  left.textContent = known ? fill(words.making_left, minutesLeft) : "";
+  left.hidden = !known;
+  // Each step drawn again only when one changes.
+  const list = bar.querySelector(".steps");
+  const key = state.steps.map((one) => one.join(":")).join();
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...state.steps.map(([name, now]) => stageOf(name, now)));
+  }
+  // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4). The voices step
+  // has none: its `shown` is null.
+  const card = document.getElementById(state.step === "transcript" ? "transcript-state" : "minutes-state");
+  const holder = bar.querySelector(".cancel");
+  if (state.shown === null || !card) holder.replaceChildren();
+  else if (holder.dataset.for !== state.step || !holder.firstChild) {
+    holder.dataset.for = state.step;
+    holder.replaceChildren(tipped(cancelButton(card, "making-cancel", "button ghost icon", "x"), words.making_cancel));
+  }
+}
+
+// *Réessayer*: fails only when the meeting is gone, said there (D67); a later failure is on this page.
+async function askAgain(of, said, again) {
+  waiting(again, true);
+  try {
+    await window.__TAURI__.core.invoke(of.ask, { name: said.dataset.name });
+  } catch (why) {
+    said.replaceChildren(element("span", "what", fill(words.again_refused, why)));
+    return;
+  }
+  // Failing again for the same reason is said again: the state drawn anew.
+  said.dataset.key = "";
+  readMakings();
+}
+

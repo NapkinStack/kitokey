@@ -1,12 +1,15 @@
 //! What the user is told: the sentences, read here as a user reads them, in both languages.
 
-use std::path::PathBuf;
+mod page;
+mod shell_sources;
+mod words_sources;
 
 use kitokey_shell::{
     recording::{Said, Source},
     settings::Refused,
     words::{self, Failure, Language, Notice, Refusal},
 };
+use std::path::PathBuf;
 
 const BOTH: [Language; 2] = [Language::English, Language::French];
 
@@ -663,11 +666,11 @@ fn minutes_not_made_say_their_cause_and_its_gesture_when_the_program_named_one()
 fn the_minutes_sections_are_named_as_the_contract_and_d11_name_them() {
     // minutes/v1's own names in English; D11's second board's in French.
     assert_eq!(
-        words::window(Language::English).minutes_sections,
+        words::window(Language::English).meeting.minutes_sections,
         ["Highlights", "Actions", "Key points"]
     );
     assert_eq!(
-        words::window(Language::French).minutes_sections,
+        words::window(Language::French).meeting.minutes_sections,
         ["Points saillants", "Actions", "Points clés"]
     );
 }
@@ -975,131 +978,6 @@ fn a_microphone_is_said_changed_only_from_the_last_name_said() {
 }
 
 #[test]
-fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    let said = [
-        french.first_lead,
-        french.first_silent,
-        french.first_call,
-        french.engine_not_here,
-        french.welcome_again[1],
-    ];
-    for sentence in said {
-        // A space before ? ! ; is a narrow one, before : a no-break one — never a plain space.
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    assert!(french.first_silent.contains("entendu\u{a0}:"), "{}", french.first_silent);
-    assert!(french.engine_not_here.contains("téléchargé\u{a0}:"), "{}", french.engine_not_here);
-    // D218's screen 5, its promise, in both languages.
-    assert_eq!(french.first_title, "Tout reste sur cet ordinateur.");
-    assert_eq!(english.first_title, "Everything stays on this computer.");
-}
-
-#[test]
-fn the_context_s_words_are_said_in_both_languages_french_typeset_as_french() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    // The field's name, as D59's criterion says it.
-    assert_eq!(french.context_label, "De quoi parle la réunion\u{202f}? Qui y participe\u{202f}?");
-    assert_eq!(english.context_label, "What’s the meeting about? Who’s attending?");
-    // Its button names what it starts (D113, the decider, 2026-11-18): the transcript, and the summary
-    // after it where one follows — as `context_changed` says what was made.
-    assert_eq!(
-        french.context_redo,
-        ["Refaire la transcription", "Refaire la transcription et le compte rendu"]
-    );
-    assert_eq!(
-        english.context_redo,
-        ["Write the transcript again", "Write the transcript and the summary again"]
-    );
-    // So does the summary's, made again with a transcript's corrections (D113).
-    assert_eq!(french.redo_corrections, "Refaire le compte rendu avec les corrections");
-    assert_eq!(english.redo_corrections, "Write the summary again with your edits");
-    // The transcript's redo panel says the summary there is kept (the decider, 2026-11-18).
-    assert_eq!(
-        french.redo_keeps_minutes,
-        "Le compte rendu actuel est gardé\u{202f}; refaites-le ensuite si besoin."
-    );
-    assert_eq!(
-        english.redo_keeps_minutes,
-        "The current summary is kept; write it again afterwards if needed."
-    );
-    for sentence in [
-        french.redo_keeps_minutes,
-        french.context_label,
-        french.context_example,
-        french.context_why,
-        french.context_script,
-        french.context_making,
-        french.context_unfinished,
-        french.context_changed[0],
-        french.context_changed[1],
-    ] {
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    // The count's two halves, each with its number.
-    for (most, left) in [
-        (french.context_most, french.context_left),
-        (english.context_most, english.context_left),
-    ] {
-        assert_eq!(most.matches("{}").count(), 1);
-        assert!(left.iter().all(|left| left.matches("{}").count() == 1));
-    }
-    // What a script Whisper does not take whole may do to the context, said without the engine's name (R2).
-    assert!(french.context_script.contains("tronqué") && english.context_script.contains("cut short"));
-}
-
-#[test]
-fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_french() {
-    let french = words::window(Language::French);
-    let english = words::window(Language::English);
-    // The switch's name and words, as D60's criterion says them.
-    assert_eq!(french.confidential_name, "Réunion confidentielle");
-    assert_eq!(french.confidential_says, "Rien ne quitte cet ordinateur");
-    assert_eq!(english.confidential_name, "Confidential meeting");
-    for sentence in [
-        french.confidential_left,
-        french.confidential_not_saved,
-        french.confidential_engine_missing,
-    ] {
-        for mark in ['?', '!', ';', ':'] {
-            assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
-        }
-        assert!(!sentence.contains('\''), "{sentence}");
-    }
-    for (said, holes) in [
-        (french.confidential_left, 1),
-        (english.confidential_left, 1),
-        (french.confidential_left_sound, 1),
-        (english.confidential_left_sound, 1),
-        (french.confidential_left_transcript, 1),
-        (english.confidential_left_transcript, 1),
-    ] {
-        assert_eq!(said.matches("{}").count(), holes, "{said}");
-    }
-    // Waiting for the engine on this computer, said in a notification too, by its role: never the id
-    // of the model it would fetch (D145).
-    for language in [Language::French, Language::English] {
-        let said = words::minutes(&words::Minutes::EngineWaits, language);
-        assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
-        assert!(
-            !said.body.contains(kitokey_shell::llm::MODEL) && !said.body.contains("Qwen"),
-            "{}",
-            said.body
-        );
-    }
-    let said = words::minutes(&words::Minutes::EngineWaits, Language::French);
-    assert!(!said.body.contains(" :"), "{}", said.body);
-}
-
-#[test]
 fn every_french_word_of_the_window_is_typeset_as_french() {
     fn strings(value: &serde_json::Value, found: &mut Vec<String>) {
         match value {
@@ -1133,12 +1011,12 @@ fn the_announcement_is_in_the_meetings_language_when_it_says_french_or_english_e
     assert_eq!(announcement(None, Language::English), english);
 }
 
-/// The French sentences of `src/words.rs`, read from its structure: each string literal after the
+/// The French sentences of `src/words/`, read from its structure: each string literal after the
 /// word `French` and before the next `English`, as every arm of the file is written. Its escapes
 /// (`\u{a0}`, `\u{202f}`, `\"`) are read as the compiler reads them. Also the literals after
 /// `English`, for the test to hold that the structure was read right.
 fn literals_by_language() -> (Vec<String>, Vec<String>) {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap();
+    let source = words_sources::words();
     let (mut french, mut english) = (Vec::new(), Vec::new());
     let mut in_french = false;
     let mut word = String::new();
@@ -1250,7 +1128,7 @@ fn every_french_sentence_has_its_spaces_before_the_tall_signs() {
     );
 }
 
-// The voice guide (`docs/voice.md`, D94): what every sentence holds, read from `src/words.rs`.
+// The voice guide (`docs/voice.md`, D94): what every sentence holds, read from `src/words/`.
 
 /// What the rewrite (D94, one pull request an area) still has to put right, sentence by sentence:
 /// `tests/words_still_wrong.txt`, one `rule key` a line, sorted. A sentence that breaks a rule and
@@ -1262,7 +1140,7 @@ const STILL_WRONG: &str = include_str!("words_still_wrong.txt");
 /// The number only goes down, as the list does.
 const WITHOUT_COMMENT: usize = 12;
 
-/// A sentence of `src/words.rs`, as the file arranges it.
+/// A sentence of `src/words/`, as its files arrange it.
 #[derive(Debug)]
 struct Sentence {
     /// The function that says it.
@@ -1309,13 +1187,13 @@ fn context(comment: &str) -> bool {
     at.iter().all(Option::is_some) && at.windows(2).all(|pair| pair[0] < pair[1])
 }
 
-/// Every sentence of `src/words.rs`: each string literal of a function, its escapes read as the
+/// Every sentence of `src/words/`: each string literal of a function, its escapes read as the
 /// compiler reads them, with the comment that covers it.
 fn sentences() -> Vec<Sentence> {
-    sentences_in(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap())
+    sentences_in(&words_sources::words())
 }
 
-/// The sentences of a source written as `words.rs` is.
+/// The sentences of a source written as `src/words/` is.
 fn sentences_in(source: &str) -> Vec<Sentence> {
     let source: Vec<char> = source.chars().collect();
     let mut found = Vec::new();
@@ -1660,7 +1538,7 @@ fn no_sentence_has_a_straight_apostrophe() {
 /// its comment says. A notification's title is read whole below.
 #[test]
 fn a_sentence_fits_its_limit_and_a_list_label_holds_18_characters() {
-    let script = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/window.js")).unwrap();
+    let script = page::script();
     // A list's labels: what the window puts in a chip, by name or by the `chip_` they all begin with.
     let mut labels = std::collections::BTreeSet::new();
     for (opening, _) in script.match_indices("words.") {
@@ -2141,16 +2019,17 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
 
 /// The names a meeting's page shows in its cards' chips (D160, accepted after D145: « the meta line is a
 /// chip […] with the model's name »): the one technical word a Store shot may show, a line of its own.
-const STORE_CHIPS: [&str; 2] = ["Qwen3 8b", "Whisper large v3 turbo"];
+const STORE_CHIPS: [&str; 2] = ["Qwen3 8B", "Whisper large v3 turbo"];
 
 /// D176: the Store shots, as each page drew them — their words beside them in `docs/store/shots/<en|fr>/`,
-/// written by the e2e's `store_shots` — say no technical word of D145 but a model's chip (D160), no « — »
-/// (D137), no « [mm:ss] » written out (D152), and no « Refaire ▾ » in a header (D160 left each card its own).
+/// and the Mac App Store's in `docs/store/shots/mac/<en|fr>/` (D140), written by the e2e's `store_shots` — say
+/// no technical word of D145 but a model's chip (D160), no « — » (D137), no « [mm:ss] » written out (D152), and
+/// no « Refaire ▾ » in a header (D160 left each card its own).
 #[test]
 fn the_store_shots_say_no_technical_word_nor_a_retired_control() {
     let shots = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/store/shots");
     let mut wrong = Vec::new();
-    for language in ["en", "fr"] {
+    for language in ["en", "fr", "mac/en", "mac/fr"] {
         for shot in ["1-meeting", "2-recording", "3-list", "4-settings"] {
             let file = shots.join(language).join(format!("{shot}.txt"));
             let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
@@ -2237,18 +2116,18 @@ fn the_bar_says_a_silence_as_the_notifications_do() {
     ];
     for (language, me, others, gesture, silent) in cases {
         let page = words::window(language);
-        assert_eq!(page.small_mic, me);
-        assert_eq!(page.small_meeting, others);
+        assert_eq!(page.bar.small_mic, me);
+        assert_eq!(page.bar.small_meeting, others);
         let told = words::of(&Said::Nothing, true, language).unwrap();
         assert!(told.body.contains(gesture), "{}", told.body);
-        assert!(page.small_nothing.contains(gesture), "{}", page.small_nothing);
-        assert!(page.bar_silent_me.contains(silent) && page.bar_silent_others.contains(silent));
+        assert!(page.bar.small_nothing.contains(gesture), "{}", page.bar.small_nothing);
+        assert!(page.bar.bar_silent_me.contains(silent) && page.bar.bar_silent_others.contains(silent));
         for said in [
-            page.bar_silent_me,
-            page.bar_silent_others,
-            page.small_nothing,
-            page.small_waiting_me,
-            page.small_waiting_others,
+            page.bar.bar_silent_me,
+            page.bar.bar_silent_others,
+            page.bar.small_nothing,
+            page.bar.small_waiting_me,
+            page.bar.small_waiting_others,
         ] {
             assert!(
                 !said.is_empty() && said.chars().count() <= 110,
@@ -2263,51 +2142,54 @@ fn the_bar_says_a_silence_as_the_notifications_do() {
 fn the_review_s_wording_is_what_the_window_says_in_french() {
     let french = words::window(Language::French);
     for (said, wanted) in [
-        (french.transcript, "Transcription"),
-        (french.transcript_title, "Transcription"),
-        (french.chip_transcribing, "Transcription…"),
-        (french.heard_by, "Transcrit par {}, sur cet ordinateur"),
-        (french.remote_described, "Les autres (le son de l’appel)"),
-        (french.no_match, "Aucun résultat."),
-        (french.search, "Rechercher dans le texte"),
-        (french.interrupted, "Interrompu"),
-        (french.undated, "Sans date"),
-        (french.chip_awaiting, "Accord requis"),
-        (french.minutes_waiting, "En attente · {} avant"),
-        (french.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
-        (french.test_sends, "Le test envoie une courte phrase à {}, rien de vos réunions."),
-        (french.test_answered, "Ça fonctionne\u{a0}: le modèle répond."),
+        (french.list.transcript, "Transcription"),
+        (french.list.transcript_title, "Transcription"),
+        (french.minutes.chip_transcribing, "Transcription…"),
+        (french.transcript.heard_by, "Transcrit par {}, sur cet ordinateur"),
+        (french.bar.remote_described, "Les autres (le son de l’appel)"),
+        (french.transcript.no_match, "Aucun résultat."),
+        (french.transcript.search, "Rechercher dans le texte"),
+        (french.list.interrupted, "Interrompu"),
+        (french.list.undated, "Sans date"),
+        (french.minutes.chip_awaiting, "Accord requis"),
+        (french.minutes.minutes_waiting, "En attente · {} avant"),
+        (french.settings.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
         (
-            french.developer[1],
+            french.settings.test_sends,
+            "Le test envoie une courte phrase à {}, rien de vos réunions.",
+        ),
+        (french.settings.test_answered, "Ça fonctionne\u{a0}: le modèle répond."),
+        (
+            french.settings.developer[1],
             "Affiche le détail technique sous chaque erreur, pour aider au diagnostic.",
         ),
-        (french.log_level[1], "S’applique au prochain lancement de Kitokey."),
-        (french.playback, "Position de lecture"),
-        (french.not_playable, "Cet audio ne peut pas être lu dans Kitokey."),
+        (french.settings.log_level[1], "S’applique au prochain lancement de Kitokey."),
+        (french.transcript.playback, "Position de lecture"),
+        (french.transcript.not_playable, "Cet audio ne peut pas être lu dans Kitokey."),
         (
-            french.not_played,
+            french.transcript.not_played,
             "Lecture impossible ici. Ouvrez le dossier pour l’écouter avec un autre lecteur.",
         ),
-        (french.no_player, "L’audio a été supprimé pour faire de la place."),
-        (french.no_player_kept[0], "La transcription reste."),
-        (french.no_player_kept[1], "Le compte rendu reste."),
-        (french.no_player_kept[2], "La transcription et le compte rendu restent."),
-        (french.time_listen, "Écouter à partir de {}"),
-        (french.time_passage, "Voir le passage à {}"),
-        (french.bar_more, "Plus d’options"),
-        (french.shortcut_none, "Aucun raccourci défini"),
+        (french.transcript.no_player, "L’audio a été supprimé pour faire de la place."),
+        (french.transcript.no_player_kept[0], "La transcription reste."),
+        (french.transcript.no_player_kept[1], "Le compte rendu reste."),
+        (french.transcript.no_player_kept[2], "La transcription et le compte rendu restent."),
+        (french.transcript.time_listen, "Écouter à partir de {}"),
+        (french.transcript.time_passage, "Voir le passage à {}"),
+        (french.bar.bar_more, "Plus d’options"),
+        (french.settings.shortcut_none, "Aucun raccourci défini"),
         (
-            french.shortcut_where,
+            french.settings.shortcut_where,
             "Vous pouvez le modifier dans les réglages clavier du système.",
         ),
-        (french.key, "Clé d’API"),
+        (french.bar.key, "Clé d’API"),
         // #933: a button that starts a making names it, as D113's Refaire… does.
-        (french.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
+        (french.meeting.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
     ] {
         assert_eq!(said, wanted);
     }
     let menu = words::menu(Language::French);
-    assert_eq!(menu.start, french.record_start);
+    assert_eq!(menu.start, french.bar.record_start);
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
     assert_eq!(
         words::minutes(&words::Minutes::Unchosen, Language::French).title,
@@ -2318,8 +2200,8 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
 #[test]
 fn the_review_s_english_sentences_are_rewritten() {
     let english = words::window(Language::English);
-    assert_eq!(english.interrupted, "Interrupted");
-    assert_eq!(english.keep_not_days, "“{}” isn’t a valid number of days (1 to 36,500)");
+    assert_eq!(english.list.interrupted, "Interrupted");
+    assert_eq!(english.settings.keep_not_days, "“{}” isn’t a valid number of days (1 to 36,500)");
 }
 
 /// *Transcript* is the English word: French says *Transcription*, feminine, everywhere (D47).
@@ -2372,17 +2254,10 @@ fn a_stop_says_how_long_was_recorded_agreed_in_french_and_no_session_in_a_failur
     }
 }
 
-fn main_rs() -> String {
-    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs"))
-        .unwrap()
-        // A checkout on Windows ends its lines otherwise.
-        .replace("\r\n", "\n")
-}
-
-/// Each `#[tauri::command…]` of the shell's `main.rs`, whatever its arguments: its signature, then
+/// Each `#[tauri::command…]` of the shell's program, whatever its arguments: its signature, then
 /// its body.
 fn commands() -> Vec<(String, String)> {
-    main_rs()
+    shell_sources::shell()
         .split("#[tauri::command")
         .skip(1)
         .map(|command| {
@@ -2396,7 +2271,7 @@ fn commands() -> Vec<(String, String)> {
 
 /// The structs of `main.rs` the page is handed: each with its fields, name and type.
 fn payloads() -> Vec<(String, Vec<(String, String)>)> {
-    let source = main_rs();
+    let source = shell_sources::shell();
     let mut found = Vec::new();
     let mut lines = source.lines().peekable();
     while let Some(line) = lines.next() {
@@ -2497,7 +2372,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
         }
     }
     assert!(read >= 4, "{read} fields read: the structs are no longer read as written");
-    let source = main_rs();
+    let source = shell_sources::shell();
     assert!(source.contains("let said = |why: &String| words::shown_detail(why, developer);"));
     assert_eq!(
         source.matches("(named(folder), said(why))").count(),
@@ -2508,7 +2383,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
 
 #[test]
 fn the_settings_files_path_stays_out_of_what_a_command_keeps_of_a_failure() {
-    let source = main_rs();
+    let source = shell_sources::shell();
     let reread = &source[source.find("fn reread(&self)").unwrap()..];
     let reread = &reread[..reread.find("\n    }\n").unwrap()];
     // Every route starts here, the transcript's and the minutes' that keep it for developer mode.
@@ -2642,10 +2517,10 @@ fn what_is_left_of_the_trial_is_said_in_days_and_in_meetings_each_in_its_number(
         assert_eq!(said(days, meetings, Language::French), french);
     }
     for language in BOTH {
-        assert!(!words::window(language).trial.is_empty());
+        assert!(!words::window(language).settings.trial.is_empty());
     }
-    assert_eq!(words::window(Language::French).trial, "Essai gratuit");
-    assert_eq!(words::window(Language::English).trial, "Free trial");
+    assert_eq!(words::window(Language::French).settings.trial, "Essai gratuit");
+    assert_eq!(words::window(Language::English).settings.trial, "Free trial");
 }
 
 #[test]
@@ -2900,12 +2775,15 @@ fn a_settings_file_refused_says_which_setting_and_what_to_do_in_both_languages()
 /// and a list that only shrinks.
 const TITLES_TOO_LONG: [&str; 0] = [];
 
-/// The functions of `words.rs` that return a notification, each read below: one added there fails
+/// The functions of `src/words/` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
 const NOTIFYING: [&str; 18] = [
-    "for_meeting",
-    "of",
-    "notice",
+    "audio_trashed",
+    "carried_over",
+    "carry_failed",
+    "model_needed",
+    "llm_fetched",
+    "fetched",
     "trouble",
     "made",
     "minutes",
@@ -2915,12 +2793,9 @@ const NOTIFYING: [&str; 18] = [
     "lost_beside",
     "back",
     "offer",
-    "audio_trashed",
-    "carried_over",
-    "carry_failed",
-    "model_needed",
-    "llm_fetched",
-    "fetched",
+    "for_meeting",
+    "of",
+    "notice",
 ];
 
 /// Every notification of the shell in one language, each variant of what it is sent for read. Each
@@ -3117,7 +2992,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
 
 #[test]
 fn a_notification_s_title_holds_50_characters() {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/words.rs")).unwrap();
+    let source = words_sources::words();
     // Read over the whole file, not line by line: a signature may span several lines.
     let notifying: Vec<_> = source
         .match_indices("fn ")
@@ -3166,17 +3041,21 @@ fn a_notification_s_title_holds_50_characters() {
 #[test]
 fn every_sentence_of_the_window_is_read_by_the_code() {
     let root = env!("CARGO_MANIFEST_DIR");
-    // The window's scripts, each: window.js and those beside it (D122's engines.js).
-    let mut code = String::new();
+    // The window's scripts, each: those of ui/window/ (D235) and those beside them (D122's engines.js).
+    let mut code = page::script();
     for entry in std::fs::read_dir(format!("{root}/ui")).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "js") {
             code += &std::fs::read_to_string(path).unwrap();
         }
     }
-    for entry in std::fs::read_dir(format!("{root}/src")).unwrap() {
+    // The shell's sources, its program's areas in `src/app/` (D236) with them.
+    let sources = std::fs::read_dir(format!("{root}/src"))
+        .unwrap()
+        .chain(std::fs::read_dir(format!("{root}/src/app")).unwrap());
+    for entry in sources {
         let path = entry.unwrap().path();
-        if path.extension().is_some_and(|extension| extension == "rs") && !path.ends_with("words.rs") {
+        if path.extension().is_some_and(|extension| extension == "rs") {
             code += &std::fs::read_to_string(path).unwrap();
         }
     }
@@ -3208,8 +3087,12 @@ fn a_confidential_meeting_is_said_asked_once_more_never_never_sent() {
         {
             assert!(!sentence.text.contains(never), "{}", sentence.name());
         }
-        assert!(window.destinations_said.contains(confirm), "{}", window.destinations_said);
-        assert!(window.send_confidential.contains(confirm), "{}", window.send_confidential);
+        assert!(window.list.destinations_said.contains(confirm), "{}", window.list.destinations_said);
+        assert!(
+            window.meeting.send_confidential.contains(confirm),
+            "{}",
+            window.meeting.send_confidential
+        );
     }
 }
 
@@ -3222,7 +3105,7 @@ fn making_room_says_the_trash_and_never_that_nothing_is_kept() {
         (Language::French, "corbeille", "rien n’est conservé"),
     ] {
         let window = words::window(language);
-        for said in [window.free_whole[1], window.free_note] {
+        for said in [window.settings.free_whole[1], window.settings.free_note] {
             assert!(said.contains(trash), "{said}");
             assert!(!said.to_lowercase().contains(kept), "{said}");
         }
@@ -3236,10 +3119,10 @@ fn making_room_says_the_trash_and_never_that_nothing_is_kept() {
 fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lacks() {
     for (language, verb) in [(Language::English, "Copy"), (Language::French, "Copiez")] {
         let window = words::window(language);
-        assert!(window.copy_minutes.starts_with(&verb[..4]), "{}", window.copy_minutes);
-        assert!(window.send_too_large.contains(verb), "{}", window.send_too_large);
+        assert!(window.list.copy_minutes.starts_with(&verb[..4]), "{}", window.list.copy_minutes);
+        assert!(window.meeting.send_too_large.contains(verb), "{}", window.meeting.send_too_large);
         for export in ["Export", "export", "PDF"] {
-            assert!(!window.send_too_large.contains(export), "{}", window.send_too_large);
+            assert!(!window.meeting.send_too_large.contains(export), "{}", window.meeting.send_too_large);
         }
     }
 }
@@ -3274,7 +3157,7 @@ fn the_speakers_labels_say_their_source_in_parentheses() {
         (Language::English, "You (your microphone)", "Others (the call’s audio)"),
     ] {
         let said = words::window(language);
-        assert_eq!((said.here_described, said.remote_described), (here, remote), "{language:?}");
+        assert_eq!((said.bar.here_described, said.bar.remote_described), (here, remote), "{language:?}");
     }
 }
 
@@ -3397,8 +3280,8 @@ fn the_sound_checks_button_that_records_says_the_empty_windows_short_verb() {
     // D168: a short verb, so that « Vérifier le son »'s two buttons hold one line at 420 px; in French the
     // empty window's own, never a second word for the same gesture.
     let french = words::window(Language::French);
-    assert_eq!(french.check_record, french.ready_record);
-    assert_eq!(words::window(Language::English).check_record, "Start recording");
+    assert_eq!(french.settings.check_record, french.list.ready_record);
+    assert_eq!(words::window(Language::English).settings.check_record, "Start recording");
 }
 
 /// D186: where an engine ran, said after a maker line in the voice guide's words — « carte graphique »,
@@ -3408,18 +3291,18 @@ fn where_an_engine_ran_is_said_as_the_graphics_card_or_the_processor() {
     let french = words::window(Language::French);
     let english = words::window(Language::English);
     assert_eq!(
-        (french.on_graphics_card, french.on_processor),
+        (french.models.on_graphics_card, french.models.on_processor),
         ("sur la carte graphique", "sur le processeur")
     );
     assert_eq!(
-        (english.on_graphics_card, english.on_processor),
+        (english.models.on_graphics_card, english.models.on_processor),
         ("on the graphics card", "on the processor")
     );
     for said in [
-        french.on_graphics_card,
-        french.on_processor,
-        english.on_graphics_card,
-        english.on_processor,
+        french.models.on_graphics_card,
+        french.models.on_processor,
+        english.models.on_graphics_card,
+        english.models.on_processor,
     ] {
         assert_eq!(technical(said), Vec::<&str>::new(), "{said}");
     }

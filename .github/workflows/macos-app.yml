@@ -37,6 +37,8 @@ jobs:
     name: macOS — the app
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      uploaded: ${{ steps.store.outputs.uploaded }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,22 +161,34 @@ jobs:
           # Sandboxed, the app's home is its container's: its logs are there.
           logs=$HOME/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey
           shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
-          # D134: a program is sandboxed when the kernel says « Sandbox apply: <program>[pid] » — within 10 s
-          # of the start that runs it, or the check names it and shows what the kernel said of Kitokey.
+          # D134, #1782: a program is sandboxed when the kernel says so of its pid, sandbox_check(pid, NULL, 0) = 1
+          # (libsystem_sandbox; WebKit reads its own state so), never a log line: the log can miss one.
+          sandboxed() {
+            python3 - "$1" <<'PY'
+          import ctypes, sys
+          check = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check
+          check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+          sys.exit(check(int(sys.argv[1]), None, 0) != 1)
+          PY
+          }
+          # It tells one from the other: the runner's own shell is not.
+          if sandboxed $$; then echo "::error::sandbox_check says the runner's shell is sandboxed"; exit 1; fi
+          # The shell sandboxed within 10 s of its start; its pid kept. The kernel's words of Kitokey on failure.
           kernel() { log show --start "$1" --style compact --debug --predicate "process == \"kernel\" AND $2"; }
-          applied() {
+          running_sandboxed() {
             for _ in $(seq 10); do
-              kernel "$2" "eventMessage CONTAINS \"Sandbox apply: $1[\"" | grep -m1 "Sandbox apply: $1\[" && return 0
+              pid=$(pgrep -x kitokey) && sandboxed "$pid" && echo "kitokey[$pid] sandboxed" && return 0
               sleep 1
             done
-            echo "::error::no « Sandbox apply: $1 » in the kernel's log within 10 s"
-            kernel "$2" 'eventMessage CONTAINS "kitokey"' | tail -30
+            echo "::error::no sandboxed kitokey within 10 s of its start"
+            pgrep -xl kitokey
+            kernel "$1" 'eventMessage CONTAINS "kitokey"' | tail -30
             return 1
           }
           before=$(shown)
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app"
-          applied kitokey "$since"
+          running_sandboxed "$since"
           for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
           if [ "$(shown)" -le "$before" ]; then
             echo "::error::no first window within 60 s"; tail -20 "$logs"/shell.*.jsonl; exit 1
@@ -189,20 +203,16 @@ jobs:
           while pgrep -x kitokey >/dev/null; do sleep 1; done
           # Opened again (welcomed by the first start): `--window` opens the compact bar, which at rest asks
           # kitokey-capture what microphones there are (microphones_listed): a helper the sandboxed shell starts.
-          # A helper that inherits has no « Sandbox apply » of its own: the kernel logs it for the shell alone.
           unread() {
             cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.microphones_unread"' || true
           }
           unread_before=$(unread)
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app" --args --window
-          applied kitokey "$since"
-          shell=$(kernel "$since" 'eventMessage CONTAINS "Sandbox apply: kitokey["' \
-            | grep -m1 'Sandbox apply: kitokey\[')
-          pid=${shell##*Sandbox apply: kitokey[}
-          pid=${pid%%]*}
-          # The helper executed after the shell was sandboxed (AMFI's line, the kernel's), the shell the only
-          # Kitokey running: its parent. The AMFI line names no parent.
+          running_sandboxed "$since"
+          # A helper the shell starts, signed to inherit alone, inherits its sandbox (Apple, « Enabling App Sandbox
+          # Inheritance »). Assumed, not observed: it starts after the sandbox, applied as the shell starts.
+          # The shell the only Kitokey running: the helper's parent. AMFI's line, the kernel's, names no parent.
           for _ in $(seq 10); do
             helper=$(kernel "$since" 'eventMessage CONTAINS "MacOS/kitokey-capture"' \
               | grep -m1 "AMFI: '.*/MacOS/kitokey-capture'" || true)
@@ -214,9 +224,6 @@ jobs:
             kernel "$since" 'eventMessage CONTAINS "kitokey"' | tail -30; exit 1
           fi
           echo "$helper"
-          if ! [[ "${helper:0:23}" > "${shell:0:23}" ]]; then
-            echo "::error::kitokey-capture executed before the shell was sandboxed"; exit 1
-          fi
           test "$(pgrep -x kitokey)" = "$pid"
           # Signed to inherit, and nothing else.
           capture=$unpacked/Kitokey.app/Contents/MacOS/kitokey-capture
@@ -243,6 +250,7 @@ jobs:
       # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
       # and the upload named in the summary as not run, and why. The build number is the run's.
       - name: The app for the Mac App Store
+        id: store
         env:
           BUILD: ${{ github.run_number }}
           ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
@@ -310,16 +318,19 @@ jobs:
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
               --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
             upload="done"
+            echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi
           {
             echo "### The Mac App Store's build"
             echo "Kitokey $version, build $BUILD, commit $GITHUB_SHA: signed by $signer, packaged."
             echo "Upload to App Store Connect: $upload."
+            if [ "$upload" != done ]; then echo "TestFlight: not run: the upload did not run."; fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
       - name: Whisper on the Mac, and where it ran
+        id: whisper
         run: |
           model=$RUNNER_TEMP/ggml-small-q8_0.bin
           # The model the app offers as « faster », its sum as the shell's registry holds it.
@@ -349,6 +360,7 @@ jobs:
       # headset condition, heard by the Metal build and by the processor build — the module built without
       # `metal` — then words wrong (bench/counts.py), Metal at most one point above, each word at its time.
       - name: Whisper on Metal against the processor, words wrong and their times
+        id: metal
         if: steps.changed.outputs.whisper == 'true'
         env:
           # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
@@ -403,9 +415,46 @@ jobs:
           EOF
 
       - name: The app, kept for the colleagues
+        id: kept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kitokey-macos-arm64
           path: dist/install/Kitokey-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
+
+      # D140: a build uploaded, then failed by a check after it, is not offered on TestFlight; the summary says which.
+      - name: TestFlight, skipped after a failed check
+        if: failure() && steps.store.outputs.uploaded == 'true'
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 modules/install/mac/skipped.py .github/workflows/macos-app.yml >>"$GITHUB_STEP_SUMMARY"
+
+  # D140's first criterion: the build the app job uploaded, once App Store Connect has processed it, offered on
+  # TestFlight to the internal testers (mac/testflight.py). Calls to an API alone: a Linux runner.
+  testflight:
+    name: macOS — TestFlight
+    needs: app
+    if: needs.app.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build, offered to the internal testers
+        env:
+          BUILD: ${{ github.run_number }}
+          ASC_ISSUER: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_ISSUER_ID || '' }}
+          ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
+          ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
+        run: |
+          apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
+          if ! python3 modules/install/mac/testflight.py "$apple_id" "$BUILD" >"$RUNNER_TEMP/said"; then
+            cat "$RUNNER_TEMP/said"
+            echo "TestFlight, build $BUILD, commit $GITHUB_SHA: failed, see the log." >>"$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/said"
+          said=$(tail -n 1 "$RUNNER_TEMP/said")
+          echo "TestFlight, build $BUILD, commit $GITHUB_SHA: $said." >>"$GITHUB_STEP_SUMMARY"

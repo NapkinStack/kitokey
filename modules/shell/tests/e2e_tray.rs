@@ -1,4 +1,4 @@
-//! The buses the e2e asks for the tray's menu (`tray_asks`, scripts/e2e_window.py): the one the
+//! The buses the e2e asks for the tray's menu (`tray_asks`, scripts/e2e/window.py): the one the
 //! watcher names alone, else Kitokey's in the order the bus opened them (`bus_order`), never
 //! `busctl list`'s order: past :1.999 it sorts as text, puts a later connection of Kitokey's that
 //! answers nothing first, and each ask waits out D-Bus's 25 s (#1411's attest, #1466). The e2e cannot
@@ -23,7 +23,7 @@ print(json.dumps({"ordered": [scope["bus_order"](buses) for buses in cases["orde
 "#;
 
 fn asked(cases: serde_json::Value) -> Option<serde_json::Value> {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/window.py");
     let Ok(output) = Command::new("python3").args(["-I", "-c", ASK, script, &cases.to_string()]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
         eprintln!("python3 is not there: the tray's buses are not ordered");

@@ -30,7 +30,7 @@ pub const LIMIT: usize = 64 * 1024;
 /// The most a signature may weigh, read: minisign's four lines.
 const SIGNATURE_LIMIT: usize = 4 * 1024;
 
-/// What a model is good for, said by a sentence of `words.rs`.
+/// What a model is good for, said by a sentence of `src/words/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Good {
     Recommended,

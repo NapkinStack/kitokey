@@ -1,5 +1,5 @@
 //! A screenshot of the other theme than the desktop's puts that theme's roles on the page itself
-//! (`shot_themed`, D89): `tokens(theme)` in `scripts/e2e_window.py` reads them from `ui/tokens.css`.
+//! (`shot_themed`, D89): `tokens(theme)` in `scripts/e2e/look.py` reads them from `ui/tokens.css`.
 //! The light theme too, with the design system's roles and the window's older names, every name the
 //! dark theme sets — or a light screen shot on a dark desktop keeps dark values, or raises (#1298,
 //! marc). Played without Selenium, the function alone. Unix only, as the module's other tests that
@@ -16,7 +16,7 @@ script = pathlib.Path(sys.argv[1])
 tree = ast.parse(script.read_text())
 taken = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "tokens"]
 scope = {"re": re, "Path": pathlib.Path, "__file__": str(script)}
-exec(compile(ast.fix_missing_locations(ast.Module(body=taken, type_ignores=[])), "e2e_window.py", "exec"), scope)
+exec(compile(ast.fix_missing_locations(ast.Module(body=taken, type_ignores=[])), "look.py", "exec"), scope)
 said = {}
 for theme in ("light", "dark"):
     try:
@@ -31,7 +31,7 @@ print(json.dumps(said))
 
 #[test]
 fn the_light_theme_put_on_a_page_sets_every_name_the_dark_one_sets_with_its_light_value() {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/look.py");
     let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
         eprintln!("python3 is not there: tokens() is not played");
