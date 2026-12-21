@@ -6,7 +6,6 @@ use crate::*;
 pub(crate) struct LlmOffer {
     file: &'static str,
     bytes: u64,
-    host: &'static str,
 }
 
 /// The default model as published — or, for whoever tries Kitokey, as `KITOKEY_MODEL_PUBLISHED`
@@ -152,7 +151,6 @@ pub(crate) fn llm_offer() -> Option<LlmOffer> {
     llm_published().map(|wanted| LlmOffer {
         file: llm::MODEL,
         bytes: wanted.bytes,
-        host: wanted.host,
     })
 }
 

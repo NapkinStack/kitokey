@@ -322,3 +322,14 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    drawn by its background, opts out as a voice's mark does (D230, CSS Color Adjust 1 §3.1). */
 @media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }
+
+/* D222, D218's screens 8 and 9: a model's download — its size, its box, « Cancel » after it, that slot kept while idle so
+   the box never moves (D174) —, and the sidebar's line while the engines arrive. */
+.fetch { display: inline-flex; align-items: center; gap: var(--sp-2); margin-inline-start: auto; }
+.fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fetch > .fetch-slot { width: 32px; flex: none; }
+.arriving { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-surface); font-size: var(--fs-small); }
+.arriving > .what { flex: 1 1 0; min-width: 0; }
+.arriving > .share { font-variant-numeric: tabular-nums; }
+.arriving > .track { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--color-divider); overflow: hidden; }
+.arriving > .track > .done { display: block; height: 100%; width: 0; background: var(--color-accent); }
