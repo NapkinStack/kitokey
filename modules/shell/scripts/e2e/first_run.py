@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import http.server
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -282,9 +283,9 @@ def first_run(now: dt.datetime) -> None:
         later = browser.find_element(By.ID, "welcome-later").text
         check("the model missing: « Plus tard » says the meetings will wait for it (#781)",
               later == "Plus tard (vos réunions attendront le modèle)", later)
-        check("the model missing: offered as the gesture alone, its size and host in the caption, no « modèle » (D145, D174)",
-              "Préparer la transcription" in said and "874 Mo, une seule fois · depuis huggingface.co, vérifié avant utilisation." in said.replace(" Mo", " Mo")
-              and "(874" not in said, said)
+        fetch_label = browser.find_element(By.ID, "welcome-go").text
+        check("the default models missing: « Télécharger » with their total size, no host, no « modèle » (D145, D221)",
+              re.fullmatch(r"Télécharger \(\d+(,\d+)?\s?Go\)", fetch_label) and "huggingface.co" not in said and "modèle" not in fetch_label, (fetch_label, said))
         check("nothing is saved before the last screen", "minutes_provider" not in window.file.read_text(), window.file.read_text())
         seen(browser, "d58-3-summary-private-light")
         press(browser, "welcome-later")
@@ -459,14 +460,23 @@ def first_run(now: dt.datetime) -> None:
               listed and "minutes_provider" not in window.file.read_text() and [m.name for m in models.iterdir()] == ["ggml-large-v3-turbo-q8_0.bin"],
               (window.file.read_text(), list(models.iterdir())))
 
-    # 7. The model missing, Kitokey's own engine's model too: « Préparer la transcription » fetches the transcription's
-    # as Settings do, the window at the meetings meanwhile — refused, cut, then whole.
+    # 7. The model missing, Kitokey's own engine's model and the voices' files too: « Télécharger (total) » fetches
+    # them all as Settings do, the window at the meetings meanwhile — the transcription's refused, cut, then whole (D221).
     right, ways, asked = os.urandom(300_000), ["refused", "cut", "whole"], []
+    others = {"/llm.gguf": os.urandom(100_000), "/seg.onnx": os.urandom(50_000), "/emb.onnx": os.urandom(50_000)}
+    others_asked = []
 
     class Model(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
 
         def do_GET(self):
+            if self.path in others:
+                others_asked.append(self.path)
+                self.send_response(200)
+                self.send_header("content-length", str(len(others[self.path])))
+                self.end_headers()
+                self.wfile.write(others[self.path])
+                return
             way = ways.pop(0)
             asked.append(way)
             sent = os.urandom(len(right)) if way == "refused" else right
@@ -508,7 +518,9 @@ def first_run(now: dt.datetime) -> None:
 
     try:
         window = started("fetch")
-        window.env.update(KITOKEY_MODEL_PUBLISHED=f"http://{host}/model.bin {len(right)} {hashlib.sha256(right).hexdigest()}")
+        named = {path: f"http://{host}{path} {len(body)} {hashlib.sha256(body).hexdigest()}" for path, body in others.items()}
+        window.env.update(KITOKEY_MODEL_PUBLISHED=f"http://{host}/model.bin {len(right)} {hashlib.sha256(right).hexdigest()}",
+                          KITOKEY_LLM_PUBLISHED=named["/llm.gguf"], KITOKEY_VOICES_PUBLISHED=f"{named['/seg.onnx']};{named['/emb.onnx']}")
         with window as browser:
             until_question(browser)
             press(browser, "welcome-next")
@@ -517,8 +529,8 @@ def first_run(now: dt.datetime) -> None:
             said, label = browser.execute_script(summary), browser.find_element(By.ID, "welcome-go").text
             check("its own engine's model not here: the minutes wait for it, Settings fetch it — no engine's name nor its id (D145, D219)",
                   "Le moteur de rédaction n’est pas encore téléchargé" in said and not any(w in said.lower() for w in ("ollama", "qwen")), said)
-            check("the model missing: Télécharger, its size and host shown, nothing fetched before the click",
-                  label == "Préparer la transcription" and f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation." in said and asked == [], (label, said, asked))
+            check("the default models missing: « Télécharger » with their total size, asked before anything is fetched, no host shown (D221, App Store 4.2.3(ii))",
+                  label == "Télécharger (500 ko)" and host not in said and asked == [] and others_asked == [], (label, said, asked, others_asked))
             for round_, way in enumerate(("refused", "cut", "whole")):
                 if round_:
                     offered = last_screen(browser)
@@ -533,6 +545,11 @@ def first_run(now: dt.datetime) -> None:
                 if way != "whole":
                     told = wait_for(browser, lambda b: "Échec du téléchargement du modèle" in notified.read_text()[mark:], 15)
                     check(f"{way}: said as Settings say it, the model not put in its place", told and not fetched.exists(), notified.read_text()[mark:][-300:])
+            models_here = fetched.parent
+            check("one click: Kitokey's own engine's model and the voices' files fetched too, each once, whole (D221)",
+                  sorted(others_asked) == sorted(others) and (models_here / "Qwen3-8B-Q4_K_M.gguf").read_bytes() == others["/llm.gguf"]
+                  and (models_here / "seg.onnx").read_bytes() == others["/seg.onnx"] and (models_here / "emb.onnx").read_bytes() == others["/emb.onnx"],
+                  (others_asked, sorted(p.name for p in models_here.iterdir())))
             text = window.file.read_text()
             check("private before it is fetched: « Auto » kept for the minutes, nothing saved for them (D219)", "minutes_provider" not in text, text)
             press(browser, "settings-link")

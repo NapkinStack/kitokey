@@ -69,10 +69,10 @@ fn cancelled(part: &Path) -> bool {
     cancelled.len() != before
 }
 
-/// The models of `listed` a fetch began in `folder` and did not end — Kitokey quit during it —,
-/// to take up at the next start. A cancelled one left nothing, and is not among them (D221).
-pub fn begun(folder: &Path, listed: &[Published]) -> Vec<Published> {
-    listed.iter().filter(|published| part(&folder.join(file(published))).is_file()).copied().collect()
+/// Whether a fetch to `to` began and did not end — Kitokey quit during it —, to take up at the next
+/// start. A cancelled one left nothing (D221).
+pub fn begun(to: &Path) -> bool {
+    part(to).is_file()
 }
 
 /// Why a fetch did not put the model in its place.

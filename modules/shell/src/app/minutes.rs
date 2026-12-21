@@ -54,21 +54,42 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
 /// The voices step's model fetched, then its run started — registered among those running before it is no longer said
 /// on its way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let Some(listed) = registry::voices(registry::SHIPPED)
-        .ok()
-        .and_then(|listed| listed.into_iter().next())
-    else {
+    let Some(listed) = voices_listed() else {
         tracing::error!("shell.voices_unlisted");
         return Ok(());
     };
     // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
-    let model = telling::fetch(&listed, store::BUILT.as_ref(), &models_folder())
+    let model = telling::fetch(&listed, voices_store(), &models_folder())
         .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
         .ok();
     match (given, &model) {
         (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
         (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
         (None, None) => Ok(()),
+    }
+}
+
+/// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
+/// `KITOKEY_VOICES_PUBLISHED` names them, segmentation then embedding, separated by `;`.
+pub(crate) fn voices_listed() -> Option<registry::Voices> {
+    let shipped = registry::voices(registry::SHIPPED).ok()?.into_iter().next()?;
+    let Ok(named) = std::env::var("KITOKEY_VOICES_PUBLISHED") else {
+        return Some(shipped);
+    };
+    let (segmentation, embedding) = named.split_once(';')?;
+    Some(registry::Voices {
+        segmentation: published_from(segmentation)?,
+        embedding: published_from(embedding)?,
+        ..shipped
+    })
+}
+
+/// Where the voices' files are asked first: a trial's named files are never asked of the store (D192).
+pub(crate) fn voices_store() -> Option<&'static store::Store<'static>> {
+    if std::env::var("KITOKEY_VOICES_PUBLISHED").is_ok() {
+        None
+    } else {
+        store::BUILT.as_ref()
     }
 }
 

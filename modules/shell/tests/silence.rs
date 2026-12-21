@@ -106,8 +106,13 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "model_fetch",
-        2,
+        1,
         "returns no `Result`: how the fetch goes is said where it is shown",
+    ),
+    (
+        "first_fetch",
+        1,
+        "returns no `Result`: how each default model's fetch goes is said where it is shown (D221)",
     ),
     (
         "llm_fetch",
