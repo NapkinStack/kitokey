@@ -2304,6 +2304,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
     assert!(commands.len() > 30, "{} commands read", commands.len());
     let structs: Vec<String> = payloads().into_iter().map(|(name, _)| name).collect();
     assert!(structs.len() > 10, "{structs:?}");
+    let known = "Result Option Vec Told PathBuf String speech Status formats Offered f64 u64 bool";
     for (signature, body) in &commands {
         if let Some((_, answer)) = signature.rsplit_once("-> ") {
             // Every name of its answer is known here: an alias could hide a text. `formats::Offered` holds a
@@ -2314,12 +2315,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
                 .filter(|name| !name.is_empty())
             {
                 assert!(
-                    [
-                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64", "u64",
-                        "bool"
-                    ]
-                    .contains(&name)
-                        || structs.iter().any(|known| known == name),
+                    known.split(' ').any(|known| known == name) || structs.iter().any(|known| known == name),
                     "{signature}: {name} is no type this test knows"
                 );
             }
