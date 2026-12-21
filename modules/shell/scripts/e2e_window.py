@@ -20557,10 +20557,10 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
         " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight) || (r.top < 0 && r.bottom > 0))"
         ".map(r => `${r.top < 0 ? 'top' : 'bottom'}: ${r.what}`); })(),"
-        " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
+        " above: {cards: shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
         " && ![...s.querySelectorAll('h2')].some(h => ['Moteurs', 'Engines'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
-        " ...[...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
-        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)],"
+        " leaves: [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
+        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)},"
         " fit: window.storeFit ?? null,"
         " live: (() => { const t = document.getElementById('page-time'), h = document.querySelector('#meeting h1'),"
         " m = [...document.querySelectorAll('#meeting .page-level')]; return t && t.getClientRects().length && h ? {time: t.textContent,"
@@ -20685,13 +20685,10 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
                 "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
                 # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
-                # of the image, at the first scroll past them where the top falls between two cards, no card above the models
-                # begun (2026-11-21), and the bottom between two rows. Never a tab cut.
-                "const cards = [...document.querySelectorAll('#settings section.card')].filter(c => c.offsetParent).map(c => c.getBoundingClientRect());"
-                "const between = y => !cards.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
+                # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
                 "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
-                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(y => between(y) && clear(y));"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to}, or between two cards in ${past}..${last} (page px), an edge across a control or a line of text` : null;"
+                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
@@ -20873,7 +20870,11 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # Its top may cut the Models card's own padding — a page scrolled —, never the card above nor a line or a control
     # (the coordinator, 2026-11-21, after #1081's longer Tester line left no offset with the card's top whole).
-    check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)", len(above) == 2 and not any(above.values()), above)
+    # On the Mac (D140, the coordinator, 2026-12-21): Apple's 16:10 leaves no scroll with the tabs whole and both edges between
+    # two rows; the card above the models may begin past the top edge there, between two of its rows, never through one.
+    check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)"
+          + ("; on the Mac that card may begin above the edge, between two of its rows" if below else ""),
+          len(above) == 2 and not any(a["leaves"] or (a["cards"] and not below) for a in above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     check("Settings' shot: neither of its edges goes through a control, a tab or a line of text; the card under its models goes on past"
           " the bottom edge between two rows (D103, D140)",
@@ -20905,10 +20906,9 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     # enregistrement », then the models, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image,
-    # « Après un enregistrement » too when the top falls between its card and the models'.
-    check("Settings' shot from its tab's top: the five tabs whole in the image, then « Après un enregistrement »"
-          + ("; or both wholly above it" if below else "") + ", then the models,"
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
+    check("Settings' shot from its tab's top: the five tabs whole in the image"
+          + ("; or wholly above it, « Après un enregistrement » begun above too" if below else "") + ", then « Après un enregistrement », then the models,"
           " their heading in the image's top two-thirds (D123, D103)",
           len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
                                                             or (below and all(b <= 0 for _, b in f["tabs"])))
