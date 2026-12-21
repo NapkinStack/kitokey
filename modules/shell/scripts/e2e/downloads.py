@@ -527,18 +527,22 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
             " share: e.querySelector('.share')?.textContent ?? '', bar: !!e.querySelector('.done'), text: e.textContent.trim(),"
             " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e,"
             " cancel: document.getElementById('model-fetch-cancel')?.getAttribute('aria-label') ?? null, side: side()};"
-            " function side() { const s = document.getElementById('engines-arriving'); return s?.offsetParent ? [s.innerText, s.title] : null }")
+            " function side() { const s = document.getElementById('engines-arriving'); if (!s?.offsetParent) return null; const by = (n) => document.getElementById(n?.getAttribute('aria-describedby') ?? '')?.textContent ?? null;"
+            " return [s.innerText, s.title, by(s), by(document.getElementById('engines-cancel'))] }")
     with window as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/settings/listening'")
         offered = wait_for(browser, lambda b: b.execute_script(read), 10)
         rest = browser.execute_script(read) or {}
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? ''")
+        slot = browser.execute_script("const s = document.querySelector('#model-state .fetch-slot'); return s && [s.getAttribute('aria-hidden'), s.tabIndex, s.childElementCount]")
         check("D174 c2: the model's button a short verb, no size in it; its size a caption beside it",
               offered and rest.get("text") == "Télécharger" and not re.search(r"\d", rest.get("text", "")) and caption.startswith("300 ko"), (rest, caption))
         mark = browser.execute_script("return !!document.querySelector('#model-state #model-fetch svg[data-icon=\"download\"]')")
         check("D222 c1: the control D218 drew — its pictogram and verb, the size alone beside it: no host, address nor file name",
               mark and caption.strip() == "300 ko" and rest.get("side") is None, (mark, caption, rest.get("side")))
+        check("D222 c1: at rest the × slot kept so the box never moves (D174), empty and inert: hidden from assistive technologies, no focus stop",
+              slot == ["true", -1, 0], slot)
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
         seen, found, start = [], None, time.monotonic()
         while time.monotonic() < start + 8:
@@ -559,6 +563,8 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         check("D222 c3: while it comes, the sidebar says the engines being made ready and how far, and that recording already works",
               bool(seen) and all(s["side"] and "Préparation des moteurs" in s["side"][0] and re.search(r"\d+\s?%", s["side"][0])
                                  and s["side"][1] == "Vous pouvez déjà enregistrer." for s in seen), seen[:3])
+        check("D222 c3: that recording already works is the line's description and its « Annuler »'s, said to a keyboard and a screen reader, not on hover alone",
+              bool(seen) and all(s["side"][2:] == ["Vous pouvez déjà enregistrer."] * 2 for s in seen), seen[:3])
         back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
         after = browser.execute_script(read) or {}
         check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",

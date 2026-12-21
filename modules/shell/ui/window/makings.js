@@ -239,7 +239,10 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   button.setAttribute("aria-describedby", says.id);
   const control = element("span", "fetch");
   if (!coming) {
-    control.append(says, button, element("span", "fetch-slot"));
+    // The slot kept for « Cancel », empty and inert: nothing to read nor to reach.
+    const slot = element("span", "fetch-slot");
+    slot.setAttribute("aria-hidden", "true");
+    control.append(says, button, slot);
     return control;
   }
   const cancel = iconButton("x", words.making_cancel, `${id}-cancel`);
@@ -407,8 +410,17 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
     bar.setAttribute("aria-valuemax", "100");
     bar.append(element("i", "done"));
     const lead = icon(kind === "coming" ? "download" : "triangle-alert");
-    if (kind === "coming") line.replaceChildren(lead, element("span", "what", words.engines_arriving), element("strong", "share"), answer, bar);
-    else if (kind === "stopped") line.replaceChildren(lead, element("span", "what", words.engines_stopped), answer);
+    // That recording already works: the line's tooltip, and its description and its « Cancel »'s, so a keyboard and a
+    // screen reader reach it too — no hover there (WCAG 2.2, 1.4.13); D218's screen 9 draws no such words.
+    line.removeAttribute("aria-describedby");
+    if (kind === "coming") {
+      const now = element("span", "", words.engines_record_now);
+      now.id = "engines-record-now";
+      now.hidden = true;
+      line.setAttribute("aria-describedby", now.id);
+      answer.setAttribute("aria-describedby", now.id);
+      line.replaceChildren(lead, element("span", "what", words.engines_arriving), element("strong", "share"), answer, bar, now);
+    } else if (kind === "stopped") line.replaceChildren(lead, element("span", "what", words.engines_stopped), answer);
     else line.replaceChildren();
   }
   if (!coming) return;
