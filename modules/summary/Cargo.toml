@@ -12,7 +12,13 @@ serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
+
+# Its TLS rustls, but on the Mac the system's (native-tls: Security.framework, the system's roots; D140).
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 ureq = { version = "3", features = ["json"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
 
 [dev-dependencies]
 tempfile = "3"

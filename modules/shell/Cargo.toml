@@ -69,6 +69,9 @@ zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rus
 [target.'cfg(target_os = "macos")'.dependencies]
 ureq = { version = "3.4.2", default-features = false, features = ["gzip", "native-tls-no-default"] }
 apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
+# The bar a pill by AppKit's public API (D230, `bar_rounded`): the crates tao and wry already take, never a private API.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSColor", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "objc2-core-foundation"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store = "1.1.0"
@@ -77,6 +80,8 @@ windows = { version = "0.62", features = ["ApplicationModel", "Services_Store", 
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tauri-plugin-global-shortcut = "2.4.1"
+# Where the bar was left, opened there again on a screen present (D231); GNOME chooses on Linux.
+tauri-plugin-window-state = "2.5.0"
 
 [dev-dependencies]
 # Reads what a test made against a contract's own schema, as capture's tests do (ADR-0005).

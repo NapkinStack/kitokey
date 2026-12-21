@@ -8,6 +8,7 @@
 use std::{net::IpAddr, time::Duration};
 
 use ureq::http::Uri;
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::Refused;
 
@@ -266,6 +267,7 @@ impl Provider {
             .http_status_as_error(false)
             // A host that answers nothing at all is not reached, rather than slow (summarising/v1).
             .timeout_connect(Some(CONNECT.min(self.patience)))
+            .tls_config(tls())
             .build()
             .into();
         let ollama = self.ollama(&agent);
@@ -394,5 +396,18 @@ impl Provider {
             }),
             _ => refused("provider.failed", format!("{host} answered without any text")),
         }
+    }
+}
+
+/// The connection's TLS: rustls with its own roots, but on the Mac the system's TLS and roots, so that the
+/// program links no cryptography of its own there (D140, the Mac App Store's export compliance).
+fn tls() -> TlsConfig {
+    if cfg!(target_os = "macos") {
+        TlsConfig::builder()
+            .provider(TlsProvider::NativeTls)
+            .root_certs(RootCerts::PlatformVerifier)
+            .build()
+    } else {
+        TlsConfig::default()
     }
 }
