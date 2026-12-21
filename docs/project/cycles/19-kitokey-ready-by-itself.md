@@ -206,7 +206,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then they are byte for byte those of main; held by a comparison of `words::window`'s JSON and of each public function's output at main and at the head, in the pull request, and the shell's tests"
+      - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then each public function's output is byte for byte that of main, and `words::window` gives the same keys with the same values in each language, key order free to change; held by a comparison of `words::window`'s JSON as a map and of each public function's output at main and at the head, in the pull request, and the shell's tests"
       - "Given `tests/words.rs`, which reads `src/words.rs` as text, when it runs, then it reads every file of `src/words/` with the same rules (the voice guide, `NOT_SAID`, `WITHOUT_COMMENT`); held by the shell's tests"
 ---
 
