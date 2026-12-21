@@ -1134,8 +1134,8 @@ fn the_announcement_is_in_the_meetings_language_when_it_says_french_or_english_e
     assert_eq!(announcement(None, Language::English), english);
 }
 
-/// `src/words/` as one text (D237): its `mod.rs`, then each topic in the order `mod.rs` declares it — the
-/// sentences in the order the shell had them in one file. Every file of the folder is a declared topic.
+/// `src/words/` as one text (D237): its `mod.rs`, then each topic in the order `mod.rs` declares it, which
+/// rustfmt sorts by name. Every file of the folder is a declared topic.
 fn words_source() -> String {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/words/");
     let root = std::fs::read_to_string(format!("{folder}mod.rs")).unwrap();
@@ -1156,7 +1156,7 @@ fn words_source() -> String {
     })
 }
 
-/// The French sentences of `src/words.rs`, read from its structure: each string literal after the
+/// The French sentences of `src/words/`, read from its structure: each string literal after the
 /// word `French` and before the next `English`, as every arm of the file is written. Its escapes
 /// (`\u{a0}`, `\u{202f}`, `\"`) are read as the compiler reads them. Also the literals after
 /// `English`, for the test to hold that the structure was read right.
@@ -1273,7 +1273,7 @@ fn every_french_sentence_has_its_spaces_before_the_tall_signs() {
     );
 }
 
-// The voice guide (`docs/voice.md`, D94): what every sentence holds, read from `src/words.rs`.
+// The voice guide (`docs/voice.md`, D94): what every sentence holds, read from `src/words/`.
 
 /// What the rewrite (D94, one pull request an area) still has to put right, sentence by sentence:
 /// `tests/words_still_wrong.txt`, one `rule key` a line, sorted. A sentence that breaks a rule and
@@ -1285,7 +1285,7 @@ const STILL_WRONG: &str = include_str!("words_still_wrong.txt");
 /// The number only goes down, as the list does.
 const WITHOUT_COMMENT: usize = 12;
 
-/// A sentence of `src/words.rs`, as the file arranges it.
+/// A sentence of `src/words/`, as its files arrange it.
 #[derive(Debug)]
 struct Sentence {
     /// The function that says it.
@@ -1332,13 +1332,13 @@ fn context(comment: &str) -> bool {
     at.iter().all(Option::is_some) && at.windows(2).all(|pair| pair[0] < pair[1])
 }
 
-/// Every sentence of `src/words.rs`: each string literal of a function, its escapes read as the
+/// Every sentence of `src/words/`: each string literal of a function, its escapes read as the
 /// compiler reads them, with the comment that covers it.
 fn sentences() -> Vec<Sentence> {
     sentences_in(&words_source())
 }
 
-/// The sentences of a source written as `words.rs` is.
+/// The sentences of a source written as `src/words/` is.
 fn sentences_in(source: &str) -> Vec<Sentence> {
     let source: Vec<char> = source.chars().collect();
     let mut found = Vec::new();
@@ -2924,12 +2924,15 @@ fn a_settings_file_refused_says_which_setting_and_what_to_do_in_both_languages()
 /// and a list that only shrinks.
 const TITLES_TOO_LONG: [&str; 0] = [];
 
-/// The functions of `words.rs` that return a notification, each read below: one added there fails
+/// The functions of `src/words/` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
 const NOTIFYING: [&str; 18] = [
-    "for_meeting",
-    "of",
-    "notice",
+    "audio_trashed",
+    "carried_over",
+    "carry_failed",
+    "model_needed",
+    "llm_fetched",
+    "fetched",
     "trouble",
     "made",
     "minutes",
@@ -2939,12 +2942,9 @@ const NOTIFYING: [&str; 18] = [
     "lost_beside",
     "back",
     "offer",
-    "audio_trashed",
-    "carried_over",
-    "carry_failed",
-    "model_needed",
-    "llm_fetched",
-    "fetched",
+    "for_meeting",
+    "of",
+    "notice",
 ];
 
 /// Every notification of the shell in one language, each variant of what it is sent for read. Each
@@ -3200,7 +3200,7 @@ fn every_sentence_of_the_window_is_read_by_the_code() {
     }
     for entry in std::fs::read_dir(format!("{root}/src")).unwrap() {
         let path = entry.unwrap().path();
-        if path.extension().is_some_and(|extension| extension == "rs") && !path.ends_with("words.rs") {
+        if path.extension().is_some_and(|extension| extension == "rs") {
             code += &std::fs::read_to_string(path).unwrap();
         }
     }

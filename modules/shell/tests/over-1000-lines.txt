@@ -4,7 +4,7 @@
 24565 scripts/e2e_window.py
 8853 ui/window.js
 6585 src/main.rs
-5250 src/words.rs
-3443 tests/words.rs
+3464 src/words/window.rs
+3442 tests/words.rs
 2712 tests/look.rs
 1036 ui/window.css

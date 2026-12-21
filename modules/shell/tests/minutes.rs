@@ -562,7 +562,7 @@ fn v5_example() -> String {
     valid[start..start + valid[start..].find("\n```").unwrap()].to_string() + "\n"
 }
 
-/// The page's names of a structure's sections, by id, as `words.rs` gives them.
+/// The page's names of a structure's sections, by id, as `src/words/` gives them.
 const BY_ID: [(&str, &str); 4] = [
     ("status", "État"),
     ("risks", "Risques"),

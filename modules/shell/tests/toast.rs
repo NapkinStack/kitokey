@@ -76,7 +76,7 @@ fn the_toast_says_successes_only() {
     for call in calls {
         let said = first(call);
         let named = keys(said);
-        assert!(!named.is_empty(), "say({said}…): the toast says a sentence of words.rs, by its key");
+        assert!(!named.is_empty(), "say({said}…): the toast says a sentence of words/, by its key");
         for key in named {
             assert!(
                 SUCCESSES.contains(&key),
