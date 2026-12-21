@@ -20685,10 +20685,13 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
                 "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
                 # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
-                # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
+                # of the image, at the first scroll past them where the top falls between two cards, no card above the models
+                # begun (2026-11-21), and the bottom between two rows. Never a tab cut.
+                "const cards = [...document.querySelectorAll('#settings section.card')].filter(c => c.offsetParent).map(c => c.getBoundingClientRect());"
+                "const between = y => !cards.some(r => r.top + scrollY < y && r.bottom + scrollY > y);"
                 "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
-                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
+                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(y => between(y) && clear(y));"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to}, or between two cards in ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
@@ -20902,9 +20905,10 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     # enregistrement », then the models, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
-    check("Settings' shot from its tab's top: the five tabs whole in the image"
-          + ("; or wholly above it" if below else "") + ", then « Après un enregistrement », then the models,"
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image,
+    # « Après un enregistrement » too when the top falls between its card and the models'.
+    check("Settings' shot from its tab's top: the five tabs whole in the image, then « Après un enregistrement »"
+          + ("; or both wholly above it" if below else "") + ", then the models,"
           " their heading in the image's top two-thirds (D123, D103)",
           len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
                                                             or (below and all(b <= 0 for _, b in f["tabs"])))
