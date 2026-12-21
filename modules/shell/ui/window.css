@@ -227,6 +227,8 @@ button.who:hover { text-decoration: underline; }
 .choice { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--edge); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--raised); }
 .choice input, .row input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+/* One ring per focus (D157, S4): the row's, its radio drawing none of its own. */
+.choice input:focus { outline: none; }
 .said { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
 .said .name, .row > .name { font-weight: 600; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
@@ -361,6 +363,8 @@ select:hover { border-color: var(--edge); }
 .corrected-since .note { margin: 0; }
 .maker, .make-with { font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
 .minutes > .button.primary, .transcript > .button.primary { align-self: flex-start; }
+/* The first summary's offer (D227): its words small, at the text's edge, on one line at 420 px, clear of the toast (D161). */
+#after-offer { align-self: flex-start; margin-left: calc(var(--sp-2) * -1); padding-inline: var(--sp-2); font-size: var(--fs-small); text-align: start; }
 /* A summary waiting for its model (D93): the model a quiet list in its line, its value and Lucide's chevron, a ground under
    the pointer (#1094), a long name cut at the card's width, said whole in its tooltip. */
 .make-with .page-model { min-height: 0; max-width: 100%; padding: 0 4px; border-radius: var(--r-sm); font: inherit; text-overflow: ellipsis; vertical-align: baseline; appearance: none; -webkit-appearance: none; border-color: transparent; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
