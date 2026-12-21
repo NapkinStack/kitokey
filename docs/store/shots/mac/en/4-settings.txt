@@ -1,24 +1,24 @@
 Start recording
 
-This week
+Last week
 Weekly product review
-Thu, Dec 17 · 2:30 PM 
+Sat, Dec 19 · 2:30 PM 
 21 min
 Steering committee Q4
-Tue, Dec 15 · 11:00 AM 
+Thu, Dec 17 · 11:00 AM 
 45 min
-Last week
 Lumen Studio, quote call
-Sun, Dec 13 · 4:30 PM 
+Tue, Dec 15 · 4:30 PM 
 29 min
+Earlier in December
 Lumen Studio, project kickoff
-Fri, Dec 11 · 10:15 AM 
+Sun, Dec 13 · 10:15 AM 
 24 min
 1:1 with Hugo
-Wed, Dec 9 · 2:00 PM 
+Fri, Dec 11 · 2:00 PM 
 30 min
 Weekly team check-in
-Mon, Dec 7 · 9:30 AM 
+Wed, Dec 9 · 9:30 AM 
 25 min
 143 MB
 ·
@@ -71,11 +71,9 @@ Details
 
 On this computer, nothing is sent
 
-Model
-Save
-Test
+For summaries, on this computer
 
-The test sends a short sentence to the engine on this computer, nothing from your meetings.
+Save
 
 “On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.
 
