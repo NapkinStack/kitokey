@@ -20439,7 +20439,10 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "for (const walk = document.createTreeWalker(document.getElementById('settings') ?? document.createElement('i'), NodeFilter.SHOW_TEXT); walk.nextNode();) {"
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
-               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }")
+               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }"
+               # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
+               "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName}); }")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -20462,15 +20465,65 @@ def store_lasted(row: str) -> int:
 
 
 def store_shots(now: dt.datetime) -> None:
-    """CH. D103: the Microsoft Store's screenshots, made here from meetings invented for them, in French then
+    """CH. The stores' screenshots: the Microsoft Store's (D103), then the Mac App Store's (D140) — the same scenes at
+    2880 × 1800, one of the four 16:10 sizes App Store Connect takes for the Mac, drawn as a Retina Mac draws them: a
+    window of 1440 × 900 points on a screen of scale 2, its pixels twice as many each way, never a page zoomed (the
+    coordinator, 2026-12-19). The session's screen is set to scale 2 through Mutter's own settings for that pass alone,
+    and set back after it."""
+    print("CH. the Store's screenshots: four a language, French and English, 1920 × 1080, from meetings invented for them (D103)")
+    store_pass(now, "store", (1920, 1080), "")
+    print("CH. the Mac App Store's screenshots: the same four a language at 2880 × 1800, a 1440 × 900 window on a screen of scale 2 (D140)")
+    monitor_scale(2.0)
+    try:
+        store_pass(now, "store/mac", (1440, 900), "Mac: ")
+    finally:
+        monitor_scale(1.0)
+    shots = Path(os.environ.get("KITOKEY_SCREENSHOTS") or WORK / "shots") / "store" / "mac"
+    sizes = {f"{file.parent.name}/{file.name}": png_size(file) for file in sorted(shots.glob("*/*.png"))}
+    check("Mac: each of the eight screenshots 2880 × 1800 pixels, a 1440 × 900 window drawn at scale 2 (D140)",
+          len(sizes) == 8 and all(size == (2880, 1800) for size in sizes.values()), sizes)
+
+
+def monitor_scale(scale: float) -> None:
+    """The session's one screen set to `scale` through Mutter's DisplayConfig, until the session ends or it is set again
+    (« temporary », Mutter's method 1): the windows opened after it draw their pixels at that scale. The system's
+    Python, where PyGObject is, as headless.sh's keyboard."""
+    script = (
+        "import sys\n"
+        "from gi.repository import Gio, GLib\n"
+        "bus = Gio.bus_get_sync(Gio.BusType.SESSION)\n"
+        "call = lambda m, a=None: bus.call_sync('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',"
+        " 'org.gnome.Mutter.DisplayConfig', m, a, None, Gio.DBusCallFlags.NONE, -1, None)\n"
+        "serial, monitors, _, _ = call('GetCurrentState').unpack()\n"
+        "(connector, *_), modes, _ = monitors[0]\n"
+        "mode = next(m for m in modes if m[6].get('is-current'))\n"
+        "assert float(sys.argv[1]) in mode[5], ('scale not offered', mode[5])\n"
+        "call('ApplyMonitorsConfig', GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})',"
+        " (serial, 1, [(0, 0, float(sys.argv[1]), 0, True, [(connector, mode[0], {})])], {})))\n")
+    done = subprocess.run(["/usr/bin/python3", "-c", script, str(scale)], capture_output=True, text=True, timeout=30)
+    if done.returncode:
+        raise RuntimeError(f"the screen's scale not set to {scale}: {done.stderr.strip()}")
+    time.sleep(1)
+
+
+def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: str) -> None:
+    """D103: the Microsoft Store's screenshots, made here from meetings invented for them, in French then
     in English, light, in the Store's order — « displayed in your listing in order », Microsoft's page says —, the
     benefit first (the coordinator, 2026-11-20 and 2026-11-21): a meeting's page with its minutes and transcript, a meeting
     while it records, its time large and both meters (#1076, #1112, #1126), a word sought in the list, Settings with its
     model on this computer. Each 1920 × 1080 — Microsoft's « 1366 x 768 pixels or larger »,
     its MSIX page read on 2026-11-20 (D103's section) —, written to `store/<fr|en>/` in KITOKEY_SCREENSHOTS'
-    folder, or the run's own; then counted: four PNGs a language, each at least 1366 × 768, at most 50 MB."""
-    print("CH. the Store's screenshots: four a language, French and English, 1920 × 1080, from meetings invented for them (D103)")
-    store = Path(os.environ.get("KITOKEY_SCREENSHOTS") or WORK / "shots") / "store"
+    folder, or the run's own; then counted: four PNGs a language, each at least 1366 × 768, at most 50 MB. Made again
+    for the Mac (D140) at `size` in `shots_in`, each check said with `label`."""
+    width, height = size
+
+    # The module's check, each name said with the pass's label: named here, `check` is this function's own throughout.
+    module_check = globals()["check"]
+
+    def check(what: str, held: bool, got: object = "") -> None:
+        module_check(label + what, held, got)
+
+    store = Path(os.environ.get("KITOKEY_SCREENSHOTS") or WORK / "shots") / shots_in
     shutil.rmtree(store, ignore_errors=True)
     # What each shot's page says, read as it is taken: a Store shot says no audio lost, no run's folder, no night hour.
     shown: dict[str, dict] = {}
@@ -20502,11 +20555,12 @@ def store_shots(now: dt.datetime) -> None:
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
-        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => r.top < innerHeight && r.bottom > innerHeight).map(r => r.what); })(),"
-        " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
+        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight) || (r.top < 0 && r.bottom > 0))"
+        ".map(r => `${r.top < 0 ? 'top' : 'bottom'}: ${r.what}`); })(),"
+        " above: {cards: shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
         " && ![...s.querySelectorAll('h2')].some(h => ['Moteurs', 'Engines'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
-        " ...[...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
-        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)],"
+        " leaves: [...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
+        " && e.getBoundingClientRect().top < 0 && e.getBoundingClientRect().bottom > 0).map(e => e.textContent.trim() || e.tagName)},"
         " fit: window.storeFit ?? null,"
         " live: (() => { const t = document.getElementById('page-time'), h = document.querySelector('#meeting h1'),"
         " m = [...document.querySelectorAll('#meeting .page-level')]; return t && t.getClientRects().length && h ? {time: t.textContent,"
@@ -20523,7 +20577,7 @@ def store_shots(now: dt.datetime) -> None:
         said = STORE_MEETINGS[short]
         # The meetings' folder is the user's own, in a home of its own: Settings says « Dossier personnel / Kitokey »,
         # never the run's path. Its data too: the model there is CH's alone, never the other scenarios'.
-        home = WORK / f"store-{short}"
+        home = WORK / f"{shots_in.replace('/', '-')}-{short}"
         meetings = home / "Kitokey"
         model = home / "share" / "kitokey" / "models" / "ggml-large-v3-turbo-q8_0.bin"
         model.parent.mkdir(parents=True, exist_ok=True)
@@ -20581,11 +20635,11 @@ def store_shots(now: dt.datetime) -> None:
         seed = STORE_SEEDS[short]
         (meetings / "store-levels").write_text(str(seed))
         with window as browser:
-            browser.set_window_size(1920, 1080)
-            if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 3):
+            browser.set_window_size(width, height)
+            if not wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 3):
                 # The window's frame took its share of what was asked: asked again, by what was missing.
-                browser.set_window_size(2 * 1920 - browser.execute_script("return innerWidth"), 1080)
-                wait_for(browser, lambda b: b.execute_script("return innerWidth") == 1920, 5)
+                browser.set_window_size(2 * width - browser.execute_script("return innerWidth"), height)
+                wait_for(browser, lambda b: b.execute_script("return innerWidth") == width, 5)
             (store / short).mkdir(parents=True, exist_ok=True)
             for shot_name, index in STORE_OPENED.items():
                 browser.execute_script("location.hash = arguments[0]", f"#/meeting/{names[index]}")
@@ -20628,8 +20682,13 @@ def store_shots(now: dt.datetime) -> None:
                 "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
-                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight, 8));"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text` : null;"
+                "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
+                "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
+                # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
+                # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
+                "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
+                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
@@ -20774,8 +20833,14 @@ def store_shots(now: dt.datetime) -> None:
           len(grouped) == 2 and all(len(heads) >= 2 for heads in grouped.values()), grouped)
     # D176: Settings' Auto hint whole, its last line 8 px at least above the frame's bottom edge (the backlog: 3 px).
     hinted = {shot: page["hint"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge",
-          len(hinted) == 2 and all(said and all(h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8 for h in said) for said in hinted.values()),
+    # On the Mac (D140, the coordinator, 2026-12-19): 900 points high at a whole scale keep D123's tabs whole and leave the
+    # hint under the frame; it may lie wholly below the bottom edge there, never across it. 1.5 would make 3840 × 2400 under
+    # GTK 3, whose scale is whole.
+    below = label == "Mac: "
+    check("D176: Settings' shot shows the Auto hint whole, its last line at least 8 px above the frame's bottom edge"
+          + ("; or wholly below that edge, never cut by it" if below else ""),
+          len(hinted) == 2 and all(said and all((h["top"] >= 0 and h["gap"] is not None and h["gap"] >= 8) or (below and h["top"] >= height)
+                                                for h in said) for said in hinted.values()),
           hinted)
     # What D176's criterion is held by, said green too: each recording shot's time, trace heights and seed, each Auto hint's gap.
     print(f"        D176 measured: {minute} {({shot: [h['gap'] for h in said] for shot, said in hinted.items()})}")
@@ -20805,9 +20870,14 @@ def store_shots(now: dt.datetime) -> None:
     above = {shot: page["above"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
     # Its top may cut the Models card's own padding — a page scrolled —, never the card above nor a line or a control
     # (the coordinator, 2026-11-21, after #1081's longer Tester line left no offset with the card's top whole).
-    check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)", len(above) == 2 and not any(above.values()), above)
+    # On the Mac (D140, the coordinator, 2026-12-21): Apple's 16:10 leaves no scroll with the tabs whole and both edges between
+    # two rows; the card above the models may begin past the top edge there, between two of its rows, never through one.
+    check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)"
+          + ("; on the Mac that card may begin above the edge, between two of its rows" if below else ""),
+          len(above) == 2 and not any(a["leaves"] or (a["cards"] and not below) for a in above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text (D103)",
+    check("Settings' shot: neither of its edges goes through a control, a tab or a line of text; the card under its models goes on past"
+          " the bottom edge between two rows (D103, D140)",
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.
@@ -20836,11 +20906,14 @@ def store_shots(now: dt.datetime) -> None:
     # enregistrement », then the models, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot from its tab's top: the five tabs whole in the image, then « Après un enregistrement », then the models,"
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
+    check("Settings' shot from its tab's top: the five tabs whole in the image"
+          + ("; or wholly above it, « Après un enregistrement » begun above too" if below else "") + ", then « Après un enregistrement », then the models,"
           " their heading in the image's top two-thirds (D123, D103)",
-          len(framed) == 2 and all(len(f["tabs"]) == 5 and all(0 <= t < b <= 1080 / 3 for t, b in f["tabs"])
+          len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
+                                                            or (below and all(b <= 0 for _, b in f["tabs"])))
                                    and f["after"] is not None and f["models"] is not None
-                                   and max(b for _, b in f["tabs"]) <= f["after"] < f["models"] < 1080 * 2 / 3 for f in framed.values()), framed)
+                                   and max(b for _, b in f["tabs"]) <= f["after"] < f["models"] < height * 2 / 3 for f in framed.values()), framed)
 
 def trial_over(now: dt.datetime) -> None:
     """AV. The trial over on a stand-in licence (PDR-0005, D83): no recording from the window, the

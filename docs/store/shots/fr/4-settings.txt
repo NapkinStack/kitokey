@@ -1,24 +1,24 @@
 Démarrer un enregistrement
 
-Cette semaine
+La semaine dernière
 Revue produit de la semaine
-ven. 11 déc. · 14:30 
+sam. 19 déc. · 14:30 
 22 min
 Comité de pilotage T4
-mer. 9 déc. · 11:00 
+jeu. 17 déc. · 11:00 
 45 min
 Atelier Lumen, devis et planning
-lun. 7 déc. · 16:30 
+mar. 15 déc. · 16:30 
 31 min
-La semaine dernière
+Plus tôt en décembre
 Atelier Lumen, cadrage du projet
-sam. 5 déc. · 10:15 
+dim. 13 déc. · 10:15 
 25 min
 Point individuel avec Hugo
-jeu. 3 déc. · 14:00 
+ven. 11 déc. · 14:00 
 30 min
 Point d’équipe hebdo
-mar. 1 déc. · 09:30 
+mer. 9 déc. · 09:30 
 25 min
 149 Mo
 ·
@@ -71,10 +71,46 @@ Détails
 
 Sur cet ordinateur, rien n’est envoyé
 
-Modèle
-Enregistrer
-Tester
+Pour le compte rendu, sur cet ordinateur
 
-Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.
+Enregistrer
 
 « Sur cet ordinateur » liste les modèles installés. Les clés d’API sont rangées dans le trousseau du système, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord : un service de transcription reçoit le son et le contexte de vos réunions ; un service de compte rendu, seulement leur texte et leur contexte.
+
+Distinguer les voix des autres
+Après l’appel, Kitokey demande combien de personnes parlaient, puis marque chaque voix sur les lignes de l’appel : « Voix 1 », « Voix 2 » et ainsi de suite. Sur cet ordinateur, rien ne part.
+Formats
+
+La forme dans laquelle un compte rendu est rédigé : ses sections, dans leur ordre. L’un sert par défaut ; chaque réunion peut en prendre un autre.
+
+Les vôtres
+Nouveau format
+Part du format Standard. Ou dupliquez un format intégré ci-dessous.
+Intégrés
+Points saillants
+Actions
+Points clés
+Standard
+Par défaut
+Avancement
+Retours
+Actions
+Point individuel
+Avancées
+Blocages
+Actions
+Point d’équipe
+Besoins
+Questions
+Prochaines étapes
+Appel client
+Parcours
+Réponses
+Questions
+Prochaines étapes
+Entretien
+État
+Risques
+Décisions
+Actions
+Revue de projet
