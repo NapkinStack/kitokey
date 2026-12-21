@@ -194,7 +194,9 @@ fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64))
     if held > 0 {
         asked = asked.header("Range", format!("bytes={held}-"));
     }
-    let mut answer = asked.call().map_err(|error| Failed::Cut(format!("the model could not be fetched ({error})")))?;
+    let mut answer = asked
+        .call()
+        .map_err(|error| Failed::Cut(format!("the model could not be fetched ({error})")))?;
     let (file, mut held) = match answer.status().as_u16() {
         206 if held > 0 => (OpenOptions::new().append(true).open(part), held),
         200 => (File::create(part), 0),

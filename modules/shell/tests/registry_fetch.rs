@@ -480,14 +480,24 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         registry::ReadAgain::Refused(why) => assert!(why.contains("older than the one held"), "said: {why}"),
         other => panic!("older, first read: {other:?}"),
     }
-    assert!(matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)), "said once");
+    assert!(
+        matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
+        "said once"
+    );
     assert_eq!(held.listed(), registry::shipped(), "the list held kept");
     let same = served_with(200, list.clone(), "", Some(key.signed_at(&list, 300)));
-    assert_eq!(held.read_again(&same.address, Some(&key.public)), registry::ReadAgain::Kept, "the one held: nothing to draw again");
+    assert_eq!(
+        held.read_again(&same.address, Some(&key.public)),
+        registry::ReadAgain::Kept,
+        "the one held: nothing to draw again"
+    );
     let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 400)));
     assert_eq!(held.read_again(&newer.address, Some(&key.public)), registry::ReadAgain::Taken);
     assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list offered");
-    assert!(matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)), "still said once");
+    assert!(
+        matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
+        "still said once"
+    );
     assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
 }
 
@@ -498,5 +508,8 @@ fn the_list_held_at_start_is_the_one_shipped() {
     let key = test_key();
     let list = with_another();
     let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, registry::shipped_signed_at() - 1)));
-    assert!(matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Refused(_)));
+    assert!(matches!(
+        held.read_again(&older.address, Some(&key.public)),
+        registry::ReadAgain::Refused(_)
+    ));
 }

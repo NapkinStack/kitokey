@@ -292,7 +292,8 @@ pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Languag
         (Err(Failed::NotPublished(_)), French) => (
             "Échec du téléchargement du moteur",
             "Le fichier reçu n’était pas celui attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
-        ),        (Err(Failed::Cancelled), English) => (
+        ),
+        (Err(Failed::Cancelled), English) => (
             "Summary engine download cancelled",
             "You can download it again from Settings.".to_string(),
         ),

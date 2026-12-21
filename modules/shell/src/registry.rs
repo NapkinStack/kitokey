@@ -157,7 +157,8 @@ pub fn shipped_signed_at() -> u64 {
 /// The time a signature's trusted comment says, `timestamp:<seconds>` as `minisign -S` writes it:
 /// covered by the signature, so read only once it verifies.
 fn signed_at(signature: &str) -> Result<u64, String> {
-    let signature = minisign_verify::Signature::decode(signature).map_err(|error| format!("the list's signature does not read ({error})"))?;
+    let signature =
+        minisign_verify::Signature::decode(signature).map_err(|error| format!("the list's signature does not read ({error})"))?;
     signature
         .trusted_comment()
         .split('\t')
