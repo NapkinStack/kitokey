@@ -1,0 +1,120 @@
+"use strict";
+// ↑ and ↓ on the list: the meeting above or below shown in the pane, the focus on its row (D61).
+document.getElementById("groups").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const rows = [...document.querySelectorAll("#groups li:not([hidden]) .session")];
+  const at = rows.indexOf(event.target.closest(".session"));
+  const next = rows[at + (event.key === "ArrowDown" ? 1 : -1)];
+  if (at < 0 || !next) return;
+  event.preventDefault();
+  next.focus();
+  location.hash = next.getAttribute("href");
+});
+// The empty pane's own gesture (D61's board 5): the sidebar's, offered where the eye is.
+document.getElementById("empty-record").addEventListener("click", () => document.getElementById("record").click());
+document.getElementById("empty-again").addEventListener("click", () => refresh());
+// Placed as a meeting and opened: its page says it being heard, then written (D126).
+document.getElementById("empty-example").addEventListener("click", async () => {
+  const failed = document.getElementById("empty-failed");
+  failed.hidden = true;
+  try {
+    const { name } = await window.__TAURI__.core.invoke("example_tried");
+    location.hash = `#/meeting/${encodeURIComponent(name)}`;
+  } catch (why) {
+    failed.textContent = why;
+    failed.hidden = false;
+  }
+});
+// The purchase asked, then the licence read again by the shell: bought, nothing is said any more.
+// One purchase at a time: « Acheter » is disabled until the Store has answered (D83).
+document.getElementById("buy").addEventListener("click", async () => {
+  const buy = document.getElementById("buy");
+  if (buy.disabled) return;
+  buy.disabled = true;
+  try {
+    paintRefused((await window.__TAURI__.core.invoke("buy")).refused);
+  } finally {
+    buy.disabled = false;
+  }
+});
+document.getElementById("pane-again").addEventListener("click", () => refresh());
+// Its new state at once, the command answering after it; a second click meanwhile asks nothing.
+// Answered, the shell's word: a press it took for the same one, or a start that failed, shows (D68).
+document.getElementById("record").addEventListener("click", async () => {
+  if (recordAsked !== null) return;
+  recordAsked = !document.getElementById("record").classList.contains("live");
+  paintRecord(recordAsked, false);
+  try {
+    await window.__TAURI__.core.invoke("record");
+  } finally {
+    recordAsked = null;
+  }
+  const { recording, stopping, refused } = await window.__TAURI__.core.invoke("header");
+  paintRecord(recording, stopping);
+  paintRefused(refused);
+  // The recording says it started, or stopped, a moment later: then the header follows.
+  setTimeout(refresh, 1200);
+});
+// The header follows a recording started or stopped elsewhere — the tray, the shortcut — while
+// the window is shown: asked lightly, every second and a half.
+setInterval(async () => {
+  if (document.hidden || words === null) return;
+  const asked = await window.__TAURI__.core.invoke("header").catch(() => null);
+  if (asked === null) return;
+  lastStopped = asked.last ?? null;
+  readMakings();
+  const { recording, stopping, shortcut, refused } = asked;
+  takeAppearance(asked.appearance);
+  // The shortcut, granted or changed meanwhile: in the recording's tooltip and the empty state (D89).
+  recordKeys = shortcut ?? null;
+  paintRecord(recording, stopping);
+  paintRefused(refused);
+  const keys = document.getElementById("empty-keys");
+  keys.textContent = shortcut ?? "";
+  keys.hidden = !shortcut;
+}, 1500);
+refresh();
+// Coming back to the window draws it anew — unless who writes the minutes is being chosen there
+// and not yet saved: that choice stays.
+window.addEventListener("focus", () => {
+  // The assistant too: its answers are not drawn over.
+  const choosing = !document.getElementById("welcome").hidden
+    || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
+    || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
+    // The speakers being named (#1205): what is typed stays.
+    || document.getElementById("speakers-panel")
+    // Or one line's speaker (D131).
+    || document.getElementById("voice-panel");
+  // Back from a list's menu, not from elsewhere: nothing drawn anew (#944).
+  const menu = inMenu;
+  inMenu = false;
+  if (!choosing && !menu) refresh();
+});
+window.addEventListener("hashchange", (event) => {
+  // « Réglages » asked while Settings are drawn at one of their tabs: the same page — its tab's address kept,
+  // nothing drawn, what is typed stays (D123), as when Settings were one address. Only from that tab itself: from
+  // another address asked meanwhile (a meeting still opening), Settings are drawn anew, and that meeting's late
+  // answer is for an address left (AP).
+  if (location.hash === "#/settings" && drawnAddress?.startsWith("#/settings/") && new URL(event.oldURL).hash === drawnAddress
+    && !document.getElementById("settings").hidden) {
+    history.replaceState(null, "", drawnAddress);
+    return;
+  }
+  // Another address: the page still shown, or its agreement, acts on its own meeting: no press and
+  // no focus there until what was asked is drawn — never one sent for a meeting left.
+  leavePage();
+  document.getElementById("pane-said").hidden = true;
+  notShown(false);
+  serviceAnswer = null;
+  for (const path of Object.values(guided)) {
+    path.answers = new Map();
+    path.chosen = {};
+    path.advanced = null;
+  }
+  if (nameRefused) paneSays(nameRefused);
+  nameRefused = null;
+  // Another address: the assistant, shown again, is drawn anew — even if the drawing that left it was cut short.
+  delete document.getElementById("welcome").dataset.shown;
+  refresh();
+  window.scrollTo(0, 0);
+});
