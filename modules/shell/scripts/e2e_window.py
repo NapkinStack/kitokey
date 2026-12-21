@@ -20439,7 +20439,10 @@ STORE_BOXES = ("const boxes = [...document.querySelectorAll('#settings *')].filt
                "for (const walk = document.createTreeWalker(document.getElementById('settings') ?? document.createElement('i'), NodeFilter.SHOW_TEXT); walk.nextNode();) {"
                "  const n = walk.currentNode; if (!n.textContent.trim() || !n.parentElement.offsetParent) continue;"
                "  const range = document.createRange(); range.selectNodeContents(n);"
-               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }")
+               "  for (const r of range.getClientRects()) boxes.push({top: r.top, bottom: r.bottom, what: n.textContent.trim()}); }"
+               # A control drawn as a card — an engine's option (D219) — is one box whole: an edge through its padding cuts it.
+               "for (const e of document.querySelectorAll('#settings .engine-card, #settings button, #settings label')) if (e.offsetParent) {"
+               "  const r = e.getBoundingClientRect(); boxes.push({top: r.top, bottom: r.bottom, what: e.className || e.tagName}); }")
 
 
 def png_size(file: Path) -> tuple[int, int]:
@@ -20552,7 +20555,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
         " cut: [...document.querySelectorAll('#groups li *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),"
         " here: document.getElementById('minutes-here')?.checked ?? null,"
         " confidential: ((b) => b ? b.getAttribute('aria-pressed') === 'true' : null)(document.getElementById('confidential-switch')),"
-        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => r.top < innerHeight && r.bottom > innerHeight).map(r => r.what); })(),"
+        " crossing: (() => { " + STORE_BOXES + " return boxes.filter(r => (r.top < innerHeight && r.bottom > innerHeight) || (r.top < 0 && r.bottom > 0))"
+        ".map(r => `${r.top < 0 ? 'top' : 'bottom'}: ${r.what}`); })(),"
         " above: [...shown('#settings section.card').filter(s => s.getBoundingClientRect().top < 0 && s.getBoundingClientRect().bottom > 0"
         " && ![...s.querySelectorAll('h2')].some(h => ['Moteurs', 'Engines'].includes(h.textContent))).map(s => s.querySelector('h2')?.textContent ?? 'SECTION'),"
         " ...[...document.querySelectorAll('#settings *')].filter(e => e.offsetParent && (!e.children.length || e.matches('select'))"
@@ -20678,8 +20682,13 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
                 "const crosses = (y, clear = 0) => boxes.some(r => r.top + scrollY < y && r.bottom + scrollY > y - clear);"
                 "const tabs = document.querySelector('#settings [role=tablist]');"
                 "const to = Math.min(Math.floor(tabs.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight - innerHeight);"
-                "const fits = [...Array(Math.max(0, to + 1)).keys()].find(y => !crosses(y) && !crosses(y + innerHeight, 8));"
-                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} (page px), the bottom across a control or a line of text` : null;"
+                "const clear = y => !crosses(y) && !crosses(y + innerHeight, 8);"
+                "let fits = [...Array(Math.max(0, to + 1)).keys()].find(clear);"
+                # None with the tabs whole — the Mac's 900 points (D140, the coordinator, 2026-12-21) —: the tabs wholly out
+                # of the image, at the first scroll past them where both edges fall between two rows. Never a tab cut.
+                "const past = Math.ceil(tabs.getBoundingClientRect().bottom + scrollY), last = document.documentElement.scrollHeight - innerHeight;"
+                "if (fits === undefined) fits = [...Array(Math.max(0, last - past + 1)).keys()].map(y => y + past).find(clear);"
+                "window.storeFit = fits === undefined ? `no scroll fits: the top in 0..${to} or ${past}..${last} (page px), an edge across a control or a line of text` : null;"
                 "scrollTo(0, fits ?? 0); document.documentElement.style.overflow = 'hidden'")
             time.sleep(0.4)
             nothing_private(browser, f"{short}/4-settings")
@@ -20863,7 +20872,8 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     # (the coordinator, 2026-11-21, after #1081's longer Tester line left no offset with the card's top whole).
     check("Settings' shot cuts no text or control at its top, nor the card above its models (D103)", len(above) == 2 and not any(above.values()), above)
     crossing = {shot: page["crossing"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot: the card under its models goes on past the image's edge between two rows, never through a control or a line of text (D103)",
+    check("Settings' shot: neither of its edges goes through a control, a tab or a line of text; the card under its models goes on past"
+          " the bottom edge between two rows (D103, D140)",
           len(crossing) == 2 and not any(crossing.values()),
           {shot: {"crossing": crossing[shot], "fit": shown[shot]["fit"]} for shot in crossing})
     # What only a run has — a loopback address, its stand-ins' ports — never on a buyer's screen.
@@ -20892,9 +20902,12 @@ def store_pass(now: dt.datetime, shots_in: str, size: tuple[int, int], label: st
     # enregistrement », then the models, their heading in Microsoft's « top two-thirds » for what matters. D103's
     # « models at the top » was a scroll of one long page; the tab is that page now.
     framed = {shot: page["framed"] for shot, page in shown.items() if shot.endswith("4-settings.png")}
-    check("Settings' shot from its tab's top: the five tabs whole in the image, then « Après un enregistrement », then the models,"
+    # On the Mac (D140, the coordinator, 2026-12-21): when no scroll keeps them whole, the five tabs wholly out of the image.
+    check("Settings' shot from its tab's top: the five tabs whole in the image"
+          + ("; or wholly above it" if below else "") + ", then « Après un enregistrement », then the models,"
           " their heading in the image's top two-thirds (D123, D103)",
-          len(framed) == 2 and all(len(f["tabs"]) == 5 and all(0 <= t < b <= height / 3 for t, b in f["tabs"])
+          len(framed) == 2 and all(len(f["tabs"]) == 5 and (all(0 <= t < b <= height / 3 for t, b in f["tabs"])
+                                                            or (below and all(b <= 0 for _, b in f["tabs"])))
                                    and f["after"] is not None and f["models"] is not None
                                    and max(b for _, b in f["tabs"]) <= f["after"] < f["models"] < height * 2 / 3 for f in framed.values()), framed)
 

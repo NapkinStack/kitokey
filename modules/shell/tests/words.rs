@@ -2142,7 +2142,7 @@ fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
 
 /// The names a meeting's page shows in its cards' chips (D160, accepted after D145: « the meta line is a
 /// chip […] with the model's name »): the one technical word a Store shot may show, a line of its own.
-const STORE_CHIPS: [&str; 2] = ["Qwen3 8b", "Whisper large v3 turbo"];
+const STORE_CHIPS: [&str; 2] = ["Qwen3 8B", "Whisper large v3 turbo"];
 
 /// D176: the Store shots, as each page drew them — their words beside them in `docs/store/shots/<en|fr>/`,
 /// and the Mac App Store's in `docs/store/shots/mac/<en|fr>/` (D140), written by the e2e's `store_shots` — say
