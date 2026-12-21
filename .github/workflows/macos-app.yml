@@ -37,6 +37,8 @@ jobs:
     name: macOS — the app
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      uploaded: ${{ steps.store.outputs.uploaded }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -243,6 +245,7 @@ jobs:
       # distribution certificate given to a branch's code, no unmerged build uploaded (coordinator, 2026-12-19) —
       # and the upload named in the summary as not run, and why. The build number is the run's.
       - name: The app for the Mac App Store
+        id: store
         env:
           BUILD: ${{ github.run_number }}
           ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
@@ -310,16 +313,19 @@ jobs:
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
               --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
             upload="done"
+            echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi
           {
             echo "### The Mac App Store's build"
             echo "Kitokey $version, build $BUILD, commit $GITHUB_SHA: signed by $signer, packaged."
             echo "Upload to App Store Connect: $upload."
+            if [ "$upload" != done ]; then echo "TestFlight: not run: the upload did not run."; fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # D182's second criterion: the app's Whisper hears a sound and says where (D185). A runner whose
       # virtual machine offers no Metal device passes on the processor with a warning, never as Metal's proof.
       - name: Whisper on the Mac, and where it ran
+        id: whisper
         run: |
           model=$RUNNER_TEMP/ggml-small-q8_0.bin
           # The model the app offers as « faster », its sum as the shell's registry holds it.
@@ -349,6 +355,7 @@ jobs:
       # headset condition, heard by the Metal build and by the processor build — the module built without
       # `metal` — then words wrong (bench/counts.py), Metal at most one point above, each word at its time.
       - name: Whisper on Metal against the processor, words wrong and their times
+        id: metal
         if: steps.changed.outputs.whisper == 'true'
         env:
           # piper's onnxruntime has no wheel past Python 3.14; the runner's own is newer.
@@ -403,9 +410,46 @@ jobs:
           EOF
 
       - name: The app, kept for the colleagues
+        id: kept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kitokey-macos-arm64
           path: dist/install/Kitokey-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
+
+      # D140: a build uploaded, then failed by a check after it, is not offered on TestFlight; the summary says which.
+      - name: TestFlight, skipped after a failed check
+        if: failure() && steps.store.outputs.uploaded == 'true'
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 modules/install/mac/skipped.py .github/workflows/macos-app.yml >>"$GITHUB_STEP_SUMMARY"
+
+  # D140's first criterion: the build the app job uploaded, once App Store Connect has processed it, offered on
+  # TestFlight to the internal testers (mac/testflight.py). Calls to an API alone: a Linux runner.
+  testflight:
+    name: macOS — TestFlight
+    needs: app
+    if: needs.app.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build, offered to the internal testers
+        env:
+          BUILD: ${{ github.run_number }}
+          ASC_ISSUER: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_ISSUER_ID || '' }}
+          ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
+          ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
+        run: |
+          apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
+          if ! python3 modules/install/mac/testflight.py "$apple_id" "$BUILD" >"$RUNNER_TEMP/said"; then
+            cat "$RUNNER_TEMP/said"
+            echo "TestFlight, build $BUILD, commit $GITHUB_SHA: failed, see the log." >>"$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/said"
+          said=$(tail -n 1 "$RUNNER_TEMP/said")
+          echo "TestFlight, build $BUILD, commit $GITHUB_SHA: $said." >>"$GITHUB_STEP_SUMMARY"
