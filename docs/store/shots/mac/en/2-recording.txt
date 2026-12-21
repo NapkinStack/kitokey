@@ -2,7 +2,7 @@ Stop recording
 
 This week
 Weekly team check-in
-Mon, Dec 21 · 2:04 PM
+Mon, Dec 21 · 2:03 PM
 Recording
 Last week
 Weekly product review
@@ -27,7 +27,7 @@ Wed, Dec 9 · 9:30 AM
 143 MB
 ·
 7 meetings
-Mon, Dec 21 · 2:04 PM
+Mon, Dec 21 · 2:03 PM
 Weekly team check-in
 Recording
 
@@ -35,7 +35,7 @@ Share
 Confidential
 Nothing leaves this computer
 Meeting details
-00:01:01
+00:01:00
 You (your microphone)
 Others (the call’s audio)
 SUMMARY
