@@ -25,6 +25,9 @@ info = {
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": sorted(words),
     "NSHighResolutionCapable": True,
+    # Export compliance (D140): HTTPS goes through macOS's own TLS, and the rest is authentication and integrity
+    # (HMAC, SHA-2, minisign's signatures): exempt, so App Store Connect asks nothing at each build.
+    "ITSAppUsesNonExemptEncryption": False,
     **words["en"],
 }
 with open(os.path.join(contents, "Info.plist"), "wb") as out:
