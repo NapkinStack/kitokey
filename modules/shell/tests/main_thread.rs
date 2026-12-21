@@ -4,11 +4,13 @@
 //! window frozen and nothing told. Read from the source: the race it guards is not one a test can
 //! make happen at will.
 
-const MAIN: &str = include_str!("../src/main.rs");
+mod shell_sources;
+
+static MAIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
 
 /// The body of `fn <name>(`, to its closing brace at the start of a line.
 fn body(name: &str) -> &'static str {
-    body_in(MAIN, name)
+    body_in(&MAIN, name)
 }
 
 fn body_in<'a>(source: &'a str, name: &str) -> &'a str {

@@ -2,6 +2,9 @@
 
 use std::path::PathBuf;
 
+mod shell_sources;
+mod words_sources;
+
 use kitokey_shell::{
     recording::{Said, Source},
     settings::Refused,
@@ -1134,34 +1137,12 @@ fn the_announcement_is_in_the_meetings_language_when_it_says_french_or_english_e
     assert_eq!(announcement(None, Language::English), english);
 }
 
-/// `src/words/` as one text (D237): its `mod.rs`, then each topic in the order `mod.rs` declares it, which
-/// rustfmt sorts by name. Every file of the folder is a declared topic.
-fn words_source() -> String {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/words/");
-    let root = std::fs::read_to_string(format!("{folder}mod.rs")).unwrap();
-    let topics: Vec<String> = root
-        .lines()
-        .filter_map(|line| line.strip_prefix("mod ")?.strip_suffix(';').map(str::to_owned))
-        .collect();
-    let files = std::fs::read_dir(folder)
-        .unwrap()
-        .filter(|entry| entry.as_ref().unwrap().path().extension().is_some_and(|e| e == "rs"));
-    assert_eq!(
-        files.count(),
-        topics.len() + 1,
-        "every file of src/words/ is a topic mod.rs declares"
-    );
-    topics.iter().fold(root.clone(), |text, topic| {
-        text + &std::fs::read_to_string(format!("{folder}{topic}.rs")).unwrap()
-    })
-}
-
 /// The French sentences of `src/words/`, read from its structure: each string literal after the
 /// word `French` and before the next `English`, as every arm of the file is written. Its escapes
 /// (`\u{a0}`, `\u{202f}`, `\"`) are read as the compiler reads them. Also the literals after
 /// `English`, for the test to hold that the structure was read right.
 fn literals_by_language() -> (Vec<String>, Vec<String>) {
-    let source = words_source();
+    let source = words_sources::words();
     let (mut french, mut english) = (Vec::new(), Vec::new());
     let mut in_french = false;
     let mut word = String::new();
@@ -1335,7 +1316,7 @@ fn context(comment: &str) -> bool {
 /// Every sentence of `src/words/`: each string literal of a function, its escapes read as the
 /// compiler reads them, with the comment that covers it.
 fn sentences() -> Vec<Sentence> {
-    sentences_in(&words_source())
+    sentences_in(&words_sources::words())
 }
 
 /// The sentences of a source written as `src/words/` is.
@@ -2396,17 +2377,10 @@ fn a_stop_says_how_long_was_recorded_agreed_in_french_and_no_session_in_a_failur
     }
 }
 
-fn main_rs() -> String {
-    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs"))
-        .unwrap()
-        // A checkout on Windows ends its lines otherwise.
-        .replace("\r\n", "\n")
-}
-
-/// Each `#[tauri::command…]` of the shell's `main.rs`, whatever its arguments: its signature, then
+/// Each `#[tauri::command…]` of the shell's program, whatever its arguments: its signature, then
 /// its body.
 fn commands() -> Vec<(String, String)> {
-    main_rs()
+    shell_sources::shell()
         .split("#[tauri::command")
         .skip(1)
         .map(|command| {
@@ -2420,7 +2394,7 @@ fn commands() -> Vec<(String, String)> {
 
 /// The structs of `main.rs` the page is handed: each with its fields, name and type.
 fn payloads() -> Vec<(String, Vec<(String, String)>)> {
-    let source = main_rs();
+    let source = shell_sources::shell();
     let mut found = Vec::new();
     let mut lines = source.lines().peekable();
     while let Some(line) = lines.next() {
@@ -2521,7 +2495,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
         }
     }
     assert!(read >= 4, "{read} fields read: the structs are no longer read as written");
-    let source = main_rs();
+    let source = shell_sources::shell();
     assert!(source.contains("let said = |why: &String| words::shown_detail(why, developer);"));
     assert_eq!(
         source.matches("(named(folder), said(why))").count(),
@@ -2532,7 +2506,7 @@ fn an_answer_holds_a_failure_as_a_sentence_or_for_developer_mode_never_as_raw_te
 
 #[test]
 fn the_settings_files_path_stays_out_of_what_a_command_keeps_of_a_failure() {
-    let source = main_rs();
+    let source = shell_sources::shell();
     let reread = &source[source.find("fn reread(&self)").unwrap()..];
     let reread = &reread[..reread.find("\n    }\n").unwrap()];
     // Every route starts here, the transcript's and the minutes' that keep it for developer mode.
@@ -3141,7 +3115,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
 
 #[test]
 fn a_notification_s_title_holds_50_characters() {
-    let source = words_source();
+    let source = words_sources::words();
     // Read over the whole file, not line by line: a signature may span several lines.
     let notifying: Vec<_> = source
         .match_indices("fn ")
@@ -3198,7 +3172,11 @@ fn every_sentence_of_the_window_is_read_by_the_code() {
             code += &std::fs::read_to_string(path).unwrap();
         }
     }
-    for entry in std::fs::read_dir(format!("{root}/src")).unwrap() {
+    // The shell's sources, its program's areas in `src/app/` (D236) with them.
+    let sources = std::fs::read_dir(format!("{root}/src"))
+        .unwrap()
+        .chain(std::fs::read_dir(format!("{root}/src/app")).unwrap());
+    for entry in sources {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "rs") {
             code += &std::fs::read_to_string(path).unwrap();

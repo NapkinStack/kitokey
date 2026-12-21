@@ -2,7 +2,9 @@
 //! as after a Refaire, started on a number given, and ended as Kitokey quits. Read from the source:
 //! `main.rs` is the binary's, which no test reaches; `tests/telling.rs` holds what each start does.
 
-const MAIN: &str = include_str!("../src/main.rs");
+mod shell_sources;
+
+static MAIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
 
 /// The body of `fn <name>(`, to its closing brace at the start of a line (as `tests/main_thread.rs`).
 fn body(name: &str) -> &'static str {
