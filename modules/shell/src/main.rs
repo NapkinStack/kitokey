@@ -4791,8 +4791,11 @@ fn time_left(shell: &Shell, settings: &Settings) -> HashMap<String, u64> {
         let steps = next(&folder).map(|minutes| vec![(Step::Minutes, minutes, None)]);
         making.push((folder, steps));
     }
-    let writing = shell.writing_minutes.lock().unwrap().clone();
-    let minutes_by = shell.minutes_by.lock().unwrap().clone();
+    // Under one hold, as `makings` reads them: never a meeting with no model, nor the next one's (#1754).
+    let (writing, minutes_by) = {
+        let writing = shell.writing_minutes.lock().unwrap();
+        (writing.clone(), shell.minutes_by.lock().unwrap().clone())
+    };
     if let (Some(folder), Some((model, _, since))) = (writing, minutes_by) {
         making.push((folder, Some(vec![(Step::Minutes, model, Some(since.elapsed().as_secs_f64()))])));
     }
