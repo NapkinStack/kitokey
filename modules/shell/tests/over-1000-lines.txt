@@ -3,4 +3,4 @@
 # line is lowered to its new count, or removed once it is within 1000. Never add a line: split the file.
 3324 tests/words.rs
 2712 tests/look.rs
-1036 ui/window.css
+1034 ui/window.css

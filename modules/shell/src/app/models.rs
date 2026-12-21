@@ -31,7 +31,7 @@ pub(crate) fn published_named(index: usize) -> Option<Published> {
 }
 
 /// A model named for a trial: its address, its size in bytes and its SHA-256, separated by spaces.
-fn published_from(named: &str) -> Option<Published> {
+pub(crate) fn published_from(named: &str) -> Option<Published> {
     let [address, bytes, sha256] = named.split(' ').collect::<Vec<_>>()[..] else {
         return None;
     };
@@ -335,7 +335,7 @@ pub(crate) fn relabel(app: &AppHandle) {
 
 /// The default models still to fetch, and their bytes (D221): the default transcription model when it
 /// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
-fn first_models(app: &AppHandle) -> (bool, bool, Vec<Published>, u64) {
+pub(crate) fn first_models(app: &AppHandle) -> (bool, bool, Vec<Published>, u64) {
     let settings = app.state::<Shell>().settings();
     let whisper = settings.model == Settings::default().model && !settings.model.is_file();
     let llm = !llm_here() && llm_published().is_some();

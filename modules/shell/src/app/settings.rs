@@ -139,7 +139,7 @@ pub(crate) fn registry_address() -> String {
 /// drawn again with it. Refused, the list held stays; the page says it once, an error the first
 /// time and `false` after (#826). With no key built in nothing is asked (D56).
 #[tauri::command]
-async fn registry_refresh() -> Result<bool, ()> {
+pub(crate) async fn registry_refresh() -> Result<bool, ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
     let read = tauri::async_runtime::spawn_blocking(move || held_list().read_again(&address, registry::PUBLIC_KEY)).await;
