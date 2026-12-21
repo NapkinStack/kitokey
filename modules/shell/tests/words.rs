@@ -2315,7 +2315,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
             {
                 assert!(
                     [
-                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64"
+                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64", "bool"
                     ]
                     .contains(&name)
                         || structs.iter().any(|known| known == name),

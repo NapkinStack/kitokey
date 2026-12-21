@@ -518,23 +518,11 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   engineSaid.append(element("span", "name", `${modelSaid(minutes.llm_model)} · ${words.offered_llm_size}`), element("span", "says", words.offered_llm_good));
   engineRow.append(engineSaid, element("span", "state"));
   offered.append(engineRow);
-  // The list read again from where it is kept, only on this click, its host shown (D40): read,
-  // the page is drawn with it; refused, the list above stays, and it is said — signed by the
-  // decider's key alone, built in since D56.
-  const refreshed = element("p", "says");
+  // The list read again when Settings open, with no button (D221): refused, said here once, under
+  // the panel's fold so that it is seen folded too (#826).
+  const refreshed = element("p", "says", listRefused ? words.offered_refresh_failed : "");
   refreshed.id = "offered-refreshed";
   refreshed.setAttribute("role", "status");
-  const refresh_ = element("button", "button secondary", fill(words.offered_refresh, shown.registry_host));
-  refresh_.type = "button";
-  refresh_.id = "offered-refresh";
-  refresh_.addEventListener("click", async () => {
-    waiting(refresh_, true);
-    refreshed.textContent = "";
-    const read = await window.__TAURI__.core.invoke("registry_refresh").then(() => true, () => false);
-    if (read) return refresh();
-    waiting(refresh_, false);
-    refreshed.textContent = words.offered_refresh_failed;
-  });
   // Folded at first (#782): a disclosure (ARIA APG), as « Avancé », left as the user leaves it when
   // the page is drawn again — a download running in it goes on either way.
   const offeredToggle = element("button", "disclose-advanced");
@@ -542,7 +530,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   offeredToggle.id = "offered-toggle";
   offeredToggle.setAttribute("aria-controls", "offered");
   offeredToggle.append(icon("chevron-right"), element("span", "", words.offered_title));
-  const offeredPanel = [offered, refresh_, refreshed];
+  const offeredPanel = [offered];
   const unfoldOffered = (now) => {
     offeredOpen = now;
     offeredToggle.setAttribute("aria-expanded", String(now));
@@ -551,7 +539,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   };
   offeredToggle.addEventListener("click", () => unfoldOffered(!offeredOpen));
   unfoldOffered(offeredOpen);
-  hereBox.append(offeredToggle, ...offeredPanel);
+  hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered);
   const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], (job) => save({ auto: job }));
   models.append(step, minutesStep, element("p", "says", words.models_note), told);

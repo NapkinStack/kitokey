@@ -91,6 +91,8 @@ window.addEventListener("focus", () => {
   if (!choosing && !menu) refresh();
 });
 window.addEventListener("hashchange", (event) => {
+  // Settings opened from elsewhere, not a tab of theirs: the list read again (D221).
+  if (location.hash.startsWith("#/settings") && !new URL(event.oldURL).hash.startsWith("#/settings")) listReadAgain();
   // « Réglages » asked while Settings are drawn at one of their tabs: the same page — its tab's address kept,
   // nothing drawn, what is typed stays (D123), as when Settings were one address. Only from that tab itself: from
   // another address asked meanwhile (a meeting still opening), Settings are drawn anew, and that meeting's late

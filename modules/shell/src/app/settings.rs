@@ -121,12 +121,12 @@ pub(crate) struct Offered {
 /// The models Settings offer: the list shipped, or the one read again on the user's gesture
 /// until Kitokey quits (D40, ADR-0010).
 pub(crate) fn offered() -> Vec<registry::Listed> {
-    offered_list().read().unwrap().clone()
+    held_list().listed()
 }
 
-pub(crate) fn offered_list() -> &'static std::sync::RwLock<Vec<registry::Listed>> {
-    static LIST: std::sync::OnceLock<std::sync::RwLock<Vec<registry::Listed>>> = std::sync::OnceLock::new();
-    LIST.get_or_init(|| std::sync::RwLock::new(registry::shipped()))
+fn held_list() -> &'static registry::Held {
+    static HELD: std::sync::OnceLock<registry::Held> = std::sync::OnceLock::new();
+    HELD.get_or_init(registry::Held::shipped)
 }
 
 /// Where the list is read again from — or, for whoever tries Kitokey, `KITOKEY_REGISTRY`.
@@ -134,22 +134,27 @@ pub(crate) fn registry_address() -> String {
     std::env::var("KITOKEY_REGISTRY").unwrap_or_else(|_| registry::ADDRESS.to_owned())
 }
 
-/// Reads the list again, on the user's click in Settings — its host shown on the button. Taken,
-/// signed by the key built in, it is offered until Kitokey quits; refused, the list offered
-/// stays, and the page says so. With no key built in the page offers no click (D56).
+/// Reads the list again when Settings open, with no gesture (D221): taken only signed by the key
+/// built in and newer than the one held, it is offered until Kitokey quits — `true`, the page is
+/// drawn again with it. Refused, the list held stays; the page says it once, an error the first
+/// time and `false` after (#826). With no key built in nothing is asked (D56).
 #[tauri::command]
-pub(crate) async fn registry_refresh() -> Result<(), ()> {
+async fn registry_refresh() -> Result<bool, ()> {
     let address = registry_address();
     let host = registry::host(&address).to_owned();
-    let read = tauri::async_runtime::spawn_blocking(move || registry::fetch(&address, registry::PUBLIC_KEY, 0)).await;
-    match read.unwrap_or_else(|error| Err(error.to_string())) {
-        Ok(fetched) => {
-            tracing::info!(host = %host, models = fetched.listed.len(), "shell.registry_read");
-            *offered_list().write().unwrap() = fetched.listed;
-            Ok(())
+    let read = tauri::async_runtime::spawn_blocking(move || held_list().read_again(&address, registry::PUBLIC_KEY)).await;
+    match read.unwrap_or_else(|error| registry::ReadAgain::Refused(error.to_string())) {
+        registry::ReadAgain::Taken => {
+            tracing::info!(host = %host, models = offered().len(), "shell.registry_read");
+            Ok(true)
         }
-        Err(detail) => {
-            tracing::warn!(host = %host, detail = %detail, "shell.registry_refused");
+        registry::ReadAgain::Kept => Ok(false),
+        registry::ReadAgain::Again(detail) => {
+            tracing::warn!(host = %host, detail = %detail, said = false, "shell.registry_refused");
+            Ok(false)
+        }
+        registry::ReadAgain::Refused(detail) => {
+            tracing::warn!(host = %host, detail = %detail, said = true, "shell.registry_refused");
             Err(())
         }
     }
@@ -207,10 +212,8 @@ pub(crate) struct SettingsShown {
     transcription_model: Option<String>,
     transcription_agreed: Option<String>,
     models: Vec<Model>,
-    /// The short list of models to download, each said by what it is good for (D37), and the
-    /// host it is read again from on the user's gesture (D40).
+    /// The short list of models to download, each said by what it is good for (D37).
     offered: Vec<Offered>,
-    registry_host: String,
     /// The services that hear, offered by name (D63).
     hearing: Vec<providers::Hearing>,
     /// The language meetings are spoken in, none: detected; and those offered first (D65).
@@ -324,7 +327,6 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         transcription_model: settings.transcription_model.clone(),
         transcription_agreed: settings.transcription_agreed.clone(),
         models,
-        registry_host: registry::host(&registry_address()).to_owned(),
         hearing: providers::hearing(),
         meeting_language: settings.meeting_language.clone(),
         languages: spoken::OFFERED.to_vec(),

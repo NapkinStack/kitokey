@@ -161,6 +161,21 @@ function placeBack(place) {
 // `again`: the list's address drawn once more after a page gone — never more than once.
 // Whoever asked: a drawing still the current one that fails says so; one superseded answers for
 // nothing. The failure goes on to `page_failed`, with its stack.
+// The signed list read again, with no gesture, as Settings open (D221): a newer one taken, Settings are
+// drawn again with it; refused, it is said once — the shell answers `false` to a refusal already said
+// (#826). Its answer late, once Settings are left, draws nothing.
+async function listReadAgain() {
+  listRefused = false;
+  const taken = await window.__TAURI__.core.invoke("registry_refresh").catch(() => null);
+  if (!location.hash.startsWith("#/settings")) return;
+  if (taken === null) {
+    listRefused = true;
+    const said = document.getElementById("offered-refreshed");
+    if (said) said.textContent = words.offered_refresh_failed;
+  }
+  else if (taken) refresh();
+}
+
 async function refresh(again = false) {
   const mine = ++drawing;
   const place = placeOf();

@@ -96,6 +96,59 @@ pub struct Fetched {
     pub signed_at: u64,
 }
 
+/// The list Settings offer, and the time its signature says: the one shipped at start, then the
+/// newest read again and taken, until Kitokey quits. A refusal is said once (D221, #826).
+pub struct Held {
+    held: std::sync::RwLock<(Vec<Listed>, u64)>,
+    said: std::sync::atomic::AtomicBool,
+}
+
+/// What reading the list again did to the list held.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReadAgain {
+    /// A newer list taken: the page is drawn again with it.
+    Taken,
+    /// The list held stays, nothing to say: the same one read again.
+    Kept,
+    /// Refused, said for the first time: why, for the logs.
+    Refused(String),
+    /// Refused again, already said: why, for the logs alone.
+    Again(String),
+}
+
+impl Held {
+    pub fn new(listed: Vec<Listed>, signed_at: u64) -> Self {
+        Self {
+            held: std::sync::RwLock::new((listed, signed_at)),
+            said: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    /// The list shipped, at the time its signature says.
+    pub fn shipped() -> Self {
+        Self::new(shipped(), shipped_signed_at())
+    }
+
+    /// The list held, as Settings offer it.
+    pub fn listed(&self) -> Vec<Listed> {
+        self.held.read().unwrap().0.clone()
+    }
+
+    /// Reads the list again from `address` under `key`, against the time of the one held.
+    pub fn read_again(&self, address: &str, key: Option<&str>) -> ReadAgain {
+        let at = self.held.read().unwrap().1;
+        match fetch(address, key, at) {
+            Ok(fetched) if fetched.signed_at > at => {
+                *self.held.write().unwrap() = (fetched.listed, fetched.signed_at);
+                ReadAgain::Taken
+            }
+            Ok(_) => ReadAgain::Kept,
+            Err(why) if self.said.swap(true, std::sync::atomic::Ordering::Relaxed) => ReadAgain::Again(why),
+            Err(why) => ReadAgain::Refused(why),
+        }
+    }
+}
+
 /// The time the shipped list's signature says it was signed at: the list held when Kitokey starts.
 pub fn shipped_signed_at() -> u64 {
     signed_at(include_str!("../registry/models.json.minisig")).expect("the shipped signature says its time: the shell's tests read it")
