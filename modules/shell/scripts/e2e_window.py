@@ -3152,6 +3152,19 @@ def first_run_screens(now: dt.datetime) -> None:
                     marked = wait_for(browser, lambda b: "welcomed = true" in window.file.read_text(), 5)
                     check("welcomed is written as soon as it is shown, nothing else", marked and "minutes_provider" not in window.file.read_text(), window.file.read_text())
                 check(f"{lang}: (1) D218's title, shot 5's", browser.execute_script(title) == words, browser.execute_script(title))
+                # D228, criterion 2: « Direction 1 »'s motion ends within 5 s (WCAG 2.2 SC 2.2.2), read from its computed
+                # timing, never from when it is looked at; nothing else of the screen moves on arrival but the progress.
+                timed = browser.execute_script(
+                    "const p = document.getElementById('first-promise'), s = p?.querySelector('svg.empty-picture'); if (!s) return null;"
+                    " const ms = (v) => v.split(',').map((t) => parseFloat(t) * (t.trim().endsWith('ms') ? 1 : 1000));"
+                    " const ends = [...s.querySelectorAll('*')].map((e) => getComputedStyle(e)).filter((c) => c.animationName !== 'none')"
+                    "   .map((c) => { const d = ms(c.animationDuration), w = ms(c.animationDelay), n = c.animationIterationCount.split(',');"
+                    "     return Math.max(...d.map((x, i) => (w[i] ?? w[0]) + x * (n[i] === 'infinite' ? Infinity : parseFloat(n[i] ?? n[0])))); });"
+                    " const others = [...p.querySelectorAll('*')].filter((e) => !s.contains(e) && e !== s && !e.closest('[role=progressbar]')"
+                    "   && getComputedStyle(e).animationName !== 'none').map((e) => e.id || e.getAttribute('class'));"
+                    " return [ends.length > 0, Math.max(...ends), others]")
+                check(f"{lang}: (1) « Direction 1 » moves, then rests within 5 s; nothing else of the screen moves on arrival (D228 2)",
+                      bool(timed) and timed[0] and timed[1] <= 5000 and timed[2] == [], timed)
                 fetching = wait_for(browser, lambda b: "/model.bin" in asked, 5)
                 check(f"{lang}: (1) the downloads start at once, before any click (D221)", fetching, asked)
                 flowing.set()
