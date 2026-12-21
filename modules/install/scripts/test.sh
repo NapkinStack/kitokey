@@ -315,8 +315,8 @@ check("store.sh: the build number, the profile inside, each program signed then 
       and '--component "$app" /Applications' in store and '${installer:+--sign "$installer"}' in store, store)
 # TestFlight (D140 c1): testflight.py, against an App Store Connect played here — the build processed, then offered to
 # the internal groups that do not already take every build; never to an external one, never a build Apple refused.
-import base64, http.server, threading
-def testflight(states, encryption=False, errors=()):
+import base64, http.server, threading, time
+def testflight(states, encryption=False, errors=(), backoff="0"):
     seen = {"posted": [], "tokens": [], "asked": 0, "calls": 0}
     class Connect(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -324,6 +324,8 @@ def testflight(states, encryption=False, errors=()):
         def answer(self, code, body=None):
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
+            if code == 429:
+                self.send_header("Retry-After", "1")
             self.end_headers()
             if body is not None:
                 self.wfile.write(json.dumps(body).encode())
@@ -356,9 +358,11 @@ def testflight(states, encryption=False, errors=()):
         subprocess.run(f"openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out {key}",
                        shell=True, check=True)
         env = {**os.environ, "ASC_API": f"http://127.0.0.1:{server.server_port}", "ASC_EVERY": "0", "ASC_ISSUER": "issuer-1",
-               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read(), "ASC_BACKOFF": "0"}
+               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read(), "ASC_BACKOFF": backoff}
+        took = time.monotonic()
         done = subprocess.run([sys.executable, os.path.join(mac, "testflight.py"), "6848149285", "659"],
                               capture_output=True, text=True, env=env, timeout=60)
+        seen["took"] = time.monotonic() - took
         subprocess.run(f"openssl pkey -in {key} -pubout -out {key}.pub", shell=True, check=True)
         signed = False
         if seen["tokens"] and seen["tokens"][0].startswith("Bearer "):
@@ -391,9 +395,14 @@ check("it waits for the build's processing, then offers it to the internal group
 done, seen, _ = testflight(["PROCESSING", "INVALID"])
 check("a build App Store Connect refused is offered to no one, and the run says so",
       done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
-done, seen, _ = testflight(["VALID"], errors=(503, 503))
-check("App Store Connect answering 503 twice: asked again, three times at most, then the build offered",
-      done.returncode == 0 and seen["calls"] == 4 and len(seen["posted"]) == 1, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(503, 503), backoff="0.01")
+check("App Store Connect answering 503 twice: asked again, three times at most, each wait twice the last, then the build offered",
+      done.returncode == 0 and seen["calls"] == 4 and len(seen["posted"]) == 1
+      and "503, asked again in 0.01 s" in done.stdout and "503, asked again in 0.02 s" in done.stdout, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(429,), backoff="0.01")
+check("App Store Connect answering 429: asked again after its Retry-After, then the build offered",
+      done.returncode == 0 and seen["calls"] == 3 and len(seen["posted"]) == 1
+      and "429, asked again in 1 s" in done.stdout and seen["took"] >= 1, [done, seen])
 done, seen, _ = testflight(["VALID"], errors=(503, 503, 503))
 check("a third 503 fails the run, asked no more", done.returncode != 0 and seen["calls"] == 3 and not seen["posted"] and "503" in done.stderr,
       [done, seen])
