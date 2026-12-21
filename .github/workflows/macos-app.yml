@@ -208,8 +208,8 @@ jobs:
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app" --args --window
           running_sandboxed "$since"
-          # The sandbox is applied as the shell starts, before code of its own runs: a helper it starts comes
-          # after, and, signed to inherit alone, runs in that sandbox or is ended (its crash report read below).
+          # A helper the shell starts, signed to inherit alone, inherits its sandbox (Apple, « Enabling App Sandbox
+          # Inheritance »). Assumed, not observed: it starts after the sandbox, applied as the shell starts.
           # The shell the only Kitokey running: the helper's parent. AMFI's line, the kernel's, names no parent.
           for _ in $(seq 10); do
             helper=$(kernel "$since" 'eventMessage CONTAINS "MacOS/kitokey-capture"' \
