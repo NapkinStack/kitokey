@@ -17,4 +17,3 @@ and no one asked their owners (the decider, 2026-11-26):
 - Google Calendar — [Workspace branding](https://knowledge.workspace.google.com/admin/getting-started/brand-your-internal-communications-with-google-workspace): elements for an organisation's internal communications; « Don't copy or imitate Google's trade dress, including … product icons. »
 - OpenAI — [openai.com/brand](https://openai.com/brand/): « Use the logo exactly as provided » · not « without permission or outside OpenAI's terms ».
 - Mistral AI — [mistral.ai/brand](https://mistral.ai/brand): « Partners and collaborators are welcome to use our brand. » — Kitokey is neither; awaiting the decider.
-- Ollama — no brand page; its repository is MIT, which does not name its marks; awaiting the decider.

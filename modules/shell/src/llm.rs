@@ -1,9 +1,14 @@
 //! `kitokey-llm` (D143, ADR-0020): llama.cpp's server, built with the package, writes the minutes on
-//! this computer when Ollama does not answer and its model is here. The shell starts it on
+//! this computer when its model is here — the one engine of this computer Kitokey writes with (D219). The shell starts it on
 //! 127.0.0.1 when a summary needs it, checks it ready (`GET /health`, as llama.cpp's server
 //! answers it) — once more with `--device none`, on the processor, when it ended before it was
-//! ready, as a graphics card that fails it makes it do (D184) —, and stops it once idle — Ollama's own `keep_alive` default, five minutes
-//! (docs.ollama.com/faq, read on 2026-12-04) — and when Kitokey ends.
+//! ready, as a graphics card that fails it makes it do (D184) —, and stops it once idle — five minutes, the
+//! `keep_alive` default of the local engines it replaces (read on 2026-12-04) — and when Kitokey ends.
+//!
+//! It answers Kitokey alone (D220): each start draws a key of 256 bits, given to the engine through
+//! its environment (`LLAMA_API_KEY`, llama.cpp's `--api-key` without an argument any user of the computer
+//! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
+//! is held in memory only: never logged, never written.
 //!
 //! It answers Kitokey alone (D220): each start draws a key of 256 bits, given to the engine through
 //! its environment (`LLAMA_API_KEY`, llama.cpp's `--api-key` without an argument any user of the computer
@@ -31,8 +36,6 @@ use std::{
 };
 
 use crate::{
-    confidential::Wait,
-    engines::{State, Writing},
     model::{self, Failed, Published},
     store::{self, Store},
 };
@@ -50,7 +53,7 @@ pub const PID_FILE: &str = "kitokey-llm.pid";
 /// How long it may take to be ready: a 5 GB model read from a slow disk.
 pub const READY_WITHIN: Duration = Duration::from_secs(120);
 
-/// How long it stays idle before it is stopped: Ollama's `keep_alive` default.
+/// How long it stays idle before it is stopped: the local engines' usual `keep_alive` default.
 pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// How the engine is started.
@@ -559,29 +562,6 @@ mod job {
                 let _ = CloseHandle(process);
             }
         }
-    }
-}
-
-/// « Auto » to write, Ollama to install — silent, or elsewhere than this computer —: `kitokey-llm`
-/// instead when its model is `here`. Ollama answering is taken as before.
-pub fn instead(writing: Writing, here: bool) -> Writing {
-    if writing.state == State::Install && here {
-        Writing {
-            provider: MARKER.into(),
-            model: MODEL.into(),
-            state: State::Ready,
-        }
-    } else {
-        writing
-    }
-}
-
-/// A confidential meeting's writer (D60), Ollama silent or holding no model: `kitokey-llm` instead when
-/// its model is `here` (#1461). Ollama holding a model is taken as before.
-pub fn instead_of_silent(chosen: Result<(String, String), Wait>, here: bool) -> Result<(String, String), Wait> {
-    match chosen {
-        Err(Wait::Silent | Wait::Empty) if here => Ok((MARKER.into(), MODEL.into())),
-        chosen => chosen,
     }
 }
 

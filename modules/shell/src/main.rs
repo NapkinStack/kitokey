@@ -33,7 +33,7 @@ use kitokey_shell::cancel::Cancel;
 use kitokey_shell::microphone;
 use kitokey_shell::{
     autostart, canvas,
-    confidential::{self, Left, Wait, What},
+    confidential::{self, Left, What},
     context, correction, dates, desktop, engines, example, exporting, formats, keys,
     licence::{self, Licence},
     llm, log,
@@ -211,8 +211,8 @@ struct Shell {
     /// What had left before a meeting was said confidential, and to which host: said on its page
     /// while it stays so, until Kitokey quits (D60).
     left: Mutex<HashMap<PathBuf, Vec<Left>>>,
-    /// Confidential meetings whose minutes wait for Ollama: silent, or holding no model (D60).
-    ollama_waiting: Mutex<HashMap<PathBuf, Wait>>,
+    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
+    llm_waiting: Mutex<std::collections::HashSet<PathBuf>>,
     /// The model is coming.
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).
@@ -422,7 +422,6 @@ fn main() {
             transcription_tested,
             transcription_models,
             speech_installed,
-            ollama_pull_offered,
             llm_fetch,
             header,
             meeting_seen,
@@ -662,7 +661,7 @@ fn main() {
                 between: Mutex::default(),
                 speeds: Mutex::new(speeds_file().map(|file| speeds::read(&file)).unwrap_or_default()),
                 left: Mutex::default(),
-                ollama_waiting: Mutex::default(),
+                llm_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
                 llm_failed: Mutex::new(None),
@@ -2410,7 +2409,7 @@ fn meeting_models_shown(shell: State<'_, Shell>, name: String) -> Result<OwnMode
 
 /// What « Avancé » offers (D91), for a meeting or — none named — the next recording: Settings'
 /// choice first, then the Whisper models of this computer, SpeechAnalyzer where Settings hear by it,
-/// the service Settings set, and Ollama's models here. A meeting said confidential is offered no
+/// the service Settings set. A meeting said confidential is offered no
 /// service: it is made here alone, whatever is chosen (D60).
 #[derive(serde::Serialize)]
 struct ModelsOffered {
@@ -2424,8 +2423,6 @@ struct ModelsOffered {
     whisper: Vec<String>,
     apple: bool,
     service: Option<(String, String)>,
-    ollama_address: String,
-    ollama: Vec<String>,
     confidential: bool,
     chosen: meeting_models::Models,
     gone: Vec<meeting_models::Step>,
@@ -2438,8 +2435,8 @@ struct ModelsOffered {
     auto_writing: engines::Writing,
 }
 
-/// Read off the window's thread: Ollama asked for its models may take its two seconds, and a meeting's
-/// page asks it as it opens (D93) — never the window frozen meanwhile.
+/// Read off the window's thread: a meeting's page asks it as it opens (D93) — never the window
+/// frozen meanwhile.
 #[tauri::command]
 async fn models_offered(app: AppHandle, name: Option<String>) -> Result<ModelsOffered, Told> {
     let reading = app.clone();
@@ -2467,10 +2464,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
         None => (meeting_models::Models::default(), Vec::new(), false),
     };
     let file_name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
-    let base = ollama();
-    let ollama_listed = providers::ollama_listed(&base);
-    let ollama_models = ollama_listed.clone().unwrap_or_default();
-    let auto_writing = llm::instead(engines::writing(&base, || ollama_listed), llm_here());
+    let auto_writing = engines::writing(llm_here());
     // Said confidential: no service named anywhere (D60) — Settings' entry says who makes it here,
     // and a service the meeting chose is not shown chosen: it is said unused while it is confidential.
     let mut unused = Vec::new();
@@ -2488,7 +2482,7 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
             _ => Engine::Whisper,
         };
         let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-        let here = confidential::writer(named, &base, || Some(ollama_models.clone())).ok();
+        let here = confidential::writer(named, llm_here());
         (engine, None, here)
     } else {
         (
@@ -2511,8 +2505,6 @@ fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<ModelsOffer
         whisper,
         apple: settings.engine == Engine::SpeechAnalyzer,
         service: hearing,
-        ollama_address: providers::ollama_address(&base),
-        ollama: ollama_models,
         transcription_provider,
         transcription_model,
         minutes_provider,
@@ -2608,8 +2600,8 @@ fn confidential_set(app: AppHandle, shell: State<'_, Shell>, name: String, on: b
     confidential::mark(&folder, on).map_err(|error| shell.told(Failure::MeetingFile, error))?;
     tracing::info!(on, "shell.confidential");
     if !on {
-        // Waiting for Ollama no longer: the page offers them again, made as the settings say.
-        shell.ollama_waiting.lock().unwrap().remove(&folder);
+        // Waiting for the engine's model no longer: the page offers them again, made as the settings say.
+        shell.llm_waiting.lock().unwrap().remove(&folder);
         return Ok(confidential_of(&shell, &folder));
     }
     let mut left = confidential::left(&meeting::transcript(&folder), &read_minutes(&folder, shell.language()));
@@ -2884,8 +2876,8 @@ fn open_logs(shell: State<'_, Shell>) -> Result<(), Told> {
 
 /// What the agreement page shows before a meeting first leaves for a host (D11's fifth board):
 /// to whom, with which model, and what goes — the transcript, its length and how many words; the
-/// context the user attached, how many words —; the audio stays. And the models that would write
-/// the minutes on this computer instead.
+/// context the user attached, how many words —; the audio stays. And whether Kitokey's own engine
+/// could write them on this computer instead, its model here (D219).
 #[derive(serde::Serialize)]
 struct Agreement {
     host: String,
@@ -2893,7 +2885,7 @@ struct Agreement {
     seconds: f64,
     words: usize,
     context_words: Option<usize>,
-    ollama: Vec<String>,
+    here: bool,
 }
 
 #[tauri::command]
@@ -2915,10 +2907,6 @@ async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Result<Agreem
         .into_iter()
         .find(|listed| listed.folder == folder);
     let said_until = transcript.segments.iter().map(|segment| segment.end).fold(0.0, f64::max);
-    let base = ollama();
-    let ollama = tauri::async_runtime::spawn_blocking(move || providers::ollama_models(&base))
-        .await
-        .unwrap_or_default();
     Ok(Agreement {
         host: providers::host(&provider).unwrap_or(provider),
         model,
@@ -2928,7 +2916,7 @@ async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Result<Agreem
             .ok()
             .map(|context| words(&context))
             .filter(|&n| n > 0),
-        ollama,
+        here: llm_here(),
     })
 }
 
@@ -2970,19 +2958,19 @@ fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host: String, r
     Ok(())
 }
 
-/// Written on this computer instead: Ollama's model chosen for these minutes and the next ones;
-/// nothing is agreed to, nothing leaves.
+/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
+/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
 #[tauri::command]
-fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String, model: String) -> Result<(), Told> {
+fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
-    if model.trim().is_empty() {
-        return Err(shell.told(Failure::ModelUnnamed, "no model is named"));
+    if !llm_here() {
+        return Err(shell.told(Failure::ModelUnnamed, "Kitokey's own engine has no model here"));
     }
     {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        settings.minutes_provider = Some(providers::ollama_address(&ollama()));
-        settings.minutes_model = Some(model.trim().to_string());
+        settings.minutes_provider = Some(llm::MARKER.to_string());
+        settings.minutes_model = Some(llm::MODEL.to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }
@@ -3694,21 +3682,14 @@ async fn choose_folder(app: AppHandle) -> Option<PathBuf> {
     chosen.into_path().ok()
 }
 
-/// Ollama on this computer — or, for whoever tries Kitokey, where `KITOKEY_OLLAMA` says.
-fn ollama() -> String {
-    std::env::var("KITOKEY_OLLAMA").unwrap_or_else(|_| providers::OLLAMA.to_string())
-}
-
 /// Who can write the minutes, and who does: the page never receives a key, only whether one is
 /// kept for the chosen provider.
 #[derive(serde::Serialize)]
 struct MinutesShown {
-    ollama: Vec<String>,
-    /// Whether Ollama answers here: one with no model is not one missing (D37).
-    ollama_answers: bool,
-    ollama_address: String,
-    /// The local model recommended for the minutes, said so when Ollama holds it (#261).
-    recommended: &'static str,
+    /// Kitokey's own engine, as Settings save it by name, and whether its model is here (D143, D219).
+    llm_provider: &'static str,
+    llm_model: &'static str,
+    llm_here: bool,
     online: Vec<OnlineOffered>,
     provider: Option<String>,
     model: Option<String>,
@@ -3727,19 +3708,12 @@ async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShown, Told> {
         .and_then(providers::host)
         .and_then(|host| keys::key(&host).ok().flatten())
         .is_some();
-    // Ollama is asked away from the window and the tray: one that does not answer holds neither.
-    let base = ollama();
-    let models = tauri::async_runtime::spawn_blocking(move || providers::ollama_listed(&base))
-        .await
-        .ok()
-        .flatten();
     let provider_local = settings.minutes_provider.as_deref().is_some_and(providers::local);
     Ok(MinutesShown {
+        llm_provider: llm::MARKER,
+        llm_model: llm::MODEL,
+        llm_here: llm_here(),
         provider_local,
-        ollama_answers: models.is_some(),
-        ollama: models.unwrap_or_default(),
-        ollama_address: providers::ollama_address(&ollama()),
-        recommended: providers::RECOMMENDED,
         online: providers::online(),
         provider: settings.minutes_provider,
         model: settings.minutes_model,
@@ -4565,14 +4539,13 @@ struct Makings {
     failed_said: HashMap<String, String>,
     awaiting: HashMap<String, String>,
     made: HashMap<String, u64>,
-    /// Confidential meetings whose minutes wait for Ollama, and why (D60); the model it would fetch.
-    ollama_waiting: HashMap<String, Wait>,
-    ollama_recommended: &'static str,
-    /// `kitokey-llm`'s model, offered where Ollama would be needed: shipped, absent, listed (D143).
+    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
+    llm_waiting: Vec<String>,
+    /// `kitokey-llm`'s model, offered while it is not here: shipped, absent, listed (D143).
     llm_offer: Option<LlmOffer>,
     /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
     llm_failed_said: Option<String>,
-    /// Its model is here: Settings' list says it on this computer, Ollama or not (D143).
+    /// Its model is here: Settings' list says it on this computer (D143).
     llm_here: bool,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
@@ -4740,14 +4713,7 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             .iter()
             .map(|(folder, host)| (named(folder), host.clone()))
             .collect(),
-        ollama_waiting: shell
-            .ollama_waiting
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(folder, wait)| (named(folder), *wait))
-            .collect(),
-        ollama_recommended: providers::RECOMMENDED,
+        llm_waiting: shell.llm_waiting.lock().unwrap().iter().map(|folder| named(folder)).collect(),
         llm_offer: llm_offer(),
         llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
         llm_here: llm_here(),
@@ -4928,38 +4894,30 @@ fn write_minutes_from(
     // Made again with another model, this time only; or by whoever the meeting chose, else the settings.
     let made_with = own(&settings, &folder);
     let wanted = chosen.or(made_with.minutes_provider.zip(made_with.minutes_model));
-    // Said confidential: on this computer alone, whatever was named — Ollama silent or holding no
-    // model, they wait, said, and nothing is asked nor sent (D60).
+    // Said confidential: on this computer alone, whatever was named — Kitokey's own engine's model
+    // not here, they wait, said, and nothing is asked nor sent (D60, D219).
     let wanted = if confidential::marked(&folder) {
-        let base = ollama();
-        match llm::instead_of_silent(confidential::writer(wanted, &base, || providers::ollama_listed(&base)), llm_here()) {
-            Ok(choice) => {
-                shell.ollama_waiting.lock().unwrap().remove(&folder);
+        match confidential::writer(wanted, llm_here()) {
+            Some(choice) => {
+                shell.llm_waiting.lock().unwrap().remove(&folder);
                 tracing::info!(model = %choice.1, "shell.confidential_written");
                 Some(choice)
             }
-            Err(wait) => {
+            None => {
                 shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
                 shell.asked_again.lock().unwrap().remove(&folder);
                 shell.minutes_failed.lock().unwrap().remove(&folder);
-                shell.ollama_waiting.lock().unwrap().insert(folder.clone(), wait);
-                tracing::info!(wait = ?wait, "shell.confidential_waits");
+                shell.llm_waiting.lock().unwrap().insert(folder.clone());
+                tracing::info!("shell.confidential_waits");
                 if from_line {
                     return;
                 }
-                let said = words::Minutes::OllamaWaits {
-                    silent: wait == Wait::Silent,
-                };
-                return told(words::minutes(&said, shell.language()));
+                return told(words::minutes(&words::Minutes::EngineWaits, shell.language()));
             }
         }
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
-        let base = ollama();
-        engines::writer(
-            None,
-            &llm::instead(engines::writing(&base, || providers::ollama_listed(&base)), llm_here()),
-        )
+        engines::writer(None, &engines::writing(llm_here()))
     } else {
         wanted
     };
@@ -6172,52 +6130,6 @@ fn model_fetch(app: AppHandle) {
     }
 }
 
-/// The minutes' recommended model, fetched by Ollama on the user's click, unless a fetch is on (D37).
-#[tauri::command]
-fn ollama_pull_offered(app: AppHandle) {
-    pull(&app);
-}
-
-/// Ollama's own pull of the minutes' recommended model, one fetch at a time with the Whisper ones:
-/// how far said as theirs is, the tray's entry waiting meanwhile (D37).
-fn pull(app: &AppHandle) {
-    let shell = app.state::<Shell>();
-    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
-        return;
-    }
-    *shell.fetched.lock().unwrap() = Some((providers::RECOMMENDED.to_owned(), 0, 0));
-    let waiting = |app: &AppHandle, enabled: bool| {
-        let app = app.clone();
-        let _ = app.clone().run_on_main_thread(move || {
-            let _ = app.state::<Shell>().download.set_enabled(enabled);
-        });
-    };
-    waiting(app, false);
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let outcome = providers::ollama_pull(&ollama(), providers::RECOMMENDED, &mut |held, bytes| {
-            if let Some((_, far, all)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
-                (*far, *all) = (held, bytes);
-            }
-        });
-        let shell = app.state::<Shell>();
-        *shell.fetched.lock().unwrap() = None;
-        *shell.fetching.lock().unwrap() = false;
-        if let Err(why) = &outcome {
-            tracing::error!(detail = %why, "shell.model_pull_failed");
-        }
-        tell(&app, &words::pulled(&outcome, shell.language()));
-        waiting(&app, true);
-        // The confidential minutes that waited for a model of Ollama's: made now (D60).
-        if outcome.is_ok() {
-            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
-            for folder in waited {
-                write_minutes_from(&app, folder, None, None, true, Cancel::default());
-            }
-        }
-    });
-}
-
 /// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
 fn llm_published() -> Option<Published> {
@@ -6250,7 +6162,7 @@ fn llm_offer() -> Option<LlmOffer> {
     })
 }
 
-/// `kitokey-llm`'s model, fetched on the user's click with no Ollama needed (D143), unless it is here
+/// `kitokey-llm`'s model, fetched on the user's click (D143), unless it is here
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
 fn llm_fetch(app: AppHandle) {
@@ -6292,7 +6204,7 @@ fn llm_fetch(app: AppHandle) {
         tell(&app, &notice);
         // The confidential minutes that waited for an engine on this computer: made now (D60).
         if outcome.is_ok() {
-            let waited: Vec<PathBuf> = shell.ollama_waiting.lock().unwrap().keys().cloned().collect();
+            let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
             for folder in waited {
                 write_minutes_from(&app, folder, None, None, true, Cancel::default());
             }
