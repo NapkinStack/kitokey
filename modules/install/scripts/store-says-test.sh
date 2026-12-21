@@ -18,8 +18,12 @@ case $1 in
     if grep -qi "invalid password" <<<"$info" || grep -qi "MAC: *sha256" <<<"$info"; then
       echo "security: SecKeychainItemImport: MAC verification failed during PKCS12 import (wrong password?)"; exit 1
     fi
-    grep -qi "^MAC:" <<<"$info" || { echo "security: SecKeychainItemImport: Unknown format in import."; exit 1; } ;;
-  find-identity) printf '  1) 0A "%s"\n' "$HELD_APP" "$HELD_PKG" ;;
+    grep -qi "^MAC:" <<<"$info" || { echo "security: SecKeychainItemImport: Unknown format in import."; exit 1; }
+    # An identity is a certificate with its private key: a certificate alone is held, and listed by no find-identity.
+    openssl pkcs12 -in "$2" -passin "pass:$6" -nocerts -nodes 2>/dev/null | grep -q "PRIVATE KEY" || exit 0
+    openssl pkcs12 -in "$2" -passin "pass:$6" -nokeys 2>/dev/null | openssl x509 -noout -subject -nameopt multiline |
+      sed -n 's/^ *commonName *= \(.*\)/  1) 0A "\1"/p' >>"$4" ;;
+  find-identity) cat "$2" ;;
   cms) [ -z "${CMS_FAILS:-}" ] || exit 1; echo profile ;;
 esac
 STUB
@@ -38,13 +42,20 @@ cat > "$work/bin/ditto" <<'STUB'
 mkdir -p "$4/Kitokey.app/Contents/MacOS" && touch "$4/Kitokey.app/Contents/MacOS/kitokey-capture"
 STUB
 printf '#!/usr/bin/env bash\n' > "$work/bin/plutil"
-# store.py's own refusals are test.sh's: here the profile it is given is no property list.
-printf '#!/usr/bin/env bash\n' > "$work/bin/python3"
+# store.py's own refusals are test.sh's: here the profile it is given is no property list. Any other Python is real.
+printf '#!/usr/bin/env bash\ncase $1 in */store.py) ;; *) exec "%s" "$@" ;; esac\n' "$(command -v python3)" > "$work/bin/python3"
 chmod +x "$work"/bin/*
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=throwaway" -keyout "$work/key" -out "$work/pem" 2>/dev/null
-p12() { # p12 <password> [<option>…]
-  local password=$1; shift
-  openssl pkcs12 -export -inkey "$work/key" -in "$work/pem" -passout "pass:$password" "$@" | base64
+made() { # made <file> <common name>: a throwaway key and its certificate
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$2" -keyout "$work/$1.key" -out "$work/$1.pem" 2>/dev/null
+}
+made app "Apple Distribution: Fake One" && made pkg "Installer: Fake Two" && made again "Apple Distribution: Fake One"
+made other "Developer ID Application: Fake Three"
+# The profile: a property list in a CMS envelope, naming the one certificate it takes.
+{ printf 'envelope<?xml version="1.0"?><plist version="1.0"><dict><key>DeveloperCertificates</key><array><data>'
+  openssl x509 -in "$work/app.pem" -outform DER | base64; printf '</data></array></dict></plist>envelope'; } >"$work/profile"
+p12() { # p12 <file> <password> [<option>…]
+  local file=$1 password=$2; shift 2
+  openssl pkcs12 -export -inkey "$work/$file.key" -in "$work/$file.pem" -passout "pass:$password" "$@" | base64
 }
 old=(-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1)
 failed=0
@@ -60,13 +71,14 @@ said() { # said <what> <exit wanted: 0 or 1> <each text the annotation holds…>
 }
 identities() { # identities <VAR=value…>: the step's secrets, all good, but for those given
   local set=("APP_CERT=$app" "APP_CERT_PASSWORD=app-pass-7Q" "APP_IDENTITY=Apple Distribution: Fake One" "PKG_CERT=$pkg"
-    "PKG_CERT_PASSWORD=pkg-pass-9Z" "PKG_IDENTITY=Installer: Fake Two" "HELD_APP=Apple Distribution: Fake One" "HELD_PKG=Installer: Fake Two" "$@") one
+    "PKG_CERT_PASSWORD=pkg-pass-9Z" "PKG_IDENTITY=Installer: Fake Two" "$@") one
   values=()
-  for one in "${set[@]}"; do case $one in HELD_*) ;; *) values+=("$(head -c 60 <<<"${one#*=}" | head -1)") ;; esac; done
+  for one in "${set[@]}"; do values+=("$(head -c 60 <<<"${one#*=}" | head -1)"); done
   got=0
-  env "${set[@]}" RUNNER_TEMP="$work/tmp" PATH="$work/bin:$PATH" bash "$mac/identities.sh" "$work/keychain" >"$work/out" 2>&1 || got=$?
+  : >"$work/keychain"
+  env "${set[@]}" RUNNER_TEMP="$work/tmp" PATH="$work/bin:$PATH" bash "$mac/identities.sh" "$work/keychain" "$work/profile" >"$work/out" 2>&1 || got=$?
 }
-app=$(p12 app-pass-7Q "${old[@]}") pkg=$(p12 pkg-pass-9Z "${old[@]}")
+app=$(p12 app app-pass-7Q "${old[@]}") pkg=$(p12 pkg pkg-pass-9Z "${old[@]}")
 identities
 said "both certificates imported, their identities held: nothing said" 0
 identities "APP_CERT=%%not-base64-at-all%%"
@@ -81,12 +93,26 @@ identities "PKG_CERT_PASSWORD=wrong-pass-3K"
 said "the installer's too" 1 MACOS_PKG_INSTALLER_CERT_P12_BASE64 MACOS_PKG_INSTALLER_CERT_PASSWORD "the password does not open it"
 identities "APP_CERT_PASSWORD=app-pass-7Q "
 said "a password stored with a space or a line break at its end is said so" 1 MACOS_APP_CERT_PASSWORD "ends with a space or a line break"
-identities "APP_CERT=$(p12 app-pass-7Q -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256)"
+identities "APP_CERT=$(p12 app app-pass-7Q -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256)"
 said "the password right, a format macOS does not read: said, the password not blamed" 1 MACOS_APP_CERT_P12_BASE64 "the password opens it" "-legacy"
-identities "HELD_APP=Developer ID Application: Fake Three"
-said "an identity the keychain does not hold names its secret" 1 MACOS_APP_SIGNING_IDENTITY "not in the keychain"
-identities "HELD_PKG=Developer ID Application: Fake Three"
-said "the installer's too" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "not in the keychain"
+identities "APP_IDENTITY=Apple Distribution"
+said "a part of the name, which codesign takes: nothing said" 0
+identities "APP_IDENTITY=Apple Distribution: Fake 0ne"
+said "a name one letter off: no identity has it, the certificate being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "names no identity" "is the provisioning profile's"
+identities "APP_CERT=$(p12 other app-pass-7Q "${old[@]}")"
+said "another certificate: no identity has the name, the certificate not being the profile's" 1 MACOS_APP_SIGNING_IDENTITY "names no identity" "is not the provisioning profile's"
+identities "PKG_IDENTITY=Installer: Fake Tw0"
+said "the installer's name one letter off" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "names no identity"
+identities "APP_IDENTITY=Apple Distribution: Fake One "
+said "a name that matches but for a space at its end" 1 MACOS_APP_SIGNING_IDENTITY "spaces or line breaks around"
+identities "PKG_IDENTITY=Installer: Fake Two"$'\n'
+said "the installer's, but for a line break" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "spaces or line breaks around"
+identities "APP_CERT=$(p12 again app-pass-7Q "${old[@]}")"
+said "the right name on another certificate than the profile's" 1 MACOS_APP_CERT_P12_BASE64 "is not the provisioning profile's"
+identities "APP_CERT=$pkg" "APP_CERT_PASSWORD=pkg-pass-9Z" "PKG_CERT=$app" "PKG_CERT_PASSWORD=app-pass-7Q"
+said "the two p12 swapped" 1 MACOS_APP_CERT_P12_BASE64 MACOS_PKG_INSTALLER_CERT_P12_BASE64 swapped
+identities "APP_CERT=$(openssl pkcs12 -export -nokeys -in "$work/app.pem" -passout pass:app-pass-7Q "${old[@]}" | base64)"
+said "a certificate without its private key" 1 MACOS_APP_CERT_P12_BASE64 "without its private key"
 store() { # store <VAR=value…>
   values=("Apple Distribution: Fake One" "Installer: Fake Two") got=0
   env "$@" PATH="$work/bin:$PATH" bash "$mac/store.sh" app.zip 7 "Apple Distribution: Fake One" "$work/out.pkg" "Installer: Fake Two" >"$work/out" 2>&1 || got=$?
