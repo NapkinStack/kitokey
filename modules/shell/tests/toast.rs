@@ -3,7 +3,10 @@
 //! APG Alert: « avoid designing alerts that disappear automatically »; Apple's HIG: « Use an alert — not a
 //! notification — to display an error message »).
 
-const PAGE: &str = include_str!("../ui/window.js");
+mod page;
+
+/// The window's scripts, one after the other (D235).
+static PAGE: std::sync::LazyLock<String> = std::sync::LazyLock::new(page::script);
 
 /// What the toast may say: each a success, or the result of an action that ended as asked.
 const SUCCESSES: &[&str] = &[
@@ -71,7 +74,7 @@ fn keys(text: &str) -> Vec<&str> {
 
 #[test]
 fn the_toast_says_successes_only() {
-    let calls = says(PAGE);
+    let calls = says(&PAGE);
     assert!(calls.len() >= SUCCESSES.len(), "say( read {} times: {calls:?}", calls.len());
     for call in calls {
         let said = first(call);

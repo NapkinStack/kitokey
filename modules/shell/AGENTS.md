@@ -50,7 +50,8 @@ Puts Kitokey's four steps in the user's hands: a tray, a global shortcut, notifi
 - A desktop entry whose `Exec` program is not found is no entry at all for the desktop: the portal answers "App info not found" and the shortcut is refused.
 - The header's name is Montserrat 700 outlined into `ui/index.html` by `scripts/name.py`, never edited by hand (D89): the font's SIL Open Font License lets its outlines be drawn into the page, no font shipped; Lucide's icons keep their ISC notice in `ui/LUCIDE-LICENSE`.
 - The toolkit writes `gen/` at each build: it is ignored. Files are added to a commit by name.
-- A name declared twice in one function of `ui/window.js` is a syntax error that leaves the whole window blank, with nothing in the shell's own logs: `check` runs `node --check` on it where Node is there.
+- A name declared twice in one function of a script of `ui/` is a syntax error that leaves the whole window blank, with nothing in the shell's own logs: `check` runs `node --check` on every script of `ui/` and `ui/window/` where Node is there.
+- The window's script is one classic `defer` script per screen in `ui/window/`, loaded in `ui/index.html`'s order and sharing one scope, as `engines.js` is — never ES modules, which would hide the functions the e2e calls (D235). A file's top-level code runs at its load: it may call only what the files before it, or itself, declare.
 
 ## Areas not to change without approval
 

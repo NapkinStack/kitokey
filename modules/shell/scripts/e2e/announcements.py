@@ -229,7 +229,7 @@ def toast_kinds(now: dt.datetime) -> None:
         browser.set_window_size(size["width"], size["height"])
         time.sleep(0.4)
         # placeToast()'s three places gone: the toast never moved up (`.high`) nor set at a band of its own.
-        source = (Path(__file__).parent.parent.parent / "ui" / "window.js").read_text()
+        source = "".join(script.read_text() for script in sorted((Path(__file__).parent.parent.parent / "ui" / "window").glob("*.js")))
         check("placeToast() and its other places are gone from window.js (D161, criterion 1)",
               "placeToast" not in source and "classList.add(\"high\")" not in source, [line for line in source.splitlines() if "placeToast" in line][:3])
         # Criterion 2: it waits while it is read, goes at rest, and can be closed.

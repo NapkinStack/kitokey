@@ -86,7 +86,8 @@ fn every_name_the_page_invokes_literally_is_registered() {
         .collect();
     let ui = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/ui"));
     let mut invoked = BTreeSet::new();
-    for entry in std::fs::read_dir(ui).unwrap() {
+    // The page's scripts beside it and in ui/window/ (D235).
+    for entry in std::fs::read_dir(ui).unwrap().chain(std::fs::read_dir(ui.join("window")).unwrap()) {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "js") {
             let script = read(&path);

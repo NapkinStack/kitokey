@@ -265,8 +265,8 @@ dependencies:
   - name: oxc_parser
     purpose: >
       For the tests only (a dev-dependency, with oxc_allocator, oxc_ast, oxc_ast_visit and oxc_span;
-      0.156, MIT) — reads window.js in tests/silence.rs (D67), where a reading of its text was shown
-      blind; none of it reaches the program built
+      0.156, MIT) — reads the window's scripts (`ui/window/`) in tests/silence.rs (D67), where a reading of
+      its text was shown blind; none of it reaches the program built
     adr: null
     exit_strategy: >
       One test file: any JavaScript parser's visitor replaces it, or ESLint's rule if the module comes
@@ -331,7 +331,8 @@ commands:
     && { [ "$(uname)" != Linux ] || ! command -v magick >/dev/null || bash scripts/icons.sh --check; }
     && { [ ! -f /usr/share/fonts/julietaula-montserrat-fonts/Montserrat-Bold.otf ]
     || ! python3 -c 'import fontTools' 2>/dev/null || python3 scripts/name.py --check; }
-    && { ! command -v node >/dev/null || { node --check ui/window.js && node --check ui/engines.js; }; }
+    && { ! command -v node >/dev/null
+    || for script in ui/*.js ui/window/*.js; do node --check "$script" || exit 1; done; }
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   # And the licence's tests built for release, where the stand-in licence must never be read
   # (D83): a build for release is what the Store sells.

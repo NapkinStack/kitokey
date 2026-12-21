@@ -2,6 +2,7 @@
 //! 440 CSS px wide, one row of 48, its controls 32, on the 4 px grid.
 
 const STYLE: &str = include_str!("../ui/window.css");
+mod page;
 mod shell_sources;
 
 static SHELL: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
@@ -201,7 +202,6 @@ fn the_bars_place_is_kept_by_the_window_state_plugin() {
 }
 
 const COMPONENTS: &str = include_str!("../ui/components.css");
-const SCRIPT: &str = include_str!("../ui/window.js");
 const CONFIG: &str = include_str!("../tauri.conf.json");
 
 /// What a rule of the style gives `name`: the last rule whose selector is `selector`.
@@ -232,7 +232,7 @@ fn the_bar_is_a_pill_of_the_design_system() {
         assert_eq!(given(COMPONENTS, ".recording-bar", name).as_deref(), Some(wanted), "{name}");
     }
     assert_eq!(given(COMPONENTS, ".recording-bar .bar-row", "height").as_deref(), Some("48px"));
-    let script = SCRIPT.replace("\r\n", "\n");
+    let script = page::script();
     assert!(
         script.contains("page.classList.add(\"recording-bar\")"),
         "#small drawn as the component"

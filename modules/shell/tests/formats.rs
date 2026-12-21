@@ -2,6 +2,8 @@
 //! in hidden and shown again, never changed nor deleted; one the default — and the file
 //! `summarising/v1`'s `--format` reads, written from one. Names and words here are made up.
 
+mod page;
+
 use kitokey_shell::formats::{self, BUILT_IN, Format, Formats, Refused, Section};
 
 fn section(title: &str, about: &str) -> Section {
@@ -376,11 +378,11 @@ fn kitokey_summary_is_given_the_format_chosen_as_summarising_v1_says() {
 /// the same — `words.format_names` follows that order.
 #[test]
 fn the_page_lists_the_built_in_formats_as_formats_rs_does() {
-    let page = include_str!("../ui/window.js");
+    let page = page::script();
     let line = page
         .lines()
         .find(|line| line.starts_with("const BUILT_IN = ["))
-        .expect("window.js's BUILT_IN");
+        .expect("the page's BUILT_IN");
     let listed: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
     assert_eq!(listed, formats::BUILT_IN);
 }

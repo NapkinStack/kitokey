@@ -1,6 +1,8 @@
 //! D67: a handler of the page that says nothing of a failure is named here, with why. `window.js` is
 //! read by a JavaScript parser: a reading of its text was shown blind twice (#594, #595).
 
+mod page;
+
 use std::collections::BTreeMap;
 
 use oxc_allocator::Allocator;
@@ -344,7 +346,7 @@ fn silent(page: &str) -> BTreeMap<String, usize> {
 
 #[test]
 fn a_command_that_fails_says_so_or_is_named_here_with_why() {
-    let found = silent(include_str!("../ui/window.js"));
+    let found = silent(&page::script());
     let named: BTreeMap<String, usize> = SILENT.iter().map(|(name, count, _)| (name.to_string(), *count)).collect();
     assert_eq!(found, named, "a failure that says nothing: say it, or name it in SILENT with why");
 }

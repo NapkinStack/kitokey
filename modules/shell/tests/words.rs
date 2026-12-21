@@ -1,7 +1,6 @@
 //! What the user is told: the sentences, read here as a user reads them, in both languages.
 
-use std::path::PathBuf;
-
+mod page;
 mod shell_sources;
 mod words_sources;
 
@@ -10,6 +9,7 @@ use kitokey_shell::{
     settings::Refused,
     words::{self, Failure, Language, Notice, Refusal},
 };
+use std::path::PathBuf;
 
 const BOTH: [Language; 2] = [Language::English, Language::French];
 
@@ -1664,7 +1664,7 @@ fn no_sentence_has_a_straight_apostrophe() {
 /// its comment says. A notification's title is read whole below.
 #[test]
 fn a_sentence_fits_its_limit_and_a_list_label_holds_18_characters() {
-    let script = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/window.js")).unwrap();
+    let script = page::script();
     // A list's labels: what the window puts in a chip, by name or by the `chip_` they all begin with.
     let mut labels = std::collections::BTreeSet::new();
     for (opening, _) in script.match_indices("words.") {
@@ -3164,8 +3164,8 @@ fn a_notification_s_title_holds_50_characters() {
 #[test]
 fn every_sentence_of_the_window_is_read_by_the_code() {
     let root = env!("CARGO_MANIFEST_DIR");
-    // The window's scripts, each: window.js and those beside it (D122's engines.js).
-    let mut code = String::new();
+    // The window's scripts, each: those of ui/window/ (D235) and those beside them (D122's engines.js).
+    let mut code = page::script();
     for entry in std::fs::read_dir(format!("{root}/ui")).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "js") {
