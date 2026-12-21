@@ -68,6 +68,7 @@ pub fn fetch(address: &str, key: Option<&str>) -> Result<Vec<Listed>, String> {
         .http_status_as_error(false)
         // The host the button names is the one read: a redirect elsewhere is refused.
         .max_redirects(0)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let text = answered(&agent, address, LIMIT, false).map_err(|why| format!("the list {why}"))?;

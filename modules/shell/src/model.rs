@@ -159,6 +159,7 @@ fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64))
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
         .http_status_as_error(false)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let mut asked = agent.get(address);

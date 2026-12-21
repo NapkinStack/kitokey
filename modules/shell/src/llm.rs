@@ -333,6 +333,7 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
     tracing::info!(pid = child.id(), "shell.llm_started");
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(1)))
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let until = Instant::now() + launch.ready_within;
