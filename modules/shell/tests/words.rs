@@ -3222,7 +3222,9 @@ fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
 /// D174, criterion 2: a button's label is a short verb, and a size is a caption beside it, never in the label — the
 /// App Store's « Obtenir » and GNOME Software's « Installer », their size under them. A button is a sentence whose
 /// comment shows it as one — not one under it, beside it or in its place —; its label holds no digit followed by a
-/// unit, and no placeholder its comment says is a size.
+/// unit, and no placeholder its comment says is a size. One exception, D221 criterion 1: the first screen's primary
+/// button says the size it downloads, as App Store Review Guidelines 4.2.3(ii) asks of an app that downloads resources
+/// at initial launch (the decider, 2026-12-19, cycle 19).
 #[test]
 fn no_button_label_holds_a_size() {
     let shows = |comment: &str| -> String {
@@ -3264,6 +3266,9 @@ fn no_button_label_holds_a_size() {
         }
         buttons += 1;
         let placeholders = comment.find("Placeholders:").map_or("", |at| &comment[at..]);
+        if sentence.field.as_ref().is_some_and(|(field, _)| field == "welcome_fetch") {
+            continue;
+        }
         if sized(&sentence.text) || (sentence.text.contains('{') && placeholders.contains("size")) {
             wrong.push(sentence.name());
         }
