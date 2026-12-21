@@ -4402,8 +4402,7 @@ struct Queued {
 fn minutes_ended(app: &AppHandle, folder: &Path, failed: Option<(String, Option<summarising::Cause>)>, own: Option<&str>) {
     let shell = app.state::<Shell>();
     // What says it is being written goes first, the meeting freed last: nothing started in
-    // between is left without its model, nor the tray's entry greyed off. Its model is freed with
-    // the meeting, under the one lock (#1754).
+    // between is left without its model, nor the tray's entry greyed off; its model freed with the meeting (#1754).
     let by = shell.minutes_by.lock().unwrap().clone();
     shell.minutes_host.lock().unwrap().take();
     if failed.is_none() {
@@ -4431,8 +4430,7 @@ fn minutes_next(app: &AppHandle) {
     let shell = app.state::<Shell>();
     minuting(app, false);
     {
-        // Freed with its token, under the one lock: « Annuler » after this finds none.
-        // Its model with them: `makings` never reads the meeting held without it (#1754).
+        // Freed with its token and its model, under the one lock: « Annuler » and `makings` after this find none (#1754).
         let mut writing = shell.writing_minutes.lock().unwrap();
         let ended = writing.take();
         shell.minutes_token.lock().unwrap().take();
@@ -4629,8 +4627,7 @@ fn makings(shell: State<'_, Shell>) -> Makings {
             then: *shell.hearing_then.lock().unwrap(),
         });
     let between: Vec<String> = shell.between.lock().unwrap().iter().map(|folder| named(folder)).collect();
-    // The meeting and its model read under one hold of the meeting's lock, the one they are set
-    // and freed under: never the meeting without its model (#1754).
+    // The meeting and its model read under the lock they are set and freed under: never one without the other (#1754).
     let (writing, by) = {
         let writing = shell.writing_minutes.lock().unwrap();
         (writing.clone(), shell.minutes_by.lock().unwrap().clone())
@@ -4646,7 +4643,7 @@ fn makings(shell: State<'_, Shell>) -> Makings {
         .map(|folder| named(&folder))
         .collect();
     let settings = shell.settings();
-    let left = time_left(&shell, &settings);
+    let left = time_left(&shell, &settings, writing.clone().zip(by.clone()));
     let (transcripts_waiting, model_needed) = {
         let waiting = shell.waiting.lock().unwrap();
         let names = waiting.iter().map(|(folder, ..)| named(folder)).collect();
@@ -4761,8 +4758,8 @@ type Ahead = (Step, String, Option<f64>);
 /// The minutes left of each meeting being made, from its length and the speeds measured here: its
 /// step running less what it has run, and its summary when one follows (D92). One step with no speed
 /// kept, or the model of its summary not known yet — a confidential meeting's is chosen as it starts —:
-/// no number, never half of one.
-fn time_left(shell: &Shell, settings: &Settings) -> HashMap<String, u64> {
+/// no number, never half of one. The minutes being written as `makings` read them, with their model (#1754).
+fn time_left(shell: &Shell, settings: &Settings, written: Option<(PathBuf, (String, String, Instant))>) -> HashMap<String, u64> {
     let kept = shell.speeds.lock().unwrap().clone();
     let next = |folder: &Path| {
         if confidential::marked(folder) {
@@ -4791,12 +4788,7 @@ fn time_left(shell: &Shell, settings: &Settings) -> HashMap<String, u64> {
         let steps = next(&folder).map(|minutes| vec![(Step::Minutes, minutes, None)]);
         making.push((folder, steps));
     }
-    // Under one hold, as `makings` reads them: never a meeting with no model, nor the next one's (#1754).
-    let (writing, minutes_by) = {
-        let writing = shell.writing_minutes.lock().unwrap();
-        (writing.clone(), shell.minutes_by.lock().unwrap().clone())
-    };
-    if let (Some(folder), Some((model, _, since))) = (writing, minutes_by) {
+    if let Some((folder, (model, _, since))) = written {
         making.push((folder, Some(vec![(Step::Minutes, model, Some(since.elapsed().as_secs_f64()))])));
     }
     making
