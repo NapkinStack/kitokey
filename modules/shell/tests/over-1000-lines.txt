@@ -1,7 +1,7 @@
 # The shell's sources past 1000 lines on the day D233 is merged (main 90bfb2ab), each with its count of that day: `<count> <path>`.
 # A file named here may only shrink: tests/file_size.rs fails when it grows, and when it shrinks until its
 # line is lowered to its new count, or removed once it is within 1000. Never add a line: split the file.
-2147 scripts/e2e_window.py
+2106 scripts/e2e_window.py
 8853 ui/window.js
 3464 src/words/window.rs
 3442 tests/words.rs
