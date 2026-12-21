@@ -123,8 +123,8 @@ pub struct Settings {
     pub transcription_provider: Option<String>,
     pub transcription_model: Option<String>,
     pub transcription_agreed: Option<String>,
-    /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Ollama on this
-    /// computer is `http://localhost:11434/v1` —, and the model's name as it knows it. None: not
+    /// Who writes the minutes: a provider's address, as `kitokey-summary` takes it — Kitokey's own
+    /// engine is `llm::MARKER` —, and the model's name as it knows it. None: not
     /// chosen yet.
     pub minutes_provider: Option<String>,
     pub minutes_model: Option<String>,
@@ -163,10 +163,6 @@ pub struct Settings {
     /// The full window's zoom as the person left it with Ctrl + and Ctrl − (D175): opened again at it, over the
     /// desktop's text scale; 1, none kept. Read only between 0.2 and 10, what those keys reach.
     pub zoom: f64,
-    /// Where the user left the recording bar, in the screen's logical pixels (D90): it opens there
-    /// again where the system lets an application place itself — Windows, macOS —, a screen holding
-    /// it still; never written nor read on Linux, where GNOME chooses.
-    pub bar_at: Option<[i32; 2]>,
     /// The language Kitokey speaks, chosen by the user (D64); none, the system's.
     pub language: Option<Language>,
     /// The microphone recordings take, as capture names it, and as a person reads it (D74). None: Auto.
@@ -213,7 +209,6 @@ impl Default for Settings {
             voices: true,
             appearance: Appearance::System,
             zoom: 1.0,
-            bar_at: None,
             language: None,
             microphone: None,
             microphone_description: None,
@@ -308,7 +303,6 @@ struct Written {
     voices: Option<bool>,
     appearance: Option<Appearance>,
     zoom: Option<f64>,
-    bar_at: Option<[i32; 2]>,
     language: Option<String>,
     microphone: Option<String>,
     microphone_description: Option<String>,
@@ -349,7 +343,7 @@ impl std::fmt::Display for Unread {
 }
 
 /// The keys a settings file may hold: those a refusal names.
-const KEYS: [&str; 34] = [
+const KEYS: [&str; 33] = [
     "reminder",
     "sessions",
     "export",
@@ -376,7 +370,6 @@ const KEYS: [&str; 34] = [
     "voices",
     "appearance",
     "zoom",
-    "bar_at",
     "language",
     "microphone",
     "microphone_description",
@@ -444,7 +437,6 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     settings.voices = written.voices.unwrap_or(settings.voices);
     settings.appearance = written.appearance.unwrap_or(settings.appearance);
     settings.zoom = written.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)).unwrap_or(settings.zoom);
-    settings.bar_at = written.bar_at;
     // One it does not speak, written by hand: the system's.
     settings.language = written.language.as_deref().and_then(Language::named);
     settings.log = written.log.unwrap_or(settings.log);
@@ -597,11 +589,6 @@ pub fn write_clearing(path: &Path, settings: &Settings, cleared: &[&str]) -> io:
     }
     if settings.zoom != before.zoom {
         set(&mut document, "zoom", Value::from(settings.zoom));
-    }
-    if let Some([x, y]) = settings.bar_at
-        && settings.bar_at != before.bar_at
-    {
-        set(&mut document, "bar_at", Value::from_iter([i64::from(x), i64::from(y)]));
     }
     if settings.language != before.language {
         match settings.language {
@@ -800,7 +787,6 @@ mod tests {
             voices,
             appearance,
             zoom,
-            bar_at,
             language,
             microphone,
             microphone_description,

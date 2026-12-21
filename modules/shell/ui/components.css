@@ -19,10 +19,11 @@
 .button.primary { background: var(--color-accent); color: var(--color-on-accent); }
 .button.primary:hover, .button.primary.hover { background: var(--color-accent-hover); }
 .button.secondary { background: var(--color-surface); border-color: var(--color-divider); border-bottom-color: var(--color-edge); }
+/* A primary icon button keeps the primary's own grounds (D230: « Enregistrer », « Arrêter »). */
 .button.secondary:hover, .button.secondary.hover, .button.ghost:hover, .button.ghost.hover,
-.button.icon:hover, .button.icon.hover { background: var(--color-hover); }
+.button.icon:not(.primary):hover, .button.icon:not(.primary).hover { background: var(--color-hover); }
 .button.secondary:active, .button.secondary.pressed, .button.ghost:active, .button.ghost.pressed,
-.button.icon:active, .button.icon.pressed { background: var(--color-pressed); }
+.button.icon:not(.primary):active, .button.icon:not(.primary).pressed { background: var(--color-pressed); }
 .button.icon { width: 32px; padding: 0; }
 /* Small (D168): 28 px, for a compact surface whose row is short — Apple's small control size, Primer's and Fluent 2's small. */
 .button.small { min-height: 28px; height: 28px; padding: 0 var(--sp-2); gap: var(--sp-1); font-size: var(--fs-small); white-space: nowrap; }
@@ -118,15 +119,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .engine-card .name { font-weight: 600; }
 .engine-card .where { grid-row: 2; }
 .engine-card .facts { grid-row: 4; }
-.engine-card .where, .engine-card .place, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
-/* A card told apart by its model says its place on a line of its own, under the model (D195, #1574): its group's cards
-   then span six rows, the others keeping five. */
-.engine-cards:has(.place) .engine-card { grid-row: span 6; }
-.engine-cards:has(.place) .engine-card label { grid-row: 1 / span 5; }
-.engine-cards:has(.place) .engine-card .place { grid-row: 3; }
-.engine-cards:has(.place) .engine-card .state { grid-row: 4; }
-.engine-cards:has(.place) .engine-card .facts { grid-row: 5; }
-.engine-cards:has(.place) .engine-card details { grid-row: 6; }
+.engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
 .engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
 .engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
@@ -196,24 +189,25 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .seg > label:has(input:checked) > svg { display: block; color: var(--color-accent); }
 .seg > label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
-/* A progress: what is being made, how long is left, its cancel; a bar per step, each a progress bar named and at
-   its value. */
-.progress { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
+/* A progress (D232, D218's screen 11): what is being made, how long is left, its cancel; then each step in order, a
+   pill — its pictogram, a check once done; its name; its state in words —, joined to the one before by a short line. */
+.progress { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--color-surface); box-shadow: var(--e1); color: var(--color-text); font: var(--fs-body) var(--font-text); }
 .progress .task { display: flex; align-items: center; gap: var(--sp-3); }
 .progress .task > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .progress .task .left { color: var(--color-text-soft); }
 .progress .task .button { margin-left: auto; }
-.progress .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-1); }
-.progress .bar { height: 6px; border-radius: var(--r-pill); background: var(--color-sunken); overflow: hidden; }
-.progress .bar > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--color-accent); }
-/* A long wait (D165): Kitokey's mark leads the task line, 48 px, its box held from the card's first frame and seen from
-   1 s on — a wait under 1 s shows none; its dot breathes twice, then rests (window.js; none under less motion). */
-.progress .task > .wait-mark { width: 48px; height: 48px; flex: none; visibility: hidden; }
-.progress .task > .wait-mark.seen { visibility: visible; }
-.progress .task > .wait-mark > svg { display: block; width: 100%; height: 100%; }
-.progress .task > .wait-mark .ground { fill: var(--color-accent); }
-.progress .task > .wait-mark .figure { fill: var(--color-on-accent); }
-.progress .task > .wait-mark .arms { fill: none; stroke: var(--color-on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.progress .stage { position: relative; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill); background: var(--color-sunken); color: var(--color-text); font-weight: 600; }
+.progress .stage + .stage::before { content: ""; position: absolute; right: 100%; top: 50%; width: var(--sp-4); height: 1px; background: var(--color-edge); }
+.progress .stage > svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.progress .stage > .state { font: var(--fs-caption) var(--font-text); color: var(--color-text-soft); }
+.progress .stage[data-state="done"] { background: var(--color-success-ground); color: var(--color-success); }
+.progress .stage[data-state="running"] { background: var(--color-tint); color: var(--color-accent); }
+.progress .stage[data-state="done"] > .state, .progress .stage[data-state="running"] > .state { color: inherit; }
+/* Forced colours drop the grounds: each step keeps its pill by an edge, the link between two by a line in the text
+   colour (#1770 F3, CSS Color Adjust 1 §3.1). */
+@media (forced-colors: active) { .progress .stage { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .progress .stage + .stage::before { height: 0; border-top: 1px solid CanvasText; } }
 
 /* A tooltip (D165; WAI-ARIA APG tooltip, WCAG 2.2 SC 1.4.13): an icon button's name, under it, at its end. Shown on
    hover and on the keyboard's focus at once; kept while the pointer is on it — its top edge, transparent, bridges
@@ -302,3 +296,16 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* Forced colours drop backgrounds: the dot and the square would vanish; the mark keeps its own (currentColor, a system
    colour there), as the name beside it does. */
 @media (forced-colors: active) { .voice-mark { forced-color-adjust: none; } }
+
+/* The recording bar (D230; D218's board 12, as Apple's floating panels and GNOME's on-screen pills draw it): a pill
+   whose radius is half its 48 px row, opaque, raised by the soft shadow; opened, the same surface is a card of that
+   radius. Its actions are icon buttons of 32 px, one primary, filled: « Enregistrer » at rest, « Arrêter » while it
+   records (D206). A line between the time and the actions is drawn, never read. */
+.recording-bar { border-radius: var(--r-xl); background: var(--color-raised); box-shadow: var(--e2); }
+.recording-bar .bar-row { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4); }
+.recording-bar .bar-separator { flex: none; width: 1px; height: 20px; background: var(--color-divider); }
+.recording-bar .stop-square { width: 10px; height: 10px; border-radius: var(--r-xs); background: currentColor; }
+/* Forced colours drop the pill's shadow and paint its ground Canvas: an edge in the text colour draws it; « Stop »'s square,
+   drawn by its background, opts out as a voice's mark does (D230, CSS Color Adjust 1 §3.1). */
+@media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }
