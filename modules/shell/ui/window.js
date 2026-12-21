@@ -144,6 +144,7 @@ const ICONS = {
   "file-text": ["M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z", "M14 2v5a1 1 0 0 0 1 1h5", "M10 9H8", "M16 13H8", "M16 17H8"],
   captions: [["rect", { width: 18, height: 14, x: 3, y: 5, rx: 2, ry: 2 }], "M7 15h4M15 15h2M7 11h2M13 11h4"],
   "audio-lines": ["M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3"],
+  "notebook-pen": ["M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4", "M2 6h4", "M2 10h4", "M2 14h4", "M2 18h4", "M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"],
   bluetooth: ["m7 7 10 10-5 5V2l5 5L7 17"],
   info: [["circle", { cx: 12, cy: 12, r: 10 }], "M12 16v-4", "M12 8h.01"],
   "circle-check": [["circle", { cx: 12, cy: 12, r: 10 }], "m9 12 2 2 4-4"],
@@ -165,6 +166,7 @@ function icon(name) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("class", "glyph");
   svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-icon", name);
   for (const part of ICONS[name]) {
     const [tag, attributes] = typeof part === "string" ? ["path", { d: part }] : part;
     const shape = document.createElementNS(ns, tag);
@@ -640,7 +642,8 @@ function galleryOptions(words) {
   return box;
 }
 
-// D120 2b's progress: a summary being written, about three minutes left, its cancel; heard, then writing.
+// D120 2b's progress, as D232 draws it (D218's screen 11): its voices being told apart, about two minutes left, its
+// cancel; its transcript done, its summary next.
 function galleryProgress(words) {
   const made = element("div", "progress");
   made.dataset.component = "progress";
@@ -648,38 +651,28 @@ function galleryProgress(words) {
   const label = element("div", "task");
   const cancel = element("button", "button ghost", words.making_cancel);
   cancel.type = "button";
-  label.append(icon("file-text"), element("b", "", words.minutes_making), element("span", "left", fill(words.making_left, 3)), cancel);
-  const bars = element("div", "bars");
-  for (const [name, now] of [[words.transcript, 100], [words.minutes_making, 38]]) {
-    const bar = element("div", "bar");
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", name);
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", "100");
-    bar.setAttribute("aria-valuenow", String(now));
-    const done = element("i");
-    done.style.width = `${now}%`;
-    bar.append(done);
-    bars.append(bar);
-  }
-  made.append(label, bars);
+  label.append(icon(STEP_ICONS.voices), element("b", "", words.voices_making), element("span", "left", fill(words.making_left, 2)), cancel);
+  const steps = element("ol", "steps");
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  steps.setAttribute("role", "list");
+  steps.append(stageOf("transcript", "done"), stageOf("voices", "running"), stageOf("minutes", "next"));
+  made.append(label, steps);
   return made;
 }
 
-// The engine cards as D122 draws them (`engines.js`), from invented offers: their four states, and three groups
+// The engine cards as D122 draws them (`engines.js`), from invented offers: their states, and three groups
 // side by side — a radio chosen in one leaves the others' as they were.
 function galleryEngines(words) {
-  const local = "http://127.0.0.1:11434";
   const offered = (writing) => ({
     auto_hearing: { model: "ggml-small.bin", state: "ready", bytes: 487601967 },
-    auto_writing: { model: "qwen3:8b", provider: local, state: writing, bytes: 5225376000 },
-    whisper: [], ollama: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
-    minutes_provider: null, minutes_model: null, ollama_address: local, confidential: false, chosen: {},
+    auto_writing: { model: "Qwen3-8B-Q4_K_M.gguf", provider: "http://127.0.0.1/kitokey-llm", state: writing, bytes: 5225376000 },
+    whisper: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
+    minutes_provider: null, minutes_model: null, confidential: false, chosen: {},
   });
   return [
     engineCards({ job: "transcribe", offered: offered("download"), words, scope: "first" }).box,
     engineCards({ job: "write", offered: offered("download"), words, scope: "first" }).box,
-    engineCards({ job: "write", offered: offered("install"), words, scope: "settings" }).box,
+    engineCards({ job: "write", offered: offered("ready"), words, scope: "settings" }).box,
   ];
 }
 
@@ -812,12 +805,29 @@ function tipped(button, name, keys) {
   }
   button.removeAttribute("title");
   button.setAttribute("aria-labelledby", tip.id);
-  const wake = () => holder.classList.remove("hushed");
-  button.addEventListener("blur", wake);
-  holder.addEventListener("mouseleave", wake);
+  button.addEventListener("blur", () => holder.classList.remove("hushed"));
+  wakeOnLeave(holder);
   holder.append(button, tip);
   return holder;
 }
+
+// Escape's hush under the pointer: the pointer stays within its control — the button and its tooltip's place, the
+// tooltip hidden and a click let through to what lies under it — until it leaves both (SC 1.4.13 Dismissible; #1755).
+// Hidden, the tooltip no longer holds the hover: WebKit's next reading of it, sooner or later by the load, left the
+// control and lifted the hush.
+let hushedUnder = null;
+const underHush = (holder, event) => hushedUnder?.holder === holder
+  && hushedUnder.places.some((r) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
+function wakeOnLeave(holder) {
+  holder.addEventListener("mouseleave", (event) => {
+    if (!underHush(holder, event)) holder.classList.remove("hushed");
+  });
+}
+document.addEventListener("pointermove", (event) => {
+  if (!hushedUnder || underHush(hushedUnder.holder, event)) return;
+  hushedUnder.holder.classList.remove("hushed");
+  hushedUnder = null;
+}, true);
 
 // One tooltip at a time (D207, #1588; GitHub Primer, MUI): the pointer resting on a tooltip's control hushes any other
 // shown, as Escape does; a focus's comes back when its control is focused again, as after Escape.
@@ -826,7 +836,7 @@ document.addEventListener("pointerover", (event) => {
   if (!holder) return;
   // Its own shown again when the pointer comes to it from outside: hushed while its focus stayed, the pointer asks for
   // it; moving within it keeps Escape's hush (WCAG 1.4.13, dismissible).
-  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget))) holder.classList.remove("hushed");
+  if (!(event.relatedTarget instanceof Node && holder.contains(event.relatedTarget)) && !underHush(holder, event)) holder.classList.remove("hushed");
   for (const other of document.querySelectorAll(".tipped:not(.hushed)")) {
     const tip = other !== holder && !other.contains(holder) && other.querySelector(":scope > .tooltip");
     if (tip && getComputedStyle(tip).visibility === "visible") other.classList.add("hushed");
@@ -844,6 +854,8 @@ document.addEventListener("keydown", (event) => {
     const tip = holder.querySelector(":scope > .tooltip");
     if (!tip || getComputedStyle(tip).visibility !== "visible") continue;
     event.preventDefault();
+    if (holder.matches(":hover")) hushedUnder = {holder, places: [holder.getBoundingClientRect(), tip.getBoundingClientRect()]};
+    else if (hushedUnder?.holder === holder) hushedUnder = null;
     holder.classList.add("hushed");
   }
 }, true);
@@ -880,26 +892,6 @@ function emptyPicture() {
     shape("path", { d: "M222 13v10M222 18.5 230 12M224 17l6 6", class: "k-arms" }));
   svg.append(card);
   return svg;
-}
-
-// Kitokey's mark (D89), drawn in the design system's roles: its ground the accent, its K on it (components.css).
-function waitMark() {
-  const ns = "http://www.w3.org/2000/svg";
-  const shape = (tag, attributes) => {
-    const one = document.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attributes)) one.setAttribute(key, value);
-    return one;
-  };
-  const svg = shape("svg", { viewBox: "0 0 64 64" });
-  const k = shape("g", { transform: "translate(10 10) scale(1.8333)" });
-  k.append(shape("path", { class: "figure", d: "M4.9 8.019A2.9 2.9 0 0 0 8.1 8.019V20A1.6 1.6 0 0 1 4.9 20Z" }),
-    shape("circle", { class: "figure dot", cx: "6.5", cy: "5.6", r: "1.6" }),
-    shape("path", { class: "arms", d: "M6.5 14.2 17 4M9.8 11 17.3 20" }));
-  svg.append(shape("rect", { class: "ground", width: "64", height: "64", rx: "14" }), k);
-  const mark = element("span", "wait-mark");
-  mark.setAttribute("aria-hidden", "true");
-  mark.append(svg);
-  return mark;
 }
 
 function iconButton(glyph, name, id) {
@@ -1230,11 +1222,9 @@ function minutesState(name) {
   const waiting = makings.minutes_waiting.indexOf(name);
   if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
-  // Confidential, waiting for Ollama: silent, or holding no model (D60).
-  if (makings.ollama_waiting[name] !== undefined) {
-    const silent = makings.ollama_waiting[name] === "silent";
-    // Silent or holding no model, `kitokey-llm`'s engine offered in Ollama's place when it can be (#1461).
-    return { kind: "ollama", silent, busy: makings.model_fetching !== null, llm: llmShown() };
+  // Confidential, waiting for Kitokey's own engine's model (D60, D219): offered when it can be fetched (#1461).
+  if (makings.llm_waiting.includes(name)) {
+    return { kind: "engine", busy: makings.model_fetching !== null, llm: llmShown() };
   }
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
@@ -1353,35 +1343,17 @@ function drawState(said, shown, of, offered) {
     if (shown.coming && makings.model_fetching) said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(false, words.transcript_fetch_then, makings.model_fetching));
     else if (shown.coming) said.replaceChildren(element("span", "what", words.transcript_model_coming));
     else said.replaceChildren(element("span", "what", words.transcript_model_needed), ...modelFetch(shown.busy, words.transcript_fetch_then));
-  } else if (shown.kind === "ollama") {
-    // Silent: said where to get it, and tried again on a click; holding none: its model offered,
-    // as Settings offer it — once it is there, the minutes are made.
+  } else if (shown.kind === "engine") {
+    // Kitokey's own engine's model not here: offered, as Settings offer it — once it is there, the minutes are
+    // made (D143, D219); not offered (not shipped, or not listed), the wait is said.
     if (shown.llm) {
-      // Ollama silent, `kitokey-llm` shipped: its engine fetched here, the summary made once it is (D143).
       const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
       // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
       const held = said.contains(document.activeElement);
       said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
       // Become its progress, the focus on it (D101, D165): never left to the page's start.
       if (held) said.querySelector("button, .measured")?.focus();
-    } else if (shown.silent) {
-      const again = element("button", "button secondary", of.try_again);
-      again.type = "button";
-      again.id = of.again;
-      again.addEventListener("click", () => askAgain(of, said, again));
-      said.replaceChildren(element("span", "what", words.welcome_ollama_silent), again);
-    } else {
-      const fetch_ = element("button", "button secondary", words.minutes_fetch_then);
-      fetch_.type = "button";
-      fetch_.id = "ollama-fetch";
-      fetch_.disabled = shown.busy;
-      fetch_.addEventListener("click", async () => {
-        waiting(fetch_, true);
-        await window.__TAURI__.core.invoke("ollama_pull_offered").catch(() => {});
-        readMakings();
-      });
-      said.replaceChildren(element("span", "what", words.confidential_ollama_empty), fetch_);
-    }
+    } else said.replaceChildren(element("span", "what", words.confidential_engine_missing));
   } else if (shown.kind === "awaiting") {
     const agree = element("a", "button secondary", words.agree_open);
     agree.id = "minutes-agree";
@@ -1479,7 +1451,7 @@ function modelFetch(busy = false, said = words.model_offer, coming = null) {
   return [coming ? measured(fetch_, from, words.fetching_hearing, coming) : fetch_, from];
 }
 
-// `kitokey-llm`'s summary engine (D143), offered where Ollama would be needed: measured in its button while it
+// `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
 // comes (D165), or why it failed.
 function llmShown() {
   const offer = makings?.llm_offer;
@@ -1521,31 +1493,28 @@ function paintOffered(list = document.getElementById("offered")) {
   const coming = makings.model_fetching;
   for (const item of list.children) {
     const far = coming?.file === item.dataset.offered ? Math.floor((100 * coming.held) / Math.max(coming.bytes, 1)) : null;
-    const absent = item.dataset.by === "absent";
-    // Ollama absent: `kitokey-llm`'s engine, here or offered in its place, never Ollama's install (D143).
-    const llm = absent ? llmShown() : null;
-    const here = item.dataset.here === "true" || (absent && makings.llm_here);
-    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : far !== null ? "far" : absent ? "absent" : coming ? "busy" : "offered";
+    // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
+    const engine = item.dataset.by === "engine";
+    const here = engine ? makings.llm_here : item.dataset.here === "true";
+    const llm = engine && !here ? llmShown() : null;
+    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) {
       measuredAgain(item.querySelector(".state"), coming);
       continue;
     }
     item.dataset.kind = kind;
-    // Ollama absent, Kitokey's own engine runs the model: never said « with Ollama » (D143).
-    if (item.dataset.by) item.querySelector(".said .says").textContent = absent && (llm || here) ? words.offered_llm_good : words.offered_ollama_good;
     const state = item.querySelector(".state");
     keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
   }
 }
 function drawOffered(item, state, kind, llm, far, coming) {
-  const absent = item.dataset.by === "absent";
   if (kind === "here") state.replaceChildren(readySaid(words.on_this_computer));
   else if (llm) {
     const held = state.contains(document.activeElement);
     state.replaceChildren(...llmDrawn(llm, "offered-llm"));
     if (held) state.querySelector("button, .measured")?.focus();
   }
-  else if (absent) state.replaceChildren(element("span", "says", words.offered_needs_ollama));
+  else if (kind === "unoffered") state.replaceChildren();
   else {
     const fetch_ = element("button", "button secondary", words.offered_fetch);
     fetch_.type = "button";
@@ -1555,7 +1524,7 @@ function drawOffered(item, state, kind, llm, far, coming) {
     fetch_.addEventListener("click", async () => {
       waiting(fetch_, true);
       const { invoke } = window.__TAURI__.core;
-      const asked = item.dataset.by ? invoke("ollama_pull_offered") : invoke("model_offered_fetch", { file: item.dataset.offered });
+      const asked = invoke("model_offered_fetch", { file: item.dataset.offered });
       await asked.catch(() => {});
       readMakings();
     });
@@ -1638,7 +1607,7 @@ function paintMakings() {
     // Minutes kept, a redo of them failed (#772): said as the redo's failure, never as none made.
     const kept = chip_.dataset.first === "false";
     chip_.textContent = minutes
-      ? { making: words.chip_making, waiting: words.chip_waiting, ollama: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
+      ? { making: words.chip_making, waiting: words.chip_waiting, engine: words.chip_waiting, awaiting: words.chip_awaiting, failed: kept ? words.chip_redo_failed : words.chip_failed }[state.kind]
       : { making: words.chip_transcribing, waiting: words.chip_waiting, model: words.chip_waiting, failed: words.chip_transcript_failed }[state.kind];
     chip_.classList.toggle("failed", state.kind === "failed");
     // Being made, its role's colour; failed, the warning's and its triangle (D159).
@@ -1675,51 +1644,72 @@ function paintMakings() {
     });
   }
   paintContext();
-  // A meeting's steps both ended — its page shown or not —: its summary made again alone later is one part.
-  for (const name of barChained) {
-    if (transcriptState(name)?.kind !== "making" && !makings?.between.includes(name) && minutesState(name)?.kind !== "making") barChained.delete(name);
-  }
+  // A meeting's steps all ended — its page shown or not —: its summary made again alone later is one part.
+  const allEnded = (name) => transcriptState(name)?.kind !== "making" && !makings?.between.includes(name)
+    && minutesState(name)?.kind !== "making" && !(makings?.voices ?? []).includes(name);
+  for (const name of barChained) if (allEnded(name)) barChained.delete(name);
+  for (const name of barTold) if (allEnded(name)) barTold.delete(name);
   paintBar();
 }
 
-// A meeting's page while it is made (D92): one bar across both steps — its transcript, then its summary
-// when one follows —, naming the step and what makes it, each part full once done and never moving back,
-// « Annuler » in it for the step running. Between the two steps, the summary's part is said running.
+// A meeting's page while it is made (D92, D232, D218's screen 11): its steps in order — its transcript, its voices when
+// their step follows it, its summary when one follows —, each done, running or to come, never moving back; the task
+// line the step running, « Annuler » in it for a step that has one. The voices step runs beside the summary, never
+// waited for (ADR-0023): each step says its own state.
 const barChained = new Set();
+// The meetings whose voices step the card has shown: kept among its steps, done once it ends, while another runs.
+const barTold = new Set();
+const STEP_ICONS = { transcript: "file-text", voices: "audio-lines", minutes: "notebook-pen" };
 
 function barOf(name) {
   if (makings === null) return null;
   const heard = transcriptState(name);
   const minutes = minutesState(name);
+  const telling = (makings.voices ?? []).includes(name);
   if (heard?.kind === "making") {
     if (heard.then) barChained.add(name);
-    return { step: "transcript", parts: heard.then ? ["running", "next"] : ["running"], shown: heard };
+    const next = (makings.voices_next ?? []).includes(name);
+    if (next) barTold.add(name);
+    return { step: "transcript", shown: heard,
+      steps: [["transcript", "running"], ...(next ? [["voices", "next"]] : []), ...(heard.then ? [["minutes", "next"]] : [])] };
   }
+  if (telling) barTold.add(name);
   const between = makings.between.includes(name);
+  const writing = minutes?.kind === "making" || between;
+  if (!writing && !telling) return null;
   const chained = between || barChained.has(name);
-  if (minutes?.kind === "making") return { step: "minutes", parts: chained ? ["done", "running"] : ["running"], shown: minutes };
-  if (between) return { step: "minutes", parts: ["done", "running"], shown: null };
+  const told = barTold.has(name);
+  // A voices step comes after a transcript: its transcript done, as a summary that follows one.
+  const steps = [
+    ...(chained || told ? [["transcript", "done"]] : []),
+    // « done » only once the step made its voices on this transcript (#1770 F1): failed, its model not fetched, or not
+    // started yet, never; on its way, « next »; else the step is not shown.
+    ...(told ? [voicesStage(name, telling)].filter(Boolean) : []),
+    ...(writing || chained ? [["minutes", writing ? "running" : "done"]] : []),
+  ];
+  if (writing) return { step: "minutes", steps, shown: minutes?.kind === "making" ? minutes : null };
+  return { step: "voices", steps, shown: null };
+}
+
+// The voices step among the card's, once shown: running, done on this transcript, still on its way, or none.
+function voicesStage(name, telling) {
+  if (telling) return ["voices", "running"];
+  if ((makings.voices_told ?? []).includes(name)) return ["voices", "done"];
+  if ((makings.voices_next ?? []).includes(name)) return ["voices", "next"];
   return null;
 }
 
-// A long wait (D165): the meeting its card is for, and when its mark was first seen — from 1 s after the card shows,
-// once a reading then says it still made: a making under 1 s shows none. Kept across the page's drawings.
-let waitMarked = null;
-function paintMark() {
-  const mark = document.querySelector("#making .wait-mark");
-  const seen = waitMarked?.seen ?? null;
-  if (!mark) return;
-  mark.classList.toggle("seen", seen !== null);
-  if (seen === null || mark.dataset.breathed) return;
-  mark.dataset.breathed = "true";
-  // Its dot breathes twice from when it is first seen, then rests: never a motion that lasts (WCAG 2.2 SC 2.2.2);
-  // none under less motion. A mark drawn anew takes its breath up where it was.
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const beat = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--d-loop")) || 1.2) * 1000;
-  const since = Date.now() - seen;
-  if (since >= beat * 4) return;
-  const breath = mark.querySelector(".dot").animate([{ opacity: 1 }, { opacity: 0.35 }], { duration: beat, iterations: 4, direction: "alternate", easing: "ease-in-out" });
-  breath.currentTime = since;
+// A step among the card's: its pictogram, a check once done; its name; its state in words, never by a shade alone
+// (WCAG 2.2 SC 1.4.1).
+function stageOf(name, now) {
+  const at = ["transcript", "voices", "minutes"].indexOf(name);
+  const stage = element("li", "stage");
+  stage.dataset.step = name;
+  stage.dataset.state = now;
+  const said = now === "done" ? words.step_done[at] : now === "running" ? words.step_running : words.step_next;
+  stage.append(icon(now === "done" ? "check" : STEP_ICONS[name]), element("span", "name", [words.transcript, words.step_voices, words.minutes][at]),
+    element("small", "state", said));
+  return stage;
 }
 
 function paintBar() {
@@ -1732,64 +1722,33 @@ function paintBar() {
   // Nothing made: « Annuler » goes with its step, so the next making of the same meeting has a button of its own (#1502).
   if (state === null) {
     bar.querySelector(".cancel").replaceChildren();
-    waitMarked = null;
-    paintMark();
     return;
   }
-  if (waitMarked?.name !== bar.dataset.name) {
-    const marked = { name: bar.dataset.name, seen: null };
-    waitMarked = marked;
-    // Its second counted from the frame the card is drawn in, not from the drawing asked: a frame later at most, the
-    // mark was seen 14 ms before its second (green1 at 8a0570e4).
-    requestAnimationFrame(() => setTimeout(async () => {
-      await readMakings();
-      if (waitMarked !== marked || barOf(marked.name) === null) return;
-      marked.seen = Date.now();
-      paintMark();
-    }, 1000));
-  }
-  paintMark();
-  // The step said by a polite live region: its text changes only when the step does.
+  // The step running, its pictogram and its name, said by a polite live region: its text changes only when the step does.
   const step = document.getElementById("making-step");
-  const said = state.step === "transcript" ? words.transcript_making : words.minutes_making;
+  const said = { transcript: words.transcript_making, voices: words.voices_making, minutes: words.minutes_making }[state.step];
   if (step.textContent !== said) step.textContent = said;
-  // For how long, never by which model: no model id on its line (D153, D145).
-  const shown = state.shown;
-  bar.querySelector(".by").textContent = shown === null ? "" : `${Math.floor(shown.seconds / 60)}:${String(shown.seconds % 60).padStart(2, "0")}`;
-  // What is left, from the speeds measured here: none known, nothing said — never a number made up.
+  const glyph = bar.querySelector(".task > .glyph");
+  if (glyph && glyph.getAttribute("data-icon") !== STEP_ICONS[state.step]) glyph.replaceWith(icon(STEP_ICONS[state.step]));
+  // What is left, from the speeds measured here, once the step has run 10 s (D232; NN/g, progress indicators): none
+  // known, nothing said — never a number made up (D92).
   const minutesLeft = makings.left?.[bar.dataset.name];
   const left = bar.querySelector(".left");
-  left.textContent = minutesLeft === undefined ? "" : fill(words.making_left, minutesLeft);
-  left.hidden = minutesLeft === undefined;
-  // A progress bar per step, named by its step: done full, running without a value — its length unknown —, to come
-  // empty, its track alone; the step to come said in words beneath, never by a shade alone (WCAG 1.4.1).
-  const parts = bar.querySelector(".bars");
-  const named = state.parts.length > 1 ? [words.transcript, words.minutes] : [state.step === "transcript" ? words.transcript : words.minutes];
-  if (parts.childElementCount !== state.parts.length) {
-    parts.replaceChildren(...named.map((name) => {
-      const one = element("div", "bar");
-      one.setAttribute("role", "progressbar");
-      one.setAttribute("aria-label", name);
-      one.setAttribute("aria-valuemin", "0");
-      one.setAttribute("aria-valuemax", "100");
-      one.append(element("i"));
-      return one;
-    }));
+  const known = minutesLeft !== undefined && (state.shown?.seconds ?? 0) >= 10;
+  left.textContent = known ? fill(words.making_left, minutesLeft) : "";
+  left.hidden = !known;
+  // Each step drawn again only when one changes.
+  const list = bar.querySelector(".steps");
+  const key = state.steps.map((one) => one.join(":")).join();
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...state.steps.map(([name, now]) => stageOf(name, now)));
   }
-  state.parts.forEach((part, at) => {
-    const one = parts.children[at];
-    one.dataset.state = part;
-    if (part === "running") one.removeAttribute("aria-valuenow");
-    else one.setAttribute("aria-valuenow", part === "done" ? "100" : "0");
-  });
-  const caption = bar.querySelector(".caption");
-  const then = state.step === "transcript" && state.parts[1] === "next" ? words.making_then_minutes : "";
-  if (caption.textContent !== then) caption.textContent = then;
-  caption.hidden = then === "";
-  // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4).
+  // « Annuler » for the step running, its card's: cancelled, said there, as before (D92, criterion 4). The voices step
+  // has none: its `shown` is null.
   const card = document.getElementById(state.step === "transcript" ? "transcript-state" : "minutes-state");
   const holder = bar.querySelector(".cancel");
-  if (shown === null || !card) holder.replaceChildren();
+  if (state.shown === null || !card) holder.replaceChildren();
   else if (holder.dataset.for !== state.step || !holder.firstChild) {
     holder.dataset.for = state.step;
     holder.replaceChildren(tipped(cancelButton(card, "making-cancel", "button ghost icon", "x"), words.making_cancel));
@@ -2964,7 +2923,7 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
   let kept = "";
   const saidOf = (offered, value) => {
     const chosen = JSON.parse(value);
-    if (step === "minutes") return modelSaid(chosen.model) + (chosen.provider === offered.ollama_address ? "" : fill(words.written_via, via(chosen.provider)));
+    if (step === "minutes") return modelSaid(chosen.model) + (chosen.provider === offered.auto_writing.provider ? "" : fill(words.written_via, via(chosen.provider)));
     if (chosen.engine === "service") return `${chosen.model}${fill(words.written_via, via(chosen.provider))}`;
     return chosen.engine === "whisper" ? spoken(chosen.model) : "SpeechAnalyzer";
   };
@@ -2981,7 +2940,8 @@ function modelOnPage(page, words, step, version, go, doing, fallback, box = go) 
     pick.replaceChildren(first);
     const values = [];
     if (step === "minutes") {
-      values.push(...offered.ollama.map((model) => ({ provider: offered.ollama_address, model })));
+      // Kitokey's own engine, once its model is here, as Refaire offers it (D219).
+      if (offered.auto_writing.state === "ready") values.push({ provider: offered.auto_writing.provider, model: offered.auto_writing.model });
       if (offered.minutes_provider && offered.minutes_model) values.push({ provider: offered.minutes_provider, model: offered.minutes_model });
     } else {
       values.push(...offered.whisper.map((model) => ({ engine: "whisper", model })));
@@ -3972,13 +3932,22 @@ function whoSaid(segment, words, names) {
   // A voice a person gave the line, by its name (D131).
   const given = names?.voices?.[`${segment.track}/${segment.voice}`];
   if (given) return given;
+  // A voice the voices step told on the call's track, « Voix 1 », « Voix 2 »… (PDR-0011 3, D202).
+  if (voiceTold(segment)) return fill(words.voice_told, segment.voice);
   const side = segment.track === "local" ? names?.me ?? words.here : names?.others ?? words.remote;
   return segment.voice === null ? side : `${side} · ${fill(words.voice, segment.voice)}`;
 }
 
+// A voice of the call's track that the voices step told, not one a person gave (`#…`).
+const voiceTold = (segment) => segment.track === "remote" && segment.voice !== null && !segment.voice.startsWith("#");
+
 // A line's speaker said: its words, and on its button (D131) the name that says what pressing it does.
 function sayWho(who, segment, words, names) {
-  who.replaceChildren(whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
+  // Each told voice also marked by a shape, never by its colour alone (D201's drawing, WCAG 1.4.1): a dot, a ring, a square.
+  const mark = voiceTold(segment) ? element("i", "voice-mark") : null;
+  mark?.setAttribute("aria-hidden", "true");
+  if (mark) mark.dataset.shape = String((Math.max(1, parseInt(segment.voice, 10) || 1) - 1) % 3);
+  who.replaceChildren(...(mark ? [mark] : []), whoSaid(segment, words, names), ...(who.tagName === "BUTTON" ? [icon("chevron-down")] : []));
   if (who.tagName !== "BUTTON") return;
   who.setAttribute("aria-label", fill(words.who_change, who.textContent, clock(segment.start)));
   who.title = who.getAttribute("aria-label");
@@ -4023,8 +3992,11 @@ function whoPanel(card, read, segment, who, words, session, names) {
     scope.append(label);
     return radio;
   };
-  choice("voice-line", words.who_line_only, true);
-  const everywhere = choice("voice-all", words.who_everywhere, false);
+  // A line with a voice names every line of it by default, their number said (D201's drawing, 4; Otter's, Fireflies' default).
+  const voiced = segment.voice !== null;
+  const many = read.segments.filter((one) => one.track === segment.track && one.voice === segment.voice).length;
+  choice("voice-line", words.who_line_only, !voiced);
+  const everywhere = choice("voice-all", fill(words.who_everywhere, many), voiced);
   const said = element("p", "note warn", "");
   said.id = "voice-said";
   said.setAttribute("role", "alert");
@@ -4244,6 +4216,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
     lost.setAttribute("role", "status");
     card.append(lost);
   }
+  // Once the voices step told some of the call's lines, one it told no voice for says « Les autres » subdued (D201, 3).
+  const told = read.segments.some(voiceTold);
   for (const segment of read.segments) {
     const line = element("li");
     line.dataset.track = segment.track;
@@ -4282,7 +4256,8 @@ function transcriptCard(read, words, session, previous, speakers, voices, voices
     const said = element("div", "said");
     const text = element("span", "text", segment.text);
     // Its speaker, once complete in a meeting that holds names: a button that names who speaks there (D131).
-    const whoOf = element(read.complete && names ? "button" : "span", `who ${segment.track}`, who);
+    const quiet = told && segment.track === "remote" && segment.voice === null;
+    const whoOf = element(read.complete && names ? "button" : "span", quiet ? "who subdued" : `who ${segment.track}`, who);
     if (whoOf.tagName === "BUTTON") {
       whoOf.type = "button";
       whoOf.id = `who-${segment.track}-${segment.start}`;
@@ -5101,8 +5076,8 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   privacy.append(left, secret, secretDescribed);
   top.append(privacy);
   // The trash's question in its own card, under the head, as wide as the page's cards (D100).
-  // Its making, one bar across both steps under its head (D92), painted with the makings: the design
-  // system's progress card (D153), its task line, a track per step, the step to come in a caption.
+  // Its making under its head (D92), painted with the makings: the design system's progress card (D153, D232), its
+  // task line, then each step named with its state.
   const making = element("section", "progress");
   making.id = "making";
   // A status, busy while it is made (D165): its step said by its own live region, its clock never said.
@@ -5119,11 +5094,13 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // « Annuler » in it the same node too: a keyboard user who has reached it keeps it (#1502).
   const cancel = (same && document.querySelector("#making .cancel")) || element("span", "cancel");
   const task = element("div", "task");
-  const by = element("span", "by");
-  by.setAttribute("aria-live", "off");
-  // Kitokey's mark leads its task line, its box held from the card's first frame (D165).
-  task.append(waitMark(), step, by, element("span", "left"), cancel);
-  making.append(task, element("div", "bars"), element("p", "caption"));
+  task.append(icon(STEP_ICONS.transcript), step, element("span", "left"), cancel);
+  // Its steps, each in words: their changes said by the step's own live region, never read again whole (D232).
+  const steps = element("ol", "steps");
+  // A list said as one where WebKit drops it for `list-style: none` under VoiceOver (#1770 F2).
+  steps.setAttribute("role", "list");
+  steps.setAttribute("aria-live", "off");
+  making.append(task, steps);
   // The page's banner of refusals (`pageRefused`), above the tabs: the same node through a redraw of the same meeting, so
   // that what it says stays and is not announced again; another meeting starts with none.
   const banner = (same && document.getElementById("page-said")) || element("div", "banner warning");
@@ -5300,8 +5277,8 @@ function choice(name, value, [label, says], checked, disabled) {
   return option;
 }
 
-// Who writes the minutes: picked from what Ollama holds, an online service, or the user's own
-// address; a key goes to the system's keyring, and the page never receives one back.
+// Who writes the minutes: Kitokey's own engine on this computer (D219), an online service, or the user's
+// own address; a key goes to the system's keyring, and the page never receives one back.
 let testing = false;
 // Settings' « Avancé » unfolded: kept while Settings are drawn again, as a choice there redraws them.
 let generalAdvanced = false;
@@ -5556,7 +5533,7 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   const title = element("span", "name", words.minutes_step);
   title.id = "minutes-title";
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
-  const savedHere = !!minutes.provider && minutes.provider === minutes.ollama_address;
+  const savedHere = !!minutes.provider && minutes.provider === minutes.llm_provider;
   const own = !!minutes.provider && !savedHere && online < 0;
   // First (D95): on this computer, or a service — one choice; an address of one's own under « Avancé ». With the engines
   // read (D149, v5's p-settings): one row of three engine cards, Auto first — Auto chosen is saved at once, the others
@@ -5609,14 +5586,9 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   unsaved.id = "minutes-unsaved";
   unsaved.textContent = minutes.provider && minutes.model ? fill(words.minutes_unsaved, modelSaid(minutes.model)) : words.minutes_unsaved_none;
   unsaved.hidden = true;
-  // On this computer: Ollama's models, each said as people say it.
-  const [hereWrap, herePick] = listed("minutes", words.model_name);
-  for (const name of minutes.ollama) option(herePick, name, name === minutes.recommended ? fill(words.model_recommended, modelSaid(name)) : modelSaid(name));
-  chosenKept("minutes", herePick, "here", savedHere ? minutes.model : null);
-  chosenKeeps("minutes", herePick, () => "here");
+  // On this computer: Kitokey's own engine, saved by name — no other engine of this computer is looked for (D219).
   const hereSave = button("minutes-save", words.save, false);
-  hereSave.addEventListener("click", () => save(minutes.ollama_address, herePick.value, null));
-  herePick.addEventListener("change", () => (unsaved.hidden = savedHere && herePick.value === minutes.model));
+  hereSave.addEventListener("click", () => save(minutes.llm_provider, minutes.llm_model, null));
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
   minutes.online.forEach((service, index) => option(servicePick, String(index), service.name));
@@ -5691,17 +5663,16 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
   const here = element("div", "fields");
   here.id = "minutes-on-computer";
-  // No model in Ollama, or no Ollama: said so, nothing to save.
-  if (minutes.ollama.length > 0) here.append(hereWrap, hereSave);
-  // Said once: Ollama saved here says it already, below the choice.
-  else if (!savedHere) here.append(element("p", "says", words.ollama_silent));
+  // Its model not here yet: said so, with where it is downloaded; nothing to save.
+  if (minutes.llm_here) here.append(element("p", "says", words.offered_llm_good), hereSave);
+  else here.append(element("p", "says", words.engine_not_here));
   const draw = () => {
     const isHere = hereRadio.checked;
     const isAway = awayRadio.checked;
     here.hidden = !isHere;
     away.hidden = !isAway;
     today.hidden = !autoRadio?.checked;
-    unsaved.hidden = !(isHere && minutes.ollama.length > 0 && !(savedHere && herePick.value === minutes.model));
+    unsaved.hidden = !(isHere && minutes.llm_here && !savedHere);
     // Where the text goes, as saved: here, nothing leaves; else the service's host.
     where.textContent = "";
     where.className = "status";
@@ -5733,18 +5704,11 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   draw();
   fields.append(here, away);
   box.append(title, way, today, where);
-  // This computer's Ollama saved: a model it does not have named; not answering, or with no model
-  // at all, said so — never "the model is missing" on a list that could not be read.
-  if (savedHere && minutes.model && !minutes.ollama.includes(minutes.model)) {
-    const answered = minutes.ollama.length > 0;
-    const said = element("p", "says warn", answered ? fill(words.ollama_lacks, minutes.model) : words.ollama_silent);
-    said.id = answered ? "minutes-lacking" : "minutes-silent";
-    box.append(said);
-  }
   box.append(fields, unsaved);
   // Tester: the choice saved, asked whether it answers — one sentence of Kitokey's, said first.
-  // One test at a time, the page drawn again meanwhile or not.
-  if (minutes.provider && minutes.model) {
+  // One test at a time, the page drawn again meanwhile or not. Kitokey's own engine is checked ready at
+  // each start: nothing to test (D143).
+  if (minutes.provider && minutes.model && !savedHere) {
     const test = element("div", "row");
     const button = element("button", "button secondary", words.test);
     button.type = "button";
@@ -5757,7 +5721,7 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
     try {
       host = new URL(minutes.provider).host;
     } catch {}
-    tested.textContent = testing ? words.testing : minutes.provider === minutes.ollama_address ? words.test_sends_here : fill(words.test_sends, host);
+    tested.textContent = testing ? words.testing : minutes.provider_local ? words.test_sends_here : fill(words.test_sends, host);
     button.dataset.locked = String(locked);
     button.addEventListener("click", async () => {
       testing = true;
@@ -6326,15 +6290,14 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     item.append(said_, element("span", "state"));
     offered.append(item);
   }
-  // The minutes' recommended model, fetched by Ollama — never Ollama itself (D37).
-  const pulled = element("li", "row");
-  pulled.dataset.offered = minutes.recommended;
-  pulled.dataset.here = String(minutes.ollama.includes(minutes.recommended));
-  pulled.dataset.by = minutes.ollama_answers ? "ollama" : "absent";
-  const pulledSaid = element("div", "said");
-  pulledSaid.append(element("span", "name", `${minutes.recommended} · ${words.offered_ollama_size}`), element("span", "says", words.offered_ollama_good));
-  pulled.append(pulledSaid, element("span", "state"));
-  offered.append(pulled);
+  // The model Kitokey's own engine writes the minutes with (D143, D219): here, or offered while it is not.
+  const engineRow = element("li", "row");
+  engineRow.dataset.offered = minutes.llm_model;
+  engineRow.dataset.by = "engine";
+  const engineSaid = element("div", "said");
+  engineSaid.append(element("span", "name", `${modelSaid(minutes.llm_model)} · ${words.offered_llm_size}`), element("span", "says", words.offered_llm_good));
+  engineRow.append(engineSaid, element("span", "state"));
+  offered.append(engineRow);
   // The list read again from where it is kept, only on this click, its host shown (D40): read,
   // the page is drawn with it; refused, the list above stays, and it is said — signed by the
   // decider's key alone, built in since D56.
@@ -6832,29 +6795,13 @@ function showAgreement(name, agreement, words, session) {
   not.id = "agree-not";
   choices.append(send, not);
   card.append(goes, to, remember, choices, failed);
-  if (agreement.ollama.length > 0) {
+  // Kitokey's own engine's model here: the minutes written on this computer instead, by it (D219).
+  if (agreement.here) {
     const instead = element("button", "button ghost", words.agree_local);
     instead.type = "button";
     instead.id = "agree-local-open";
-    const here = element("div", "choices");
-    here.hidden = true;
-    const pick = element("select");
-    pick.id = "agree-local";
-    for (const model of agreement.ollama) {
-      const option = element("option", "", model);
-      option.value = model;
-      pick.append(option);
-    }
-    const write = element("button", "button secondary", words.agree_local_write);
-    write.type = "button";
-    write.id = "agree-local-write";
-    write.addEventListener("click", () => act("local_instead", { model: pick.value }));
-    here.append(pick, write);
-    instead.addEventListener("click", () => {
-      here.hidden = false;
-      pick.focus();
-    });
-    card.append(instead, here);
+    instead.addEventListener("click", () => act("local_instead", {}));
+    card.append(instead);
   }
   page.replaceChildren(card);
   send.focus();
@@ -7050,12 +6997,16 @@ function barMark() {
   return svg;
 }
 
-// The recording bar (D90, replacing D35's small window): one row of 44 px — the mark as its handle,
-// ● at rest or, recording, the time and ■ —, its options under it once opened; the window as tall
-// as it shows. The recording asked ten times a second.
+// The recording bar (D90, replacing D35's small window; a pill since D230): one row of 48 px — the mark as its
+// handle, « Enregistrer » at rest or, recording, the time and « Arrêter » —, its options under it once opened; the
+// window as tall as it shows. The recording asked ten times a second.
 function showSmall(words) {
   const page = document.getElementById("small");
   document.body.classList.add("small-window");
+  // D218's pill (D230), a component; macOS clips the window to it and draws its shadow itself (`bar_rounded`), with no
+  // room around it for the style's.
+  page.classList.add("recording-bar");
+  document.body.classList.toggle("system-shadow", /Mac/.test(navigator.platform));
   const invoke = (...asked) => window.__TAURI__.core.invoke(...asked);
   const full = (where) => invoke("full_window", { page: where ?? null });
   // As tall as it shows — « Vérifier le son »'s panel too, while it shows in place of the options.
@@ -7070,7 +7021,8 @@ function showSmall(words) {
   toFull.addEventListener("click", () => full());
   const handle = element("span", "handle");
   handle.append(barMark());
-  // ● and ■ (D90's second round): icons alone, their words the tooltip — with the shortcut — and the name.
+  // « Enregistrer » and « Arrêter » (D90's second round): icons alone, their words the system's tooltip — with the
+  // shortcut — and the name. The system's, not the page's (D230): the window is the pill, a tooltip under it would be cut.
   let keys = null;
   const named = (button, said) => {
     button.setAttribute("aria-label", said);
@@ -7091,14 +7043,14 @@ function showSmall(words) {
       named(button, back);
     }
   };
-  const start = element("button", "record");
+  // Its one primary action, filled (D206, D230): « Enregistrer » at rest, « Arrêter » while it records.
+  const start = element("button", "button primary icon record");
   start.type = "button";
   start.id = "small-record";
-  start.append(element("span", "record-dot"));
+  start.append(icon("mic"));
   named(start, words.record_start);
   start.addEventListener("click", () => asking(start, words.record_starting, true, words.record_start));
-  // ■ neutral (D125, Round 4): the sunken ground and the text's colour; red is the live dot's alone.
-  const stop = element("button", "stop");
+  const stop = element("button", "button primary icon stop");
   stop.type = "button";
   stop.id = "small-stop";
   stop.append(element("span", "stop-square"));
@@ -7169,7 +7121,7 @@ function showSmall(words) {
     if (event.button === 0 && !event.target.closest("button, input, textarea, select")) invoke("bar_drag");
   });
   const rest = element("div", "small-rest");
-  // The focus on something shown, or else the state's own gesture — ■ recording, ● at rest (#754): after
+  // The focus on something shown, or else the state's own gesture — « Arrêter » recording, « Enregistrer » at rest (#754): after
   // each change of state, and once « Vérifier le son »'s panel has closed, whichever ends first. The
   // options never fold under a focus of theirs but at a change of state: Escape and their chevron leave
   // it on « Plus d’options ».
@@ -7825,16 +7777,13 @@ let focusLanguage = false;
 async function showWelcome(again, words) {
   const page = document.getElementById("welcome");
   const { invoke } = window.__TAURI__.core;
-  const [shown, minutesFirst] = await Promise.all([invoke("settings_shown"), invoke("minutes_shown")]);
-  // Asked again by « Réessayer » when Ollama does not answer (#781).
-  let minutes = minutesFirst;
+  const [shown, minutes] = await Promise.all([invoke("settings_shown"), invoke("minutes_shown")]);
   // Apple's SpeechAnalyzer, asked aside: only the summary needs it.
   const speech = invoke("speech_shown").catch(() => null);
   const local = !minutes.provider || minutes.provider_local;
   // From Settings, the setting as it stands; at the first run, nothing chosen for the user.
   const state = { step: "question", private: again && minutes.provider ? (local ? "often" : "rarely") : null, writer: again && minutes.provider && !local ? "service" : null };
   const connected = () => state.private === "rarely" && state.writer === "service";
-  const ollamaModel = minutes.provider === minutes.ollama_address && minutes.model ? minutes.model : minutes.recommended;
   const engine = shown.engine === "speechanalyzer" ? "speechanalyzer" : "whisper";
   const modelFile = shown.model.split(/[\\/]/).pop();
   const modelHere = shown.models.some((model) => model.path === shown.model);
@@ -7883,8 +7832,9 @@ async function showWelcome(again, words) {
   // Confirmed: what the summary said, saved with Settings' own commands; refused, said, nothing more.
   const save = async () => {
     try {
-      if (!connected() && (minutes.provider !== minutes.ollama_address || minutes.model !== ollamaModel)) {
-        await invoke("minutes_saved", { provider: minutes.ollama_address, model: ollamaModel, key: null });
+      // Private: a service saved gives way to Kitokey's own engine (D219); « Auto » and a server of this computer stay.
+      if (!connected() && minutes.provider && !minutes.provider_local) {
+        await invoke("minutes_saved", { provider: minutes.llm_provider, model: minutes.llm_model, key: null });
       }
       // Private: the transcription comes back to this computer, the engine alone. Connected
       // changes nothing by itself: the service is chosen in Settings.
@@ -7966,22 +7916,8 @@ async function showWelcome(again, words) {
     else fact(minutesRow_, words.welcome_on_this_computer);
     fact(reminder, shown.reminder ? words.welcome_reminder_on : words.welcome_reminder_off);
     made.append(mode, facts);
-    // The minutes wait for Ollama: said, with where it comes from — Kitokey never installs it.
-    if (!online && !minutes.ollama_answers) {
-      // Asked again on a click, as a meeting's page does: Ollama started meanwhile, the summary said anew (#781).
-      const again = button("welcome-ollama-again", "button secondary", words.try_again, async () => {
-        waiting(again, true);
-        // Read at the click, as the pages read it, not the `invoke` the welcome took at its start.
-        minutes = await window.__TAURI__.core.invoke("minutes_shown").catch((why) => {
-          pageFailed(why);
-          return minutes;
-        });
-        await draw();
-      });
-      const wait = element("p", "says welcome-wait", words.welcome_ollama_silent);
-      wait.append(" ", again);
-      made.append(wait);
-    } else if (!online && !minutes.ollama.includes(ollamaModel)) made.append(element("p", "says welcome-wait", words.welcome_ollama_lacks));
+    // The minutes wait for Kitokey's own engine's model: said, with where it is downloaded (D219).
+    if (!online && !minutes.llm_here) made.append(element("p", "says welcome-wait", words.engine_not_here));
     const actions = element("div", "welcome-actions");
     // The model still to fetch: « Plus tard » says the meetings will wait for it (#781).
     const waits = (engine === "speechanalyzer" && status?.offered && !status.installed) || (engine === "whisper" && fetchable);

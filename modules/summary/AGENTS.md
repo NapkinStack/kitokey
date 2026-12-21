@@ -32,6 +32,9 @@ Writes the minutes of a transcript.
 - `minutes.md` appears under its name only once it is whole; a failure leaves what was there.
 - One host is contacted, the one configured: a redirection is refused, never followed, and no
   proxy the environment names is used. The host named is the host the request goes to.
+- **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in
+  `src/provider.rs`; neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's
+  export compliance).
 - The minutes name the host that answered, or `local` — never a key, a path or a full address.
 - A key the provider sends back in its answer is never written; nothing leaves before `sending`.
 - What the meeting did not settle is asked to be said, never guessed.

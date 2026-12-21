@@ -99,6 +99,7 @@ fn signed(store: &Store, file: &str) -> Result<String, &'static str> {
         .timeout_recv_body(Some(Duration::from_secs(20)))
         .http_status_as_error(false)
         .max_redirects(0)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let mut answer = agent

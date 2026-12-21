@@ -99,7 +99,9 @@ dependencies:
       One function, `resampled` in src/tracks.rs, measured by tests/tracks.rs on notes; any
       resampler that passes them replaces it.
   - name: ureq
-    purpose: Sends a span to the transcription service the user named, OpenAI's /audio/transcriptions (D43)
+    purpose: >
+      Sends a span to the transcription service the user named, OpenAI's /audio/transcriptions (D43);
+      its TLS rustls, but the system's on the Mac (native-tls: Security.framework, D140)
     adr: docs/adr/0013-a-transcription-service-the-user-names-heard-as-the-minutes-are-written.md
     exit_strategy: >
       One function, `ask` in src/online.rs, held by tests/online.rs against a server played on the
