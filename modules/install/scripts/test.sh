@@ -4,6 +4,8 @@
 # installed outside /usr — so removing the package never touches a user's meetings or settings.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# D229: a release's tag, checked before its build reads the signing worker's secret.
+bash "$here/scripts/release-tag-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()

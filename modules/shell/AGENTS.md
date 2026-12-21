@@ -25,6 +25,7 @@ Puts Kitokey's four steps in the user's hands: a tray, a global shortcut, notifi
   2. `python3 scripts/design-export.py` runs again in the same pull request — held by `tests/design.rs` `the_export_is_the_codes_own` and `the_export_is_made_again_the_same`.
   3. The page rules a component replaces leave `ui/window.css` in that pull request: no copy kept beside it (the decider's « healthy codebase », 2026-12-18: no duplicate, no dead code). Held for buttons by `tests/look.rs` `the_window_draws_no_button_of_its_own` (D155); for every other element, by review.
   4. The verifier blocks a page style that draws again what a component draws, as a failed criterion.
+- Every ureq agent is given `.tls_config(crate::tls::config())`: on the Mac, ureq's native-tls with the system's roots, neither rustls nor ring linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance). An agent without it fails on the Mac only, where rustls is absent.
 - Decided before any code (ADR-0002, cycle 01 *D1*): Tauri v2; under GNOME the global shortcut and the window's coming forward go through the desktop's portal, not the toolkit's plugin; the tray's menu holds the actions themselves, since it cannot bring a window forward there.
 
 ## Business invariants
