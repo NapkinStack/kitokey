@@ -9,7 +9,9 @@ use kitokey_shell::{canvas, settings::Appearance};
 
 const TOKENS: &str = include_str!("../ui/tokens.css");
 const HTML: &str = include_str!("../ui/index.html");
-const SHELL: &str = include_str!("../src/main.rs");
+mod shell_sources;
+
+static SHELL: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
 
 fn without_comments(css: &str) -> String {
     let mut bare = String::new();

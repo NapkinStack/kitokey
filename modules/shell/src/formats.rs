@@ -309,7 +309,7 @@ impl Formats {
         let said = folded(name);
         let built = [Language::English, Language::French]
             .into_iter()
-            .flat_map(|language| words::window(language).format_names)
+            .flat_map(|language| words::window(language).models.format_names)
             .any(|built| folded(built) == said);
         let own = self
             .own
@@ -349,10 +349,10 @@ pub fn built_in(structure: &str, language: Language) -> Option<Format> {
     let at = BUILT_IN.iter().position(|built| *built == structure)?;
     let (ids, actions) = BUILT_IN_SECTIONS[at];
     let words = words::window(language);
-    let titles = crate::minutes::named_by_id(words.minutes_sections, words.structure_sections);
+    let titles = crate::minutes::named_by_id(words.meeting.minutes_sections, words.meeting.structure_sections);
     let sections = ids
         .iter()
-        .zip(words.format_abouts[at])
+        .zip(words.models.format_abouts[at])
         .map(|(id, about)| {
             let title = titles.iter().find(|(named, _)| named == id)?.1;
             Some(Section {
@@ -363,7 +363,7 @@ pub fn built_in(structure: &str, language: Language) -> Option<Format> {
         .collect::<Option<Vec<_>>>()?;
     Some(Format {
         structure: structure.into(),
-        name: words.format_names[at].into(),
+        name: words.models.format_names[at].into(),
         sections,
         actions: Some(actions),
     })

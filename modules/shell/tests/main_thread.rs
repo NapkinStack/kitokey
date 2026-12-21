@@ -8,11 +8,13 @@
 //! read under it (#1754): read apart, `makings` said nothing was being written while `making` still
 //! refused « Refaire ». Read from the source for the same reason.
 
-const MAIN: &str = include_str!("../src/main.rs");
+mod shell_sources;
+
+static MAIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
 
 /// The body of `fn <name>(`, to its closing brace at the start of a line.
 fn body(name: &str) -> &'static str {
-    body_in(MAIN, name)
+    body_in(&MAIN, name)
 }
 
 fn body_in<'a>(source: &'a str, name: &str) -> &'a str {

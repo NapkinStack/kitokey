@@ -1,7 +1,7 @@
 //! `main()`'s own checks in sections (#957): an exception in one of them is a FAIL named by its
 //! section, with its traceback, and the sections after it are played all the same — never the main
 //! shard cut short, its checks hidden as « NOT RUN », as `timed` does for a scenario (#949). Read
-//! from `scripts/e2e_window.py` without Selenium: the shape of `main()`'s body, and `section` played
+//! from `scripts/e2e_window.py` and `scripts/e2e/report.py` without Selenium: the shape of `main()`'s body, and `section` played
 //! on two stand-ins. Unix only, as the module's other tests that drive its scripts.
 #![cfg(unix)]
 
@@ -13,6 +13,7 @@ use std::process::Command;
 const PLAY: &str = r#"
 import ast, contextlib, io, json, pathlib, sys, time, traceback
 tree = ast.parse(pathlib.Path(sys.argv[1]).read_text())
+report_tree = ast.parse(pathlib.Path(sys.argv[2]).read_text())
 main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
 start = next(i for i, node in enumerate(main.body) if isinstance(node, ast.If) and "KITOKEY_E2E_ONLY" in ast.unparse(node.test)) + 1
 end = next(i for i, node in enumerate(main.body) if isinstance(node, ast.Expr) and ast.unparse(node) == "model_offered(now)")
@@ -21,11 +22,11 @@ def in_section(node):
             and getattr(node.items[0].context_expr.func, "id", "") == "section")
 outside = [f"l.{node.lineno}: {ast.unparse(node).splitlines()[0][:80]}" for node in main.body[start:end] if not in_section(node)]
 sections = [ast.unparse(node.items[0].context_expr.args[0])[:40] for node in main.body[start:end] if in_section(node)]
-taken = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "section"]
+taken = [node for node in report_tree.body if isinstance(node, ast.FunctionDef) and node.name == "section"]
 played, out, escaped, failed = [], io.StringIO(), None, []
 if taken:
     scope = {"contextlib": contextlib, "time": time, "traceback": traceback, "FAILED": failed}
-    exec(compile(ast.fix_missing_locations(ast.Module(body=taken, type_ignores=[])), "e2e_window.py", "exec"), scope)
+    exec(compile(ast.fix_missing_locations(ast.Module(body=taken, type_ignores=[])), "report.py", "exec"), scope)
     with contextlib.redirect_stdout(out):
         try:
             with scope["section"]("H. the first, which raises"):
@@ -43,7 +44,8 @@ print(json.dumps({"outside": outside, "sections": len(sections), "section": bool
 #[test]
 fn an_exception_in_main_s_own_checks_is_a_named_fail_and_the_sections_after_it_are_played() {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
-    let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script]).output() else {
+    let report = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/report.py");
+    let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script, report]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
         eprintln!("python3 is not there: main()'s sections are not read");
         return;

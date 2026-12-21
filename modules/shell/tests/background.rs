@@ -9,7 +9,9 @@ fn every_program_is_started_without_a_console_of_its_own() {
     let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut started = 0;
     let mut bare = Vec::new();
-    for entry in fs::read_dir(&sources).unwrap() {
+    // The program's areas, `src/app/` (D236), as well.
+    let files = fs::read_dir(&sources).unwrap().chain(fs::read_dir(sources.join("app")).unwrap());
+    for entry in files {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|extension| extension != "rs") || path.ends_with("background.rs") {
             continue;
