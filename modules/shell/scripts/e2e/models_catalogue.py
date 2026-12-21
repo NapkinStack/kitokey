@@ -82,8 +82,8 @@ def model_offered(now: dt.datetime) -> None:
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
-        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size and host in the caption under it (D145, D165)",
-              offered and label == "Télécharger" and caption == f"300 ko · depuis {host}, vérifié avant utilisation.", (label, caption))
+        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size alone beside it, no host (D165, D222)",
+              offered and label == "Télécharger" and caption == "300 ko", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
@@ -132,10 +132,9 @@ def model_offered(now: dt.datetime) -> None:
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
               fetch_said == "Préparer la transcription", fetch_said)
-        # D165: its size and that it comes once beside it, never in its label; at 420 px it holds in its card.
+        # D165, D222: its size alone beside it, never in its label nor a host; at 420 px it holds in its card.
         beside = browser.execute_script("return document.querySelector('#transcript-state #model-fetch-from')?.textContent ?? null")
-        check("on a meeting's page, the size and « once » in the caption beside the offer, never in its label (D165)",
-              beside == f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation.", beside)
+        check("on a meeting's page, the size alone beside the offer, never in its label, no host (D165, D222)", beside == "300 ko", beside)
         wide = browser.get_window_size()
         browser.set_window_size(420, wide["height"])
         buttons_fit(browser, "#transcript-state", "a meeting waiting for the model, its offer (D165)")

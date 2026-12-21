@@ -487,7 +487,9 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     bar and a percentage, a progressbar with its value (axe-core) — its box unmoved (± 1 px, read while it comes); the
     fetch cut by the server (the coordinator's reading of 2026-12-13: « cancelled » is a fetch interrupted or failed,
     no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
-    progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label."""
+    progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label. D222: the
+    control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, the sidebar's line while it comes and
+    once stopped, « Reprendre » there; the model on disk deleted from Settings' list after a confirmation."""
     print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
     served, whole = WORK / "served-in-place", os.urandom(300_000)
     served.mkdir()
@@ -523,7 +525,9 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     read = ("const e = document.querySelector('#model-state #model-fetch'); if (!e) return null; const r = e.getBoundingClientRect();"
             " return {tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), now: e.getAttribute('aria-valuenow'),"
             " share: e.querySelector('.share')?.textContent ?? '', bar: !!e.querySelector('.done'), text: e.textContent.trim(),"
-            " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e}")
+            " box: [r.x + scrollX, r.y + scrollY, r.width, r.height], focused: document.activeElement === e,"
+            " cancel: document.getElementById('model-fetch-cancel')?.getAttribute('aria-label') ?? null, side: side()};"
+            " function side() { const s = document.getElementById('engines-arriving'); return s?.offsetParent ? [s.innerText, s.title] : null }")
     with window as browser:
         browser.set_window_size(1100, 800)
         browser.execute_script("location.hash = '#/settings/listening'")
@@ -532,6 +536,9 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? ''")
         check("D174 c2: the model's button a short verb, no size in it; its size a caption beside it",
               offered and rest.get("text") == "Télécharger" and not re.search(r"\d", rest.get("text", "")) and caption.startswith("300 ko"), (rest, caption))
+        mark = browser.execute_script("return !!document.querySelector('#model-state #model-fetch svg[data-icon=\"download\"]')")
+        check("D222 c1: the control D218 drew — its pictogram and verb, the size alone beside it: no host, address nor file name",
+              mark and caption.strip() == "300 ko" and rest.get("side") is None, (mark, caption, rest.get("side")))
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
         seen, found, start = [], None, time.monotonic()
         while time.monotonic() < start + 8:
@@ -548,6 +555,10 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
               bool(seen) and all(s["bar"] and re.search(r"\d+\s?%", s["share"]) and s["now"] is not None for s in seen) and moved == [],
               {"seen": seen[:3], "moved": moved[:3], "rest": rest})
         check("D174 c1: the progress coming, axe-core finds a progressbar with its value and no violation of WCAG 2.2 A and AA", found == [], found)
+        check("D222 c1: while it comes, « Annuler » beside its box, an icon button named so", bool(seen) and all(s["cancel"] == "Annuler" for s in seen), seen[:3])
+        check("D222 c3: while it comes, the sidebar says the engines being made ready and how far, and that recording already works",
+              bool(seen) and all(s["side"] and "Préparation des moteurs" in s["side"][0] and re.search(r"\d+\s?%", s["side"][0])
+                                 and s["side"][1] == "Vous pouvez déjà enregistrer." for s in seen), seen[:3])
         back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
         after = browser.execute_script(read) or {}
         check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",
@@ -555,6 +566,43 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
               and all(abs(a - b) <= 1 for a, b in zip(after.get("box", []), rest.get("box", []))), (after, rest))
         cut["on"] = False
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
+        coming = wait_for(browser, lambda b: (b.execute_script(read) or {}).get("cancel") is not None, 10)
+        browser.execute_script("document.getElementById('model-fetch-cancel')?.click()")
+        back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 10)
+        after = browser.execute_script(read) or {}
+        parts = sorted(str(f.relative_to(data)) for f in data.rglob("*") if f.is_file() and f.stat().st_size and "model" in f.name)
+        check("D222 c1: « Annuler » pressed, the fetch stops, the same button back with its verb, the focus on it, nothing of it kept",
+              coming and back and after.get("text") == "Télécharger" and after.get("focused") and parts == [], (after, parts))
+        stopped = wait_for(browser, lambda b: b.execute_script(
+            "const s = document.getElementById('engines-arriving'), r = document.getElementById('engines-resume');"
+            " return s?.offsetParent && r && s.innerText.includes('Téléchargement arrêté') && r.textContent.trim() === 'Reprendre'"), 10)
+        check("D222 c3: the download stopped, the sidebar says so and offers « Reprendre »", stopped,
+              browser.execute_script("return document.getElementById('engines-arriving')?.outerHTML ?? null"))
+        browser.execute_script("document.getElementById('engines-resume')?.click()")
         ended = wait_for(browser, lambda b: b.execute_script(read) is None, 20)
-        check("D174 c1: the fetch whole, the progress gone, nothing offered again", ended, browser.execute_script(read))
+        check("D174 c1, D222 c3: resumed from the sidebar, the fetch whole, the progress gone, nothing offered again, the sidebar's line gone",
+              ended and browser.execute_script("return !document.getElementById('engines-arriving')?.offsetParent"), browser.execute_script(read))
+        # D222 c2: the model now on disk and in use, deleted from Settings' list once confirmed.
+        browser.execute_script("const t = document.getElementById('offered-toggle'); if (t?.getAttribute('aria-expanded') !== 'true') t?.click()")
+        row = ("const r = [...document.querySelectorAll('#offered li[data-offered]')].find(r => r.querySelector('.delete')); if (!r) return null;"
+               " const d = r.querySelector('.delete'); return {file: r.dataset.offered, name: d.getAttribute('aria-label'), size: r.querySelector('.state').innerText,"
+               " used: !!r.querySelector('.chip'), text: r.innerText}")
+        held = wait_for(browser, lambda b: b.execute_script(row), 10)
+        on_disk = browser.execute_script(row) or {}
+        check("D222 c2: the model on disk its size, « Utilisé » and a delete button named for it, no host", held and on_disk["used"]
+              and "300 ko" in on_disk["size"] and on_disk["name"].startswith("Supprimer") and "127.0.0.1" not in on_disk["text"], on_disk)
+        browser.execute_script("document.querySelector('#offered .delete').click()")
+        asked = wait_for(browser, lambda b: b.execute_script("return document.querySelector('dialog[open]') !== null"), 5)
+        dialog = browser.execute_script(
+            "const d = document.querySelector('dialog[open]'); return d && {title: d.querySelector('h2').textContent, says: d.querySelector('p').textContent,"
+            " focused: document.activeElement?.dataset.role ?? null, yes: d.querySelector('.actions .destructive')?.textContent ?? null}") or {}
+        check("D222 c2: « Supprimer » asks first: its title and size freed, the model in use giving way to « Recommandé », « Annuler » focused, its button destructive",
+              asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "Recommandé" in dialog.get("says", "")
+              and dialog.get("focused") == "cancel" and dialog.get("yes") == "Supprimer", dialog)
+        browser.execute_script("document.querySelector('dialog[open] .actions .destructive').click()")
+        gone = wait_for(browser, lambda b: not any(f.is_file() and f.name == on_disk.get("file") for f in data.rglob("*")), 5)
+        offered_again = wait_for(browser, lambda b: b.execute_script(
+            f"return !!document.querySelector('#offered li[data-offered=\"{on_disk.get('file')}\"] svg[data-icon=\"download\"]')"
+            " || !!document.querySelector('#model-state #model-fetch')"), 10)
+        check("D222 c2: confirmed, the file leaves the disk and its download is offered again", gone and offered_again, on_disk.get("file"))
     server.shutdown()

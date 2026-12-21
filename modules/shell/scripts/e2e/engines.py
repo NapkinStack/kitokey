@@ -464,10 +464,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it (D143, D165)",
+        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size alone beside it, no host (D143, D165, D222)",
               shown and button(browser, "llm-fetch") == "Télécharger le moteur"
-              and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
-              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation."), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+              and re.fullmatch(r"\d[\d\u202f,]* \S+", browser.execute_script(source))
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from", [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         wide = browser.get_window_size()
