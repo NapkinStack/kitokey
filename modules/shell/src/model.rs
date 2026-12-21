@@ -164,6 +164,19 @@ impl Drop for Writing {
     }
 }
 
+/// Deletes the model at `to` on the person's word (D222): the file leaves the disk, and a part a cut
+/// fetch left beside it, never taken up after. The bytes freed are the file's, as the confirmation
+/// said them; a model not on disk is an error, nothing being deleted.
+pub fn delete(to: &Path) -> io::Result<u64> {
+    let bytes = fs::metadata(to)?.len();
+    fs::remove_file(to)?;
+    match fs::remove_file(part(to)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    Ok(bytes)
+}
+
 /// Why a fetch did not put the model in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
