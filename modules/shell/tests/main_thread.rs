@@ -85,30 +85,46 @@ fn writing_held(body: &str, at: usize) -> bool {
     true
 }
 
+/// Where the minutes' model is read apart from their meeting's lock, and why it may be.
+const MODEL_READ_ALONE: [(&str, &str); 1] = [(
+    "minutes_ended",
+    "the thread that wrote the minutes reads their model to measure them; it is freed later, with the meeting, by minutes_next",
+)];
+
 #[test]
 fn the_minutes_model_is_set_freed_and_read_with_their_meeting() {
-    // Set or freed: only where the meeting is begun or freed, under its lock.
-    let changed: Vec<(usize, &str)> = MAIN
-        .match_indices("minutes_by.lock().unwrap().take()")
-        .chain(MAIN.match_indices("*shell.minutes_by.lock().unwrap() = "))
-        .collect();
-    for (at, said) in &changed {
+    // Every hold of its lock, whatever it does with it, under the meeting's: set, freed or read.
+    let held: Vec<usize> = MAIN.match_indices("minutes_by.lock()").map(|(at, _)| at).collect();
+    let mut alone = Vec::new();
+    for at in &held {
         let from = MAIN[..*at].rfind("\nfn ").expect("inside a function");
         let name = &MAIN[from + 4..];
         let name = &name[..name.find('(').unwrap()];
-        let body = body(name);
+        if MODEL_READ_ALONE.iter().any(|(named, _)| *named == name) {
+            // Read only: what it does with the lock, a copy, never a change.
+            assert!(
+                MAIN[*at..].starts_with("minutes_by.lock().unwrap().clone()"),
+                "{name} may only read the minutes' model alone, never set or free it"
+            );
+            alone.push(name);
+            continue;
+        }
         assert!(
-            writing_held(body, at - from),
-            "{name} changes the minutes' model outside the meeting's lock ({said}): `makings` reads one without the other"
+            writing_held(body(name), at - from),
+            "{name} holds the minutes' model's lock outside their meeting's: `makings` can read one without the other"
         );
     }
-    assert!(changed.len() >= 2, "the minutes' model is set and freed somewhere: {changed:?}");
-
-    // Read by `makings` under the same hold as the meeting.
-    let makings = body("makings");
-    let read = makings.find("minutes_by.lock()").expect("makings reads the minutes' model");
-    assert!(
-        writing_held(makings, read),
-        "makings reads the minutes' model apart from their meeting:\n{makings}"
-    );
+    // Each exception still in use, and the model set, freed and read by `makings` somewhere.
+    for (named, why) in MODEL_READ_ALONE {
+        assert!(
+            alone.contains(&named),
+            "{named} no longer reads the minutes' model alone ({why}): remove it from MODEL_READ_ALONE"
+        );
+    }
+    for name in ["write_minutes_from", "minutes_next", "makings"] {
+        assert!(
+            body(name).contains("minutes_by.lock()"),
+            "{name} no longer holds the minutes' model's lock"
+        );
+    }
 }
