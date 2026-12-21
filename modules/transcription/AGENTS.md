@@ -49,6 +49,9 @@ Turns the audio of a session into a timestamped transcript.
 - `complete` is written only when the session's record says `stopped`.
 - A log line holds lengths, counts, durations, the echo and failures — never a word heard, the
   context, nor a session's path beyond its folder's name (`tests/log.rs`, `tests/program.rs`).
+- **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/online.rs`;
+  neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
+  `voices/Cargo.lock` follows `Cargo.toml`: the voices program builds this library.
 
 ## Known traps
 

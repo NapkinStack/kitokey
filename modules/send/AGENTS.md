@@ -23,6 +23,8 @@
 - **The program uses `Policy::strict()` alone.** A test reaches this computer by a policy of its own,
   through the library; no flag of the program, no variable, loosens it.
 - Only the answer's status and `Retry-After` are read; never its body.
+- **On the Mac, the system's TLS**: ureq's native-tls with the system's roots, `tls()` in `src/lib.rs`;
+  neither rustls nor ring is linked there (`tests/tls.rs`, D140: the Mac App Store's export compliance).
 
 ## Known traps
 

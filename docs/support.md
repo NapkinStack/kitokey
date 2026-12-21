@@ -18,13 +18,12 @@ flowchart LR
 
 ## English
 
-### Kitokey needs Ollama for its minutes — does it install it?
+### What writes the minutes on my computer?
 
-No. Kitokey never installs Ollama. Ollama is a free program of its own, at
-[ollama.com](https://ollama.com). Without it, Kitokey still records and transcribes your meetings
-on your computer, and their minutes wait: the window says so. Once Ollama runs, Settings offer
-its model for the minutes, Qwen3 8b (about 5 GB), downloaded by Ollama on your click. You can
-also choose a service you trust, with your own key.
+Kitokey's own summary engine, shipped with Kitokey: nothing else to install. It needs its model,
+Qwen3 8B (about 5 GB), downloaded on your click; until it is here, your meetings are still recorded
+and transcribed on your computer, and their minutes wait: the window says so. You can also choose a
+service you trust, with your own key, or the address of a server of your own.
 
 ### What does Kitokey download?
 
@@ -33,7 +32,7 @@ Only what you choose, on a click:
 | What | Size | From |
 |---|---|---|
 | The speech model, Whisper large v3 turbo, which transcribes on your computer | 874 MB | `huggingface.co`, checked against the fingerprint its authors publish |
-| The minutes' model, through Ollama | about 5 GB | Ollama's own registry |
+| The summary engine's model, Qwen3 8B, which writes the minutes on your computer | about 5 GB | `huggingface.co`, checked before use |
 | The list of models, read again | a small file | `raw.githubusercontent.com` |
 
 The first start offers the speech model; nothing is downloaded before you choose it. Everything
@@ -78,14 +77,13 @@ read every report.
 
 ## Français
 
-### Kitokey a besoin d'Ollama pour ses comptes rendus — l'installe-t-il ?
+### Qu'est-ce qui rédige le compte rendu sur mon ordinateur ?
 
-Non. Kitokey n'installe jamais Ollama. Ollama est un programme à part, gratuit, sur
-[ollama.com](https://ollama.com). Sans lui, Kitokey enregistre et transcrit toujours vos réunions
-sur votre ordinateur, et leur compte rendu attend : la fenêtre le dit. Dès qu'Ollama tourne, les
-Réglages proposent son modèle pour le compte rendu, Qwen3 8b (environ 5 Go), téléchargé par Ollama
-sur votre clic. Vous pouvez aussi choisir un service en qui vous avez confiance, avec votre propre
-clé.
+Le moteur de rédaction de Kitokey, livré avec Kitokey : rien d'autre à installer. Il lui faut son
+modèle, Qwen3 8B (environ 5 Go), téléchargé sur votre clic ; en attendant, vos réunions sont toujours
+enregistrées et transcrites sur votre ordinateur, et leur compte rendu attend : la fenêtre le dit.
+Vous pouvez aussi choisir un service en qui vous avez confiance, avec votre propre clé, ou l'adresse
+d'un serveur à vous.
 
 ### Que télécharge Kitokey ?
 
@@ -94,7 +92,7 @@ Seulement ce que vous choisissez, sur un clic :
 | Quoi | Taille | Depuis |
 |---|---|---|
 | Le modèle de parole, Whisper large v3 turbo, qui transcrit sur votre ordinateur | 874 Mo | `huggingface.co`, vérifié avec l'empreinte que publient ses auteurs |
-| Le modèle du compte rendu, par Ollama | environ 5 Go | Le registre d'Ollama lui-même |
+| Le modèle du moteur de rédaction, Qwen3 8B, qui rédige le compte rendu sur votre ordinateur | environ 5 Go | `huggingface.co`, vérifié avant utilisation |
 | La liste des modèles, relue | un petit fichier | `raw.githubusercontent.com` |
 
 Le premier démarrage propose le modèle de parole ; rien n'est téléchargé avant que vous le

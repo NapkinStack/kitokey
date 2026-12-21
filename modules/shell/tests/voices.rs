@@ -162,6 +162,40 @@ fn a_voice_a_producer_told_is_given_a_label_of_the_person_s_own_on_each_of_its_l
 }
 
 #[test]
+fn a_voice_the_voices_step_told_in_voices_json_is_named_on_each_of_its_lines_alone() {
+    let folder = meeting("session-audio/v3", true);
+    let made: String = transcript(true).replace(r#""duration":7.0}"#, r#""duration":7.0,"made":"2026-11-30T14:40:00+01:00"}"#);
+    fs::write(folder.path().join("transcript.jsonl"), made).unwrap();
+    fs::write(
+        folder.path().join("voices.json"),
+        r#"{"contract":"voices/v1","hint":2,"aligned_on":"2026-11-30T14:40:00+01:00","engine":"e","model":"m","made":"2026-11-30T14:41:00+01:00","told":[{"track":"remote","start":1.5,"voice":"1"},{"track":"remote","start":3.5,"voice":"2"},{"track":"remote","start":5.5,"voice":"1"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(voices::voice_named(folder.path(), "remote", 5.5, "Maya", WHEN), Ok(()));
+    let given: Vec<(Value, Value)> = lines(folder.path())
+        .iter()
+        .skip(1)
+        .take(4)
+        .map(|line| (line["voice"].clone(), line["given"].clone()))
+        .collect();
+    assert_eq!(
+        given,
+        vec![
+            (Value::Null, Value::Null),
+            (json!("#1"), json!(WHEN)),
+            (Value::Null, Value::Null),
+            (json!("#1"), json!(WHEN)),
+        ],
+        "the step's voice `1` named on its two lines, voice `2` and « Vous » untouched"
+    );
+    assert_eq!(
+        speakers(folder.path()),
+        json!({"voices": {"remote/#1": "Maya"}}),
+        "« Les autres » itself never renamed"
+    );
+}
+
+#[test]
 fn a_name_is_refused_before_complete_on_no_line_blank_too_long_or_before_v3_nothing_written() {
     let cases: [(&str, bool, &str, f64, &str, Refused); 5] = [
         ("session-audio/v3", false, "remote", 3.5, "Maya", Refused::NotComplete),

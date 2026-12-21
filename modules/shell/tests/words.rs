@@ -552,9 +552,9 @@ fn a_failure_the_user_can_put_right_says_where_and_the_gesture() {
             "{folder}"
         );
         // Who writes the minutes is no provider's address: the settings, not a try again.
-        let provider = words::minutes(&Minutes::NoProvider("ollama:11434".into()), language).body;
+        let provider = words::minutes(&Minutes::NoProvider("localhost:8080".into()), language).body;
         assert!(
-            provider.contains("ollama:11434") && !provider.contains(words::menu(language).minutes),
+            provider.contains("localhost:8080") && !provider.contains(words::menu(language).minutes),
             "{provider}"
         );
     }
@@ -983,8 +983,7 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.welcome_writer,
         french.welcome_here[1],
         french.welcome_connected[1],
-        french.welcome_ollama_silent,
-        french.welcome_ollama_lacks,
+        french.engine_not_here,
         french.welcome_again[1],
     ];
     for sentence in said {
@@ -995,11 +994,10 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         assert!(!sentence.contains('\''), "{sentence}");
     }
     assert!(french.welcome_question.ends_with("confidentiels\u{202f}?"));
-    assert!(french.welcome_ollama_silent.contains("pas\u{a0}:") && !french.welcome_ollama_silent.contains("ollama.com"));
+    assert!(french.engine_not_here.contains("téléchargé\u{a0}:"), "{}", french.engine_not_here);
     assert_eq!(french.welcome_private[0], "Mode privé");
     assert_eq!(english.welcome_private[0], "Private mode");
     assert_eq!(english.welcome_connected[0], "Connected mode");
-    assert!(!english.welcome_ollama_silent.contains("ollama.com"));
 }
 
 #[test]
@@ -1070,7 +1068,7 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
     for sentence in [
         french.confidential_left,
         french.confidential_not_saved,
-        french.confidential_ollama_empty,
+        french.confidential_engine_missing,
     ] {
         for mark in ['?', '!', ';', ':'] {
             assert!(!sentence.contains(&format!(" {mark}")), "{sentence}");
@@ -1084,25 +1082,21 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
         (english.confidential_left_sound, 1),
         (french.confidential_left_transcript, 1),
         (english.confidential_left_transcript, 1),
-        (french.minutes_fetch_then, 0),
-        (english.minutes_fetch_then, 0),
     ] {
         assert_eq!(said.matches("{}").count(), holes, "{said}");
     }
-    // Waiting for the engine on this computer, said in a notification too, by its role: never
-    // Ollama's name nor the id of the model it would fetch (D145).
+    // Waiting for the engine on this computer, said in a notification too, by its role: never the id
+    // of the model it would fetch (D145).
     for language in [Language::French, Language::English] {
-        for silent in [true, false] {
-            let said = words::minutes(&words::Minutes::OllamaWaits { silent }, language);
-            assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
-            assert!(
-                !said.body.contains("Ollama") && !said.body.contains(kitokey_shell::providers::RECOMMENDED),
-                "{}",
-                said.body
-            );
-        }
+        let said = words::minutes(&words::Minutes::EngineWaits, language);
+        assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
+        assert!(
+            !said.body.contains(kitokey_shell::llm::MODEL) && !said.body.contains("Qwen"),
+            "{}",
+            said.body
+        );
     }
-    let said = words::minutes(&words::Minutes::OllamaWaits { silent: false }, Language::French);
+    let said = words::minutes(&words::Minutes::EngineWaits, Language::French);
     assert!(!said.body.contains(" :"), "{}", said.body);
 }
 
@@ -2008,14 +2002,14 @@ fn a_port_is_told_after_a_space_or_the_word_port_in_both_languages() {
     for english in [
         "Kitokey listens on port :8080",
         "Kitokey listens on port 8080",
-        "Ollama isn’t responding on :11434",
+        "The engine isn’t responding on :8081",
     ] {
         assert_eq!(broken(english), ["port"], "{english}");
     }
     for french in [
         "Kitokey écoute sur le port\u{a0}:8080",
         "Kitokey écoute sur le port 8080",
-        "Ollama ne répond pas sur\u{a0}:11434",
+        "Le moteur ne répond pas sur\u{a0}:8081",
     ] {
         assert_eq!(broken(french), ["port"], "{french}");
     }
@@ -2033,7 +2027,7 @@ fn each_rule_of_d124_tells_its_case_apart() {
     assert_eq!(breaks("Topic, participants..."), ["ellipsis"]);
     assert_eq!(breaks("Télécharger le modèle"), ["model"]);
     assert_eq!(breaks("Choose a model"), ["model"]);
-    assert_eq!(breaks("Ollama est gratuit, sur ollama.com."), ["host"]);
+    assert_eq!(breaks("Le moteur est gratuit, sur example.com."), ["host"]);
     assert_eq!(breaks("starting with https://"), ["host"]);
     assert_eq!(breaks("Kitokey écoute sur 127.0.0.1:43567"), ["host", "port"]);
     assert_eq!(breaks("Le dossier C:\\Réunions est plein"), ["path"]);
@@ -2106,7 +2100,8 @@ fn technical(text: &str) -> Vec<&'static str> {
     }) {
         found.push("domain");
     }
-    if ["ollama", "qwen", "whisper", "mistral", "ggml", "gguf"]
+    // « llama » holds llama.cpp's and the other local engines' names built on it.
+    if ["llama", "qwen", "whisper", "mistral", "ggml", "gguf"]
         .iter()
         .any(|name| lower.contains(name))
     {
@@ -2114,15 +2109,6 @@ fn technical(text: &str) -> Vec<&'static str> {
     }
     found
 }
-
-/// The sentences D145 lets name a host or an engine: a caption that says where a download comes
-/// from (« Depuis huggingface.co, vérifié »), what « Détails » shows, and a help line that tells the
-/// person what to do with a program they must act on themselves (V9). Each one by its field, with
-/// its reason.
-const TECHNICAL_KEPT: [(&str, &str); 2] = [
-    ("ollama_silent", "V9 help line: the person opens Ollama themselves"),
-    ("offered_needs_ollama", "V9 help line: the person installs Ollama themselves"),
-];
 
 /// The entry of the Kitokey icon's menu that fetches the default model keeps its host, filled at run
 /// time: a menu has no caption, and the click on it is the person's agreement (#1480), so where the
@@ -2136,31 +2122,16 @@ fn the_menu_s_download_entry_keeps_its_host_a_menu_having_no_caption() {
 }
 
 /// D145 (audit B1, §4): no host, port, domain or engine's name on Kitokey's face, in a button, a
-/// state or a card; the source in a caption, the id behind « Détails » — `TECHNICAL_KEPT`, and the
-/// menu's download entry, filled at run time (`the_menu_s_download_entry_keeps_its_host_…`).
+/// state or a card; the source in a caption, the id behind « Détails », and the menu's download entry,
+/// filled at run time (`the_menu_s_download_entry_keeps_its_host_…`). The help lines that named another
+/// local engine left with it (D219).
 #[test]
 fn no_sentence_names_an_address_a_port_a_domain_or_an_engine() {
-    let mut wrong = Vec::new();
-    let mut kept_used = Vec::new();
-    for sentence in sentences() {
-        let name = sentence.name();
-        if technical(&sentence.text).is_empty() {
-            continue;
-        }
-        let field = sentence.field.as_ref().map(|(field, _)| field.as_str());
-        match TECHNICAL_KEPT.iter().position(|(key, _)| Some(*key) == field) {
-            Some(at) => kept_used.push(at),
-            None => wrong.push(format!("{:?} {name}", technical(&sentence.text))),
-        }
-    }
-    let stale: Vec<_> = (0..TECHNICAL_KEPT.len())
-        .filter(|at| !kept_used.contains(at))
-        .map(|at| TECHNICAL_KEPT[at].0)
+    let wrong: Vec<String> = sentences()
+        .into_iter()
+        .filter(|sentence| !technical(&sentence.text).is_empty())
+        .map(|sentence| format!("{:?} {}", technical(&sentence.text), sentence.name()))
         .collect();
-    assert!(
-        stale.is_empty(),
-        "`TECHNICAL_KEPT` names a sentence that says nothing technical: remove it\n{stale:#?}"
-    );
     assert!(
         wrong.is_empty(),
         "{} sentences say a technical word (D145):\n{}",
@@ -2222,9 +2193,9 @@ fn the_store_shots_say_no_technical_word_nor_a_retired_control() {
 #[test]
 fn each_pattern_of_d145_tells_its_case_apart() {
     assert_eq!(technical("Télécharger le modèle (300 ko, 127.0.0.1:34065)"), ["address", "port"]);
-    assert_eq!(technical("Ollama ne répond pas sur\u{a0}:11434"), ["port", "engine"]);
+    assert_eq!(technical("llama-server ne répond pas sur\u{a0}:8081"), ["port", "engine"]);
     assert_eq!(technical("Depuis huggingface.co"), ["domain"]);
-    assert_eq!(technical("gratuit, sur ollama.com."), ["domain", "engine"]);
+    assert_eq!(technical("gratuit, sur llama.example.com."), ["domain", "engine"]);
     assert_eq!(technical("Seul le texte part vers Mistral."), ["engine"]);
     assert_eq!(technical("Télécharger qwen3:8b"), ["engine"]);
     assert_eq!(technical("Whisper large v3 turbo"), ["engine"]);
@@ -2330,18 +2301,12 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
             french.shortcut_where,
             "Vous pouvez le modifier dans les réglages clavier du système.",
         ),
-        (
-            french.ollama_silent,
-            "Le moteur externe ne répond pas, ou n’a rien pour rédiger. Ouvrez Ollama, puis réessayez.",
-        ),
         (french.key, "Clé d’API"),
-        (french.agree_local_write, "Rédiger le compte rendu ici"),
         // #933: a button that starts a making names it, as D113's Refaire… does.
         (french.agree_local, "Rédiger plutôt le compte rendu sur cet ordinateur"),
     ] {
         assert_eq!(said, wanted);
     }
-    assert!(french.ollama_lacks.ends_with("ou téléchargez-le."), "{}", french.ollama_lacks);
     let menu = words::menu(Language::French);
     assert_eq!(menu.start, french.record_start);
     assert_eq!(menu.minutes, "Rédiger le compte rendu du dernier enregistrement");
@@ -2467,13 +2432,18 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
     assert!(structs.len() > 10, "{structs:?}");
     for (signature, body) in &commands {
         if let Some((_, answer)) = signature.rsplit_once("-> ") {
-            // Every name of its answer is known here: an alias could hide a text.
+            // Every name of its answer is known here: an alias could hide a text. `formats::Offered` holds a
+            // structure, the person's own name for their format, two marks, and its sections: the person's own,
+            // or a built-in one's in the words its copy starts with (D130's screen).
             for name in answer
                 .split(|c: char| !c.is_alphanumeric() && c != '_')
                 .filter(|name| !name.is_empty())
             {
                 assert!(
-                    ["Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "f64"].contains(&name)
+                    [
+                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64"
+                    ]
+                    .contains(&name)
                         || structs.iter().any(|known| known == name),
                     "{signature}: {name} is no type this test knows"
                 );
@@ -2933,7 +2903,7 @@ const TITLES_TOO_LONG: [&str; 0] = [];
 
 /// The functions of `words.rs` that return a notification, each read below: one added there fails
 /// the title's test until it is named here — and read in `every_notice`, which the review checks.
-const NOTIFYING: [&str; 19] = [
+const NOTIFYING: [&str; 18] = [
     "for_meeting",
     "of",
     "notice",
@@ -2950,7 +2920,6 @@ const NOTIFYING: [&str; 19] = [
     "carried_over",
     "carry_failed",
     "model_needed",
-    "pulled",
     "llm_fetched",
     "fetched",
 ];
@@ -3073,8 +3042,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
         Minutes::Unchosen,
         Minutes::NoProvider("x".into()),
         Minutes::NoTranscript,
-        Minutes::OllamaWaits { silent: false },
-        Minutes::OllamaWaits { silent: true },
+        Minutes::EngineWaits,
     ];
     for cause in causes {
         minutes.push(Minutes::Failed(Some(cause)));
@@ -3098,7 +3066,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
             | Minutes::Unchosen
             | Minutes::NoProvider(_)
             | Minutes::NoTranscript
-            | Minutes::OllamaWaits { .. } => {}
+            | Minutes::EngineWaits => {}
         }
         notices.push(words::minutes(&said, language));
     }
@@ -3124,7 +3092,6 @@ fn every_notice(language: Language) -> Vec<Notice> {
     notices.push(words::carry_failed(language));
     notices.push(words::model_needed(language, 1_624_555_275, "huggingface.co"));
     for outcome in [Ok(()), Err("x".to_string())] {
-        notices.push(words::pulled(&outcome, language));
         for chosen in [false, true] {
             notices.push(words::fetched(&outcome, chosen, language));
         }

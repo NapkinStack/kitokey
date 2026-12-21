@@ -29,6 +29,9 @@
   `tests/appcert-report.xml`, cut from a report the kit wrote on the runner. `windows/msix-size.json`: the
   MSIX's size in bytes, with the version, commit and run that built it (D102) — the baseline a later
   threshold reads; measured from the run's artefact, rewritten by hand when a release moves it.
+  `windows/release-tag.sh`: a release's tag, refused unless it exists, names the version the workflow reads and
+  is on main (D229, D192) — run before the build reads the signing worker's secret, played by
+  `scripts/release-tag-test.sh` on a throwaway repository.
 - Each package is made in a throwaway container of its system, so that `rpmbuild`, `dpkg` and the
   libraries they read are that system's, and nothing is installed on the workstation.
 

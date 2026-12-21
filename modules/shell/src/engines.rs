@@ -1,22 +1,21 @@
 //! « Auto » (D122, PDR-0008): the engine each job takes when Settings name none — the default
-//! Whisper model to hear, Ollama to write —, on this computer only: never a service online nor one
+//! Whisper model to hear, Kitokey's own engine to write (`llm`, D219) —, on this computer only: never a service online nor one
 //! that needs a key, which stay the user's explicit choice with its agreement. Settings' `None` is
 //! « Auto »; a choice they hold is kept as it is, nothing migrated.
 
 use serde::Serialize;
 
-use crate::{confidential, model, providers};
+use crate::{llm, model};
 
-/// Where « Auto »'s engine stands: usable now, its model to download, or its program to install.
+/// Where « Auto »'s engine stands: usable now, or its model to download.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
     Ready,
     Download,
-    Install,
 }
 
-/// Who « Auto » writes with: Ollama's address on this computer and a model's name.
+/// Who « Auto » writes with: Kitokey's own engine and its model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Writing {
     pub provider: String,
@@ -32,21 +31,14 @@ pub struct Hearing {
     pub bytes: u64,
 }
 
-/// « Auto » to write: the model a confidential meeting is written with (`confidential::writer`,
-/// D60) — the recommended one Ollama at `base` holds, else the first —; Ollama holding none, the
-/// recommended to download; Ollama silent or elsewhere than this computer, Ollama to install.
-pub fn writing(base: &str, held: impl FnOnce() -> Option<Vec<String>>) -> Writing {
-    let address = providers::ollama_address(base);
-    let (provider, model, state) = match confidential::writer(None, base, held) {
-        Ok((provider, model)) => (provider, model, State::Ready),
-        Err(confidential::Wait::Empty) => (address, providers::RECOMMENDED.to_string(), State::Download),
-        Err(confidential::Wait::Silent) => (
-            providers::ollama_address(providers::OLLAMA),
-            providers::RECOMMENDED.to_string(),
-            State::Install,
-        ),
-    };
-    Writing { provider, model, state }
+/// « Auto » to write: Kitokey's own engine (D143, D219), ready once its model is `here`, else its
+/// model to download. No other engine of this computer is looked for.
+pub fn writing(here: bool) -> Writing {
+    Writing {
+        provider: llm::MARKER.into(),
+        model: llm::MODEL.into(),
+        state: if here { State::Ready } else { State::Download },
+    }
 }
 
 /// Who writes: the one Settings (or a meeting, or a Refaire…) `named`, kept as it is; none named,

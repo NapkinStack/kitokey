@@ -245,7 +245,7 @@ select:hover { border-color: var(--edge); }
 .folder input { flex: 1 1 240px; min-width: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--soft); font: 13.5px var(--font-text); font-variant-numeric: tabular-nums; transition: background-color var(--d-instant) var(--ease-out); }
 .folder input:hover { border-color: var(--edge); }
 .folder input:hover, .folder input:focus { background: var(--ground); color: var(--ink); }
-.field input { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
+.field input, .format-section-fields input[type=text], #voices-exact { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 
 /* The agreement before a meeting first leaves (D11's fifth board). */
 #agree { align-items: center; }
@@ -399,13 +399,15 @@ select:hover { border-color: var(--edge); }
 .free-total .total { display: flex; align-items: baseline; gap: 8px; }
 .free-total .total strong { font-size: 24px; }
 
-/* The recording bar (D90's boards): one row of 48 px on the surface, its controls 32 px; under it,
-   its options once opened, and the recording's view. */
-body.small-window { background: var(--surface); }
+/* The recording bar (D90's boards): one row of 48 px, its controls 32 px; under it, its options once opened, and the
+   recording's view. The pill is the design system's `.recording-bar` (D230): the window clear around it, its room the
+   shadow's (`BAR_ROOM`, main.rs) — none on macOS, which clips the window to the pill and draws the shadow itself. */
+/* The canvas index.html paints first (D166) left too: the window is the pill alone. */
+html:has(body.small-window) { background: transparent; }
+:root body.small-window { background: transparent; padding: var(--sp-1) var(--sp-3) var(--sp-6); }
+:root body.small-window.system-shadow { padding: 0; }
 body.small-window .frame { display: none; }
 #small { max-width: none; padding: 0; gap: 0; }
-/* 48 high, its controls 32 (D125, the decider's Round 4 of 2026-11-26). */
-#small .bar-row { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2) 0 var(--sp-4); }
 #small .bar-space { flex: 1 1 auto; }
 /* Said confidential while it records (#1204, D125): one lock, a toggle; pressed, in the meeting's green, as
    « Confidentielle »'s chip (3:1 on the surface at least, tests/look.rs). */
@@ -417,8 +419,7 @@ body.small-window .frame { display: none; }
 :root:not([data-keys]) #small .bar-row button:focus-visible { outline: none; }
 #small .bar-lock[aria-pressed="true"] { color: var(--ok); }
 #small .bar-lock .lock { color: inherit; }
-/* The row's items spaced by its gap alone (Round 4): the separator, the handle and the meters keep no margin of their own. */
-#small .bar-separator { flex: none; width: 1px; height: 20px; background: var(--color-divider); }
+/* The row's items spaced by its gap alone (Round 4): the handle and the meters keep no margin of their own. */
 /* The mark alone, in the accent: the handle; recording, its dot red and larger (the decider, 2026-11-08). */
 #small .handle { display: grid; place-items: center; color: var(--accent); cursor: grab; }
 .mark { display: block; width: 20px; height: 20px; fill: currentColor; }
@@ -427,16 +428,6 @@ body.small-window .frame { display: none; }
 .handle.live .mark .live { display: inline; }
 #small .handle.live .dot { fill: var(--red); }
 #small .time { font-weight: 600; font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--color-text); }
-/* ● to record, a red ring holding a red dot that grows under the pointer; ■ to stop, red. */
-#small .record { display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 2px solid var(--red); border-radius: var(--r-pill); background: transparent; cursor: pointer; }
-#small .record .record-dot { width: 14px; height: 14px; border-radius: var(--r-pill); background: var(--red); transition: transform var(--d-instant) var(--ease-out); }
-#small .record:hover .record-dot { transform: scale(1.15); }
-#small .record:disabled { opacity: 0.45; cursor: default; }
-/* ■ neutral (Round 4): red is the live dot's alone. */
-#small .stop { display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 1px solid var(--color-divider); border-radius: var(--r-sm); background: var(--color-sunken); cursor: pointer; transition: background-color var(--d-instant) var(--ease-out); }
-#small .stop:hover { background: var(--color-hover); }
-#small .stop:disabled { opacity: 0.45; cursor: default; }
-#small .stop-square { width: 10px; height: 10px; border-radius: var(--r-xs); background: var(--color-text); }
 #small .small-rest, #small .small-live { padding: var(--sp-2) var(--sp-4) calc(var(--sp-3) + 2px); border-top: 1px solid var(--line); }
 /* A thin meter for each side in the row (D90, board 5): its icon, its trace 14 px high; a side silent two
    minutes, or with nothing to record, dashed and its icon crossed, said in a grey line under the row. */
@@ -512,8 +503,12 @@ body.small-window .frame { display: none; }
 #small .small-check .button.secondary { flex: none; height: 28px; min-height: 28px; padding: 0 calc(var(--sp-2) + 2px); font-size: var(--fs-small); white-space: nowrap; }
 .small-check .says { min-width: 0; font-size: var(--fs-caption); line-height: 1.3; }
 .disclose-advanced { display: inline-flex; align-items: center; gap: calc(var(--sp-1) + 2px); min-height: 28px; padding: 0 var(--sp-1) 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-/* D88's panel in the bar: in place of its row and options, as wide as it, the bar as tall as the panel. */
-body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+/* D88's panel in the bar: in place of its row and options, the same card (D230) as wide as it, the bar as tall as the
+   panel; nothing drawn around it, in the window's clear room. */
+body.small-window .check-sound { inset: var(--sp-1) auto auto var(--sp-3); width: calc(100% - 2 * var(--sp-3)); max-width: none; max-height: none; margin: 0; border: 0;
+  border-radius: var(--r-xl); background: var(--color-raised); box-shadow: var(--e2); }
+body.small-window.system-shadow .check-sound { inset: 0 auto auto 0; width: 100%; box-shadow: none; }
+body.small-window .check-sound::backdrop { background: transparent; }
 .small-microphones .says { font-size: var(--fs-caption); line-height: 1.25; }
 .small-microphones .says:empty { display: none; }
 .small-microphones > .says { margin: var(--sp-1) calc(var(--sp-2) + 2px); }
@@ -540,19 +535,25 @@ body.small-window .check-sound { inset: 0 auto auto 0; width: 100%; max-width: 1
 #offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
-/* D92, D153: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
-   the step, for how long, what is left, « Annuler » at its end —, a track per step, the step to come in a caption.
-   The window adds the steps' states alone: done full, running moving across, to come its track, said by the caption. */
+/* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
+   the step running, what is left, « Annuler » at its end —, then its steps, each named with its state. */
 #making .task { flex-wrap: wrap; }
-#making .by { color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
 #making .cancel { margin-left: auto; }
-#making .caption { margin: 0; color: var(--color-text-soft); font-size: var(--fs-caption); }
-#making .bar[data-state="next"] > i { width: 0; }
-#making .bar[data-state="running"] > i { width: 40%; animation: progress-travel calc(var(--d-loop) * 7 / 6) var(--ease-in-out) infinite; }
-@keyframes progress-travel { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-/* Still, never a partial fill, which reads as progress: the whole track striped --color-accent on --color-sunken, a
-   pattern a step done (one fill) does not have (WCAG 2.2 SC 2.3.3, 1.4.1; #954). */
-@media (prefers-reduced-motion: reduce) { #making .bar[data-state="running"] > i { width: 100%; animation: none; background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, transparent 6px 10px); } }
+/* D202 (PDR-0011 4, D201's board 1-2): the question after a call, a card under the making — its legend, its hint, the
+   answers the design system's segmented control, each 44 px (WCAG 2.2 2.5.8); answered, one line and « Modifier ». */
+#voices-asked { padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--color-surface); }
+#voices-asked fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--sp-2); }
+#voices-line { margin: 0 0 var(--sp-2); font-weight: 600; }
+#voices-asked .hint { margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+#voices-asked .seg { justify-self: start; }
+#voices-asked .seg > label { min-height: 44px; min-width: 52px; justify-content: center; }
+#voices-asked .seg > label > svg { display: none; }
+#voices-asked .voices-exact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+#voices-exact { width: 88px; }
+#voices-asked .note.warn { margin: 0; }
+#voices-asked.is-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+#voices-asked.is-said #voices-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-weight: 400; }
+#voices-line > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-text-soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The first run's assistant (D58's board): one card, centred, alone in the window; its answers
    are radio cards, the setting said in a tinted band, then plain rows. */
@@ -967,7 +968,7 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 /* The focus ring fitted to each control (D162): the window's own controls in components.css's families, last, so that
    no rule of a control's own wins over its ring. Out: a control with a shape of its own keeps its ground, ringed 2 px
    off; a row's, a tile's or a setting's pill rings its radio or its select. */
-:is(.privpill, #small .record, #small .stop, .setting, .drawing):focus-visible,
+:is(.privpill, .setting, .drawing):focus-visible,
 .choice:has(input:focus-visible), .kinds .tile:has(input:focus-visible), .setting:has(select:focus-visible) {
   outline: 2px solid var(--color-accent); outline-offset: 2px;
 }
@@ -985,5 +986,51 @@ select:not(.setting select, .make-with .page-model):focus { border-width: 2px; p
 /* Forced colours (D179, components.css): the window's icon button and the model's select inside a sentence keep a
    border of the system's; a setting's select is ringed on its pill, never twice, in Highlight as every field (D196). */
 @media (forced-colors: active) { .icon-button, .make-with .page-model { border: 1px solid ButtonBorder; } }
+/* The small window's sound check stands in the bar's place, borderless in its clear window: its edge under forced colours (D230). */
+@media (forced-colors: active) { body.small-window .check-sound { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .setting select:focus { outline: none; } }
 @media (forced-colors: active) { .setting:has(select:focus-visible) { outline-color: Highlight; } }
+
+/* D130: Settings' « Formats » (D218 7b): each group its cards, a card its thumbnail, its name and its ⋯, the default's
+   chip in its corner; « Nouveau format » a dashed tile, as the board draws it. */
+.formats-group { display: grid; gap: var(--sp-2); min-width: 0; }
+#settings .formats-group h3 { margin: 0; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+/* The cards wrap, never a sideways track: nothing in Settings scrolls sideways (#868); GNOME's FlowBox, Granola's templates. */
+.format-track { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); border-radius: var(--r-md); }
+.format-card { position: relative; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 1px solid var(--color-divider); border-radius: var(--r-lg); background: var(--color-surface); }
+.format-card.new { padding: 0; border: 0; background: transparent; }
+.format-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.format-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Its ⋯ menu opens upwards, over the thumbnail, inside the card: never past the section's bottom edge. */
+.format-card .menu { top: auto; bottom: calc(100% + var(--sp-1)); min-width: 0; width: max-content; }
+.format-default { position: absolute; top: var(--sp-3); right: var(--sp-3); }
+/* The thumbnail: a page reduced, its title a bar, each section its own title over two grey bars (D218). */
+.format-page { display: flex; flex-direction: column; gap: var(--sp-1); height: 168px; overflow: hidden; padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+/* A page seen in part: its lines keep their height, those past its bottom cut there, never squeezed. */
+.format-page > * { flex-shrink: 0; }
+/* The default's chip sits over the page's top right: the title bar shorter, clear of it. */
+.format-card:has(.format-default) .format-page-bar.title { width: 45%; }
+.format-page-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--color-divider); }
+.format-page-bar.title { width: 60%; height: 9px; margin-bottom: var(--sp-1); background: var(--color-edge); }
+.format-page-bar.short { width: 70%; }
+.format-page-section { margin-top: var(--sp-1); font: 600 var(--fs-caption)/1.2 var(--font-text); color: var(--color-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.format-new { width: 100%; height: 100%; min-height: 224px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-4); border: 1.5px dashed var(--color-edge); border-radius: var(--r-lg); background: transparent; color: var(--color-text); font: 600 var(--fs-body) var(--font-text); text-align: center; cursor: pointer; transition: background-color var(--d-instant) var(--ease-out), border-color var(--d-instant) var(--ease-out); }
+.format-new:hover { border-color: var(--color-accent); background: var(--color-tint); }
+.format-new .glyph { width: 22px; height: 22px; color: var(--color-accent); }
+.format-new small { font: 400 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+.formats-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; }
+/* The editor (D201 board 2): its sections on a sunken ground, each its place, its fields, its ↑ ↓ ×. */
+.format-editor { width: min(640px, calc(100vw - 32px)); }
+.format-editor .field { display: grid; gap: var(--sp-1); }
+.format-editor .field > .name, .format-sections > legend { font: 600 var(--fs-small) var(--font-text); color: var(--color-text); }
+.format-editor input[aria-invalid=true] { border: 2px solid var(--color-warning); }
+.format-sections { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-2); min-width: 0; }
+.format-sections > legend { padding: 0; margin-bottom: var(--sp-2); }
+.format-section-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.format-section { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); }
+.format-section-place { padding-top: 7px; text-align: center; font: 600 var(--fs-small) var(--font-text); color: var(--color-text-soft); }
+.format-section-fields { display: grid; gap: var(--sp-2); min-width: 0; }
+.format-holds { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); }
+.format-section-tools { display: flex; flex-direction: column; gap: var(--sp-1); }
+.format-add { justify-self: start; }
+.format-editor .format-refused { margin: 0; font-size: var(--fs-small); color: var(--color-warning); }

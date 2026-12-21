@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The entitlements of the programs beside the shell in Contents/MacOS (D134): Apple's rule for a helper the app
+     starts — sandboxed, inheriting the app's sandbox, and nothing else, or App Store Connect refuses the build. -->
+<plist version="1.0">
+<dict>
+	<!-- Every program in the bundle is sandboxed (App Review 2.4.5 i). -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- It runs in the sandbox of the shell that starts it, with the shell's entitlements (Kitokey.entitlements). -->
+	<key>com.apple.security.inherit</key>
+	<true/>
+</dict>
+</plist>
