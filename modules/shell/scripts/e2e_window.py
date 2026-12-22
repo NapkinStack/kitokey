@@ -51,7 +51,7 @@ from e2e.settings_engines import bar_offers_no_engine_nor_language, disclosures_
 from e2e.settings_saved import settings_saved_at_once
 from e2e.silence import nothing_silent
 from e2e.sound import heard_checked, sound_checked
-from e2e.store import store_shots
+from e2e.store import store_shots_mac, store_shots_microsoft
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
@@ -145,7 +145,8 @@ def main() -> int:
     gestures_answer(now)
     window_looks(now)
     pages_seen(now)
-    store_shots(now)
+    store_shots_microsoft(now)
+    store_shots_mac(now)
     actions_rows(now)
     dates_mentioned(now)
     keys_taught(now)
