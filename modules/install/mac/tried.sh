@@ -5,12 +5,32 @@ failed() { # failed <what stopped>
   echo "::error::$1"
   exit 1
 }
-within() { # within <seconds> <command…>: stopped past them, exit 142 (SIGALRM; a Mac has no `timeout`)
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$@"
+stuck=$(mktemp -d)/stack # a tool stopped by `within`: its stack, from macOS's `sample`; .agent: SecurityAgent, if it ran
+within() { # within <seconds> <command…>: past them its stack is read, then it is stopped, exit 142 (a Mac has no `timeout`)
+  perl -e 'my ($stuck, $limit) = splice @ARGV, 0, 2;
+    my $tool = fork // exit 127;
+    if (!$tool) { exec @ARGV or exit 127 }
+    $SIG{ALRM} = sub {
+      system "sample $tool 1 -file $stuck >/dev/null 2>&1; pgrep -x SecurityAgent >$stuck.agent";
+      kill "KILL", $tool; waitpid $tool, 0; exit 142;
+    };
+    alarm $limit; waitpid $tool, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$stuck" "$@"
+}
+graph() { # the stopped tool's call graph alone: `sample` writes the process's path and more above it
+  sed -n '/^Call graph:/,/^$/p' "$stuck" 2>/dev/null
+}
+waited() { # the functions the stopped tool's first thread waited in, the innermost first: names alone, never a value
+  graph | awk '/Thread_/ && ++threads > 1 { exit } / \(in / { print }' |
+    sed -E 's/^[^[:alnum:]_]*[0-9]+ +//; s/  \(in ([^)]*)\).*/ (\1)/' | tail -8 | sed '1!G;h;$!d' | paste -sd '<' - | sed 's/</ < /g'
 }
 why() { # why <the tool's output> <its exit code>
   if [ "$2" = 142 ]; then
-    echo "no answer within ${TRIED_WITHIN:-300} s, stopped: it may wait for the keychain's leave to use its key, which no one gives here"
+    graph >&2 # to the log
+    local agent="not running" where
+    where=$(waited)
+    if [ -s "$stuck.agent" ]; then agent=running; fi
+    echo "no answer within ${TRIED_WITHIN:-300} s, stopped while in: ${where:-no stack read}; SecurityAgent (the keychain's prompt) $agent"
     return
   fi
   case $1 in

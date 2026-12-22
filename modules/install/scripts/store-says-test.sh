@@ -42,11 +42,31 @@ echo "productbuild $*" | tee -a "$CALLS"
 [ -z "${PRODUCTBUILD_WAITS:-}" ] || exec sleep 20
 [ -z "${PRODUCTBUILD_FAILS:-}" ] || { echo "productbuild: error: Cannot write product to $5"; exit 1; }
 STUB
+# macOS's `sample <pid> 1 -file <out>`: a call graph as it writes one, the process's path above it.
+cat > "$work/bin/sample" <<'STUB'
+#!/usr/bin/env bash
+[ -z "${SAMPLE_FAILS:-}" ] || exit 1
+cat >"$4" <<'STACK'
+Path:            /a/path/productbuild
+
+Call graph:
+    800 Thread_1201   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 800 start  (in dyld) + 6076  [0x18a]
+    +   800 main  (in productbuild) + 120  [0x104]
+    +     800 SecKeyCreateSignature  (in Security) + 44  [0x18c]
+    +       800 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x18d]
+    800 Thread_1202
+      800 other_thread  (in libsystem_pthread.dylib) + 8  [0x18e]
+
+Total number in stack (recursive counted multiple, when >=5):
+STACK
+STUB
 cat > "$work/bin/ditto" <<'STUB'
 #!/usr/bin/env bash
 mkdir -p "$4/Kitokey.app/Contents/MacOS" && touch "$4/Kitokey.app/Contents/MacOS/kitokey-capture"
 STUB
 printf '#!/usr/bin/env bash\n' > "$work/bin/plutil"
+printf '#!/usr/bin/env bash\n[ -z "${AGENT:-}" ] || echo 4242\n' > "$work/bin/pgrep"
 # store.py's own refusals are test.sh's: here the profile it is given is no property list. Any other Python is real.
 printf '#!/usr/bin/env bash\ncase $1 in */store.py) [ -z "${STORE_PY_FAILS:-}" ] ;; *) exec "%s" "$@" ;; esac\n' "$(command -v python3)" > "$work/bin/python3"
 chmod +x "$work"/bin/*
@@ -155,7 +175,15 @@ said "a bundle that does not verify once signed is said" 1 "the signed Kitokey.a
 store CODESIGN_FAILS=sign
 said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "not valid"
 store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1
-said "a tool that never answers is stopped, and said" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY "no answer within 1 s"
+said "a tool that never answers is stopped, and where it waited is said, its first thread alone" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY \
+  "no answer within 1 s, stopped while in: mach_msg2_trap (libsystem_kernel.dylib) < SecKeyCreateSignature (Security) < main (productbuild) < start (dyld); SecurityAgent (the keychain's prompt) not running"
+if grep -q "^    800 Thread_1202" "$work/out" && ! grep -q "/a/path" "$work/out"; then
+  echo "  ok    its whole call graph is in the log, the process's path is not"
+else echo "  FAIL  its whole call graph in the log, without the process's path"; failed=1; fi
+store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 AGENT=1
+said "the keychain's prompt open meanwhile is said" 1 "SecurityAgent (the keychain's prompt) running"
+store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 SAMPLE_FAILS=1
+said "a stack that cannot be read is said, no cause guessed" 1 "stopped while in: no stack read; SecurityAgent"
 store PRODUCTBUILD_FAILS=1
 said "a package refused names the installer's secret" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY
 if [ "$failed" = 0 ]; then echo "store-says: passed"; else echo "store-says: FAILED"; exit 1; fi
