@@ -80,7 +80,7 @@ function engineCards({ job, offered, words, scope, services = [] }) {
     // The meeting's own choice — unless it is gone, or a service while it is confidential: then « Par défaut », the
     // dialog saying why (D91).
     const step = writing ? "minutes" : "transcription";
-    const usable = scope === "meeting" && !(offered.gone ?? []).includes(step) && !(offered.unused ?? []).includes(step);
+    const usable = scope === "meeting" && !(offered.gone ?? []).some((one) => one.step === step) && !(offered.unused ?? []).includes(step);
     const own = usable ? (writing ? offered.chosen.minutes : offered.chosen.transcription) : null;
     const ownValue = own ? modelValue(writing ? "minutes" : "transcription", own) : "";
     // Settings' choice, as one value: none named is « Auto ».

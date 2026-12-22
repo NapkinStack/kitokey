@@ -75,8 +75,6 @@ model window.model_named_missing[0] "Introuvable sur cet ordinateur. Remettez le
 model window.model_named_missing[0] "Not found on this computer. Put the file back or choose another model."
 model window.model_state[0] "Modèle de transcription"
 model window.model_state[0] "Transcription model"
-model window.models_gone_transcription[0] "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé."
-model window.models_gone_transcription[0] "The transcription model chosen for this meeting is no longer installed. The one in Settings will be used."
 model window.models_minutes[0] "Modèle du compte rendu"
 model window.models_minutes[0] "Summary model"
 model window.models_none[0] "aucun modèle choisi"
