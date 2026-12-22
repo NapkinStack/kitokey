@@ -147,7 +147,7 @@ function tabsOf(id, label, items, chosen = items[0][0], changed = () => {}) {
 // D120 2b's chip in its five tones, each with words it says in the window.
 function galleryChips(words) {
   return [["neutral", words.transcript], ["accent", words.engine_default], ["success", words.engine_ready, "check"],
-    ["private", words.confidential_chip, "lock"], ["warning", words.engine_key, "triangle-alert"]].map(([tone, said, glyph]) => {
+    ["private", words.confidential_chip, "lock"], ["warning", words.chip_failed, "triangle-alert"]].map(([tone, said, glyph]) => {
     const made = element("span", `chip ${tone}`);
     if (glyph) made.append(icon(glyph));
     made.append(said);

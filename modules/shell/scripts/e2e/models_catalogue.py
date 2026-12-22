@@ -82,8 +82,8 @@ def model_offered(now: dt.datetime) -> None:
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
-        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size and host in the caption under it (D145, D165)",
-              offered and label == "Télécharger" and caption == f"300 ko · depuis {host}, vérifié avant utilisation.", (label, caption))
+        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size alone beside it, no host (D165, D222)",
+              offered and label == "Télécharger" and caption == "300 ko", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
@@ -132,10 +132,9 @@ def model_offered(now: dt.datetime) -> None:
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
               fetch_said == "Préparer la transcription", fetch_said)
-        # D165: its size and that it comes once beside it, never in its label; at 420 px it holds in its card.
+        # D165, D222: its size alone beside it, never in its label nor a host; at 420 px it holds in its card.
         beside = browser.execute_script("return document.querySelector('#transcript-state #model-fetch-from')?.textContent ?? null")
-        check("on a meeting's page, the size and « once » in the caption beside the offer, never in its label (D165)",
-              beside == f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation.", beside)
+        check("on a meeting's page, the size alone beside the offer, never in its label, no host (D165, D222)", beside == "300 ko", beside)
         wide = browser.get_window_size()
         browser.set_window_size(420, wide["height"])
         buttons_fit(browser, "#transcript-state", "a meeting waiting for the model, its offer (D165)")
@@ -264,15 +263,16 @@ def models_listed(now: dt.datetime) -> None:
     ]))
     row = "return document.querySelector('[data-offered=\"{}\"]')?.innerText || ''"
     turbo_row, small_row = row.format("ggml-large-v3-turbo-q8_0.bin"), row.format("ggml-small-q8_0.bin")
-    offers = "return [...document.querySelectorAll('#offered button, #model-fetch')].filter(b => !b.disabled).length"
+    # A fetch's « Annuler » (D222) offers no fetch.
+    offers = "return [...document.querySelectorAll('#offered button:not([id$=\"-cancel\"]), #model-fetch')].filter(b => !b.disabled).length"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         listed = wait_for(browser, lambda b: b.execute_script(turbo_row) and b.execute_script(small_row))
         said = (browser.execute_script(turbo_row), browser.execute_script(small_row))
-        check("Settings list Whisper large v3 turbo and Whisper small, each with its size, its host and what it is good for",
+        check("Settings list Whisper large v3 turbo and Whisper small, each with its size and what it is good for, no host (D222)",
               listed and "Whisper large v3 turbo" in said[0] and "200 ko" in said[0] and "Recommandé" in said[0]
               and "Whisper small" in said[1] and "ordinateur plus ancien" in said[1]
-              and all(at.split("/")[2] in line for line in said), said)
+              and not any(at.split("/")[2] in line or "127.0.0.1" in line for line in said), said)
         check("each not on this computer is offered", "Télécharger" in said[0] and "Télécharger" in said[1], said)
         check("nothing is fetched before a click", asked == [], asked)
         chosen = browser.execute_script("return document.getElementById('model').selectedOptions[0]?.text || ''")
@@ -293,8 +293,8 @@ def models_listed(now: dt.datetime) -> None:
         # Reached as a person reaches it: the list unfolded, its row's button shown (D37).
         if browser.execute_script("return document.getElementById('offered')?.hidden === true"):
             press(browser, "offered-toggle")
-        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state > .button')?.getClientRects().length > 0"), 3)
-        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button')?.getClientRects().length > 0"), 3)
+        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button", 1)
         # 100 ko come in a second: its value read once at least, rising or not (D165).
         check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription", rising=False), measured)
@@ -316,7 +316,7 @@ def models_listed(now: dt.datetime) -> None:
             time.sleep(0.5)
             browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
             here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(small_row), 15)
-            check("fetched, its row says it is on this computer", here and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
+            check("fetched, its row says it is on this computer, its download no more offered", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
             told = wait_for(browser, lambda b: "Choisissez-le" in notified.read_text(), 5)
         finally:
             monitor.terminate()

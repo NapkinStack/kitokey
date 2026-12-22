@@ -505,9 +505,11 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     const item = element("li", "row");
     item.dataset.offered = model.file;
     item.dataset.here = String(model.here);
+    // D222: its name alone, its size beside its control, no host (the hosts are `docs/privacy.md`'s, security rule 1).
+    item.dataset.bytes = String(model.bytes);
+    item.dataset.size = size(model.bytes, words);
     const said_ = element("div", "said");
-    // Its host shown before anything is fetched from it (security rule 1, D40).
-    said_.append(element("span", "name", `${spoken(model.file)} · ${size(model.bytes, words)}, ${model.host}`));
+    said_.append(element("span", "name", spoken(model.file)));
     if (model.good) said_.append(element("span", "says", model.good));
     item.append(said_, element("span", "state"));
     offered.append(item);
@@ -516,8 +518,9 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   const engineRow = element("li", "row");
   engineRow.dataset.offered = minutes.llm_model;
   engineRow.dataset.by = "engine";
+  engineRow.dataset.size = words.offered_llm_size;
   const engineSaid = element("div", "said");
-  engineSaid.append(element("span", "name", `${modelSaid(minutes.llm_model)} · ${words.offered_llm_size}`), element("span", "says", words.offered_llm_good));
+  engineSaid.append(element("span", "name", modelSaid(minutes.llm_model)), element("span", "says", words.offered_llm_good));
   engineRow.append(engineSaid, element("span", "state"));
   offered.append(engineRow);
   // The list read again when Settings open, with no button (D221): refused, said here once, under

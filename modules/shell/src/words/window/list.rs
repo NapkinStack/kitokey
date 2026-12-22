@@ -274,9 +274,10 @@ pub struct Window {
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
-    /// An engine's state (D122). Shows: an engine card, as its state. When: an online service with
-    /// no key kept. At most: about 20 characters. Placeholders: none.
-    pub engine_key: &'static str,
+    /// An engine's state (D122, D222): something to do, not a fault — never that a key is missing.
+    /// Shows: an engine card, as its state, in a neutral role. When: no online service set up. At most:
+    /// about 20 characters. Placeholders: none.
+    pub engine_to_set_up: &'static str,
     /// Shows: a meeting's page, as an error. When: per-meeting models unreadable. At most: no
     /// limit. Placeholders: {} failure sentence.
     pub models_not_read: &'static str,
@@ -508,7 +509,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "Online",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_ready: "Ready",
-            engine_key: "Key missing",
+            engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
             models_gone_transcription: "The transcription model chosen for this meeting is no longer installed. The one in Settings will be used.",
             models_gone_minutes: "The summary service chosen for this meeting is no longer set up. The one in Settings will be used.",
@@ -652,7 +653,7 @@ pub fn window(language: Language) -> Window {
             engine_online: "En ligne",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_ready: "Prêt",
-            engine_key: "Clé manquante",
+            engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
             models_gone_transcription: "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé.",
             models_gone_minutes: "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: celui des Réglages sera utilisé.",
