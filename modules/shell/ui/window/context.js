@@ -41,6 +41,10 @@ function contextField(words, text, save, id) {
   return { area, count, painted };
 }
 
+// The context last typed on the page, and when it was written: `Infinity` until it is. Later than the page's last
+// reading of its meeting, it is what a drawing shows, never the older text that was read (#1842).
+let contextTyped = null;
+
 // The meeting whose context was opened from its row: open still when its page is drawn again.
 let contextOpen = null;
 
@@ -96,19 +100,24 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
   };
   const save = async (text) => {
     valued(text);
+    const typed = (contextTyped = { name, text, written: Infinity });
     // Written now: what it could not read back is no longer the last word.
     delete card.dataset.unread;
     try {
       const shown = await window.__TAURI__.core.invoke("context_saved", { name, text });
+      typed.written = performance.now();
       card.dataset.changed = String(shown.changed);
       naming(shown);
       said.textContent = "";
     } catch {
+      typed.written = 0;
       said.textContent = words.context_not_saved;
     }
     paintContext();
   };
-  const { area, count } = contextField(words, context.text, save, "context-text");
+  const late = contextTyped?.name === name && contextTyped.written > meetingRead && contextTyped.text !== context.text;
+  const text = late ? contextTyped.text : context.text;
+  const { area, count } = contextField(words, text, save, "context-text");
   area.rows = 3;
   area.placeholder = words.context_example;
   const label = element("label", "context-label", words.context_label);
@@ -119,12 +128,14 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
     opened(panel.hidden);
     if (!panel.hidden) area.focus();
   });
-  valued(context.text);
+  valued(text);
   opened(contextOpen === name);
   const row = element("div", "settings-row");
   row.append(toggle, ...settings);
   panel.append(label, area, count, element("p", "says", words.context_why));
   card.append(row, ...sentences, said, changed, panel);
+  // Read before it: whether what was made had this context is asked anew, by writing it again.
+  if (late) save(text);
   return card;
 }
 

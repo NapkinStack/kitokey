@@ -8,7 +8,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, buttons_fit, shot_themed
-from e2e.page import BAR_H, BAR_W, context_opened, open_details, press
+from e2e.page import BAR_H, BAR_W, context_opened, drawn_under, open_details, press, tab_for
 from e2e.report import check
 from e2e.standins import WORK
 from e2e.window import Window, session, stop_from_small, tray_click, wait_for
@@ -545,6 +545,18 @@ def context_gaps(now: dt.datetime) -> None:
         kept = wait_for(browser, lambda b: (meeting / "context.txt").exists() and (meeting / "context.txt").read_text() == typed, 3)
         check("the full window's page of the meeting being recorded offers its context: a Cyrillic name and an emoji kept whole",
               open_ and kept, (meeting / "context.txt").read_text() if (meeting / "context.txt").exists() else None)
+        # The page drawn again under a letter: « Record » draws it 1.2 s after its press (#1842).
+        keys(browser, Keys.HOME)
+        drawn_under(browser, lambda: keys(browser, "a"))
+        keys(browser, "b")
+        field = lambda b: b.execute_script("const f = document.getElementById('context-text'); return [f.value, f.selectionStart, document.activeElement === f]")
+        whole = wait_for(browser, lambda b: field(b) == ["ab" + typed, 2, True] and (meeting / "context.txt").read_text() == "ab" + typed, 3)
+        check("a letter typed in the context between the page's reading and its drawing: kept, its caret and its focus too (#1842)",
+              whole, (field(browser), (meeting / "context.txt").read_text()))
+        browser.find_element(By.ID, "context-text").clear()
+        browser.find_element(By.ID, "context-text").click()
+        keys(browser, typed)
+        wait_for(browser, lambda b: (meeting / "context.txt").read_text() == typed, 3)
         # Being recorded, no track written yet — the stand-in's `"tracks":{}`, as a waiting microphone leaves a real
         # one (session-audio/v2, a track gained later): nothing says its audio deleted, row or page (#1054).
         freed = browser.execute_script(
@@ -571,8 +583,19 @@ def context_gaps(now: dt.datetime) -> None:
         browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "context-text"), 10)
         minutes = (meeting / "minutes.md").read_text()
-        context_opened(browser).send_keys(Keys.END, " Et Lena.")
-        wait_for(browser, lambda b: b.find_element(By.ID, "context-changed").is_displayed(), 3)
+        # Typed under a drawing here too: what was made had another context, and the page says so (#1842).
+        context_opened(browser).click()
+        keys(browser, Keys.END)
+        drawn_under(browser, lambda: keys(browser, " Et Lena."))
+        said = wait_for(browser, lambda b: b.find_element(By.ID, "context-changed").is_displayed(), 3)
+        check("the context changed under a drawing: « Refaire avec ce contexte » offered (#1842)",
+              said and (meeting / "context.txt").read_text() == typed + " Et Lena.", (meeting / "context.txt").read_text())
+        tab_for(browser, "search")
+        browser.find_element(By.ID, "search").send_keys("bn", Keys.LEFT)
+        drawn_under(browser, lambda: keys(browser, "o"))
+        keys(browser, "x")
+        found = browser.execute_script("const f = document.getElementById('search'); return [f.value, f.selectionStart, document.activeElement === f]")
+        check("a letter typed in the meeting's search under a drawing: kept, its caret where it was (#1842)", found == ["boxn", 3, True], found)
         hearing.unlink(missing_ok=True)
         writing.unlink(missing_ok=True)
         (WORK / "fail-minutes").touch()
