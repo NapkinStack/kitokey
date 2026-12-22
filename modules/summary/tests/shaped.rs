@@ -248,6 +248,7 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_
         ("qwen3", true),
         ("qwen3.5:4b", false),
         ("qwen35:4b", false),
+        ("qwen3.6:35b", false),
         ("a-model", false),
     ] {
         let folder = session();
@@ -264,7 +265,10 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_
     for (model, qwen) in [
         ("Qwen3-8B-Q4_K_M.gguf", true),
         ("Qwen3.gguf", true),
+        // A Qwen3 taught by a later one is a Qwen3.
+        ("Qwen3-4B-Qwen3.6-plus-Reasoning-Distilled.Q4_K_M.gguf", true),
         ("Qwen3.5-4B-Q4_K_M.gguf", false),
+        ("Qwen3.8-27B-Q4_K_M.gguf", false),
         ("a-model", false),
     ] {
         let folder = session();
