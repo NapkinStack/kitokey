@@ -35,6 +35,15 @@ fn qwen3() -> serde_json::Value {
     serde_json::json!({ "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0, "presence_penalty": 1.5 })
 }
 
+/// Whether a model's name is Qwen3's own, `qwen3:8b` or `Qwen3-8B-Q4_K_M.gguf`, and not a later one's,
+/// `qwen3.5:4b` or `qwen35`: what a request says wins over the settings its engine was started with (D243).
+fn is_qwen3(model: &str) -> bool {
+    model.to_lowercase().split("qwen3").skip(1).any(|rest| {
+        let rest = rest.strip_prefix('.').unwrap_or(rest);
+        !rest.starts_with(|next: char| next.is_ascii_digit())
+    })
+}
+
 /// How much of a window a request needs: Ollama's OpenAI route keeps 4096 tokens unless told at
 /// its server, and drops the rest in silence, the rules first (the request is cut from its head).
 /// Two bytes to a token at the very least; French measured 2.7 characters.
@@ -297,7 +306,7 @@ impl Provider {
         } else if engine.is_some() {
             body["max_tokens"] = room.into();
         }
-        if engine.is_some() && self.model.to_lowercase().contains("qwen3") {
+        if engine.is_some() && is_qwen3(&self.model) {
             let settings = if ollama.is_some() { &mut body["options"] } else { &mut body };
             for (setting, value) in qwen3().as_object().unwrap() {
                 settings[setting] = value.clone();
