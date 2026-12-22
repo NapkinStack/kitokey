@@ -280,7 +280,7 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
 }
 function voicesFetch(shown, coming) {
   if (shown.state === "waiting") {
-    const waits = element("span", "says", words.model_coming);
+    const waits = element("span", "says", words.voices_fetch_waiting);
     waits.id = "voices-fetch";
     waits.tabIndex = -1;
     return [waits];

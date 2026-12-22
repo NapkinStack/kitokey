@@ -76,6 +76,9 @@ pub struct Window {
     /// Shows: in the place of `voices_needed`, before why and what to do. When: that download failed. At most: one line.
     /// Placeholders: none.
     pub voices_not_fetched: &'static str,
+    /// Shows: in the place of that download's button. When: it is asked for and another model comes first. At most: one
+    /// line. Placeholders: none.
+    pub voices_fetch_waiting: &'static str,
     /// Shows: the name of that download's progress, for a screen reader. When: it is on its way. At most: one line.
     /// Placeholders: none.
     pub fetching_voices: &'static str,
@@ -290,6 +293,7 @@ pub fn window(language: Language) -> Window {
             voices_given: "{} people were talking to you.",
             voices_needed: "Their voices are told apart on this computer. Download the voices engine once.",
             voices_not_fetched: "The voices engine was not downloaded.",
+            voices_fetch_waiting: "Waiting for another download.",
             fetching_voices: "Downloading the voices engine",
             voices_change: "Change",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
@@ -386,6 +390,7 @@ pub fn window(language: Language) -> Window {
             voices_given: "{} personnes vous parlaient.",
             voices_needed: "Leurs voix se distinguent sur cet ordinateur. Téléchargez le moteur des voix une seule fois.",
             voices_not_fetched: "Le moteur des voix n’a pas été téléchargé.",
+            voices_fetch_waiting: "En attente d’un autre téléchargement.",
             fetching_voices: "Téléchargement du moteur des voix",
             voices_change: "Modifier",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",

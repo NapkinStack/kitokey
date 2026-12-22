@@ -410,7 +410,7 @@ pub(crate) fn voices_offer(shell: &Shell) -> Option<telling::Offer> {
     telling::offer(&listed, &models_folder(), queued, on.as_ref(), failed)
 }
 
-/// The voices' files not here, fetched on a meeting's « Télécharger (34 Mo) » or its « Réessayer » (#1795): after the
+/// The voices' files not here, fetched on a meeting's « Télécharger » or its « Réessayer » (#1795): after the
 /// model that is on, if any.
 #[tauri::command]
 pub(crate) fn voices_fetch(app: AppHandle) {

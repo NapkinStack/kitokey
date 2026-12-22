@@ -53,11 +53,12 @@ def voices_files_asked(now: dt.datetime) -> None:
     autres », the steps' card promises no voices. The offer is on the meeting's page, under the number given, never for
     one person. Pressed from the keyboard, its box becomes one progress for both files, the focus kept; each is fetched
     once, whole, and the voices step then runs with nothing more pressed on every meeting whose number is kept, one at a
-    time — never during a recording, nor before a transcript being made. « Annuler » stops both files (D222). Cut, the page says so and « Réessayer » takes
-    it up. Axe in French light and English dark, the layout audit (D157)."""
+    time — never during a recording, nor before a transcript being made. « Annuler » stops both files and no other model
+    (D222). Behind another model, the page says it waits. Cut, the page says so and « Réessayer » takes it up. At a start,
+    the files here, a meeting whose number is kept is told. Axe in French light and English dark, the layout audit (D157)."""
     print("EE. the voices' files downloaded on their button alone, then every meeting whose number is kept told (#1795)")
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
-    others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(1_000)}
+    others = {"model.bin": os.urandom(1_000), "Qwen3-8B-Q4_K_M.gguf": os.urandom(120_000)}
     asked, serving = [], {"seconds": 0.0, "cut": False}
 
     class Host(http.server.BaseHTTPRequestHandler):
@@ -304,6 +305,41 @@ def voices_files_asked(now: dt.datetime) -> None:
         gate.unlink(missing_ok=True)
         (WORK / "call-hearing").unlink(missing_ok=True)
 
+    # Another model asked for too: spared by the voices' « Annuler », then ahead of them.
+    llm = "Qwen3-8B-Q4_K_M.gguf"
+    window, meetings, models = started("behind", {names[0]: 3})
+    serving["seconds"] = 0.5
+    every = "window.__TAURI__.core.invoke('first_fetch')"
+    with window as browser:
+        page(browser, names[0])
+        offered(browser, "Télécharger")
+        coming = entered(browser) and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
+        browser.execute_script(every)
+        if coming:
+            press(browser, "voices-fetch-cancel")
+        spared = coming and wait_for(browser, lambda _: (models / llm).is_file(), 15) and offered(browser, "Télécharger")
+        check("« Annuler » on the voices, another model in line: that one still comes, the voices' second file never asked",
+              spared and [name for name, _ in asked] == ["seg.onnx", llm], [coming, asked])
+        (models / llm).unlink(missing_ok=True)
+        browser.execute_script(every)
+        waits = offered(browser, "En attente d’un autre téléchargement.")
+        got = browser.execute_script(offer) or {}
+        check("asked for behind another model: the page says the voices wait for it, never that they come", waits and got["role"] is None, got)
+        if waits:
+            shot_themed(browser, "i1795-waiting-fr-light", "light")
+        came = waits and wait_for(browser, lambda _: whole(models), 20)
+        check("their turn come, both files whole with nothing more pressed", came, asked)
+
+    # At a start, both files here and a number kept: told with nothing pressed, nothing fetched.
+    window, meetings, models = started("start", {names[0]: 3, names[1]: None})
+    for name, body in bodies.items():
+        (models / name).write_bytes(body)
+    with window as browser:
+        ended = wait_for(browser, lambda _: [what for what, *_ in runs()].count("ended") == 1, 15)
+        time.sleep(1.5)
+        check("Kitokey started, the files here: the voices told for the meeting whose number is kept, that one alone, nothing asked of the network",
+              ended and {meeting for _, meeting, _ in runs()} == {names[0]} and len(runs()) == 2 and asked == [], [runs(), asked])
+
     # The network cut: said where it was asked, and taken up.
     window, meetings, models = started("cut", {names[0]: 3}, "en_US.UTF-8", 'after = "nothing"\nappearance = "dark"\n')
     serving["cut"] = True
@@ -320,6 +356,17 @@ def voices_files_asked(now: dt.datetime) -> None:
             check("axe: the download cut, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
             layout_audit(browser, "EE en dark, the voices' download cut")
             shot_themed(browser, "i1795-cut-en-dark", "dark")
+        # Taken up, then cancelled: the failure is over, never said again.
+        serving.update(cut=False, seconds=1.5)
+        coming = failed and entered(browser) and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
+        if coming:
+            press(browser, "voices-fetch-cancel")
+        back = coming and offered(browser, "Download")
+        got = browser.execute_script(offer) or {}
+        check("cut, « Try again », then « Cancel »: the offer as before, the failure not said again",
+              back and got["said"].endswith("Download the voices engine once."), [coming, got])
+        serving.update(cut=True, seconds=0.0)
+        failed = back and entered(browser) and offered(browser, "Try again")
         serving["cut"] = False
         asked.clear()
         taken_up = failed and entered(browser) and wait_for(browser, lambda _: whole(models), 20)
