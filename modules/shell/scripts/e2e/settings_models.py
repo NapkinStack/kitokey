@@ -213,6 +213,8 @@ def minutes_model_cards(now: dt.datetime) -> None:
             choose(browser, "minutes-models", curated[1])
             press(browser, "minutes-online-save")
             wait_for(browser, lambda b: f'minutes_model = "{curated[1]}"' in written() and b.find_elements(By.ID, "minutes-change"), 5)
+            at = "return document.getElementById('minutes-change')?.closest('[data-where]')?.dataset.where"
+            check("a service saved: « Changer de modèle » on its card, never left on this computer's", browser.execute_script(at) == "online", browser.execute_script(at))
             got = opened(browser)
             check("a service listing twenty models: its three curated ones as cards, the one in use checked, « Autres modèles (14) »",
                   got.get("ids") == curated and got["checked"] == [curated[1]] and got["buttons"] == ["Autres modèles (14)", "Annuler", "Utiliser ce modèle"], got)
@@ -257,6 +259,17 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   refused and dialog(browser) and why(browser) == "", [refused, told, why(browser)])
             press(browser, "model-choice-back")
             check("a curated model the service no longer lists: no card for it", wait_for(browser, lambda b: dialog(b).get("ids") == curated[:2], 3), dialog(browser))
+            press(browser, "model-choice-cancel")
+            closed(browser)
+            # An arrow checks this computer and saves nothing yet (#1592): the button follows, and a press on it, heard
+            # before that choice is saved, opens this computer's models.
+            before = written()
+            browser.execute_script("document.getElementById('minutes-online').focus()")
+            browser.switch_to.active_element.send_keys(Keys.ARROW_LEFT)
+            moved = wait_for(browser, lambda b: b.execute_script(at) == "here", 3) and written() == before
+            got = opened(browser)
+            check("this computer checked, not saved yet: « Changer de modèle » on its card, and it opens this computer's models, never the service's",
+                  moved and got.get("ids") == [LLM_MODEL, other, largest], [moved, got])
             press(browser, "model-choice-cancel")
         # A server of one's own, on this computer, nothing of it curated.
         window = Window(meetings, "en_GB.UTF-8", f'reminder = false\nminutes_provider = "{host}/own/v1"\nminutes_model = "own-small"\n', env=engine)

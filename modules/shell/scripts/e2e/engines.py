@@ -19,6 +19,7 @@ from selenium.webdriver.common.by import By
 from e2e.look import axe_violations, buttons_fit, fetch_measured, measured_where_asked
 from e2e.page import away, press, redo_choose, redo_closed, redo_open, redo_pick, show_tab
 from e2e.report import check
+from e2e.settings_models import DIALOG
 from e2e.standins import BY_OWN_ENGINE, LLM_MARKER, LLM_MODEL, WORK, own_engine
 from e2e.window import Window, instances, session, tray_click, wait_for
 
@@ -431,6 +432,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         "#!/usr/bin/env python3\n"
         "import http.server, os, sys\n"
         "os.path.isfile(sys.argv[sys.argv.index('-m') + 1]) or sys.exit(1)\n"  # as llama.cpp's server, its model missing
+        "open(sys.argv[0] + '.model', 'w').write(os.path.basename(sys.argv[sys.argv.index('-m') + 1]))\n"
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health' else 404)\n"
@@ -472,6 +474,14 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
         check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
               re.fullmatch(r"2,5\s*Go", size) and not (models.exists() and any(models.iterdir())), size)
+        browser.execute_script("location.hash = '#/settings/listening'")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-change"), 10)
+        press(browser, "minutes-change")
+        wait_for(browser, lambda b: (b.execute_script(DIALOG) or {}).get("ids"), 10)
+        got = browser.execute_script(DIALOG) or {}
+        advised = [model for model, chips in zip(got.get("ids", []), got.get("chips", [])) if "Recommandé" in chips]
+        check("a computer of 8 GB, « Changer de modèle »: « Recommandé » on Qwen3-4B's card alone, the one in use (D224, D226)",
+              advised == ["Qwen3-4B-Q4_K_M.gguf"] == got.get("checked"), got)
 
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
@@ -593,8 +603,11 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
     # Of the makings, whether this meeting waits for the engine, and whether its last summary is said failed.
     held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [arguments[0] in m.llm_waiting, arguments[0] in m.failed])", meeting.name)
+    # The file the engine was last started with: the minutes' own line says the model asked for, not the one that ran.
+    ran = Path(f"{engine}.model")
+    ran_with = lambda: ran.read_text() if ran.exists() else None
     for who, named in (("the confidential meeting", ""), ("Settings", toml(LLM_MARKER)), ("Refaire…, Settings naming another", toml("http://127.0.0.1:9/v1"))):
-        for file in (meeting / "minutes.md", *models.iterdir()):
+        for file in (meeting / "minutes.md", ran, *models.iterdir()):
             file.unlink(missing_ok=True)
         (models / smaller).write_bytes(b"GGUF")
         with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
@@ -626,7 +639,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
                       freed and shown, [freed, shown, browser.execute_script(state)])
             shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
             check(f"a computer of 8 GB, Qwen3-8B named by {who}, not here: its download offered, then the minutes written with it, never with Qwen3-4B (D224)",
-                  shown and said() == larger and (models / smaller).read_bytes() == b"GGUF", [bool(shown), said(), browser.execute_script(state)])
+                  shown and said() == larger == ran_with() and (models / smaller).read_bytes() == b"GGUF", [bool(shown), said(), ran_with(), browser.execute_script(state)])
             check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
                   bool(said()) and held(browser)[0] is False, [said(), held(browser)])
         (meeting / "models.json").unlink(missing_ok=True)
