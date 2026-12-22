@@ -29,22 +29,57 @@ fn folder(folder: &str) -> String {
 }
 
 /// The word each system has for where a key is kept (D223), English then French: macOS, Linux, Windows.
-pub const KEY_STORES: [[&str; 2]; 3] = [
+const KEY_STORES: [[&str; 2]; 3] = [
     ["Keychain", "le Trousseau d’accès"],
     ["your keyring", "le trousseau de clés"],
     ["Credential Manager", "le Gestionnaire d’informations d’identification"],
 ];
 
-/// Whether a sentence written for each system speaks of another thing than where a key is kept: the login switch
-/// (#642), a folder (#1758). Any other names the system's store.
-pub fn speaks_of_no_key(sentence: &str) -> bool {
-    const SAID: [&str; 6] = [
-        "start-at-login setting",
-        "lancement automatique",
-        "Turned off in ",
-        "Désactivé dans ",
-        "can’t write in this folder",
-        "impossible d’écrire dans ce dossier",
-    ];
-    SAID.iter().any(|said| sentence.contains(said))
+/// The sentences written for each system that speak of another thing than a key: a piece each version holds, English
+/// then French, then the place each system's names, as `KEY_STORES`. The login switch held, or not moved (#642); a
+/// folder refused (#1758).
+const OTHER_PLACES: [([&str; 2], [[&str; 2]; 3]); 3] = [
+    (
+        ["Turned off in ", "Désactivé dans "],
+        [
+            LOGIN_ITEMS,
+            ["in your system’s settings", "dans les réglages de votre système"],
+            STARTUP,
+        ],
+    ),
+    (
+        ["start-at-login setting", "lancement automatique"],
+        [
+            LOGIN_ITEMS,
+            [
+                "Check that your home folder is writable.",
+                "Vérifiez que votre dossier personnel est accessible en écriture.",
+            ],
+            STARTUP,
+        ],
+    ),
+    (
+        ["can’t write in this folder", "impossible d’écrire dans ce dossier"],
+        [
+            ["With the button beside it, choose", "Avec le bouton à côté, choisissez"],
+            FOLDER_RIGHTS,
+            FOLDER_RIGHTS,
+        ],
+    ),
+];
+
+/// macOS 15's name and later; 14 says « Login Items », « Ouverture » alone.
+const LOGIN_ITEMS: [&str; 2] = [
+    "in System Settings › General › Login Items & Extensions.",
+    "dans Réglages Système › Général › Ouverture et extensions.",
+];
+const STARTUP: [&str; 2] = ["in Settings › Apps › Startup.", "dans Paramètres › Applications › Démarrage."];
+const FOLDER_RIGHTS: [&str; 2] = ["Check that you have permission", "Vérifiez que vous avez le droit"];
+
+/// What a sentence written for each system names there: the system's store of keys, unless it speaks of another place.
+pub fn places(sentence: &str) -> [[&'static str; 2]; 3] {
+    let other = OTHER_PLACES
+        .iter()
+        .find(|(said, _)| said.iter().any(|said| sentence.contains(said)));
+    other.map_or(KEY_STORES, |(_, places)| *places)
 }

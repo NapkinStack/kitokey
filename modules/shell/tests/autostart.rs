@@ -165,21 +165,6 @@ fn the_entry_is_the_setting_on_linux_alone() {
     }
 }
 
-#[test]
-fn where_the_login_switch_is_turned_back_on_is_named_as_each_system_names_it() {
-    // The three systems' sentences, whatever system runs this (`by_system!`).
-    let words = include_str!("../src/words/window/settings.rs");
-    for place in [
-        // macOS 15's name and later; 14 says « Login Items », « Ouverture » alone.
-        "System Settings › General › Login Items & Extensions.",
-        "Réglages Système › Général › Ouverture et extensions.",
-        "in Settings › Apps › Startup.",
-        "dans Paramètres › Applications › Démarrage.",
-    ] {
-        assert_eq!(words.matches(place).count(), 1, "{place}");
-    }
-}
-
 /// macOS answers « on » with an error when the user has not approved the item, or when it is on already: the switch then
 /// says where to turn it back on, as on Windows, which refuses with no error — never a second explanation (#642).
 #[test]
@@ -192,19 +177,4 @@ fn a_refusal_the_switch_itself_explains_is_no_failure() {
     assert!(autostart::settled(true, Task::Enabled) && autostart::settled(false, Task::Disabled));
     assert!(autostart::settled(false, Task::DisabledByUser), "off, waiting or not");
     assert!(!autostart::settled(true, Task::Disabled) && !autostart::settled(false, Task::Enabled));
-}
-
-#[test]
-fn a_switch_that_cannot_be_moved_sends_to_what_each_system_holds_it_by() {
-    let words = include_str!("../src/words/failures.rs");
-    for place in [
-        "Check that your home folder is writable.",
-        "Vérifiez que votre dossier personnel est accessible en écriture.",
-        "Change it in System Settings › General › Login Items & Extensions.",
-        "Changez-le dans Réglages Système › Général › Ouverture et extensions.",
-        "Change it in Settings › Apps › Startup.",
-        "Changez-le dans Paramètres › Applications › Démarrage.",
-    ] {
-        assert_eq!(words.matches(place).count(), 1, "{place}");
-    }
 }
