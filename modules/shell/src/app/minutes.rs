@@ -34,9 +34,9 @@ pub(crate) fn voices_after_written(app: &AppHandle, folder: &Path) {
     std::thread::spawn(move || voices_run(&app, &folder, on, None));
 }
 
-/// The voices step for a meeting: its model fetched when absent, as Whisper's (D192), then started with
-/// the number given, or with the one kept when the transcript was written. A failure is logged only: the
-/// meeting keeps « Les autres ».
+/// The voices step for a meeting, started with the number given, or with the one kept when the transcript was
+/// written. Its model's files not here, nothing is fetched (#1795): its page offers them, and the step runs once
+/// they came (`voices_caught_up`). A failure is logged only: the meeting keeps « Les autres ».
 pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option<u32>) {
     if !on || (given.is_none() && telling::hint(folder).is_none()) {
         return;
@@ -51,22 +51,67 @@ pub(crate) fn voices_run(app: &AppHandle, folder: &Path, on: bool, given: Option
     }
 }
 
-/// The voices step's model fetched, then its run started — registered among those running before it is no longer said
-/// on its way.
+/// The voices step's run started, its model here — registered among those running before it is no longer said on its
+/// way.
 pub(crate) fn voices_started(shell: &Shell, folder: &Path, given: Option<u32>, on: bool) -> std::io::Result<()> {
-    let Some(listed) = voices_listed() else {
-        tracing::error!("shell.voices_unlisted");
-        return Ok(());
-    };
-    // Not fetched, the number given is kept all the same: the step runs once a transcript is written again.
-    let model = telling::fetch(&listed, voices_store(), &models_folder())
-        .inspect_err(|failed| tracing::error!(?failed, "shell.voices_model_failed"))
-        .ok();
+    let model = voices_here();
     match (given, &model) {
         (Some(hint), _) => shell.voices.given(folder, hint, model.as_ref(), on).map(drop),
         (None, Some(model)) => shell.voices.written(folder, model, on).map(drop),
         (None, None) => Ok(()),
     }
+}
+
+/// The voices of every meeting whose number is kept and whose voices are not made, newest first and one at a time:
+/// their files came (#1795), or Kitokey starts, a quit having left some.
+pub(crate) fn voices_caught_up(app: &AppHandle) {
+    static ONE: Mutex<()> = Mutex::new(());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _one = ONE.lock().unwrap();
+        let Some(model) = voices_here() else { return };
+        let shell = app.state::<Shell>();
+        for listed in sessions::list(&shell.settings().sessions, None) {
+            if !telling::waits(&listed.folder, shell.settings().voices) {
+                continue;
+            }
+            // Free twice in a row: between a recording's end and its transcript's start, nothing says it runs.
+            let mut free = 0;
+            while free < 2 {
+                std::thread::sleep(Duration::from_millis(500));
+                free = if voices_held(&shell) { 0 } else { free + 1 };
+            }
+            match shell.voices.written(&listed.folder, &model, shell.settings().voices) {
+                Ok(Some(told)) => drop(told.recv()),
+                Ok(None) => {}
+                Err(error) => tracing::error!(detail = %error, "shell.voices_not_started"),
+            }
+        }
+    });
+}
+
+/// What the voices caught up wait for: a recording, a transcript being made or whose turn comes, another voices step.
+/// A transcript that waits for its model's download holds nothing.
+fn voices_held(shell: &Shell) -> bool {
+    let settings = shell.settings();
+    shell.recording.lock().unwrap().is_some()
+        || shell.hearing.lock().unwrap().is_some()
+        || shell
+            .waiting
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(folder, again, _)| may_begin(&settings, folder, again.as_ref()))
+        || !shell.voices.running().is_empty()
+}
+
+/// The voices step's model, both its files here.
+fn voices_here() -> Option<telling::Model> {
+    let listed = voices_listed();
+    if listed.is_none() {
+        tracing::error!("shell.voices_unlisted");
+    }
+    telling::here(&listed?, &models_folder())
 }
 
 /// The voices step's model as the list ships it — or, for whoever tries Kitokey, its two files as
@@ -417,6 +462,10 @@ pub(crate) struct Makings {
     /// Among the meetings whose summary is written or waits for it, those whose voices step made its voices on this
     /// very transcript: only they say it « done » (#1770 F1).
     voices_told: Vec<String>,
+    /// How many times each meeting's voices were made since the start, by its name: its page drawn before shows them.
+    voices_made: HashMap<String, u64>,
+    /// The voices' files, offered on a meeting's page while they are not here (#1795).
+    voices_offer: Option<telling::Offer>,
     transcripts_waiting: Vec<String>,
     /// The line waits for the default Whisper model, offered in the menu, or coming.
     model_needed: bool,
@@ -542,6 +591,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         .map(|folder| named(&folder))
         .collect();
     let settings = shell.settings();
+    let voices_offer = voices_offer(&shell);
     let left = time_left(&shell, &settings, writing.clone().zip(by.clone()));
     let (transcripts_waiting, model_needed) = {
         let waiting = shell.waiting.lock().unwrap();
@@ -572,12 +622,15 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .lock()
             .unwrap()
             .as_deref()
-            .filter(|folder| settings.voices && telling::hint(folder).is_some())
+            // Its files not here, no step will follow: none is promised (#1795).
+            .filter(|folder| settings.voices && voices_offer.is_none() && telling::hint(folder).is_some())
             .map(named)
             .into_iter()
             .chain(shell.voices_coming.lock().unwrap().iter().map(|folder| named(folder)))
             .collect(),
         voices_told,
+        voices_made: shell.voices.made().iter().map(|(folder, times)| (named(folder), *times)).collect(),
+        voices_offer,
         transcripts_waiting,
         model_needed,
         model_stopped: model_needed && model::stopped(&Settings::default().model),

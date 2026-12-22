@@ -138,7 +138,7 @@ pub(crate) fn llm_published() -> Option<Published> {
     if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
         return published_from(&named);
     }
-    registry::engine(registry::SHIPPED)
+    registry::engine_named(registry::SHIPPED, llm::model())
         .ok()
         .map(|listed| store::shown(listed, store::BUILT.as_ref()))
 }
@@ -149,7 +149,7 @@ pub(crate) fn llm_offer() -> Option<LlmOffer> {
         return None;
     }
     llm_published().map(|wanted| LlmOffer {
-        file: llm::MODEL,
+        file: llm::model(),
         bytes: wanted.bytes,
     })
 }
@@ -190,7 +190,7 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
         return true;
     }
     let shell = app.state::<Shell>();
-    if !taken(&shell, llm::MODEL, wanted.bytes) {
+    if !taken(&shell, llm::model(), wanted.bytes) {
         return false;
     }
     *shell.llm_failed.lock().unwrap() = None;
@@ -207,7 +207,7 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
             }
         });
         let shell = app.state::<Shell>();
-        freed(&shell, llm::MODEL, &outcome);
+        freed(&shell, llm::model(), &outcome);
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
@@ -219,11 +219,12 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
         if model::told(&outcome, resumed) {
             tell(app, &notice);
         }
-        // The confidential minutes that waited for an engine on this computer: made now (D60).
+        // The minutes that waited for an engine on this computer: made now, as they were asked (D60, D226).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
             for folder in waited {
-                write_minutes_from(app, folder, None, None, true, Cancel::default());
+                let chosen = shell.minutes_tried.lock().unwrap().get(&folder).cloned().flatten();
+                write_minutes_from(app, folder, None, chosen, true, Cancel::default());
             }
         }
     }
@@ -260,7 +261,7 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
 /// disk; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::MODEL;
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::model();
     if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
     }
@@ -392,8 +393,9 @@ pub(crate) fn relabel(app: &AppHandle) {
     });
 }
 
-/// One of the voices' two files, fetched on this thread as a model is: true once ended, false when one is on.
-fn voices_fetch_now(app: &AppHandle, wanted: &Published) -> bool {
+/// One of the voices' two files, fetched on this thread as a model is: true once ended, false when one is on. Both
+/// here, the meetings whose number waited for them have their voices told.
+fn voices_fetch_now(app: &AppHandle, wanted: &Published, resumed: bool) -> bool {
     let shell = app.state::<Shell>();
     let file = model::file(wanted);
     if !taken(&shell, file, wanted.bytes) {
@@ -405,10 +407,56 @@ fn voices_fetch_now(app: &AppHandle, wanted: &Published) -> bool {
         }
     });
     freed(&shell, file, &outcome);
-    if let Err(failed) = outcome {
-        tracing::error!(?failed, "shell.voices_model_failed");
+    if let Err(failed) = &outcome {
+        // Cancelled is no failure (D222).
+        if *failed != model::Failed::Cancelled {
+            tracing::error!(?failed, "shell.voices_model_failed");
+        }
+        // The cause and what to do, as the summary engine's: its sentence names neither engine.
+        if model::told(&outcome, resumed) {
+            *shell.voices_failed.lock().unwrap() = Some(words::llm_fetched(&outcome, shell.language()).body);
+        }
+    } else {
+        voices_caught_up(app);
     }
     true
+}
+
+/// The voices' files not here, as a meeting's page offers them (#1795).
+pub(crate) fn voices_offer(shell: &Shell) -> Option<telling::Offer> {
+    let listed = voices_listed()?;
+    let queued = !voices_in_line().is_empty();
+    let on = shell.fetched.lock().unwrap().clone();
+    let failed = shell.voices_failed.lock().unwrap().clone();
+    telling::offer(&listed, &models_folder(), queued, on.as_ref(), failed)
+}
+
+/// The voices' files not here, fetched on a meeting's « Télécharger » or its « Réessayer » (#1795): after the
+/// model that is on, if any.
+#[tauri::command]
+pub(crate) fn voices_fetch(app: AppHandle) {
+    app.state::<Shell>().voices_failed.lock().unwrap().take();
+    let files = voices_files();
+    let away = files.iter().map(model::file).filter(|file| !models_folder().join(file).is_file());
+    asked_for(&app, away.map(str::to_owned).collect());
+}
+
+/// The voices' files asked for and not ended, the one on among them.
+fn voices_in_line() -> Vec<String> {
+    let theirs = voices_files();
+    let queue = QUEUE.lock().unwrap();
+    let waiting = queue.iter().flatten().map(|(file, _)| file.clone());
+    waiting
+        .filter(|file| theirs.iter().any(|published| model::file(published) == file))
+        .collect()
+}
+
+/// « Cancel » beside their one progress: both files stopped, or the second would start by itself (#1795, D222).
+#[tauri::command]
+pub(crate) fn voices_cancel() {
+    for file in voices_in_line() {
+        model::cancel(&models_folder().join(file));
+    }
 }
 
 /// The voices' two files as listed, none when the list names none.
@@ -421,7 +469,7 @@ fn voices_files() -> Vec<Published> {
 pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
     let settings = shell.settings();
     let whisper = (settings.model == Settings::default().model).then(|| (model::file(&model::DEFAULT), published().bytes));
-    let llm = llm_published().map(|published| (llm::MODEL, published.bytes));
+    let llm = llm_published().map(|published| (llm::model(), published.bytes));
     let voices = voices_files().into_iter().filter(|_| settings.voices);
     whisper
         .into_iter()
@@ -433,7 +481,8 @@ pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
 }
 
 /// The files to fetch one after the other, each with whether a start takes it up, by the thread that does: none, no
-/// thread does. The first is the one on, until it ended: « Cancel » finds it here even between two steps (D222).
+/// thread does. The first is the one on, until it ended: « Cancel » and a page find it here even between two
+/// steps (D222, #1795).
 static QUEUE: std::sync::Mutex<Option<Vec<(String, bool)>>> = std::sync::Mutex::new(None);
 
 /// Fetches `files` one after the other in the background, each once the fetch that is on has ended (D221).
@@ -491,7 +540,7 @@ pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> (u64, u64) {
 
 /// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.
 fn bytes_of(file: &str) -> u64 {
-    if file == llm::MODEL {
+    if file == llm::model() {
         return llm_published().map_or(0, |published| published.bytes);
     }
     match offered().iter().position(|listed| model::file(&listed.published) == file) {
@@ -511,14 +560,14 @@ fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {
         model::ended(&to, &Ok(()));
         return true;
     }
-    if file == llm::MODEL {
+    if file == llm::model() {
         return llm_fetch_now(app, resumed);
     }
     if let Some(index) = offered().iter().position(|listed| model::file(&listed.published) == file) {
         return fetch_now(app, index, resumed);
     }
     if let Some(wanted) = voices_files().iter().find(|published| model::file(published) == file) {
-        return voices_fetch_now(app, wanted);
+        return voices_fetch_now(app, wanted, resumed);
     }
     model::ended(&to, &Ok(()));
     true
@@ -528,10 +577,17 @@ fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {
 /// person's agreement, their size said first (D221, App Store Review Guidelines 4.2.3(ii)).
 #[tauri::command]
 pub(crate) fn first_fetch(app: AppHandle) {
-    let files: Vec<String> = first_models(&app.state::<Shell>()).into_iter().map(|(file, _)| file).collect();
-    // Kept before the first is fetched: a quit between two of them loses none.
+    asked_for(
+        &app,
+        first_models(&app.state::<Shell>()).into_iter().map(|(file, _)| file).collect(),
+    );
+}
+
+/// Files the person asked for, fetched one after the other: kept before the first is, so that a quit between two of
+/// them loses none.
+fn asked_for(app: &AppHandle, files: Vec<String>) {
     model::ask(&models_folder(), &files);
-    queued(&app, files, false);
+    queued(app, files, false);
 }
 
 /// At a start, the files the person asked for that a quit or a cut left unfinished are taken up, and no other

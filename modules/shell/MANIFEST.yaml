@@ -487,11 +487,11 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(256\)\)\)")'
       level: error
       scenario: EB
-    # The window's EB: the voices model fetched through a proxy closed while it held the fetch; the step leaves the
-    # card (#1770 G2).
+    # The window's EE: the voices' files asked for on a meeting's page, their host cut; the page says so and offers
+    # « Try again » (#1795).
     - pattern: '^(?=.*"message":"shell\.voices_model_failed")'
       level: error
-      scenario: EB
+      scenario: EE
 
 docs:
   readme: README.md

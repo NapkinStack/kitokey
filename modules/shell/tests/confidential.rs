@@ -154,7 +154,7 @@ fn a_confidential_meeting_s_minutes_are_written_by_the_server_of_this_computer_t
 #[test]
 fn a_service_named_gives_way_to_kitokey_s_own_engine() {
     // D219: Kitokey's own engine, never another one of this computer looked for.
-    let own = Some((llm::MARKER.to_string(), llm::MODEL.to_string()));
+    let own = Some((llm::MARKER.to_string(), llm::model().to_string()));
     let service = named("https://openrouter.ai/api/v1", "mistralai/mistral-small");
     assert_eq!(confidential::writer(service, true), own);
     assert_eq!(confidential::writer(None, true), own);

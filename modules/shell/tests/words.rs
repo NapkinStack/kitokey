@@ -2893,8 +2893,8 @@ fn every_notice(language: Language) -> Vec<Notice> {
         Minutes::Unchosen,
         Minutes::NoProvider("x".into()),
         Minutes::NoTranscript,
-        Minutes::EngineWaits,
     ];
+    minutes.extend([true, false].map(|confidential| Minutes::EngineWaits { confidential }));
     for cause in causes {
         minutes.push(Minutes::Failed(Some(cause)));
         minutes.push(Minutes::RedoFailed(Some(cause)));
@@ -2917,7 +2917,7 @@ fn every_notice(language: Language) -> Vec<Notice> {
             | Minutes::Unchosen
             | Minutes::NoProvider(_)
             | Minutes::NoTranscript
-            | Minutes::EngineWaits => {}
+            | Minutes::EngineWaits { .. } => {}
         }
         notices.push(words::minutes(&said, language));
     }

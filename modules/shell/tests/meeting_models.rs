@@ -264,7 +264,7 @@ fn a_confidential_meeting_never_goes_to_a_service_whatever_the_file_names() {
         .clone()
         .zip(applied.settings.minutes_model.clone());
     let written = confidential::writer(named, true).unwrap();
-    assert_eq!(written, (llm::MARKER.to_string(), llm::MODEL.to_string()));
+    assert_eq!(written, (llm::MARKER.to_string(), llm::model().to_string()));
     // A Whisper model the meeting chose is the one heard, confidential too.
     let small = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),
@@ -480,7 +480,7 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
     assert_eq!(said(&local, Step::Minutes, true), ("qwen3:8b".into(), Place::Here));
     let kitokey = Settings {
         minutes_provider: Some(llm::MARKER.into()),
-        minutes_model: Some(llm::MODEL.into()),
+        minutes_model: Some(llm::model().into()),
         ..online.clone()
     };
     let unset = Settings {
@@ -489,10 +489,10 @@ fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
         ..online.clone()
     };
     for here in [&kitokey, &unset] {
-        assert_eq!(said(here, Step::Minutes, false), (llm::MODEL.into(), Place::Here));
+        assert_eq!(said(here, Step::Minutes, false), (llm::model().into(), Place::Here));
     }
     // Said confidential, no service stands in (D60): Kitokey's own engine does.
-    assert_eq!(said(&online, Step::Minutes, true), (llm::MODEL.into(), Place::Here));
+    assert_eq!(said(&online, Step::Minutes, true), (llm::model().into(), Place::Here));
 
     // The transcription: a Whisper model by its file's name, Apple's, a service.
     let file: String = "ggml-large-v3-turbo-q8_0.bin".into();

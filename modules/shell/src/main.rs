@@ -226,6 +226,8 @@ struct Shell {
     /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
     /// a retry, until the next fetch begins (D143).
     llm_failed: Mutex<Option<String>>,
+    /// Why the voices' files' last fetch failed and what to do, shown where they are offered, until asked again (#1795).
+    voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).
     refused: Mutex<bool>,
     /// A licence that could not be read was said in the log: once (D83).
@@ -238,7 +240,7 @@ struct Shell {
     llm: llm::Engine,
     /// The voices steps running, one at most a meeting (ADR-0023, D200): never waited for.
     voices: telling::Steps,
-    /// The meetings whose voices step is on its way — its model fetched, its run not started yet —: said « next » on
+    /// The meetings whose voices step is on its way — its run not started yet —: said « next » on
     /// the page, never « done » (D232, #1770 F1).
     voices_coming: Mutex<std::collections::HashSet<PathBuf>>,
 }
@@ -422,6 +424,8 @@ fn main() {
             app::recording::sound_check_close,
             app::models::model_fetch,
             app::models::first_fetch,
+            app::models::voices_fetch,
+            app::models::voices_cancel,
             app::models::model_offered_fetch,
             app::models::model_cancel,
             app::models::model_delete,
@@ -682,6 +686,7 @@ fn main() {
                 fetching: Mutex::new(false),
                 fetched: Mutex::new(None),
                 llm_failed: Mutex::new(None),
+                voices_failed: Mutex::new(None),
                 refused: Mutex::new(false),
                 licence_unread: Mutex::new(false),
                 sound_check: Mutex::default(),
@@ -716,6 +721,7 @@ fn main() {
             offers(app.handle());
             ends_on_sigterm(app.handle());
             first_resumed(app.handle());
+            voices_caught_up(app.handle());
             // The audio kept longer than the settings say goes to the trash, now and every hour.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
