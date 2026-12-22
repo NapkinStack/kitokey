@@ -465,7 +465,7 @@ Two departures from D218's screen 1, decided by the coordinator on 2026-12-22. T
 « The meeting's sound and its context leave. », where the drawing says that only the sound does: the context the person
 wrote is sent too (`docs/privacy.md`, *A service to transcribe*), and the drawing's sentence promised less than what
 leaves. The minutes' card keeps its sentence. « After a recording » stays in the tab, under the engines: its own tab,
-which the drawing shows, comes with D224 and D225.
+which the drawing shows, comes with D246.
 
 ### D224
 
