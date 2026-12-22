@@ -549,7 +549,7 @@ function showSettings(shown, minutes, words, engines = null) {
   voicesFailed.setAttribute("role", "status");
   const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
   paintVoicesCard(voicesFetched, voicesFailed);
-  const minutesBlock = minutesRow(minutes, words, locked, engines?.auto_writing.bytes, () => save({ here: "write" }));
+  const minutesBlock = minutesRow(minutes, words, locked, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [

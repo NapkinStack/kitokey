@@ -434,17 +434,6 @@ def settings_engine_cards(now: dt.datetime) -> None:
         led = wait_for(browser, lambda b: len(listed(b)) == 3, 5)
         check("« Recommandé » the list's first line, another chosen and one named before it on the disk", led and listed(browser)[0].startswith("Recommandé"), listed(browser))
 
-        # The minutes' « Changer de modèle »: a disclosure, the model here and its deletion (D222) under it, folded at rest.
-        engine_row = ("const r = document.querySelector('#minutes-offered [data-by=engine]'), t = document.getElementById('minutes-change');"
-                      " return [!!r && r.checkVisibility(), t?.getAttribute('aria-expanded') ?? null, t?.getAttribute('aria-controls') ?? null, !!r?.querySelector('.delete')]")
-        rested = browser.execute_script(engine_row)
-        browser.execute_script("document.getElementById('minutes-change')?.focus()")
-        keys(browser, Keys.ENTER)
-        opened = wait_for(browser, lambda b: b.execute_script(engine_row) == [True, "true", "minutes-offered", True], 3)
-        check("the minutes' « Changer de modèle »: folded at rest; Enter unfolds the model here, its deletion with it, the focus kept on the button",
-              rested == [False, "false", "minutes-offered", True] and opened and browser.execute_script("return document.activeElement?.id") == "minutes-change",
-              [rested, browser.execute_script(engine_row)])
-
         # « Configurer… »: the card chosen, its form in place, the focus on its first field; no address but under « Avancé ».
         for job, path, own_fields in (("transcribe", "transcription", ["transcription-provider", "transcription-model", "transcription-own-agreed", "transcription-own-save"]),
                                       ("write", "minutes", ["minutes-address", "minutes-model", "minutes-own-save"])):

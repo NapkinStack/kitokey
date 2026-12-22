@@ -123,9 +123,8 @@ def sent_on_the_word(now) -> None:
         here = wait_for(browser, lambda b: (asked / "minutes.md").exists(), 10)
         text = window.file.read_text()
         check(
-            "or written on this computer by Kitokey's own engine, chosen for the next ones too, nothing agreed (D219)",
-            here and f'minutes_provider = "{LLM_MARKER}"' in text and f'minutes_model = "{LLM_MODEL}"' in text
-            and "minutes_agreed" not in text and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None
+            "or written on this computer by Kitokey's own engine, chosen for the next ones too, no model named, nothing agreed (D219, D226)",
+            here and "minutes_provider" not in text and "minutes_model" not in text and "minutes_agreed" not in text and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None
             and (WORK / "summary-args").read_text().split()[-2:] == ["--model", LLM_MODEL],
             text,
         )
@@ -254,8 +253,7 @@ def sent_on_the_word(now) -> None:
               auto_ and BY_OWN_ENGINE.search((WORK / "summary-args").read_text()) is not None and "minutes_provider" not in window.file.read_text(),
               (makings(), (WORK / "summary-args").read_text(), window.file.read_text()))
         # Settings name a server of the person's own on this computer, so that Refaire's dialog offers two engines here.
-        settled = settled.replace(f'minutes_provider = "{LLM_MARKER}"', 'minutes_provider = "http://127.0.0.1:9/v1"').replace(
-            f'minutes_model = "{LLM_MODEL}"', 'minutes_model = "qwen3:14b"')
+        settled = unchosen + 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "qwen3:14b"\n'
         window.file.write_text(settled)
         # The trash emptied of these, as the user would: the next check counts its own.
         for made_before in (WORK / "data" / "Trash" / "files").glob("minutes-before-*.md"):

@@ -55,10 +55,6 @@ pub struct Window {
     /// list. When: it is not on this computer yet (D37). At most: one line. Placeholders: {} the
     /// model, as people say it.
     pub model_chosen_missing: &'static str,
-    /// The minutes' model of the list, Kitokey's own engine's (D143, D219): its size, what it is good for.
-    /// Shows: Settings, « Modèles », models to download, the summary's model's size. When: always.
-    /// At most: one line. Placeholders: none.
-    pub offered_llm_size: &'static str,
     /// Shows: Settings, « Modèles », models to download, what the summary's model is good for. When:
     /// always; also Settings' summary step, « On this computer » (D219). At most: one line. Placeholders: none.
     pub offered_llm_good: &'static str,
@@ -453,7 +449,6 @@ pub fn window(language: Language) -> Window {
             model_state: "Transcription model",
             offered_title: "Models to download",
             model_chosen_missing: "{} (not downloaded yet)",
-            offered_llm_size: "about 5 GB",
             offered_llm_good: "For summaries, on this computer",
             offered_refresh_failed: "Couldn’t refresh the list. The models above are still available.",
             speech_option: "Apple SpeechAnalyzer, on this Mac",
@@ -628,7 +623,6 @@ pub fn window(language: Language) -> Window {
             model_state: "Modèle de transcription",
             offered_title: "Modèles à télécharger",
             model_chosen_missing: "{} (pas encore téléchargé)",
-            offered_llm_size: "environ 5 Go",
             offered_llm_good: "Pour le compte rendu, sur cet ordinateur",
             offered_refresh_failed: "Impossible d’actualiser la liste. Les modèles ci-dessus restent disponibles.",
             speech_option: "SpeechAnalyzer d’Apple, sur ce Mac",

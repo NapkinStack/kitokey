@@ -43,10 +43,11 @@ fn a_computer_short_of_memory_fetches_the_smaller_model() {
     };
     for asked_of_the_store in [false, true] {
         let models = tempfile::tempdir().unwrap();
+        let to = models.path().join(llm::model());
         if asked_of_the_store {
-            llm::fetch_from(&published, None, models.path(), &mut |_| {}).unwrap();
+            llm::fetch_from(&published, None, &to, &mut |_| {}).unwrap();
         } else {
-            llm::fetch(&published, address, models.path(), &mut |_| {}).unwrap();
+            llm::fetch(&published, address, &to, &mut |_| {}).unwrap();
         }
         let kept: Vec<_> = fs::read_dir(models.path())
             .unwrap()

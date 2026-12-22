@@ -10,6 +10,39 @@ pub(crate) fn write_minutes(app: &AppHandle, folder: PathBuf, agreed_now: Option
     app.state::<Shell>().between.lock().unwrap().remove(&folder);
 }
 
+/// Who writes this meeting's minutes, and the file of the model they wait for when it is Kitokey's own engine's and not
+/// here. `chosen`: made again with another model, this time only; else whoever the meeting chose, else the settings.
+fn writer_of(settings: &Settings, folder: &Path, chosen: Option<(String, String)>) -> (Option<(String, String)>, Option<String>) {
+    let made_with = own(settings, folder);
+    let wanted = chosen.or(made_with.minutes_provider.zip(made_with.minutes_model));
+    // Said confidential: on this computer alone, whatever was named (D60, D219).
+    let marked = confidential::marked(folder);
+    let wanted = if marked {
+        confidential::writer(wanted, llm_here())
+    } else if wanted.is_none() {
+        // None named: « Auto », on this computer only, when it is ready (D122).
+        engines::writer(None, &engines::writing(llm_here()))
+    } else {
+        wanted
+    };
+    let wanted = wanted.map(llm::written_by);
+    let waited = match &wanted {
+        Some((provider, model)) => (llm::is_marker(provider) && llm_offer(model).is_some()).then(|| model.clone()),
+        None => marked.then(|| llm::model().to_string()),
+    };
+    (wanted, waited)
+}
+
+/// Another writer chosen in Settings: the minutes that waited for a model are offered again on their page, a
+/// confidential meeting's alone still waiting, for the model it needs now (D226).
+pub(crate) fn writer_chosen(shell: &Shell, settings: &Settings) {
+    let tried = shell.minutes_tried.lock().unwrap().clone();
+    shell.llm_waiting.lock().unwrap().retain(|folder, file| {
+        let waited = confidential::marked(folder).then(|| writer_of(settings, folder, tried.get(folder).cloned().flatten()).1);
+        waited.flatten().map(|now| *file = now).is_some()
+    });
+}
+
 /// `from_line`: taken from the line, where nobody asked just now — an agreement it needs is set
 /// aside and said on its page, never a window opened over what the user is doing.
 pub(crate) fn write_minutes_from(
@@ -64,27 +97,14 @@ pub(crate) fn write_minutes_from(
         }
     };
     let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
-    // Made again with another model, this time only; or by whoever the meeting chose, else the settings.
-    let made_with = own(&settings, &folder);
-    let wanted = chosen.or(made_with.minutes_provider.zip(made_with.minutes_model));
-    // Said confidential: on this computer alone, whatever was named (D60, D219).
-    let marked = confidential::marked(&folder);
-    let wanted = if marked {
-        confidential::writer(wanted, llm_here())
-    } else if wanted.is_none() {
-        // None named: « Auto », on this computer only, when it is ready (D122).
-        engines::writer(None, &engines::writing(llm_here()))
-    } else {
-        wanted
-    };
-    // Kitokey's own engine to write, its model not here — an update may want another than the one named (D226) —:
-    // they wait for it, said, and nothing is asked nor sent.
-    let missing = |(provider, _): &(String, String)| llm::is_marker(provider) && llm_offer().is_some();
-    if wanted.as_ref().map_or(marked, missing) {
+    // Kitokey's own engine to write, its model not here: they wait for it, said, and nothing is asked nor sent.
+    let (wanted, waited) = writer_of(&settings, &folder, chosen);
+    if let Some(file) = waited {
+        let marked = confidential::marked(&folder);
         shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
         shell.asked_again.lock().unwrap().remove(&folder);
         shell.minutes_failed.lock().unwrap().remove(&folder);
-        shell.llm_waiting.lock().unwrap().insert(folder.clone());
+        shell.llm_waiting.lock().unwrap().insert(folder.clone(), file);
         tracing::info!(confidential = marked, "shell.engine_waited");
         if from_line {
             return;
@@ -94,7 +114,7 @@ pub(crate) fn write_minutes_from(
     }
     shell.llm_waiting.lock().unwrap().remove(&folder);
     let (provider, model) = match wanted {
-        Some(choice) => llm::written_by(choice),
+        Some(choice) => choice,
         None => {
             refused("no one is chosen to write the minutes, in the settings".into());
             if from_line {
@@ -189,7 +209,8 @@ pub(crate) fn write_minutes_from(
         let here =
             || !providers::local(&provider) && (confidential::marked(&folder) || shell.written_here.lock().unwrap().contains(&folder));
         // Written by `kitokey-llm`: started and checked ready first, held while it writes (D143).
-        let engine = (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address(llm::context_for(&folder)));
+        let engine =
+            (llm::is_marker(&provider) && !here() && !cancel.cancelled()).then(|| shell.llm.address(&model, llm::context_for(&folder)));
         // Its own key for this start, in place of a service's (D220).
         let (address, key) = match &engine {
             Some(Ok((address, held))) => (address.clone(), Some(held.key.clone())),

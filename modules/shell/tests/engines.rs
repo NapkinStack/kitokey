@@ -39,6 +39,11 @@ fn kitokey_s_own_engine_is_named_by_the_model_it_is_started_with() {
     assert_eq!(llm::written_by(before), (llm::MARKER.to_string(), llm::model().to_string()));
     let service = ("https://openrouter.ai/api/v1".to_string(), "some/model".to_string());
     assert_eq!(llm::written_by(service.clone()), service);
+    // D224: one of the signed list's, chosen by the person, writes whatever the memory.
+    for listed in ["Qwen3-4B-Q4_K_M.gguf", "Qwen3-8B-Q4_K_M.gguf", "Qwen3-14B-Q4_K_M.gguf"] {
+        let chosen = (llm::MARKER.to_string(), listed.to_string());
+        assert_eq!(llm::written_by(chosen.clone()), chosen);
+    }
 }
 
 #[test]
