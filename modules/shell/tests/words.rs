@@ -2315,7 +2315,7 @@ fn a_command_hands_the_page_no_text_of_its_own_only_a_sentence_of_these_words() 
             {
                 assert!(
                     [
-                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64"
+                        "Result", "Option", "Vec", "Told", "PathBuf", "String", "speech", "Status", "formats", "Offered", "f64", "bool"
                     ]
                     .contains(&name)
                         || structs.iter().any(|known| known == name),
@@ -3219,10 +3219,10 @@ fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
     );
 }
 
-/// D174, criterion 2: a button's label is a short verb, and a size is a caption beside it, never in the label — the
-/// App Store's « Obtenir » and GNOME Software's « Installer », their size under them. A button is a sentence whose
-/// comment shows it as one — not one under it, beside it or in its place —; its label holds no digit followed by a
-/// unit, and no placeholder its comment says is a size.
+/// D174, criterion 2: a button's label is a short verb, and a size is a caption beside it, never in the label — the App Store's « Obtenir »
+/// and GNOME Software's « Installer », their size under them. A button is a sentence whose comment shows it as one — not one under it,
+/// beside it or in its place —; its label holds no digit followed by a unit, and no placeholder its comment says is a size. Except the
+/// first screen's primary button, which says the size it downloads (D221, decided 2026-12-19; App Store Review Guidelines 4.2.3(ii)).
 #[test]
 fn no_button_label_holds_a_size() {
     let shows = |comment: &str| -> String {
@@ -3259,7 +3259,7 @@ fn no_button_label_holds_a_size() {
     for sentence in sentences() {
         let comment = sentence.comment.as_ref().map(|(_, comment)| comment.as_str()).unwrap_or_default();
         let shown = shows(comment);
-        if !a_button(&shown) {
+        if !a_button(&shown) || sentence.field.as_ref().is_some_and(|(field, _)| field == "first_download") {
             continue;
         }
         buttons += 1;

@@ -20,7 +20,7 @@ from e2e.confidential import confidential_every_way, confidential_kept, confiden
 from e2e.context import context_before_start, context_gaps, context_written
 from e2e.downloads import cancelled_at_once, fetch_shown_in_place, models_on_the_page, own_models
 from e2e.engines import engines_ran_on, kitokey_llm_fetched, kitokey_llm_written, models_advanced
-from e2e.first_run import first_run_ready
+from e2e.first_run import first_fetch_resumed, first_run_ready
 from e2e.first_run_screens import first_run_screens
 from e2e.focus import focus_kept, focus_swept_en, focus_swept_fr
 from e2e.formats import formats_managed, formats_redone
@@ -117,6 +117,7 @@ def main() -> int:
     kitokey_llm_fetched(now)
     first_run_ready(now)
     first_run_screens(now)
+    first_fetch_resumed(now)
     context_written(now)
     confidential_kept(now)
     meeting_language(now)

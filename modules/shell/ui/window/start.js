@@ -74,23 +74,18 @@ setInterval(async () => {
   keys.hidden = !shortcut;
 }, 1500);
 refresh();
-// Coming back to the window draws it anew — unless who writes the minutes is being chosen there
-// and not yet saved: that choice stays.
+// The window opened on Settings themselves: no address changed, the list is read again all the same (D221).
+if (location.hash.startsWith("#/settings")) listReadAgain();
+// Coming back to the window draws it anew — unless something is being chosen or typed there: that stays.
 window.addEventListener("focus", () => {
-  // The assistant too: its answers are not drawn over.
-  const choosing = !document.getElementById("welcome").hidden
-    || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
-    || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
-    // The speakers being named (#1205): what is typed stays.
-    || document.getElementById("speakers-panel")
-    // Or one line's speaker (D131).
-    || document.getElementById("voice-panel");
   // Back from a list's menu, not from elsewhere: nothing drawn anew (#944).
   const menu = inMenu;
   inMenu = false;
-  if (!choosing && !menu) refresh();
+  if (!choosing() && !menu) refresh();
 });
 window.addEventListener("hashchange", (event) => {
+  // Settings opened from elsewhere, not a tab of theirs: the list read again (D221).
+  if (location.hash.startsWith("#/settings") && !new URL(event.oldURL).hash.startsWith("#/settings")) listReadAgain();
   // « Réglages » asked while Settings are drawn at one of their tabs: the same page — its tab's address kept,
   // nothing drawn, what is typed stays (D123), as when Settings were one address. Only from that tab itself: from
   // another address asked meanwhile (a meeting still opening), Settings are drawn anew, and that meeting's late
