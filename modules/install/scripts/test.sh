@@ -791,7 +791,8 @@ with tempfile.TemporaryDirectory() as tree:
         install = install.replace(macro, value)
     deb = text(sys.argv[2]).replace("/artefacts/", "dist/").replace("/programs.py", PROGRAMS).replace("root=/tmp/package", "root=deb").replace(" /LICENSE ", " LICENSE ").replace(" /notices/", " modules/install/notices/")
     signed = '#!/bin/sh\nfor last; do :; done\ncase $last in *.app) cp -R "$last" mac.app ;; esac\n'
-    for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/codesign", signed), *((f"bin/{tool}", "#!/bin/sh\n") for tool in ("apt-get", "sips", "iconutil"))):
+    for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/codesign", signed), ("bin/apt-get", "#!/bin/sh\n"),
+                         ("bin/sips", "#!/bin/sh\necho >> called\n"), ("bin/iconutil", "#!/bin/sh\n")):
         os.makedirs(os.path.dirname(os.path.join(tree, file)), exist_ok=True)
         open(os.path.join(tree, file), "w", encoding="utf-8").write(script)
         os.chmod(os.path.join(tree, file), 0o755)
@@ -811,11 +812,13 @@ with tempfile.TemporaryDirectory() as tree:
         held = {name: open(os.path.join(at, name)).read() for name in (os.listdir(at) if os.path.isdir(at) else ()) if name.startswith("THIRD-PARTY-NOTICES")}
         check(f"{maker}: each program's page is its own, the voices' too (D245)", held == owed, (held.items() ^ owed.items(), ran_once.stderr[-600:]))
     open(os.path.join(tree, "dist/shell/kitokey"), "ab").write(b"kitokey-absent\0")
+    os.remove(os.path.join(tree, "called"))
     for maker, (command, _) in makers.items():
         stopped = run(command)
         last = [line for line in stopped.stderr.splitlines() if not line.startswith("make:")][-1:]
         check(f"{maker}: the shell naming a program it does not hold, no package is made and it is named (D245)",
-              stopped.returncode != 0 and last and last[0].startswith("programs: the shell names kitokey-absent, "), (stopped.returncode, stopped.stderr[-600:]))
+              stopped.returncode != 0 and last and last[0].startswith("programs: the shell names kitokey-absent, ")
+              and not os.path.exists(os.path.join(tree, "called")), (stopped.returncode, stopped.stderr[-600:]))
 expected = {f.replace("/usr/share/licenses/kitokey/", "/usr/share/doc/kitokey/") for f in files}
 check("the PPA's package lays what the rpm lists, its notices in its documentation's folder (D180, D102)",
       ran is not None and ran.returncode == 0 and laid == expected, ran and (ran.stderr, laid ^ expected))
