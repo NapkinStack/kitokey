@@ -783,22 +783,36 @@ with tempfile.TemporaryDirectory() as tree:
                          capture_output=True, text=True) if os.path.exists(rules_path) else None
     laid = {os.path.join("/", os.path.relpath(os.path.join(d, f), os.path.join(tree, "debian/kitokey")))
             for d, _, fs in os.walk(os.path.join(tree, "debian/kitokey")) for f in fs}
-    # Every maker but Windows' two, run above, on a shell naming a program it does not hold (D245): the spec's %install as
-    # rpmbuild runs it, the .deb's recipe on this tree's paths, the Mac's as far as any system goes. Each ends there.
+    # Every maker but Windows' two, run above: the spec's %install as rpmbuild runs it, the .deb's recipe on this tree's
+    # paths, the Mac's with its own tools stood in, the app kept once signed. Those two then go no further.
     install = spec.split("\n%install\n", 1)[1].split("\n%files", 1)[0]
     for macro, value in {"%{artefacts}": "dist", "%{llm}": "dist/llm", "%{licence}": "LICENSE", "%{owed}": "modules/install/notices",
                          "%{programs}": PROGRAMS, "%{buildroot}": "rpm", "%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share"}.items():
         install = install.replace(macro, value)
-    deb = text(sys.argv[2]).replace("/artefacts/", "dist/").replace("/programs.py", PROGRAMS).replace("root=/tmp/package", "root=deb")
-    for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/apt-get", "#!/bin/sh\n")):
+    deb = text(sys.argv[2]).replace("/artefacts/", "dist/").replace("/programs.py", PROGRAMS).replace("root=/tmp/package", "root=deb").replace(" /LICENSE ", " LICENSE ").replace(" /notices/", " modules/install/notices/")
+    signed = '#!/bin/sh\nfor last; do :; done\ncase $last in *.app) cp -R "$last" mac.app ;; esac\n'
+    for file, script in (("spec.sh", install), ("deb.sh", deb), ("bin/codesign", signed), *((f"bin/{tool}", "#!/bin/sh\n") for tool in ("apt-get", "sips", "iconutil"))):
         os.makedirs(os.path.dirname(os.path.join(tree, file)), exist_ok=True)
         open(os.path.join(tree, file), "w", encoding="utf-8").write(script)
-    os.chmod(os.path.join(tree, "bin/apt-get"), 0o755)
+        os.chmod(os.path.join(tree, file), 0o755)
+    def run(command):
+        return subprocess.run(command, cwd=tree, capture_output=True, text=True, env={**os.environ, "PATH": f"{tree}/bin:{os.environ['PATH']}"})
+    makers = {"kitokey.spec": (["bash", "-e", "spec.sh"], "rpm/usr/share/licenses/kitokey"),
+              "deb/build.sh": (["bash", "-euo", "pipefail", "deb.sh"], "deb/usr/share/doc/kitokey"),
+              "mac/build.sh": (["bash", os.path.join(mac, "build.sh"), "dist", "1.2.3", tree], "mac.app/Contents/Resources"),
+              "ppa/debian/rules": (["make", "-s", "-f", rules_path, "override_dh_auto_install"], "debian/kitokey/usr/share/doc/kitokey")}
+    # Each file of this tree holds its own path: a page says whose it is.
+    owed = {f"THIRD-PARTY-NOTICES-kitokey{'' if module == 'shell' else '-' + module}.html": f"dist/{module}/THIRD-PARTY-NOTICES.html"
+            for module in ("shell", "capture", "transcription", "summary", "export", "send")}
+    owed["THIRD-PARTY-NOTICES-kitokey-voices.html"] = "dist/transcription/THIRD-PARTY-NOTICES-kitokey-voices.html"
+    owed["THIRD-PARTY-NOTICES-kitokey-llm.txt"] = "dist/llm/THIRD-PARTY-NOTICES-kitokey-llm.txt"
+    for maker, (command, folder) in makers.items():
+        ran_once, at = run(command), os.path.join(tree, folder)
+        held = {name: open(os.path.join(at, name)).read() for name in (os.listdir(at) if os.path.isdir(at) else ()) if name.startswith("THIRD-PARTY-NOTICES")}
+        check(f"{maker}: each program's page is its own, the voices' too (D245)", held == owed, (held.items() ^ owed.items(), ran_once.stderr[-600:]))
     open(os.path.join(tree, "dist/shell/kitokey"), "ab").write(b"kitokey-absent\0")
-    for maker, command in {"kitokey.spec": ["bash", "-e", "spec.sh"], "deb/build.sh": ["bash", "-euo", "pipefail", "deb.sh"],
-                           "mac/build.sh": ["bash", os.path.join(mac, "build.sh"), "dist", "1.2.3", tree],
-                           "ppa/debian/rules": ["make", "-s", "-f", rules_path, "override_dh_auto_install"]}.items():
-        stopped = subprocess.run(command, cwd=tree, capture_output=True, text=True, env={**os.environ, "PATH": f"{tree}/bin:{os.environ['PATH']}"})
+    for maker, (command, _) in makers.items():
+        stopped = run(command)
         last = [line for line in stopped.stderr.splitlines() if not line.startswith("make:")][-1:]
         check(f"{maker}: the shell naming a program it does not hold, no package is made and it is named (D245)",
               stopped.returncode != 0 and last and last[0].startswith("programs: the shell names kitokey-absent, "), (stopped.returncode, stopped.stderr[-600:]))
