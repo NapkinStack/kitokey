@@ -12,7 +12,7 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LESS_MOTION, axe_themed, empty_led, rings_in, shot, shot_themed
+from e2e.look import LESS_MOTION, TOKEN_COLOUR, axe_themed, empty_led, rings_in, shot, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK, own_engine
@@ -402,6 +402,11 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept["model.bin"])
         busy = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
         deleted(qwen, f"row-{qwen}", needs, "another model coming")
+        # The row is no stop of Tab, so RINGS does not reach it: its ring read here, the outside family's (D162).
+        ring = browser.execute_script(TOKEN_COLOUR + "const e = document.activeElement, s = getComputedStyle(e);"
+                                      " return [e.id, s.outlineStyle, s.outlineWidth, s.outlineOffset, s.outlineColor === token('--color-accent'), s.outlineColor]")
+        check("the row that holds the focus ringed as the other controls, 2 px of the accent, 2 px out (D222 2, D162, WCAG 1.4.11)",
+              ring[:5] == [f"row-{qwen}", "solid", "2px", "2px", True], ring)
         check("the other model still coming then", busy and browser.execute_script("return readMakings().then(() => makings.model_fetching !== null)"))
     pace["seconds"] = 0.5
     window, folder = started("one-less", welcomed=False)
