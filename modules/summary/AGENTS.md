@@ -57,7 +57,7 @@ Writes the minutes of a transcript.
 
 - An engine (`Provider::is_engine`, D141): the schema's key order is the order the engine writes:
   `shape()` writes it as text, never through serde_json's map, which sorts; its answer is bounded at 4096 tokens and a cut one asked again once, in the
-  same once as a form refused; a `qwen3` model gets Qwen's settings. A loop to the bound is the
+  same once as a form refused; a `qwen3` model, never a `qwen3.5` one, gets Qwen's settings. A loop to the bound is the
   model's, not the schema's: Ollama ran to 16 384 without one (2026-11-26).
 
 - Ollama's `/v1` ignores `options.num_ctx` and cuts a long request from its head, silently:
