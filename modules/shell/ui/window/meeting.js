@@ -270,7 +270,7 @@ function paintVoicesOffer(region = document.getElementById("voices-asked")) {
   const focused = holder.contains(document.activeElement);
   holder.hidden = !shown;
   const said = region.querySelector("#voices-said").parentElement;
-  const need = shown && (shown.state === "failed" ? shown.said : words.voices_needed);
+  const need = shown && (shown.state === "failed" ? `${words.voices_not_fetched} ${shown.said}` : words.voices_needed);
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
   if (!shown) while (said.childNodes.length > 1) said.lastChild.remove();
   else if (said.childElementCount === 1) said.append(" ", element("span", "need", need));

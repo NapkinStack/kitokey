@@ -140,7 +140,8 @@ def voices_files_asked(now: dt.datetime) -> None:
     offer = ("const r = document.getElementById('voices-asked'), b = r?.querySelector('#voices-fetch'); if (!b) return null;"
              " return {tag: b.tagName, role: b.getAttribute('role'), text: b.textContent.replace(/\\s+/g, ' ').trim(),"
              " name: b.getAttribute('aria-label'), now: b.getAttribute('aria-valuenow'), disabled: b.disabled === true,"
-             " focused: document.activeElement === b, said: r.querySelector('[role=status]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null}")
+             " focused: document.activeElement === b, aligned: Math.abs(b.getBoundingClientRect().left - document.getElementById('voices-said').getBoundingClientRect().left) <= 1,"
+             " said: r.querySelector('[role=status]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null}")
     focused = "return document.activeElement?.id ?? null"
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.transcripts_waiting.length === 0)")
 
@@ -177,6 +178,7 @@ def voices_files_asked(now: dt.datetime) -> None:
               got is not None and got["tag"] == "BUTTON" and got["text"] == "Télécharger (330 ko)" and not got["disabled"], got)
         check("the page's one status says the number, then what the download is for",
               got is not None and got["said"] == "3 personnes vous parlaient. Leurs voix se distinguent sur cet ordinateur. Téléchargez le moteur des voix une seule fois.", got)
+        check("the button under the words, aligned with them, never under the pictogram", got is not None and got["aligned"], got)
         order = browser.execute_script(focused)
         ActionChains(browser).send_keys(Keys.TAB).perform()
         check("the focus on « Modifier » after the answer, the offer the next Tab stop", [order, browser.execute_script(focused)] == ["voices-change", "voices-fetch"],
@@ -295,8 +297,8 @@ def voices_files_asked(now: dt.datetime) -> None:
         pressed = entered(browser)
         failed = pressed and offered(browser, "Try again")
         got = browser.execute_script(offer)
-        check("in English, the network cut: said on the page by its status, with what to do, and « Try again » in the button's place, focused",
-              failed and got is not None and "the download resumes where it stopped" in (got["said"] or "") and got["focused"], [pressed, got, asked])
+        check("in English, the network cut: said on the page by its status, that it failed and what to do, and « Try again » in the button's place, focused",
+              failed and got is not None and (got["said"] or "").endswith("The voices engine was not downloaded. Try again: the download resumes where it stopped.") and got["focused"], [pressed, got, asked])
         if failed:
             violations = axe_violations(browser)
             check("axe: the download cut, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
