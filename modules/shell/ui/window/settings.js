@@ -503,13 +503,15 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   offered.setAttribute("aria-label", words.offered_title);
   for (const model of shown.offered) {
     const item = element("li", "row");
+    // Its own box to come back to: a control of its row gone, the focus stays in the row (D222, WCAG 2.4.3).
+    item.id = `row-${model.file}`;
     item.dataset.offered = model.file;
     item.dataset.here = String(model.here);
     // D222: its name alone, its size beside its control, no host (the hosts are `docs/privacy.md`'s, security rule 1).
     item.dataset.name = spoken(model.file);
     item.dataset.bytes = String(model.bytes);
     item.dataset.size = size(model.bytes, words);
-    item.dataset.used = String(shown.model.split(/[\\/]/).pop() === model.file);
+    item.dataset.used = String(model.used);
     item.dataset.recommended = String(model.recommended);
     const said_ = element("div", "said");
     said_.append(element("span", "name", item.dataset.name));
@@ -519,6 +521,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   }
   // The model Kitokey's own engine writes the minutes with (D143, D219): here, or offered while it is not.
   const engineRow = element("li", "row");
+  engineRow.id = `row-${minutes.llm_model}`;
   engineRow.dataset.offered = minutes.llm_model;
   engineRow.dataset.by = "engine";
   engineRow.dataset.name = modelSaid(minutes.llm_model);

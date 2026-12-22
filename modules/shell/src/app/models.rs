@@ -470,19 +470,23 @@ fn queued(app: &AppHandle, files: Vec<String>, resumed: bool) {
     });
 }
 
-/// The bytes of what is being fetched, `on`, and of the files that wait their turn after it: the sidebar's total (D222).
-pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> u64 {
+/// The bytes of what is being fetched, `on`, and of the files that wait their turn after it: the sidebar's total
+/// (D222). Then those of the files asked for that stopped short: they leave the total, they did not come.
+pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> (u64, u64) {
+    let folder = models_folder();
     let queue = QUEUE.lock().unwrap().clone().unwrap_or_default();
-    let asked = if queue.is_empty() {
-        Vec::new()
-    } else {
-        model::asked(&models_folder())
-    };
-    let waiting = queue
+    let asked = if queue.is_empty() { Vec::new() } else { model::asked(&folder) };
+    let is_on = |file: &String| on.is_some_and(|(one, ..)| one == file);
+    // One on disk is come, though its turn is not over.
+    let waiting: Vec<_> = queue
         .iter()
         .map(|(file, _)| file)
-        .filter(|file| asked.contains(file) && on.is_none_or(|(one, ..)| one != *file));
-    on.map_or(0, |(.., bytes)| *bytes) + waiting.map(|file| bytes_of(file)).sum::<u64>()
+        .filter(|file| asked.contains(file) && !is_on(file) && !folder.join(file).is_file())
+        .collect();
+    let stopped = model::stopped_in(&folder);
+    let short = stopped.iter().filter(|file| !is_on(file) && !waiting.contains(file));
+    let coming = on.map_or(0, |(.., bytes)| *bytes) + waiting.iter().map(|file| bytes_of(file)).sum::<u64>();
+    (coming, short.map(|file| bytes_of(file)).sum())
 }
 
 /// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.

@@ -613,6 +613,20 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         check("D222 c2: « Supprimer » asks first: its title and size freed, the recommended model said to be waited for, never to take its own place, « Annuler » focused, its button destructive",
               asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "attendront son téléchargement" in dialog.get("says", "") and "Recommandé" not in dialog.get("says", "")
               and dialog.get("focused") == "cancel" and dialog.get("yes") == "Supprimer", dialog)
+        # Refused by the system: a whole sentence where the size was, the file kept, the focus on its button.
+        folder = next(f.parent for f in data.rglob(on_disk["file"]))
+        folder.chmod(0o555)
+        try:
+            browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+            refused = wait_for(browser, lambda b: "Impossible de supprimer" in b.execute_script(row)["size"], 5)
+        finally:
+            folder.chmod(0o755)
+        at = browser.execute_script("return document.activeElement?.id")
+        check("D222 c2: a deletion the system refuses says so and to check the folder, never « not installed »; the file kept, the focus on its button",
+              refused and "vos droits" in browser.execute_script(row)["size"] and (folder / on_disk["file"]).is_file() and at == f"delete-{on_disk['file']}",
+              (browser.execute_script(row), at))
+        browser.find_element(By.CSS_SELECTOR, "#offered .delete").click()
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('dialog[open]') !== null"), 5)
         browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
         gone = wait_for(browser, lambda b: not any(f.is_file() and f.name == on_disk.get("file") for f in data.rglob("*")), 5)
         offered_again = wait_for(browser, lambda b: b.execute_script(

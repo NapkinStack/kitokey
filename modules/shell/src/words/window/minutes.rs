@@ -82,6 +82,15 @@ pub struct Window {
     /// Shows: that dialog, after what it says (D222). When: the model is the one in use and the recommended one:
     /// nothing takes its place. At most: one line. Placeholders: none.
     pub model_delete_waits: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and the recommended one is
+    /// not on this computer. At most: one line. Placeholders: none.
+    pub model_delete_later: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with. At
+    /// most: one line. Placeholders: none.
+    pub model_delete_writes: &'static str,
+    /// Shows: the row of a model, in place of its size (D222). When: its deletion was refused. At most: two lines.
+    /// Placeholders: {} why.
+    pub model_delete_refused: &'static str,
     /// Shows: that dialog, its destructive button (D222, PDR-0008). When: its delete button is pressed. At most:
     /// 12 characters. Placeholders: none.
     pub model_delete_confirm: &'static str,
@@ -303,6 +312,9 @@ pub fn window(language: Language) -> Window {
             model_delete_frees: "It frees {}. You can download it again later.",
             model_delete_in_use: "“Recommended” takes its place.",
             model_delete_waits: "Transcripts that use it will wait until you download it again.",
+            model_delete_later: "“Recommended” takes its place once downloaded.",
+            model_delete_writes: "Summaries written on this computer need it.",
+            model_delete_refused: "Couldn’t delete: {}",
             model_delete_confirm: "Delete",
             fetch_share: "{}%",
             fetching_hearing: "Setting up transcription",
@@ -391,6 +403,9 @@ pub fn window(language: Language) -> Window {
             model_delete_frees: "Cela libère {}. Vous pourrez le télécharger de nouveau plus tard.",
             model_delete_in_use: "«\u{a0}Recommandé\u{a0}» prend sa place.",
             model_delete_waits: "Les transcriptions qui l’utilisent attendront son téléchargement.",
+            model_delete_later: "«\u{a0}Recommandé\u{a0}» prendra sa place une fois téléchargé.",
+            model_delete_writes: "Les comptes rendus écrits sur cet ordinateur en ont besoin.",
+            model_delete_refused: "Impossible de supprimer\u{a0}: {}",
             model_delete_confirm: "Supprimer",
             fetch_share: "{}\u{202f}%",
             fetching_hearing: "Préparation de la transcription",

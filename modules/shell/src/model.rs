@@ -71,6 +71,14 @@ pub fn stopped(to: &Path) -> bool {
     STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
 }
 
+/// The files of `folder` asked for and stopped short, each once: they are no longer coming (D222).
+pub fn stopped_in(folder: &Path) -> Vec<String> {
+    let stopped = STOPPED.lock().unwrap();
+    let inside = stopped.iter().filter(|to| to.parent() == Some(folder));
+    let names: std::collections::BTreeSet<_> = inside.filter_map(|to| to.file_name()?.to_str().map(str::to_owned)).collect();
+    names.into_iter().collect()
+}
+
 /// Whether the fetch to `to` was cancelled, and has not ended since.
 pub fn cancelled(to: &Path) -> bool {
     CANCELLED.lock().unwrap().iter().any(|cancelled| cancelled == to)
@@ -185,17 +193,17 @@ impl Drop for Writing {
     }
 }
 
-/// Deletes the model at `to` on the person's word (D222): the file leaves the disk, and a part a cut
-/// fetch left beside it, never taken up after. One that also waits its turn is asked for no more, or the queue
-/// would bring it back. The bytes freed are the file's, as the confirmation said them; a model not on disk — one
+/// Deletes the model at `to` on the person's word (D222): the file leaves the disk, and first a part a cut
+/// fetch left beside it, never taken up after — refused, the model is still whole. One that also waits its turn is
+/// asked for no more, or the queue would bring it back. The bytes freed are the file's, as the confirmation said them; a model not on disk — one
 /// that only waits its turn too — is an error, nothing being deleted.
 pub fn delete(to: &Path) -> io::Result<u64> {
     let bytes = fs::metadata(to)?.len();
-    fs::remove_file(to)?;
     match fs::remove_file(part(to)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
         _ => {}
     }
+    fs::remove_file(to)?;
     forget(to);
     Ok(bytes)
 }

@@ -34,6 +34,30 @@ fn a_model_deleted_leaves_the_disk_with_its_part_and_says_the_bytes_it_freed() {
 }
 
 #[test]
+fn a_part_the_system_keeps_refuses_the_deletion_the_model_still_whole() {
+    // D222 2: never an error said for a model already gone, still asked for and still in the settings.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml-kept.bin");
+    fs::write(&to, b"whole").unwrap();
+    fs::create_dir(model::part(&to)).unwrap();
+    assert!(model::delete(&to).is_err());
+    assert_eq!(fs::read(&to).unwrap(), b"whole");
+}
+
+#[test]
+fn the_files_stopped_short_are_told_once_each_until_asked_for_again() {
+    // D222 3: cancelled then ended is one file short of the sidebar's total, and none once it is asked for again.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml-short.bin");
+    model::cancel(&to);
+    model::ended(&to, &Err(model::Failed::Cancelled));
+    model::cancel(Path::new("/elsewhere/ggml-other.bin"));
+    assert_eq!(model::stopped_in(folder.path()), ["ggml-short.bin"]);
+    model::ask(folder.path(), &["ggml-short.bin".into()]);
+    assert!(model::stopped_in(folder.path()).is_empty());
+}
+
+#[test]
 fn a_deletion_the_system_refuses_never_says_the_model_is_not_installed() {
     // D222 2: the file still on disk — no right on its folder, a program holding it —, the row says to check the folder.
     let folder = tempfile::tempdir().unwrap();

@@ -340,9 +340,20 @@ def models_listed(now: dt.datetime) -> None:
         choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
         used = "return !!document.querySelector('[data-offered=\"{}\"] .chip')"
         wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
-        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
         says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
-        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says) and "attendront" not in b.execute_script(says), 5)
+        # The recommended one not on this computer: it takes the place once downloaded, and the dialog says so.
+        aside = (models / "ggml-large-v3-turbo-q8_0.bin").rename(models / "aside")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_row) and not b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        later = wait_for(browser, lambda b: "prendra sa place une fois téléchargé" in b.execute_script(says), 5)
+        check("the model in use to be deleted, « Recommandé » not on this computer: said to take its place once downloaded (D222 2)", later, browser.execute_script(says))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        aside.rename(models / "ggml-large-v3-turbo-q8_0.bin")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says) and "prend sa place." in b.execute_script(says) and "attendront" not in b.execute_script(says), 5)
         browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
         instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
         check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
