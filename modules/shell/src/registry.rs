@@ -313,6 +313,224 @@ pub fn engine(text: &str) -> Result<Published, String> {
         .map_err(|why| format!("the engine's model: {why}"))
 }
 
+/// « Recommended » on this computer (D226, ADR-0025 decision 3): of the models the list recommends, the largest
+/// the memory a computer reports holds; below them all, the smallest. A service's place has one.
+pub fn recommended(place: &Place, memory: u64) -> &Curated {
+    let mut candidates: Vec<&Curated> = place.models.iter().filter(|model| model.recommended).collect();
+    candidates.sort_by_key(|model| model.memory.unwrap_or(0));
+    let held = candidates.iter().rev().find(|model| model.memory.unwrap_or(0) <= memory);
+    held.or(candidates.first()).copied().unwrap_or(&place.models[0])
+}
+
+/// The engine's model a computer reporting `memory` fetches and writes with (D226, D221): its « Recommended ». A list
+/// that does not curate the minutes reads as its first model, as `engine`.
+pub fn engine_for(text: &str, memory: u64) -> Result<Published, String> {
+    let Ok(places) = minutes(text) else {
+        return engine(text);
+    };
+    let Some(here) = places.iter().find(|place| place.place == "here") else {
+        return engine(text);
+    };
+    engine_named(text, &recommended(here, memory).id)
+}
+
+/// The engine's model whose file is `wanted`, as the list publishes it: the one chosen on this computer (D224).
+pub fn engine_named(text: &str, wanted: &str) -> Result<Published, String> {
+    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
+    list["llm"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| listed(entry).ok())
+        .map(|listed| listed.published)
+        .find(|published| model::file(published) == wanted)
+        .ok_or_else(|| format!("the engine's model: {wanted} is not listed"))
+}
+
+/// The memory this computer reports, in bytes: what « Recommended » is chosen for (D226) — or, for whoever tries
+/// Kitokey as on another computer, what `KITOKEY_MEMORY` says.
+pub fn this_computer_memory() -> Option<u64> {
+    let named = std::env::var("KITOKEY_MEMORY").ok().and_then(|bytes| bytes.parse().ok());
+    named.or_else(memory_reported)
+}
+
+#[cfg(unix)]
+fn memory_reported() -> Option<u64> {
+    // SAFETY: sysconf reads a value and touches no memory of ours.
+    let (pages, size) = unsafe { (libc::sysconf(libc::_SC_PHYS_PAGES), libc::sysconf(libc::_SC_PAGESIZE)) };
+    let memory = u64::try_from(pages).ok()?.checked_mul(u64::try_from(size).ok()?)?;
+    (memory > 0).then_some(memory)
+}
+
+#[cfg(windows)]
+fn memory_reported() -> Option<u64> {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `status` is ours, its length set as the call asks.
+    unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
+    (status.ullTotalPhys > 0).then_some(status.ullTotalPhys)
+}
+
+/// The size a minutes model's card says: a local model's file, a service's model in a word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Size {
+    Bytes(u64),
+    Small,
+    Medium,
+    Large,
+}
+
+/// How fast a minutes model writes, said by a sentence of `words.rs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speed {
+    Fast,
+    Medium,
+    Slow,
+}
+
+/// How good a minutes model's minutes are, said by a sentence of `words.rs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quality {
+    Good,
+    VeryGood,
+    Best,
+}
+
+/// A curated minutes model (D224): its id — a local model's file, a service's model id — and what
+/// its card says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Curated {
+    pub id: String,
+    pub size: Size,
+    pub speed: Speed,
+    pub quality: Quality,
+    pub recommended: bool,
+    /// The memory a computer reports that the model needs, on this computer alone (D226).
+    pub memory: Option<u64>,
+    /// The graphics card's memory the model is made for, in GB, where its card says it (D226).
+    pub graphics: Option<u64>,
+}
+
+/// The curated minutes models of a place: `here`, or a service Settings offer, by its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub place: String,
+    pub models: Vec<Curated>,
+}
+
+/// The minutes' curated models (D224): on this computer, the list's `llm`, each with its speed and
+/// its quality, its size its file's; for each service Settings offer, `services.<name>`, each with
+/// its size too. A place holds 3 to 5, one « Recommended » (`"good": "recommended"`), no id twice,
+/// none made for code. A model without a key is refused, the list whole; a speed or a quality this
+/// build has no sentence for leaves that model out, and a service not offered is read past.
+pub fn minutes(text: &str) -> Result<Vec<Place>, String> {
+    let list: serde_json::Value = serde_json::from_str(text).map_err(|error| format!("the list does not read ({error})"))?;
+    let llm = list
+        .get("llm")
+        .and_then(serde_json::Value::as_array)
+        .ok_or("the list curates no model on this computer")?;
+    let here = llm
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let published = listed(entry).map_err(|why| format!("here, model {}: {why}", index + 1))?.published;
+            let memory = entry["memory"].as_u64().filter(|memory| *memory > 0);
+            let memory = memory.ok_or_else(|| format!("here, model {}: no memory it needs", index + 1))?;
+            let model = curated(entry, model::file(&published).to_string(), Some(Size::Bytes(published.bytes)));
+            let model = model.map_err(|why| format!("here, model {}: {why}", index + 1))?;
+            Ok(model.map(|model| Curated {
+                memory: Some(memory),
+                ..model
+            }))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut places = vec![place("here", here)?];
+    for service in crate::providers::ONLINE {
+        let entries = list["services"][service.name]
+            .as_array()
+            .ok_or_else(|| format!("the list curates no model for {}", service.name))?;
+        let models = entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let said = |why: String| format!("{}, model {}: {why}", service.name, index + 1);
+                let id = entry["id"].as_str().filter(|id| !id.trim().is_empty());
+                let id = id.ok_or_else(|| said("no id".into()))?;
+                curated(entry, id.to_string(), None).map_err(said)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        places.push(place(service.name, models)?);
+    }
+    Ok(places)
+}
+
+/// A curated model's keys: `None` when one names a word of a later build.
+fn curated(entry: &serde_json::Value, id: String, size: Option<Size>) -> Result<Option<Curated>, String> {
+    let key = |name: &str| entry[name].as_str().ok_or(format!("no {name}"));
+    let size = match size {
+        Some(bytes) => Some(bytes),
+        None => match key("size")? {
+            "small" => Some(Size::Small),
+            "medium" => Some(Size::Medium),
+            "large" => Some(Size::Large),
+            _ => None,
+        },
+    };
+    let speed = match key("speed")? {
+        "fast" => Some(Speed::Fast),
+        "medium" => Some(Speed::Medium),
+        "slow" => Some(Speed::Slow),
+        _ => None,
+    };
+    let quality = match key("quality")? {
+        "good" => Some(Quality::Good),
+        "very_good" => Some(Quality::VeryGood),
+        "best" => Some(Quality::Best),
+        _ => None,
+    };
+    let recommended = entry["good"].as_str() == Some("recommended");
+    Ok(size.zip(speed).zip(quality).map(|((size, speed), quality)| Curated {
+        id,
+        size,
+        speed,
+        quality,
+        recommended,
+        memory: None,
+        graphics: entry["graphics"].as_u64(),
+    }))
+}
+
+fn place(name: &str, models: Vec<Option<Curated>>) -> Result<Place, String> {
+    let models: Vec<Curated> = models.into_iter().flatten().collect();
+    if !(3..=5).contains(&models.len()) {
+        return Err(format!("{name}: {} models, not 3 to 5", models.len()));
+    }
+    // On this computer, one recommended for each memory a model needs (D226); a service, one.
+    let recommended: Vec<Option<u64>> = models.iter().filter(|model| model.recommended).map(|model| model.memory).collect();
+    let mut memories = recommended.clone();
+    memories.sort_unstable();
+    memories.dedup();
+    if recommended.is_empty() || memories.len() != recommended.len() {
+        return Err(format!("{name}: not one model recommended for each memory"));
+    }
+    let mut ids = HashSet::new();
+    for model in &models {
+        if crate::providers::for_code(&model.id) {
+            return Err(format!("{name}: {} is made for code", model.id));
+        }
+        if !ids.insert(model.id.as_str()) {
+            return Err(format!("{name}: {} twice", model.id));
+        }
+    }
+    Ok(Place {
+        place: name.to_string(),
+        models,
+    })
+}
+
 /// How a voices model was found to meet a spike's threshold (ADR-0023): with the exact number of
 /// voices the person gave, or with none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

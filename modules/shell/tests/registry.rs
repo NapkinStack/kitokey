@@ -244,3 +244,312 @@ fn a_voices_entry_without_its_sha256_or_its_hint_is_refused_and_whisper_still_re
         assert!(registry::read(&text).is_ok(), "{what}");
     }
 }
+
+/// The minutes' curated models (D224, PDR-0012 decision 3): on this computer, the list's `llm`, each
+/// with its speed and its quality; for each service Settings offer, `services.<name>`, each with its
+/// size too. A place shows 3 to 5 cards, one « Recommended », none made for code.
+fn minutes_list(llm: &str, services: &str) -> String {
+    format!(
+        r#"{{"version": 1, "whisper": [{{{}}}], "llm": [{llm}], "services": {{{services}}}}}"#,
+        entry("https://huggingface.co/m.bin", "1", FINGERPRINT)
+    )
+}
+
+fn here(file: &str, keys: &str) -> String {
+    here_needing(file, MEMORY, keys)
+}
+
+/// The memory a machine reports that a local model needs (D226): 8 GB, here, unless a test says another.
+const MEMORY: u64 = 8_000_000_000;
+
+fn here_needing(file: &str, memory: u64, keys: &str) -> String {
+    format!(r#"{{"address": "https://huggingface.co/q/{file}", "bytes": 5, "sha256": "{FINGERPRINT}", "memory": {memory}{keys}}}"#)
+}
+
+fn online(id: &str, keys: &str) -> String {
+    format!(r#"{{"id": "{id}"{keys}}}"#)
+}
+
+const KEYS: &str = r#", "speed": "medium", "quality": "very_good""#;
+const SIZED: &str = r#", "size": "large", "speed": "medium", "quality": "very_good""#;
+
+/// Three local models, the first recommended, and three models for each service offered.
+fn curated() -> (String, String) {
+    let llm = [
+        here("a.gguf", &format!(r#"{KEYS}, "good": "recommended""#)),
+        here("b.gguf", KEYS),
+        here("c.gguf", KEYS),
+    ]
+    .join(", ");
+    let services = registry_services(|name| {
+        [
+            online(&format!("{name}-1"), &format!(r#"{SIZED}, "good": "recommended""#)),
+            online(&format!("{name}-2"), SIZED),
+            online(&format!("{name}-3"), SIZED),
+        ]
+        .join(", ")
+    });
+    (llm, services)
+}
+
+fn registry_services(models: impl Fn(&str) -> String) -> String {
+    kitokey_shell::providers::ONLINE
+        .iter()
+        .map(|service| format!(r#""{}": [{}]"#, service.name, models(service.name)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[test]
+fn the_list_shipped_curates_three_to_five_minutes_models_for_each_place_one_recommended_none_for_code() {
+    let places = registry::minutes(registry::SHIPPED).expect("the list in modules/shell/registry curates the minutes' models");
+    let mut named: Vec<&str> = places.iter().map(|place| place.place.as_str()).collect();
+    let mut offered = vec!["here"];
+    offered.extend(kitokey_shell::providers::ONLINE.iter().map(|service| service.name));
+    assert_eq!(named.len(), offered.len(), "one place each: {named:?}");
+    named.sort_unstable();
+    offered.sort_unstable();
+    assert_eq!(named, offered);
+    for place in &places {
+        let ids: Vec<&str> = place.models.iter().map(|model| model.id.as_str()).collect();
+        assert!((3..=5).contains(&ids.len()), "{}: {ids:?}", place.place);
+        // On this computer, one for each memory a computer has (D226): the test below names them.
+        if place.place != "here" {
+            assert_eq!(place.models.iter().filter(|model| model.recommended).count(), 1, "{}", place.place);
+        }
+        assert!(
+            ids.iter().all(|id| !kitokey_shell::providers::for_code(id)),
+            "{}: a model for code: {ids:?}",
+            place.place
+        );
+        let mut unique = ids.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len(), "{}: a model twice", place.place);
+    }
+    // On this computer, « Recommended » is the model the engine writes with (ADR-0020).
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    let engine = registry::engine(registry::SHIPPED).unwrap();
+    let recommended = here.models.iter().find(|model| model.recommended).unwrap();
+    assert_eq!(recommended.id, model::file(&engine));
+    assert_eq!(recommended.size, registry::Size::Bytes(engine.bytes));
+}
+
+#[test]
+fn a_curated_model_reads_with_its_size_speed_and_quality() {
+    let (llm, services) = curated();
+    let places = registry::minutes(&minutes_list(&llm, &services)).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    assert_eq!(here.models[0].id, "a.gguf");
+    assert_eq!(here.models[0].size, registry::Size::Bytes(5));
+    assert_eq!(here.models[0].speed, registry::Speed::Medium);
+    assert_eq!(here.models[0].quality, registry::Quality::VeryGood);
+    assert!(here.models[0].recommended && !here.models[1].recommended);
+    let openai = places.iter().find(|place| place.place == "OpenAI").unwrap();
+    assert_eq!(openai.models[0].id, "OpenAI-1");
+    assert_eq!(openai.models[0].size, registry::Size::Large);
+}
+
+#[test]
+fn a_curated_model_without_its_speed_quality_or_size_or_a_place_without_one_recommended_is_refused() {
+    let (llm, services) = curated();
+    let refused = [
+        (
+            "a local model without its speed",
+            llm.replacen(r#", "speed": "medium""#, "", 1),
+            services.clone(),
+        ),
+        (
+            "a local model without its quality",
+            llm.replacen(r#", "quality": "very_good""#, "", 1),
+            services.clone(),
+        ),
+        (
+            "a service's model without its size",
+            llm.clone(),
+            services.replacen(r#", "size": "large""#, "", 1),
+        ),
+        (
+            "a service's model without its speed",
+            llm.clone(),
+            services.replacen(r#", "size": "large", "speed": "medium""#, r#", "size": "large""#, 1),
+        ),
+        (
+            "no local model recommended",
+            llm.replacen(r#", "good": "recommended""#, "", 1),
+            services.clone(),
+        ),
+        (
+            "a local model without the memory it needs",
+            llm.replacen(&format!(r#", "memory": {MEMORY}"#), "", 1),
+            services.clone(),
+        ),
+        (
+            "two local models recommended for the same memory",
+            llm.replacen(&format!(r#"{KEYS}}}"#), &format!(r#"{KEYS}, "good": "recommended"}}"#), 1),
+            services.clone(),
+        ),
+        (
+            "a service with two recommended",
+            llm.clone(),
+            services.replacen(
+                &format!(r#""OpenAI-2"{SIZED}"#),
+                &format!(r#""OpenAI-2"{SIZED}, "good": "recommended""#),
+                1,
+            ),
+        ),
+        (
+            "a service with none recommended",
+            llm.clone(),
+            services.replacen(r#", "good": "recommended""#, "", 1),
+        ),
+        ("a model for code", llm.clone(), services.replacen("OpenAI-2", "gpt-coder", 1)),
+        ("a model twice", llm.clone(), services.replacen("OpenAI-2", "OpenAI-1", 1)),
+        (
+            "a place of two",
+            llm.replacen(&format!(", {}", here("c.gguf", KEYS)), "", 1),
+            services.clone(),
+        ),
+        (
+            "a service offered left out",
+            llm.clone(),
+            services.replacen(r#""Mistral": ["#, r#""Not offered": ["#, 1),
+        ),
+    ];
+    for (what, llm, services) in refused {
+        let text = minutes_list(&llm, &services);
+        assert!(registry::minutes(&text).is_err(), "{what} should be refused: {text}");
+        // The list still reads for Whisper and for the engine's model.
+        assert!(registry::read(&text).is_ok(), "{what}");
+        assert!(registry::engine(&text).is_ok(), "{what}");
+    }
+}
+
+#[test]
+fn a_speed_or_quality_a_later_list_names_leaves_that_model_out_and_a_service_not_offered_is_read_past() {
+    let (llm, services) = curated();
+    // b.gguf's quality is a later build's word: the place still shows three, a, c and d.
+    let later = llm.replacen(
+        &here("b.gguf", KEYS),
+        &here("b.gguf", r#", "speed": "medium", "quality": "for-a-later-build""#),
+        1,
+    );
+    let llm = format!("{later}, {}", here("d.gguf", KEYS));
+    let services = format!(r#"{services}, "Later": [{}]"#, online("later-1", SIZED));
+    let places = registry::minutes(&minutes_list(&llm, &services)).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    let ids: Vec<&str> = here.models.iter().map(|model| model.id.as_str()).collect();
+    assert_eq!(ids, ["a.gguf", "c.gguf", "d.gguf"]);
+    assert!(places.iter().all(|place| place.place != "Later"));
+}
+
+/// D226 (ADR-0025 decision 3): each model on this computer says the memory it needs, and « Recommended » is, of the
+/// models the list recommends, the largest the machine's memory holds; below them all, the smallest.
+#[test]
+fn recommended_on_this_computer_is_the_largest_recommended_model_the_memory_holds() {
+    let recommended = format!(r#"{KEYS}, "good": "recommended""#);
+    let llm = [
+        here_needing("a.gguf", 14_000_000_000, &recommended),
+        here_needing("b.gguf", 7_000_000_000, &recommended),
+        here_needing("c.gguf", 28_000_000_000, KEYS),
+    ]
+    .join(", ");
+    let (_, services) = curated();
+    let places = registry::minutes(&minutes_list(&llm, &services)).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    assert_eq!(here.models[0].memory, Some(14_000_000_000));
+    assert_eq!(here.models[2].memory, Some(28_000_000_000));
+    for (memory, id) in [
+        (32_000_000_000, "a.gguf"),
+        (14_000_000_000, "a.gguf"),
+        (13_999_999_999, "b.gguf"),
+        (8_000_000_000, "b.gguf"),
+        (4_000_000_000, "b.gguf"),
+    ] {
+        assert_eq!(registry::recommended(here, memory).id, id, "a computer reporting {memory} bytes");
+    }
+    // The service's places keep their one « Recommended », whatever the memory.
+    assert!(
+        places
+            .iter()
+            .filter(|place| place.place != "here")
+            .all(|place| place.models.iter().all(|model| model.memory.is_none()))
+    );
+}
+
+/// The model chosen on this computer, fetched as itself (D224): never « Recommended » under another's name.
+#[test]
+fn each_of_this_computer_s_models_is_published_under_its_own_file_and_no_other_is() {
+    for id in ["Qwen3-4B-Q4_K_M.gguf", "Qwen3-8B-Q4_K_M.gguf", "Qwen3-14B-Q4_K_M.gguf"] {
+        let published = registry::engine_named(registry::SHIPPED, id).unwrap();
+        assert!(published.address.ends_with(id), "{id}: {}", published.address);
+    }
+    for id in ["", "absent.gguf", "ggml-large-v3-turbo-q8_0.bin"] {
+        registry::engine_named(registry::SHIPPED, id).expect_err(id);
+    }
+}
+
+#[test]
+fn with_one_model_recommended_it_is_recommended_whatever_the_memory() {
+    let (llm, services) = curated();
+    let places = registry::minutes(&minutes_list(&llm, &services)).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    for memory in [1, MEMORY, u64::MAX] {
+        assert_eq!(registry::recommended(here, memory).id, "a.gguf", "{memory}");
+    }
+}
+
+#[test]
+fn the_list_shipped_says_the_memory_each_local_model_needs_and_the_first_start_fetches_the_machine_s_recommended() {
+    let places = registry::minutes(registry::SHIPPED).unwrap();
+    let here = places.iter().find(|place| place.place == "here").unwrap();
+    assert!(
+        here.models.iter().all(|model| model.memory.is_some_and(|memory| memory > 0)),
+        "{:?}",
+        here.models
+    );
+    // Three, from Qwen's official repositories (the decider, 2026-12-22). The memory each needs is calculated: its file,
+    // its whole context (40 960 tokens; ADR-0020 says the bytes a token) and 3 GB for the system and the engine, rounded up to 0.1 GB.
+    let needs = |bytes: u64, a_token: u64| (bytes + 40_960 * a_token + 3_000_000_000).div_ceil(100_000_000) * 100_000_000;
+    let listed: Vec<_> = here
+        .models
+        .iter()
+        .map(|model| (model.id.as_str(), model.memory.unwrap(), model.recommended, model.graphics))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Qwen3-8B-Q4_K_M.gguf", needs(5_027_783_488, 147_456), true, None),
+            ("Qwen3-4B-Q4_K_M.gguf", needs(2_497_280_256, 147_456), true, None),
+            ("Qwen3-14B-Q4_K_M.gguf", needs(9_001_752_960, 163_840), false, Some(16)),
+        ]
+    );
+    // A computer sold with 16 GB, less what its graphics keep, is recommended Qwen3-8B; one with 8 GB, Qwen3-4B;
+    // Qwen3-14B is chosen by the person alone.
+    for (memory, id) in [
+        (64_000_000_000, "Qwen3-8B-Q4_K_M.gguf"),
+        (15_000_000_000, "Qwen3-8B-Q4_K_M.gguf"),
+        (8_000_000_000, "Qwen3-4B-Q4_K_M.gguf"),
+    ] {
+        assert_eq!(registry::recommended(here, memory).id, id, "{memory}");
+    }
+    // A computer with memory enough fetches the engine's model of ADR-0020 (Qwen3-8B); any other, its own
+    // « Recommended », the memory stood in.
+    assert_eq!(
+        registry::engine_for(registry::SHIPPED, u64::MAX).unwrap(),
+        registry::engine(registry::SHIPPED).unwrap()
+    );
+    for memory in [1, 4_000_000_000, 8_000_000_000, 12_000_000_000, 16_000_000_000] {
+        let fetched = registry::engine_for(registry::SHIPPED, memory).unwrap();
+        assert_eq!(model::file(&fetched), registry::recommended(here, memory).id, "{memory}");
+    }
+}
+
+#[test]
+fn this_computer_says_its_memory() {
+    let memory = registry::this_computer_memory().expect("the system reports the memory it has");
+    assert!(memory > 1 << 30, "{memory} bytes");
+    // The engine writes with, and the first start fetches, this computer's « Recommended ».
+    let fetched = registry::engine_for(registry::SHIPPED, memory).unwrap();
+    assert_eq!(kitokey_shell::llm::model(), model::file(&fetched));
+}

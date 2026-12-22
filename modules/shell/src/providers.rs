@@ -98,7 +98,16 @@ pub fn service_models(address: &str, key_checked: bool, key: Option<&str>) -> Re
         .filter_map(|model| model.get("id").and_then(serde_json::Value::as_str).map(str::to_string))
         // A name the step would refuse is not offered.
         .filter(|name| !name.trim().is_empty() && !name.chars().any(char::is_control))
+        .filter(|name| !for_code(name))
         .collect())
+}
+
+/// A model made for code, not offered for the minutes (D224, PDR-0012 decision 3): one of its id's
+/// words begins with « code » — code, coder, codestral, codex —; « decoder » only holds it.
+pub fn for_code(id: &str) -> bool {
+    id.to_lowercase()
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|word| word.starts_with("code"))
 }
 
 /// A service that hears, offered by name as the minutes' are (D63): its address, and the

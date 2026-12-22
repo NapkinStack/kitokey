@@ -161,7 +161,7 @@ impl Folder {
         let folder = std::env::temp_dir().join(format!("kitokey-llm-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(llm::MODEL), b"GGUF").unwrap();
+        std::fs::write(folder.join(llm::model()), b"GGUF").unwrap();
         Self(folder)
     }
 }
@@ -182,7 +182,7 @@ fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after
     Launch {
         program: std::env::current_exe().unwrap(),
         before,
-        model: folder.0.join(llm::MODEL),
+        model: folder.0.join(llm::model()),
         pid_file: folder.0.join(llm::PID_FILE),
         ready_within,
         idle_after,
@@ -627,7 +627,7 @@ fn a_kitokey_killed_leaves_no_engine() {
 fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let folder = Folder::new("stale");
     // An engine left: its pid file written, the engine running, Kitokey gone without a word.
-    let model = folder.0.join(llm::MODEL);
+    let model = folder.0.join(llm::model());
     let mut left = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "stand_in", "--nocapture", "--test-threads", "1", "--", "-m"])
         .arg(&model)
@@ -709,7 +709,7 @@ mod fetched {
     /// close-delimited answer ends (nora's finding on #1457).
     fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::MODEL);
+        let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::model());
         thread::spawn(move || {
             let body = body();
             for cut in cuts {
@@ -747,9 +747,9 @@ mod fetched {
             told = held
         })
         .unwrap();
-        assert_eq!(fs::read(models.path().join(llm::MODEL)).unwrap(), body());
+        assert_eq!(fs::read(models.path().join(llm::model())).unwrap(), body());
         assert_eq!(told, body().len() as u64, "how far it is, told up to the last byte");
-        assert!(!model::part(&models.path().join(llm::MODEL)).exists());
+        assert!(!model::part(&models.path().join(llm::model())).exists());
     }
 
     #[test]
@@ -774,7 +774,7 @@ mod fetched {
     #[test]
     fn a_cut_is_said_as_cut_never_left_as_the_model_and_taken_up_where_it_stopped() {
         let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::MODEL);
+        let to = models.path().join(llm::model());
         let address = served(vec![Some(70_000), None]);
         let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
         assert!(matches!(said, Failed::Cut(_)), "{said:?}");
@@ -787,7 +787,7 @@ mod fetched {
     #[test]
     fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
         let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::MODEL);
+        let to = models.path().join(llm::model());
         let address = served_with(vec![Some(70_000), None], false);
         let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
         assert!(matches!(said, Failed::Cut(_)), "{said:?}");
@@ -799,7 +799,7 @@ mod fetched {
     #[test]
     fn a_file_whose_sum_is_not_the_published_one_is_removed_and_said() {
         let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::MODEL);
+        let to = models.path().join(llm::model());
         let wrong = published(&body(), Some(&"0".repeat(64)));
         let said = llm::fetch(&wrong, &served(vec![None]), models.path(), &mut |_| {}).unwrap_err();
         assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");

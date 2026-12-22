@@ -70,7 +70,7 @@ pub fn writer(named: Option<(String, String)>, here: bool) -> Option<(String, St
     {
         return Some((provider, model));
     }
-    here.then(|| (llm::MARKER.into(), llm::MODEL.into()))
+    here.then(|| (llm::MARKER.into(), llm::model().into()))
 }
 
 /// What had left the computer.
