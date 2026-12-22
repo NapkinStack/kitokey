@@ -691,6 +691,28 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         got = browser.execute_script(ways)
         check("Settings: a service chosen and not yet saved, another control saved meanwhile: still chosen, nothing saved (#948, D223)",
               saved and redrawn and got == [False, True] and "minutes_provider" not in window.file.read_text(), [saved, redrawn, got, window.file.read_text()])
+        # A key and an address typed, not saved: kept through the two drawings that come by themselves, 1.2 s after
+        # « Record » and as a model's download ends (#1843). « Record » pressed by script: the focus stays in the field.
+        # The form is open, the way chosen above; « Avancé » too, unfolded by the address of one's own saved at first.
+        wait_for(browser, lambda b: b.find_element(By.ID, "minutes-address").is_displayed(), 5)
+        download_ends = ("const real = window.__TAURI__.core; window.__TAURI__.core = { ...real, invoke: (asked, ...rest) => asked === 'makings'"
+                         " ? real.invoke(asked, ...rest).then((m) => ({ ...m, model_fetching: { file: 'typed-kept.gguf', held: 1, bytes: 2 } })) : real.invoke(asked, ...rest) };"
+                         " readMakings().then(() => { window.__TAURI__.core = real; return readMakings(); });")
+        fields = "return ['minutes-key', 'minutes-address'].map((id) => document.getElementById(id)?.value ?? null)"
+        at = "const e = document.activeElement; return [e?.id, e?.selectionStart, e?.selectionEnd]"
+        for cause, act in (("« Record » pressed", "document.getElementById('record').click()"), ("a model's download ended", download_ends)):
+            for field in ("minutes-key", "minutes-address"):
+                for one, text in (("minutes-address", "https://moi.example/v1"), ("minutes-key", "sk-essai")):
+                    browser.find_element(By.ID, one).clear()
+                    browser.find_element(By.ID, one).send_keys(text)
+                browser.execute_script("const f = document.getElementById(arguments[0]); f.focus(); f.setSelectionRange(3, 3); f.dataset.typed = 'yes'", field)
+                before = [browser.execute_script(fields), browser.execute_script(at)]
+                browser.execute_script(act)
+                drawn = wait_for(browser, lambda b, f=field: b.execute_script("const f = document.getElementById(arguments[0]); return !!f && !f.dataset.typed", f), 10)
+                time.sleep(0.3)
+                after = [browser.execute_script(fields), browser.execute_script(at)]
+                check(f"Settings: a key and an address typed, not saved, the caret in #{field}, then {cause}: drawn again, both, the caret and the focus kept (#1843)",
+                      drawn and before == [["sk-essai", "https://moi.example/v1"], [field, 3, 3]] and after == before, [drawn, before, after])
 
 
 # Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.
