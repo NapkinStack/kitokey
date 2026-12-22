@@ -12,7 +12,7 @@ from selenium.webdriver.support.select import Select
 from e2e.look import SETTINGS_OVERFLOW, axe_violations, shot, tabs_underlined
 from e2e.page import TOAST_WATCH, away, choose, chosen, open_details, press, said_in_place, toast_now, toast_said
 from e2e.report import check
-from e2e.standins import BINARY, LLM_MARKER, WORK, own_engine
+from e2e.standins import BINARY, WORK, own_engine
 from e2e.window import Window, session, tray_labels, wait_for
 
 
@@ -239,8 +239,8 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and pick.first_selected_option.get_attribute("value") == "" and label == "Langue de Kitokey",
                   ([o.text for o in pick.options], label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Modèle de transcription")
-            fr_tabs = ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
-            check("Settings in its five tabs, in order; the model's state said once, in « Écoute et rédaction » (#782);"
+            fr_tabs = ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"]
+            check("Settings in its five tabs, in order; the model's state said once, in « Moteurs » (#782);"
                   " « Avancé » folded in « Général » (D95, D123)",
                   grouped == [fr_tabs, fr_tabs[1], fr_tabs[4], 0, [fr_tabs[1]]], grouped)
             # The keyboard alone (WAI-ARIA APG, Disclosure): Tab from Settings' top to « Avancé », Enter
@@ -286,7 +286,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
                   and browser.execute_script("return document.activeElement.id") == "app-language",
                   (window.file.read_text(), sections(browser), label))
             grouped = browser.execute_script(SETTINGS_GROUPS, "Transcription model")
-            en_tabs = ["Recording", "Listening and writing", "Sharing", "Privacy", "General"]
+            en_tabs = ["Recording", "Engines", "Sharing", "Privacy", "General"]
             check("in English too: its five tabs, in order (D95, D123)",
                   grouped == [en_tabs, en_tabs[1], en_tabs[4], 0, [en_tabs[1]]], grouped)
             check("the tray's menu speaks it at once, with no restart", wait_for(browser, lambda b: tray_labels() == english, 5), tray_labels())
@@ -346,7 +346,7 @@ echo '{{"available":true,"installed":true,"supported":true}}'
 
 def settings_tabbed(now: dt.datetime) -> None:
     """DA. D123, criterion 1: Settings in five tabs, WAI-ARIA's tabs pattern (the design system's, #1334) — « Enregistrement »,
-    « Écoute et rédaction », « Partage », « Confidentialité », « Général » —; each setting of today in its tab,
+    « Moteurs », « Partage », « Confidentialité », « Général » —; each setting of today in its tab,
     the channels in « Partage »; a tab its own address (`#/settings/<tab>`), followed without a step in the history;
     « Général » ending on « À propos »: the version, the licence and its source, the components' licences, the privacy
     policy — each a closed address the shell opens —, and how the updates come on this system."""
@@ -356,7 +356,7 @@ def settings_tabbed(now: dt.datetime) -> None:
     browsed = WORK / "browsed.txt"
     homes = {
         "recording": ["reminder", "check-sound-open", "offer", "shortcut"],
-        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "offered-toggle", "voices-told"],
+        "listening": ["after-title", "transcription-title", "meetings-language", "minutes-online", "minutes-offered", "offered-toggle", "voices-told"],
         "sharing": ["destinations", "choose-export"],
         "storage": ["choose-sessions", "keep"],
         "general": ["app-language", "appearance", "single-keys", "general-advanced", "developer", "welcome-again", "app-version",
@@ -377,7 +377,7 @@ def settings_tabbed(now: dt.datetime) -> None:
         heading = browser.execute_script("const h = document.querySelector('#settings h1'); return h ? [h.textContent, h.getClientRects().length > 0] : null")
         check("Settings say their title, « Réglages », as the page's heading (D151, the UX audit's m7)", heading == ["Réglages", True], heading)
         check("Settings open on five tabs in their order, the first chosen, a list named « Réglages » (D123)",
-              drawn and seen["names"] == ["Enregistrement", "Écoute et rédaction", "Partage", "Confidentialité", "Général"]
+              drawn and seen["names"] == ["Enregistrement", "Moteurs", "Partage", "Confidentialité", "Général"]
               and seen["chosen"] == [True, False, False, False, False] and seen["shown"] == seen["chosen"] and seen["label"] == "Réglages", seen)
         tabs_underlined(browser, "#settings", "Settings")
         # One row, never two (GNOME's view switcher, Fluent's pivot): in French, the longest, at the window's 1100 px, every
@@ -660,9 +660,8 @@ def appearance_chosen(now: dt.datetime) -> None:
 
 
 def unsaved_choice_kept(now: dt.datetime) -> None:
-    """CA. #948: a way chosen in Settings for the minutes and not yet saved — « Sur cet ordinateur » waits for
-    « Enregistrer » — stays chosen, its note said, when another control is saved and the page drawn anew;
-    « Enregistrer » then saves the one chosen, never the one before."""
+    """CA. #948: a way chosen in Settings for the minutes and not yet saved — « Service en ligne ou votre serveur » waits
+    for its form's « Enregistrer » — stays chosen, nothing saved, when another control is saved and the page drawn anew."""
     print("CA. Settings: a way chosen and not yet saved, kept when another control is saved (#948)")
     # Settings' minutes by the person's own server on this computer; Kitokey's own engine, its model here (D219).
     own = "http://127.0.0.1:9"
@@ -670,8 +669,7 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
     meetings.mkdir(exist_ok=True)
     window = Window(meetings, "fr_FR.UTF-8", f'reminder = false\nminutes_provider = "{own}/v1"\nminutes_model = "qwen3:14b"\n',
                     env=own_engine(WORK / "data-unsaved-choice"))
-    chosen = ("const h = document.getElementById('minutes-here'), n = document.getElementById('minutes-unsaved');"
-              " return {here: !!h && h.checked, note: !!n && n.getClientRects().length > 0}")
+    ways = "return ['minutes-here', 'minutes-online'].map((id) => document.getElementById(id)?.checked ?? null)"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here") and b.find_elements(By.ID, "reminder"), 10)
@@ -680,7 +678,9 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         check("Tester, a server of this computer saved: « … au moteur de cet ordinateur, rien de vos réunions. », no address nor name (#1080, D145)",
               sends == "Le test envoie une courte phrase au moteur de cet ordinateur, rien de vos réunions.", sends)
         press(browser, "minutes-here")
-        unsaid = wait_for(browser, lambda b: b.find_element(By.ID, "minutes-unsaved").is_displayed(), 3)
+        here = wait_for(browser, lambda b: "minutes_provider" not in window.file.read_text() and b.execute_script(ways) == [True, False], 5)
+        check("Settings: « Sur cet ordinateur » chosen: saved at once, no server named (D223)", here, window.file.read_text())
+        press(browser, "minutes-online")
         # The choice as it is, marked in the page: a reference the driver holds is refused once it is gone.
         browser.execute_script("window.__oldMinutes = document.getElementById('minutes-here')")
         # Another control, saved at once: the page is drawn anew from what the shell holds.
@@ -688,17 +688,9 @@ def unsaved_choice_kept(now: dt.datetime) -> None:
         saved = wait_for(browser, lambda b: "reminder = true" in window.file.read_text(), 5)
         redrawn = wait_for(browser, lambda b: b.execute_script("return !window.__oldMinutes.isConnected && !!document.getElementById('minutes-here')"), 5)
         time.sleep(1)
-        # « reminder » lives in « Enregistrement »: its click chose that tab. Back to the minutes' tab, as a person goes
-        # back to the choice, before its note is looked at (D123) — a note in a hidden tab has no box to see.
-        # Its tab clicked, as a person does: an address typed draws Settings anew and drops what is chosen (D123).
-        browser.find_element(By.ID, "settings-tab-listening").click()
-        wait_for(browser, lambda b: b.find_element(By.ID, "minutes-here").is_displayed(), 5)
-        got = browser.execute_script(chosen)
-        check("Settings: « Sur cet ordinateur » chosen and not yet saved, another control saved meanwhile: still chosen, its note still said (#948, D219)",
-              unsaid and saved and redrawn and got == {"here": True, "note": True}, [unsaid, saved, redrawn, got])
-        browser.find_element(By.ID, "minutes-save").click()
-        kept = wait_for(browser, lambda b: f'minutes_provider = "{LLM_MARKER}"' in window.file.read_text(), 5)
-        check("Settings: then « Enregistrer » saves the one chosen, never the one before (#948)", kept, window.file.read_text())
+        got = browser.execute_script(ways)
+        check("Settings: a service chosen and not yet saved, another control saved meanwhile: still chosen, nothing saved (#948, D223)",
+              saved and redrawn and got == [False, True] and "minutes_provider" not in window.file.read_text(), [saved, redrawn, got, window.file.read_text()])
 
 
 # Whatever of a page reaches past the window's sides: each shown element's box, its left and right in the window's width.

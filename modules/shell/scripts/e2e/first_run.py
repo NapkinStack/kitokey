@@ -378,6 +378,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)
         press(browser, "transcription-here")
         press(browser, "offered-toggle")
+        press(browser, "minutes-change")
         qwen = "Qwen3-8B-Q4_K_M.gguf"
         needs = "Les comptes rendus écrits sur cet ordinateur en ont besoin."
         waits = "attendront son téléchargement"

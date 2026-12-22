@@ -523,10 +523,10 @@ def voices_number_asked(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
         got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
                                      " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.textContent ?? null,"
-                                     " b.closest('label') === document.getElementById('engine-cards-voices')?.closest('.step')?.lastElementChild] : null")
+                                     " b.closest('label') === document.getElementById('engine-cards-voices')?.closest('section')?.lastElementChild] : null")
         check("Settings' « Moteurs »: « Distinguer les voix des autres » ends the voices' block, under their engine's card, a switch, on by default",
               got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2]
-              and got[3] == "Moteurs" and got[4] is True, got)
+              and got[3] == "Voix" and got[4] is True, got)
         browser.find_element(By.ID, "voices-told").click()
         off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
         page(called)

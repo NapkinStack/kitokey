@@ -529,13 +529,14 @@ def models_guided(now: dt.datetime) -> None:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-write"), 5)
         group = browser.execute_script("const g = document.getElementById('engine-cards-write'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
-        check("the summary, first step: Auto, on this computer or a service, one choice of three cards (D95, D149)",
-              group == ["FIELDSET", ["minutes-auto", "minutes-here", "minutes-online"]], group)
-        press(browser, "minutes-here")
-        # On this computer: Kitokey's own engine, its model not downloaded here — said so, nothing to pick or save (D219).
-        engine = "const h = document.getElementById('minutes-on-computer'); return h && !h.hidden ? [h.innerText.trim(), h.querySelectorAll('select, #minutes-save').length] : null"
-        here = wait_for(browser, lambda b: b.execute_script(engine) == ["Le moteur de rédaction n’est pas encore téléchargé\u00a0: le compte rendu attendra. Téléchargez-le en un clic dans les Réglages.", 0], 5)
-        check("on this computer: Kitokey's own engine alone, its model not here said, no list, nothing to save (D219)",
+        check("the summary, first step: on this computer or a service, one choice of two cards (D95, D223)",
+              group == ["FIELDSET", ["minutes-here", "minutes-online"]], group)
+        # On this computer: Kitokey's own engine, its model not downloaded here — said on its card, its line under it, nothing to pick or save (D219).
+        engine = ("const c = document.querySelector('#engine-cards-write [data-where=here]'), o = document.getElementById('minutes-offered');"
+                  " return [document.getElementById('minutes-here')?.checked ?? null, c?.dataset.state ?? null, !!o && o.checkVisibility(), o?.querySelectorAll('select, input').length ?? null,"
+                  " !!document.getElementById('minutes-save')]")
+        here = wait_for(browser, lambda b: b.execute_script(engine) == [True, "download", True, 0, False], 5)
+        check("on this computer: Kitokey's own engine alone, its model not here said on its card, its line shown, no list, nothing to save (D219, D223)",
               here, browser.execute_script(engine))
         press(browser, "minutes-online")
         named = wait_for(browser, lambda b: b.execute_script(options, "minutes-service") == ["OpenRouter", "OpenAI", "Mistral"], 5)
