@@ -58,6 +58,8 @@ microphone_latest_answer 2.7
 microphone_rollback 4.9
 redo_choice_starts_nothing 6.5
 redo_offers_the_services_models 13.9
+redo_adds_a_service 11.4
+redo_changes_the_model 3.6
 models_on_the_page 2.5
 unsaved_choice_kept 2.1
 key_kept_to_its_host 16.0
