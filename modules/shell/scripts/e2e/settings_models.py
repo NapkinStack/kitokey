@@ -42,6 +42,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
     rest = [*(f"maker/model-{letter}" for letter in "abcdefghijkl"), "openai/gpt-4o", "openai/gpt-4o-2024-08-06"]
     twenty = [*curated, *code, *rest]
     down, broken = [], []  # The service refuses its list; the model's download fails.
+    lists = []  # What the service lists instead, when there is one: for code alone, or nothing.
 
     class Service(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -53,7 +54,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             elif self.path.endswith("/key"):
                 status, body = 200, {"data": {"label": "stand-in"}}
             elif self.path.endswith("/models"):
-                status, body = 200, {"data": [{"id": name} for name in (twenty if self.path.startswith("/api/") else ["own-large", "own-small", "own-coder"])]}
+                status, body = 200, {"data": [{"id": name} for name in (lists[-1] if lists else twenty if self.path.startswith("/api/") else ["own-large", "own-small", "own-coder"])]}
             else:
                 status, body = (200, None) if self.path == f"/{largest}" and not broken else (404, {})
             raw = weights if body is None else json.dumps(body).encode()
@@ -99,6 +100,10 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   and got["ids"] == [LLM_MODEL, other, largest], got)
             check("a model here « Sur le disque », another « À télécharger » with its size",
                   sum("Sur le disque" in chips for chips in got.get("chips", [])) == 2 and any(c.startswith("À télécharger · ") for chips in got.get("chips", []) for c in chips), got)
+            loose = browser.execute_script(
+                "return [...document.querySelectorAll('dialog.model-choice .said > .chip')].map((c) => { const r = document.createRange(); r.selectNodeContents(c);"
+                " return Math.round(c.getBoundingClientRect().right - r.getBoundingClientRect().right); })")
+            check("each card's state is a chip as wide as its words, as D218 drew it", len(loose) == 3 and all(0 <= gap <= 13 for gap in loose), loose)
             check("nothing else on this computer: no « Autres modèles », no step said", got.get("buttons") == ["Annuler", "Utiliser ce modèle"] and got.get("steps") is None, got)
             check("no file's name in the dialog", ".gguf" not in (got.get("said") or ".gguf"), got)
             found = axe_violations(browser)
@@ -261,6 +266,22 @@ def minutes_model_cards(now: dt.datetime) -> None:
             check("a curated model the service no longer lists: no card for it", wait_for(browser, lambda b: dialog(b).get("ids") == curated[:2], 3), dialog(browser))
             press(browser, "model-choice-cancel")
             closed(browser)
+            # A list with none for the minutes: said where it was asked, never an empty dialog nor a silence (D224).
+            none = "Rien à choisir pour les comptes rendus"
+            for named, listed in (("models for code alone", code), ("nothing", [])):
+                lists[:] = [listed]
+                browser.execute_script("document.getElementById('minutes-change-said').textContent = ''")
+                press(browser, "minutes-change")
+                wait_for(browser, lambda b: none in (why(b) or "") or dialog(b), 10)
+                check(f"a service listing {named}, « Changer de modèle »: said in place, no empty dialog",
+                      none in (why(browser) or "") and not dialog(browser), [why(browser), dialog(browser)])
+                if dialog(browser):
+                    press(browser, "model-choice-cancel")
+                    closed(browser)
+            press(browser, "minutes-key-test")
+            key_said = lambda b: b.find_element(By.ID, "minutes-key-said").text
+            check("the same list, « Vérifier la clé »: said under the key, never a silence", wait_for(browser, lambda b: none in key_said(b), 10), key_said(browser))
+            lists.clear()
             # An arrow checks this computer and saves nothing yet (#1592): the button follows, and a press on it, heard
             # before that choice is saved, opens this computer's models.
             before = written()

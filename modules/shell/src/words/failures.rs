@@ -41,6 +41,8 @@ pub enum Failure {
     Trash(Refusal),
     Confidential,
     NoneChosen,
+    /// A service or a server that lists no model for the minutes: none at all, or for code alone (D224).
+    NoneListed,
     NoTranscript,
     ProviderChanged,
     ModelUnnamed,
@@ -71,7 +73,7 @@ pub enum Failure {
 }
 
 /// A failure's sentence. Most follow the page's own « not saved: » and so start in lower case; those
-/// the page shows alone, `FolderNotOpened`, `LinkNotOpened`, `KeyboardSettings` and `SettingsLocked`, are whole.
+/// the page shows alone, `NoneListed`, `FolderNotOpened`, `LinkNotOpened`, `KeyboardSettings` and `SettingsLocked`, are whole.
 pub fn failure(failure: Failure, language: Language) -> String {
     use Language::*;
     match (failure, language) {
@@ -97,6 +99,12 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::Confidential, French) => "cette réunion est confidentielle\u{a0}: rien n’est envoyé.",
         (Failure::NoneChosen, English) => "no model chosen. Choose one in Settings, then try again.",
         (Failure::NoneChosen, French) => "aucun modèle choisi. Choisissez-en un dans les Réglages, puis réessayez.",
+        (Failure::NoneListed, English) => {
+            "Nothing to choose from for summaries: what’s made for code is left out. Enter a name under “Advanced”."
+        }
+        (Failure::NoneListed, French) => {
+            "Rien à choisir pour les comptes rendus\u{a0}: ce qui est fait pour le code est écarté. Indiquez un nom dans «\u{a0}Avancé\u{a0}»."
+        }
         (Failure::NoTranscript, English) => "this meeting has no transcript yet. Transcribe it first.",
         (Failure::NoTranscript, French) => "cette réunion n’a pas encore de transcription. Transcrivez-la d’abord.",
         (Failure::ProviderChanged, English) => "the summary service changed. Review this page again.",

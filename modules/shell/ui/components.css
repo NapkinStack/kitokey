@@ -194,6 +194,7 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .model-card > label { display: flex; flex: 1; align-items: flex-start; gap: var(--sp-3); min-width: 0; cursor: pointer; }
 .model-card > label::after { content: ""; position: absolute; inset: 0; }
 .model-card > .delete { position: relative; }
+.model-card > label .chip { align-self: flex-start; }
 .model-choice .steps { display: flex; gap: var(--sp-4); font-size: var(--fs-small); }
 .model-choice .steps > b { color: var(--color-text); }
 .model-choice .models { max-height: 50vh; overflow-y: auto; padding: var(--sp-1); }
