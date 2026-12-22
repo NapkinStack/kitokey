@@ -201,7 +201,7 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   document.getElementById("empty-folder").hidden = unreadable || ready;
   document.getElementById("none-do").textContent = unreadable ? words.list_unread_do : ready ? words.ready_says : words.none_do;
   // Ready, the first run's third screen (D218's board 7): the words and the two actions centred in the pane, no card.
-  document.getElementById("empty").classList.toggle("ready", ready);
+  document.getElementById("empty").classList.toggle("first-ready", ready);
   document.getElementById("none").parentElement.classList.toggle("card", !ready);
   // No meeting, outside the first run: direction 1's picture (D163), drawn once, never again at each redraw of
   // the list: its motion is not started over.

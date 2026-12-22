@@ -6,7 +6,7 @@ import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LESS_MOTION, axe_themed, empty_led, rings_in, shot_themed
+from e2e.look import LESS_MOTION, axe_themed, empty_led, rings_in, shot, shot_themed
 from e2e.page import press
 from e2e.report import check
 from e2e.standins import WORK
@@ -95,6 +95,19 @@ def first_run_ready(now: dt.datetime) -> None:
             check(f"{short}: (3) as D218's board 7: centred in the pane, no card, no picture, the two actions on a row, the shortcut under them",
                   max(map(abs, placed["off"])) <= 2 and placed["card"] == ["rgba(0, 0, 0, 0)", "0px", "none"] and placed["centred"] == "center"
                   and placed["pictures"] == 0 and placed["row"] and placed["keys"], placed)
+            # Its sentence in the text's own weight, as the board's, and on two lines in the narrowest window, none of it cut.
+            wide = browser.get_window_size()
+            browser.set_window_size(420, 860)
+            time.sleep(0.5)
+            said = browser.execute_script(
+                "const p = document.getElementById('none-do'), g = document.createRange(); g.selectNodeContents(p); const r = [...g.getClientRects()];"
+                " return [getComputedStyle(p).fontWeight, new Set(r.map((l) => Math.round(l.top))).size,"
+                "   r.every((l) => l.left >= 0 && l.right <= document.documentElement.clientWidth)]")
+            check(f"{short}: (3) its sentence in the text's weight, wrapped inside a 420 px window (D218's board 7, WCAG 1.4.10)",
+                  said[0] == "400" and said[1] >= 2 and said[2], said)
+            shot(browser, f"d126-ready-{short}-420")
+            browser.set_window_size(wide["width"], wide["height"])
+            time.sleep(0.5)
             check(f"{short}: the third screen keeps the sidebar: nothing is a dead end",
                   browser.find_element(By.ID, "sidebar").is_displayed() and browser.find_element(By.ID, "settings-link").is_displayed())
             for theme in ("light", "dark"):

@@ -563,8 +563,8 @@ body.small-window .check-sound::backdrop { background: transparent; }
    parts the design system's own — the progress, the chips, the buttons, the sound lines and the dots (components.css). */
 #welcome { min-height: 100vh; justify-content: center; align-items: center; padding: var(--sp-6) var(--sp-4); }
 /* Nothing of it moves on arrival but its picture (D228). */
-.first-run, .empty.ready > div { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); text-align: center; }
-.first-run h1, .empty.ready h1.none { margin: 0; font: 700 var(--fs-title-lg) var(--font-display); }
+.first-run, .empty.first-ready > div { display: grid; justify-items: center; gap: var(--sp-4); width: min(100%, 560px); text-align: center; }
+.first-run h1, .empty.first-ready h1.none { margin: 0; font: 700 var(--fs-title-lg) var(--font-display); }
 .first-run h1:focus { outline: none; }
 .first-run > .says { margin: 0; }
 .first-run > .progress, .first-run > .first-rows { width: 100%; text-align: left; }
@@ -766,10 +766,10 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 .empty .says { margin: 0; }
 /* The first run's third screen (D227, D218's board 7): centred in the pane, on its ground; as much above as the toast's
    lane leaves under it. */
-.pane:has(> .empty.ready:not([hidden])) { display: flex; flex-direction: column; }
-.empty.ready { flex: 1; display: grid; place-items: center; padding: calc(var(--sp-8) * 2) var(--sp-6) 0; }
-.empty.ready .empty-actions { justify-content: center; }
-.empty.ready .keys { padding: 0; background: none; color: var(--color-text-soft); font: var(--fs-small) var(--font-text); }
+.pane:has(> .empty.first-ready:not([hidden])) { display: flex; flex-direction: column; }
+.empty.first-ready { flex: 1; display: grid; place-items: center; padding: calc(var(--sp-8) * 2) var(--sp-6) 0; }
+.empty.first-ready .empty-actions { justify-content: center; }
+.empty.first-ready .keys { padding: 0; background: none; color: var(--color-text-soft); font: var(--fs-small) var(--font-text); }
 .empty .folder { margin: 0; color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
 /* Waiting for what it needs, the transcript says that alone (#775): not also that there is none. */
 #transcript-state:not([hidden]) ~ .none { display: none; }

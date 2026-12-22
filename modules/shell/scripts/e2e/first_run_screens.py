@@ -268,18 +268,21 @@ def first_run_screens(now: dt.datetime) -> None:
             live = browser.execute_script("const c = document.querySelector('#first-sound .first-row .chip.success'); return c?.closest('[aria-live]')?.getAttribute('aria-live') ?? null")
             check("(2) « Entendu » is said by a screen reader: its lines a polite live region (ines's F2, WCAG 4.1.3)", live == "polite", live)
             # The call staying silent (WCAG 2.4.3): the test sound pressed from the keyboard keeps the focus while it plays, held
-            # back, and once over, offered again.
+            # back, and once over, offered again. The page notes each state itself: `real_keys` returns 0.45 s after the key,
+            # too late to read a sound of 0.65 s from here.
             pressed = ("const p = document.getElementById('first-play'); return [document.activeElement === p, p.disabled, p.getAttribute('aria-disabled')]")
             wait_for(browser, lambda b: b.execute_script(pressed)[1:] == [False, None], 5)
-            browser.execute_script("document.getElementById('first-play').focus()")
+            browser.execute_script(
+                "const p = document.getElementById('first-play'), seen = window.playSeen = []; p.focus();"
+                " new MutationObserver(() => { const now = [document.activeElement === p, p.disabled, p.getAttribute('aria-disabled')];"
+                "   if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now); })"
+                "   .observe(p, { attributes: true, attributeFilter: ['disabled', 'aria-disabled'] })")
             real_keys("ff0d")
+            wait_for(browser, lambda b: b.execute_script("return window.playSeen.length") >= 2, 5)
             time.sleep(0.3)
-            playing = browser.execute_script(pressed)
-            offered = wait_for(browser, lambda b: b.execute_script(pressed)[1:] == [False, None], 5)
-            time.sleep(0.3)
-            over = browser.execute_script(pressed)
+            played, over = browser.execute_script("return window.playSeen"), browser.execute_script(pressed)
             check("(2) the call silent, the test sound pressed by the keyboard: held back while it plays, then offered again, the focus on it throughout (WCAG 2.4.3)",
-                  playing == [True, False, "true"] and offered and over == [True, False, None], [playing, over])
+                  played == [[True, False, "true"], [True, False, None]] and over == [True, False, None], [played, over])
             # ines's F1 (WCAG 2.4.3): the test sound pressed from the keyboard, the call then heard, the button gone: the focus
             # goes to « Continuer », never to the page's body.
             browser.execute_script("document.getElementById('first-play').focus()")
