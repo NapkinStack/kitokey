@@ -359,10 +359,12 @@ function paintOffered(rows = document.querySelectorAll("#offered > .row, #minute
     // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
     const engine = item.dataset.by === "engine";
     const here = engine ? makings.llm_files.includes(item.dataset.offered) : item.dataset.here === "true";
-    // Offered when drawn, and here now, its download seen to end by no reading: drawn again for its card's « Ready », once,
-    // its control kept until then for the focus to be placed back.
-    if (engine && here && item.dataset.bytes && item.isConnected) {
-      delete item.dataset.bytes;
+    // Offered when drawn, and here now, its download seen to end by no reading: drawn again as here, once, its control
+    // kept until then for the focus to be placed back.
+    const came = engine ? here && item.dataset.bytes : !here && makings.hearing_files.includes(item.dataset.offered);
+    if (came && item.isConnected) {
+      if (engine) delete item.dataset.bytes;
+      else item.dataset.here = "true";
       return void refresh();
     }
     const llm = engine && !here && item.dataset.bytes ? llmShown(offerOf(item)) : null;

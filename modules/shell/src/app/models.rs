@@ -180,6 +180,13 @@ pub(crate) fn llm_files() -> Vec<String> {
         .collect()
 }
 
+/// The listed models to transcribe with that are on this computer, by their files.
+pub(crate) fn hearing_files() -> Vec<&'static str> {
+    let listed = offered();
+    let files = listed.iter().map(|listed| model::file(&listed.published));
+    files.filter(|file| models_folder().join(file).is_file()).collect()
+}
+
 /// `file`, a listed model of `kitokey-llm`'s, fetched on the user's click (D143, D224), unless it is here
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
