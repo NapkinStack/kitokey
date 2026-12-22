@@ -8,7 +8,7 @@ import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import axe_violations, shot_themed
+from e2e.look import axe_themed, shot_themed
 from e2e.page import PAGE_SETTLED, REDO_DIALOG, choose, chosen, face_plain, model_used, press, redo_choose, redo_closed, redo_open, typed
 from e2e.report import check, page_said
 from e2e.standins import LLM_MARKER, LLM_MODEL, WORK, own_engine
@@ -40,6 +40,37 @@ class ServiceAnswer(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+def redo_by_the_keyboard(browser, named: dict[str, str], arrowed: list[str], what: str) -> None:
+    """Refaire's dialog used by the keyboard alone, from its checked card: Tab, then Shift+Tab, stop at each control of
+    `named` in turn — its id and its name as said — and come round, the two cards one stop as a radio group is (WAI-ARIA
+    APG); the arrows go to the other card, `arrowed`, and back. axe finds nothing, in the light theme and in the dark."""
+    shown = "const e = document.getElementById(arguments[0]); return !!e && e.getClientRects().length > 0"
+    wait_for(browser, lambda b: all(b.execute_script(shown, one) for one in named), 5)  # the formats come after it opens
+    at = ("const e = document.activeElement; if (!e?.closest('dialog.redo-dialog[open]')) return ['out of the dialog', e?.id || e?.tagName];"
+          " return [e.id, e.labels?.length ? (e.labels[0].querySelector('.name') ?? e.labels[0]).textContent.trim() : (e.getAttribute('aria-label') ?? e.textContent).trim()]")
+    start = browser.execute_script(at)
+    stops = [[one, name] for one, name in named.items() if one == start[0] or one != arrowed[0]]
+    turn = stops.index(start) if start in stops else 0
+    for back in (False, True):
+        reached = []
+        for _ in stops:
+            keys = ActionChains(browser)
+            (keys.key_down(Keys.SHIFT).send_keys(Keys.TAB).key_up(Keys.SHIFT) if back else keys.send_keys(Keys.TAB)).perform()
+            reached.append(browser.execute_script(at))
+        due = stops[turn + 1:] + stops[:turn + 1]
+        check(f"{what}, {'Shift+Tab' if back else 'Tab'} alone: every control reached in turn and named, round to the checked card, no stop on nothing (WCAG 2.1.1, 2.4.3, 4.1.2)",
+              reached == ([*reversed(due[:-1]), start] if back else due), [start, reached])
+    browser.execute_script("document.querySelector('dialog.redo-dialog[open] input[type=radio]:checked').focus()")
+    moved = []
+    for key in (Keys.ARROW_UP, Keys.ARROW_DOWN):
+        ActionChains(browser).send_keys(key).perform()
+        moved.append([*browser.execute_script(at), browser.execute_script("return document.activeElement.checked")])
+    check(f"{what}, the arrows: the card gone to is checked and named, one not to be chosen never is, and back",
+          moved == [[one, named[one], True] for one in arrowed], moved)
+    found = {theme: axe_themed(browser, theme) for theme in ("light", "dark")}
+    check(f"{what}: no violation of axe's WCAG 2.2 A and AA rules, light and dark", found == {"light": [], "dark": []}, found)
 
 
 def redo_says_what_is_wrong(now: dt.datetime) -> None:
@@ -243,8 +274,9 @@ def redo_from_the_bar(now: dt.datetime) -> None:
             return
         # Read once the checked card's transition has ended: mid-way its colours are neither's (e117708, a contrast).
         wait_for(browser, lambda b: b.execute_script("return document.getAnimations().every((a) => a.playState !== 'running')"), 3)
-        found = axe_violations(browser)
-        check("the dialog open: no violation of axe's WCAG 2.2 A and AA rules", found == [], found)
+        redo_by_the_keyboard(browser, {"redo-engine-here": "Sur cet ordinateur", "redo-here-change": "Changer de modèle", "redo-engine-online": "Service en ligne ou votre serveur",
+                                       "redo-online-change": "Changer de modèle", "redo-format": "Format", "redo-dialog-cancel": "Annuler",
+                                       "redo-dialog-do": "Refaire le compte rendu"}, ["redo-engine-here", "redo-engine-online"], "the dialog open, a service set up")
         shot_themed(browser, "dc-redo-minutes-fr-light", "light")
         ActionChains(browser).send_keys(Keys.ESCAPE).perform()
         closed = wait_for(browser, lambda b: b.execute_script(dialog) is None, 3)
@@ -621,6 +653,10 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             wait_for(browser, lambda b: not b.execute_script("return document.querySelector('dialog.redo-dialog[open]').getAnimations().length"), 3)  # drawn whole, not as it fades in
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d225-redo-fr-{theme}", theme)
+            # The card of a service not set up yet is no choice: its button is reached, its radio never.
+            redo_by_the_keyboard(browser, {"redo-engine-here": "Sur cet ordinateur", "redo-here-change": "Changer de modèle", "redo-add-service": "Ajouter un service…",
+                                           "redo-format": "Format", "redo-dialog-cancel": "Annuler", "redo-dialog-do": "Refaire le compte rendu"},
+                                 ["redo-engine-here", "redo-engine-here"], "the dialog open, no service set up")
             if not to_settings(browser, "minutes"):
                 return
             said = browser.execute_script(form)

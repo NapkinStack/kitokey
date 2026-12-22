@@ -170,7 +170,9 @@ function roundTheDialog(dialog) {
   dialog.addEventListener("keydown", (event) => {
     // WebKitGTK says Shift+Tab « Unidentified » (GTK's ISO_Left_Tab): its code is still « Tab ».
     if (event.key !== "Tab" && event.code !== "Tab") return;
-    const stops = [...dialog.querySelectorAll(FOCUSABLE)].filter((stop) => stop.getClientRects().length);
+    // A radio group is one stop, its checked one: the others are reached by the arrows, and Tab passes them by.
+    const passed = (stop) => stop.type === "radio" && !stop.checked && dialog.querySelector(`input[type=radio][name="${CSS.escape(stop.name)}"]:checked`);
+    const stops = [...dialog.querySelectorAll(FOCUSABLE)].filter((stop) => stop.getClientRects().length && !passed(stop));
     if (!stops.length) return;
     const [first, last] = [stops[0], stops[stops.length - 1]];
     const at = document.activeElement;
