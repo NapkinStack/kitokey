@@ -12,7 +12,7 @@ from selenium.webdriver.common.keys import Keys
 from e2e.look import axe_violations, contrast, shot, shot_themed, tokens
 from e2e.page import TOAST_WATCH, press, said_in_place, toast_now, toast_said, version_back
 from e2e.report import check, page_said
-from e2e.standins import ELSEWHERE, HEARING, WORK
+from e2e.standins import ELSEWHERE, HEARING, LLM_MARKER, LLM_MODEL, WORK
 from e2e.window import REVEAL, Window, session, wait_for
 
 
@@ -440,6 +440,7 @@ def meeting_told_once(now: dt.datetime) -> None:
     try:
         time.sleep(0.5)
         window = Window(meetings, "fr_FR.UTF-8", settings)
+        window.env["KITOKEY_LLM"] = "/usr/bin/false"  # shipped, its model never here: step 5's
         with window as browser:
             # 1. The window has the focus: made after a stop, transcript then minutes, nothing told.
             check("the window has the focus, as the desktop gives it", wait_for(browser, focused, 5))
@@ -522,7 +523,17 @@ def meeting_told_once(now: dt.datetime) -> None:
             # step's, one notification still, D25's, saying what to do and naming the meeting (D25, D92).
             chosen = 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n'
             assert chosen in window.file.read_text(), window.file.read_text()
-            window.file.write_text(window.file.read_text().replace(chosen, ""))
+            # Before it, kitokey-llm named and its model not here: waited for, never said failed nor confidential (#1824).
+            own = f'minutes_provider = "{LLM_MARKER}"\nminutes_model = "{LLM_MODEL}"\n'
+            window.file.write_text(window.file.read_text().replace(chosen, own))
+            elsewhere(browser)
+            mark = len(notified.read_text())
+            recorded = stopped(browser)
+            waits = one_told(browser, mark, lambda t: "member=Notify" in t)
+            check("kitokey-llm named, its model not here: one notification, the summary waits for its engine, never said confidential (#1824)",
+                  recorded and waits and "Le compte rendu attend son moteur" in told(mark) and "onfidentiel" not in told(mark)
+                  and names(told(mark)), why(browser, recorded, waits, mark))
+            window.file.write_text(window.file.read_text().replace(own, ""))
             elsewhere(browser)
             mark = len(notified.read_text())
             recorded = stopped(browser)

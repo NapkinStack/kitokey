@@ -67,33 +67,32 @@ pub(crate) fn write_minutes_from(
     // Made again with another model, this time only; or by whoever the meeting chose, else the settings.
     let made_with = own(&settings, &folder);
     let wanted = chosen.or(made_with.minutes_provider.zip(made_with.minutes_model));
-    // Said confidential: on this computer alone, whatever was named — Kitokey's own engine's model
-    // not here, they wait, said, and nothing is asked nor sent (D60, D219).
-    let wanted = if confidential::marked(&folder) {
-        match confidential::writer(wanted, llm_here()) {
-            Some(choice) => {
-                shell.llm_waiting.lock().unwrap().remove(&folder);
-                tracing::info!(model = %choice.1, "shell.confidential_written");
-                Some(choice)
-            }
-            None => {
-                shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
-                shell.asked_again.lock().unwrap().remove(&folder);
-                shell.minutes_failed.lock().unwrap().remove(&folder);
-                shell.llm_waiting.lock().unwrap().insert(folder.clone());
-                tracing::info!("shell.confidential_waits");
-                if from_line {
-                    return;
-                }
-                return told(words::minutes(&words::Minutes::EngineWaits, shell.language()));
-            }
-        }
+    // Said confidential: on this computer alone, whatever was named (D60, D219).
+    let marked = confidential::marked(&folder);
+    let wanted = if marked {
+        confidential::writer(wanted, llm_here())
     } else if wanted.is_none() {
         // None named: « Auto », on this computer only, when it is ready (D122).
         engines::writer(None, &engines::writing(llm_here()))
     } else {
         wanted
     };
+    // Kitokey's own engine to write, its model not here — an update may want another than the one named (D226) —:
+    // they wait for it, said, and nothing is asked nor sent.
+    let missing = |(provider, _): &(String, String)| llm::is_marker(provider) && llm_offer().is_some();
+    if wanted.as_ref().map_or(marked, missing) {
+        shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
+        shell.asked_again.lock().unwrap().remove(&folder);
+        shell.minutes_failed.lock().unwrap().remove(&folder);
+        shell.llm_waiting.lock().unwrap().insert(folder.clone());
+        tracing::info!(confidential = marked, "shell.engine_waited");
+        if from_line {
+            return;
+        }
+        let said = words::Minutes::EngineWaits { confidential: marked };
+        return told(words::minutes(&said, shell.language()));
+    }
+    shell.llm_waiting.lock().unwrap().remove(&folder);
     let (provider, model) = match wanted {
         Some(choice) => llm::written_by(choice),
         None => {

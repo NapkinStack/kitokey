@@ -219,11 +219,12 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
         if model::told(&outcome, resumed) {
             tell(app, &notice);
         }
-        // The confidential minutes that waited for an engine on this computer: made now (D60).
+        // The minutes that waited for an engine on this computer: made now, as they were asked (D60, D226).
         if outcome.is_ok() {
             let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
             for folder in waited {
-                write_minutes_from(app, folder, None, None, true, Cancel::default());
+                let chosen = shell.minutes_tried.lock().unwrap().get(&folder).cloned().flatten();
+                write_minutes_from(app, folder, None, chosen, true, Cancel::default());
             }
         }
     }

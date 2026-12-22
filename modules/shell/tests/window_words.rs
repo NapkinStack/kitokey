@@ -127,15 +127,25 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
     // Waiting for the engine on this computer, said in a notification too, by its role: never the id
     // of the model it would fetch (D145).
     for language in [Language::French, Language::English] {
-        let said = words::minutes(&words::Minutes::EngineWaits, language);
-        assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
-        assert!(
-            !said.body.contains(kitokey_shell::llm::model()) && !said.body.contains("Qwen"),
-            "{}",
-            said.body
-        );
+        for confidential in [true, false] {
+            let said = words::minutes(&words::Minutes::EngineWaits { confidential }, language);
+            assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
+            assert!(
+                !said.body.contains(kitokey_shell::llm::model()) && !said.body.contains("Qwen"),
+                "{}",
+                said.body
+            );
+            // Confidential said only of a meeting that is (#1824).
+            let named = said.body.to_lowercase();
+            assert_eq!(
+                named.contains("confidential") || named.contains("confidentielle"),
+                confidential,
+                "{}",
+                said.body
+            );
+        }
     }
-    let said = words::minutes(&words::Minutes::EngineWaits, Language::French);
+    let said = words::minutes(&words::Minutes::EngineWaits { confidential: true }, Language::French);
     assert!(!said.body.contains(" :"), "{}", said.body);
 }
 

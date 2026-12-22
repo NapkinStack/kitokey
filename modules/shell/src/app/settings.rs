@@ -676,6 +676,8 @@ pub(crate) async fn minutes_saved(
         settings.minutes_model = Some(model.trim().to_string());
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
+        // Another may write now: offered again on their page, a confidential meeting's alone still waiting (D226).
+        shell.llm_waiting.lock().unwrap().retain(|folder| confidential::marked(folder));
         (host, key)
     };
     // Saved: the key now, away from the window and the tray — the keyring may ask the user first.
