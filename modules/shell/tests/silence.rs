@@ -115,11 +115,15 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: how the fetch goes is said where it is shown",
     ),
     (
-        "llm_fetch",
+        "fetch",
         1,
-        "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
+        "what D222's download control and a failed fetch's « Try again » call, `model_fetch`, `llm_fetch` or `model_offered_fetch`, returns no `Result`: how the fetch goes, and why it failed, are said where it is shown (D143, D222)",
     ),
-    ("asked", 1, "model_offered_fetch returns no `Result`"),
+    (
+        "model_cancel",
+        2,
+        "returns no `Result`: it cannot fail, and the fetch it stops says its end where it was shown (D222)",
+    ),
     (
         "registry_refresh",
         1,

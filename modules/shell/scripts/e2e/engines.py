@@ -121,6 +121,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
                   args)
             check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
                   "--port" in args and args[args.index("--port") + 1] == "0", args)
+            check("kitokey-llm started for what this short meeting needs, 12 288 tokens, never its model's whole context (#1798)",
+                  "-c" in args and args[args.index("-c") + 1] == "12288", args)
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
@@ -282,12 +284,14 @@ def engines_ran_on(now: dt.datetime) -> None:
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
     (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
-    # The engine stood in: as it loads, it says the device it takes as llama.cpp b12774 does, then listens.
+    # The engine stood in: as it loads, it says the device its layers work on as llama.cpp b12774 does — at `-lv 4` alone (#1797) —,
+    # then listens.
     engine = WORK / "kitokey-llm-ran-on"
     engine.write_text(
         "#!/usr/bin/env python3\n"
         "import http.server, sys\n"
-        "print('llama_prepare_model_devices: using device Vulkan0 (Some GPU) (0000:03:00.0) - 7000 MiB free', file=sys.stderr, flush=True)\n"
+        "if '-lv' in sys.argv and int(sys.argv[sys.argv.index('-lv') + 1]) >= 4:\n"
+        "    print('llama_kv_cache:    Vulkan0 KV buffer size =  5120.00 MiB', file=sys.stderr, flush=True)\n"
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health' else 404)\n"
@@ -389,6 +393,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     sha = hashlib.sha256(body).hexdigest()
     asked: list[str] = []
     # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    # A length added to `cuts`: sent as slowly, cut there — or whole, when it is all that is left.
     cuts = [1_200_000]
 
     class Published(http.server.BaseHTTPRequestHandler):
@@ -464,10 +469,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it (D143, D165)",
+        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size alone beside it, no host (D143, D165, D222)",
               shown and button(browser, "llm-fetch") == "Télécharger le moteur"
-              and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
-              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation."), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+              and re.fullmatch(r"\d[\d\u202f,]* \S+", browser.execute_script(source))
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from", [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         wide = browser.get_window_size()
@@ -522,8 +527,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
+        # The rest sent slowly: at once, the minutes could be written before its progress was ever drawn (#1800).
+        cuts.append(len(body) - 1_200_000)
         press(browser, "llm-fetch")
-        # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
+        # Read once the button is gone, its progress (D165) in its place: until then it holds the focus.
         gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
         after_again = browser.execute_script("const a = document.activeElement; return [a.id, a.getAttribute('role')]")
         check("Réessayer pressed, its progress in its place holds the focus, never the page's start (WCAG 2.4.3, D101, D165)",
@@ -537,6 +544,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     (meeting / "minutes.md").unlink()
     with started(f"{address} {len(body)} {'0' * 64}") as browser:
         offered(browser)
+        # Sent slowly again, so « Annuler » is pressed while it comes.
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        came = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#llm-fetch-cancel:not(:disabled)") and part.exists() and part.stat().st_size, 10)
+        press(browser, "llm-fetch-cancel")
+        back = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "button#llm-fetch:not(:disabled)"), 10)
+        check("« Annuler » on the summary card: the same button back, no failure said, no Try again, nothing of it kept (D222 1)",
+              came and back and button(browser, "llm-fetch") == "Télécharger le moteur" and "reprend" not in browser.execute_script(state)
+              and sorted(p.name for p in models.iterdir()) == [],
+              [came, back, button(browser, "llm-fetch"), browser.execute_script(state), sorted(p.name for p in models.iterdir())])
         press(browser, "llm-fetch")
         wrong = wait_for(browser, lambda b: "n’était pas celui attendu" in b.execute_script(state), 20)
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",

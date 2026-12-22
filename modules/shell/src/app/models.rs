@@ -6,7 +6,6 @@ use crate::*;
 pub(crate) struct LlmOffer {
     file: &'static str,
     bytes: u64,
-    host: &'static str,
 }
 
 /// The default model as published — or, for whoever tries Kitokey, as `KITOKEY_MODEL_PUBLISHED`
@@ -152,7 +151,6 @@ pub(crate) fn llm_offer() -> Option<LlmOffer> {
     llm_published().map(|wanted| LlmOffer {
         file: llm::MODEL,
         bytes: wanted.bytes,
-        host: wanted.host,
     })
 }
 
@@ -175,8 +173,9 @@ fn taken(shell: &Shell, file: &str, bytes: u64) -> bool {
 
 /// The fetch of `file` ended so, and another may be taken.
 fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
-    model::ended(&models_folder().join(file), outcome);
+    // No more cancelled from here on: a cancel left after its fetch ended would stop the next one.
     *shell.fetched.lock().unwrap() = None;
+    model::ended(&models_folder().join(file), outcome);
     *shell.fetching.lock().unwrap() = false;
 }
 
@@ -213,7 +212,8 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
         let notice = words::llm_fetched(&outcome, shell.language());
-        if outcome.is_err() {
+        // Cancelled, no failure is drawn: the same button is back (D222).
+        if outcome.as_ref().is_err_and(|failed| *failed != model::Failed::Cancelled) {
             *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
         }
         if model::told(&outcome, resumed) {
@@ -238,6 +238,21 @@ pub(crate) fn model_offered_fetch(app: AppHandle, file: String) {
     };
     if !models_folder().join(&file).is_file() {
         fetch(&app, index);
+    }
+}
+
+/// The fetch running, cancelled on its « Cancel » (D221, D222): it stops at its next step and keeps
+/// nothing. `all`, the sidebar's: those that wait their turn too, or the next would start by itself.
+/// With none, nothing is stopped.
+#[tauri::command]
+pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
+    if all {
+        for (file, _) in QUEUE.lock().unwrap().iter().flatten() {
+            model::cancel(&models_folder().join(file));
+        }
+    }
+    if let Some((file, ..)) = shell.fetched.lock().unwrap().as_ref() {
+        model::cancel(&models_folder().join(file));
     }
 }
 
@@ -427,7 +442,8 @@ pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
 }
 
 /// The files to fetch one after the other, each with whether a start takes it up, by the thread that does: none, no
-/// thread does. The first is the one on, until it ended: a page finds it here even between two steps.
+/// thread does. The first is the one on, until it ended: « Cancel » and a page find it here even between two
+/// steps (D222, #1795).
 static QUEUE: std::sync::Mutex<Option<Vec<(String, bool)>>> = std::sync::Mutex::new(None);
 
 /// Fetches `files` one after the other in the background, each once the fetch that is on has ended (D221).
@@ -453,7 +469,13 @@ fn queued(app: &AppHandle, files: Vec<String>, resumed: bool) {
             while model::asked(&models_folder()).contains(&next) && !file_fetched(&app, &next, resumed) {
                 std::thread::sleep(Duration::from_millis(200));
             }
-            QUEUE.lock().unwrap().as_mut().map(|waiting| waiting.remove(0));
+            let mut queue = QUEUE.lock().unwrap();
+            queue.as_mut().map(|waiting| waiting.remove(0));
+            // Left out, it had no fetch to end its cancel — unless its own button has one on, which the cancel stops.
+            let on = app.state::<Shell>().fetched.lock().unwrap().clone();
+            if on.is_none_or(|(file, ..)| file != next) {
+                model::spent(&models_folder().join(&next));
+            }
         }
     });
 }

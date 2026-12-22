@@ -1,6 +1,7 @@
 """The window's e2e: settings (moved from e2e_window.py, D234)."""
 from __future__ import annotations
 import datetime as dt
+import re
 import subprocess
 import time
 from selenium.common.exceptions import NoSuchWindowException
@@ -584,11 +585,12 @@ def settings_narrow_without_model(now: dt.datetime) -> None:
             # under it; any tag left (a service's host) still holds on one line.
             check(f"{short}, 420 px: each tag one line, never broken inside its word (#1235); no « intégré » tag under the listening choice (D149)",
                   all(rects == 1 and rows == 1 for _, rects, rows in tags) and not any(t in ("intégré", "built in") for t, _, _ in tags), tags)
-            # A model fetched from Hugging Face says so by its mark too (#1238); its host in the caption under it, never in its words (D145).
+            # D222 c1 (D218's control): the model's download its pictogram and verb, its size alone beside it — no host, no brand.
             hf = browser.execute_script("const b = document.getElementById('model-fetch'); return b ? [b.querySelector('img')?.getAttribute('src') ?? null, b.textContent,"
-                                        " document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null] : null")
-            check(f"{short}: the model's download shows Hugging Face's mark, its host in the caption, not in its words (#1238, D145)",
-                  hf and hf[0] == "brands/huggingface.svg" and "huggingface.co" not in hf[1] and hf[2] and "huggingface.co" in hf[2], hf)
+                                        " document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? null,"
+                                        " !!b.querySelector('svg[data-icon=\"download\"]')] : null")
+            check(f"{short}: the model's download its pictogram, its size alone beside it, no host nor brand (D222)",
+                  hf and hf[0] is None and hf[3] and "huggingface" not in hf[1] and hf[2] and not re.search(r"[a-z]\.[a-z]", hf[2]), hf)
             shot(browser, f"868-settings-420-{short}")
             # « Avancé » as a person reaches it: scrolled to, then clicked where it shows.
             toggle = browser.find_element(By.ID, "general-advanced")

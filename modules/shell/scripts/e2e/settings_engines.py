@@ -86,7 +86,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
               all(len(names) == 1 for names in groups) and len(set().union(*groups)) == len(groups), groups)
         check("one structure in every scope: a fieldset per job, its legend, a native radio in each card's label, its state on the card, « Détails » behind",
               all(cards.values()) and all(c["legend"] for c in cards.values()) and every
-              and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "key")
+              and all(card["radio"] and card["radio"][0].startswith(f"engine-{card['job']}-") and not card["radio"][3] and card["name"] and card["state"] in ("ready", "download", "setup")
                       and card["at"] in ("here", "online") and card["said"] and card["details"] for card in every),
               cards)
         write = cards["settings-write"]["cards"]
@@ -161,7 +161,7 @@ def engine_cards_drawn(now: dt.datetime) -> None:
         first = cards["first"]["cards"]
         check("the first run: three cards by kind, « Auto » first and marked, then this computer, then online — its key missing",
               [c["radio"][1] for c in first] == ["", "local", "online"] and first[0]["marked"] and first[0]["radio"][2]
-              and [c["state"] for c in first] == ["ready", "ready", "key"] and first[1]["at"] == "here" and first[2]["at"] == "online",
+              and [c["state"] for c in first] == ["ready", "ready", "setup"] and first[1]["at"] == "here" and first[2]["at"] == "online",
               first)
         # #1355: the « Service en ligne » card says what leaves for its job — the text to write, the audio to transcribe.
         online = {key: next((c["facts"] for c in (cards[key] or {"cards": []})["cards"] if c["engine"] == "online"), None) for key in ("first", "first-transcribe")}

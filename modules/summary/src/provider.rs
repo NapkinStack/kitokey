@@ -23,7 +23,7 @@ const WINDOW: usize = 4096;
 /// model that runs away is still cut, and said to be, rather than waited for.
 const ANSWER: usize = 16_384;
 
-/// How much an engine asked with no key may answer, its thinking counted (D141): llama.cpp's server
+/// How much an engine ([`Provider::is_engine`]) may answer, its thinking counted (D141): llama.cpp's server
 /// wrote a 30-min meeting's minutes in 1 328 and 1 467 tokens (2026-11-26); an answer that loops is
 /// cut in some 11 min on a laptop's iGPU, rather than 45 (S5 at 040f6abc, 2026-12-04).
 const SHAPED_ANSWER: usize = 4096;
@@ -54,7 +54,7 @@ fn cut_by_its_window(read: usize, window: usize) -> bool {
     [4, 5].iter().any(|keep| read == window - (window - keep) / 2)
 }
 
-/// The patience Ollama and an engine asked with no key are given: what any provider gets, and a
+/// The patience Ollama and an engine ([`Provider::is_engine`]) are given: what any provider gets, and a
 /// second for each 20 bytes it has to read, a laptop's processor taking some 14 tokens a second
 /// (measured on `qwen3:8b`, 2026-10-31).
 pub fn patience(given: Duration, request: &str) -> Duration {
@@ -79,7 +79,7 @@ pub struct Provider {
     model: String,
     key: Option<String>,
     patience: Duration,
-    /// The JSON schema the answer must take (D141), sent only to an engine asked with no key.
+    /// The JSON schema the answer must take (D141), sent only to an engine ([`Provider::is_engine`]).
     shape: Option<String>,
 }
 
@@ -195,9 +195,16 @@ impl Provider {
         })
     }
 
-    /// Asks the answer in this JSON schema's shape when the engine is asked with no key (D141, ADR-0020):
+    /// Whether an engine answers — Ollama, llama.cpp's server, Kitokey's own — rather than an online service: one at
+    /// an address of this computer, key or not, Kitokey's own being started with one (D220, #1801); or one asked with
+    /// no key, on the person's network.
+    pub fn is_engine(&self) -> bool {
+        self.key.is_none() || self.host() == "local"
+    }
+
+    /// Asks the answer in this JSON schema's shape when an engine answers ([`Self::is_engine`]; D141, ADR-0020):
     /// Ollama's `format` on its own route, `response_format` on OpenAI's form, which llama.cpp's server
-    /// reads. A provider of its own has a key, and is asked as before.
+    /// reads. An online service is asked as before.
     /// The schema is JSON text, sent as written: its keys' order is the order the answer is written in.
     pub fn shaped(mut self, shape: String) -> Self {
         self.shape = Some(shape);
@@ -247,11 +254,10 @@ impl Provider {
             .flatten()
     }
 
-    /// How long a request is waited for: Ollama, and an engine on this computer reached with no key
-    /// such as kitokey-llm on a processor (D181), as long as `patience` says; a provider reached with
-    /// a key, the patience it was given.
+    /// How long a request is waited for: Ollama, and an engine ([`Self::is_engine`]) such as kitokey-llm on a
+    /// processor (D181), as long as `patience` says; an online service, the patience it was given.
     pub fn waits(&self, request: &str, ollama: bool) -> Duration {
-        if ollama || self.key.is_none() {
+        if ollama || self.is_engine() {
             patience(self.patience, request)
         } else {
             self.patience
@@ -283,8 +289,8 @@ impl Provider {
             call = call.header("Authorization", format!("Bearer {key}"));
         }
         let mut body = serde_json::json!({ "model": self.model, "stream": false, "messages": [{ "role": "user", "content": request }] });
-        // An engine asked with no key: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
-        let engine = self.shape.as_ref().filter(|_| self.key.is_none());
+        // An engine: in the minutes' shape, its answer bounded, a Qwen3 as Qwen says.
+        let engine = self.shape.as_ref().filter(|_| self.is_engine());
         let room = if engine.is_some() { SHAPED_ANSWER } else { ANSWER };
         if ollama.is_some() {
             body["options"] = serde_json::json!({ "num_ctx": window(request, room), "num_predict": room });
