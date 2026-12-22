@@ -487,9 +487,9 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     bar and a percentage, a progressbar with its value (axe-core) — its box unmoved (± 1 px, read while it comes); the
     fetch cut by the server (the coordinator's reading of 2026-12-13: « cancelled » is a fetch interrupted or failed,
     no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
-    progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label. D222: the
-    control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, the sidebar's line while it comes and
-    once stopped, « Reprendre » there."""
+    progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label."""
+    # D222: the control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, and the sidebar's line
+    # while it comes and once stopped, « Reprendre » there.
     print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
     served, whole = WORK / "served-in-place", os.urandom(300_000)
     served.mkdir()

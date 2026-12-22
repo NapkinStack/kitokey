@@ -392,8 +392,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     body = bytes((n * 2654435761 >> 24) & 0xFF for n in range(3_000_000))
     sha = hashlib.sha256(body).hexdigest()
     asked: list[str] = []
-    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once, unless
-    # a length is added: sent as slowly, cut there — or whole, when it is all that is left.
+    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    # A length added to `cuts`: sent as slowly, cut there — or whole, when it is all that is left.
     cuts = [1_200_000]
 
     class Published(http.server.BaseHTTPRequestHandler):
