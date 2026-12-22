@@ -121,6 +121,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
                   args)
             check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
                   "--port" in args and args[args.index("--port") + 1] == "0", args)
+            check("kitokey-llm started for what this short meeting needs, 12 288 tokens, never its model's whole context (#1798)",
+                  "-c" in args and args[args.index("-c") + 1] == "12288", args)
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
@@ -282,12 +284,14 @@ def engines_ran_on(now: dt.datetime) -> None:
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
     (models / "Qwen3-8B-Q4_K_M.gguf").write_bytes(b"GGUF")
-    # The engine stood in: as it loads, it says the device it takes as llama.cpp b12774 does, then listens.
+    # The engine stood in: as it loads, it says the device its layers work on as llama.cpp b12774 does — at `-lv 4` alone (#1797) —,
+    # then listens.
     engine = WORK / "kitokey-llm-ran-on"
     engine.write_text(
         "#!/usr/bin/env python3\n"
         "import http.server, sys\n"
-        "print('llama_prepare_model_devices: using device Vulkan0 (Some GPU) (0000:03:00.0) - 7000 MiB free', file=sys.stderr, flush=True)\n"
+        "if '-lv' in sys.argv and int(sys.argv[sys.argv.index('-lv') + 1]) >= 4:\n"
+        "    print('llama_kv_cache:    Vulkan0 KV buffer size =  5120.00 MiB', file=sys.stderr, flush=True)\n"
         "class Health(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
         "        self.send_response(200 if self.path == '/health' else 404)\n"
