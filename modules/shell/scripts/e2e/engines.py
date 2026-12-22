@@ -388,7 +388,8 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     body = bytes((n * 2654435761 >> 24) & 0xFF for n in range(3_000_000))
     sha = hashlib.sha256(body).hexdigest()
     asked: list[str] = []
-    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once, unless
+    # a length is added: sent as slowly, cut there — or whole, when it is all that is left.
     cuts = [1_200_000]
 
     class Published(http.server.BaseHTTPRequestHandler):
@@ -522,8 +523,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
+        # The rest sent slowly: at once, the minutes could be written before its progress was ever drawn (#1800).
+        cuts.append(len(body) - 1_200_000)
         press(browser, "llm-fetch")
-        # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
+        # Read once the button is gone, its progress (D165) in its place: until then it holds the focus.
         gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
         after_again = browser.execute_script("const a = document.activeElement; return [a.id, a.getAttribute('role')]")
         check("Réessayer pressed, its progress in its place holds the focus, never the page's start (WCAG 2.4.3, D101, D165)",
