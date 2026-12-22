@@ -254,9 +254,10 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             " if (next) window.tops.push([next.getBoundingClientRect().top, chip.hidden ? null : chip.textContent]) })"
             ".observe(document.getElementById('welcome'), { subtree: true, childList: true, characterData: true, attributes: true })")
         press(browser, "first-next")
-        moved = wait_for(browser, lambda b: b.execute_script("return new Set(window.tops.map(([, said]) => said)).size > 1 && window.tops"), 10)
+        said = wait_for(browser, lambda b: b.execute_script("return new Set(window.tops.map(([, said]) => said)).size > 1"), 10)
+        tops = browser.execute_script("return window.tops")
         check("the sound screen while the models come: « Continue » stays where it was drawn once the engines' chip says how far they came (#1818)",
-              moved and len({top for top, _ in moved}) == 1, moved and [moved[0], moved[-1]])
+              said and len({top for top, _ in tops}) == 1, [tops[:1], tops[-1:]])
     asked.clear()
     live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
     window, folder = started("all", welcomed=False)
