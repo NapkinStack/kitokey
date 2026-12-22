@@ -256,6 +256,26 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
     }
 }
 
+/// A model of Settings' list on disk, deleted once the person confirmed (D222): the file leaves the
+/// disk; the transcription model in use gives way to « Recommended ».
+#[tauri::command]
+pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::MODEL;
+    if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
+        return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
+    }
+    let to = models_folder().join(&file);
+    let _saving = shell.saving.lock().unwrap();
+    let settings = shell.read_or_told()?;
+    model::delete(&to).map_err(|error| shell.told(model::undeleted(&error), error))?;
+    let kept = settings.clone().model_deleted(&to);
+    if kept != settings {
+        shell.write_or_told(&kept)?;
+        *shell.settings.lock().unwrap() = kept;
+    }
+    Ok(())
+}
+
 /// Fetches the default model, on the user's click — their agreement. Ready, the entry leaves
 /// the menu and the waiting transcript is made; cut or refused, it is said, and the entry
 /// takes it up again.
@@ -448,6 +468,39 @@ fn queued(app: &AppHandle, files: Vec<String>, resumed: bool) {
             }
         }
     });
+}
+
+/// The bytes of what is being fetched, `on`, and of the files that wait their turn after it: the sidebar's total
+/// (D222). Then those of the files asked for that stopped short: they leave the total, they did not come.
+pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> (u64, u64) {
+    let folder = models_folder();
+    let queue = QUEUE.lock().unwrap().clone().unwrap_or_default();
+    let asked = if queue.is_empty() { Vec::new() } else { model::asked(&folder) };
+    let is_on = |file: &String| on.is_some_and(|(one, ..)| one == file);
+    // One on disk is come, though its turn is not over.
+    let waiting: Vec<_> = queue
+        .iter()
+        .map(|(file, _)| file)
+        .filter(|file| asked.contains(file) && !is_on(file) && !folder.join(file).is_file())
+        .collect();
+    let stopped = model::stopped_in(&folder);
+    let short = stopped.iter().filter(|file| !is_on(file) && !waiting.contains(file));
+    let coming = on.map_or(0, |(.., bytes)| *bytes) + waiting.iter().map(|file| bytes_of(file)).sum::<u64>();
+    (coming, short.map(|file| bytes_of(file)).sum())
+}
+
+/// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.
+fn bytes_of(file: &str) -> u64 {
+    if file == llm::MODEL {
+        return llm_published().map_or(0, |published| published.bytes);
+    }
+    match offered().iter().position(|listed| model::file(&listed.published) == file) {
+        Some(index) => published_at(index).bytes,
+        None => voices_files()
+            .iter()
+            .find(|published| model::file(published) == file)
+            .map_or(0, |published| published.bytes),
+    }
 }
 
 /// The file asked for, fetched as what it is: true once ended, false when another fetch is on. Here already, or
