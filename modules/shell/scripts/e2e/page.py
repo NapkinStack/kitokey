@@ -278,7 +278,7 @@ REDO_DIALOG = """const d = document.querySelector('dialog.redo-dialog[open]'); i
       names: each((c) => text(c.querySelector('.name'))), says: each((c) => text(c.querySelector('.where'))), states: each((c) => c.dataset.state),
       models: each((c) => text(c.querySelector('.model b'))), buttons: each((c) => text(c.querySelector('button'))),
       free: where('input:enabled'), checked: where('input:checked')[0] ?? null, marked: where('.default'),
-      typed: d.querySelectorAll('input:not([type=radio]), textarea').length, said: text(document.getElementById('redo-dialog-models-said')),
+      typed: d.querySelectorAll('input:not([type=radio]), textarea').length, said: document.getElementById('redo-dialog-models-said')?.textContent ?? null,
       notes: [...d.querySelectorAll(':scope > .says, :scope > .note')].filter((n) => !n.hidden).map(text),
       go: [...d.querySelectorAll('.actions button')].map(text) };"""
 
