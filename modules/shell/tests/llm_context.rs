@@ -1,0 +1,91 @@
+//! #1798: the context `kitokey-llm` is started for, from what the meeting holds. Left to itself, it takes the model's
+//! whole window, and the memory that goes with it, whatever the meeting's length.
+
+use std::path::{Path, PathBuf};
+
+use kitokey_shell::llm::{self, context_for};
+
+/// A meeting's folder, removed when the test ends.
+struct Meeting(PathBuf);
+
+impl Meeting {
+    fn new(name: &str, said: &[&str]) -> Self {
+        let folder = std::env::temp_dir().join(format!("kitokey-llm-context-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut lines = vec![serde_json::json!({ "type": "header", "contract": "transcript/v1", "engine": "e", "model": "m" })];
+        lines.extend(said.iter().enumerate().map(|(at, text)| {
+            serde_json::json!({ "type": "segment", "speaker": "me", "track": "local", "start": at, "end": at + 1, "text": text })
+        }));
+        lines.push(serde_json::json!({ "type": "complete" }));
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        std::fs::write(folder.join("transcript.jsonl"), text).unwrap();
+        Self(folder)
+    }
+
+    fn holding(self, file: &str, text: &str) -> Self {
+        std::fs::write(self.0.join(file), text).unwrap();
+        self
+    }
+
+    fn context(&self) -> usize {
+        context_for(&self.0)
+    }
+}
+
+impl Drop for Meeting {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Room for the answer, which `kitokey-summary` bounds at 4096 tokens for an engine of this computer.
+const ANSWER: usize = 4096;
+
+#[test]
+fn a_short_meeting_is_given_a_small_context_and_a_long_one_the_models_whole() {
+    assert_eq!(Meeting::new("short", &["Oui."; 20]).context(), 12_288);
+    assert_eq!(
+        Meeting::new("long", &["x".repeat(200).as_str(); 2000]).context(),
+        llm::WHOLE_CONTEXT
+    );
+    assert_eq!(llm::WHOLE_CONTEXT, 40_960);
+}
+
+/// Qwen3's own count of a line as the request writes it, « [12:34] me: … », its vocabulary read from
+/// `Qwen3-4B-Q4_K_M.gguf` (2026-12-22): 200 lines of each. A digit is a token of its own, and so is the sign before it.
+#[test]
+fn what_a_meeting_says_always_fits_beside_the_answer() {
+    let digits = "123456789012345678901234567890123456789012345678901234567890";
+    let spaced = ["7"; 40].join(" ");
+    let commas = ["7"; 30].join(",");
+    for (name, said, tokens) in [
+        ("word", "Oui.", 2_400),
+        ("run", digits, 14_200),
+        ("spaced", spaced.as_str(), 18_000),
+        ("commas", commas.as_str(), 14_000),
+        ("iban", "FR76 3000 4028 3798 7654 3210", 7_600),
+    ] {
+        let context = Meeting::new(name, &[said; 200]).context();
+        assert!(
+            context >= tokens + ANSWER,
+            "{name}: {context} for {tokens} tokens and an answer of {ANSWER}"
+        );
+    }
+}
+
+#[test]
+fn the_context_a_person_wrote_and_the_names_they_gave_are_counted() {
+    let said = ["Oui."; 200];
+    let bare = Meeting::new("bare", &said).context();
+    let written = Meeting::new("written", &said).holding("context.txt", &"Le budget de la ville. ".repeat(600));
+    assert!(written.context() >= bare + 6_000, "{} from {bare}", written.context());
+    let named = Meeting::new("named", &said).holding("speakers.json", &format!(r#"{{"me":"{}"}}"#, "N".repeat(60)));
+    assert!(named.context() >= bare + 4_096, "{} from {bare}", named.context());
+}
+
+#[test]
+fn a_meeting_that_cannot_be_read_asks_for_the_least() {
+    // kitokey-summary refuses it: nothing is written, and no memory is taken for it.
+    assert_eq!(context_for(Path::new("/nowhere")), 8_192);
+}

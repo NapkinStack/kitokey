@@ -10,11 +10,6 @@
 //! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
 //! is held in memory only: never logged, never written.
 //!
-//! It answers Kitokey alone (D220): each start draws a key of 256 bits, given to the engine through
-//! its environment (`LLAMA_API_KEY`, llama.cpp's `--api-key` without an argument any user of the computer
-//! reads) and to `kitokey-summary` as a service's key; `/health` alone answers without it. The key
-//! is held in memory only: never logged, never written.
-//!
 //! No process is left: on Linux the system stops it when Kitokey goes (`PR_SET_PDEATHSIG`, which
 //! fires when the thread that started it ends — hence one thread of its own, as long-lived as
 //! Kitokey); on Windows a job closed with Kitokey stops it; everywhere, a pid file names it, and
@@ -36,7 +31,9 @@ use std::{
 };
 
 use crate::{
+    context, meeting,
     model::{self, Failed, Published},
+    speakers,
     store::{self, Store},
 };
 
@@ -68,11 +65,60 @@ pub struct Launch {
     pub idle_after: Duration,
 }
 
+/// The most the engine is started for, in tokens: Qwen3's whole context (`qwen3.context_length`, read from the model).
+pub const WHOLE_CONTEXT: usize = 40_960;
+
+/// The engine's context is asked in steps of this many tokens: a meeting a little longer finds it large enough.
+const CONTEXT_STEP: usize = 4096;
+
+/// Room for the answer, its thinking counted: what `kitokey-summary` lets an engine of this computer write.
+const ANSWER: usize = 4096;
+
+/// What the request holds beside the meeting, in bytes: 4 046 with its schema and general sections (measured
+/// 2026-12-22), the rest for a person's own format, six sections of 200 characters at most.
+const RULES: usize = 8192;
+
+/// What a line of the transcript costs beside its words, in bytes: « [12:34] others: » and its line feed, whose
+/// digits and signs are a token each.
+const LINE: usize = 32;
+
+/// How many tokens the engine is started for to write this meeting's minutes (#1798): left to itself it takes the
+/// model's whole context, and its memory, for any meeting. Never less than the request and its answer need, up to the
+/// whole: a longer request is refused by the engine (HTTP 400), and the making says so. A folder with no transcript
+/// to read asks for the least.
+pub fn context_for(folder: &Path) -> usize {
+    let segments = match meeting::transcript(folder) {
+        meeting::Read::Present(transcript) => transcript.segments,
+        meeting::Read::Absent | meeting::Read::Unreadable => Vec::new(),
+    };
+    let names = speakers::read(folder);
+    // « me (Sarah) »: the longer name, for every line.
+    let name = [names.me, names.others]
+        .iter()
+        .flatten()
+        .map(|name| weight(name) + 3)
+        .max()
+        .unwrap_or(0);
+    let said: usize = segments.iter().map(|segment| weight(&segment.text) + LINE + name).sum();
+    let context = context::read(folder).map_or(0, |text| weight(&text));
+    let tokens = (RULES + context + said).div_ceil(2) + ANSWER;
+    (tokens.div_ceil(CONTEXT_STEP) * CONTEXT_STEP).min(WHOLE_CONTEXT)
+}
+
+/// A text's bytes, two to a token at the least, but for a digit and a space or sign before one, each a token of its own
+/// for Qwen3 and counted as two bytes: French measured 2.6 to 3.2 bytes a token, digits 1.0 (2026-12-22).
+fn weight(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let alone =
+        |at: usize| bytes[at].is_ascii_digit() || (!bytes[at].is_ascii_alphanumeric() && bytes.get(at + 1).is_some_and(u8::is_ascii_digit));
+    bytes.len() + (0..bytes.len()).filter(|&at| alone(at)).count()
+}
+
 /// An engine ready: its address, where it said it runs, its key.
 type Ready = (String, Option<String>, String);
 
 enum Ask {
-    Address(Sender<Result<Ready, String>>),
+    Address(usize, Sender<Result<Ready, String>>),
     Release,
     Pid(Sender<(Option<u32>, Option<u32>)>),
     Stop(Sender<()>),
@@ -139,11 +185,12 @@ impl Engine {
         Self { asks, starting }
     }
 
-    /// The engine's address for `kitokey-summary`, the engine started and ready first when it is
-    /// not; refused, why, said. The engine is held until `Held` is dropped.
-    pub fn address(&self) -> Result<(String, Held), String> {
+    /// The engine's address for `kitokey-summary`, the engine started for `context` tokens and ready first when it is
+    /// not; refused, why, said. One running for fewer is started again, once nobody holds it (#1798). The engine is
+    /// held until `Held` is dropped.
+    pub fn address(&self, context: usize) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
-        self.asks.send(Ask::Address(reply)).map_err(|_| gone())?;
+        self.asks.send(Ask::Address(context, reply)).map_err(|_| gone())?;
         let (address, ran_on, key) = answer.recv().map_err(|_| gone())??;
         Ok((
             address,
@@ -198,6 +245,8 @@ impl Engine {
 
 struct Running {
     child: Child,
+    /// The tokens it was started for.
+    context: usize,
     port: u16,
     ran_on: Option<String>,
     key: String,
@@ -210,40 +259,13 @@ struct Running {
 fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     let mut running: Option<Running> = None;
     let mut last_pid = None;
+    let mut waiting = Vec::new();
     let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
     loop {
         match asked.recv_timeout(tick) {
-            Ok(Ask::Address(reply)) => {
-                if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
-                    tracing::warn!("shell.llm_ended");
-                    stop(&mut running, launch);
-                }
-                if running.is_none() {
-                    let mut started = start(launch, &[], &mut last_pid, starting);
-                    if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
-                        // Once, never a third start: what ends on the processor too is said.
-                        tracing::warn!(pid = last_pid, "shell.llm_on_processor");
-                        started = start(launch, &ON_PROCESSOR, &mut last_pid, starting);
-                    }
-                    match started {
-                        Ok(engine) => running = Some(engine),
-                        Err(why) => {
-                            if why != STOPPED {
-                                tracing::warn!(pid = last_pid, detail = %why, "shell.llm_refused");
-                            }
-                            let _ = reply.send(Err(why));
-                            continue;
-                        }
-                    }
-                }
-                if let Some(engine) = running.as_mut() {
-                    engine.holders += 1;
-                    let _ = reply.send(Ok((
-                        format!("http://127.0.0.1:{}/v1", engine.port),
-                        engine.ran_on.clone(),
-                        engine.key.clone(),
-                    )));
-                }
+            Ok(Ask::Address(context, reply)) => {
+                waiting.push((context, reply));
+                give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
             Ok(Ask::Release) => {
                 if let Some(engine) = running.as_mut() {
@@ -252,11 +274,15 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
                         engine.idle_since = Instant::now();
                     }
                 }
+                give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
             Ok(Ask::Pid(reply)) => {
                 let _ = reply.send((running.as_ref().map(|engine| engine.child.id()), last_pid));
             }
             Ok(Ask::Stop(reply)) => {
+                for (_, waited) in waiting.drain(..) {
+                    let _ = waited.send(Err(STOPPED.into()));
+                }
                 stop(&mut running, launch);
                 let _ = reply.send(());
             }
@@ -277,6 +303,58 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     }
 }
 
+/// Who asked for the address, and for how many tokens.
+type Waiting = Vec<(usize, Sender<Result<Ready, String>>)>;
+
+/// Gives the engine to all who wait for it, started first when it is not running, or runs for fewer tokens than one of
+/// them needs — then only once nobody holds it: until that, they wait (#1798).
+fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) {
+    let Some(context) = waiting.iter().map(|(context, _)| *context).max() else {
+        return;
+    };
+    if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
+        tracing::warn!("shell.llm_ended");
+        stop(running, launch);
+    }
+    if let Some(engine) = running.as_ref().filter(|engine| engine.context < context) {
+        if engine.holders > 0 {
+            return;
+        }
+        tracing::info!(from = engine.context, to = context, "shell.llm_larger");
+        stop(running, launch);
+    }
+    if running.is_none() {
+        let mut started = start(launch, context, &[], last_pid, starting);
+        if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
+            // Once, never a third start: what ends on the processor too is said.
+            tracing::warn!(pid = *last_pid, "shell.llm_on_processor");
+            started = start(launch, context, &ON_PROCESSOR, last_pid, starting);
+        }
+        match started {
+            Ok(engine) => *running = Some(engine),
+            Err(why) => {
+                if why != STOPPED {
+                    tracing::warn!(pid = *last_pid, detail = %why, "shell.llm_refused");
+                }
+                for (_, reply) in waiting.drain(..) {
+                    let _ = reply.send(Err(why.clone()));
+                }
+                return;
+            }
+        }
+    }
+    if let Some(engine) = running.as_mut() {
+        for (_, reply) in waiting.drain(..) {
+            engine.holders += 1;
+            let _ = reply.send(Ok((
+                format!("http://127.0.0.1:{}/v1", engine.port),
+                engine.ran_on.clone(),
+                engine.key.clone(),
+            )));
+        }
+    }
+}
+
 fn stop(running: &mut Option<Running>, launch: &Launch) {
     if let Some(mut engine) = running.take() {
         let _ = engine.child.kill();
@@ -286,7 +364,7 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+fn start(launch: &Launch, context: usize, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
     stale(&launch.pid_file);
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|error| format!("kitokey-llm's key could not be drawn ({error})"))?;
@@ -298,6 +376,7 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
         .arg(&launch.model)
         .args(device)
         .args(SAYS_WHERE)
+        .args(["-c", &context.to_string()])
         // Port 0: the engine binds a free port itself and says which. A port picked here and
         // released before the engine binds it can be taken meanwhile: the engine was lost, or
         // another server's answer taken for its own (#1481).
@@ -373,6 +452,7 @@ fn start(launch: &Launch, device: &[&str], last_pid: &mut Option<u32>, starting:
             );
             return Ok(Running {
                 child,
+                context,
                 port,
                 ran_on,
                 key,

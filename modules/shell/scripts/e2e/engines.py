@@ -121,6 +121,8 @@ def kitokey_llm_written(now: dt.datetime) -> None:
                   args)
             check("kitokey-llm binds its port itself (port 0), none picked and released before (#1481)",
                   "--port" in args and args[args.index("--port") + 1] == "0", args)
+            check("kitokey-llm started for what this short meeting needs, 12 288 tokens, never its model's whole context (#1798)",
+                  "-c" in args and args[args.index("-c") + 1] == "12288", args)
             check("the minutes written by kitokey-llm: kitokey-summary given its address, no agreement asked (D143)",
                   written and port is not None and f"--provider http://127.0.0.1:{port}/v1" in read(writing)
                   and not browser.execute_script("return location.hash").startswith("#/agree"), [read(writing), browser.execute_script("return location.hash")])
