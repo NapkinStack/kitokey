@@ -417,7 +417,8 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     // The change goes onto what the file says now: what the user changed by hand stays.
     let _saving = shell.saving.lock().unwrap();
     let mut settings = shell.read_or_told()?;
-    // A folder for the sessions: a whole path, made when it is not there yet.
+    // A folder for the sessions: a whole path, made when it is not there yet, and one Kitokey can write in: the Mac's
+    // sandbox takes a path typed and refuses what is written there (#1758).
     if let Some(sessions) = change.sessions {
         if sessions.as_os_str().is_empty() {
             return Err(shell.told(Failure::FolderUnnamed, "no folder is named"));
@@ -426,10 +427,10 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
         if !sessions.is_absolute() {
             return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
         }
-        std::fs::create_dir_all(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+        sessions::writable(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
         settings.sessions = sessions;
     }
-    // The export folder (D109): a whole path, made when it is not there yet; empty, none.
+    // The export folder (D109): the same; empty, none.
     if let Some(export) = change.export {
         settings.export = match export.trim() {
             "" => None,
@@ -438,7 +439,7 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
                 if !folder.is_absolute() {
                     return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
                 }
-                std::fs::create_dir_all(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+                sessions::writable(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
                 Some(folder)
             }
         };

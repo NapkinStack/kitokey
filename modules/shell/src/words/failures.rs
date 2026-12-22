@@ -111,8 +111,17 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::FolderUnnamed, French) => "choisissez un dossier, puis réessayez.",
         (Failure::FolderNotWhole, English) => "enter the folder’s full path (starting with / or ~).",
         (Failure::FolderNotWhole, French) => "indiquez le chemin complet du dossier (commençant par / ou ~).",
-        (Failure::FolderUnmade, English) => "can’t create this folder. Check that you have permission to write there.",
-        (Failure::FolderUnmade, French) => "impossible de créer ce dossier. Vérifiez que vous avez le droit d’y écrire.",
+        // On the Mac, a path typed opens nothing to the sandboxed app: the system's dialog does (#1758).
+        (Failure::FolderUnmade, English) => by_system!(
+            "can’t write in this folder. Choose it with the button beside it.",
+            "can’t write in this folder. Check that you have permission to write there.",
+            "can’t write in this folder. Check that you have permission to write there.",
+        ),
+        (Failure::FolderUnmade, French) => by_system!(
+            "impossible d’écrire dans ce dossier. Choisissez-le avec le bouton à côté.",
+            "impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire.",
+            "impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire.",
+        ),
         (Failure::Autostart, English) => by_system!(
             "can’t change the start-at-login setting. Change it in System Settings › General › Login Items & Extensions.",
             "can’t change the start-at-login setting. Check that your home folder is writable.",

@@ -44,6 +44,9 @@ fn each_folder_chosen_is_kept_under_its_own_name_and_opened_before_the_settings_
     let source: String = shell_sources::shell().split_whitespace().collect::<String>().replace(",)", ")");
     let saved = &source[source.find("fnsettings_saved(").unwrap()..];
     for wired in [
+        // A path typed that the sandbox lets nobody write in is refused before it is saved.
+        "sessions::writable(&sessions).map_err(|error|shell.told(Failure::FolderUnmade,error))?;settings.sessions=sessions;",
+        "sessions::writable(&folder).map_err(|error|shell.told(Failure::FolderUnmade,error))?;Some(folder)",
         "let(sessions_chosen,export_chosen)=(change.sessions.is_some(),change.export.is_some());",
         "(sessions_chosen,folders::SESSIONS,Some(settings.sessions.as_path()))",
         "(export_chosen,folders::EXPORT,settings.export.as_deref())",

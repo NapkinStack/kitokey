@@ -76,7 +76,8 @@ General › Login Items & Extensions, it is shown off, disabled, with the senten
 **A folder chosen on macOS** (#1758), for the meetings or the export: the Mac App Store's sandbox opens it to that run
 alone, so a security-scoped bookmark is kept beside the settings, `sessions.bookmark` and `export.bookmark`, and opened
 again at each start (`src/folders.rs`), with no dialog and no volume mounted: on a network volume absent at the start, the
-folder opens at the next one.
+folder opens at the next one. A path typed opens nothing there: a folder Kitokey cannot write in, on any system, is refused
+before it is saved.
 
 **What the user held under an earlier name** — Wholeheard until D86, Summit until D28 — is carried
 over at the start, before anything is read (`src/migrate.rs`, `keys`, `autostart`), the latest name
