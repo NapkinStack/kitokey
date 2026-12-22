@@ -517,17 +517,16 @@ def voices_number_asked(now: dt.datetime) -> None:
         left = [browser.execute_script("return window.given"), hint(), browser.execute_script(said)]
         browser.execute_script("window.restore()")
         check("the arrows to « 3 », then Tab out of the answers: answered once, « 3 » kept and said", left == [1, 3, "3 personnes vous parlaient."], left)
-        # Settings' « Moteurs », under the models: « Distinguer les voix des autres », on by default; off, nothing asked.
-        # Under the models, not in « Après un enregistrement » as D201's board 6 drew it: there it pushed the models past
-        # the Store shot's frame (D123, D176; 1176 px needed, design-backlog, the coordinator, 2026-12-19).
+        # Settings' « Moteurs », in the voices' block, under their engine's card (D223): « Distinguer les voix des autres », on
+        # by default; off, nothing asked.
         browser.execute_script("location.hash = '#/settings/listening'")
         wait_for(browser, lambda b: b.find_elements(By.ID, "voices-told"), 10)
         got = browser.execute_script("const b = document.getElementById('voices-told'); return b ? [b.checked, b.getAttribute('role'),"
                                      " b.closest('label')?.textContent ?? '', b.closest('section')?.querySelector('h2')?.textContent ?? null,"
-                                     " b.closest('label') === b.closest('section')?.lastElementChild] : null")
-        check("Settings' « Moteurs » end on « Distinguer les voix des autres », under the models, a switch, on by default",
+                                     " b.closest('label') === document.getElementById('engine-cards-voices')?.closest('section')?.lastElementChild] : null")
+        check("Settings' « Moteurs »: « Distinguer les voix des autres » ends the voices' block, under their engine's card, a switch, on by default",
               got is not None and got[0] is True and got[1] == "switch" and "Distinguer les voix des autres" in got[2]
-              and got[3] == "Moteurs" and got[4] is True, got)
+              and got[3] == "Voix" and got[4] is True, got)
         browser.find_element(By.ID, "voices-told").click()
         off = wait_for(browser, lambda b: "voices = false" in window.file.read_text(), 3)
         page(called)

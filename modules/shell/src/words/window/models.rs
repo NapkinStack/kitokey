@@ -37,10 +37,6 @@ pub struct Window {
     /// The system's own transcription, by its role (D145). Shows: an engine card, as its name.
     /// When: macOS's SpeechAnalyzer. At most: about 30 characters. Placeholders: none.
     pub engine_apple: &'static str,
-    /// What an online transcription service does, on the first run's card (#1355; V8: what leaves,
-    /// for where). Shows: an engine card, as its facts. When: the first run, to transcribe. At most:
-    /// about 60 characters. Placeholders: none.
-    pub engine_online_hears_says: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: its model to download
     /// first. At most: about 25 characters. Placeholders: {} its size.
     pub engine_download: &'static str,
@@ -63,7 +59,7 @@ pub struct Window {
     /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
     /// line. Placeholders: none.
     pub format_abouts: [&'static [&'static str]; 6],
-    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// Shows: Settings, « Engines », the title of the formats' section (D130).
     /// When: always. At most: about 20 characters. Placeholders: none.
     pub formats_title: &'static str,
     /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140
@@ -216,7 +212,6 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Transcription engine",
             engine_yours: "Your server",
             engine_apple: "Apple’s transcription",
-            engine_online_hears_says: "Faster. The audio goes to your chosen service, once agreed.",
             engine_download: "To download · {}",
             engine_download_unsized: "To download",
             engine_details: "Details",
@@ -316,7 +311,6 @@ pub fn window(language: Language) -> Window {
             engine_transcribe: "Moteur de transcription",
             engine_yours: "Votre serveur",
             engine_apple: "Transcription d’Apple",
-            engine_online_hears_says: "Plus rapide. L’audio part au service choisi, après accord.",
             engine_download: "À télécharger · {}",
             engine_download_unsized: "À télécharger",
             engine_details: "Détails",

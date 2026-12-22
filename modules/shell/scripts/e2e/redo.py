@@ -437,7 +437,7 @@ def redo_offers_the_services_models(now: dt.datetime) -> None:
         with window as browser:
             # The service set up as Settings guide it (BJ): a service, its key tested and kept, a model saved.
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-where"), 5)
+            wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-write"), 5)
             press(browser, "minutes-online")
             wait_for(browser, lambda b: b.execute_script(options, "minutes-service"), 5)
             choose(browser, "minutes-service", "0")

@@ -343,11 +343,12 @@ function llmDrawn(shown, id) {
   return [downloadControl({ id, verb: words.llm_offer, bytes: makings.llm_offer.bytes, coming, busy: shown.busy, task: words.fetching_writing, fetch })];
 }
 
-// Each model of Settings' list: here, coming and how far, or offered — one fetch at a time (D37).
-function paintOffered(list = document.getElementById("offered")) {
-  if (!list || makings === null) return;
+// Each model of Settings' two lists, the transcription's and the minutes': here, coming and how far, or offered — one
+// fetch at a time (D37).
+function paintOffered(rows = document.querySelectorAll("#offered > .row, #minutes-offered > .row")) {
+  if (makings === null) return;
   const coming = makings.model_fetching;
-  for (const item of list.children) {
+  for (const item of rows) {
     const far = coming?.file === item.dataset.offered ? shareOf(coming) : null;
     // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
     const engine = item.dataset.by === "engine";
@@ -464,6 +465,7 @@ function paintMakings() {
   paintArriving();
   paintModel();
   paintOffered();
+  paintVoicesCard();
   for (const chip_ of document.querySelectorAll(".chip.making")) {
     // The minutes' state first; else the transcript's, which comes before them. Stopped: no chip.
     const chipped = (state) => (state?.kind === "stopped" ? null : state);

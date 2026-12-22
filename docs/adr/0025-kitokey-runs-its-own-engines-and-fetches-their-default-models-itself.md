@@ -125,7 +125,10 @@ each package; D192 fetches from Kitokey's store with Hugging Face behind; ADR-00
    are entries of `models.json` with their size, speed and quality as keys whose sentences are in `words.rs`
    (ADR-0010 decision 1's way); `providers::RECOMMENDED` leaves the code. *This amends ADR-0010's last paragraph.*
 5. **The signed list is read again when Settings opens**, not on a button; a refusal alone is said; a list older
-   than the one held is refused (#826). *This amends ADR-0010 decision 3.*
+   than the one held is refused (#826). *This amends ADR-0010 decision 3.* *(Amended 2026-12-22, the coordinator's
+   proposal, to confirm: the list taken is kept on disk and rules every step's models at the next start; ADR-0010's
+   amendment of that day, cycle 19's D241. A model it newly recommends is fetched only on the person's gesture, the
+   one on disk serving meanwhile.)*
 6. **No host is shown on a screen**: the window says the size and that a model is checked before use; the hosts are
    named in `docs/privacy.md`. *This amends ADR-0010 decision 6's « its host shown ».*
 7. **`kitokey-llm` takes a key drawn at each launch** (`llama-server --api-key`, #1441), held by the shell and

@@ -111,12 +111,28 @@ pub fn failure(failure: Failure, language: Language) -> String {
         (Failure::FolderUnnamed, French) => "choisissez un dossier, puis réessayez.",
         (Failure::FolderNotWhole, English) => "enter the folder’s full path (starting with / or ~).",
         (Failure::FolderNotWhole, French) => "indiquez le chemin complet du dossier (commençant par / ou ~).",
-        (Failure::FolderUnmade, English) => "can’t create this folder. Check that you have permission to write there.",
-        (Failure::FolderUnmade, French) => "impossible de créer ce dossier. Vérifiez que vous avez le droit d’y écrire.",
-        (Failure::Autostart, English) => "can’t change the start-at-login setting. Check that your home folder is writable.",
-        (Failure::Autostart, French) => {
-            "impossible de modifier le lancement automatique. Vérifiez que votre dossier personnel est accessible en écriture."
-        }
+        // On the Mac, a path typed opens nothing to the sandboxed app, the system's dialog does (#1758); a folder chosen
+        // there may be read-only: one sentence true of both.
+        (Failure::FolderUnmade, English) => by_system!(
+            "can’t write in this folder. With the button beside it, choose a folder you have permission to write to.",
+            "can’t write in this folder. Check that you have permission to write there.",
+            "can’t write in this folder. Check that you have permission to write there.",
+        ),
+        (Failure::FolderUnmade, French) => by_system!(
+            "impossible d’écrire dans ce dossier. Avec le bouton à côté, choisissez un dossier où vous avez le droit d’écrire.",
+            "impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire.",
+            "impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire.",
+        ),
+        (Failure::Autostart, English) => by_system!(
+            "can’t change the start-at-login setting. Change it in System Settings › General › Login Items & Extensions.",
+            "can’t change the start-at-login setting. Check that your home folder is writable.",
+            "can’t change the start-at-login setting. Change it in Settings › Apps › Startup.",
+        ),
+        (Failure::Autostart, French) => by_system!(
+            "impossible de modifier le lancement automatique. Changez-le dans Réglages Système › Général › Ouverture et extensions.",
+            "impossible de modifier le lancement automatique. Vérifiez que votre dossier personnel est accessible en écriture.",
+            "impossible de modifier le lancement automatique. Changez-le dans Paramètres › Applications › Démarrage.",
+        ),
         // Shows: under a command the window refused, after « not saved: », then the refusal.
         // When: the settings file cannot be read as settings. At most: no limit. Placeholders: {} the refusal.
         (Failure::SettingsUnread(why), English) => return format!("the settings file can’t be read. {}", refused(&why, language)),
