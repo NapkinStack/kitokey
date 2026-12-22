@@ -2,12 +2,12 @@
 //! « To set up » — what the window's download control and engine cards rest on (D218's screens 8 and 10) —, and the
 //! sidebar's line while the engines arrive drawn by its own rules alone (screen 9).
 
-use std::{fs, path::Path};
+use std::{fs, io, path::Path};
 
 use kitokey_shell::{
     model,
     settings::Settings,
-    words::{Language, window},
+    words::{Failure, Language, window},
 };
 
 #[test]
@@ -31,6 +31,16 @@ fn a_model_deleted_leaves_the_disk_with_its_part_and_says_the_bytes_it_freed() {
         ["waits.bin"],
         "the deleted one never comes back by the queue"
     );
+}
+
+#[test]
+fn a_deletion_the_system_refuses_never_says_the_model_is_not_installed() {
+    // D222 2: the file still on disk — no right on its folder, a program holding it —, the row says to check the folder.
+    let folder = tempfile::tempdir().unwrap();
+    let absent = model::delete(&folder.path().join("gone.bin")).unwrap_err();
+    assert_eq!(model::undeleted(&absent), Failure::ModelAbsent);
+    let refused = io::Error::from(io::ErrorKind::PermissionDenied);
+    assert_eq!(model::undeleted(&refused), Failure::MeetingFile);
 }
 
 #[test]

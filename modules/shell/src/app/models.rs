@@ -267,7 +267,7 @@ pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), 
     let to = models_folder().join(&file);
     let _saving = shell.saving.lock().unwrap();
     let settings = shell.read_or_told()?;
-    model::delete(&to).map_err(|error| shell.told(Failure::ModelAbsent, error))?;
+    model::delete(&to).map_err(|error| shell.told(model::undeleted(&error), error))?;
     let kept = settings.clone().model_deleted(&to);
     if kept != settings {
         shell.write_or_told(&kept)?;

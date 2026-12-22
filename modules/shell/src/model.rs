@@ -200,6 +200,15 @@ pub fn delete(to: &Path) -> io::Result<u64> {
     Ok(bytes)
 }
 
+/// Why a deletion was refused: no such file, or a file the system keeps — no right on its folder, a program
+/// holding it —, never said « not installed » (D222).
+pub fn undeleted(error: &io::Error) -> crate::words::Failure {
+    match error.kind() {
+        io::ErrorKind::NotFound => crate::words::Failure::ModelAbsent,
+        _ => crate::words::Failure::MeetingFile,
+    }
+}
+
 /// Why a fetch did not put the model in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
