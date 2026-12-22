@@ -118,8 +118,10 @@ function voicesQuestion(session, given, words, same) {
   const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
   const key = JSON.stringify([given, open]);
   const kept = same && document.getElementById("voices-asked");
-  if (kept && kept.dataset.key === key) return kept;
   const region = kept || element("section", "voices-asked");
+  // The voices made since this page was drawn: it is drawn again to show them (`readMakings`).
+  region.dataset.made = String(makings?.voices_made[name] ?? 0);
+  if (kept && kept.dataset.key === key) return kept;
   region.id = "voices-asked";
   region.dataset.key = key;
   // One live line, the same node from the question to its answer (ines' review of #1722): it asks, then says what was
@@ -150,14 +152,21 @@ function voicesQuestion(session, given, words, same) {
     document.getElementById(focus)?.focus();
   };
   if (open === "said") {
-    line.replaceChildren(icon("users"), element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given)));
-    line.lastChild.id = "voices-said";
+    const answered = element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given));
+    answered.id = "voices-said";
+    const said = element("span");
+    said.append(answered);
+    line.replaceChildren(icon("users"), said);
     const change = element("button", "button secondary", words.voices_change);
     change.type = "button";
     change.id = "voices-change";
     change.setAttribute("aria-describedby", "voices-said");
     change.addEventListener("click", () => reopen("ask", given > 4 ? "voices-more" : given ? `voices-${given}` : "voices-1"));
-    return show(true, change);
+    // One voice is told from none: nothing is offered for it (#1795).
+    if (given === 1) return show(true, change);
+    show(true, change, element("div", "voices-offer"));
+    paintVoicesOffer(region);
+    return region;
   }
   // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
   if (line.textContent !== words.voices_asked) line.replaceChildren(words.voices_asked);
@@ -244,6 +253,53 @@ function voicesQuestion(session, given, words, same) {
   });
   set.append(hint, group);
   return show(false, set);
+}
+
+// #1795: under the number given, the voices' two files offered while they are not here — nothing is fetched before the
+// press. What they are for, then why their fetch failed, is said by the region's one live line, with the number; the
+// button becomes its progress (D165), one for both files. Another model on its way first, it waits its turn, in words.
+// Gone once they came, the focus it held on « Modifier », never the page's start (WCAG 2.2 SC 2.4.3).
+function paintVoicesOffer(region = document.getElementById("voices-asked")) {
+  const holder = region?.querySelector(".voices-offer");
+  if (!holder || makings === null) return;
+  const shown = makings.voices_offer;
+  const coming = shown?.state === "coming" ? { file: "voices", held: shown.held, bytes: shown.bytes } : null;
+  const key = JSON.stringify(shown && [shown.state, shown.said, coming ? null : shown.missing]);
+  if (holder.dataset.key === key) return measuredAgain(holder, coming);
+  holder.dataset.key = key;
+  const focused = holder.contains(document.activeElement);
+  holder.hidden = !shown;
+  const said = region.querySelector("#voices-said").parentElement;
+  const need = shown && (shown.state === "failed" ? shown.said : words.voices_needed);
+  // The same words kept as they are: a status whose text is written again is said again (ines, #1722).
+  if (!shown) while (said.childNodes.length > 1) said.lastChild.remove();
+  else if (said.childElementCount === 1) said.append(" ", element("span", "need", need));
+  else if (said.lastElementChild.textContent !== need) said.lastElementChild.textContent = need;
+  holder.replaceChildren(...(shown ? voicesFetch(shown, coming) : []));
+  if (focused) (document.getElementById("voices-fetch") ?? document.getElementById("voices-change"))?.focus();
+}
+function voicesFetch(shown, coming) {
+  if (shown.state === "waiting") {
+    const waits = element("span", "says", words.model_coming);
+    waits.id = "voices-fetch";
+    waits.tabIndex = -1;
+    return [waits];
+  }
+  const fetch_ = element("button", "button secondary", shown.state === "failed" ? words.try_again : fill(words.first_download, size(shown.missing, words)));
+  fetch_.type = "button";
+  fetch_.id = "voices-fetch";
+  fetch_.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101).
+    const place = placeOf();
+    waiting(fetch_, true);
+    await window.__TAURI__.core.invoke("voices_fetch").catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+  if (!coming) return [fetch_];
+  const says = element("span", "says");
+  says.id = "voices-fetch-from";
+  return [measured(fetch_, says, words.fetching_voices, coming), says];
 }
 
 function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on, after_offered }, words) {

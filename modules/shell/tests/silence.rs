@@ -105,6 +105,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         "returns no `Result`: it cannot fail, and ends what it can — the panel's close, and a close of what opened after the panel closed",
     ),
     (
+        "voices_fetch",
+        1,
+        "returns no `Result`: how the fetch goes is said where it is asked, on the meeting's page (#1795)",
+    ),
+    (
         "model_fetch",
         1,
         "returns no `Result`: how the fetch goes is said where it is shown",

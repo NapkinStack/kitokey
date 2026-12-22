@@ -109,9 +109,9 @@ pub(crate) fn transcribe_next(app: &AppHandle) {
         let settings = shell.settings();
         let next = {
             let mut waiting = shell.waiting.lock().unwrap();
-            let at = waiting.iter().position(|(folder, again, _)| {
-                matches!(again, Some(Again::Model(_))) || !default_model_missing_for(&own(&settings, folder), folder)
-            });
+            let at = waiting
+                .iter()
+                .position(|(folder, again, _)| may_begin(&settings, folder, again.as_ref()));
             let next = at.and_then(|at| waiting.remove(at));
             // Said taken, with its token: « Annuler » meanwhile cancels it (D92).
             *shell.promoted_transcript.lock().unwrap() = next.as_ref().map(|(folder, _, token)| (folder.clone(), token.clone()));
@@ -129,6 +129,11 @@ pub(crate) fn transcribe_next(app: &AppHandle) {
             return;
         }
     }
+}
+
+/// Whether a transcript in line begins when its turn comes: one made with the default model waits for it, missing.
+pub(crate) fn may_begin(settings: &Settings, folder: &Path, again: Option<&Again>) -> bool {
+    matches!(again, Some(Again::Model(_))) || !default_model_missing_for(&own(settings, folder), folder)
 }
 
 /// Made again as a Refaire… asked; one that cannot begin says why on its page.

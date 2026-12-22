@@ -70,6 +70,12 @@ pub struct Window {
     pub voices_given_one: &'static str,
     /// Shows: the question answered, 2 or more. When: kept. At most: one line. Placeholders: {} the number.
     pub voices_given: &'static str,
+    /// Shows: after the answer, 2 or more, in its line; the button that downloads them, its size in it, under it (#1795).
+    /// When: the voices engine is not on this computer. At most: two lines. Placeholders: none.
+    pub voices_needed: &'static str,
+    /// Shows: the name of that download's progress, for a screen reader. When: it is on its way. At most: one line.
+    /// Placeholders: none.
+    pub fetching_voices: &'static str,
     /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
     /// Placeholders: none.
     pub voices_change: &'static str,
@@ -279,6 +285,8 @@ pub fn window(language: Language) -> Window {
             voices_exact_refused: "Enter a number from 5 to 20.",
             voices_given_one: "1 person was talking to you.",
             voices_given: "{} people were talking to you.",
+            voices_needed: "Their voices are told apart on this computer. Download the voices engine once.",
+            fetching_voices: "Downloading the voices engine",
             voices_change: "Change",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             settings: "Settings",
@@ -372,6 +380,8 @@ pub fn window(language: Language) -> Window {
             voices_exact_refused: "Saisissez un nombre de 5 à 20.",
             voices_given_one: "1 personne vous parlait.",
             voices_given: "{} personnes vous parlaient.",
+            voices_needed: "Leurs voix se distinguent sur cet ordinateur. Téléchargez le moteur des voix une seule fois.",
+            fetching_voices: "Téléchargement du moteur des voix",
             voices_change: "Modifier",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             settings: "Réglages",
