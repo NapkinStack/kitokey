@@ -359,14 +359,13 @@ function paintModel(state = document.getElementById("model-state")) {
 }
 
 // D222, D218's screen 9: the sidebar's line while the engines arrive — how far, « Cancel » —, its tooltip saying recording
-// already works; stopped short of the default model, « Resume ». Said once a fetch was seen in this window: none
-// asked, none said.
-let fetchSeen = false;
+// already works; the default model asked for and stopped short, « Resume ».
+// The focus on its button stays on what replaces it; the line gone, on the control after.
 function paintArriving(line = document.getElementById("engines-arriving")) {
   if (!line || makings === null) return;
   const coming = makings.model_fetching;
-  fetchSeen ||= coming !== null;
-  const kind = coming ? "coming" : fetchSeen && makings.model_needed ? "stopped" : "";
+  const kind = coming ? "coming" : makings.model_stopped ? "stopped" : "";
+  const held = line.contains(document.activeElement);
   line.hidden = kind === "";
   if (line.dataset.kind !== kind) {
     line.dataset.kind = kind;
@@ -395,6 +394,7 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
       line.replaceChildren(lead, element("span", "what", words.engines_arriving), element("strong", "share"), answer, bar, now);
     } else if (kind === "stopped") line.replaceChildren(lead, element("span", "what", words.engines_stopped), answer);
     else line.replaceChildren();
+    if (held) (kind ? answer : document.getElementById("settings-link")).focus();
   }
   if (!coming) return;
   const share = shareOf(coming);

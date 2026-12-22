@@ -245,8 +245,14 @@ fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
     model::ended(&at("wrong"), &Err(model::Failed::NotPublished("another file".into())));
     model::ended(&at("full"), &Err(model::Failed::NoRoom { needed: 2, free: 1 }));
     assert_eq!(model::asked(folder.path()), ["cut"]);
+    // D222 3: « Resume » is said of what stopped short alone, until it is asked for again.
+    let stopped = || files.iter().filter(|file| model::stopped(&at(file))).cloned().collect::<Vec<_>>();
+    assert_eq!(stopped(), ["cut", "wrong", "full"]);
+    model::ask(folder.path(), &files[..1]);
+    assert_eq!(stopped(), ["wrong", "full"]);
     // Cancelled while it waits its turn: nothing runs yet, and it is not taken up.
     model::cancel(&at("cut"));
+    assert_eq!(stopped(), ["cut", "wrong", "full"]);
     assert!(model::asked(folder.path()).is_empty());
     assert!(!at("asked").exists(), "nothing asked for any more leaves no file beside the models");
 }
@@ -315,4 +321,37 @@ fn a_cancel_while_the_whole_file_is_checked_keeps_it_out_of_its_place() {
     });
     assert_eq!(outcome, Err(model::Failed::Cancelled));
     assert!(!to.exists() && !model::part(&to).exists());
+}
+
+/// A fetch cancelled once its request is in, the host then answering `answer` and closing.
+fn cancelled_then(answer: &'static str) -> (Result<(), model::Failed>, bool) {
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/model.bin", listener.local_addr().unwrap());
+    let pressed = to.clone();
+    let host = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = BufReader::new(stream.try_clone().unwrap());
+        assert!(request.lines().any(|line| line.unwrap().is_empty()));
+        model::cancel(&pressed);
+        stream.write_all(answer.as_bytes()).unwrap();
+    });
+    let outcome = model::fetch_checked(&published(&file()), &address, &to, &mut |_| {});
+    host.join().unwrap();
+    let kept = model::part(&to).exists();
+    model::ended(&to, &outcome);
+    (outcome, kept)
+}
+
+#[test]
+fn a_fetch_cancelled_then_refused_or_cut_by_the_host_is_the_persons_cancel_and_keeps_nothing() {
+    // D222 1 (ines on #1806): the host's failure came after the person's gesture — no failure is said for it.
+    for answer in [
+        "HTTP/1.1 503 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Length: 300000\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Length: 300000\r\nConnection: close\r\n\r\nabcdefgh",
+    ] {
+        assert_eq!(cancelled_then(answer), (Err(model::Failed::Cancelled), false), "{answer}");
+    }
 }

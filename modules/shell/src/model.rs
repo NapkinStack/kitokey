@@ -59,7 +59,16 @@ static CANCELLED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::ne
 /// and is not taken up at the next start (D221). It holds until that fetch `ended`, whatever it is at (D222).
 pub fn cancel(to: &Path) {
     CANCELLED.lock().unwrap().push(to.to_owned());
+    STOPPED.lock().unwrap().push(to.to_owned());
     forget(to);
+}
+
+/// The files asked for since the start that stopped short — cancelled, even waiting their turn, cut or refused.
+static STOPPED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether `to` was asked for and stopped short, and not asked for again since (D222): « Resume » is for it alone.
+pub fn stopped(to: &Path) -> bool {
+    STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
 }
 
 /// Whether the fetch to `to` was cancelled, and has not ended since.
@@ -88,6 +97,10 @@ pub fn asked(folder: &Path) -> Vec<String> {
 /// Keeps that the person asked for `files`, before anything of them is fetched. A folder that cannot be written
 /// is said by the fetch itself.
 pub fn ask(folder: &Path, files: &[String]) {
+    STOPPED
+        .lock()
+        .unwrap()
+        .retain(|to| !files.iter().any(|file| *to == folder.join(file)));
     let _asking = ASKING.lock().unwrap();
     let mut all = asked(folder);
     all.extend(files.iter().filter(|file| !asked(folder).contains(file)).cloned());
@@ -131,6 +144,9 @@ fn keep(folder: &Path, all: &[String]) {
 /// spent with it.
 pub fn ended(to: &Path, outcome: &Result<(), Failed>) {
     spent(to);
+    if outcome.is_err() {
+        STOPPED.lock().unwrap().push(to.to_owned());
+    }
     if !matches!(outcome, Err(Failed::Cut(_))) {
         forget(to);
     }
@@ -242,9 +258,11 @@ pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn
 /// As `fetch`, saying why it failed: cut, or not the published file.
 pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
     let outcome = received(published, address, to, progress);
-    if matches!(outcome, Err(Failed::Cancelled)) {
+    // Cancelled, then cut or refused by the host: the person's gesture came first, no failure (D222).
+    if outcome.is_err() && cancelled(to) {
         // Here, the file closed: Windows removes none still open.
         let _ = fs::remove_file(part(to));
+        return Err(Failed::Cancelled);
     }
     outcome
 }
