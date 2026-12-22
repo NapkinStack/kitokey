@@ -59,7 +59,7 @@ const { showFirstRun } = new Function(
   "document", "window", "element", "fill", "icon", "size", "emptyPicture", "levelTrack", "setInterval", "clearInterval", "location", "waiting",
   fs.readFileSync(process.argv[1], "utf8") + "; return { showFirstRun };",
 )(document, window, element, fill, () => new Node_("svg"), (n) => `${n} B`, () => new Node_("svg"), () => new Node_("span"),
-  (act) => ticks.push(act), () => {}, { hash: "" }, (one, on) => one.setAttribute("aria-disabled", on));
+  (act) => (ticks.push(act), act), (act) => ticks.includes(act) && ticks.splice(ticks.indexOf(act), 1), { hash: "" }, (one, on) => one.setAttribute("aria-disabled", on));
 const settled = () => new Promise((done) => setTimeout(done, 5));
 const seen = () => {
   const by = (id) => document.getElementById(id);
@@ -85,20 +85,22 @@ const seen = () => {
       if (held) { steps.push(seen()); continue; }
       button.on.click({ detail: step.detail ?? 0 });
     }
-    if (step.read) read = step.read;
+    if ("read" in step) read = step.read;
+    if (step.left) welcome.replaceChildren();
+    if (step.again) await showFirstRun(words);
     await settled();
     // What the screen shows as it is drawn, before the shell is read again.
     const chip = document.getElementById("first-engines");
     const drawn = chip && !chip.hidden ? chip.textContent : null;
-    for (const tick of ticks) await tick();
+    for (const tick of [...ticks]) await tick();
     steps.push({ ...seen(), drawn });
   }
   console.log(JSON.stringify(steps));
 })();
 "##;
 
-/// The first screen drawn while the shell says `read`, then each of `steps` — a button pressed, or what the shell
-/// says next —, and what shows after each. None where Node is not there.
+/// The first screen drawn while the shell says `read`, then each of `steps` — a button pressed, what the shell says
+/// next, the first run left or opened again —, and what shows after each. None where Node is not there.
 fn after(read: Value, steps: Value) -> Option<Vec<Value>> {
     let page = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/first-run.js");
     let Ok(output) = Command::new("node")
@@ -200,6 +202,30 @@ fn the_sound_screen_says_how_far_the_models_came_as_it_is_drawn() {
     let Some(seen) = after(missing(), steps) else { return };
     assert_eq!(seen[2]["screen"], "first-sound");
     assert_eq!(seen[2]["drawn"], "20 %");
+}
+
+#[test]
+fn the_sound_screen_drawn_before_the_shell_answers_says_nothing_came_yet() {
+    // #1818: « Continue » pressed before how far the models came was read once.
+    let steps = json!([{ "press": "first-next", "read": null }, { "press": "first-next" }]);
+    let Some(seen) = after(missing(), steps) else { return };
+    assert_eq!(seen[1]["screen"], "first-sound");
+    assert_eq!(seen[1]["drawn"], "0 %");
+}
+
+#[test]
+fn the_setup_run_again_once_every_model_came_keeps_no_place_on_the_sound_screen() {
+    // #1818: the share the first setup read is not the second's.
+    let steps = json!([
+        { "press": "first-next" },
+        { "left": true },
+        { "read": { "first_bytes": 0, "model_fetching": null }, "again": true },
+        { "press": "first-next" },
+    ]);
+    let Some(seen) = after(missing(), steps) else { return };
+    assert_eq!(seen[2]["screen"], "first-promise");
+    assert_eq!(seen[3]["screen"], "first-sound");
+    assert_eq!(seen[3]["drawn"], Value::Null);
 }
 
 #[test]
