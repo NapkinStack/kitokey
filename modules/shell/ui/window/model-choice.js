@@ -52,6 +52,9 @@ async function minutesOffered(shown, place, provider) {
 function chooseModel(words, { cards, others, used }) {
   const back = document.activeElement;
   let picked = used;
+  // Two of the list read the same without their maker or their date: each then says its id under its name (WCAG 2.4.6).
+  const named = others.map(modelSaid);
+  const twice = (id) => named.filter((name) => name === modelSaid(id)).length > 1;
   let step = cards.length && !others.includes(used) ? 0 : 1;
   const dialog = element("dialog", "dialog model-choice");
   const heading = element("h2", "", words.model_choice_title);
@@ -92,7 +95,7 @@ function chooseModel(words, { cards, others, used }) {
       await readMakings();
       await refresh();
     }))
-      : others.map((id) => choice("model-other", id, [modelSaid(id), ""], id === picked, false))));
+      : others.map((id) => choice("model-other", id, [modelSaid(id), twice(id) ? id : ""], id === picked, false))));
     toOthers.hidden = step === 1 || !others.length;
     toCards.hidden = step === 0 || !cards.length;
     use.disabled = !body.querySelector("input:checked");

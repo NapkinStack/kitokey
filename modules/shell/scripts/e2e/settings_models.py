@@ -37,7 +37,8 @@ def minutes_model_cards(now: dt.datetime) -> None:
     curated = ["openai/gpt-6.2-sol", "openai/gpt-6-luna", "openai/gpt-6.3-astra"]
     largest, weights = "Qwen3-14B-Q4_K_M.gguf", b"GGUF" * 500_000
     code = ["qwen/qwen3-coder", "openai/gpt-5-codex", "mistralai/codestral-2508"]
-    rest = [f"maker/model-{letter}" for letter in "abcdefghijklmn"]
+    # Two that read the same once their date is left out.
+    rest = [*(f"maker/model-{letter}" for letter in "abcdefghijkl"), "openai/gpt-4o", "openai/gpt-4o-2024-08-06"]
     twenty = [*curated, *code, *rest]
 
     class Service(http.server.BaseHTTPRequestHandler):
@@ -110,6 +111,18 @@ def minutes_model_cards(now: dt.datetime) -> None:
             said = "return document.querySelector('#engine-cards-write [data-where=here] .model b')?.textContent"
             kept = wait_for(browser, lambda b: f'minutes_model = "{other}"' in written() and b.execute_script(said) == "Qwen3 4B", 5)
             check("another model used: saved, and named on this computer's card", kept, [written(), browser.execute_script(said)])
+            # « Annuler » after another choice keeps nothing; the recommended one names no model: it goes on following this computer (D226).
+            before = written()
+            opened(browser)
+            take(browser, largest)
+            press(browser, "model-choice-cancel")
+            check("« Annuler » after another choice: closed, nothing saved", closed(browser) and written() == before, written())
+            opened(browser)
+            take(browser, LLM_MODEL)
+            press(browser, "model-choice-use")
+            check("the recommended model used again: no model named in settings.toml (D226)",
+                  wait_for(browser, lambda b: "minutes_model" not in written() and "minutes_provider" not in written() and b.execute_script(said) == "Qwen3 8B", 5),
+                  [written(), browser.execute_script(said)])
             # One not on this computer: chosen, its own download offered in place, and fetched under its own name.
             opened(browser)
             take(browser, largest)
@@ -162,12 +175,23 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = dialog(browser)
             check("« Autres modèles »: the fourteen others, none of the three made for code, none chosen, nothing to use yet",
                   got.get("ids") == rest and got["checked"] == [] and not got["use"] and got["buttons"] == ["Retour", "Annuler", "Utiliser ce modèle"], got)
+            labels = browser.execute_script("return [...document.querySelectorAll('dialog.model-choice .models label')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())")
+            check("two models that read the same without their date: told apart by their id, each line its own (WCAG 2.4.6)",
+                  len(set(labels)) == 14 and "openai/gpt-4o-2024-08-06" in labels[-1] and "/" not in labels[0], labels)
             found = axe_violations(browser)
             check("fr, light: the list's step, no violation of axe's WCAG 2.2 A and AA rules", bool(got) and found == [], found)
             take(browser, rest[1])
             shot(browser, "d224-others-fr-light")
+            press(browser, "model-choice-back")
+            press(browser, "model-choice-others")
+            check("back to the cards, then the list again: the choice made there kept", wait_for(browser, lambda b: dialog(b).get("checked") == [rest[1]] and dialog(b)["use"], 3), dialog(browser))
             press(browser, "model-choice-use")
             check("a model of the list used: saved with its service", wait_for(browser, lambda b: f'minutes_model = "{rest[1]}"' in written(), 5), written())
+            wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-change"), 5)
+            got = opened(browser)
+            check("a model of the list in use: the dialog opens on the list, that one checked and focused",
+                  got.get("ids") == rest and got["checked"] == [rest[1]] and got["focus"] == rest[1], got)
+            press(browser, "model-choice-cancel")
         # A server of one's own, on this computer, nothing of it curated.
         window = Window(meetings, "en_GB.UTF-8", f'reminder = false\nminutes_provider = "{host}/own/v1"\nminutes_model = "own-small"\n', env=engine)
         with window as browser:

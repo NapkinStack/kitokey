@@ -217,8 +217,9 @@ struct Shell {
     /// What had left before a meeting was said confidential, and to which host: said on its page
     /// while it stays so, until Kitokey quits (D60).
     left: Mutex<HashMap<PathBuf, Vec<Left>>>,
-    /// Confidential meetings whose minutes wait for Kitokey's own engine's model (D60, D219).
-    llm_waiting: Mutex<std::collections::HashSet<PathBuf>>,
+    /// The meetings whose minutes wait for a model of Kitokey's own engine, and its file: a meeting's own choice may
+    /// be another than the settings' (D60, D219, D224).
+    llm_waiting: Mutex<HashMap<PathBuf, String>>,
     /// The model is coming.
     fetching: Mutex<bool>,
     /// The model being fetched, by its file, and how far: the bytes held, of how many (D37).

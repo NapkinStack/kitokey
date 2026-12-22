@@ -248,10 +248,10 @@ fn llm_fetch_now(app: &AppHandle, file: &str, resumed: bool) -> bool {
         if model::told(&outcome, resumed) {
             tell(app, &notice);
         }
-        // The minutes that waited for an engine on this computer: made now, as they were asked (D60, D226).
+        // The minutes that waited for this model: made now, as they were asked (D60, D226).
         if outcome.is_ok() {
-            let waited: Vec<PathBuf> = shell.llm_waiting.lock().unwrap().iter().cloned().collect();
-            for folder in waited {
+            let waited = shell.llm_waiting.lock().unwrap().clone();
+            for (folder, _) in waited.into_iter().filter(|(_, model)| model == file) {
                 let chosen = shell.minutes_tried.lock().unwrap().get(&folder).cloned().flatten();
                 write_minutes_from(app, folder, None, chosen, true, Cancel::default());
             }

@@ -12,10 +12,9 @@ function minutesState(name) {
   const waiting = makings.minutes_waiting.indexOf(name);
   if (waiting >= 0) return { kind: "waiting", before: waiting + 1 };
   if (makings.awaiting[name] !== undefined) return { kind: "awaiting", host: makings.awaiting[name] };
-  // Confidential, waiting for Kitokey's own engine's model (D60, D219): offered when it can be fetched (#1461).
-  if (makings.llm_waiting.includes(name)) {
-    return { kind: "engine", busy: makings.model_fetching !== null, llm: llmShown() };
-  }
+  // Waiting for a model of Kitokey's own engine, its own (D60, D219, D224): offered when it can be fetched (#1461).
+  const offer = makings.llm_waiting[name];
+  if (offer !== undefined) return { kind: "engine", busy: makings.model_fetching !== null, offer, llm: llmShown(offer) };
   if (makings.failed[name] !== undefined) return { kind: "failed", why: makings.failed[name], said: makings.failed_said[name] };
   // Cancelled by the user (D92): said, until it is made again.
   if (makings.stopped[name] === "minutes") return { kind: "stopped" };
@@ -140,7 +139,7 @@ function drawState(said, shown, of, offered) {
       const lead = shown.llm.state === "failed" ? [] : [element("span", "what", words.llm_needed)];
       // Its button drawn anew by a later reading — a failure said after the click's own — keeps the focus it held (#1461).
       const held = said.contains(document.activeElement);
-      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch"));
+      said.replaceChildren(...lead, ...llmDrawn(shown.llm, "llm-fetch", shown.offer));
       // Become its progress, the focus on it (D101, D165): never left to the page's start.
       if (held) said.querySelector("button, .measured")?.focus();
     } else said.replaceChildren(element("span", "what", words.confidential_engine_missing));
@@ -325,8 +324,8 @@ function modelFetch(busy = false, said = words.model_offer, coming = null) {
 }
 
 // `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
-// comes (D165), or why it failed. `offer`: the one the settings name, or a row's own (D224).
-function llmShown(offer = makings?.llm_offer) {
+// comes (D165), or why it failed. `offer`: the one a meeting waits for, or a row's own (D224).
+function llmShown(offer) {
   const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
   if (!offer) return null;
   if (coming) return { state: "far" };
@@ -336,7 +335,7 @@ function llmShown(offer = makings?.llm_offer) {
 }
 
 // What `llmShown` says, drawn: how far, or the control that fetches it — after why it failed, Try again.
-function llmDrawn(shown, id, offer = makings.llm_offer) {
+function llmDrawn(shown, id, offer) {
   const fetch = () => window.__TAURI__.core.invoke("llm_fetch", { file: offer.file });
   if (shown.state === "failed") {
     const again = element("button", "button secondary", words.try_again);

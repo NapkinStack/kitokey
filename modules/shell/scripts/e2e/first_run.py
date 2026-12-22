@@ -373,6 +373,9 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         shares = [share for _, share in said]
         check("several models one after the other: the sidebar's share is of them all, it never goes back nor leaves between two (D222 3)",
               whole(folder, bodies) and len(set(shares)) > 5 and shares == sorted(shares) and max(shares) > 80, shares)
+        saved = window.file.read_text() if window.file.exists() else ""
+        check("the first run gone through, nothing chosen: no model named in settings.toml, so that « Recommandé » follows this computer (D226, D224)",
+              "minutes_provider" not in saved and "minutes_model" not in saved, saved)
         # Each deleted at the keyboard: the focus stays in its row, on the download it offers again (D222 2, WCAG 2.4.3).
         press(browser, "settings-link")
         wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)

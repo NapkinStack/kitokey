@@ -86,8 +86,9 @@ pub(crate) fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host
     Ok(())
 }
 
-/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
-/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
+/// Written on this computer instead, for these minutes and the next ones (D219): saved as Settings' « Sur cet
+/// ordinateur » saves it, no model named, so that « Recommandé » goes on following this computer (D226); nothing is
+/// agreed to, nothing leaves.
 #[tauri::command]
 pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
     let folder = session_folder(&shell, &name)?;
@@ -97,8 +98,8 @@ pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: Strin
     {
         let _saving = shell.saving.lock().unwrap();
         let mut settings = shell.read_or_told()?;
-        settings.minutes_provider = Some(llm::MARKER.to_string());
-        settings.minutes_model = Some(llm::model().to_string());
+        settings.minutes_provider = None;
+        settings.minutes_model = None;
         shell.write_or_told(&settings)?;
         *shell.settings.lock().unwrap() = settings;
     }
@@ -562,6 +563,9 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
             }
         }
     }
+    if matches!(change.here, Some(Job::Write)) {
+        writer_chosen(&shell, &settings);
+    }
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
@@ -759,9 +763,8 @@ pub(crate) async fn minutes_saved(
         settings.minutes_provider = Some(provider.trim().to_string());
         settings.minutes_model = Some(model.trim().to_string());
         shell.write_or_told(&settings)?;
+        writer_chosen(&shell, &settings);
         *shell.settings.lock().unwrap() = settings;
-        // Another may write now: offered again on their page, a confidential meeting's alone still waiting (D226).
-        shell.llm_waiting.lock().unwrap().retain(|folder| confidential::marked(folder));
         (host, key)
     };
     // Saved: the key now, away from the window and the tray — the keyring may ask the user first.

@@ -567,9 +567,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
-    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there, and
-    # named by the minutes, even where the meeting chose the larger one before.
-    with started(f"{address} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
+    # On a computer of 8 GB, no model named, cut then taken up: what comes is kept as the model « Recommandé » is there,
+    # and named by the minutes.
+    larger, smaller = "Qwen3-8B-Q4_K_M.gguf", "Qwen3-4B-Q4_K_M.gguf"
+    with started(f"{address.replace(larger, smaller)} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
         offered(browser)
         cuts.append(1_200_000)
         press(browser, "llm-fetch")
@@ -580,24 +581,22 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         said = lambda: next(iter(re.findall(r"^model: (.*)$", (meeting / "minutes.md").read_text(), re.M)), "") if (meeting / "minutes.md").is_file() else ""
         wait_for(browser, lambda b: said(), 30)
         kept = sorted(p.name for p in models.iterdir())
-        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
-              cut and kept == [said()] == ["Qwen3-4B-Q4_K_M.gguf"], [cut, said(), kept])
+        check("a computer of 8 GB, no model named: the model fetched is kept as Qwen3-4B, and the minutes that waited name it (D226)",
+              cut and kept == [said()] == [smaller], [cut, said(), kept])
         wait_for(browser, lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => m.minutes === null)"), 10)
-        (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": "Qwen3-8B-Q4_K_M.gguf"}}))
-        (meeting / "minutes.md").unlink()
-        browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
-        wait_for(browser, lambda b: said(), 30)
-        check("a computer of 8 GB, the meeting's own choice Qwen3-8B: its minutes name Qwen3-4B, which wrote them (D226)", said() == "Qwen3-4B-Q4_K_M.gguf", said())
         refused = browser.execute_script("return window.__TAURI__.core.invoke('model_delete', {file: 'Qwen3-4B-Q4_K_M.gguf'}).then(() => null, (why) => String(why))")
         check("a computer of 8 GB: Qwen3-4B deleted leaves the disk (D222 2, D226)", refused is None and not any(models.iterdir()), [refused, sorted(p.name for p in models.iterdir())])
-    # Updated on a computer of 8 GB: Qwen3-8B named before, by the meeting or by Settings, and Qwen3-4B not here.
-    larger, invoke = "Qwen3-8B-Q4_K_M.gguf", "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
+    # On a computer of 8 GB, Qwen3-8B named, by the meeting or by Settings, and not here: it is the one waited for and the
+    # one that writes, though Qwen3-4B, « Recommandé » there, is here (D224).
+    (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": LLM_MARKER, "model": larger}}))
+    invoke = "return window.__TAURI__.core.invoke(arguments[0], arguments[1]).then(() => null, (why) => String(why))"
     toml = lambda provider: f'minutes_provider = "{provider}"\nminutes_model = "{larger}"\n'
     # Of the makings, whether this meeting waits for the engine, and whether its last summary is said failed.
-    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [m.llm_waiting.includes(arguments[0]), arguments[0] in m.failed])", meeting.name)
+    held = lambda b: b.execute_script("return window.__TAURI__.core.invoke('makings').then((m) => [arguments[0] in m.llm_waiting, arguments[0] in m.failed])", meeting.name)
     for who, named in (("the confidential meeting", ""), ("Settings", toml(LLM_MARKER)), ("Refaire…, Settings naming another", toml("http://127.0.0.1:9/v1"))):
         for file in (meeting / "minutes.md", *models.iterdir()):
             file.unlink(missing_ok=True)
+        (models / smaller).write_bytes(b"GGUF")
         with started(f"{address} {len(body)} {sha}", named, KITOKEY_MEMORY="8000000000") as browser:
             if who.startswith("Refaire"):
                 # Its summary failed by Settings' writer first: a wait that follows takes that failure away.
@@ -626,12 +625,28 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
                 check("the writer chosen again in Settings: the summary waits for the engine no longer, it is offered anew (D226)",
                       freed and shown, [freed, shown, browser.execute_script(state)])
             shown and (press(browser, "llm-fetch"), wait_for(browser, lambda b: said(), 30))
-            check(f"a computer of 8 GB, Qwen3-8B named by {who}, Qwen3-4B not here: its download offered, then the minutes written with it (D226)",
-                  shown and said() == "Qwen3-4B-Q4_K_M.gguf", [bool(shown), said(), browser.execute_script(state)])
+            check(f"a computer of 8 GB, Qwen3-8B named by {who}, not here: its download offered, then the minutes written with it, never with Qwen3-4B (D224)",
+                  shown and said() == larger and (models / smaller).read_bytes() == b"GGUF", [bool(shown), said(), browser.execute_script(state)])
             check(f"named by {who}: once written, the summary waits for the engine no longer, so no later download writes it again (#1824)",
                   bool(said()) and held(browser)[0] is False, [said(), held(browser)])
         (meeting / "models.json").unlink(missing_ok=True)
         (meeting / "confidential").unlink(missing_ok=True)
+    # The model waited for given up for « Recommandé », here: nothing waits any longer, confidential or not.
+    for confidential in (False, True):
+        for file in (meeting / "minutes.md", *models.iterdir()):
+            file.unlink(missing_ok=True)
+        (models / smaller).write_bytes(b"GGUF")
+        if confidential:
+            (meeting / "confidential").touch()
+        with started(f"{address} {len(body)} {sha}", toml(LLM_MARKER), KITOKEY_MEMORY="8000000000") as browser:
+            waited = offered(browser) and held(browser)[0]
+            refused = browser.execute_script(invoke, "settings_saved", {"change": {"here": "write"}})
+            freed = wait_for(browser, lambda b: held(b)[0] is False, 5)
+            browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})
+            wait_for(browser, lambda b: said(), 30)
+            check(f"Qwen3-8B waited for, then « Recommandé » taken{', the meeting confidential' if confidential else ''}: it waits no longer, and is written with Qwen3-4B, here (D224, D226)",
+                  waited and refused is None and freed and said() == smaller, [waited, refused, held(browser), said()])
+    (meeting / "confidential").unlink(missing_ok=True)
     server.shutdown()
 
 
