@@ -46,6 +46,14 @@ jobs:
           # The commit before, to see what changed (main is merged by squash; a pull request's ref is its merge).
           fetch-depth: 2
 
+      # TEMPORARY (D140), removed before this pull request is ready: the trial, then a stop that spares the build.
+      - name: The two keys, tried
+        timeout-minutes: 6
+        run: |
+          bash modules/install/scripts/keys-trial.sh
+          echo "::error::stopped on purpose after the trial: read its notices"
+          exit 1
+
       # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
