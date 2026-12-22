@@ -165,7 +165,7 @@ async function redoDialog(session, words, step, corrected = false) {
   models.id = "redo-dialog-models-said";
   models.textContent = [
     offered.unreadable ?? "",
-    offered.gone.includes(step) ? (writing ? words.models_gone_minutes : words.models_gone_transcription) : "",
+    ...offered.gone.filter((one) => one.step === step).map((one) => standInSaid(words, one)),
     offered.unused.includes(step) ? words.models_unused_confidential : "",
   ].filter(Boolean).join(" ");
   models.hidden = models.textContent === "";

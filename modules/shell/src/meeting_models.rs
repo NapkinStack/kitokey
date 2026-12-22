@@ -13,7 +13,11 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::settings::{Engine, Settings};
+use crate::{
+    confidential, engines, providers,
+    settings::{Engine, Settings},
+    transcription::Hearer,
+};
 
 /// The file's name, in the meeting's folder.
 pub const FILE: &str = "models.json";
@@ -58,6 +62,25 @@ pub enum Step {
     Transcription,
     /// A provider neither the one Settings set nor on this computer.
     Minutes,
+}
+
+/// Where what stands in runs, as a page says it: a service Kitokey offers by its name, any other address the
+/// server chosen in Settings — whose it is, Kitokey does not know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    Here,
+    Service(String),
+    Server,
+}
+
+/// What makes a step whose own choice is gone (D225, #969): Settings' model, and where it runs — whether the meeting
+/// leaves this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StandIn {
+    pub step: Step,
+    pub model: String,
+    pub place: Place,
 }
 
 /// Settings as this meeting is made with them, and the steps whose own choice is gone.
@@ -196,7 +219,7 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
         }
     }
     if let Some(Writer { provider, model }) = &models.minutes {
-        if settings.minutes_provider.as_deref() == Some(provider.as_str()) || crate::providers::local(provider) {
+        if settings.minutes_provider.as_deref() == Some(provider.as_str()) || providers::local(provider) {
             made.minutes_provider = Some(provider.clone());
             made.minutes_model = Some(model.clone());
         } else {
@@ -204,4 +227,53 @@ pub fn applied(settings: &Settings, models: &Models, listed: &[PathBuf]) -> Appl
         }
     }
     Applied { settings: made, gone }
+}
+
+/// What makes `step` for a meeting whose own choice is gone: who hears and who writes are asked where a making asks
+/// them, so that the page never names another. A `confidential` one is made on this computer alone (D60).
+/// `apple_ready` as `Hearer::of` asks it.
+pub fn stand_in(settings: &Settings, step: Step, confidential: bool, apple_ready: impl FnOnce() -> bool) -> StandIn {
+    let place = |address: &str, name: Option<&str>| match name {
+        _ if providers::local(address) => Place::Here,
+        Some(name) => Place::Service(name.into()),
+        None => Place::Server,
+    };
+    let (model, place) = match step {
+        Step::Transcription => {
+            // The language is asked of the making alone: it names nothing here.
+            let hearer = if confidential {
+                confidential::hearer(settings, "", apple_ready)
+            } else {
+                Hearer::of(settings, "", apple_ready)
+            };
+            match hearer {
+                Hearer::Service { provider, model } => {
+                    let offered = providers::hearing();
+                    let name = offered.iter().find(|known| known.address == provider).map(|known| known.name);
+                    (model, place(&provider, name))
+                }
+                Hearer::SpeechAnalyzer { .. } => (Engine::SpeechAnalyzer.as_str().into(), Place::Here),
+                Hearer::Model(file) => {
+                    let name = file.file_name().map(|name| name.to_string_lossy().into_owned());
+                    (name.unwrap_or_default(), Place::Here)
+                }
+            }
+        }
+        Step::Minutes => {
+            let named = settings.minutes_provider.clone().zip(settings.minutes_model.clone());
+            // Its model not here yet, Kitokey's own engine is still the one waited for.
+            let auto = engines::writing(true);
+            let writer = if confidential {
+                confidential::writer(named, true)
+            } else {
+                engines::writer(named, &auto)
+            };
+            let (provider, model) = writer.unwrap_or((auto.provider, auto.model));
+            let offered = providers::online();
+            let name = offered.iter().find(|known| known.address == provider).map(|known| known.name);
+            let place = place(&provider, name);
+            (model, place)
+        }
+    };
+    StandIn { step, model, place }
 }

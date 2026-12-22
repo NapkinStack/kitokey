@@ -735,14 +735,22 @@ def models_advanced(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
         gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
         check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
-              said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
+              said and gone_said == "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
         check("« Détails » folded, opened by the page to say it (D121 4b)",
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-              got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
+              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
+        # Both gone: each step's dialog says its own alone (D225, ines' reading of #1814).
+        (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}, "minutes": {"provider": "https://other.example/v1", "model": "m"}}))
+        for step, alone in (("transcription", "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur."),
+                            ("minutes", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: Qwen3 14b le remplace, sur cet ordinateur.")):
+            got = redo_open(browser, step) or {}
+            check(f"both of the meeting's engines gone: Refaire's dialog says the one it makes again by alone ({step}, D225)", got.get("said") == alone, got)
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
         # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
         # here —; a service chosen is said unused, and refused.
         serviced = kept_settings + ('engine = "service"\ntranscription_agreed = "hears.example"\n'
