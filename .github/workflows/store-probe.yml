@@ -1,0 +1,30 @@
+name: Store probe
+
+# Temporary (#1758, #642), on this branch alone and gone before its pull request: what a sandboxed app, and a
+# program it starts, reach of a folder the person chose, once the app is opened again.
+
+on:
+  push:
+    branches: [issue-1758-work]
+    paths:
+      - ".github/probe/**"
+      - ".github/workflows/store-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: macOS — the sandbox's folders
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The probe, under each entitlements
+        run: bash .github/probe/run.sh
