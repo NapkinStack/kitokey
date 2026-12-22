@@ -225,7 +225,7 @@ struct Shell {
     fetched: Mutex<Option<(String, u64, u64)>>,
     /// Why `kitokey-llm`'s last fetch failed, as its notice says it: shown where it is offered, with
     /// a retry, until the next fetch begins (D143).
-    llm_failed: Mutex<Option<String>>,
+    llm_failed: Mutex<Option<app::models::LlmFailed>>,
     /// Why the voices' files' last fetch failed and what to do, shown where they are offered, until asked again (#1795).
     voices_failed: Mutex<Option<String>>,
     /// A recording was refused, the trial over: the window says why until one starts (D83).

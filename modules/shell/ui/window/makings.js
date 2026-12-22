@@ -284,6 +284,21 @@ function deleteControl(item, sizeSaid) {
   caption.setAttribute("role", "status");
   control.append(caption);
   if (item.dataset.used === "true") control.append(stateChip(chip(words.model_in_use, "success"), icon("check")));
+  control.append(deleteButton(item, sizeSaid, caption, async () => {
+    // The focus on the row while it is drawn again, then on its download; that one waiting for another to end, it
+    // stays on the row, never on another model's deletion (WCAG 2.4.3).
+    item.tabIndex = -1;
+    item.focus({ preventScroll: true });
+    await readMakings();
+    await refresh();
+    const row = document.getElementById(item.id);
+    if (row && document.activeElement === row) row.querySelector(FOCUSABLE)?.focus({ preventScroll: true });
+  }));
+  return control;
+}
+
+// Its deletion alone (D222): asked, done, then `gone`; a refusal said in `caption`.
+function deleteButton(item, sizeSaid, caption, gone) {
   const name = item.dataset.name;
   const remove = iconButton("trash-2", fill(words.model_delete_named, name), `delete-${item.dataset.offered}`);
   remove.classList.add("delete");
@@ -297,17 +312,9 @@ function deleteControl(item, sizeSaid) {
       caption.textContent = fill(words.model_delete_refused, why);
     });
     if (refused) return remove.focus();
-    // The focus on the row while it is drawn again, then on its download; that one waiting for another to end, it
-    // stays on the row, never on another model's deletion (WCAG 2.4.3).
-    item.tabIndex = -1;
-    item.focus({ preventScroll: true });
-    await readMakings();
-    await refresh();
-    const row = document.getElementById(item.id);
-    if (row && document.activeElement === row) row.querySelector(FOCUSABLE)?.focus({ preventScroll: true });
+    await gone();
   });
-  control.append(remove);
-  return control;
+  return remove;
 }
 
 // The tray's own fetch of the default model, offered where the window says it is missing (D36). On a meeting's page it
@@ -318,19 +325,19 @@ function modelFetch(busy = false, said = words.model_offer, coming = null) {
 }
 
 // `kitokey-llm`'s summary engine (D143), offered while its model is not here: measured in its button while it
-// comes (D165), or why it failed.
-function llmShown() {
-  const offer = makings?.llm_offer;
+// comes (D165), or why it failed. `offer`: the one the settings name, or a row's own (D224).
+function llmShown(offer = makings?.llm_offer) {
   const coming = offer && makings.model_fetching?.file === offer.file ? makings.model_fetching : null;
   if (!offer) return null;
   if (coming) return { state: "far" };
   const busy = makings.model_fetching !== null;
-  return makings.llm_failed_said ? { state: "failed", said: makings.llm_failed_said, busy } : { state: "offer", busy };
+  const failed = makings.llm_failed?.file === offer.file ? makings.llm_failed.said : null;
+  return failed ? { state: "failed", said: failed, busy } : { state: "offer", busy };
 }
 
 // What `llmShown` says, drawn: how far, or the control that fetches it — after why it failed, Try again.
-function llmDrawn(shown, id) {
-  const fetch = () => window.__TAURI__.core.invoke("llm_fetch");
+function llmDrawn(shown, id, offer = makings.llm_offer) {
+  const fetch = () => window.__TAURI__.core.invoke("llm_fetch", { file: offer.file });
   if (shown.state === "failed") {
     const again = element("button", "button secondary", words.try_again);
     again.type = "button";
@@ -340,7 +347,7 @@ function llmDrawn(shown, id) {
     return [element("span", "what", shown.said), again];
   }
   const coming = shown.state === "far" ? makings.model_fetching : null;
-  return [downloadControl({ id, verb: words.llm_offer, bytes: makings.llm_offer.bytes, coming, busy: shown.busy, task: words.fetching_writing, fetch })];
+  return [downloadControl({ id, verb: words.llm_offer, bytes: offer.bytes, coming, busy: shown.busy, task: words.fetching_writing, fetch })];
 }
 
 // Each model of Settings' two lists, the transcription's and the minutes': here, coming and how far, or offered — one
@@ -352,8 +359,8 @@ function paintOffered(rows = document.querySelectorAll("#offered > .row, #minute
     const far = coming?.file === item.dataset.offered ? shareOf(coming) : null;
     // Kitokey's own engine's model: here, or offered while it is not (D143) — never another engine's install (D219).
     const engine = item.dataset.by === "engine";
-    const here = engine ? makings.llm_here : item.dataset.here === "true";
-    const llm = engine && !here ? llmShown() : null;
+    const here = engine ? makings.llm_files.includes(item.dataset.offered) : item.dataset.here === "true";
+    const llm = engine && !here && item.dataset.bytes ? llmShown(offerOf(item)) : null;
     const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) {
       measuredAgain(item.querySelector(".state"), coming);
@@ -364,11 +371,13 @@ function paintOffered(rows = document.querySelectorAll("#offered > .row, #minute
     keepingFocus(state, () => drawOffered(item, state, kind, llm, far, coming));
   }
 }
+// What a row of the engine's offers: its file and its bytes, as `llm_offer` says them.
+const offerOf = (item) => ({ file: item.dataset.offered, bytes: Number(item.dataset.bytes) });
 function drawOffered(item, state, kind, llm, far, coming) {
   if (kind === "here") state.replaceChildren(deleteControl(item, item.dataset.size));
   else if (llm) {
     const held = state.contains(document.activeElement);
-    state.replaceChildren(...llmDrawn(llm, "offered-llm"));
+    state.replaceChildren(...llmDrawn(llm, "offered-llm", offerOf(item)));
     if (held) state.querySelector("button, .measured")?.focus();
   }
   else if (kind === "unoffered") state.replaceChildren();

@@ -496,9 +496,9 @@ pub(crate) struct Makings {
     /// `kitokey-llm`'s model, offered while it is not here: shipped, absent, listed (D143).
     llm_offer: Option<LlmOffer>,
     /// Why its last fetch failed: its notice's sentence, in the user's language (D143).
-    llm_failed_said: Option<String>,
-    /// Its model is here: Settings' list says it on this computer (D143).
-    llm_here: bool,
+    llm_failed: Option<LlmFailed>,
+    /// Its models that are here, by their files: Settings say each on this computer (D143, D224).
+    llm_files: Vec<String>,
     /// What the user last cancelled of a meeting, by its name: `transcript` or `minutes` (D92).
     stopped: HashMap<String, &'static str>,
     /// The minutes left of a meeting's making, by its name, from the speeds measured here: none
@@ -672,9 +672,9 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
             .map(|(folder, host)| (named(folder), host.clone()))
             .collect(),
         llm_waiting: shell.llm_waiting.lock().unwrap().iter().map(|folder| named(folder)).collect(),
-        llm_offer: llm_offer(),
-        llm_failed_said: shell.llm_failed.lock().unwrap().clone(),
-        llm_here: llm_here(),
+        llm_offer: llm_offer(&llm_chosen(&shell.settings())),
+        llm_failed: shell.llm_failed.lock().unwrap().clone(),
+        llm_files: llm_files(),
         stopped: shell
             .stopped
             .lock()

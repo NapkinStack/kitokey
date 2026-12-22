@@ -300,8 +300,8 @@ pub fn model_said(model: &str) -> String {
     {
         name = before;
     }
-    // Its tag "latest", after a colon.
-    if let Some((before, tag)) = name.rsplit_once(':')
+    // Its tag "latest", after a colon or a dash.
+    if let Some((before, tag)) = name.rsplit_once([':', '-'])
         && tag.eq_ignore_ascii_case("latest")
     {
         name = before;

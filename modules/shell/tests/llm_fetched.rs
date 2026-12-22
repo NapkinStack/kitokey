@@ -70,9 +70,12 @@ fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
 fn the_engine_s_model_is_fetched_whole_its_sum_checked_and_put_in_place() {
     let models = tempfile::tempdir().unwrap();
     let mut told = 0;
-    llm::fetch(&published(&body(), None), &served(vec![None]), models.path(), &mut |held| {
-        told = held
-    })
+    llm::fetch(
+        &published(&body(), None),
+        &served(vec![None]),
+        &models.path().join(llm::model()),
+        &mut |held| told = held,
+    )
     .unwrap();
     assert_eq!(fs::read(models.path().join(llm::model())).unwrap(), body());
     assert_eq!(told, body().len() as u64, "how far it is, told up to the last byte");
@@ -87,7 +90,13 @@ fn no_room_for_it_is_said_before_anything_is_fetched_with_what_it_needs() {
         ..published(&body(), None)
     };
     // Nothing listens there: a fetch begun would fail as cut, not as no room.
-    let said = llm::fetch(&huge, "http://127.0.0.1:9/none.gguf", models.path(), &mut |_| {}).unwrap_err();
+    let said = llm::fetch(
+        &huge,
+        "http://127.0.0.1:9/none.gguf",
+        &models.path().join(llm::model()),
+        &mut |_| {},
+    )
+    .unwrap_err();
     let Failed::NoRoom { needed, free } = said else {
         panic!("not said as no room: {said:?}")
     };
@@ -103,11 +112,11 @@ fn a_cut_is_said_as_cut_never_left_as_the_model_and_taken_up_where_it_stopped() 
     let models = tempfile::tempdir().unwrap();
     let to = models.path().join(llm::model());
     let address = served(vec![Some(70_000), None]);
-    let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+    let said = llm::fetch(&published(&body(), None), &address, &models.path().join(llm::model()), &mut |_| {}).unwrap_err();
     assert!(matches!(said, Failed::Cut(_)), "{said:?}");
     assert!(!to.exists(), "a cut file is never the model");
     assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
-    llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+    llm::fetch(&published(&body(), None), &address, &models.path().join(llm::model()), &mut |_| {}).unwrap();
     assert_eq!(fs::read(&to).unwrap(), body());
 }
 
@@ -116,10 +125,10 @@ fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
     let models = tempfile::tempdir().unwrap();
     let to = models.path().join(llm::model());
     let address = served_with(vec![Some(70_000), None], false);
-    let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
+    let said = llm::fetch(&published(&body(), None), &address, &models.path().join(llm::model()), &mut |_| {}).unwrap_err();
     assert!(matches!(said, Failed::Cut(_)), "{said:?}");
     assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
-    llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
+    llm::fetch(&published(&body(), None), &address, &models.path().join(llm::model()), &mut |_| {}).unwrap();
     assert_eq!(fs::read(&to).unwrap(), body());
 }
 
@@ -128,7 +137,7 @@ fn a_file_whose_sum_is_not_the_published_one_is_removed_and_said() {
     let models = tempfile::tempdir().unwrap();
     let to = models.path().join(llm::model());
     let wrong = published(&body(), Some(&"0".repeat(64)));
-    let said = llm::fetch(&wrong, &served(vec![None]), models.path(), &mut |_| {}).unwrap_err();
+    let said = llm::fetch(&wrong, &served(vec![None]), &models.path().join(llm::model()), &mut |_| {}).unwrap_err();
     assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");
     assert!(!to.exists() && !model::part(&to).exists(), "nothing of it kept");
 }

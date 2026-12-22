@@ -79,7 +79,8 @@ pub(crate) fn write_minutes_from(
     };
     // Kitokey's own engine to write, its model not here — an update may want another than the one named (D226) —:
     // they wait for it, said, and nothing is asked nor sent.
-    let missing = |(provider, _): &(String, String)| llm::is_marker(provider) && llm_offer().is_some();
+    let wanted = wanted.map(llm::written_by);
+    let missing = |(provider, model): &(String, String)| llm::is_marker(provider) && llm_offer(model).is_some();
     if wanted.as_ref().map_or(marked, missing) {
         shell.awaiting.lock().unwrap().retain(|(aside, _)| *aside != folder);
         shell.asked_again.lock().unwrap().remove(&folder);
@@ -94,7 +95,7 @@ pub(crate) fn write_minutes_from(
     }
     shell.llm_waiting.lock().unwrap().remove(&folder);
     let (provider, model) = match wanted {
-        Some(choice) => llm::written_by(choice),
+        Some(choice) => choice,
         None => {
             refused("no one is chosen to write the minutes, in the settings".into());
             if from_line {

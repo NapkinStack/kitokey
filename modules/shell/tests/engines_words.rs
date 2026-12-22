@@ -47,6 +47,7 @@ fn a_model_is_said_as_the_page_says_it() {
     for (model, said) in [
         ("mistral:latest", "Mistral"),
         ("mistral:7b", "Mistral 7b"),
+        ("mistral-small-latest", "Mistral Small"),
         ("qwen3:8b", "Qwen3 8b"),
         ("anthropic/claude-sonnet-4-5", "Claude Sonnet 4.5"),
         ("gpt-4.1-mini", "GPT 4.1 Mini"),
@@ -66,4 +67,62 @@ fn a_model_is_said_as_the_page_says_it() {
     ] {
         assert_eq!(words::model_said(model), said, "{model}");
     }
+}
+
+#[test]
+fn the_menu_s_model_entry_and_its_notice_say_its_size_as_the_window_does_in_french() {
+    // The window says « 874 Mo », « 1,6 Go » (window.js `size`); the Kitokey menu's entry and the
+    // notice that names it say the size the same way (#1480).
+    assert_eq!(
+        words::download(Language::French, 874_188_075, "huggingface.co"),
+        "Télécharger le modèle (874\u{a0}Mo, huggingface.co)"
+    );
+    let needed = words::model_needed(Language::French, 1_624_555_275, "huggingface.co");
+    assert!(
+        needed
+            .body
+            .contains("«\u{a0}Télécharger le modèle (1,6\u{a0}Go, huggingface.co)\u{a0}»"),
+        "{}",
+        needed.body
+    );
+    // In English, the entry is unchanged.
+    assert_eq!(
+        words::download(Language::English, 874_188_075, "huggingface.co"),
+        "Download the model (874 MB, huggingface.co)"
+    );
+    assert_eq!(
+        words::download(Language::English, 1_624_555_275, "huggingface.co"),
+        "Download the model (1.6 GB, huggingface.co)"
+    );
+}
+
+#[test]
+fn the_engine_s_no_room_says_its_sizes_as_the_window_does_in_french() {
+    // The offer's button says « 10 000 000 Go » (window.js `size`); its refusal, on the same card,
+    // says the sizes the same way: French units, digits grouped, a decimal comma (#1478).
+    let no_room = |needed, free| words::llm_fetched(&Err(kitokey_shell::model::Failed::NoRoom { needed, free }), Language::French).body;
+    assert_eq!(
+        no_room(10_000_000_000_000_000, 59_200_000_000),
+        "Il faut 10\u{202f}000\u{202f}000\u{a0}Go et 59\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(5_027_783_488, 1_240_000_000),
+        "Il faut 5\u{a0}Go et 1,2\u{a0}Go sont libres. Libérez de l’espace, puis réessayez."
+    );
+    assert_eq!(
+        no_room(999_999_999, 874_188_075),
+        "Il faut 1\u{a0}Go et 874\u{a0}Mo sont libres. Libérez de l’espace, puis réessayez."
+    );
+    // In English, the sentence is unchanged.
+    assert_eq!(
+        words::llm_fetched(
+            &Err(kitokey_shell::model::Failed::NoRoom {
+                needed: 5_027_783_488,
+                free: 1_240_000_000
+            }),
+            Language::English
+        )
+        .body,
+        "It needs 5.0 GB and 1.2 GB is free. Free up some space, then try again."
+    );
 }

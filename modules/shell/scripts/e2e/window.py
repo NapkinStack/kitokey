@@ -38,7 +38,7 @@ REVEAL = ("let found = [];"
           # A job's setup, shown as a person would: its way chosen (D149), never one that saves, or « Changer de modèle » pressed
           # (D223); the meetings' language unfolded from its own disclosure.
           " const ways = {'transcription-on-computer': 'transcription-change', 'transcription-away': 'transcription-online',"
-          " 'minutes-offered': 'minutes-change', 'minutes-away': 'minutes-online'};"
+          " 'minutes-away': 'minutes-online'};"
           " for (const box of new Set(shown ? found.map((e) => e.closest(Object.keys(ways).map((id) => `#${id}[hidden]`).join(', '))).filter(Boolean) : []))"
           " document.getElementById(ways[box.id])?.click();"
           " if (shown && found.some((e) => e.closest('#meetings-language-panel[hidden]'))) document.getElementById('meetings-language-toggle')?.click();")

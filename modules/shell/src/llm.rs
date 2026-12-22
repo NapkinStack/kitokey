@@ -719,20 +719,18 @@ mod job {
     }
 }
 
-/// Fetches the model it writes with into `models` (D143): room for what is still to come checked
+/// Fetches a model it writes with to `to`, its file (D143): room for what is still to come checked
 /// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
 /// keeps what came, taken up next time; a file that is not the published one is removed.
-pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(model());
-    model::room(published, &to)?;
-    model::fetch_checked(published, address, &to, progress)
+pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    model::room(published, to)?;
+    model::fetch_checked(published, address, to, progress)
 }
 
 /// As `fetch`, asked of Kitokey's store first when one is given, its published address after (D192).
-pub fn fetch_from(published: &Published, store: Option<&Store>, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(model());
-    model::room(published, &to)?;
-    store::fetch(published, store, &to, progress)
+pub fn fetch_from(published: &Published, store: Option<&Store>, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    model::room(published, to)?;
+    store::fetch(published, store, to, progress)
 }
 
 /// Whether who writes is `kitokey-llm`, to be asked its address before the making starts.
@@ -740,10 +738,16 @@ pub fn is_marker(provider: &str) -> bool {
     provider == MARKER
 }
 
-/// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with this computer's `model`,
-/// whatever name was kept for it (D226). Any other is left as named.
+/// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with the model chosen, one of the
+/// signed list's (D224); a name the list does not hold, kept from before, gives way to this computer's `model` (D226).
+/// Any other is left as named.
 pub fn written_by((provider, model): (String, String)) -> (String, String) {
-    let model = if is_marker(&provider) { self::model().into() } else { model };
+    let listed = || crate::registry::engine_named(crate::registry::SHIPPED, &model).is_ok();
+    let model = if is_marker(&provider) && !listed() {
+        self::model().into()
+    } else {
+        model
+    };
     (provider, model)
 }
 

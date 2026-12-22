@@ -4,8 +4,15 @@ use crate::*;
 
 #[derive(serde::Serialize)]
 pub(crate) struct LlmOffer {
-    file: &'static str,
+    file: String,
     bytes: u64,
+}
+
+/// Why the last fetch of `file` failed: its notice's sentence, in the user's language (D143).
+#[derive(Clone, serde::Serialize)]
+pub(crate) struct LlmFailed {
+    file: String,
+    said: String,
 }
 
 /// The default model as published — or, for whoever tries Kitokey, as `KITOKEY_MODEL_PUBLISHED`
@@ -132,33 +139,51 @@ pub(crate) fn model_fetch(app: AppHandle) {
     }
 }
 
-/// `kitokey-llm`'s model as ADR-0010's list ships it — or, for whoever tries Kitokey, as
-/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces.
-pub(crate) fn llm_published() -> Option<Published> {
-    if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
-        return published_from(&named);
+/// `file`, a model of `kitokey-llm`'s, as ADR-0010's list ships it — or, for whoever tries Kitokey, as
+/// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces, for the listed
+/// model its address names, else for this computer's own.
+pub(crate) fn llm_published(file: &str) -> Option<Published> {
+    if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
+        return llm_trial(file);
     }
-    registry::engine_named(registry::SHIPPED, llm::model())
+    registry::engine_named(registry::SHIPPED, file)
         .ok()
         .map(|listed| store::shown(listed, store::BUILT.as_ref()))
 }
 
-/// `kitokey-llm`'s model as offered: its program shipped, its model absent and listed (D143).
-pub(crate) fn llm_offer() -> Option<LlmOffer> {
-    if llm_here() || !llm_launch().program.is_file() {
+fn llm_trial(file: &str) -> Option<Published> {
+    let trial = published_from(&std::env::var("KITOKEY_LLM_PUBLISHED").ok()?)?;
+    let named = model::file(&trial);
+    let meant = registry::engine_named(registry::SHIPPED, named).map_or(llm::model(), |_| named);
+    (meant == file).then_some(trial)
+}
+
+/// `file` as offered: `kitokey-llm` shipped, this model of its absent and listed (D143, D224).
+pub(crate) fn llm_offer(file: &str) -> Option<LlmOffer> {
+    if models_folder().join(file).is_file() || !llm_launch().program.is_file() {
         return None;
     }
-    llm_published().map(|wanted| LlmOffer {
-        file: llm::model(),
+    llm_published(file).map(|wanted| LlmOffer {
+        file: file.into(),
         bytes: wanted.bytes,
     })
 }
 
-/// `kitokey-llm`'s model, fetched on the user's click (D143), unless it is here
+/// The listed models of `kitokey-llm`'s that are on this computer, by their files.
+pub(crate) fn llm_files() -> Vec<String> {
+    let places = registry::minutes(registry::SHIPPED).unwrap_or_default();
+    let here = places.into_iter().filter(|place| place.place == "here");
+    here.flat_map(|place| place.models)
+        .map(|model| model.id)
+        .filter(|file| models_folder().join(file).is_file())
+        .collect()
+}
+
+/// `file`, a listed model of `kitokey-llm`'s, fetched on the user's click (D143, D224), unless it is here
 /// or a fetch is on: room checked first, its sum after. Here, the minutes that waited are made.
 #[tauri::command]
-pub(crate) fn llm_fetch(app: AppHandle) {
-    std::thread::spawn(move || llm_fetch_now(&app, false));
+pub(crate) fn llm_fetch(app: AppHandle, file: String) {
+    std::thread::spawn(move || llm_fetch_now(&app, &file, false));
 }
 
 /// The one fetch at a time, taken for `file`: said as asked for, on its way. False, another is on.
@@ -181,16 +206,17 @@ fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
 
 /// As `llm_fetch`, on this thread: true once the fetch has ended, false at once when one is on. `resumed`: taken up
 /// at a start, with no gesture.
-fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
-    let Some(wanted) = llm_published() else {
+fn llm_fetch_now(app: &AppHandle, file: &str, resumed: bool) -> bool {
+    let Some(wanted) = llm_published(file) else {
         tracing::error!("shell.llm_unlisted");
         return true;
     };
-    if llm_here() {
+    let to = models_folder().join(file);
+    if to.is_file() {
         return true;
     }
     let shell = app.state::<Shell>();
-    if !taken(&shell, llm::model(), wanted.bytes) {
+    if !taken(&shell, file, wanted.bytes) {
         return false;
     }
     *shell.llm_failed.lock().unwrap() = None;
@@ -201,20 +227,23 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
         } else {
             store::BUILT
         };
-        let outcome = llm::fetch_from(&wanted, shop.as_ref(), &models_folder(), &mut |held| {
+        let outcome = llm::fetch_from(&wanted, shop.as_ref(), &to, &mut |held| {
             if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
                 *far = held;
             }
         });
         let shell = app.state::<Shell>();
-        freed(&shell, llm::model(), &outcome);
+        freed(&shell, file, &outcome);
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
         let notice = words::llm_fetched(&outcome, shell.language());
         // Cancelled, no failure is drawn: the same button is back (D222).
         if outcome.as_ref().is_err_and(|failed| *failed != model::Failed::Cancelled) {
-            *shell.llm_failed.lock().unwrap() = Some(notice.body.clone());
+            *shell.llm_failed.lock().unwrap() = Some(LlmFailed {
+                file: file.into(),
+                said: notice.body.clone(),
+            });
         }
         if model::told(&outcome, resumed) {
             tell(app, &notice);
@@ -261,7 +290,8 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
 /// disk; the transcription model in use gives way to « Recommended ».
 #[tauri::command]
 pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
-    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::model();
+    let listed =
+        offered().iter().any(|listed| model::file(&listed.published) == file) || registry::engine_named(registry::SHIPPED, &file).is_ok();
     if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
         return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
     }
@@ -469,7 +499,7 @@ fn voices_files() -> Vec<Published> {
 pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
     let settings = shell.settings();
     let whisper = (settings.model == Settings::default().model).then(|| (model::file(&model::DEFAULT), published().bytes));
-    let llm = llm_published().map(|published| (llm::model(), published.bytes));
+    let llm = llm_published(llm::model()).map(|published| (llm::model(), published.bytes));
     let voices = voices_files().into_iter().filter(|_| settings.voices);
     whisper
         .into_iter()
@@ -540,8 +570,8 @@ pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> (u64, u64) {
 
 /// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.
 fn bytes_of(file: &str) -> u64 {
-    if file == llm::model() {
-        return llm_published().map_or(0, |published| published.bytes);
+    if let Some(published) = llm_published(file) {
+        return published.bytes;
     }
     match offered().iter().position(|listed| model::file(&listed.published) == file) {
         Some(index) => published_at(index).bytes,
@@ -560,8 +590,8 @@ fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {
         model::ended(&to, &Ok(()));
         return true;
     }
-    if file == llm::model() {
-        return llm_fetch_now(app, resumed);
+    if llm_published(file).is_some() {
+        return llm_fetch_now(app, file, resumed);
     }
     if let Some(index) = offered().iter().position(|listed| model::file(&listed.published) == file) {
         return fetch_now(app, index, resumed);

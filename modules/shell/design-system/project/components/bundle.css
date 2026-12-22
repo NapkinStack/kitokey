@@ -183,6 +183,21 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .option-card .tile > svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .option-card .title { display: block; font-weight: 600; }
 .option-card .says { display: block; margin: 0; color: var(--color-text-soft); font-size: var(--fs-small); }
+/* The minutes' models (D224, D218's screens 2 and 3): two cards a line while each has room, their facts under the name;
+   every other model a list that scrolls in the dialog, its way there at the actions' start. */
+.dialog.model-choice { width: min(720px, calc(100vw - 32px)); }
+.option-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.option-card .facts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); margin: var(--sp-1) 0; }
+.option-card:has(input:checked) .chip.neutral { outline: 1px solid var(--color-edge); outline-offset: -1px; }
+/* A model's card holds its deletion beside its label, which covers the card: the whole card chooses. */
+.model-card { position: relative; }
+.model-card > label { display: flex; flex: 1; align-items: flex-start; gap: var(--sp-3); min-width: 0; cursor: pointer; }
+.model-card > label::after { content: ""; position: absolute; inset: 0; }
+.model-card > .delete { position: relative; }
+.model-choice .steps { display: flex; gap: var(--sp-4); font-size: var(--fs-small); }
+.model-choice .steps > b { color: var(--color-text); }
+.model-choice .models { max-height: 50vh; overflow-y: auto; padding: var(--sp-1); }
+.model-choice .actions > .first { margin-right: auto; }
 
 /* A segmented control (D149, D154: `.seg` for a value among a few; Apple's segmented control, GNOME's linked toggle
    buttons): native radios in their labels on a sunken track, the chosen one raised on the surface and marked by a

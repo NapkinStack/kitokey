@@ -351,23 +351,44 @@ function chosenKeeps(path, list, key) {
 }
 
 // The minutes' block (D223): its two cards, this computer's saved at once by `hereChosen`, the service's by its form's
-// « Enregistrer »; under them this computer's model, or that form. `bytes`: what its model weighs, not here yet.
-function minutesRow(minutes, words, locked, bytes, hereChosen) {
+// « Enregistrer »; under them this computer's model to download, or that form.
+function minutesRow(minutes, words, locked, hereChosen) {
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
   const savedHere = !!minutes.provider && minutes.provider === minutes.llm_provider;
   const own = !!minutes.provider && !savedHere && online < 0;
   // None named, or Kitokey's own engine by its marker (a version before D223): this computer.
   const savedWay = minutes.provider && !savedHere ? "online" : "here";
-  // « Changer de modèle »: this computer's model and its deletion (D222), folded at rest, left as the person leaves it.
+  const chosenWay = guided.minutes.chosen.way ?? savedWay;
+  // « Changer de modèle » (D224): the models of the place in use — a service's asked with its key kept, those of an
+  // address of one's own a list alone —; the one chosen is saved at once, the recommended one as no choice at all.
   const change = guidedButton("minutes-change", words.place_change, locked);
-  change.setAttribute("aria-controls", "minutes-offered");
+  change.setAttribute("aria-haspopup", "dialog");
+  change.addEventListener("click", async () => {
+    waiting(change, true);
+    const offered = await minutesOffered(minutes, savedWay, minutes.provider).catch((why) => {
+      changeSaid.textContent = why;
+      return null;
+    });
+    waiting(change, false);
+    if (!offered || !change.isConnected) return;
+    const { cards, others } = offered;
+    changeSaid.textContent = "";
+    const chosen = await chooseModel(words, { cards, others, used: savedWay === "here" ? minutes.llm_model : minutes.model });
+    if (chosen === null) return;
+    if (savedWay === "here" && cards.find((model) => model.id === chosen)?.recommended) return hereChosen();
+    save(savedWay === "here" ? minutes.llm_provider : minutes.provider, chosen, null);
+  });
+  // Why a service's models could not be asked, under the cards: its form is folded then.
+  const changeSaid = element("p", "says");
+  changeSaid.id = "minutes-change-said";
+  changeSaid.setAttribute("role", "status");
   const setup = guidedButton("minutes-setup", words.place_set_up, locked);
   for (const button of [change, setup]) button.classList.add("small");
   const [way, hereRadio, awayRadio] = placeCards({
-    job: "write", path: "minutes", words, locked, way: guided.minutes.chosen.way ?? savedWay,
-    here: { state: minutes.llm_here ? "ready" : "download", bytes, model: modelSaid(minutes.llm_model), button: change },
+    job: "write", path: "minutes", words, locked, way: chosenWay,
+    here: { state: minutes.llm_here ? "ready" : "download", bytes: minutes.llm_offer?.bytes, model: modelSaid(minutes.llm_model), button: savedWay === "here" ? change : null },
     online: savedWay === "online" && minutes.model
-      ? { state: "ready", model: modelSaid(minutes.model), button: setup, leaves: !minutes.provider_local }
+      ? { state: "ready", model: modelSaid(minutes.model), button: [change, setup], leaves: !minutes.provider_local }
       : { state: "setup", button: setup },
   });
   const fields = element("div", "fields");
@@ -460,30 +481,26 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
   const away = element("div", "fields");
   away.id = "minutes-away";
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
-  // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here, else folded.
+  // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here; one that is here
+  // is deleted from its card, in « Changer de modèle » (D222, D224).
   const here = element("ul", "offered");
   here.id = "minutes-offered";
   here.setAttribute("aria-labelledby", "minutes-title");
   const row = element("li", "row");
   row.id = `row-${minutes.llm_model}`;
-  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model), size: words.offered_llm_size });
+  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model) });
+  if (minutes.llm_offer) row.dataset.bytes = minutes.llm_offer.bytes;
   const said = element("div", "said");
   said.append(element("span", "name", row.dataset.name), element("span", "says", words.offered_llm_good));
   row.append(said, element("span", "state"));
   here.append(row);
   paintOffered(here.children);
   const draw = () => {
-    const open = guided.minutes.chosen.open === true;
-    change.setAttribute("aria-expanded", String(open));
-    change.hidden = !hereRadio.checked || !minutes.llm_here;
-    here.hidden = !hereRadio.checked || (minutes.llm_here && !open);
+    change.hidden = !(savedWay === "here" ? hereRadio : awayRadio).checked;
+    here.hidden = !hereRadio.checked || minutes.llm_here;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;
   };
-  change.addEventListener("click", () => {
-    guided.minutes.chosen.open = guided.minutes.chosen.open !== true;
-    draw();
-  });
   setup.addEventListener("click", () => {
     awayRadio.click();
     servicePick.focus();
@@ -498,7 +515,7 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
     hereChanged();
   });
   draw();
-  fields.append(here, away);
+  fields.append(changeSaid, here, away);
   const box = placeBlock("minutes", words.minutes_step, words.minutes_step_says, way, fields);
   // Tester: the choice saved, asked whether it answers — one sentence of Kitokey's, said first.
   // One test at a time, the page drawn again meanwhile or not. Kitokey's own engine is checked ready at
@@ -553,7 +570,7 @@ function modelSaid(model) {
   // What people say of a model: the last part of its id, without what only machines read — a
   // file's extension, a tag "latest", a date of release, a quantisation (q4_K_M, fp16, qat…).
   let name = model.split("/").filter(Boolean).pop() ?? model;
-  name = name.replace(/\.(gguf|bin)$/i, "").replace(/:latest$/i, "");
+  name = name.replace(/\.(gguf|bin)$/i, "").replace(/[-:]latest$/i, "");
   name = name.replace(/[-_:.](?:i?q\d(?:_[a-z0-9]+)*|b?fp?16|fp?32|int[48])$/i, "");
   name = name.replace(/[-_:](?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{4})$/, "");
   const machine = /^(?:i?q\d(?:_[a-z0-9]+)*|b?fp?16|fp?32|int[48]|qat|k|m|s|l)$/i;
