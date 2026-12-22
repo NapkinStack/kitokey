@@ -202,7 +202,8 @@ function galleryProgress(words) {
 }
 
 // The engine cards as D122 draws them (`engines.js`), from invented offers: their states, and three groups
-// side by side — a radio chosen in one leaves the others' as they were.
+// side by side — a radio chosen in one leaves the others' as they were. Then as `placeCards` draws them (D223): a step
+// with two cards, a step done here alone.
 function galleryEngines(words) {
   const offered = (writing) => ({
     auto_hearing: { model: "ggml-small.bin", state: "ready", bytes: 487601967 },
@@ -210,10 +211,19 @@ function galleryEngines(words) {
     whisper: [], apple: false, service: null, engine: "whisper", model: "ggml-small.bin",
     minutes_provider: null, minutes_model: null, confidential: false, chosen: {},
   });
+  const step = (name, title, here, online) => {
+    const path = `gallery-${name}`;
+    const heading = element("h3", "", title);
+    heading.id = `${path}-title`;
+    const [cards] = placeCards({ job: path, path, words, way: "here", here, online });
+    return [heading, cards];
+  };
   return [
     engineCards({ job: "transcribe", offered: offered("download"), words, scope: "first" }).box,
     engineCards({ job: "write", offered: offered("download"), words, scope: "first" }).box,
     engineCards({ job: "write", offered: offered("ready"), words, scope: "settings" }).box,
+    ...step("transcribe", words.transcription, { state: "download", bytes: 487601967, model: "Whisper small" }, { state: "setup" }),
+    ...step("voices", words.voices_step, { state: "ready", model: "3D-Speaker CAM++" }),
   ];
 }
 

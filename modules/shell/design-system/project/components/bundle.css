@@ -116,15 +116,25 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .engine-card label { display: grid; grid-row: 1 / span 4; grid-template-columns: auto 1fr auto; grid-template-rows: subgrid; gap: var(--sp-1) var(--sp-2); align-items: baseline; cursor: pointer; }
 .engine-card label > * { grid-row: 1; }
 .engine-card input { margin: 0; align-self: center; accent-color: var(--color-accent); }
-.engine-card .name { font-weight: 600; }
+/* The name and the state from their row's top, not on a baseline: on one, WebKitGTK drew sibling cards 2 and 3 px
+   apart — a state with a glyph beside one without (D157). */
+.engine-card .name { align-self: start; font-weight: 600; }
 .engine-card .where { grid-row: 2; }
 .engine-card .facts { grid-row: 4; }
 .engine-card .where, .engine-card .facts { grid-column: 2 / -1; color: var(--color-text-soft); font-size: var(--fs-small); }
 /* Its state a chip under its name; « Par défaut » a chip at the name's end. */
-.engine-card .state { grid-row: 3; grid-column: 2 / -1; justify-self: start; }
+.engine-card .state { grid-row: 3; grid-column: 2 / -1; place-self: start; }
 .engine-card details { grid-row: 5; margin-top: var(--sp-1); font-size: var(--fs-small); color: var(--color-text-soft); }
 .engine-card details summary { cursor: pointer; }
 .engine-card .detail { margin: var(--sp-1) 0 0; color: var(--color-text-soft); }
+/* Where a step runs (D223, `placeCards()`, D218's screen 1): two cards, side by side while each has room; the model and
+   its button on the last row, outside the label, under the name. A step's only card has no radio. */
+.engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.engine-cards.two > .engine-card { grid-row: span 4; }
+.engine-cards.two > .engine-card label { grid-row: 1 / span 3; }
+.engine-card .model { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(20px + var(--sp-2)); }
+.engine-card.sole .model { padding-left: 0; }
+.engine-card.sole:hover { border-color: var(--color-divider); }
 
 /* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
    private, « Confidentielle »; warning, what is missing. Always with its tone: the window's older chips (`.chip.live`,
