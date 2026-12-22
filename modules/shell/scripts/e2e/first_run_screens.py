@@ -277,12 +277,19 @@ def first_run_screens(now: dt.datetime) -> None:
                 " new MutationObserver(() => { const now = [document.activeElement === p, p.disabled, p.getAttribute('aria-disabled')];"
                 "   if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now); })"
                 "   .observe(p, { attributes: true, attributeFilter: ['disabled', 'aria-disabled'] })")
+            browser.execute_script(
+                "const p = document.getElementById('first-play'), at = window.playHeld = [];"
+                " new MutationObserver(() => { const on = p.getAttribute('aria-disabled') === 'true'; if (on === (at.length === 0) && at.length < 2) at.push(performance.now()); })"
+                "   .observe(p, { attributes: true, attributeFilter: ['aria-disabled'] })")
             real_keys("ff0d")
             wait_for(browser, lambda b: b.execute_script("return window.playSeen.length") >= 2, 5)
             time.sleep(0.3)
             played, over = browser.execute_script("return window.playSeen"), browser.execute_script(pressed)
             check("(2) the call silent, the test sound pressed by the keyboard: held back while it plays, then offered again, the focus on it throughout (WCAG 2.4.3)",
                   played == [[True, False, "true"], [True, False, None]] and over == [True, False, None], [played, over])
+            # Held back to the sound's end (0.65 s), not until the next reading of the meters, 0.1 s later.
+            held = browser.execute_script("const at = window.playHeld; return at.length === 2 ? Math.round(at[1] - at[0]) : null")
+            check("(2) the test sound held back as long as it plays, 0.6 s at least", held is not None and held >= 600, held)
             # ines's F1 (WCAG 2.4.3): the test sound pressed from the keyboard, the call then heard, the button gone: the focus
             # goes to « Continuer », never to the page's body.
             browser.execute_script("document.getElementById('first-play').focus()")
