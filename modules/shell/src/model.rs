@@ -186,8 +186,9 @@ impl Drop for Writing {
 }
 
 /// Deletes the model at `to` on the person's word (D222): the file leaves the disk, and a part a cut
-/// fetch left beside it, never taken up after. The bytes freed are the file's, as the confirmation
-/// said them; a model not on disk is an error, nothing being deleted.
+/// fetch left beside it, never taken up after. One that also waits its turn is asked for no more, or the queue
+/// would bring it back. The bytes freed are the file's, as the confirmation said them; a model not on disk — one
+/// that only waits its turn too — is an error, nothing being deleted.
 pub fn delete(to: &Path) -> io::Result<u64> {
     let bytes = fs::metadata(to)?.len();
     fs::remove_file(to)?;
@@ -195,6 +196,7 @@ pub fn delete(to: &Path) -> io::Result<u64> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
         _ => {}
     }
+    forget(to);
     Ok(bytes)
 }
 

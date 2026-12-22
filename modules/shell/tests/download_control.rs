@@ -18,9 +18,19 @@ fn a_model_deleted_leaves_the_disk_with_its_part_and_says_the_bytes_it_freed() {
     let to = folder.path().join("ggml-small.bin");
     fs::write(&to, vec![7u8; 4096]).unwrap();
     fs::write(model::part(&to), b"cut").unwrap();
+    model::ask(folder.path(), &["ggml-small.bin".into(), "waits.bin".into()]);
     assert_eq!(model::delete(&to).unwrap(), 4096);
     assert!(!to.exists() && !model::part(&to).exists());
     assert!(model::delete(&to).is_err(), "a model not on disk is not deleted again");
+    assert!(
+        model::delete(&folder.path().join("waits.bin")).is_err(),
+        "nor one that waits its turn"
+    );
+    assert_eq!(
+        model::asked(folder.path()),
+        ["waits.bin"],
+        "the deleted one never comes back by the queue"
+    );
 }
 
 #[test]

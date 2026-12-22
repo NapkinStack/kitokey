@@ -470,6 +470,35 @@ fn queued(app: &AppHandle, files: Vec<String>, resumed: bool) {
     });
 }
 
+/// The bytes of what is being fetched, `on`, and of the files that wait their turn after it: the sidebar's total (D222).
+pub(crate) fn coming_bytes(on: Option<&(String, u64, u64)>) -> u64 {
+    let queue = QUEUE.lock().unwrap().clone().unwrap_or_default();
+    let asked = if queue.is_empty() {
+        Vec::new()
+    } else {
+        model::asked(&models_folder())
+    };
+    let waiting = queue
+        .iter()
+        .map(|(file, _)| file)
+        .filter(|file| asked.contains(file) && on.is_none_or(|(one, ..)| one != *file));
+    on.map_or(0, |(.., bytes)| *bytes) + waiting.map(|file| bytes_of(file)).sum::<u64>()
+}
+
+/// The size of one of the files a start or the first screen asks for, as listed; none listed so, nothing.
+fn bytes_of(file: &str) -> u64 {
+    if file == llm::MODEL {
+        return llm_published().map_or(0, |published| published.bytes);
+    }
+    match offered().iter().position(|listed| model::file(&listed.published) == file) {
+        Some(index) => published_at(index).bytes,
+        None => voices_files()
+            .iter()
+            .find(|published| model::file(published) == file)
+            .map_or(0, |published| published.bytes),
+    }
+}
+
 /// The file asked for, fetched as what it is: true once ended, false when another fetch is on. Here already, or
 /// no longer listed, it is asked for no more.
 fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {

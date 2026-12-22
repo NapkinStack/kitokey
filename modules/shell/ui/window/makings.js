@@ -384,12 +384,15 @@ function paintModel(state = document.getElementById("model-state")) {
 }
 
 // D222, D218's screen 9: the sidebar's line while the engines arrive — how far, « Cancel » —, its tooltip saying recording
-// already works; the default model asked for and stopped short, « Resume ».
-// The focus on its button stays on what replaces it; the line gone, on the control after.
+// already works; the default model asked for and stopped short, « Resume ». One total for every file coming,
+// grown when another joins them. The focus on its button stays on what replaces it; the line gone, on the control after.
+const arriving = { total: 0, left: 0 };
 function paintArriving(line = document.getElementById("engines-arriving")) {
   if (!line || makings === null) return;
-  const coming = makings.model_fetching;
-  const kind = coming ? "coming" : makings.model_stopped ? "stopped" : "";
+  const left = makings.coming_bytes;
+  const kind = left > 0 ? "coming" : makings.model_stopped ? "stopped" : "";
+  arriving.total = left > 0 ? arriving.total + Math.max(0, left - arriving.left) : 0;
+  arriving.left = left;
   const held = line.contains(document.activeElement);
   line.hidden = kind === "";
   if (line.dataset.kind !== kind) {
@@ -421,8 +424,9 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
     else line.replaceChildren();
     if (held) (kind ? answer : document.getElementById("settings-link")).focus();
   }
-  if (!coming) return;
-  const share = shareOf(coming);
+  // « Cancel » pressed: those that waited are no longer counted, the share stays where it was until the line changes.
+  if (kind !== "coming" || line.querySelector('[aria-disabled="true"]')) return;
+  const { share } = cameOf(arriving.total, left, makings.model_fetching);
   line.querySelector(".share").textContent = fill(words.fetch_share, share);
   line.querySelector(".track").setAttribute("aria-valuenow", String(share));
   line.querySelector(".track .done").style.width = `${share}%`;

@@ -342,14 +342,37 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         check("the sidebar's « Annuler » then « Reprendre » pressed at the keyboard, then the download ended: the focus on what takes the button's place, "
               "then on the control after the line, never on the page's start (D222 3, WCAG 2.4.3)",
               focus == ["engines-resume", "engines-cancel", "settings-link"], focus)
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
+        again = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
+        check("a model cancelled while it waited its turn, asked for again: it comes whole, its cancel holds no more (D222 3)", again, asked)
     monitor.terminate()
     monitor.wait(timeout=10)
     check("a download the person cancelled is no failure: nothing notified (D222 1)", "Échec" not in told.read_text(), told.read_text()[-600:])
-    pace["seconds"] = 0.1
+    line = ("return readMakings().then(() => { const s = document.getElementById('engines-arriving'); return s.offsetParent === null ? null"
+            " : [s.innerText, Number(s.querySelector('.track')?.getAttribute('aria-valuenow') ?? -1)] })")
+
+    def lines(browser, over) -> list:
+        """What the sidebar's line said, each 0.2 s, until `over` and the line gone, at most 30 s."""
+        said, start = [], time.monotonic()
+        while time.monotonic() < start + 30:
+            one = browser.execute_script(line)
+            if one:
+                said.append(one)
+            elif over():
+                break
+            time.sleep(0.2)
+        return said
+
+    pace["seconds"] = 0.2
+    window, folder = started("counted", welcomed=False)
+    with window as browser:
+        asked_and_past(browser, folder)
+        said = lines(browser, lambda: whole(folder, bodies))
+        shares = [share for _, share in said]
+        check("several models one after the other: the sidebar's share is of them all, it never goes back nor leaves between two (D222 3)",
+              whole(folder, bodies) and len(set(shares)) > 5 and shares == sorted(shares) and max(shares) > 80, shares)
     window, folder = started("another", welcomed=True)
     with window as browser:
-        line = ("return readMakings().then(() => { const s = document.getElementById('engines-arriving');"
-                " return s.offsetParent === null ? null : s.innerText })")
         browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
         coming = wait_for(browser, lambda b: b.execute_script(line), 10)
         came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 20)
