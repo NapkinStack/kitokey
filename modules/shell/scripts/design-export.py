@@ -289,13 +289,13 @@ answer first and focused, Escape answering no, the focus back where it was. A de
   </div>
 </div>"""),
     "EngineCard": ("Choices", 330, """An engine card offers an engine for a job: a native radio in its label, its name, where it runs, its
-state (ready, to download, to install, a key missing), its details folded. A group per job, in a fieldset whose
+state (ready, to download, to install, to set up), its details folded. A group per job, in a fieldset whose
 legend names the job. A state that asks something stays selectable.
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <fieldset class="engine-cards"><legend>Moteur de rédaction</legend>
     <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="w" checked><span class="name">Auto</span><span class="default chip accent">Par défaut</span><span class="where">Aujourd’hui Qwen3 8b</span><span class="state chip success">Prêt</span></label><details><summary>Détails</summary><p class="detail">qwen3:8b</p></details></div>
     <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="w"><span class="name">Sur cet ordinateur</span><span class="where">Sur cet ordinateur</span><span class="state chip neutral">À télécharger · 5,2 Go</span></label><details><summary>Détails</summary><p class="detail">qwen3:8b</p></details></div>
-    <div class="engine-card" data-state="key" data-where="online"><label><input type="radio" name="w"><span class="name">Service en ligne</span><span class="where">En ligne</span><span class="state chip warning">Clé manquante</span></label><details><summary>Détails</summary></details></div>
+    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="w"><span class="name">Service en ligne</span><span class="where">En ligne</span><span class="state chip neutral">À configurer</span></label><details><summary>Détails</summary></details></div>
   </fieldset>
 </div>"""),
     "Chip": ("Feedback", 90, """A chip says a short fact on an item, in one of five tones: neutral; accent, « Par défaut »; success, ready
@@ -306,7 +306,7 @@ with its tone class. 24 px high.
   <span class="chip accent">Par défaut</span>
   <span class="chip success">""" + CHECK + """Prêt</span>
   <span class="chip private">""" + LOCK + """Confidentielle</span>
-  <span class="chip warning">""" + ALERT + """Clé manquante</span>
+  <span class="chip warning">""" + ALERT + """Échec compte rendu</span>
 </div>"""),
     "OptionCard": ("Choices", 230, """An option card is one choice among a few: a native radio in its label, its icon on a tile, its title and
 a sentence. Chosen, it is edged in the accent on the tint. The radios give the group and the arrow keys.
@@ -378,9 +378,9 @@ the panel « Vérifier le son » in place of both, and its lines (a toast, the l
 ## States
 
 - **Idle**: the handle's mark in `--accent`, the record button's ring and dot in `--red`, the context's field on `--surface` edged by `--edge`, its placeholder naming it.
-- **Recording**: the handle's dot in `--red`, the time in `--color-text`, each side's meter in `--accent` (you) or `--ok` (the others), the stop button on `--color-sunken`, the lock pressed in `--ok`.
+- **Recording**: the handle's dot in `--red`, the time in `--color-text`, each side's meter in `--accent` (you) or `--color-voice-others` (the others), the stop button on `--color-sunken`, the lock pressed in `--ok`.
 - **Paused**: none. A recording stops; it never pauses, so the bar draws no such state.
-- **Check panel open**: the panel on `--surface` in place of the row, each side's meter in `--accent` or `--ok`, its two buttons at the small size, the test sound secondary on `--color-surface`, the recording's start primary in `--color-accent`.
+- **Check panel open**: the panel on `--surface` in place of the row, each side's meter in `--accent` or `--color-voice-others`, its two buttons at the small size, the test sound secondary on `--color-surface`, the recording's start primary in `--color-accent`.
 - **Error**: the last meeting's failure said in two lines in `--color-text`, the rest in its tooltip, « Ouvrir » beside it in `--accent`.
 """, """<style>
 """ + "{rules}" + """

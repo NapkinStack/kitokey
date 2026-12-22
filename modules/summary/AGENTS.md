@@ -24,7 +24,7 @@ Writes the minutes of a transcript.
 - The request is written in English. It names the meeting's language when the transcript's header gives one, a code of ISO 639-1 (`in_language`, #1473): a small local model left to guess wrote French meetings in English. It closes, after the transcript, on one line in that language itself (« Réponds en français, titres compris. »): a 1B model follows the last words it reads. A header naming none (`null`): the request asks for the meeting's language, as before.
 - The answer may open on one title of first level: the meeting's name, written as `title` when `minutes/v3` lets it, never judged as a section.
 - An answer is minutes when it holds exactly three sections of second level (`minutes/v4`), or as many as its structure has (`minutes/v5`, `--structure` or `--format`), none empty, once the times it may not keep are gone. A structure's ids are the contract's (`tests/structure.rs` reads its page).
-- An engine asked with no key is sent the sections' JSON schema (`shape()`, D141); its JSON becomes the Markdown above before it is judged (`in_sections()`). The request's rules are not changed by it.
+- An engine — at an address of this computer, key or not, or asked with no key (`Provider::is_engine`, #1801) — is sent the sections' JSON schema (`shape()`, D141); its JSON becomes the Markdown above before it is judged (`in_sections()`). The request's rules are not changed by it.
 - A cost is read from `openrouter.ai` alone, the one host whose documentation names a currency. Its test puts that name on a stand-in in a namespace of its own (`tests/program.rs`), never the real host.
 
 ## Business invariants
@@ -55,7 +55,7 @@ Writes the minutes of a transcript.
 - The key is looked for in an answer as it is written: sent back in another case or encoded,
   it is not caught. A key that is a common word turns honest minutes away.
 
-- An engine asked with no key (D141): the schema's key order is the order the engine writes:
+- An engine (`Provider::is_engine`, D141): the schema's key order is the order the engine writes:
   `shape()` writes it as text, never through serde_json's map, which sorts; its answer is bounded at 4096 tokens and a cut one asked again once, in the
   same once as a form refused; a `qwen3` model gets Qwen's settings. A loop to the bound is the
   model's, not the schema's: Ollama ran to 16 384 without one (2026-11-26).
@@ -67,7 +67,7 @@ Writes the minutes of a transcript.
 
 - The format of `minutes.md`: it is `contracts/minutes/v3`.
 - The rules of the request in `request()`: they are D5's third criterion. `request_shaped()`, for an
-  engine asked with no key, changes only their form to JSON (the decider, 2026-12-05).
+  engine, changes only their form to JSON (the decider, 2026-12-05).
 
 ## Non-standard commands
 

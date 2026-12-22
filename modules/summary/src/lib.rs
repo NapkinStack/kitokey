@@ -414,7 +414,7 @@ pub fn request_in(segments: &[Segment], context: Option<&str>, structure: Option
     request_named(segments, context, structure, &Names::default())
 }
 
-/// [`request_named`] for an engine asked with no key, sent `shape`'s schema (D141): the rules and the meeting the
+/// [`request_named`] for an engine (`Provider::is_engine`), sent `shape`'s schema (D141): the rules and the meeting the
 /// same, the minutes' Markdown form replaced by their JSON — the schema given as text, each content in Markdown, an
 /// action a line, the transcript never copied. Ollama advises the schema in the prompt beside its `format`
 /// (docs.ollama.com/capabilities/structured-outputs, read 2026-12-05; ollama#18567, 2026-09-21); without it, S5 at

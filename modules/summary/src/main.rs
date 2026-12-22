@@ -179,16 +179,17 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     info!(segments = segments.len(), context = context.is_some(), "summary.read");
 
     let key = key()?;
-    // An engine asked with no key is sent the schema, and asked in its words for that JSON (D141).
+    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?;
+    // An engine is sent the schema, and asked in its words for that JSON (D141).
     let schema = shape(structure);
-    let asked = if key.is_none() {
+    let asked = if provider.is_engine() {
         request_shaped(&segments, context.as_deref(), structure, &names, &schema)
     } else {
         request_named(&segments, context.as_deref(), structure, &names)
     };
     // The language the header names, said to the model by its name (#1473); none, the request as before.
     let asked = in_language(asked, language_of(&transcript).as_deref());
-    let provider = Provider::new(address, model, key.as_deref(), Duration::from_secs(600))?.shaped(schema);
+    let provider = provider.shaped(schema);
     // Said before anything leaves, and after the address was read: where it goes, and how much.
     let sending = json!({ "event": "sending", "host": provider.host(), "model": provider.model(), "characters": asked.chars().count() });
     if writeln!(std::io::stdout(), "{sending}").is_err() {
@@ -196,13 +197,13 @@ fn summarise(folder: &Path, address: &str, model: &str, structure: Option<&Struc
     }
     info!(host = %provider.host(), model, key = key.is_some(), characters = asked.chars().count(), "summary.sending");
     // An answer that is not minutes is asked for once more — a model's form varies from one
-    // answer to the next (#366); so is, in that same once, an answer an engine asked with no key cut
+    // answer to the next (#366); so is, in that same once, an answer an engine cut
     // short, a loop being a draw (D141); any other failure is not.
     let mut again = true;
     let (written, cost) = loop {
         let sent = Instant::now();
         let answered = match provider.ask(&asked) {
-            Err(Refused(why, Some("answer.cut_short"))) if key.is_none() && std::mem::take(&mut again) => {
+            Err(Refused(why, Some("answer.cut_short"))) if provider.is_engine() && std::mem::take(&mut again) => {
                 info!(detail = %why, "summary.asked_again");
                 continue;
             }

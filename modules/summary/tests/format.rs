@@ -55,9 +55,7 @@ fn run(folder: &Path, address: &str, args: &[&str]) -> Output {
     program()
         .arg(folder)
         .args(args.iter().map(|arg| arg.replace("ADDRESS", address)))
-        // A provider with a key: asked the Markdown request these tests read. An engine asked with no key
-        // is asked the same sections in JSON (tests/shaped.rs, D141).
-        .env("KITOKEY_PROVIDER_KEY", "a-key-for-the-test")
+        .env_remove("KITOKEY_PROVIDER_KEY")
         .output()
         .unwrap()
 }
@@ -83,7 +81,7 @@ fn front_matter(minutes: &str) -> serde_json::Map<String, Value> {
 fn a_format_given_writes_minutes_v5_in_it_each_about_as_the_person_wrote_it() {
     let folder = session();
     let format = written(folder.path(), &client_weekly().to_string());
-    let (address, received) = provider("200 OK", answering(WEEKLY, "stop"));
+    let (address, _received) = provider("200 OK", answering(WEEKLY, "stop"));
     let output = run(
         folder.path(),
         &address,
@@ -93,9 +91,8 @@ fn a_format_given_writes_minutes_v5_in_it_each_about_as_the_person_wrote_it() {
 
     // The model is asked the format's sections, in their order, in the person's words; the actions' section
     // as every structure asks it, so that its items say what — who — by when (minutes/v5).
-    let (_, asked) = received.recv().unwrap();
-    let asked: Value = serde_json::from_str(&asked).unwrap();
-    let content = asked["messages"][0]["content"].as_str().unwrap();
+    // What an online service is sent (tests/shaped.rs holds that it is, and what an engine is).
+    let content = kitokey_summary::request_in(&[], None, Some(kitokey_summary::format(&client_weekly().to_string()).unwrap()));
     assert!(content.contains("exactly 3 sections"), "{content}");
     let (first, second) = (
         content.find("1. Où en est le client, en deux phrases « sans jargon ».").unwrap(),

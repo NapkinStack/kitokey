@@ -2,6 +2,8 @@
 //! `modelSaid`, read here from `ui/window.js` and run by Node on the same ids — a divergence on any
 //! of them fails, unicode and edge cases included (the verifier's 89 ids, and more).
 
+mod page;
+
 use std::{fs, process::Command};
 
 use kitokey_shell::words;
@@ -26,7 +28,7 @@ console.log(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).
         .args([
             "-e",
             page,
-            &format!("{here}/ui/window.js"),
+            &page::holding("function modelSaid(model) {"),
             &format!("{here}/tests/said/model_ids.json"),
         ])
         .output();

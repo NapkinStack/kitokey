@@ -145,7 +145,10 @@ fn a_summary_that_does_not_read_or_holds_no_words_gives_no_title() {
 #[test]
 fn the_mark_is_said_in_each_language() {
     use kitokey_shell::words::{Language, window};
-    let (english, french) = (window(Language::English).title_guessed, window(Language::French).title_guessed);
+    let (english, french) = (
+        window(Language::English).list.title_guessed,
+        window(Language::French).list.title_guessed,
+    );
     assert!(!english.trim().is_empty() && !french.trim().is_empty(), "{english:?} {french:?}");
     assert_ne!(english, french);
 }

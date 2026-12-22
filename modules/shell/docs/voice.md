@@ -1,7 +1,7 @@
 # Kitokey's voice
 
 How Kitokey speaks to its users, in English and in French. Every sentence it says is in
-[`src/words.rs`](../src/words.rs) (`AGENTS.md`); this page is what a sentence there is written
+[`src/words/`](../src/words/) (`AGENTS.md`); this page is what a sentence there is written
 to. Its rules, its message patterns and its terminology come from the microcopy audit of
 2026-11-26 (`kitokey-team/audit-2026-11-26/messages.md`, §2, §3 and §5; D124, cycle 12), which
 follows the decider's choices of that day: « moteur » and « format », plain words, no AI
@@ -118,7 +118,7 @@ names*).
 
 ## A sentence's comment
 
-Each sentence of `words.rs` carries a comment that lets a writer, a person or a model, write it
+Each sentence of `src/words/` carries a comment that lets a writer, a person or a model, write it
 without reading `ui/window.js`: on the field of `Window` or `Menu` that holds it, or above the arm
 that says it. It gives four things, in this order, each after its word, two lines as a rule:
 
@@ -155,7 +155,7 @@ is the review's.
 
 ## Changing a sentence
 
-A sentence changed in `words.rs` changes every test that reads it: `tests/words.rs`, and the window's e2e
+A sentence changed in `src/words/` changes every test that reads it: `tests/words.rs`, and the window's e2e
 (`scripts/e2e_window.py`), which waits for the sentences the window shows. Before a pull request, the e2e is
 searched from its own string literals, not from the sentence: each literal read as Python reads it (a
 ` ` or a ` ` is the character itself), then kept when it is part of the old sentence and not of the new

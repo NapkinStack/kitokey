@@ -161,22 +161,34 @@ jobs:
           # Sandboxed, the app's home is its container's: its logs are there.
           logs=$HOME/Library/Containers/com.napkinstack.Kitokey/Data/Library/Logs/Kitokey
           shown() { cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.welcome_shown"' || true; }
-          # D134: a program is sandboxed when the kernel says « Sandbox apply: <program>[pid] » — within 10 s
-          # of the start that runs it, or the check names it and shows what the kernel said of Kitokey.
+          # D134, #1782: a program is sandboxed when the kernel says so of its pid, sandbox_check(pid, NULL, 0) = 1
+          # (libsystem_sandbox; WebKit reads its own state so), never a log line: the log can miss one.
+          sandboxed() {
+            python3 - "$1" <<'PY'
+          import ctypes, sys
+          check = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check
+          check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+          sys.exit(check(int(sys.argv[1]), None, 0) != 1)
+          PY
+          }
+          # It tells one from the other: the runner's own shell is not.
+          if sandboxed $$; then echo "::error::sandbox_check says the runner's shell is sandboxed"; exit 1; fi
+          # The shell sandboxed within 10 s of its start; its pid kept. The kernel's words of Kitokey on failure.
           kernel() { log show --start "$1" --style compact --debug --predicate "process == \"kernel\" AND $2"; }
-          applied() {
+          running_sandboxed() {
             for _ in $(seq 10); do
-              kernel "$2" "eventMessage CONTAINS \"Sandbox apply: $1[\"" | grep -m1 "Sandbox apply: $1\[" && return 0
+              pid=$(pgrep -x kitokey) && sandboxed "$pid" && echo "kitokey[$pid] sandboxed" && return 0
               sleep 1
             done
-            echo "::error::no « Sandbox apply: $1 » in the kernel's log within 10 s"
-            kernel "$2" 'eventMessage CONTAINS "kitokey"' | tail -30
+            echo "::error::no sandboxed kitokey within 10 s of its start"
+            pgrep -xl kitokey
+            kernel "$1" 'eventMessage CONTAINS "kitokey"' | tail -30
             return 1
           }
           before=$(shown)
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app"
-          applied kitokey "$since"
+          running_sandboxed "$since"
           for _ in $(seq 60); do [ "$(shown)" -gt "$before" ] && break; sleep 1; done
           if [ "$(shown)" -le "$before" ]; then
             echo "::error::no first window within 60 s"; tail -20 "$logs"/shell.*.jsonl; exit 1
@@ -191,20 +203,16 @@ jobs:
           while pgrep -x kitokey >/dev/null; do sleep 1; done
           # Opened again (welcomed by the first start): `--window` opens the compact bar, which at rest asks
           # kitokey-capture what microphones there are (microphones_listed): a helper the sandboxed shell starts.
-          # A helper that inherits has no « Sandbox apply » of its own: the kernel logs it for the shell alone.
           unread() {
             cat "$logs"/shell.*.jsonl 2>/dev/null | grep -c '"message":"shell.microphones_unread"' || true
           }
           unread_before=$(unread)
           since=$(date '+%Y-%m-%d %H:%M:%S')
           open "$unpacked/Kitokey.app" --args --window
-          applied kitokey "$since"
-          shell=$(kernel "$since" 'eventMessage CONTAINS "Sandbox apply: kitokey["' \
-            | grep -m1 'Sandbox apply: kitokey\[')
-          pid=${shell##*Sandbox apply: kitokey[}
-          pid=${pid%%]*}
-          # The helper executed after the shell was sandboxed (AMFI's line, the kernel's), the shell the only
-          # Kitokey running: its parent. The AMFI line names no parent.
+          running_sandboxed "$since"
+          # A helper the shell starts, signed to inherit alone, inherits its sandbox (Apple, « Enabling App Sandbox
+          # Inheritance »). Assumed, not observed: it starts after the sandbox, applied as the shell starts.
+          # The shell the only Kitokey running: the helper's parent. AMFI's line, the kernel's, names no parent.
           for _ in $(seq 10); do
             helper=$(kernel "$since" 'eventMessage CONTAINS "MacOS/kitokey-capture"' \
               | grep -m1 "AMFI: '.*/MacOS/kitokey-capture'" || true)
@@ -216,9 +224,6 @@ jobs:
             kernel "$since" 'eventMessage CONTAINS "kitokey"' | tail -30; exit 1
           fi
           echo "$helper"
-          if ! [[ "${helper:0:23}" > "${shell:0:23}" ]]; then
-            echo "::error::kitokey-capture executed before the shell was sandboxed"; exit 1
-          fi
           test "$(pgrep -x kitokey)" = "$pid"
           # Signed to inherit, and nothing else.
           capture=$unpacked/Kitokey.app/Contents/MacOS/kitokey-capture
@@ -259,6 +264,8 @@ jobs:
           ASC_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_ID || '' }}
           ASC_KEY: ${{ github.ref == 'refs/heads/main' && secrets.APPSTORE_CONNECT_API_KEY_P8 || '' }}
         run: |
+          # A failure says its cause in an annotation, the secret by its name, never a value (mac/tried.sh).
+          source modules/install/mac/tried.sh
           keychain=$RUNNER_TEMP/store.keychain-db
           password=$(uuidgen)
           security create-keychain -p "$password" "$keychain"
@@ -271,10 +278,7 @@ jobs:
             [ -n "${!secret}" ] || missing="$missing $secret"
           done
           if [ -z "$missing" ]; then
-            echo "$APP_CERT" | base64 -d >"$RUNNER_TEMP/app.p12"
-            echo "$PKG_CERT" | base64 -d >"$RUNNER_TEMP/pkg.p12"
-            security import "$RUNNER_TEMP/app.p12" -k "$keychain" -P "$APP_CERT_PASSWORD" -T /usr/bin/codesign
-            security import "$RUNNER_TEMP/pkg.p12" -k "$keychain" -P "$PKG_CERT_PASSWORD" -T /usr/bin/productbuild
+            bash modules/install/mac/identities.sh "$keychain"
             identity=$APP_IDENTITY installer=$PKG_IDENTITY signer="the team's Apple Distribution"
           else
             # An identity the run makes: a key and a certificate for code signing, for this run alone.
@@ -287,17 +291,25 @@ jobs:
             identity=$(openssl x509 -in "$RUNNER_TEMP/run.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
             installer="" signer="an identity the run made"
           fi
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          # No `-s`, and productsign beside productbuild in identities.sh: the setting seen signing on a GitHub Mac
+          # (run 50942061827, 2026-12-22). Why productbuild hung on main that day is not established.
+          tried "opening the keychain's keys to codesign and productbuild" \
+            security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
           pkg=$RUNNER_TEMP/Kitokey.pkg
           bash modules/install/mac/store.sh dist/install/Kitokey-*-macos-arm64.zip "$BUILD" "$identity" "$pkg" \
             "$installer"
           # The app as the package holds it: its seal whole, its entitlements those store.py wrote.
-          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded"
+          pkgutil --expand-full "$pkg" "$RUNNER_TEMP/expanded" || failed "the package does not open"
           app=$(find "$RUNNER_TEMP/expanded" -maxdepth 3 -name Kitokey.app | head -1)
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - -
-          test -f "$app/Contents/embedded.provisionprofile"
-          if [ -n "$installer" ]; then pkgutil --check-signature "$pkg"; fi
+          codesign --verify --deep --strict --verbose=2 "$app" ||
+            failed "the packaged Kitokey.app does not verify"
+          codesign -d --entitlements - --xml "$app" | plutil -convert xml1 -o - - ||
+            failed "its entitlements do not read"
+          test -f "$app/Contents/embedded.provisionprofile" || failed "the packaged Kitokey.app has no profile"
+          if [ -n "$installer" ]; then
+            pkgutil --check-signature "$pkg" ||
+                failed "the package's signature, MACOS_PKG_INSTALLER_SIGNING_IDENTITY's, is refused"
+          fi
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
           apple_id=$(tr -d '[:space:]' <modules/install/mac/apple-id)
           if [ "$ON_MAIN" != true ]; then
@@ -309,9 +321,11 @@ jobs:
           else
             mkdir -p "$RUNNER_TEMP/keys"
             printf '%s\n' "$ASC_KEY" >"$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
+            API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/keys within 900 \
+              xcrun altool --upload-package "$pkg" -t osx --apple-id "$apple_id" \
               --bundle-id com.napkinstack.Kitokey --bundle-short-version-string "$version" --bundle-version "$BUILD" \
-              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" ||
+              failed "the upload failed or took over 15 min (APPSTORE_CONNECT_API_*): see the log, App Store Connect"
             upload="done"
             echo "uploaded=true" >>"$GITHUB_OUTPUT"
           fi

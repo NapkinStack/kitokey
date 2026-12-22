@@ -371,21 +371,6 @@ fn a_failure_with_a_version_in_it_is_not_ollama() {
 }
 
 #[test]
-fn a_provider_reached_with_a_key_is_given_the_patience_it_was_given() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}/v1", listener.local_addr().unwrap());
-    let provider = Provider::new(&address, "m", Some("a-key"), Duration::from_secs(1)).unwrap();
-    // A question of its version unanswered waits as long as the answer: both under the given patience.
-    // Asked aside, so that a wait grown with the request fails this test instead of holding it.
-    let (said, heard) = std::sync::mpsc::channel();
-    std::thread::spawn(move || said.send(provider.ask(&"a".repeat(1_000_000))));
-    let answered = heard.recv_timeout(Duration::from_secs(10));
-    let refused = answered.expect("still waiting after 10 s").unwrap_err();
-    assert_eq!(refused.1, Some("provider.too_slow"));
-    drop(listener);
-}
-
-#[test]
 fn an_answer_hands_back_its_usage_the_number_as_it_was_written() {
     // Its digits as written, and its exponent as the JSON reader spells one; the number the same.
     for (written, read) in [
@@ -423,10 +408,10 @@ fn an_engine_asked_with_no_key_waits_for_a_long_meeting_as_long_as_it_has_to_rea
     let engine = Provider::new("http://127.0.0.1:1/v1", "m", None, given).unwrap();
     assert_eq!(engine.waits(&request, false), patience(given, &request));
     assert!(engine.waits(&request, false) > given, "{:?}", engine.waits(&request, false));
-    // A provider reached with a key keeps the wait it was given; Ollama keeps its own.
-    let keyed = Provider::new("http://127.0.0.1:1/v1", "m", Some("a-key"), given).unwrap();
-    assert_eq!(keyed.waits(&request, false), given);
-    assert_eq!(keyed.waits(&request, true), patience(given, &request));
+    // An online service keeps the wait it was given, however much it has to read.
+    let online = Provider::new("https://api.example.com/v1", "m", Some("a-key"), given).unwrap();
+    assert_eq!(online.waits(&request, false), given);
+    assert_eq!(online.waits(&"a".repeat(1_000_000), false), given);
 }
 
 #[test]
@@ -435,10 +420,32 @@ fn an_engine_asked_with_no_key_is_waited_for_beyond_the_patience_given() {
     let address = ollama_by_hand("404 Not Found", Duration::from_secs(2));
     let engine = Provider::new(&address, "m", None, Duration::from_secs(1)).unwrap();
     assert_eq!(engine.ask(&"a".repeat(100)).unwrap().text, "from the openai route");
+}
 
-    // The same answer, from a provider reached with a key, is too late after the second given.
-    let keyed = Provider::new(&address, "m", Some("a-key"), Duration::from_secs(1)).unwrap();
-    let refused = keyed.ask(&"a".repeat(100)).unwrap_err();
-    assert_eq!(refused.1, Some("provider.too_slow"));
-    assert!(refused.0.contains("within 1 s"), "{}", refused.0);
+/// The same engine, started by Kitokey with a key (D220): its address says it is on this computer (#1801).
+#[test]
+fn an_engine_on_this_computer_asked_with_a_key_waits_for_a_long_meeting_too() {
+    let request = "a".repeat(A_68_MINUTE_MEETING);
+    let given = Duration::from_secs(600);
+    for here in ["http://127.0.0.1:1/v1", "http://localhost:1/v1", "http://[::1]:1/v1"] {
+        let engine = Provider::new(here, "m", Some("a-key"), given).unwrap();
+        assert_eq!(engine.waits(&request, false), patience(given, &request), "{here}");
+    }
+    // One second given, five more for these 100 bytes: an answer after two comes.
+    let address = ollama_by_hand("404 Not Found", Duration::from_secs(2));
+    let engine = Provider::new(&address, "m", Some("a-key"), Duration::from_secs(1)).unwrap();
+    assert_eq!(engine.ask(&"a".repeat(100)).unwrap().text, "from the openai route");
+}
+
+/// Where it is decides, never the key: this computer's addresses, as the minutes name them `local` (summarising/v1).
+#[test]
+fn an_engine_is_one_on_this_computer_or_one_asked_with_no_key() {
+    let is_engine = |address: &str, key: Option<&str>| Provider::new(address, "m", key, Duration::from_secs(1)).unwrap().is_engine();
+    for here in ["http://127.0.0.1:1/v1", "http://localhost:1/v1", "http://[::1]:1/v1"] {
+        assert!(is_engine(here, Some("a-key")) && is_engine(here, None), "{here}");
+    }
+    for elsewhere in ["https://api.example.com/v1", "http://192.168.1.20:11434/v1"] {
+        assert!(!is_engine(elsewhere, Some("a-key")), "{elsewhere}: an online service");
+        assert!(is_engine(elsewhere, None), "{elsewhere}: an engine of the person's network");
+    }
 }

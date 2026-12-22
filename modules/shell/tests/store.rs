@@ -12,7 +12,7 @@ use std::{
 };
 
 use kitokey_shell::{
-    model::{Failed, Published},
+    model::{Failed, Published, Writing, cancel},
     store::{self, Store},
 };
 use sha2::{Digest, Sha256};
@@ -306,4 +306,103 @@ fn the_host_shown_before_a_download_is_the_one_asked_first() {
         "the address falls back as listed"
     );
     assert_eq!(store::shown(listed, None), listed);
+}
+
+#[test]
+fn a_fetch_from_the_bucket_cancelled_is_not_asked_of_hugging_face() {
+    // D221 2: a cancel is the person's — never a refusal the next host makes up for.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, _bucket_asked) = played(vec![(200, file())]);
+    let (worker, _worker_asked) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{FILE}?X-Amz-Signature=fake")))]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    let failed = store::fetch(&published(&silent(), &file()), Some(&store), &to, &mut |held| {
+        if held > 0 {
+            kitokey_shell::model::cancel(&to);
+        }
+    })
+    .unwrap_err();
+    assert!(matches!(failed, kitokey_shell::model::Failed::Cancelled), "{failed}");
+    assert!(!to.exists() && !kitokey_shell::model::part(&to).exists());
+}
+
+#[test]
+fn a_fetch_cancelled_while_it_waits_for_the_files_other_writer_asks_nobody() {
+    // D222 1: a meeting's voices step writes the file, the person's own download waits, « Cancel » pressed.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (hugging_face, asked) = played(vec![(200, file())]);
+    let published = published(&hugging_face, &file());
+    let writing = Writing::alone(&to);
+    let waiting = {
+        let to = to.clone();
+        thread::spawn(move || store::fetch(&published, None, &to, &mut |_| {}))
+    };
+    thread::sleep(std::time::Duration::from_millis(100));
+    cancel(&to);
+    drop(writing);
+    assert_eq!(waiting.join().unwrap(), Err(Failed::Cancelled));
+    assert!(!to.exists());
+    assert_eq!(probed(&hugging_face, asked), ["GET /probe HTTP/1.1"]);
+}
+
+#[test]
+fn a_fetch_cancelled_while_its_address_is_signed_asks_neither_the_bucket_nor_hugging_face() {
+    // D222 1: the worker has up to 90 seconds to answer, « Cancel » drawn all along.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, _bucket_asked) = played(vec![(200, file())]);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let worker = format!("http://{}/", listener.local_addr().unwrap());
+    let answer = signed(&format!("{bucket}kitokey-models/{FILE}?X-Amz-Signature=fake"));
+    let pressed = to.clone();
+    let signing = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut line = String::new();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        while reader.read_line(&mut line).unwrap() > 2 {}
+        cancel(&pressed);
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            answer.len()
+        )
+        .unwrap();
+        stream.write_all(&answer).unwrap();
+    });
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    let outcome = store::fetch(&published(&silent(), &file()), Some(&store), &to, &mut |_| {});
+    signing.join().unwrap();
+    assert_eq!(outcome, Err(Failed::Cancelled));
+    assert!(!to.exists() && !kitokey_shell::model::part(&to).exists());
+}
+
+#[test]
+fn a_file_two_ask_for_at_once_is_fetched_once_and_whole() {
+    // D221: a meeting's voices step may ask for the file the first screen's download is writing; two in one
+    // `.part` would give a wrong sum. One answer is served: a second request would find nobody.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (host, asked) = played(vec![(200, file())]);
+    let published = published(&format!("{host}{FILE}"), &file());
+    let mut second = None;
+    store::fetch(&published, None, &to, &mut |held| {
+        if held > 0 && second.is_none() {
+            let to = to.clone();
+            second = Some(thread::spawn(move || store::fetch(&published, None, &to, &mut |_| {})));
+            thread::sleep(std::time::Duration::from_millis(100));
+        }
+    })
+    .unwrap();
+    second.unwrap().join().unwrap().unwrap();
+    assert_eq!(std::fs::read(&to).unwrap(), file());
+    assert_eq!(asked.join().unwrap().len(), 1);
 }

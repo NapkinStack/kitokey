@@ -2,22 +2,13 @@
 //! 440 CSS px wide, one row of 48, its controls 32, on the 4 px grid.
 
 const STYLE: &str = include_str!("../ui/window.css");
-const SHELL: &str = include_str!("../src/main.rs");
+mod page;
+mod shell_sources;
 
-/// Each rule of the style, its selector and its body, comments aside.
-fn rules(style: &str) -> Vec<(String, String)> {
-    let mut bare = String::new();
-    let mut rest = style;
-    while let Some(at) = rest.find("/*") {
-        bare.push_str(&rest[..at]);
-        rest = rest[at..].split_once("*/").map_or("", |(_, after)| after);
-    }
-    bare.push_str(rest);
-    bare.split('}')
-        .filter_map(|rule| rule.rsplit_once('{'))
-        .map(|(selector, body)| (selector.trim().to_string(), body.to_string()))
-        .collect()
-}
+static SHELL: std::sync::LazyLock<String> = std::sync::LazyLock::new(shell_sources::shell);
+
+mod css;
+use css::rules;
 
 fn px(body: &str, name: &str) -> Option<f64> {
     body.split(';')
@@ -129,7 +120,7 @@ fn shell_off(shell: &str) -> Vec<String> {
 
 #[test]
 fn the_bar_is_440_by_48_its_controls_32() {
-    assert_eq!(shell_off(SHELL), Vec::<String>::new());
+    assert_eq!(shell_off(&SHELL), Vec::<String>::new());
     // The title bar commented or turned on, a width beside BAR, the bar not bounded, not moved:
     // each refused (#742).
     for (old, new) in [
@@ -141,7 +132,7 @@ fn the_bar_is_440_by_48_its_controls_32() {
         ("let _ = window.start_dragging();", "// let _ = window.start_dragging();"),
     ] {
         let mutated = SHELL.replacen(old, new, 1);
-        assert_ne!(mutated, SHELL, "{old}");
+        assert_ne!(mutated, *SHELL, "{old}");
         assert_eq!(shell_off(&mutated).len(), 1, "{new}");
     }
     let style = format!("{COMPONENTS}\n{STYLE}");
@@ -199,7 +190,6 @@ fn the_bars_place_is_kept_by_the_window_state_plugin() {
 }
 
 const COMPONENTS: &str = include_str!("../ui/components.css");
-const SCRIPT: &str = include_str!("../ui/window.js");
 const CONFIG: &str = include_str!("../tauri.conf.json");
 
 /// What a rule of the style gives `name`: the last rule whose selector is `selector`.
@@ -230,7 +220,7 @@ fn the_bar_is_a_pill_of_the_design_system() {
         assert_eq!(given(COMPONENTS, ".recording-bar", name).as_deref(), Some(wanted), "{name}");
     }
     assert_eq!(given(COMPONENTS, ".recording-bar .bar-row", "height").as_deref(), Some("48px"));
-    let script = SCRIPT.replace("\r\n", "\n");
+    let script = page::script();
     assert!(
         script.contains("page.classList.add(\"recording-bar\")"),
         "#small drawn as the component"
@@ -275,13 +265,13 @@ fn the_bar_is_rounded_without_a_private_api() {
         !MANIFEST.contains("macos-private-api"),
         "Cargo.toml asks for tauri's macos-private-api"
     );
-    let small = body(SHELL, "show_small");
+    let small = body(&SHELL, "show_small");
     assert!(
         small.contains(".transparent(true)") && small.contains(".shadow(false)"),
         "clear around the pill off macOS"
     );
     assert!(small.contains("bar_rounded(&window)"), "clipped to the pill on macOS");
-    let rounded = body(SHELL, "bar_rounded");
+    let rounded = body(&SHELL, "bar_rounded");
     for call in [
         "setOpaque(false)",
         "setCornerRadius(",
@@ -292,7 +282,7 @@ fn the_bar_is_rounded_without_a_private_api() {
         assert!(rounded.contains(call), "bar_rounded: {call}");
     }
     assert!(
-        body(SHELL, "bar_fit").contains("bar_rounded(&window)"),
+        body(&SHELL, "bar_fit").contains("bar_rounded(&window)"),
         "its shadow drawn again at each size"
     );
 }

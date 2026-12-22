@@ -3,7 +3,7 @@
 //! taken, it ends with code 0 and « can not listen to address »; its native port taken, it stays up
 //! while its WebKitWebDriver ends with « FATAL: Unable to listen » (measured, 2026-11-20). Either
 //! way the session was asked of another run's driver. `Window.__enter__`, read from
-//! `scripts/e2e_window.py` without Selenium, is played with a stand-in tauri-driver that behaves as
+//! `scripts/e2e/window.py` without Selenium, is played with a stand-in tauri-driver that behaves as
 //! measured, and a port held by « another run »: the session is asked of this run's own driver, each
 //! start again said with what the driver said, and a port still taken after three starts fails the
 //! start, naming it. Linux only: the e2e's WebKitGTK and the processes' sockets read in `/proc`.
@@ -100,13 +100,13 @@ def check(what, holds, got=""):
     if not holds: FAILED.append(what)
 module = type("subprocess", (), {"Popen": Popen, "DEVNULL": subprocess.DEVNULL, "STDOUT": subprocess.STDOUT, "PIPE": subprocess.PIPE})
 scope = {"os": os, "signal": signal, "time": time, "sys": sys, "socket": socket, "contextlib": contextlib, "Path": pathlib.Path, "FAILED": FAILED, "check": check,
-         "PLAYING": "a_scenario", "subprocess": module, "free_port": free_port, "instances": lambda: [], "single_instance_held": lambda: False,
+         "report": type("report", (), {"PLAYING": "a_scenario"}), "subprocess": module, "free_port": free_port, "instances": lambda: [], "single_instance_held": lambda: False,
          "ArgOptions": Options, "webdriver": type("webdriver", (), {"Remote": Remote}), "ClientConfig": lambda *a, **k: None,
          "ReadTimeoutError": ReadTimeoutError, "WebDriverException": WebDriverException, "HTTPError": type("H", (Exception,), {}),
          "BINARY": pathlib.Path("/kitokey"), "WORK": pathlib.Path(tempfile.mkdtemp()), "wait_for": lambda *a, **k: True,
          "By": type("By", (), {"ID": "id"})}
 body = helpers + [ast.ClassDef(name="Window", bases=[], keywords=[], body=methods, decorator_list=[], type_params=[])]
-exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), "e2e_window.py", "exec"), scope)
+exec(compile(ast.fix_missing_locations(ast.Module(body=body, type_ignores=[])), "window.py", "exec"), scope)
 w = scope["Window"].__new__(scope["Window"])
 w.env, w.args = dict(os.environ), []
 out, raised, who = io.StringIO(), None, None
@@ -134,7 +134,7 @@ print(json.dumps({"who": who, "raised": raised, "out": out.getvalue(), "picks": 
 
 /// `Window.__enter__` played with the held port where `how` says: what it printed, in JSON.
 fn played(how: &str) -> String {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/window.py");
     let dir = std::env::temp_dir().join(format!("kitokey-e2e-ports-{}-{how}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a folder for the stand-in driver");
     let driver = dir.join("tauri-driver.py");

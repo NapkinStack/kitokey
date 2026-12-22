@@ -52,6 +52,139 @@ pub fn part(to: &Path) -> PathBuf {
     to.with_file_name(name)
 }
 
+/// The fetches asked to stop, by the file each brings.
+static CANCELLED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Cancels the fetch of `to` that is on or waits its turn: it stops at its next step, keeps nothing of what came,
+/// and is not taken up at the next start (D221). It holds until that fetch `ended`, whatever it is at (D222).
+pub fn cancel(to: &Path) {
+    CANCELLED.lock().unwrap().push(to.to_owned());
+    STOPPED.lock().unwrap().push(to.to_owned());
+    forget(to);
+}
+
+/// The files asked for since the start that stopped short — cancelled, even waiting their turn, cut or refused.
+static STOPPED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether `to` was asked for and stopped short, and not asked for again since (D222): « Resume » is for it alone.
+pub fn stopped(to: &Path) -> bool {
+    STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
+}
+
+/// Whether the fetch to `to` was cancelled, and has not ended since.
+pub fn cancelled(to: &Path) -> bool {
+    CANCELLED.lock().unwrap().iter().any(|cancelled| cancelled == to)
+}
+
+/// The cancel of `to` holds no more: its fetch ended, or its turn came and it was left out.
+pub fn spent(to: &Path) {
+    CANCELLED.lock().unwrap().retain(|cancelled| cancelled != to);
+}
+
+/// Beside the models, the files the person asked for that are not whole yet, one name a line (D221): all that a
+/// start may take up. A `.part` alone does not say who asked for it.
+const ASKED: &str = "asked";
+
+/// The files asked for, read then written by one at a time.
+static ASKING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The files asked for in `folder` and not ended, in the order they were asked.
+pub fn asked(folder: &Path) -> Vec<String> {
+    let text = fs::read_to_string(folder.join(ASKED)).unwrap_or_default();
+    text.lines().map(str::to_owned).collect()
+}
+
+/// Keeps that the person asked for `files`, before anything of them is fetched. A folder that cannot be written
+/// is said by the fetch itself.
+pub fn ask(folder: &Path, files: &[String]) {
+    STOPPED
+        .lock()
+        .unwrap()
+        .retain(|to| !files.iter().any(|file| *to == folder.join(file)));
+    let _asking = ASKING.lock().unwrap();
+    let mut all = asked(folder);
+    all.extend(files.iter().filter(|file| !asked(folder).contains(file)).cloned());
+    keep(folder, &all);
+}
+
+/// A file no longer asked for: whole, cancelled, or refused for a reason another start would meet again.
+fn forget(to: &Path) {
+    let (Some(folder), Some(file)) = (to.parent(), to.file_name()) else {
+        return;
+    };
+    let _asking = ASKING.lock().unwrap();
+    let mut all = asked(folder);
+    let before = all.len();
+    all.retain(|asked| file != asked.as_str());
+    if all.len() != before {
+        keep(folder, &all);
+    }
+}
+
+/// Nothing asked for any more, no file is left.
+fn keep(folder: &Path, all: &[String]) {
+    let file = folder.join(ASKED);
+    let kept = if all.is_empty() {
+        fs::remove_file(&file).or_else(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })
+    } else {
+        fs::create_dir_all(folder).and_then(|()| crate::correction::replace(&file, &all.join("\n")))
+    };
+    if let Err(error) = kept {
+        tracing::warn!(%error, "shell.models_asked_not_kept");
+    }
+}
+
+/// A fetch to `to` ended so: only one that was cut stays asked for, and is taken up at the next start. Its cancel is
+/// spent with it.
+pub fn ended(to: &Path, outcome: &Result<(), Failed>) {
+    spent(to);
+    if outcome.is_err() {
+        STOPPED.lock().unwrap().push(to.to_owned());
+    }
+    if !matches!(outcome, Err(Failed::Cut(_))) {
+        forget(to);
+    }
+}
+
+/// Whether the person is told how a fetch ended. One taken up at a start with no gesture, cut again — the network
+/// away —, is said to the log alone: it is taken up once more at the next (D221). One the person cancelled is no
+/// failure (D222).
+pub fn told(outcome: &Result<(), Failed>, resumed: bool) -> bool {
+    !matches!((outcome, resumed), (Err(Failed::Cancelled), _) | (Err(Failed::Cut(_)), true))
+}
+
+/// The files being written now, and the word that one no longer is.
+static WRITING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+static WRITTEN: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Held by who writes a file, alone: two at once in one `.part` would give a wrong sum (D221).
+pub struct Writing(PathBuf);
+
+impl Writing {
+    /// Waits until nobody else writes `to`.
+    pub fn alone(to: &Path) -> Writing {
+        let mut writing = WRITING.lock().unwrap();
+        while writing.iter().any(|other| other == to) {
+            writing = WRITTEN.wait(writing).unwrap();
+        }
+        writing.push(to.to_owned());
+        Writing(to.to_owned())
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        WRITING.lock().unwrap().retain(|written| *written != self.0);
+        WRITTEN.notify_all();
+    }
+}
+
 /// Why a fetch did not put the model in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
@@ -61,6 +194,8 @@ pub enum Failed {
     Cut(String),
     /// Whole, but not the published file: removed, fetched again from the start next time.
     NotPublished(String),
+    /// Cancelled by the person: what came is removed, nothing taken up unless asked again (D221).
+    Cancelled,
 }
 
 impl std::fmt::Display for Failed {
@@ -68,6 +203,7 @@ impl std::fmt::Display for Failed {
         match self {
             Failed::NoRoom { needed, free } => write!(formatter, "{needed} bytes are needed where the model goes, {free} are free"),
             Failed::Cut(said) | Failed::NotPublished(said) => formatter.write_str(said),
+            Failed::Cancelled => formatter.write_str("the fetch was cancelled, and what came removed"),
         }
     }
 }
@@ -121,7 +257,22 @@ pub fn fetch(published: &Published, address: &str, to: &Path, progress: &mut dyn
 
 /// As `fetch`, saying why it failed: cut, or not the published file.
 pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let outcome = received(published, address, to, progress);
+    // Cancelled, then cut or refused by the host: the person's gesture came first, no failure (D222).
+    if outcome.is_err() && cancelled(to) {
+        // Here, the file closed: Windows removes none still open.
+        let _ = fs::remove_file(part(to));
+        return Err(Failed::Cancelled);
+    }
+    outcome
+}
+
+/// As `fetch_checked`, what came before a cancel left in `.part`.
+fn received(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
     let part = part(to);
+    if cancelled(to) {
+        return Err(Failed::Cancelled);
+    }
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder).map_err(|error| Failed::Cut(format!("{} cannot be made ({error})", folder.display())))?;
     }
@@ -130,7 +281,7 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
         held = 0;
     }
     if held < published.bytes {
-        held = receive(address, &part, held, progress).map_err(Failed::Cut)?;
+        held = receive(address, to, held, progress)?;
     }
     progress(held);
     // Short of its size: cut, though the answer closed cleanly (chunked or close-delimited, with no
@@ -149,12 +300,16 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
             published.host
         )));
     }
+    if cancelled(to) {
+        return Err(Failed::Cancelled);
+    }
     fs::rename(&part, to).map_err(|error| Failed::Cut(format!("{} cannot be put in its place ({error})", to.display())))
 }
 
-/// Receives the file from `held` bytes on into `part`, and says how many it holds then. A
+/// Receives the file from `held` bytes on into its `.part`, and says how many it holds then. A
 /// server that does not take up a file where it stopped sends it whole: it is written anew.
-fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64)) -> Result<u64, String> {
+fn receive(address: &str, to: &Path, held: u64, progress: &mut dyn FnMut(u64)) -> Result<u64, Failed> {
+    let part = &part(to);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
@@ -166,20 +321,22 @@ fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64))
     if held > 0 {
         asked = asked.header("Range", format!("bytes={held}-"));
     }
-    let mut answer = asked.call().map_err(|error| format!("the model could not be fetched ({error})"))?;
-    let (mut file, mut held) = match answer.status().as_u16() {
+    let mut answer = asked
+        .call()
+        .map_err(|error| Failed::Cut(format!("the model could not be fetched ({error})")))?;
+    let (file, mut held) = match answer.status().as_u16() {
         206 if held > 0 => (OpenOptions::new().append(true).open(part), held),
         200 => (File::create(part), 0),
         // What was held is not a beginning of the file the server has: started again next time.
         416 => {
             let _ = fs::remove_file(part);
-            return Err("the server no longer has what was begun: the model is fetched again from the start next time".into());
+            return Err(Failed::Cut(
+                "the server no longer has what was begun: the model is fetched again from the start next time".into(),
+            ));
         }
-        status => return Err(format!("the model could not be fetched (HTTP {status})")),
+        status => return Err(Failed::Cut(format!("the model could not be fetched (HTTP {status})"))),
     };
-    let file = file
-        .as_mut()
-        .map_err(|error| format!("{} cannot be written ({error})", part.display()))?;
+    let mut file = file.map_err(|error| Failed::Cut(format!("{} cannot be written ({error})", part.display())))?;
     let mut body = answer.body_mut().as_reader();
     let mut buffer = vec![0; 1 << 16];
     loop {
@@ -188,12 +345,15 @@ fn receive(address: &str, part: &Path, held: u64, progress: &mut dyn FnMut(u64))
             Ok(0) => return Ok(held),
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(format!("the fetch was cut ({error}): it goes on from there next time")),
+            Err(error) => return Err(Failed::Cut(format!("the fetch was cut ({error}): it goes on from there next time"))),
         };
         file.write_all(&buffer[..read])
-            .map_err(|error| format!("{} cannot be written ({error})", part.display()))?;
+            .map_err(|error| Failed::Cut(format!("{} cannot be written ({error})", part.display())))?;
         held += read as u64;
         progress(held);
+        if cancelled(to) {
+            return Err(Failed::Cancelled);
+        }
     }
 }
 
