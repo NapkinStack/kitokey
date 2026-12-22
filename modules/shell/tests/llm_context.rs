@@ -52,25 +52,35 @@ fn a_short_meeting_is_given_a_small_context_and_a_long_one_the_models_whole() {
     assert_eq!(llm::WHOLE_CONTEXT, 40_960);
 }
 
+/// The request's own rules in tokens: 921 measured with the general sections (2026-12-22), the rest for a person's format.
+const RULES: usize = 1_100;
+
 /// Qwen3's own count of a line as the request writes it, « [12:34] me: … », its vocabulary read from
-/// `Qwen3-4B-Q4_K_M.gguf` (2026-12-22): 200 lines of each. A digit is a token of its own, and so is the sign before it.
+/// `Qwen3-4B-Q4_K_M.gguf` (2026-12-22). A digit is a token of its own, and so is the sign before it.
+///
+/// Held at every length the model's whole context holds: what is given and what is needed only grow with the lines, so
+/// a context too small anywhere is too small at the first line that needs more than it, the one asked here for each step.
 #[test]
 fn what_a_meeting_says_always_fits_beside_the_answer() {
     let digits = "123456789012345678901234567890123456789012345678901234567890";
     let spaced = ["7"; 40].join(" ");
     let commas = ["7"; 30].join(",");
-    for (name, said, tokens) in [
-        ("word", "Oui.", 2_400),
-        ("run", digits, 14_200),
-        ("spaced", spaced.as_str(), 18_000),
-        ("commas", commas.as_str(), 14_000),
-        ("iban", "FR76 3000 4028 3798 7654 3210", 7_600),
+    for (name, said, a_line) in [
+        ("word", "Oui.", 12),
+        ("run", digits, 71),
+        ("spaced", spaced.as_str(), 90),
+        ("commas", commas.as_str(), 70),
+        ("iban", "FR76 3000 4028 3798 7654 3210", 38),
     ] {
-        let context = Meeting::new(name, &[said; 200]).context();
-        assert!(
-            context >= tokens + ANSWER,
-            "{name}: {context} for {tokens} tokens and an answer of {ANSWER}"
-        );
+        for step in (4_096..llm::WHOLE_CONTEXT).step_by(4_096) {
+            let lines = step.saturating_sub(RULES + ANSWER) / a_line + 1;
+            let needed = RULES + lines * a_line + ANSWER;
+            let context = Meeting::new(name, &vec![said; lines]).context();
+            assert!(
+                context >= needed,
+                "{name}, {lines} lines: {context} for {needed}, the answer's {ANSWER} among them"
+            );
+        }
     }
 }
 
@@ -80,8 +90,10 @@ fn the_context_a_person_wrote_and_the_names_they_gave_are_counted() {
     let bare = Meeting::new("bare", &said).context();
     let written = Meeting::new("written", &said).holding("context.txt", &"Le budget de la ville. ".repeat(600));
     assert!(written.context() >= bare + 6_000, "{} from {bare}", written.context());
-    let named = Meeting::new("named", &said).holding("speakers.json", &format!(r#"{{"me":"{}"}}"#, "N".repeat(60)));
-    assert!(named.context() >= bare + 4_096, "{} from {bare}", named.context());
+    for side in ["me", "others"] {
+        let named = Meeting::new(side, &said).holding("speakers.json", &format!(r#"{{"{side}":"{}"}}"#, "N".repeat(60)));
+        assert!(named.context() >= bare + 4_096, "{side}: {} from {bare}", named.context());
+    }
 }
 
 #[test]
