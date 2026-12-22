@@ -556,6 +556,19 @@ def settings_engine_cards(now: dt.datetime) -> None:
         check("« On this computer » clicked: saved at once, no service named in settings.toml, what was agreed to kept",
               gone and "transcription_model" not in written() and 'transcription_agreed = "openrouter.ai"' in written(), written())
 
+    # The card's promise follows the host, never the card: a server of the person's own on this computer sends nothing
+    # out; one whose name only starts as this computer's does (`providers::local`, #859).
+    for address, promised in (("http://127.0.0.1:9/v1", "Rien ne quitte cet ordinateur."), ("https://localhost.example/v1", "Seul le son part.")):
+        own = (f'reminder = false\nengine = "service"\ntranscription_provider = "{address}"\ntranscription_model = "whisper-1"\n'
+               'transcription_agreed = "localhost.example"\n')
+        window = Window(meetings, "fr_FR.UTF-8", own, env=engine)
+        with window as browser:
+            browser.execute_script("location.hash = '#/settings/listening'")
+            wait_for(browser, lambda b: page(b).get("transcribe"), 10)
+            away = cards(browser, "transcribe")[-1]
+            check(f"a server of one's own saved, {address}: its card checked, « {promised} »",
+                  checked(browser, "transcribe") == [False, True] and away.get("where") == promised, away)
+
 
 def bar_offers_no_engine_nor_language(now: dt.datetime) -> None:
     """CV. D125: the compact bar offers no engine and no language — at rest and while it records, its
