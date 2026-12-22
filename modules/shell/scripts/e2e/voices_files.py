@@ -400,6 +400,19 @@ def voices_files_asked(now: dt.datetime) -> None:
         check("both files whole: the card « Prêt », its control gone, the focus on the page's controls still",
               done and got["text"] is None and not got["lost"], [got, asked])
 
+    # A download quicker than the page's reading, every second and a half: the files here, none seen on its way.
+    window, meetings, models = started("settings-between", {names[0]: None})
+    with window as browser:
+        browser.execute_script("location.hash = '#/settings/listening'")
+        ready = wait_for(browser, lambda b: shown(b).get("text") == "Télécharger", 10)
+        browser.execute_script("document.getElementById('voices-fetch')?.focus()")
+        for name, body in bodies.items():
+            (models / name).write_bytes(body)
+        came = ready and wait_for(browser, lambda b: shown(b).get("state") == "ready", 10)
+        got = shown(browser)
+        check("the files come between two readings, no download seen: the card « Prêt », its control gone, the focus on the page's controls still",
+              came and got["text"] is None and not got["lost"] and asked == [], [got, asked])
+
     # The network cut: said where it was asked, and taken up.
     window, meetings, models = started("cut", {names[0]: 3}, "en_US.UTF-8", 'after = "nothing"\nappearance = "dark"\n')
     serving["cut"] = True
