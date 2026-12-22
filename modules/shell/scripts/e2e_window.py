@@ -55,6 +55,7 @@ from e2e.store import store_shots
 from e2e.transcript import agreement_kept_drawn_again, corrections_gated, lines_play_from_their_time, marks_coloured, transcript_corrected, word_after_a_gap, words_folded
 from e2e.trial import trial_left, trial_over
 from e2e.voices import speakers_by_line, speakers_named, voices_number_asked, voices_on_the_lines
+from e2e.voices_files import voices_files_asked
 
 
 def main() -> int:
@@ -175,6 +176,7 @@ def main() -> int:
     speakers_by_line(now)
     voices_number_asked(now)
     voices_on_the_lines(now)
+    voices_files_asked(now)
     waveform_drawn(now)
     waveform_at_first_opening(now)
     settings_version(now)
