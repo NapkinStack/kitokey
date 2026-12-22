@@ -39,8 +39,8 @@ pub struct Window {
     /// Shows: Settings, « Après un enregistrement », a choice: its name, then its line under it.
     /// When: always. At most: one line each. Placeholders: none.
     pub after_minutes: [&'static str; 2],
-    /// Shows: Settings, « Modèles », its last line: where a key is kept, what leaves the computer.
-    /// When: always. At most: no limit. Placeholders: none.
+    /// Shows: Settings, « Modèles », its last line: where a key is kept. What leaves the computer is said on each card.
+    /// When: always. At most: one line. Placeholders: none.
     pub models_note: &'static str,
     /// The transcription model's state, at the page's end.
     /// Shows: Settings, « Modèles », the transcription's step, the label of the transcription
@@ -442,9 +442,9 @@ pub fn window(language: Language) -> Window {
                 "One after the other. You’ll get a notification when the summary is ready.",
             ],
             models_note: by_system!(
-                "“On this computer” lists the models installed. API keys are stored in Keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
-                "“On this computer” lists the models installed. API keys are stored in your keyring, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
-                "“On this computer” lists the models installed. API keys are stored in Credential Manager, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.",
+                "API keys are stored in Keychain, never in a file.",
+                "API keys are stored in your keyring, never in a file.",
+                "API keys are stored in Credential Manager, never in a file.",
             ),
             model_state: "Transcription model",
             offered_title: "Models to download",
@@ -616,9 +616,9 @@ pub fn window(language: Language) -> Window {
                 "Tout s’enchaîne. Une notification vous prévient quand le compte rendu est prêt.",
             ],
             models_note: by_system!(
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Trousseau d’accès, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
-                "«\u{a0}Sur cet ordinateur\u{a0}» liste les modèles installés. Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier. Rien ne quitte cet ordinateur sans votre accord\u{a0}: un service de transcription reçoit le son et le contexte de vos réunions\u{202f}; un service de compte rendu, seulement leur texte et leur contexte.",
+                "Les clés d’API sont rangées dans le Trousseau d’accès, jamais dans un fichier.",
+                "Les clés d’API sont rangées dans le trousseau de clés, jamais dans un fichier.",
+                "Les clés d’API sont rangées dans le Gestionnaire d’informations d’identification, jamais dans un fichier.",
             ),
             model_state: "Modèle de transcription",
             offered_title: "Modèles à télécharger",

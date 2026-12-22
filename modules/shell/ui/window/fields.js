@@ -203,8 +203,12 @@ function waySaved(group, radio, chosen, commit) {
   group.addEventListener("pointerdown", () => {
     arrowed = false;
     pointed = true;
-    // The click comes after the release, in the same task: judged in the next one.
-    document.addEventListener("pointerup", () => setTimeout(released), { once: true });
+    // The click comes after the release, in the same task: judged in the next one. A press the system takes back, for a
+    // scroll by touch, chooses nothing: it only ends.
+    const over = new AbortController();
+    const ended = (then) => () => (over.abort(), then());
+    document.addEventListener("pointerup", ended(() => setTimeout(released)), { signal: over.signal });
+    document.addEventListener("pointercancel", ended(() => (pointed = false)), { signal: over.signal });
   });
   group.addEventListener("keydown", (event) => {
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);

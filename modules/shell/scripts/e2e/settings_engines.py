@@ -508,10 +508,13 @@ def settings_engine_cards(now: dt.datetime) -> None:
             browser.execute_script("document.getElementById(arguments[0])?.focus()", f"{path}-online")
             keys(browser, Keys.ARROW_LEFT)
             wait_for(browser, lambda b: checked(b, job) == [True, False], 2)
+            # A press the system took back before (a scroll by touch) holds nothing up.
+            browser.execute_script("const c = document.querySelector(arguments[0]); for (const e of ['pointerdown', 'pointercancel']) c.dispatchEvent(new PointerEvent(e, {bubbles: true}))",
+                                   f"#engine-cards-{job} .engine-card")
             keys(browser, Keys.TAB)
             gone = wait_for(browser, lambda b: not kept() and checked(b, job) == [True, False], 5)
             at = browser.execute_script("return document.activeElement?.id ?? null")
-            check(f"{path}: ← to « On this computer », then Tab to the card's button: saved, no service named in settings.toml, the focus on « Change model » (#1592)",
+            check(f"{path}: ← to « On this computer », a press taken back, then Tab to the card's button: saved, no service named in settings.toml, the focus on « Change model » (#1592)",
                   gone and f"{path}_model" not in written() and at == f"{path}-change", [at, written()])
             # Clicked: the same, at once. The service named again in the file first.
             window.file.write_text("reminder = false\n" + chosen)
