@@ -180,17 +180,15 @@ pub(crate) struct VoicesModel {
     /// Its own name, the same in every language.
     name: &'static str,
     here: bool,
-    bytes: u64,
 }
 
-/// Here once its two files are; not listed, to download with no size.
+/// Here once its two files are.
 fn voices_model() -> VoicesModel {
     let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
     let here = |file: &model::Published| models_folder().join(model::file(file)).is_file();
     VoicesModel {
         name: "3D-Speaker CAM++",
         here: files.as_ref().is_some_and(|files| files.iter().all(here)),
-        bytes: files.iter().flatten().map(|file| file.bytes).sum(),
     }
 }
 

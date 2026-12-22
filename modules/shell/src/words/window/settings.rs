@@ -230,8 +230,8 @@ pub struct Window {
     /// What leaves with an engine on this computer (D223). Shows: an engine card, under its name. When: always.
     /// At most: about 40 characters. Placeholders: none.
     pub place_nothing_leaves: &'static str,
-    /// What leaves with a service that transcribes (D223). Shows: an engine card, under its name. When: always.
-    /// At most: about 40 characters. Placeholders: none.
+    /// What leaves with a service that transcribes: the context you wrote too (D223). Shows: an engine card, under its
+    /// name. When: always. At most: about 45 characters. Placeholders: none.
     pub place_sound_leaves: &'static str,
     /// What leaves with a service that writes the minutes (D223). Shows: an engine card, under its name. When: always.
     /// At most: about 40 characters. Placeholders: none.
@@ -519,7 +519,7 @@ pub fn window(language: Language) -> Window {
             engine_here: "On this computer",
             place_online: "Online service or your server",
             place_nothing_leaves: "Nothing leaves this computer.",
-            place_sound_leaves: "Only the sound leaves.",
+            place_sound_leaves: "The meeting’s sound and its context leave.",
             place_text_leaves: "Only the text leaves, never the sound.",
             place_set_up: "Set up…",
             place_change: "Change model",
@@ -693,7 +693,7 @@ pub fn window(language: Language) -> Window {
             engine_here: "Sur cet ordinateur",
             place_online: "Service en ligne ou votre serveur",
             place_nothing_leaves: "Rien ne quitte cet ordinateur.",
-            place_sound_leaves: "Seul le son part.",
+            place_sound_leaves: "Le son et le contexte de la réunion partent.",
             place_text_leaves: "Seul le texte part, jamais le son.",
             place_set_up: "Configurer…",
             place_change: "Changer de modèle",

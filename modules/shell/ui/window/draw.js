@@ -202,6 +202,7 @@ async function refresh(again = false) {
       trashedFocused();
       cancelledFocused();
       backFocused();
+      afterFocused();
     }
     return drawn;
   } catch (why) {

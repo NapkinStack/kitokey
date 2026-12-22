@@ -531,6 +531,8 @@ def models_guided(now: dt.datetime) -> None:
         group = browser.execute_script("const g = document.getElementById('engine-cards-write'); return [g.tagName, [...g.querySelectorAll('input[type=radio]')].map(r => r.id)]")
         check("the summary, first step: on this computer or a service, one choice of two cards (D95, D223)",
               group == ["FIELDSET", ["minutes-here", "minutes-online"]], group)
+        # Their tab, the lookups above read whichever is open.
+        browser.execute_script("location.hash = '#/settings/listening'")
         # On this computer: Kitokey's own engine, its model not downloaded here — said on its card, its line under it, nothing to pick or save (D219).
         engine = ("const c = document.querySelector('#engine-cards-write [data-where=here]'), o = document.getElementById('minutes-offered');"
                   " return [document.getElementById('minutes-here')?.checked ?? null, c?.dataset.state ?? null, !!o && o.checkVisibility(), o?.querySelectorAll('select, input').length ?? null,"

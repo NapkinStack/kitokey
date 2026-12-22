@@ -203,6 +203,8 @@ button.who:hover { text-decoration: underline; }
 #settings .group { margin: 0; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); }
 /* A tab's sections 16 px apart (D156, the design audit's F5; v5's `p-settings`). */
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
+/* Empty, no gap of its own, and still in the page: a status is read when its text comes (WCAG 2.2, 4.1.3). */
+#voices-fetch-said:empty { margin-top: calc(-1 * var(--sp-3)); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 #settings .group > .row + .row, .general-advanced > .row + .row { border-top: 1px solid var(--line); padding-top: 14px; }
 .picks { display: flex; gap: 8px; align-items: center; }

@@ -3,6 +3,7 @@
 use std::{fs, path::Path};
 
 use kitokey_shell::{
+    model,
     settings::{self, After, Engine, KeepAudio, Log, Settings, Window, file, read, welcome_due, whisper_models, write},
     words::Language,
 };
@@ -365,6 +366,14 @@ fn the_models_on_this_computer_are_the_folder_s_and_the_one_named_each_once_by_n
         names(whisper_models(&models, &settings)),
         ["ggml-base.bin", "Ggml-Medium.BIN", "ggml-small.bin"]
     );
+    // The recommended one leads, whatever its name (PDR-0012: the model menu's first line).
+    let recommended = models.join(model::file(&model::DEFAULT));
+    fs::write(&recommended, b"x").unwrap();
+    assert_eq!(
+        names(whisper_models(&models, &settings)),
+        ["ggml-large-v3-turbo-q8_0.bin", "ggml-base.bin", "Ggml-Medium.BIN", "ggml-small.bin"]
+    );
+    fs::remove_file(recommended).unwrap();
     // One the settings name elsewhere, its name before the others: offered, in its place.
     let elsewhere = data.path().join("aaa.bin");
     fs::write(&elsewhere, b"x").unwrap();

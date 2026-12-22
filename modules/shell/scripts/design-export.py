@@ -301,7 +301,7 @@ card, no radio.
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Transcription">
     <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="t" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip neutral">À télécharger · 488 Mo</span></label><div class="model"><b>Whisper small</b></div></div>
-    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Seul le son part.</span><span class="state chip neutral">À configurer</span></label></div>
+    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Le son et le contexte de la réunion partent.</span><span class="state chip neutral">À configurer</span></label></div>
   </fieldset>
   <fieldset class="engine-cards two" aria-label="Voix">
     <div class="engine-card sole" data-state="ready" data-where="here"><span class="name">Sur cet ordinateur</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span><div class="model"><b>3D-Speaker CAM++</b></div></div>
@@ -321,8 +321,8 @@ with its tone class. 24 px high.
 a sentence. Chosen, it is edged in the accent on the tint. The radios give the group and the arrow keys.
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <div class="option-cards" role="radiogroup" aria-label="Moteur de rédaction">
-    <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Privé et gratuit. Un peu plus lent.</span></span></label>
-    <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Plus rapide. Seul le texte part, jamais le son.</span></span></label>
+    <label class="option-card"><input type="radio" name="o" checked><span class="tile">""" + DRIVE + """</span><span><span class="title">Sur cet ordinateur</span><span class="says">Rien ne quitte cet ordinateur.</span></span></label>
+    <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Seul le texte part, jamais le son.</span></span></label>
   </div>
 </div>"""),
     "Progress": ("Feedback", 150, """A progress says what is being made and how long is left, with its cancel. Then each step in order is a

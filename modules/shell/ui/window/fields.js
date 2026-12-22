@@ -172,8 +172,8 @@ function guidedOption(pick, value, text) {
   pick.append(one);
 }
 
-function guidedButton(id, text, primary, locked) {
-  const one = element("button", primary ? "button primary" : "button secondary", text);
+function guidedButton(id, text, locked) {
+  const one = element("button", "button secondary", text);
   one.type = "button";
   one.id = id;
   one.disabled = locked;
@@ -182,19 +182,25 @@ function guidedButton(id, text, primary, locked) {
 
 // #1592: the native radios check as an arrow moves the focus, and the way saved at once — this computer — clears the
 // step's service, so an arrow only passing through it saves nothing: it is saved when chosen by a click, by Space or
-// Enter, or when the focus leaves the choice with it still checked — what the page shows is then what is saved (WAI-
+// Enter, or when the focus leaves the cards' radios with it still checked, for a card's own button too — what the page
+// shows is then what is saved (WAI-
 // ARIA APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented control and
 // GNOME's toggle buttons choose on Space). Returns its change handler; `chosen` keeps it shown over a drawing.
 function waySaved(group, radio, chosen, commit) {
   let arrowed = false;
+  let pointed = false;
   let waiting = chosen.way === radio.value;
   const save = () => {
     waiting = false;
     delete chosen.way;
     commit();
   };
-  group.addEventListener("pointerdown", () => (arrowed = false));
+  group.addEventListener("pointerdown", () => {
+    arrowed = false;
+    pointed = true;
+  });
   group.addEventListener("keydown", (event) => {
+    pointed = false;
     arrowed = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key);
     if ((event.key === " " || event.key === "Enter") && waiting && event.target === radio) {
       event.preventDefault();
@@ -207,7 +213,12 @@ function waySaved(group, radio, chosen, commit) {
     arrowed = false;
   });
   group.addEventListener("focusout", (event) => {
-    if (waiting && radio.checked && !group.contains(event.relatedTarget)) save();
+    const to = event.relatedTarget;
+    // Pressed by the pointer, a card's button keeps its click: saved here, the page drawn again would take it away.
+    if (waiting && radio.checked && !(group.contains(to) && (pointed || to.type === "radio"))) save();
+  });
+  group.addEventListener("click", (event) => {
+    if (pointed && waiting && radio.checked && event.target.closest("button")) save();
   });
   return () => {
     if (!arrowed) return save();
@@ -346,9 +357,9 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
   // None named, or Kitokey's own engine by its marker (a version before D223): this computer.
   const savedWay = minutes.provider && !savedHere ? "online" : "here";
   // « Changer de modèle »: this computer's model and its deletion (D222), folded at rest, left as the person leaves it.
-  const change = guidedButton("minutes-change", words.place_change, false, locked);
+  const change = guidedButton("minutes-change", words.place_change, locked);
   change.setAttribute("aria-controls", "minutes-offered");
-  const setup = guidedButton("minutes-setup", words.place_set_up, false, locked);
+  const setup = guidedButton("minutes-setup", words.place_set_up, locked);
   for (const button of [change, setup]) button.classList.add("small");
   const [way, hereRadio, awayRadio] = placeCards({
     job: "write", path: "minutes", words, locked, way: guided.minutes.chosen.way ?? savedWay,
@@ -361,7 +372,7 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
   const field = (id, text, type, value) => guidedField(id, text, type, value, locked);
   const listed = (id, text) => guidedList(id, text, locked);
   const option = guidedOption;
-  const button = (id, text, primary) => guidedButton(id, text, primary, locked);
+  const button = (id, text) => guidedButton(id, text, locked);
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
   const save = async (provider, model, key, keyId) => {
     let failed = null;
@@ -382,12 +393,12 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
   serviceMarked(servicePick, () => minutes.online[Number(servicePick.value)]?.name);
   const [keyWrap, key] = field("minutes-key", words.key, "password", "");
   key.autocomplete = "off";
-  const keyTest = button("minutes-key-test", words.key_test, false);
+  const keyTest = button("minutes-key-test", words.key_test);
   const keySaid = element("p", "says");
   keySaid.id = "minutes-key-said";
   keySaid.setAttribute("role", "status");
   const [modelsWrap, modelsPick] = listed("minutes-models", words.model_name);
-  const onlineSave = button("minutes-online-save", words.save, true);
+  const onlineSave = button("minutes-online-save", words.save);
   const service = () => minutes.online[Number(servicePick.value)];
   chosenKeeps("minutes", modelsPick, () => servicePick.value);
   // One « Enregistrer » at a time, as the transcription's (#860): the service's, « Avancé » folded;
@@ -427,7 +438,7 @@ function minutesRow(minutes, words, locked, bytes, hereChosen) {
   // « Avancé »: an address of one's own, OpenAI's way of asking, its model named by hand.
   const [addressWrap, address] = field("minutes-address", words.address, "url", own ? minutes.provider : "");
   const [modelWrap, model] = field("minutes-model", words.model_name, "text", own ? minutes.model : "");
-  const ownSave = button("minutes-own-save", words.save, false);
+  const ownSave = button("minutes-own-save", words.save);
   // Its address left empty: the service chosen above, with a model it does not list — a new release,
   // an id of its own — named by hand.
   address.placeholder = service().address;

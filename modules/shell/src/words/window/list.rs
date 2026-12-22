@@ -254,23 +254,12 @@ pub struct Window {
     /// run and Redo…, as a group's name. When: the engines that write. At most: about 30 characters.
     /// Placeholders: none.
     pub engine_write: &'static str,
-    /// What « Auto » does, on its card (D122; the coordinator, 2026-11-26: never an online fallback).
-    /// Shows: an engine card, as its facts. When: « Auto » in Settings and the first run. At most:
-    /// about 60 characters. Placeholders: none.
-    pub engine_auto_says: &'static str,
     /// The mark on a meeting's first engine card, Settings' own (D122). Shows: an engine card in
     /// Redo…, as a mark. When: the engine Settings name. At most: 12 characters. Placeholders: none.
     pub engine_default: &'static str,
-    /// What an engine on this computer is, on the first run's card (D122). Shows: an engine card, as
-    /// its facts. When: the first run. At most: about 60 characters. Placeholders: none.
-    pub engine_here_says: &'static str,
     /// Where an engine runs (D122). Shows: an engine card, as where it runs. When: an online
     /// service. At most: about 20 characters. Placeholders: none.
     pub engine_online: &'static str,
-    /// What an online service does, on the first run's card (D122; V8: what leaves, what stays). Shows:
-    /// an engine card, as its facts. When: the first run. At most: about 60 characters. Placeholders:
-    /// none.
-    pub engine_online_says: &'static str,
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
@@ -508,11 +497,8 @@ pub fn window(language: Language) -> Window {
             send_cancel: "Cancel",
             small: "Recording bar",
             engine_write: "Summary engine",
-            engine_auto_says: "Kitokey picks the best engine on this computer. Recommended. Nothing leaves.",
             engine_default: "Default",
-            engine_here_says: "Private and free. A little slower.",
             engine_online: "Online",
-            engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_ready: "Ready",
             engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
@@ -664,11 +650,8 @@ pub fn window(language: Language) -> Window {
             send_cancel: "Annuler",
             small: "Barre d’enregistrement",
             engine_write: "Moteur de rédaction",
-            engine_auto_says: "Kitokey choisit le meilleur moteur de cet ordinateur. Recommandé. Rien ne part.",
             engine_default: "Par défaut",
-            engine_here_says: "Privé et gratuit. Un peu plus lent.",
             engine_online: "En ligne",
-            engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_ready: "Prêt",
             engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",

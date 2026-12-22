@@ -1,6 +1,15 @@
 "use strict";
 // The language just chosen in Settings (D64): focused again once the page is drawn in it.
 let focusLanguage = false;
+// « Après un enregistrement » asked by the first summary's offer (D227): brought in view, its choice focused, once drawn.
+let afterAsked = false;
+function afterFocused() {
+  const title = afterAsked && document.getElementById("after-title");
+  afterAsked = false;
+  if (!title) return;
+  title.closest("section").scrollIntoView();
+  document.querySelector("#settings [aria-labelledby=after-title] input:checked")?.focus({ preventScroll: true });
+}
 // The tab `#/settings/<tab>` asks for, the first otherwise (D123).
 const SETTINGS_TABS = ["recording", "listening", "sharing", "storage", "general"];
 function settingsTab() {
@@ -158,10 +167,10 @@ function showSettings(shown, minutes, words, engines = null) {
   const chosen = shown.models.find((model) => model.path === shown.model);
   const listed = shown.offered.find((model) => model.file === file);
   // « Changer de modèle »: this computer's models and those to download, folded at rest, left as the person leaves them.
-  const change = guidedButton("transcription-change", words.place_change, false, locked);
+  const change = guidedButton("transcription-change", words.place_change, locked);
   change.setAttribute("aria-controls", "transcription-on-computer");
   // « Configurer… »: the card chosen, its form opened in place, the focus on its first field.
-  const setup = guidedButton("transcription-setup", words.place_set_up, false, locked);
+  const setup = guidedButton("transcription-setup", words.place_set_up, locked);
   for (const button of [change, setup]) button.classList.add("small");
   const [hearWay, hereRadio, awayRadio] = placeCards({
     job: "transcribe", path: "transcription", words, locked, way: guided.transcription.chosen.way ?? savedWay,
@@ -266,14 +275,14 @@ function showSettings(shown, minutes, words, engines = null) {
   const hearing = () => shown.hearing[Number(servicePick.value)];
   const [keyWrap, serviceKey] = guidedField("transcription-key", words.service_key, "password", "", locked);
   serviceKey.autocomplete = "off";
-  const keyTest = guidedButton("transcription-key-test", words.key_test, false, locked);
+  const keyTest = guidedButton("transcription-key-test", words.key_test, locked);
   const keySaid = element("p", "says");
   keySaid.id = "transcription-key-said";
   keySaid.setAttribute("role", "status");
   const [modelsWrap, serviceModels] = guidedList("transcription-models", words.service_model, locked);
   chosenKeeps("transcription", serviceModels, () => servicePick.value);
   const [agreeWrap, agreeBox, agreeHost, agreeShown] = agreement("transcription-agreed");
-  const saveService = guidedButton("transcription-save", words.service_save, true, locked);
+  const saveService = guidedButton("transcription-save", words.service_save, locked);
   // One « Enregistrer » and one agreement at a time (#860): the service's, « Avancé » folded; unfolded,
   // its own, which saves what the page shows.
   let listedShown = false;
@@ -326,7 +335,7 @@ function showSettings(shown, minutes, words, engines = null) {
     ownAgreeBox.checked = false;
     keyed.shown();
   });
-  const ownSave = guidedButton("transcription-own-save", words.service_save, false, locked);
+  const ownSave = guidedButton("transcription-own-save", words.service_save, locked);
   const [hearToggle, hearAdvanced] = guidedAdvanced("transcription", words, own, [addressWrap, modelWrap, ownAgreeWrap, ownSave]);
   hearToggle.addEventListener("click", () => {
     paintSaves();
@@ -472,7 +481,6 @@ function showSettings(shown, minutes, words, engines = null) {
   change.addEventListener("click", () => {
     guided.transcription.chosen.open = guided.transcription.chosen.open !== true;
     drawWhere();
-    if (guided.transcription.chosen.open) pick.focus();
   });
   setup.addEventListener("click", () => {
     awayRadio.click();
@@ -533,14 +541,20 @@ function showSettings(shown, minutes, words, engines = null) {
   unfoldOffered(offeredOpen);
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
   paintOffered(offered.children);
-  const { name: voicesModel, here: voicesHere, bytes } = shown.voices_model;
-  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", bytes, model: voicesModel } });
+  // The voices' two files, on the meeting's page's own control (#1795): its size beside it, never twice on the card.
+  const { name: voicesModel, here: voicesHere } = shown.voices_model;
+  const voicesFetched = element("span", "voices-offer");
+  const voicesFailed = element("p", "says");
+  voicesFailed.id = "voices-fetch-said";
+  voicesFailed.setAttribute("role", "status");
+  const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", model: voicesModel, button: voicesFetched } });
+  paintVoicesCard(voicesFetched, voicesFailed);
   const minutesBlock = minutesRow(minutes, words, locked, engines?.auto_writing.bytes, () => save({ here: "write" }));
   minutesBlock.append(element("p", "says", words.models_note));
   // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
   const engineBlocks = [
     placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
-    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, told),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, voicesFailed, told),
     minutesBlock,
   ];
 
@@ -919,7 +933,7 @@ function showSettings(shown, minutes, words, engines = null) {
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, ...engineBlocks, formatsSection(words, locked)]],
+      ["listening", listeningName, [...engineBlocks, after, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],

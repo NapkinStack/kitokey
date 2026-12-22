@@ -147,7 +147,7 @@ async function redoDialog(session, words, step, corrected = false) {
   const heading = element("h2", "", title);
   heading.id = "redo-dialog-title";
   dialog.setAttribute("aria-labelledby", heading.id);
-  const cards = engineCards({ job: writing ? "write" : "transcribe", offered, words, scope: "meeting", services });
+  const cards = engineCards({ job: writing ? "write" : "transcribe", offered, words, services });
   const note = element("p", "says", writing ? words.redo_note : words.redo_transcript_note);
   note.id = "redo-dialog-note";
   // The summary's formats, the default chosen, for this making alone (D130).
