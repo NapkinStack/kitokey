@@ -224,7 +224,7 @@ deliverables:
     state: ready          # entered 2026-12-22, rewritten the same day, decided by the decider: any service, as transcription's; after D223 and D240
     acceptance:
       - "Given Settings' voices block, when it opens, then its second card is D218's board 1, « Online service or your server », but for one sentence — « Only the sound leaves. » says that it is the call's sound, never the microphone's —, and it is set up in board 10's form: OpenRouter, Mistral or an address of the person's own (HTTPS, or this computer's), a key, optional at an address of their own, and a model, OpenRouter's menu holding only the models it lists as telling voices; « On this computer » is still checked by default and the card says « To set up » while no service is saved; held by the e2e with a fake service, its shots beside D218's, red on main today"
-      - "Given a service not agreed to yet, when it is saved, then before the choice takes effect and anything of a meeting is sent, a warning names the address the call's sound goes to and says that this sound is the other participants' voices, sent with the number of voices where the service takes it, never the microphone's sound nor a name; that OpenRouter, when it is the one chosen, passes the sound on to the company that runs the model; and that how long the sound is kept, and in which country, are the service's own terms, which Kitokey cannot promise; declined, the voices stay told on this computer and no request holds a sound; another address asks again, one of this computer asks nothing (ADR-0013); held by the e2e and by `tests/words.rs` in both languages"
+      - "Given a service not agreed to yet, when it is saved, then before the choice takes effect and anything of a meeting is sent, a warning names the address the call's sound goes to and says that this sound is the other participants' voices, sent with the number of voices where the service takes it, never the microphone's sound nor a name; that OpenRouter, when it is the one chosen, passes the sound on to the company that runs the model; and that how long the sound is kept, in which country, and whether it trains the service's models are the service's own terms, which Kitokey cannot promise; declined, the voices stay told on this computer and no request holds a sound; another address asks again, one of this computer asks nothing (ADR-0013); held by the e2e and by `tests/words.rs` in both languages"
       - "Given a meeting said confidential, when its voices are told, then they are told on this computer whatever Settings chose, and the fake service receives nothing (D60); held by the shell's tests and by the e2e"
       - "Given the service failing for any of D240's reasons, no voices told and a meeting too long among them, when the meeting's page is shown, then it says so in one sentence with what to do, and offers to try again or to tell them « On this computer », for this meeting alone, Settings unchanged; the transcript is whole and its lines keep « Les autres »; after a failure nothing is sent, again or elsewhere, without a gesture; the sentence is announced without moving the focus (WCAG 4.1.3); held by the e2e"
       - "Given a service chosen, when the meeting's page asks how many people spoke, then it says beside the question that the service may tell another number (PDR-0011 decision 4); given another number told, then the page says both numbers in one sentence; held by the e2e with the fake service"
@@ -492,8 +492,8 @@ Sources: [1] [speech to text](https://openrouter.ai/docs/guides/overview/multimo
   « Voix 1 » would change person midway. The sound goes as FLAC, no sample lost *(framer, to confirm)*. The module
   only reads FLAC today; it would write it with `libflac-sys`, which `capture` ships (ADR-0016) and this module's
   tests use. On the call's side of the app's two example meetings, at 16,000 samples a second, FLAC takes 6.8 and 8.1 kB
-  a second against 32 (measured with ffmpeg, 2026-12-22): 25 MB hold about 50 to 60 minutes instead of 13. Those voices are synthetic and their silences clean, so a real call may
-  hold less. OpenRouter's 60 s of processing may stop a long one earlier; Mistral suits it better, though its pages do
+  a second against 32 (measured with ffmpeg, 2026-12-22): 25 MB hold about 50 to 60 minutes instead of 13. Those
+  voices are synthetic and their silences clean, so a real call may hold less. OpenRouter's 60 s of processing may stop a long one earlier; Mistral suits it better, though its pages do
   not say whether a file sent may be FLAC: D240's author checks it at the source, and sends WAV there if it may not.
 - **The number of voices** is still asked, and giving it starts the step, as on this computer; a number of 1 sends
   nothing. Of the addresses read, only Together's takes it *(framer, to confirm: sent there and nowhere else, an unknown
@@ -507,7 +507,8 @@ Sources: [1] [speech to text](https://openrouter.ai/docs/guides/overview/multimo
 - **What OpenRouter does with the sound** is said in the warning because its own pages say it: the company that runs
   the model receives it, under [its own rules of logging and keeping](https://openrouter.ai/docs/guides/privacy/provider-logging.md).
   Mistral's [data processing addendum](https://legal.mistral.ai/terms/data-processing-addendum), §2.3, lets it train on
-  personal data unless the customer opted out: left to its terms, which the warning points to *(framer, to confirm)*.
+  personal data unless the customer opted out: the warning says that training is a matter of the service's terms
+  *(framer, to confirm)*.
   OpenRouter's list of [transcription models](https://openrouter.ai/api/v1/audio/transcriptions/models) says which take
   `diarize`; the menu reads it.
 

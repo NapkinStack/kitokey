@@ -143,8 +143,8 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
    gesture, one line or all its lines (D113, `given`), and kept across a redo where the line is found again (#1244).
 6. **Online is a warned, explicit choice.** Choosing a service says, before it is chosen, that the call's sound —
    the other participants' voices, personal data — is sent to that service, named by its address. *(Amended 2026-12-22:
-   it was « named with where it is hosted ». The warning says what Kitokey knows, and that how long the sound is kept and
-   in which country are the service's own terms, which Kitokey cannot promise. A service that fails, tells no voice or
+   it was « named with where it is hosted ». The warning says what Kitokey knows, and that how long the sound is kept, in
+   which country, and whether it trains the service's models are the service's own terms, which Kitokey cannot promise. A service that fails, tells no voice or
    refuses a long meeting is said plainly; the voices can then be told on this computer, on the person's gesture, and
    nothing is sent elsewhere by itself.)* No sound leaves for a meeting marked « Confidentielle »: it is made on this
    computer alone, as its transcript and minutes already are (D60).
