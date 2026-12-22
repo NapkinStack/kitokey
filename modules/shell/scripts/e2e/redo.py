@@ -583,7 +583,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
         time.sleep(0.5)
         return browser.execute_script(at) == "#/settings/listening" and browser.execute_script(REDO_DIALOG) is None
 
-    def refused(browser, save: str, said: str) -> str:
+    def save_refused(browser, save: str, said: str) -> str:
         """`save` pressed, the settings' folder read-only: what `said` then says."""
         window.file.parent.chmod(0o555)
         try:
@@ -664,7 +664,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             choose(browser, "minutes-models", "openai/gpt-4o-mini")
             said = browser.execute_script(form)
             check("« Enregistrer » offered: what it is for is still said above it", said["save"] and said["all"] == every, said)
-            why = refused(browser, "minutes-online-save", "not-saved")
+            why = save_refused(browser, "minutes-online-save", "not-saved")
             check("the service's save refused: Settings stay, saying why, no dialog comes back",
                   why.startswith("Non enregistré") and stays(browser) and "gpt-4o-mini" not in settings(), [why, browser.execute_script(at), settings()])
             overtaken(browser)
@@ -700,7 +700,7 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             press(browser, "transcription-own-agreed")
             # Emptied first: what it says next is this save's answer, not the one before.
             browser.execute_script("document.getElementById('transcription-said').textContent = ''")
-            why = refused(browser, "transcription-own-save", "transcription-said")
+            why = save_refused(browser, "transcription-own-save", "transcription-said")
             check("agreed, its save refused: Settings stay, saying why, no dialog comes back",
                   why.startswith("Non enregistré") and stays(browser) and "transcription_provider" not in settings(), [why, browser.execute_script(at), settings()])
             press(browser, "transcription-own-save")
@@ -728,7 +728,7 @@ def redo_changes_the_model(now: dt.datetime) -> None:
     for model in (small, tiny):
         model.write_bytes(b"\0" * 16)
     # The person's own server for the minutes, answering nothing.
-    settings = (f'after = "nothing"\nreminder = false\nmodel = "{small}"\n', 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "qwen3:14b"\n')
+    settings = f'after = "nothing"\nreminder = false\nmodel = "{small}"\nminutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "qwen3:14b"\n'
     meetings = WORK / "redo-changes"
     written, waiting = meetings / "2026-10-18_12-00", meetings / "2026-10-18_13-00"
     for meeting in (written, waiting):
@@ -740,7 +740,7 @@ def redo_changes_the_model(now: dt.datetime) -> None:
     picker = ("const d = document.querySelector('dialog.model-choice[open]'); if (!d) return null; const rows = [...d.querySelectorAll('.models > *')];"
               " return { free: Object.fromEntries(rows.map((r) => [r.querySelector('input').value, !r.querySelector('input').disabled])),"
               " names: rows.map((r) => (r.querySelector('.title') ?? r.querySelector('.name')).firstChild.textContent.trim()), buttons: d.querySelectorAll('.models button').length }")
-    window = Window(meetings, "fr_FR.UTF-8", "".join(settings), env=engine)
+    window = Window(meetings, "fr_FR.UTF-8", settings, env=engine)
 
     def offered(browser) -> dict:
         """What this computer's « Changer de modèle » shows, closed again."""
@@ -785,13 +785,15 @@ def redo_changes_the_model(now: dt.datetime) -> None:
               got["models"]["here"] == "Whisper small" and got["buttons"]["here"] is None if got else False, got)
         cancelled(browser)
         tiny.write_bytes(b"\0" * 16)
-        window.file.write_text(settings[0] + f'minutes_provider = "{LLM_MARKER}"\nminutes_model = "{absent}"\n')
+        # Those two lines alone: the meetings' folder stays named.
+        before = window.file.read_text()
+        window.file.write_text(before.replace('"http://127.0.0.1:9/v1"', f'"{LLM_MARKER}"').replace('"qwen3:14b"', f'"{absent}"'))
         got = redo_open(browser, "minutes") or {}
         chip = browser.execute_script("return document.querySelector('dialog.redo-dialog[open] [data-where=here] .state')?.textContent ?? ''")
         check("Settings' model not on this computer: its card says « À télécharger », never « Prêt »",
               got.get("checked") == "here" and got["models"]["here"] == "Qwen3 14B" and got["states"]["here"] == "download" and chip.startswith("À télécharger"), [got, chip])
         cancelled(browser)
-        window.file.write_text("".join(settings))
+        window.file.write_text(before)
         # A meeting whose minutes are not written: their model is a list on the page, read before the transcription is redone.
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{waiting.name}")
         own = "return [...document.querySelectorAll('#page-minutes-model option')].map((o) => o.value).find((v) => v.includes(arguments[0])) ?? null"
