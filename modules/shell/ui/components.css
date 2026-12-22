@@ -325,8 +325,13 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 
 /* D222, D218's screens 8 and 9: a model's download — its size, its box, « Cancel » after it, that slot kept while idle so
    the box never moves (D174) —, and the sidebar's line while the engines arrive. */
-.fetch { display: inline-flex; align-items: center; gap: var(--sp-2); margin-inline-start: auto; }
-.fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* One width, idle or coming, as D218's column: the bytes said beside it never send it to another line, nor, on two lines in a
+   narrow window, move its box. */
+.fetch { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); width: min(100%, 26rem); min-height: 44px; margin-inline-start: auto; }
+.row:has(.fetch) > .said { flex-basis: 160px; }
+.row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
+.fetch > :not(.fetch-size) { flex: none; }
+.fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
 .fetch > .fetch-slot { width: 32px; flex: none; }
 .arriving { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-surface); font-size: var(--fs-small); }
 .arriving > .what { flex: 1 1 0; min-width: 0; }

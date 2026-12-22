@@ -195,14 +195,18 @@ function measure(bar, says, coming) {
   // Heard as its share alone: the bytes are its description, the caption, said once (ines on #1572).
   bar.setAttribute("aria-valuetext", fill(words.fetch_share, share));
 }
-function measured(button, says, task, coming) {
-  const bar = element("div", `${button.className} measured`);
-  bar.id = button.id;
-  bar.tabIndex = -1;
+function progressbar(look, task) {
+  const bar = element("div", look);
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-label", task);
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
+  return bar;
+}
+function measured(button, says, task, coming) {
+  const bar = progressbar(`${button.className} measured`, task);
+  bar.id = button.id;
+  bar.tabIndex = -1;
   if (says.id) bar.setAttribute("aria-describedby", says.id);
   const label = element("span", "held");
   label.append(...button.childNodes);
@@ -217,6 +221,17 @@ function measuredAgain(root, coming) {
   if (bar && says && coming) measure(bar, says, coming);
 }
 
+function fetchOnPress(button, fetch) {
+  button.addEventListener("click", async () => {
+    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
+    const place = placeOf();
+    waiting(button, true);
+    await fetch().catch(() => {});
+    await readMakings();
+    placeBack(place);
+  });
+}
+
 // D222, D218's screen 8: a model's download, one control wherever a model is fetched — its pictogram and verb, its size
 // beside; pressed, the same box its progress, the bytes beside, « Annuler » after it. The size alone: no host, address
 // nor file name (the hosts are `docs/privacy.md`'s). Its last slot kept while idle: the box never moves (D174).
@@ -226,14 +241,7 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   button.id = id;
   button.prepend(icon("download"));
   button.disabled = busy;
-  button.addEventListener("click", async () => {
-    // Where the user is, read before the button goes: what says it coming takes its place (D101, #944).
-    const place = placeOf();
-    waiting(button, true);
-    await fetch().catch(() => {});
-    await readMakings();
-    placeBack(place);
-  });
+  fetchOnPress(button, fetch);
   const says = element("span", "says fetch-size", size(bytes, words));
   says.id = `${id}-from`;
   button.setAttribute("aria-describedby", says.id);
@@ -311,13 +319,7 @@ function llmDrawn(shown, id) {
     again.type = "button";
     again.id = id;
     again.disabled = shown.busy;
-    again.addEventListener("click", async () => {
-      const place = placeOf();
-      waiting(again, true);
-      await fetch().catch(() => {});
-      await readMakings();
-      placeBack(place);
-    });
+    fetchOnPress(again, fetch);
     return [element("span", "what", shown.said), again];
   }
   const coming = shown.state === "far" ? makings.model_fetching : null;
@@ -403,11 +405,7 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
       else await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
       await readMakings();
     });
-    const bar = element("div", "track");
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", words.engines_arriving);
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", "100");
+    const bar = progressbar("track", words.engines_arriving);
     bar.append(element("i", "done"));
     const lead = icon(kind === "coming" ? "download" : "triangle-alert");
     // That recording already works: the line's tooltip, and its description and its « Cancel »'s, so a keyboard and a

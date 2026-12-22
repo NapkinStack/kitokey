@@ -537,6 +537,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     (meeting / "minutes.md").unlink()
     with started(f"{address} {len(body)} {'0' * 64}") as browser:
         offered(browser)
+        # Sent slowly again, so « Annuler » is pressed while it comes.
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        came = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#llm-fetch-cancel:not(:disabled)") and part.exists() and part.stat().st_size, 10)
+        press(browser, "llm-fetch-cancel")
+        back = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "button#llm-fetch:not(:disabled)"), 10)
+        check("« Annuler » on the summary card: the same button back, no failure said, no Try again, nothing of it kept (D222 1)",
+              came and back and button(browser, "llm-fetch") == "Télécharger le moteur" and "reprend" not in browser.execute_script(state)
+              and sorted(p.name for p in models.iterdir()) == [],
+              [came, back, button(browser, "llm-fetch"), browser.execute_script(state), sorted(p.name for p in models.iterdir())])
         press(browser, "llm-fetch")
         wrong = wait_for(browser, lambda b: "n’était pas celui attendu" in b.execute_script(state), 20)
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",

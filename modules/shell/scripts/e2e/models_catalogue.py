@@ -263,15 +263,19 @@ def models_listed(now: dt.datetime) -> None:
     ]))
     row = "return document.querySelector('[data-offered=\"{}\"]')?.innerText || ''"
     turbo_row, small_row = row.format("ggml-large-v3-turbo-q8_0.bin"), row.format("ggml-small-q8_0.bin")
-    offers = "return [...document.querySelectorAll('#offered button, #model-fetch')].filter(b => !b.disabled).length"
+    # A fetch's « Annuler » (D222) offers no fetch.
+    offers = "return [...document.querySelectorAll('#offered button:not([id$=\"-cancel\"]), #model-fetch')].filter(b => !b.disabled).length"
+    # On disk, its row holds its deletion (D222).
+    kept = "return !!document.querySelector('[data-offered=\"{}\"] .delete')"
+    turbo_kept, small_kept = kept.format("ggml-large-v3-turbo-q8_0.bin"), kept.format("ggml-small-q8_0.bin")
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         listed = wait_for(browser, lambda b: b.execute_script(turbo_row) and b.execute_script(small_row))
         said = (browser.execute_script(turbo_row), browser.execute_script(small_row))
-        check("Settings list Whisper large v3 turbo and Whisper small, each with its size, its host and what it is good for",
+        check("Settings list Whisper large v3 turbo and Whisper small, each with its size and what it is good for, no host (D222)",
               listed and "Whisper large v3 turbo" in said[0] and "200 ko" in said[0] and "Recommandé" in said[0]
               and "Whisper small" in said[1] and "ordinateur plus ancien" in said[1]
-              and all(at.split("/")[2] in line for line in said), said)
+              and not any(at.split("/")[2] in line or "127.0.0.1" in line for line in said), said)
         check("each not on this computer is offered", "Télécharger" in said[0] and "Télécharger" in said[1], said)
         check("nothing is fetched before a click", asked == [], asked)
         chosen = browser.execute_script("return document.getElementById('model').selectedOptions[0]?.text || ''")
@@ -292,8 +296,8 @@ def models_listed(now: dt.datetime) -> None:
         # Reached as a person reaches it: the list unfolded, its row's button shown (D37).
         if browser.execute_script("return document.getElementById('offered')?.hidden === true"):
             press(browser, "offered-toggle")
-        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state > .button')?.getClientRects().length > 0"), 3)
-        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button')?.getClientRects().length > 0"), 3)
+        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button", 1)
         # 100 ko come in a second: its value read once at least, rising or not (D165).
         check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription", rising=False), measured)
@@ -314,8 +318,8 @@ def models_listed(now: dt.datetime) -> None:
         try:
             time.sleep(0.5)
             browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
-            here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(small_row), 15)
-            check("fetched, its row says it is on this computer", here and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
+            here = wait_for(browser, lambda b: b.execute_script(small_kept), 15)
+            check("fetched, its row holds it on this computer: its deletion offered, no download (D222)", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
             told = wait_for(browser, lambda b: "Choisissez-le" in notified.read_text(), 5)
         finally:
             monitor.terminate()
@@ -330,7 +334,7 @@ def models_listed(now: dt.datetime) -> None:
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
         both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
-        ready = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(turbo_row) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
+        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
     server.shutdown()
 

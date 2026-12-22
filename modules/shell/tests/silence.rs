@@ -111,7 +111,7 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "fetch",
-        2,
+        1,
         "what D222's download control and a failed fetch's « Try again » call, `model_fetch`, `llm_fetch` or `model_offered_fetch`, returns no `Result`: how the fetch goes, and why it failed, are said where it is shown (D143, D222)",
     ),
     (

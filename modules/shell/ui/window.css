@@ -531,7 +531,6 @@ body.small-window .check-sound::backdrop { background: transparent; }
 /* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
    row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
 #offered > .row { align-items: flex-start; }
-#offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
