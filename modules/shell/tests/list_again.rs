@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const PAGE: &str = r##"
 const fs = require("fs");
 const [ui, given] = [process.argv[1], JSON.parse(process.argv[2])];
-const draw = fs.readFileSync(`${ui}/window/draw.js`, "utf8");
+const draw = fs.readFileSync(`${ui}/window/draw.js`, "utf8").replaceAll("\r\n", "\n");
 const cut = (from) => draw.slice(draw.indexOf(from), draw.indexOf("\n}\n", draw.indexOf(from)) + 3);
 const said = { textContent: "" }, on = {}, asked = [];
 let drawn = 0;
