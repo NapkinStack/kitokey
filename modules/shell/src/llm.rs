@@ -70,7 +70,8 @@ pub struct Launch {
     pub program: PathBuf,
     /// Arguments given before the engine's own — none for `kitokey-llm`.
     pub before: Vec<OsString>,
-    pub model: PathBuf,
+    /// The folder its models are in: which one, `Engine::address` is told.
+    pub models: PathBuf,
     pub pid_file: PathBuf,
     pub ready_within: Duration,
     pub idle_after: Duration,
@@ -128,8 +129,14 @@ fn weight(text: &str) -> usize {
 /// An engine ready: its address, where it said it runs, its key.
 type Ready = (String, Option<String>, String);
 
+/// What a making needs of the engine: its model, a file's name in the models folder, and how many tokens (#1798).
+struct Needs {
+    model: String,
+    context: usize,
+}
+
 enum Ask {
-    Address(usize, Sender<Result<Ready, String>>),
+    Address(Needs, Sender<Result<Ready, String>>),
     /// Of the start whose key this is: a later one is held by others (#1809).
     Release(String),
     Pid(Sender<(Option<u32>, Option<u32>)>),
@@ -197,12 +204,17 @@ impl Engine {
         Self { asks, starting }
     }
 
-    /// The engine's address for `kitokey-summary`, the engine started for `context` tokens and ready first when it is
-    /// not; refused, why, said. One running for fewer is started again, once nobody holds it (#1798). The engine is
-    /// held until `Held` is dropped.
-    pub fn address(&self, context: usize) -> Result<(String, Held), String> {
+    /// The engine's address for `kitokey-summary`, the engine writing with `model`, a file's name in the models folder
+    /// (D224), started for `context` tokens and ready first when it is not; refused, why, said. One running with another
+    /// model, or for fewer tokens, is started again, once nobody holds it (#1798). The engine is held until `Held` is
+    /// dropped.
+    pub fn address(&self, model: &str, context: usize) -> Result<(String, Held), String> {
         let (reply, answer) = mpsc::channel();
-        self.asks.send(Ask::Address(context, reply)).map_err(|_| gone())?;
+        let needs = Needs {
+            model: model.into(),
+            context,
+        };
+        self.asks.send(Ask::Address(needs, reply)).map_err(|_| gone())?;
         let (address, ran_on, key) = answer.recv().map_err(|_| gone())??;
         Ok((
             address,
@@ -257,6 +269,8 @@ impl Engine {
 
 struct Running {
     child: Child,
+    /// The model it holds, a file's name in the models folder.
+    model: String,
     /// The tokens it was started for.
     context: usize,
     port: u16,
@@ -275,8 +289,8 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     let tick = (launch.idle_after / 4).clamp(Duration::from_millis(50), Duration::from_secs(30));
     loop {
         match asked.recv_timeout(tick) {
-            Ok(Ask::Address(context, reply)) => {
-                waiting.push((context, reply));
+            Ok(Ask::Address(needs, reply)) => {
+                waiting.push((needs, reply));
                 give(&mut running, &mut waiting, launch, &mut last_pid, starting);
             }
             Ok(Ask::Release(key)) => {
@@ -315,56 +329,77 @@ fn run(launch: &Launch, asked: &Receiver<Ask>, starting: &Starting) {
     }
 }
 
-/// Who asked for the address, and for how many tokens.
-type Waiting = Vec<(usize, Sender<Result<Ready, String>>)>;
+/// Who asked for the address, and what they need.
+type Waiting = Vec<(Needs, Sender<Result<Ready, String>>)>;
 
-/// Gives the engine to all who wait for it, started first when it is not running, or runs for fewer tokens than one of
-/// them needs — then only once nobody holds it: until that, they wait (#1798).
+/// Gives the engine to all who wait for it, started first when it is not running, or runs with another model or for fewer
+/// tokens than they need — then only once nobody holds it: until that, they wait (#1798). One engine at a time, each
+/// some gigabytes of memory: who asked first says which model, and those who need the same one have it with them (D224).
 fn give(running: &mut Option<Running>, waiting: &mut Waiting, launch: &Launch, last_pid: &mut Option<u32>, starting: &Starting) {
-    let Some(context) = waiting.iter().map(|(context, _)| *context).max() else {
-        return;
-    };
-    if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
-        tracing::warn!("shell.llm_ended");
-        stop(running, launch);
-    }
-    if let Some(engine) = running.as_ref().filter(|engine| engine.context < context) {
-        if engine.holders > 0 {
-            return;
+    while let Some(model) = waiting.first().map(|(needs, _)| needs.model.clone()) {
+        let alike = waiting.iter().filter(|(needs, _)| needs.model == model);
+        let context = alike.map(|(needs, _)| needs.context).max().unwrap_or_default();
+        if running.as_mut().is_some_and(|engine| !matches!(engine.child.try_wait(), Ok(None))) {
+            tracing::warn!("shell.llm_ended");
+            stop(running, launch);
         }
-        tracing::info!(from = engine.context, to = context, "shell.llm_larger");
-        stop(running, launch);
-    }
-    if running.is_none() {
-        let mut started = start(launch, context, &[], last_pid, starting);
-        if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
-            // Once, never a third start: what ends on the processor too is said.
-            tracing::warn!(pid = *last_pid, "shell.llm_on_processor");
-            started = start(launch, context, &ON_PROCESSOR, last_pid, starting);
-        }
-        match started {
-            Ok(engine) => *running = Some(engine),
-            Err(why) => {
-                if why != STOPPED {
-                    tracing::warn!(pid = *last_pid, detail = %why, "shell.llm_refused");
-                }
-                for (_, reply) in waiting.drain(..) {
-                    let _ = reply.send(Err(why.clone()));
-                }
+        if let Some(engine) = running.as_ref().filter(|engine| engine.model != model || engine.context < context) {
+            if engine.holders > 0 {
                 return;
             }
+            tracing::info!(from = engine.context, to = context, model, "shell.llm_replaced");
+            stop(running, launch);
+        }
+        let given = match running {
+            Some(_) => Ok(()),
+            None => started(launch, &model, context, last_pid, starting).map(|engine| *running = Some(engine)),
+        };
+        // Stopped while it started: nobody is given another engine after it.
+        if given.as_ref().is_err_and(|why| why == STOPPED) {
+            for (_, reply) in waiting.drain(..) {
+                let _ = reply.send(Err(STOPPED.into()));
+            }
+            return;
+        }
+        let (served, others) = std::mem::take(waiting).into_iter().partition(|(needs, _)| needs.model == model);
+        *waiting = others;
+        for (_, reply) in Waiting::from(served) {
+            let _ = reply.send(match (&given, running.as_mut()) {
+                (Ok(()), Some(engine)) => {
+                    engine.holders += 1;
+                    let address = format!("http://127.0.0.1:{}/v1", engine.port);
+                    Ok((address, engine.ran_on.clone(), engine.key.clone()))
+                }
+                (Err(why), _) => Err(why.clone()),
+                (Ok(()), None) => Err(gone()),
+            });
         }
     }
-    if let Some(engine) = running.as_mut() {
-        for (_, reply) in waiting.drain(..) {
-            engine.holders += 1;
-            let _ = reply.send(Ok((
-                format!("http://127.0.0.1:{}/v1", engine.port),
-                engine.ran_on.clone(),
-                engine.key.clone(),
-            )));
-        }
+}
+
+/// The engine started with `model`: on the graphics card, else once more on the processor.
+fn started(launch: &Launch, model: &str, context: usize, last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+    let mut started = start(launch, model, context, &[], last_pid, starting);
+    if started.as_ref().is_err_and(|why| why.starts_with(ENDED)) {
+        // Once, never a third start: what ends on the processor too is said.
+        tracing::warn!(pid = *last_pid, "shell.llm_on_processor");
+        started = start(launch, model, context, &ON_PROCESSOR, last_pid, starting);
     }
+    if let Err(why) = &started
+        && why != STOPPED
+    {
+        tracing::warn!(pid = *last_pid, detail = %why, "shell.llm_refused");
+    }
+    started
+}
+
+/// The file of `model` in the models folder: its name comes from settings.toml, and is a name alone, never a path.
+fn model_file(launch: &Launch, model: &str) -> Result<PathBuf, String> {
+    let file = launch.models.join(model);
+    let named = file.file_name().is_some_and(|name| name == model) && file.parent() == Some(launch.models.as_path());
+    (named && file.is_file())
+        .then_some(file)
+        .ok_or_else(|| "kitokey-llm's model is not on this computer".into())
 }
 
 fn stop(running: &mut Option<Running>, launch: &Launch) {
@@ -376,7 +411,15 @@ fn stop(running: &mut Option<Running>, launch: &Launch) {
     }
 }
 
-fn start(launch: &Launch, context: usize, device: &[&str], last_pid: &mut Option<u32>, starting: &Starting) -> Result<Running, String> {
+fn start(
+    launch: &Launch,
+    model: &str,
+    context: usize,
+    device: &[&str],
+    last_pid: &mut Option<u32>,
+    starting: &Starting,
+) -> Result<Running, String> {
+    let file = model_file(launch, model)?;
     stale(&launch.pid_file);
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|error| format!("kitokey-llm's key could not be drawn ({error})"))?;
@@ -385,7 +428,7 @@ fn start(launch: &Launch, context: usize, device: &[&str], last_pid: &mut Option
     command
         .args(&launch.before)
         .arg("-m")
-        .arg(&launch.model)
+        .arg(&file)
         .args(device)
         .args(SAYS_WHERE)
         .args(["-c", &context.to_string()])
@@ -464,6 +507,7 @@ fn start(launch: &Launch, context: usize, device: &[&str], last_pid: &mut Option
             );
             return Ok(Running {
                 child,
+                model: model.into(),
                 context,
                 port,
                 ran_on,

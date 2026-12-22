@@ -44,6 +44,14 @@ fn stand_in() {
         .unwrap();
     writeln!(starts, "{} {device}", std::process::id()).unwrap();
     drop(starts);
+    // The model it is given (D224), beside.
+    let mut heard = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(model.with_file_name("models"))
+        .unwrap();
+    writeln!(heard, "{}", model.file_name().unwrap().display()).unwrap();
+    drop(heard);
     // The context it is started for (#1798), beside: `none` when told nothing.
     let context = after("-c").unwrap_or_else(|| "none".into());
     let mut contexts = std::fs::OpenOptions::new()
@@ -182,7 +190,7 @@ fn launch(folder: &Folder, ready_after: &str, ready_within: Duration, idle_after
     Launch {
         program: std::env::current_exe().unwrap(),
         before,
-        model: folder.0.join(llm::model()),
+        models: folder.0.clone(),
         pid_file: folder.0.join(llm::PID_FILE),
         ready_within,
         idle_after,
@@ -303,13 +311,13 @@ fn health(address: &str) -> u16 {
 fn the_engine_is_started_on_this_computer_and_checked_ready_before_its_address_is_given() {
     let folder = Folder::new("ready");
     let engine = Engine::new(launch(&folder, "400", Duration::from_secs(20), Duration::from_secs(300)));
-    let (address, _held) = engine.address(ROOM).expect("the engine started");
+    let (address, _held) = engine.address(llm::model(), ROOM).expect("the engine started");
     assert!(address.starts_with("http://127.0.0.1:") && address.ends_with("/v1"), "{address}");
     assert!(providers::local(&address), "{address}");
     assert_eq!(health(&address), 200, "ready when its address is given");
     // Asked again, the same engine: never a second one.
     let pid = engine.pid().expect("its pid");
-    let (again, _held) = engine.address(ROOM).unwrap();
+    let (again, _held) = engine.address(llm::model(), ROOM).unwrap();
     assert_eq!((again, engine.pid()), (address, Some(pid)));
     engine.stop();
     assert!(gone_within(pid, Duration::from_secs(5)), "stopped, no process left");
@@ -333,7 +341,7 @@ fn the_engine_answers_its_launchs_key_alone_and_health_without_one() {
     // D220: llama.cpp's own `--api-key`, given through its environment, a key drawn at the launch.
     let folder = Folder::new("key");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let (address, held) = engine.address(ROOM).expect("the engine started");
+    let (address, held) = engine.address(llm::model(), ROOM).expect("the engine started");
     assert!(
         held.key.len() == 64 && held.key.chars().all(|c| c.is_ascii_hexdigit()),
         "256 bits, in hex: {:?}",
@@ -351,7 +359,7 @@ fn the_engine_answers_its_launchs_key_alone_and_health_without_one() {
     let first = held.key.clone();
     drop(held);
     engine.stop();
-    let (again, held) = engine.address(ROOM).expect("started again");
+    let (again, held) = engine.address(llm::model(), ROOM).expect("started again");
     assert_ne!(held.key, first, "each launch draws its key");
     assert_eq!(
         models(&again, Some(&format!("Bearer {first}"))),
@@ -369,7 +377,10 @@ fn two_launches_draw_two_keys_written_nowhere() {
         Engine::new(launch(&one, "0", Duration::from_secs(20), Duration::from_secs(300))),
         Engine::new(launch(&two, "0", Duration::from_secs(20), Duration::from_secs(300))),
     );
-    let ((_, a), (_, b)) = (first.address(ROOM).unwrap(), second.address(ROOM).unwrap());
+    let ((_, a), (_, b)) = (
+        first.address(llm::model(), ROOM).unwrap(),
+        second.address(llm::model(), ROOM).unwrap(),
+    );
     assert_ne!(a.key, b.key, "two launches, two keys");
     let log = String::from_utf8(kept_log().0.lock().unwrap().clone()).unwrap();
     assert!(log.contains("shell.llm_ready"), "the log was kept: {log}");
@@ -395,7 +406,7 @@ fn what_the_engine_writes_of_a_meeting_reaches_no_log_and_no_file() {
     kept_log();
     let folder = Folder::new("words");
     let engine = Engine::new(launch_saying(&folder, "all", Duration::from_secs(20)));
-    let (address, held) = engine.address(ROOM).expect("ready");
+    let (address, held) = engine.address(llm::model(), ROOM).expect("ready");
     let words = "Marguerite closes the Quillfeather budget";
     let asked = format!("{{\"messages\":[{{\"role\":\"user\",\"content\":\"{words}\"}}]}}");
     let mut stream = std::net::TcpStream::connect(address.trim_start_matches("http://").trim_end_matches("/v1")).unwrap();
@@ -438,7 +449,7 @@ fn an_engine_never_ready_within_its_bound_is_said_and_stopped() {
     let folder = Folder::new("never");
     let engine = Engine::new(launch(&folder, "never", Duration::from_millis(1500), Duration::from_secs(300)));
     let began = Instant::now();
-    let refused = engine.address(ROOM).expect_err("never ready");
+    let refused = engine.address(llm::model(), ROOM).expect_err("never ready");
     assert!(began.elapsed() < Duration::from_secs(10), "bounded: {:?}", began.elapsed());
     assert!(refused.contains("kitokey-llm"), "said, by its name: {refused}");
     let pid = engine.last_pid().expect("it was started");
@@ -457,7 +468,7 @@ fn an_engine_still_starting_is_killed_once_a_bounded_stop_has_waited() {
         Duration::from_secs(300),
     )));
     let asking = std::sync::Arc::clone(&engine);
-    let asked = std::thread::spawn(move || asking.address(ROOM).map(|(address, _)| address));
+    let asked = std::thread::spawn(move || asking.address(llm::model(), ROOM).map(|(address, _)| address));
     let until = Instant::now() + Duration::from_secs(10);
     // Its pid read from its pid file: the engine's thread, busy starting it, answers no ask meanwhile.
     let pid_file = folder.0.join(llm::PID_FILE);
@@ -483,7 +494,7 @@ fn an_engine_that_never_says_its_port_is_said_and_stopped_within_its_bound() {
     let folder = Folder::new("silent");
     let engine = Engine::new(launch_saying(&folder, "nothing", Duration::from_millis(1500)));
     let began = Instant::now();
-    let refused = engine.address(ROOM).expect_err("never said its port");
+    let refused = engine.address(llm::model(), ROOM).expect_err("never said its port");
     assert!(began.elapsed() < Duration::from_secs(10), "bounded: {:?}", began.elapsed());
     assert!(refused.contains("kitokey-llm was not ready within"), "said, by its name: {refused}");
     let pid = engine.last_pid().expect("it was started");
@@ -497,7 +508,7 @@ fn an_engine_that_writes_past_a_full_pipe_after_its_port_is_ready() {
     // the engine on its next line, its answers with it (#1481).
     let folder = Folder::new("chatty");
     let engine = Engine::new(launch_saying(&folder, "much", Duration::from_secs(10)));
-    let (address, _held) = engine.address(ROOM).expect("ready, its 256 KiB written");
+    let (address, _held) = engine.address(llm::model(), ROOM).expect("ready, its 256 KiB written");
     assert_eq!(health(&address), 200);
     engine.stop();
 }
@@ -508,7 +519,7 @@ fn an_engine_that_cannot_start_is_said() {
     let mut missing = launch(&folder, "0", Duration::from_secs(5), Duration::from_secs(300));
     missing.program = folder.0.join("no-such-kitokey-llm");
     missing.before.clear();
-    let refused = Engine::new(missing).address(ROOM).expect_err("no program");
+    let refused = Engine::new(missing).address(llm::model(), ROOM).expect_err("no program");
     assert!(refused.contains("kitokey-llm"), "{refused}");
 }
 
@@ -516,14 +527,14 @@ fn an_engine_that_cannot_start_is_said() {
 fn an_idle_engine_is_stopped_and_started_again_when_needed() {
     let folder = Folder::new("idle");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(800)));
-    let (_, held) = engine.address(ROOM).unwrap();
+    let (_, held) = engine.address(llm::model(), ROOM).unwrap();
     let pid = engine.pid().unwrap();
     std::thread::sleep(Duration::from_millis(1500));
     assert!(alive(pid), "never stopped while a making holds it");
     drop(held);
     assert!(gone_within(pid, Duration::from_secs(5)), "stopped once idle");
     assert_eq!(engine.pid(), None);
-    let (address, _held) = engine.address(ROOM).expect("started again");
+    let (address, _held) = engine.address(llm::model(), ROOM).expect("started again");
     assert_eq!(health(&address), 200);
     engine.stop();
 }
@@ -532,7 +543,7 @@ fn an_idle_engine_is_stopped_and_started_again_when_needed() {
 fn an_idle_engine_lives_its_idle_delay_counted_from_its_release() {
     let folder = Folder::new("delay");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(2000)));
-    let (_, held) = engine.address(ROOM).unwrap();
+    let (_, held) = engine.address(llm::model(), ROOM).unwrap();
     let pid = engine.pid().unwrap();
     // Held longer than the delay: the delay is counted from the release, not from the start.
     std::thread::sleep(Duration::from_millis(2500));
@@ -546,7 +557,7 @@ fn an_idle_engine_lives_its_idle_delay_counted_from_its_release() {
 fn an_engine_let_go_without_a_stop_leaves_no_process_nor_pid_file() {
     let folder = Folder::new("dropped");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let (_, held) = engine.address(ROOM).unwrap();
+    let (_, held) = engine.address(llm::model(), ROOM).unwrap();
     let pid = engine.pid().unwrap();
     drop(held);
     drop(engine);
@@ -563,7 +574,7 @@ fn an_engine_let_go_without_a_stop_leaves_no_process_nor_pid_file() {
 fn a_stopped_engine_leaves_no_pid_file() {
     let folder = Folder::new("pidfile");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let _ = engine.address(ROOM).unwrap();
+    let _ = engine.address(llm::model(), ROOM).unwrap();
     let written = std::fs::read_to_string(folder.0.join(llm::PID_FILE)).expect("written at launch");
     assert!(written.starts_with(&engine.pid().unwrap().to_string()), "{written}");
     engine.stop();
@@ -578,7 +589,7 @@ fn parent_role() {
     };
     let folder = Folder(PathBuf::from(folder));
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let _held = engine.address(ROOM).unwrap();
+    let _held = engine.address(llm::model(), ROOM).unwrap();
     println!("engine {}", engine.pid().unwrap());
     std::io::stdout().flush().unwrap();
     std::thread::sleep(Duration::from_secs(60));
@@ -640,7 +651,7 @@ fn an_engine_left_by_an_earlier_kitokey_is_stopped_before_one_is_started() {
     let exe = std::env::current_exe().unwrap();
     std::fs::write(folder.0.join(llm::PID_FILE), format!("{}\n{}\n", left.id(), exe.display())).unwrap();
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let _ = engine.address(ROOM).unwrap();
+    let _ = engine.address(llm::model(), ROOM).unwrap();
     let reaped = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(50));
         left.try_wait().unwrap().is_some()
@@ -658,7 +669,7 @@ fn a_pid_another_program_took_since_is_never_stopped() {
     let exe = std::env::current_exe().unwrap();
     std::fs::write(folder.0.join(llm::PID_FILE), format!("{}\n{}\n", other.id(), exe.display())).unwrap();
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
-    let _ = engine.address(ROOM).unwrap();
+    let _ = engine.address(llm::model(), ROOM).unwrap();
     assert!(other.try_wait().unwrap().is_none(), "another program's process is never stopped");
     let _ = other.kill();
     let _ = other.wait();
@@ -671,142 +682,6 @@ fn only_the_marker_is_resolved_to_the_engine() {
     assert!(!llm::is_marker("http://127.0.0.1:8080/v1"));
 }
 
-/// D143's download: the model fetched for the engine, from a server played here, its bytes known.
-mod fetched {
-    use std::{
-        fs,
-        io::{BufRead, BufReader, Write},
-        net::TcpListener,
-        thread,
-    };
-
-    use kitokey_shell::{
-        llm,
-        model::{self, Failed, Published},
-    };
-    use sha2::{Digest, Sha256};
-
-    fn body() -> Vec<u8> {
-        (0..200_000u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect()
-    }
-
-    fn published(body: &[u8], sha256: Option<&str>) -> Published {
-        let hex: String = Sha256::digest(body).iter().map(|byte| format!("{byte:02x}")).collect();
-        Published {
-            address: "unused",
-            host: "example.org",
-            bytes: body.len() as u64,
-            sha256: Box::leak(sha256.map_or(hex, str::to_owned).into_boxed_str()),
-        }
-    }
-
-    /// A server for one request each: from the range asked, or whole, cut after `cut` bytes if said.
-    fn served(cuts: Vec<Option<usize>>) -> String {
-        served_with(cuts, true)
-    }
-
-    /// As `served`, its length said or not: with none, a cut is a clean close, as a chunked or
-    /// close-delimited answer ends (nora's finding on #1457).
-    fn served_with(cuts: Vec<Option<usize>>, length: bool) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}/{}", listener.local_addr().unwrap(), llm::model());
-        thread::spawn(move || {
-            let body = body();
-            for cut in cuts {
-                let (mut stream, _) = listener.accept().unwrap();
-                let mut from = 0;
-                for line in BufReader::new(stream.try_clone().unwrap()).lines() {
-                    let line = line.unwrap();
-                    if line.is_empty() {
-                        break;
-                    }
-                    if let Some(range) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
-                        from = range.trim_end_matches('-').parse().unwrap();
-                    }
-                }
-                let status = if from > 0 { "206 Partial Content" } else { "200 OK" };
-                let rest = &body[from..];
-                let length = if length {
-                    format!("Content-Length: {}\r\n", rest.len())
-                } else {
-                    String::new()
-                };
-                let head = format!("HTTP/1.1 {status}\r\n{length}Connection: close\r\n\r\n");
-                let _ = stream.write_all(head.as_bytes());
-                let _ = stream.write_all(&rest[..cut.unwrap_or(rest.len())]);
-            }
-        });
-        address
-    }
-
-    #[test]
-    fn the_engine_s_model_is_fetched_whole_its_sum_checked_and_put_in_place() {
-        let models = tempfile::tempdir().unwrap();
-        let mut told = 0;
-        llm::fetch(&published(&body(), None), &served(vec![None]), models.path(), &mut |held| {
-            told = held
-        })
-        .unwrap();
-        assert_eq!(fs::read(models.path().join(llm::model())).unwrap(), body());
-        assert_eq!(told, body().len() as u64, "how far it is, told up to the last byte");
-        assert!(!model::part(&models.path().join(llm::model())).exists());
-    }
-
-    #[test]
-    fn no_room_for_it_is_said_before_anything_is_fetched_with_what_it_needs() {
-        let models = tempfile::tempdir().unwrap();
-        let huge = Published {
-            bytes: u64::MAX / 4,
-            ..published(&body(), None)
-        };
-        // Nothing listens there: a fetch begun would fail as cut, not as no room.
-        let said = llm::fetch(&huge, "http://127.0.0.1:9/none.gguf", models.path(), &mut |_| {}).unwrap_err();
-        let Failed::NoRoom { needed, free } = said else {
-            panic!("not said as no room: {said:?}")
-        };
-        assert_eq!(needed, u64::MAX / 4);
-        // The disk's free space, read again: another writer may have moved it in between (#1497).
-        let now = model::free(models.path()).unwrap();
-        assert!(free < needed && free.abs_diff(now) < 1 << 30, "{free} said, {now} free now");
-        assert_eq!(fs::read_dir(models.path()).unwrap().count(), 0, "nothing written");
-    }
-
-    #[test]
-    fn a_cut_is_said_as_cut_never_left_as_the_model_and_taken_up_where_it_stopped() {
-        let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::model());
-        let address = served(vec![Some(70_000), None]);
-        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
-        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
-        assert!(!to.exists(), "a cut file is never the model");
-        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
-        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
-        assert_eq!(fs::read(&to).unwrap(), body());
-    }
-
-    #[test]
-    fn a_cut_with_no_length_said_is_a_cut_its_part_kept_never_a_wrong_file() {
-        let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::model());
-        let address = served_with(vec![Some(70_000), None], false);
-        let said = llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap_err();
-        assert!(matches!(said, Failed::Cut(_)), "{said:?}");
-        assert_eq!(fs::metadata(model::part(&to)).unwrap().len(), 70_000, "what came is kept");
-        llm::fetch(&published(&body(), None), &address, models.path(), &mut |_| {}).unwrap();
-        assert_eq!(fs::read(&to).unwrap(), body());
-    }
-
-    #[test]
-    fn a_file_whose_sum_is_not_the_published_one_is_removed_and_said() {
-        let models = tempfile::tempdir().unwrap();
-        let to = models.path().join(llm::model());
-        let wrong = published(&body(), Some(&"0".repeat(64)));
-        let said = llm::fetch(&wrong, &served(vec![None]), models.path(), &mut |_| {}).unwrap_err();
-        assert!(matches!(said, Failed::NotPublished(_)), "{said:?}");
-        assert!(!to.exists() && !model::part(&to).exists(), "nothing of it kept");
-    }
-}
-
 #[test]
 fn an_engine_that_ends_before_it_is_ready_is_started_once_more_on_the_processor() {
     // D184: its graphics card failing it, kitokey-llm ends before `/health` answers; started again
@@ -814,7 +689,7 @@ fn an_engine_that_ends_before_it_is_ready_is_started_once_more_on_the_processor(
     kept_log();
     let folder = Folder::new("fallback");
     let engine = Engine::new(launch_ending(&folder, "unless-processor"));
-    let (address, _held) = engine.address(ROOM).expect("ready on the processor");
+    let (address, _held) = engine.address(llm::model(), ROOM).expect("ready on the processor");
     assert_eq!(health(&address), 200);
     let started = starts(&folder);
     assert_eq!(
@@ -835,7 +710,7 @@ fn a_second_start_that_ends_as_well_is_said_once_and_no_third_is_made() {
     kept_log();
     let folder = Folder::new("twice");
     let engine = Engine::new(launch_ending(&folder, "always"));
-    let refused = engine.address(ROOM).expect_err("ended twice");
+    let refused = engine.address(llm::model(), ROOM).expect_err("ended twice");
     assert!(refused.contains("kitokey-llm ended before it was ready"), "{refused}");
     let started = starts(&folder);
     assert_eq!(
@@ -854,11 +729,11 @@ fn a_second_start_that_ends_as_well_is_said_once_and_no_third_is_made() {
 fn an_engine_that_ends_after_it_was_ready_is_not_started_again_on_the_processor() {
     let folder = Folder::new("after");
     let engine = Engine::new(launch_ending(&folder, "after-ready"));
-    let (_address, held) = engine.address(ROOM).expect("ready");
+    let (_address, held) = engine.address(llm::model(), ROOM).expect("ready");
     let first = engine.last_pid().unwrap();
     drop(held);
     assert!(gone_within(first, Duration::from_secs(5)), "it ended once ready");
-    let _ = engine.address(ROOM).expect("started again");
+    let _ = engine.address(llm::model(), ROOM).expect("started again");
     engine.stop();
     let started = starts(&folder);
     assert_eq!(
@@ -882,7 +757,7 @@ fn the_engine_says_the_graphics_device_it_took_and_the_making_holds_it() {
     // D186: where kitokey-llm ran is the engine's own word, read from what it writes as it loads.
     let folder = Folder::new("on-card");
     let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "never"));
-    let (_address, held) = engine.address(ROOM).expect("ready");
+    let (_address, held) = engine.address(llm::model(), ROOM).expect("ready");
     assert_eq!(held.ran_on.as_deref(), Some("Vulkan0"));
     drop(held);
     engine.stop();
@@ -892,7 +767,7 @@ fn the_engine_says_the_graphics_device_it_took_and_the_making_holds_it() {
 fn an_engine_whose_layers_are_all_on_the_processor_ran_there() {
     let folder = Folder::new("on-processor");
     let engine = Engine::new(launch_on(&folder, None, "never"));
-    let (_address, held) = engine.address(ROOM).expect("ready");
+    let (_address, held) = engine.address(llm::model(), ROOM).expect("ready");
     assert_eq!(held.ran_on.as_deref(), Some("processor"));
     drop(held);
     engine.stop();
@@ -903,7 +778,7 @@ fn an_engine_that_says_nothing_of_where_it_runs_is_said_nowhere() {
     // #1797: silence is no witness of the processor; nothing is kept with the minutes, and their line says no place.
     let folder = Folder::new("mute");
     let engine = Engine::new(launch_on(&folder, Some("mute"), "never"));
-    let (_address, held) = engine.address(ROOM).expect("ready");
+    let (_address, held) = engine.address(llm::model(), ROOM).expect("ready");
     assert_eq!(held.ran_on, None);
     drop(held);
     engine.stop();
@@ -914,7 +789,7 @@ fn after_the_fallback_the_making_holds_the_processor() {
     // D186 with D184: the card's start ended, the second, `--device none`, takes no device.
     let folder = Folder::new("fallen-back");
     let engine = Engine::new(launch_on(&folder, Some("Vulkan0"), "unless-processor"));
-    let (_address, held) = engine.address(ROOM).expect("ready on the processor");
+    let (_address, held) = engine.address(llm::model(), ROOM).expect("ready on the processor");
     assert_eq!(held.ran_on.as_deref(), Some("processor"));
     drop(held);
     engine.stop();
@@ -925,10 +800,10 @@ fn after_the_fallback_the_making_holds_the_processor() {
 fn the_engine_is_started_for_the_context_asked_and_again_only_for_a_larger_one() {
     let folder = Folder::new("context");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(10), Duration::from_secs(300)));
-    drop(engine.address(12_288).expect("started"));
-    drop(engine.address(8_192).expect("enough"));
+    drop(engine.address(llm::model(), 12_288).expect("started"));
+    drop(engine.address(llm::model(), 8_192).expect("enough"));
     assert_eq!(contexts(&folder), ["12288"], "an engine large enough is kept");
-    drop(engine.address(40_960).expect("started again"));
+    drop(engine.address(llm::model(), 40_960).expect("started again"));
     assert_eq!(contexts(&folder), ["12288", "40960"]);
     assert!(gone_within(starts(&folder)[0].0, Duration::from_secs(5)), "one engine at a time");
     engine.stop();
@@ -939,10 +814,10 @@ fn the_engine_is_started_for_the_context_asked_and_again_only_for_a_larger_one()
 fn an_engine_held_is_started_again_larger_only_once_let_go() {
     let folder = Folder::new("context-held");
     let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(10), Duration::from_secs(300))));
-    let (address, held) = engine.address(8_192).expect("started");
+    let (address, held) = engine.address(llm::model(), 8_192).expect("started");
     let (answered, answer) = std::sync::mpsc::channel();
     let asking = engine.clone();
-    std::thread::spawn(move || answered.send(asking.address(40_960)));
+    std::thread::spawn(move || answered.send(asking.address(llm::model(), 40_960)));
     assert!(
         answer.recv_timeout(Duration::from_millis(500)).is_err(),
         "it waits for the engine held"
@@ -962,10 +837,10 @@ fn an_engine_held_is_started_again_larger_only_once_let_go() {
 fn a_stop_answers_the_one_waiting_for_a_larger_engine() {
     let folder = Folder::new("context-stopped");
     let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(10), Duration::from_secs(300))));
-    let (_, held) = engine.address(8_192).expect("started");
+    let (_, held) = engine.address(llm::model(), 8_192).expect("started");
     let (answered, answer) = std::sync::mpsc::channel();
     let asking = engine.clone();
-    std::thread::spawn(move || answered.send(asking.address(40_960).map(|_| ())));
+    std::thread::spawn(move || answered.send(asking.address(llm::model(), 40_960).map(|_| ())));
     assert!(
         answer.recv_timeout(Duration::from_millis(500)).is_err(),
         "it waits for the engine held"
@@ -982,7 +857,7 @@ fn a_stop_answers_the_one_waiting_for_a_larger_engine() {
 fn the_fallback_on_the_processor_keeps_the_context() {
     let folder = Folder::new("context-fallback");
     let engine = Engine::new(launch_ending(&folder, "unless-processor"));
-    let _held = engine.address(16_384).expect("ready on the processor");
+    let _held = engine.address(llm::model(), 16_384).expect("ready on the processor");
     assert_eq!(contexts(&folder), ["16384", "16384"]);
     engine.stop();
 }
@@ -991,10 +866,56 @@ fn the_fallback_on_the_processor_keeps_the_context() {
 fn a_late_release_never_lets_go_of_the_next_making_s_engine() {
     let folder = Folder::new("late");
     let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(800)));
-    let (_, first) = engine.address(ROOM).unwrap();
+    let (_, first) = engine.address(llm::model(), ROOM).unwrap();
     engine.stop();
-    let (address, _second) = engine.address(ROOM).expect("started again");
+    let (address, _second) = engine.address(llm::model(), ROOM).expect("started again");
     drop(first); // Of the engine that is gone, once the next one's is started (#1809).
     std::thread::sleep(Duration::from_millis(2000));
     assert_eq!(health(&address), 200, "held by the second making, and stopped as idle");
+}
+
+/// The minutes' model chosen in Settings (D224): the engine writes with the one asked for, never with the one it happened
+/// to hold; another waits for the minutes being written, one engine at a time.
+#[test]
+fn another_model_asked_for_waits_then_is_loaded_in_place_of_the_one_before() {
+    let folder = Folder::new("another-model");
+    std::fs::write(folder.0.join("other.gguf"), b"GGUF").unwrap();
+    let engine = std::sync::Arc::new(Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300))));
+    let (address, held) = engine.address(llm::model(), ROOM).expect("the first model");
+    let first = engine.pid().expect("its pid");
+    let (answered, answer) = std::sync::mpsc::channel();
+    let asking = engine.clone();
+    std::thread::spawn(move || answered.send(asking.address("other.gguf", ROOM)));
+    assert!(
+        answer.recv_timeout(Duration::from_millis(500)).is_err(),
+        "it waits for the model held"
+    );
+    assert_eq!(
+        (engine.pid(), health(&address)),
+        (Some(first), 200),
+        "what is being written is not cut"
+    );
+    drop(held);
+    let (address, _held) = answer
+        .recv_timeout(Duration::from_secs(20))
+        .expect("answered")
+        .expect("the second model");
+    assert!(gone_within(first, Duration::from_secs(5)), "the first is gone");
+    assert_eq!(health(&address), 200);
+    let heard = std::fs::read_to_string(folder.0.join("models")).unwrap();
+    assert_eq!(heard.lines().collect::<Vec<_>>(), [llm::model(), "other.gguf"]);
+}
+
+/// The model's name comes from settings.toml, a file anyone may write: a name alone, of a file that is here.
+#[test]
+fn a_model_that_is_not_a_file_of_the_models_folder_starts_nothing() {
+    let folder = Folder::new("no-such-model");
+    let outside = Folder::new("outside-the-models");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_secs(300)));
+    let beside = format!("../{}/{}", outside.0.file_name().unwrap().display(), llm::model());
+    let whole = outside.0.join(llm::model()).display().to_string();
+    for named in ["absent.gguf", "", "..", &beside, &whole] {
+        engine.address(named, ROOM).expect_err(named);
+    }
+    assert_eq!(engine.last_pid(), None, "nothing was started");
 }
