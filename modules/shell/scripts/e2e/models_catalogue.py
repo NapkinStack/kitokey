@@ -264,6 +264,9 @@ def models_listed(now: dt.datetime) -> None:
     turbo_row, small_row = row.format("ggml-large-v3-turbo-q8_0.bin"), row.format("ggml-small-q8_0.bin")
     # A fetch's « Annuler » (D222) offers no fetch.
     offers = "return [...document.querySelectorAll('#offered button:not([id$=\"-cancel\"]), #model-fetch')].filter(b => !b.disabled).length"
+    # On disk, its row holds its deletion (D222).
+    kept = "return !!document.querySelector('[data-offered=\"{}\"] .delete')"
+    turbo_kept, small_kept = kept.format("ggml-large-v3-turbo-q8_0.bin"), kept.format("ggml-small-q8_0.bin")
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         listed = wait_for(browser, lambda b: b.execute_script(turbo_row) and b.execute_script(small_row))
@@ -314,8 +317,8 @@ def models_listed(now: dt.datetime) -> None:
         try:
             time.sleep(0.5)
             browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
-            here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(small_row), 15)
-            check("fetched, its row says it is on this computer, its download no more offered", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
+            here = wait_for(browser, lambda b: b.execute_script(small_kept), 15)
+            check("fetched, its row holds it on this computer: its deletion offered, no download (D222)", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
             told = wait_for(browser, lambda b: "Choisissez-le" in notified.read_text(), 5)
         finally:
             monitor.terminate()
@@ -330,8 +333,48 @@ def models_listed(now: dt.datetime) -> None:
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
         both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
-        ready = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(turbo_row) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
+        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
+        # D222 c2: another model than the recommended one in use, deleted: the dialog says what takes its place, and it does.
+        choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
+        used = "return !!document.querySelector('[data-offered=\"{}\"] .chip')"
+        wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
+        says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
+        # A file of the same name chosen in another folder is the one in use, not the list's.
+        elsewhere = WORK / "elsewhere" / "ggml-small-q8_0.bin"
+        elsewhere.parent.mkdir(exist_ok=True)
+        elsewhere.write_bytes(small)
+        saved = window.file.read_text()
+        window.file.write_text(saved.replace(str(models / "ggml-small-q8_0.bin"), str(elsewhere)))
+        browser.execute_script("refresh()")
+        other = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model').value") == str(elsewhere), 10)
+        chip = browser.execute_script(used.format("ggml-small-q8_0.bin"))
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        wait_for(browser, lambda b: b.execute_script(says), 5)
+        asked_so = browser.execute_script(says)
+        check("a model of the same name in use from another folder: the list's is not « Utilisé », its deletion names no « Recommandé » (D222 2)",
+              other and not chip and "Cela libère" in asked_so and "Recommandé" not in asked_so, (other, chip, asked_so))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        window.file.write_text(saved)
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
+        # The recommended one not on this computer: it takes the place once downloaded, and the dialog says so.
+        aside = (models / "ggml-large-v3-turbo-q8_0.bin").rename(models / "aside")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_row) and not b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        later = wait_for(browser, lambda b: "prendra sa place une fois téléchargé" in b.execute_script(says), 5)
+        check("the model in use to be deleted, « Recommandé » not on this computer: said to take its place once downloaded (D222 2)", later, browser.execute_script(says))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        aside.rename(models / "ggml-large-v3-turbo-q8_0.bin")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says) and "prend sa place." in b.execute_script(says) and "attendront" not in b.execute_script(says), 5)
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+        instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
+        check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
+              warned and instead and not (models / "ggml-small-q8_0.bin").exists() and "ggml-small" not in window.file.read_text(), window.file.read_text())
     server.shutdown()
 
 

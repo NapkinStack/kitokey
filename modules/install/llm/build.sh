@@ -23,6 +23,8 @@ trap 'rm -rf "$work"' EXIT
 tar -xzf "$tarball" -C "$work" --strip-components=1
 backend=(-DGGML_VULKAN=ON)
 [ "$(uname -s)" != Darwin ] || backend=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_VULKAN=OFF -DGGML_OPENMP=OFF)
+# For the least macOS the app runs on: without it, CMake compiles for the macOS of the Mac that builds it.
+[ "$(uname -s)" != Darwin ] || export MACOSX_DEPLOYMENT_TARGET=$(<"$here/../mac/minimum")
 cmake -S "$work" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF "${backend[@]}" \
   -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
   -DLLAMA_BUILD_NUMBER="${tag#b}" -DLLAMA_BUILD_COMMIT="$tag" >/dev/null

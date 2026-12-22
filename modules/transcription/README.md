@@ -158,6 +158,17 @@ onnxruntime from k2-fsa's releases. That archive is taken from `voices/.archives
 the one `voices/sherpa-onnx.sha256` records — as ADR-0003 pinned whisper.cpp. A new sherpa-onnx
 version changes the crate's version, the three sums and the archives' names together.
 
+**The voices by a service** (D238, `voices/src/online.rs`): pyannoteAI instead of sherpa-onnx, the
+shell having asked the person to agree first. The call's track and the number of voices leave, over
+TLS unless the service is this computer. The service is asked to delete the sound and the result
+once they are read; what it refuses to delete, or a step killed midway, it deletes itself within 48
+and 24 hours. The `written` line says how many `voices` it told, which may not be the number asked;
+the `failed` line has the `code` of `transcript/v1`'s table when a person acts on the cause.
+
+```bash
+kitokey-voices <session-folder> --provider https://api.pyannote.ai --model precision-3
+```
+
 ## Contracts
 
 - Provided: [`transcript/v1`](../../contracts/transcript/v1/README.md), `experimental`

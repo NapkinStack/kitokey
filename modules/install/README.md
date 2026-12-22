@@ -180,6 +180,19 @@ it on every change to a program on `main` (`.github/workflows/macos-app.yml`, th
 days on the run. Opened the first time through System Settings → Privacy & Security → Open
 Anyway (D38).
 
+Its least macOS is `mac/minimum`'s, 14.6: what `cpal` asks to record the sound the Mac plays (its README, 0.18.2; ADR-0022).
+Info.plist says it and every program is compiled for it: the job gives it to each module's release
+(`MACOSX_DEPLOYMENT_TARGET`), `llm/build.sh` to `kitokey-llm`. `kitokey-speech` alone is macOS 26's. Its icon is
+`mac/Kitokey.png`, the shell's mark at 1024 px, twice what the shell's release leaves. The mark changed, draw it again,
+with ImageMagick 7 and librsvg:
+
+```bash
+magick -background none -density 1536 modules/shell/icons/kitokey.svg -resize 1024x1024 -define png:exclude-chunks=date,time PNG32:modules/install/mac/Kitokey.png
+```
+
+`mac/build.sh` ends with `mac/accepted.py`: what App Store Connect reads of the app and refused on 2026-12-22 (D140),
+said by the build, on a pull request too, not by Apple after the merge.
+
 For the Mac App Store (D134), the same job makes an installer package from that app with `mac/store.sh`: the
 run's number as its build number, the distribution provisioning profile `mac/embedded.provisionprofile` inside
 (it expires on 2027-12-16: a new one from the developer site before then), each program signed again, then the

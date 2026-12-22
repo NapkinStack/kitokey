@@ -9,7 +9,7 @@ bash "$here/scripts/release-tag-test.sh"
 # D140: the Mac App Store's step says its own cause, and never a secret's value.
 bash "$here/scripts/store-says-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
-import gzip, json, os, plistlib, re, runpy, subprocess, sys, tempfile, zipfile
+import gzip, json, os, plistlib, re, runpy, struct, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
 macros = {"%{_bindir}": "/usr/bin", "%{_datadir}": "/usr/share", "%{buildroot}": ""}
 def expand(path):
@@ -429,7 +429,7 @@ check("every step after the upload has its id, and the last says, on a failure a
 held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
 signed = next((step for step in app.split("\n      - name: ") if "bash modules/install/mac/signs.sh" in step), "")
 check("both identities sign before anything is built, their secrets read on main alone (D140)",
-      signed and app.index(signed) < app.index("run: nstack release")
+      signed and app.index(signed) < app.index(" nstack release\n")
       and all(f"{name}: ${{{{ github.ref == 'refs/heads/main' && secrets." in signed for name in
               ("APP_CERT", "APP_CERT_PASSWORD", "APP_IDENTITY", "PKG_CERT", "PKG_CERT_PASSWORD", "PKG_IDENTITY")), signed)
 check("the Store's step takes its keychain as that check does, through mac/keychain.sh (D140)",
@@ -486,6 +486,44 @@ with tempfile.TemporaryDirectory() as work:
     strings = open(os.path.join(app, "Contents", "Resources", "fr.lproj", "InfoPlist.strings"), encoding="utf-8").read()
     check("and in French, from the same file", all(words["fr"].get(key) and f'{key} = "{words["fr"][key]}";' in strings for key in asked) and
           info.get("CFBundleLocalizations") == ["en", "fr"], strings)
+# What App Store Connect refuses the app for (D140), read on the built app by mac/accepted.py: an app info.py wrote,
+# programs that are a Mach-O header alone, an icon that is its list of images; then each of them wrong, one at a time.
+def mach_o(least):
+    major, minor = map(int, least.split("."))
+    return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 1, 24, 0, 0) + struct.pack("<6I", 0x32, 24, 1, major << 16 | minor << 8, 26 << 16, 0)
+def refused(plist=None, icon=(b"ic09", b"ic10"), **programs):
+    with tempfile.TemporaryDirectory() as work:
+        app = os.path.join(work, "Kitokey.app")
+        subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
+        contents = os.path.join(app, "Contents")
+        path = os.path.join(contents, "Info.plist")
+        info = {**plistlib.load(open(path, "rb")), **(plist or {})}
+        plistlib.dump({key: value for key, value in info.items() if value}, open(path, "wb"))
+        os.makedirs(os.path.join(contents, "MacOS"))
+        for name, least in {"kitokey": "14.6", "kitokey-llm": "14.6", "kitokey-speech": "26.0", **{k.replace("_", "-"): v for k, v in programs.items()}}.items():
+            open(os.path.join(contents, "MacOS", name), "wb").write(mach_o(least))
+        held = b"".join(kind + struct.pack(">I", 9) + b"." for kind in icon)
+        open(os.path.join(contents, "Resources", "Kitokey.icns"), "wb").write(b"icns" + struct.pack(">I", 8 + len(held)) + held)
+        done = subprocess.run([sys.executable, os.path.join(mac, "accepted.py"), app], capture_output=True, text=True)
+        said = re.findall(r"refuse the app\. (\d{5})", done.stdout)
+        return said if done.returncode == bool(said) else [done.returncode, done.stdout, done.stderr]
+check("the app as it is made is refused for nothing, kitokey-speech macOS 26's alone (D140)", refused() == [], refused())
+for what, given, wanted in (
+    ("no least macOS", {"plist": {"LSMinimumSystemVersion": None}}, ["90983", "90869"]),
+    ("a least macOS before 12.0", {"plist": {"LSMinimumSystemVersion": "11.0"}}, ["90983", "90869"]),
+    ("another least macOS than mac/minimum's", {"plist": {"LSMinimumSystemVersion": "15.0"}}, ["90983"]),
+    ("a program compiled for an older macOS", {"kitokey": "11.0"}, ["90869"]),
+    ("kitokey-llm compiled for the builder's macOS", {"kitokey_llm": "26.0"}, ["90869"]),
+    ("no image of 1024 px in the icon", {"icon": (b"ic09",)}, ["90236"]),
+    ("no category", {"plist": {"LSApplicationCategoryType": None}}, ["90242"]),
+):
+    check(f"refused as App Store Connect does: {what} (D140)", refused(**given) == wanted, refused(**given))
+check("mac/build.sh ends its app with that check, before the zip, from a mark of 1024 px (D140)",
+      0 < macbuild.find('python3 "$here/accepted.py" "$app"') < macbuild.find("ditto -c -k")
+      and struct.unpack(">2I", open(os.path.join(mac, "Kitokey.png"), "rb").read()[16:24]) == (1024, 1024), macbuild)
+check("every program of the Mac's app is compiled for mac/minimum (D140)",
+      'MACOSX_DEPLOYMENT_TARGET=$(<"$here/../mac/minimum")' in recipe
+      and "run: MACOSX_DEPLOYMENT_TARGET=$(<modules/install/mac/minimum) nstack release\n" in workflow, recipe)
 # Windows' zip (D53): made on Windows by windows/build.py, run here on artefacts of its names.
 windows = os.path.join(os.path.dirname(mac), "windows", "build.py")
 with tempfile.TemporaryDirectory() as work:

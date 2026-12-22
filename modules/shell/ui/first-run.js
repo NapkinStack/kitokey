@@ -28,17 +28,22 @@ function firstButton(id, className, text, act) {
   return one;
 }
 
+// How far several files came as one total: what is no longer missing, and what came of the one being fetched. The
+// sidebar's line counts so too (D222).
+function cameOf(total, missing, coming) {
+  const held = Math.min(total, Math.max(0, total - missing + (coming?.held ?? 0)));
+  return { held, share: Math.floor((100 * held) / Math.max(total, 1)) };
+}
+
 // How far the engines came, of `total` bytes, read from the shell while a screen of the first run shows (`makings`):
-// screen (1)'s progress and its sizes, screen (2)'s chip. One total for them all: what is no longer missing, and what
-// came of the one being fetched.
+// screen (1)'s progress and its sizes, screen (2)'s chip.
 function firstFetching(words, total) {
   const { invoke } = window.__TAURI__.core;
   const poll = setInterval(async () => {
     if (!document.querySelector("#welcome > .first-run")) return clearInterval(poll);
     const read = await invoke("makings").catch(() => null);
     if (!read) return;
-    const held = Math.min(total, Math.max(0, total - read.first_bytes + (read.model_fetching?.held ?? 0)));
-    const share = Math.floor((100 * held) / Math.max(total, 1));
+    const { held, share } = cameOf(total, read.first_bytes, read.model_fetching);
     const bar = document.getElementById("first-progress");
     if (bar) {
       bar.setAttribute("aria-valuenow", String(share));

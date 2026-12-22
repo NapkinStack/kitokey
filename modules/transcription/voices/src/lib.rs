@@ -7,9 +7,10 @@
 //! hint: a step killed anywhere and run again writes the same `voices.json` but for `made` (D93),
 //! whatever a clustering on several threads would have answered a second time.
 
+pub mod online;
 pub mod sherpa;
 
-use std::{fs, io, path::Path, time::Instant};
+use std::{collections::HashSet, fs, io, path::Path, time::Instant};
 
 use kitokey_transcription::{
     Speaker,
@@ -46,8 +47,13 @@ pub trait Diarizer {
 /// What a run did, for the program to say.
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
-    /// `voices.json` written, telling this many segments' voices.
-    Written { told: usize, ran_on: Option<String> },
+    /// `voices.json` written, telling this many segments' voices; the voices the engine told, which
+    /// may not be the number asked.
+    Written {
+        told: usize,
+        voices: usize,
+        ran_on: Option<String>,
+    },
 }
 
 fn refused<T>(why: impl Into<String>) -> io::Result<T> {
@@ -163,7 +169,11 @@ pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
         // One voice: nothing to tell apart, no engine asked.
         let file = json!({ "contract": CONTRACT, "hint": 1, "aligned_on": aligned_on, "made": now(), "told": [] });
         replace(&folder.join("voices.json"), &file)?;
-        return Ok(Outcome::Written { told: 0, ran_on: None });
+        return Ok(Outcome::Written {
+            told: 0,
+            voices: 1,
+            ran_on: None,
+        });
     }
     let (_, (_, _, sounds, _)) = read(folder)?;
     let track = sounds
@@ -209,6 +219,7 @@ pub fn tell(folder: &Path, engine: &mut dyn Diarizer) -> io::Result<Outcome> {
     replace(&folder.join("voices.json"), &file)?;
     Ok(Outcome::Written {
         told: aligned.len(),
+        voices: told.turns.iter().map(|turn| turn.label).collect::<HashSet<_>>().len(),
         ran_on: told.ran_on,
     })
 }

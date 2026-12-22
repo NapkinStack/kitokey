@@ -26,7 +26,7 @@ mod loader;
 
 use kitokey_transcription::{
     log,
-    online::{Refused, Service},
+    online::{Refused, Service, key},
     speech::SpeechAnalyzer,
     step::{Engine, hear_since, read},
     whisper::{Whisper, knows},
@@ -43,11 +43,6 @@ enum Hearer<'a> {
         provider: &'a str,
         model: &'a str,
     },
-}
-
-/// The key the service wants, when it wants one: handed by the shell, written nowhere (ADR-0013).
-fn key() -> Option<String> {
-    kitokey_transcription::log::env("PROVIDER_KEY").filter(|key| !key.is_empty())
 }
 
 /// Seconds of sound an engine hears at a time. Long, on purpose: on the sample the engine was

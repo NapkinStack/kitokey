@@ -33,7 +33,7 @@ Turns the audio of a session into a timestamped transcript.
   verification: it changed what a first-form session gives, and was twice as strict away
   from zero.
 - The transcript says who spoke only as the two files do — `me`, `others`, and each segment's `track`, `local` or `remote`: a segment's `voice` is written `null`, its place kept (ADR-0004, rule 6). The voices of the call's track are told apart after it, by the voices program (`voices/`, ADR-0023), into `voices.json` (`voices/v1`); it never writes `transcript.jsonl`, never names a segment of `local`, and keeps the engine's turns in `derived/turns.json` — times and labels, never an embedding (#1230) — read back when run again with the same engine, model and number (D93).
-- It fetches no model: the model file is the caller's to give. It contacts no host but the service named with `--provider` (D43, ADR-0013), sending each span there; the key comes from `KITOKEY_PROVIDER_KEY`, written nowhere, never logged.
+- It fetches no model: the model file is the caller's to give. It contacts no host but the service named with `--provider` (D43, ADR-0013), sending each span there; the voices program, given one, sends the call's track and the number of voices there, and the sound to the upload address the service signs, never with the key nor logged with its query (D238). The key comes from `KITOKEY_PROVIDER_KEY`, written nowhere, never logged. Both programs send through `asked()` in `src/online.rs`.
 - It writes nothing beside the transcript but `derived/`: what the engine heard, made from the tracks, never the tracks themselves (ADR-0004, rule 4).
 
 ## Internal conventions nobody could guess
