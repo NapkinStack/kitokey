@@ -132,8 +132,14 @@ def voices_files_asked(now: dt.datetime) -> None:
 
     def stopped(browser, models: Path) -> bool:
         """« Annuler » heard by Kitokey, neither file asked for any more; the first is let go only then."""
-        kept = models / "asked"
-        heard_ = wait_for(browser, lambda _: not kept.is_file() or not set(bodies) & set(kept.read_text().split()), 5)
+        def spared(_) -> bool:
+            # Kitokey removes the file with its last name: gone, nothing is asked for.
+            try:
+                return not set(bodies) & set((models / "asked").read_text().split())
+            except OSError:
+                return True
+
+        heard_ = wait_for(browser, spared, 5)
         gates.pop("seg.onnx").set()
         return heard_
 
