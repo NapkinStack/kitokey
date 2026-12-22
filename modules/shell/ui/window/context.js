@@ -41,6 +41,11 @@ function contextField(words, text, save, id) {
   return { area, count, painted };
 }
 
+// The context last typed on the page, and when it was written: `Infinity` until it is. Later than the page's last
+// reading of its meeting, it is what a drawing shows, never the older text that was read (#1842). Refused, `over` is the
+// text its file still held: while it does, a drawing shows what was typed, and writes it again.
+let contextTyped = null;
+
 // The meeting whose context was opened from its row: open still when its page is drawn again.
 let contextOpen = null;
 
@@ -94,21 +99,32 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
     toggle.setAttribute("aria-expanded", String(open));
     contextOpen = open ? name : null;
   };
+  const late = contextTyped?.name === name && contextTyped.text !== context.text
+    && (contextTyped.written > meetingRead || contextTyped.over === context.text);
+  const text = late ? contextTyped.text : context.text;
+  if (late && contextTyped.over !== undefined) said.textContent = words.context_not_saved;
+  // What its file holds, as far as this page knows.
+  let kept = late && Number.isFinite(contextTyped.written) && contextTyped.over === undefined ? text : context.text;
   const save = async (text) => {
     valued(text);
+    const typed = (contextTyped = { name, text, written: Infinity });
     // Written now: what it could not read back is no longer the last word.
     delete card.dataset.unread;
     try {
       const shown = await window.__TAURI__.core.invoke("context_saved", { name, text });
+      typed.written = performance.now();
+      kept = text;
       card.dataset.changed = String(shown.changed);
       naming(shown);
       said.textContent = "";
     } catch {
+      typed.written = 0;
+      typed.over = kept;
       said.textContent = words.context_not_saved;
     }
     paintContext();
   };
-  const { area, count } = contextField(words, context.text, save, "context-text");
+  const { area, count } = contextField(words, text, save, "context-text");
   area.rows = 3;
   area.placeholder = words.context_example;
   const label = element("label", "context-label", words.context_label);
@@ -119,12 +135,14 @@ function contextCard(session, { context, transcript, minutes }, words, settings,
     opened(panel.hidden);
     if (!panel.hidden) area.focus();
   });
-  valued(context.text);
+  valued(text);
   opened(contextOpen === name);
   const row = element("div", "settings-row");
   row.append(toggle, ...settings);
   panel.append(label, area, count, element("p", "says", words.context_why));
   card.append(row, ...sentences, said, changed, panel);
+  // Read before it: whether what was made had this context is asked anew, by writing it again.
+  if (late) save(text);
   return card;
 }
 

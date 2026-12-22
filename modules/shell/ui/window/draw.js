@@ -224,6 +224,8 @@ async function refresh(again = false) {
   }
 }
 
+// When the reading of the meeting to draw was asked: what is typed later is newer than what it says (#1842).
+let meetingRead = 0;
 async function draw(mine, again) {
   // The small window is its own: it draws its view once, and asks for nothing else.
   if (location.hash === "#/small") {
@@ -337,6 +339,7 @@ async function draw(mine, again) {
     const formats = window.__TAURI__.core.invoke("formats_offered").catch(() => null);
     // A meeting no longer there, or a name that is none, goes back to the list.
     try {
+      meetingRead = performance.now();
       opened = await window.__TAURI__.core.invoke("opened", { name });
       formatsRead = await formats;
     } catch (why) {

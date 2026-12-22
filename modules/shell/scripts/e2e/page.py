@@ -267,6 +267,20 @@ def context_opened(browser):
     return browser.find_element(By.ID, "context-text")
 
 
+def drawn_under(browser, act) -> None:
+    """The page drawn again with `act` done between its reading and its drawing (#1842): the reading held by a shell
+    stood in, `act`, then its answer let through."""
+    browser.execute_script(
+        "const real = window.__TAURI__.core; window.readHeld = window.drawnUnder = false;"
+        " window.__TAURI__.core = { ...real, invoke: async (asked, ...rest) => { const answer = await real.invoke(asked, ...rest);"
+        " if (asked === 'opened') { window.readHeld = true; await new Promise((go) => { window.readGiven = go; }); } return answer; } };"
+        " refresh().then(() => { window.__TAURI__.core = real; window.drawnUnder = true; });")
+    wait_for(browser, lambda b: b.execute_script("return window.readHeld"), 5)
+    act()
+    browser.execute_script("window.readGiven()")
+    wait_for(browser, lambda b: b.execute_script("return window.drawnUnder"), 5)
+
+
 REDO_DIALOG = ("const d = document.querySelector('dialog.redo-dialog[open]'); if (!d) return null; const cards = d.querySelector('fieldset.engine-cards');"
                " const card = (c) => (c.querySelector('label > .caption') ?? c.querySelector('.name')).textContent;"
                " return {title: d.querySelector('h2')?.textContent ?? '', job: cards?.dataset.job ?? null,"
