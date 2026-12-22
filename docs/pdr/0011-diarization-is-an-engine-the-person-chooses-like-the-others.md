@@ -24,6 +24,11 @@
   ([PDR-0012](./0012-an-engine-is-chosen-in-two-places-the-same-way-everywhere.md)), and the first run asks no engine
   question ([PDR-0013](./0013-the-first-run-is-three-screens-and-kitokey-gets-ready-by-itself.md)). Where this record
   says « Auto », read « On this computer », « Recommended ». Everything else is unchanged.
+- **Amended, 2026-12-22**: decisions 4 and 6 and the criterion on the warning, decided by the decider in their
+  conversation with the coordinator: the online service for the voices is any one the person sets up, as for
+  transcription (PDR-0012 decision 2, cycle 19's D239 and D240). The warning names the address the sound goes to; it no
+  longer says where the service is hosted, which Kitokey cannot know of an address typed by the person. Everything else
+  is unchanged.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Modules affected**: `shell` (Settings, the first run, a meeting's page), `transcription` (a step that tells
   the voices of the call's lines). No contract changes: `transcript/v1` keeps `voice` and `given` as they are; the
@@ -131,13 +136,18 @@ names given by a person (renamed everywhere at once). Where the market goes: loc
    tells the voices on the audio already recorded, in about a twentieth of the call's length on the processor
    (D191: 4.7 %), never transcribing again; the person may give or change the number later, with the same effect.
    Leaving the question unanswered hinders nothing. An engine that cannot take the number says so beside the
-   question (« Ce moteur ne tient pas compte du nombre de voix »), and the voices are still separated.
+   question (« Ce moteur ne tient pas compte du nombre de voix »), and the voices are still separated. *(Amended
+   2026-12-22: with an online service, the page says that it may tell another number, since Kitokey cannot know what every
+   service does with it; framer, to confirm.)*
 5. **Names come from a person only.** No name is ever sent to an engine as a hint. A voice is named by the person's
    gesture, one line or all its lines (D113, `given`), and kept across a redo where the line is found again (#1244).
 6. **Online is a warned, explicit choice.** Choosing a service says, before it is chosen, that the call's sound —
-   the other participants' voices, personal data — is sent to that service, named with where it is hosted. No sound
-   leaves for a meeting marked « Confidentielle »: it is made on this computer alone, as its transcript and minutes
-   already are (D60).
+   the other participants' voices, personal data — is sent to that service, named by its address. *(Amended 2026-12-22:
+   it was « named with where it is hosted ». The warning says what Kitokey knows, and that how long the sound is kept and
+   in which country are the service's own terms, which Kitokey cannot promise. A service that fails, tells no voice or
+   refuses a long meeting is said plainly; the voices can then be told on this computer, on the person's gesture, and
+   nothing is sent elsewhere by itself.)* No sound leaves for a meeting marked « Confidentielle »: it is made on this
+   computer alone, as its transcript and minutes already are (D60).
 7. **No voiceprint on disk** (#1230): a voice's embedding lives in memory while the engine runs and is never
    written, here or by Kitokey on a service's behalf.
 
@@ -174,8 +184,9 @@ applies to this engine too).
   still told
 - [ ] Given Settings' « Après un enregistrement », when it is shown, then separating the voices is a step of the
   chain with « Auto » by default and can be turned off; turned off, no question is asked
-- [ ] Given a service chosen for the voices, when it is chosen, then the warning names the service, its hosting and
-  what is sent, before the choice is kept; and a meeting marked « Confidentielle » sends nothing
+- [ ] Given a service chosen for the voices, when it is chosen, then the warning names the address, what is
+  sent, and that the service's own terms apply, before the choice is kept (amended 2026-12-22); and a meeting marked
+  « Confidentielle » sends nothing
 - [ ] Given any run, when it ends, then no file under the meeting's folder or Kitokey's data holds an embedding
   (#1230), and no request to a service carries a name
 

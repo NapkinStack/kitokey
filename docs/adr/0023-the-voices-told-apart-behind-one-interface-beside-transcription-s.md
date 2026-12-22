@@ -7,6 +7,10 @@
 - **Status**: Accepted — by the decider's approval of #1671, 2026-12-14. Written for D190 (cycle 17) on [PDR-0011](../pdr/0011-diarization-is-an-engine-the-person-chooses-like-the-others.md).
   The decider's approval of the pull request that carries it accepts it, the forge recording its day.
 - **Date**: 2026-12-14
+- **Amended, 2026-12-22**: the row *A transcription service that tells voices*, decided by the decider in their
+  conversation with the coordinator: the online engine is any service that answers transcription's route with voices, not
+  one diarization provider (cycle 19's D240, which replaces D238's pyannoteAI). The interface, the alignment and
+  `voices/v1` do not change.
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `transcription` (the voices step, its interface, its engines, the alignment); a new contract
   `voices/v1` (`contracts/`); the shell starts the step and reads its file, as it does for transcription (ADR-0013);
@@ -162,7 +166,7 @@ contract that exists.
 | **Its readers in this deliverable's line**: the shell (the meeting's page; search reads the voices as the page does); export, planned. The minutes do not read it in the integrating deliverable | Export's and the minutes' use of voices: their own deliverables |
 | **The turns are kept in `derived/`** (`derived/turns.json`, as the shell keeps `derived/peaks.json`): anonymous turns of the track, with the engine, the model, the hint and the track's length they were made from, written beside then renamed. The step run again after a kill, or with the same engine, model and hint, reads them back; another computes them and replaces the file. That keeps D93 whatever the clustering does; turns are times and labels, not embeddings (#1230 holds) | A module test that the same track gives the same turns N times: a criterion of the integrating deliverable |
 | **`me` is never diarized**: `voices.json` names no segment of `local` | A shared room microphone: later |
-| **A transcription service that tells voices**: its labels go through the same alignment into `voices.json`, the `Diarizer` not asked | Which services: their deliverable, each with its host agreed (ADR-0013) |
+| **A transcription service that tells voices**: its labels go through the same alignment into `voices.json`, the `Diarizer` not asked. *(Amended 2026-12-22: it is asked by the voices step, as one type behind `Diarizer`, at ADR-0013's route `/audio/transcriptions`, apart from whatever wrote the transcript; its times and voices are read as turns, its text is ignored and never written)* | Which services: their deliverable, each with its host agreed (ADR-0013) |
 | **The local engine's model is configuration**: a list `voices` in `modules/shell/registry/models.json`, each entry the segmentation file, the embedding file (address, bytes, sha256, as ADR-0010's), its clustering threshold, and the hint under which it met a spike's threshold (#129). Another model is an entry, not code | The native binding to sherpa-onnx (its C API, or a Rust crate over it), and the segmentation file's licence: checked at integration, as ADR-0003 did for whisper.cpp |
 | **The first entry**: sherpa-onnx's pyannote segmentation 3.0 export (D187, D191) and 3D-Speaker CAM++ zh_en common advanced, threshold 0.5, met with `exact` only (D191). Without a number given, « Auto » runs nothing, writes no `voices.json`, and the meeting's lines keep « Les autres » (without the number: Simsamu 39.6 % and 5 voices exact of 61, against 15.3 % and 61 of 61) | A model that meets the threshold without a hint: a later spike, then an entry |
 | **No embedding leaves memory**: the interface has no method that returns one, and nothing under the meeting's folder or Kitokey's data holds one (#1230) | — |

@@ -211,7 +211,7 @@ deliverables:
   - id: D238
     title: "The voices can be told apart by an online service, pyannoteAI, behind the interface the local engine uses, the contract unchanged"
     module: transcription
-    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's
+    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's; delivered (#1822), its engine then replaced by D240
     acceptance:
       - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with the service's address and model, its key read from the environment as transcription's is (ADR-0013), then the service is asked for that number of voices, its turns go through the one alignment, and `voices.json` is valid `voices/v1` naming the service and its model; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service, red on main today"
       - "Given every request the fake service and its upload address received, when they are read, then they hold the call's track and the number of voices alone: no sound of the microphone's track, no name, title, context, transcript nor folder name; the key goes to the service's address only, never to the upload address, a file or a log; an address without TLS is refused unless it is this computer's; held by the module's tests"
@@ -219,18 +219,29 @@ deliverables:
       - "Given a service that tells another number of voices than the one asked, when the step ends, then the voices are written as told, and the program's `written` line says how many there are, the service's own warning noted in the log without its text; held by the module's tests"
       - "Given a key refused, no subscription, too many requests, no answer in time, a failed job or an answer that cannot be read, when the step ends, then it fails with a reason of its own for each, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
   - id: D239
-    title: "Settings › Engines offers the online service for the voices, its warning read first, its key in the system's keyring"
+    title: "Settings › Engines offers an online service or the person's own server for the voices, its warning read first, its key in the system's keyring"
     module: shell
-    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's; after D223 and D238
+    state: ready          # entered 2026-12-22, rewritten the same day, decided by the decider: any service, as transcription's; after D223 and D240
     acceptance:
-      - "Given Settings' voices block, when it opens, then its second card is D218's board 1 but for two sentences — its title says « Online service », no address of the person's own being offered, and « Only the sound leaves. » says that the call's sound and the number of voices leave —, « On this computer » still checked by default and « To set up » while no key is kept; held by the e2e, its shots beside D218's, red on main today"
-      - "Given the service chosen, when it is not agreed yet, then a warning says, before the choice takes effect and anything is sent, that the call's sound — the other participants' voices — and the number of voices are sent, never the microphone's sound nor a name, names the service and its hosts, says that the sound is kept in the EEA and may be processed outside it, and that Kitokey asks for the sound and the result to be deleted at once, the service deleting them itself within 48 and 24 hours otherwise; declined, the voices stay told on this computer and no request leaves; held by the e2e with a fake service and `tests/words.rs` in both languages"
+      - "Given Settings' voices block, when it opens, then its second card is D218's board 1, « Online service or your server », but for one sentence — « Only the sound leaves. » says that it is the call's sound, never the microphone's —, and it is set up in board 10's form: OpenRouter, Mistral or an address of the person's own (HTTPS, or this computer's), a key, optional at an address of their own, and a model, OpenRouter's menu holding only the models it lists as telling voices; « On this computer » is still checked by default and the card says « To set up » while no service is saved; held by the e2e with a fake service, its shots beside D218's, red on main today"
+      - "Given a service not agreed to yet, when it is saved, then before the choice takes effect and anything of a meeting is sent, a warning names the address the call's sound goes to and says that this sound is the other participants' voices, sent with the number of voices where the service takes it, never the microphone's sound nor a name; that OpenRouter, when it is the one chosen, passes the sound on to the company that runs the model; and that how long the sound is kept, and in which country, are the service's own terms, which Kitokey cannot promise; declined, the voices stay told on this computer and no request holds a sound; another address asks again, one of this computer asks nothing (ADR-0013); held by the e2e and by `tests/words.rs` in both languages"
       - "Given a meeting said confidential, when its voices are told, then they are told on this computer whatever Settings chose, and the fake service receives nothing (D60); held by the shell's tests and by the e2e"
-      - "Given the service failing for any of D238's reasons, when the meeting's page is shown, then it says so in one sentence with what to do, the transcript is whole, its lines keep « Les autres » and the step can be run again; nothing is sent to another place instead; the sentence is announced without moving the focus (WCAG 4.1.3); held by the e2e"
-      - "Given another number of voices told than the one asked, when the meeting's page is shown, then it says both numbers in one sentence; held by the e2e with the fake service"
-      - "Given the key, when it is kept, then it is in the system's keyring under an account of its own and nowhere in the settings file or the logs; held by the shell's tests"
-      - "Given the merge, when `docs/privacy.md` and `docs/store/listing.md` are read in both languages, then the first names the service, its hosts, what is sent and how long it is kept, and the second says nothing it makes untrue; held by the sheet's scenario that reads them"
-      - "Given the card, the key's field and the warning, and the failure's sentence on the meeting's page, when axe-core reads them in both languages and themes, then it finds no violation, each is done by keyboard, the focus goes into the warning as it opens and back to the control that opened it as it closes (WCAG 2.4.3), and the layout audit finds no overlap (D157); held by the e2e"
+      - "Given the service failing for any of D240's reasons, no voices told and a meeting too long among them, when the meeting's page is shown, then it says so in one sentence with what to do, and offers to try again or to tell them « On this computer », for this meeting alone, Settings unchanged; the transcript is whole and its lines keep « Les autres »; after a failure nothing is sent, again or elsewhere, without a gesture; the sentence is announced without moving the focus (WCAG 4.1.3); held by the e2e"
+      - "Given a service chosen, when the meeting's page asks how many people spoke, then it says beside the question that the service may tell another number (PDR-0011 decision 4); given another number told, then the page says both numbers in one sentence; held by the e2e with the fake service"
+      - "Given the key, when it is kept, then it is in the system's keyring under an account of the voices' own, filed under its host, and nowhere in the settings file or the logs; held by the shell's tests"
+      - "Given the merge, when `docs/privacy.md` and the stores' listings (`docs/store/`) are read in both languages, then the first says what is sent for the voices and to which address (`openrouter.ai`, `api.mistral.ai` or the one typed) and that its keeping is under the service's own terms, and the others say nothing it makes untrue; held by the sheet's scenario that reads them"
+      - "Given the card, its form, the warning, and the failure's sentence on the meeting's page, when axe-core reads them in both languages and themes, then it finds no violation, each is done by keyboard, the focus goes into the warning as it opens and back to the control that opened it as it closes (WCAG 2.4.3), and the layout audit finds no overlap (D157); held by the e2e"
+  - id: D240
+    title: "The voices can be told by any service that answers transcription's route with its voices, at the address, the key and the model the person gave; pyannoteAI's engine goes"
+    module: transcription
+    state: ready          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; before D239
+    acceptance:
+      - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with a service's address and model, its key, if any, read from the environment as transcription's is (ADR-0013), then one request asks for the voices at `<address>/audio/transcriptions`, and its turns go through the one alignment into a valid `voices/v1` naming the service's host and model, whether the voices come on `words[]` alone, on `segments[]` or on `speaker_segments[]`, as `speaker` or `speaker_id`, a number or a text; words of one voice that follow each other within 0.8 s are one turn, so that a line takes the voice that covers it most and not that of its longest word; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service answering each shape, red on main today"
+      - "Given the request the fake service received, when it is read, then it holds the call's track alone, as one FLAC that reads back to the same 16-bit samples (one WAV at an address known to take no FLAC), the model, and the fields that ask for voices — Mistral's own at Mistral's address, OpenRouter's at any other —, with the number of voices only at an address whose documentation takes it; no sound of the microphone's track, no name, title, context, language, transcript, folder name nor sample of a known voice; the key is in the request's header and in no file or log; an address without TLS is refused unless it is this computer's, and a redirect is not followed; held by the module's tests"
+      - "Given the text the service wrote of the call, when the step ends, well or not, then no word of it is in the meeting's folder, the log or the program's output; held by the module's tests, which search for the fake service's words"
+      - "Given an answer where no voice is told, or the request refused without saying why (HTTP 400 or 422), when the step ends, then it fails as `provider.no_voices`; given a sound over the limit known for the address, refused before anything is sent, or HTTP 413, as `provider.too_long`; given a key refused, no credit, too many requests, no answer in time (HTTP 408 and 504 among them), a service that is down, or an answer that cannot be read, a voice without its times among them, with a reason of its own for each; each time nothing is sent again by itself, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
+      - "Given a service that tells another number of voices than the one given, when the step ends, then the voices are written as told, and the program's `written` line says how many there are; held by the module's tests"
+      - "Given the merge, when the module's sources, tests, manifest and README are searched, then nothing of pyannoteAI's service is left, its upload address, its job and its deletions with it; the local segmentation model keeps its name; held by the sheet's scenario that searches them"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -261,7 +272,7 @@ flowchart LR
     E["E · D230 D231 D232<br/>the bar, the steps"]:::later
     R["R · D233 to D237<br/>the shell's big files split"]:::clean
     S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
-    V["V · D238 then D239<br/>voices by an online service"]:::online
+    V["V · D238, D240, D239<br/>voices by an online service"]:::online
     S --> R
     R --> A1
     R --> B1
@@ -286,7 +297,7 @@ flowchart LR
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
 the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
 first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open · crimson: what sends the
-call's sound out, only on the person's choice; its D238 alone does not wait for B1. A plain arrow: merged
+call's sound out, only on the person's choice; in that order, and D239 alone waits for B1. A plain arrow: merged
 before; dotted: built to its accepted screens.
 
 ## Goal
@@ -319,8 +330,9 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | E | D230, D231, D232 | shell | the bar and the steps' progress | 500 lines |
 | R1 | D233 | shell | the size limit | one pull request (#1750) |
 | R | D234, D235, D236, D237 | shell | the end-to-end suite, the page's script, `main.rs`, the sentences split | one pull request, lines moved; over budget, mechanical |
-| V1 | D238 | transcription | the online engine behind `Diarizer` | 500 lines |
-| V2 | D239 | shell | the voices' online card; the coordinator names the shell lot it joins | 450 lines |
+| V1 | D238 | transcription | the first online engine behind `Diarizer`, one provider | delivered (#1822) |
+| V2 | D240 | transcription | that engine replaced by any service of transcription's route | 500 lines |
+| V3 | D239 | shell | the voices' online card, its warning, its failures | 500 lines |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
 file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
@@ -328,8 +340,8 @@ file they change. Then R1, then R: its four splits on one branch, one pull reque
 file branches after the split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
-needs D218, and D232 needs D202 merged. V1 is another module and waits for no lot; V2
-comes after V1 and B1. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
+needs D218, and D232 needs D202 merged. V2 is another module and waits for no lot; V3
+comes after V2 and B1. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
 
 ## Deliverables
 
@@ -441,39 +453,66 @@ per-feature catalogues for the sentences. D233 in its own pull request, the four
 only: its size is the files', under the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
 model's cost; its verifier is one of the team's.
 
-### D238, D239
+### D238, D239, D240
 
-Added on 2026-12-22, decided by the decider in their conversation with the coordinator: telling the voices apart
-online enters the cycle at the person's choice, as transcription and the minutes have it; the end date does not move.
-ADR-0023 left the place (« a diarization service » behind `Diarizer`), PDR-0011 decision 6 the warning. D223 draws the
-voices' block with « On this computer » alone until D239 adds the second card. A meeting's « Refaire… » follows Settings
-for the voices; a choice per meeting is not in D239.
+D238 and D239 entered on 2026-12-22, decided by the decider in their conversation with the coordinator: telling the
+voices apart online enters the cycle at the person's choice, as transcription and the minutes have it; the end date
+does not move. The same day they decided that every step done by a model is configured the same way: the best local
+one by default, or an online service the person sets up, never one provider alone, and no benchmark of providers
+(PDR-0012 decision 2, PDR-0011 decision 6, ADR-0023, each amended). D238 was delivered by then with one provider,
+pyannoteAI (#1822); its criteria stay as they were delivered. **D240 replaces its engine and D239 is rewritten on
+D240**. No screen offers D238's engine, so nobody loses a choice. What D238 asked of deletions goes with it: no way to
+delete a sound sent on this route was found in the pages below.
 
-One service first, **pyannoteAI**, `precision-3` *(framer, to confirm)*. Both read at the source on 2026-12-22:
+OpenRouter and Mistral are proposed, or an address of the person's own. What each one documents, read at the source
+on 2026-12-22; no real call was made:
 
-| | pyannoteAI | Mistral, Voxtral Mini Transcribe 3 |
-|---|---|---|
-| Takes the number of voices, which Kitokey asks | Yes, `numSpeakers`; a warning when it cannot honour it [1] | No such field found [5] |
-| What it returns | Turns only, also without overlap (`exclusive`) [1]: what `Diarizer` answers | A transcript, its segments with a speaker, a field given as optional [5]: the call transcribed a second time |
-| Longest audio | 24 h, 1 GiB [2] | 3 h, said for the version before [6] |
-| Where | API and storage in the EEA; the computing in any region by default, in the EEA only once the person sets it in their account [3] | Any location by default; an EU address exists, transcription there not confirmed [7] |
-| Kept | Sound 48 h at most, result 24 h, both deletable at once [3] | No period of its own for the sound: personal data for the agreement's duration [9]; zero retention excludes preview models, which this one is [8] |
-| Trains on it | Never [3] | Allowed on personal data by its addendum unless the customer opts out [9] |
-| Price | about 0.11 € an hour, in a plan from 19 € a month [4] | $0.21 an hour, no plan found [10] |
+| Service | Asks for voices with | Gives them on | Takes their number | Longest sound | In Kitokey |
+|---|---|---|---|---|---|
+| OpenRouter [1] | `diarize=true`, `response_format=verbose_json`; HTTP 400 when the model cannot | each of `words[]`, a `speaker` number; on `segments[]` for some providers | No such field found | 25 MB; its providers stop at 60 s of processing | Proposed |
+| Mistral [2] | `diarize=true`, `timestamp_granularities=segment` | `segments[]`, `speaker_id` | No such field found | 2 GB [3] | Proposed |
+| Together [4] | `diarize=true` | `speaker_segments[]`, `speaker_id` | `min_speakers`, `max_speakers` | 80 MB sent directly | By its address |
+| LocalAI, a server of one's own [5] | `diarize`, `response_format=verbose_json` | `segments[]`, `speaker` | No such field found on this route | None found | By its address |
+| vLLM, a server of one's own [6] | `response_format=diarized_json` | `segments[]`, `speaker` | No such field found | 25 MB unless set otherwise | Later |
+| OpenAI [7] | `response_format=diarized_json` | `segments[]`, `speaker` | No such field found | Not read | Not proposed: its one model with voices shuts down on 2027-02-26 |
 
-Against pyannoteAI: a monthly plan, one more account to open, and a region of computing Kitokey can neither set nor
-read, so the warning says the sound, stored in the EEA, may be processed outside it. Not measured by the project: its quality on French calls.
+Sources: [1] [speech to text](https://openrouter.ai/docs/guides/overview/multimodal/stt.md) ·
+[2] [diarize speakers](https://docs.mistral.ai/studio/audio/speech-to-text/diarize-speakers) and the
+[route](https://docs.mistral.ai/api/endpoint/audio/transcriptions) ·
+[3] [limits](https://docs.mistral.ai/studio/audio/specs-and-limits/limits) ·
+[4] [features](https://docs.together.ai/docs/inference/transcription/features.md) ·
+[5] [audio to text](https://localai.io/docs/models/capabilities/audio/audio-to-text/) ·
+[6] [speech to text](https://docs.vllm.ai/en/latest/serving/online_serving/speech_to_text/) ·
+[7] [speech to text](https://developers.openai.com/api/docs/guides/speech-to-text.md),
+[deprecations](https://developers.openai.com/api/docs/deprecations.md).
 
-Sources: [1] [diarize](https://docs.pyannote.ai/api-reference/diarize) ·
-[2] [file limits](https://docs.pyannote.ai/file-limits) · [3] [data retention](https://docs.pyannote.ai/data-retention) ·
-[4] [pricing](https://www.pyannote.ai/pricing) ·
-[5] [transcriptions](https://docs.mistral.ai/api/endpoint/audio/transcriptions) ·
-[6] [Voxtral Transcribe 2](https://mistral.ai/news/voxtral-transcribe-2) ·
-[7] [regional inference](https://docs.mistral.ai/inference/regional-inference) ·
-[8] [zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention),
-[the model](https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0) ·
-[9] [data processing addendum](https://legal.mistral.ai/terms/data-processing-addendum), §2.3 ·
-[10] [pricing](https://docs.mistral.ai/inference/pricing).
+- **The call is transcribed a second time.** These services give voices with a transcript of their own. Kitokey reads
+  its times and its voices, and ignores its text: Kitokey's transcript is the only one written.
+- **A long meeting may be refused, and is never cut in parts**: a service numbers the voices of each part afresh, and
+  « Voix 1 » would change person midway. The sound goes as FLAC, no sample lost *(framer, to confirm)*. The module
+  only reads FLAC today; it would write it with `libflac-sys`, which `capture` ships (ADR-0016) and this module's
+  tests use. On the call's side of the app's two example meetings, at 16,000 samples a second, FLAC takes 6.8 and 8.1 kB
+  a second against 32 (measured with ffmpeg, 2026-12-22): 25 MB hold about 50 to 60 minutes instead of 13. Those voices are synthetic and their silences clean, so a real call may
+  hold less. OpenRouter's 60 s of processing may stop a long one earlier; Mistral suits it better, though its pages do
+  not say whether a file sent may be FLAC: D240's author checks it at the source, and sends WAV there if it may not.
+- **The number of voices** is still asked, and giving it starts the step, as on this computer; a number of 1 sends
+  nothing. Of the addresses read, only Together's takes it *(framer, to confirm: sent there and nowhere else, an unknown
+  field being a reason to refuse the request)*.
+- **vLLM's `diarized_json`** waits for someone who asks *(framer, to confirm)*: such a server is asked as OpenRouter
+  is, and would fail for want of voices.
+- **The two new reasons**, `provider.no_voices` and `provider.too_long`, are written in the module's README beside the
+  `written` line's `voices` (D238) *(framer, to confirm)*: no contract describes this program's lines, so none changes.
+- **« On this computer » after a failure** is for that meeting alone. A meeting's « Refaire… » follows Settings for the
+  voices; a choice of service per meeting is not in D239.
+- **What OpenRouter does with the sound** is said in the warning because its own pages say it: the company that runs
+  the model receives it, under [its own rules of logging and keeping](https://openrouter.ai/docs/guides/privacy/provider-logging.md).
+  Mistral's [data processing addendum](https://legal.mistral.ai/terms/data-processing-addendum), §2.3, lets it train on
+  personal data unless the customer opted out: left to its terms, which the warning points to *(framer, to confirm)*.
+  OpenRouter's list of [transcription models](https://openrouter.ai/api/v1/audio/transcriptions/models) says which take
+  `diarize`; the menu reads it.
+
+Two pull requests: `transcription` first (D240), the shell next (D239). Not known: how well any of these services tells
+French voices apart.
 
 ## What needs a person
 
@@ -483,7 +522,7 @@ Sources: [1] [diarize](https://docs.pyannote.ai/api-reference/diarize) ·
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
 | D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you |
-| D239 | the decider | open a trial account at [pyannoteAI](https://dashboard.pyannote.ai), create an API key, and run in your own terminal the command the author gives, which asks for an upload address and prints its host alone: it sends no sound, and the key stays with you |
+| D239 | the decider | before the release that carries it, on that release's test build: *Settings* → *Engines* → *Voices* → « Online service or your server », choose OpenRouter or Mistral, paste your key, choose a model, read the warning and accept it; record a call of about ten minutes with two people or more who agreed, give their number, and say in #129 which service and model it was and whether the voices read right |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
 | D229, D140, D231 | the testers | install from the private link or TestFlight, record a real call, check the minutes come with nothing installed, and answer in #482 (Windows) or #426 (Mac) |
@@ -498,7 +537,8 @@ None of these is a deliverable; the cycle does not wait for them.
 | Apple's validation of the developer account (created 2026-11-29) | Apple | D140's upload, D134's signing with a real identity | none given; D140 deferred again if not by the cycle's fifth day |
 | Partner Center's certification of the private-audience submission | Microsoft | testers on Windows | days, known at submission |
 | App Review reads downloaded models against 2.4.5 (iv) | Apple | the first external TestFlight build | at its review |
-| The address pyannoteAI has the sound uploaded to is not in its documentation | the decider's trial key (*What needs a person*) | D239's warning and `docs/privacy.md`, which name every host; D238 goes on | before D239's pull request |
+| The services' answers are known from their documentation alone | the decider's real call (*What needs a person*) | the release that carries D239; its merge goes on, on the fake service | before that release |
+| OpenRouter's limits, 25 MB and 60 s of processing, refuse long meetings | OpenRouter | nothing: said on the page, « On this computer » offered; Mistral takes 2 GB | none |
 | A1 over 800 lines in deletions | the budget | A1's single pull request | A1's first day |
 
 ## Out of scope
@@ -513,6 +553,9 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 - The bar's native material where the system gives it, once Tauri's per-system support is read (6c).
 - D139, the Mac App Store's trial, before the paid release on macOS.
 - The rest of #936: playback speed, the double header under GNOME, the bar's first frame.
+- The voices by an online service: `diarized_json` for a vLLM server; Opus in place of FLAC, over two hours in
+  OpenRouter's 25 MB by [its own count](https://openrouter.ai/docs/guides/overview/multimodal/stt.md), if long meetings
+  are refused there: an encoder new to the project.
 - The design backlog's other lines; gemma-4-12B against Qwen3-8B on the minutes' bench (cycle 18's *Later*).
 
 ## Open questions
@@ -521,9 +564,9 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 
 **Not blocking:**
 1. The appetite: two weeks *(framer, to confirm)*. At the circuit breaker, cut in this order: D231, D230, D232,
-   D226, D239 then D238 — both when D239 is cut before D238 is merged, which alone gives the person nothing —
-   *(framer, to confirm)*, D140 (deferred again without Apple's validation), D228's third criterion, D224 (the model then chosen in the
-   card's menu), D225's second criterion.
+   D226, D239 then D240 — both when D239 is cut before D240 is merged, which alone gives the person nothing; D238's
+   engine then stays unreached until a later cycle replaces it — *(framer, to confirm)*, D140 (deferred again without
+   Apple's validation), D228's third criterion, D224 (the model then chosen in the card's menu), D225's second criterion.
 2. #975: each system's own word for where a key is kept *(framer, to confirm)*.
 3. PDR-0012 decision 5: « modèle » said again for the AI chosen inside an engine, amending PDR-0008 decision 5 — the
    framer's reading of the decider's « model cards » *(to confirm)*.

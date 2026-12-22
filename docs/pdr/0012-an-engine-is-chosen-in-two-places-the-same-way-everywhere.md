@@ -95,7 +95,10 @@ steps, and picks the minutes' model from a short set of cards that say what each
    with less memory, ADR-0025). The card in use is marked « Default » in « Refaire… ».
 2. **A service or your server** takes an address and a key; the key is optional, since a server of one's own may
    need none. A service not set up says « To set up », never « Key missing ». Ollama is such a server, by its
-   address, like any other (ADR-0025).
+   address, like any other (ADR-0025). *(Amended 2026-12-22, decided by the decider: this holds for the three steps, the
+   voices included. Each proposes a few services and takes any other address; none is tied to one provider, and no
+   benchmark of providers chooses them. A step proposes only services that do its work: OpenAI is not proposed for the
+   voices, cycle 19's D239.)*
 3. **The minutes' model is chosen in two steps**: where (the two cards), then a step of its own showing **3 to 5
    model cards**, each with its name, its size, its speed, its quality, and « Recommended » on one; every other model
    under « Other models », as a list. Models made for code are not offered. In « Refaire… », the current model is
@@ -113,7 +116,7 @@ steps, and picks the minutes' model from a short set of cards that say what each
 ## Expected behaviour
 
 **Business rules:** the default is always this computer; nothing leaves until a service is chosen and its warning
-read (PDR-0011 decision 6, unchanged); a confidential meeting is made on this computer alone.
+read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is made on this computer alone.
 
 **Acceptance criteria** *(cycle 19 holds them: D223, D224, D225)*:
 
