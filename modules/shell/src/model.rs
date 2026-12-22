@@ -59,6 +59,7 @@ static CANCELLED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::ne
 /// not taken up at the next start (D221). With none running, nothing is stopped.
 pub fn cancel(to: &Path) {
     CANCELLED.lock().unwrap().push(part(to));
+    forget(to);
 }
 
 /// Whether the fetch writing `part` was cancelled, the cancel then spent.
@@ -69,10 +70,80 @@ fn cancelled(part: &Path) -> bool {
     cancelled.len() != before
 }
 
-/// Whether a fetch to `to` began and did not end — Kitokey quit during it —, to take up at the next
-/// start. A cancelled one left nothing (D221).
-pub fn begun(to: &Path) -> bool {
-    part(to).is_file()
+/// Beside the models, the files the person asked for that are not whole yet, one name a line (D221): all that a
+/// start may take up. A `.part` alone does not say who asked for it.
+const ASKED: &str = "asked";
+
+/// The files asked for, read then written by one at a time.
+static ASKING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The files asked for in `folder` and not ended, in the order they were asked.
+pub fn asked(folder: &Path) -> Vec<String> {
+    let text = fs::read_to_string(folder.join(ASKED)).unwrap_or_default();
+    text.lines().map(str::to_owned).collect()
+}
+
+/// Keeps that the person asked for `files`, before anything of them is fetched. A folder that cannot be written
+/// is said by the fetch itself.
+pub fn ask(folder: &Path, files: &[String]) {
+    let _asking = ASKING.lock().unwrap();
+    let mut all = asked(folder);
+    all.extend(files.iter().filter(|file| !asked(folder).contains(file)).cloned());
+    keep(folder, &all);
+}
+
+/// A file no longer asked for: whole, cancelled, or refused for a reason another start would meet again.
+fn forget(to: &Path) {
+    let (Some(folder), Some(file)) = (to.parent(), to.file_name()) else {
+        return;
+    };
+    let _asking = ASKING.lock().unwrap();
+    let mut all = asked(folder);
+    let before = all.len();
+    all.retain(|asked| file != asked.as_str());
+    if all.len() != before {
+        keep(folder, &all);
+    }
+}
+
+fn keep(folder: &Path, all: &[String]) {
+    let kept = fs::create_dir_all(folder).and_then(|()| crate::correction::replace(&folder.join(ASKED), &all.join("\n")));
+    if let Err(error) = kept {
+        tracing::warn!(%error, "shell.models_asked_not_kept");
+    }
+}
+
+/// A fetch to `to` ended so: only one that was cut stays asked for, and is taken up at the next start.
+pub fn ended(to: &Path, outcome: &Result<(), Failed>) {
+    if !matches!(outcome, Err(Failed::Cut(_))) {
+        forget(to);
+    }
+}
+
+/// The files being written now, and the word that one no longer is.
+static WRITING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+static WRITTEN: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Held by who writes a file, alone: two at once in one `.part` would give a wrong sum (D221).
+pub struct Writing(PathBuf);
+
+impl Writing {
+    /// Waits until nobody else writes `to`.
+    pub fn alone(to: &Path) -> Writing {
+        let mut writing = WRITING.lock().unwrap();
+        while writing.iter().any(|other| other == to) {
+            writing = WRITTEN.wait(writing).unwrap();
+        }
+        writing.push(to.to_owned());
+        Writing(to.to_owned())
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        WRITING.lock().unwrap().retain(|written| *written != self.0);
+        WRITTEN.notify_all();
+    }
 }
 
 /// Why a fetch did not put the model in its place.

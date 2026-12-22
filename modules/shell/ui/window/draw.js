@@ -161,9 +161,23 @@ function placeBack(place) {
 // `again`: the list's address drawn once more after a page gone — never more than once.
 // Whoever asked: a drawing still the current one that fails says so; one superseded answers for
 // nothing. The failure goes on to `page_failed`, with its stack.
+// What is being chosen or typed on the page and not saved yet, which nothing drawn anew by itself may take away.
+function choosing() {
+  // The assistant: its answers are not drawn over.
+  return !document.getElementById("welcome").hidden
+    // Who writes the minutes.
+    || document.querySelector("#settings:not([hidden]) #minutes-unsaved:not([hidden])")
+    || [...document.querySelectorAll("#settings:not([hidden]) .fields input")].some((input) => input.value !== input.defaultValue)
+    // The speakers being named (#1205).
+    || document.getElementById("speakers-panel")
+    // Or one line's speaker (D131).
+    || document.getElementById("voice-panel");
+}
+
 // The signed list read again, with no gesture, as Settings open (D221): a newer one taken, Settings are
 // drawn again with it; refused, it is said once — the shell answers `false` to a refusal already said
-// (#826). Its answer late, once Settings are left, draws nothing.
+// (#826). Its answer late, once Settings are left, draws nothing; nor under a key or an address being typed:
+// the newer list then shows at the next drawing.
 async function listReadAgain() {
   listRefused = false;
   const taken = await window.__TAURI__.core.invoke("registry_refresh").catch(() => null);
@@ -173,7 +187,7 @@ async function listReadAgain() {
     const said = document.getElementById("offered-refreshed");
     if (said) said.textContent = words.offered_refresh_failed;
   }
-  else if (taken) refresh();
+  else if (taken && !choosing()) refresh();
 }
 
 async function refresh(again = false) {

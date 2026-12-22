@@ -105,6 +105,10 @@ async function showFirstRun(words) {
     invoke("first_fetch").catch(() => {});
     coming();
   });
+  // Held down, Enter repeats: « Download » and « Continue » would be one press.
+  next.addEventListener("keydown", (event) => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  });
   const coming = () => {
     getting.setAttribute("role", "group");
     getting.setAttribute("aria-labelledby", label.id);

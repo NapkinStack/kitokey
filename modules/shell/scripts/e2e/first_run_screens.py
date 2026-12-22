@@ -110,7 +110,7 @@ def first_run_screens(now: dt.datetime) -> None:
             "   return [Math.round(Math.min(...in_.map((e) => Math.min(e.left - r.left, r.right - e.right)))),"
             "     Math.round(Math.min(...in_.map((e) => Math.min(e.top - r.top, r.bottom - e.bottom))))]; })")
         check(f"{lang}: {screen} its blocks' content 16 px at least from their sides, 12 px from their top and bottom (ines's F4)",
-              len(blocks) == (1 if name == "promise" else 2) and all(side >= 16 and over >= 12 for side, over in blocks), blocks)
+              len(blocks) == (1 if name in ("offer", "promise") else 2) and all(side >= 16 and over >= 12 for side, over in blocks), blocks)
         for theme in ("light", "dark"):
             shot_themed(browser, f"d227-{name}-{lang}-{theme}", theme)
         wide = browser.get_window_size()

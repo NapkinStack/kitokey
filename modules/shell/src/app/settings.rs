@@ -137,7 +137,7 @@ pub(crate) fn registry_address() -> String {
 /// Reads the list again when Settings open, with no gesture (D221): taken only signed by the key
 /// built in and newer than the one held, it is offered until Kitokey quits — `true`, the page is
 /// drawn again with it. Refused, the list held stays; the page says it once, an error the first
-/// time and `false` after (#826). With no key built in nothing is asked (D56).
+/// time and `false` after (#826). Nothing read, the network away, is said to the log alone. With no key built in nothing is asked (D56).
 #[tauri::command]
 pub(crate) async fn registry_refresh() -> Result<bool, ()> {
     let address = registry_address();
@@ -149,6 +149,10 @@ pub(crate) async fn registry_refresh() -> Result<bool, ()> {
             Ok(true)
         }
         registry::ReadAgain::Kept => Ok(false),
+        registry::ReadAgain::Unread(detail) => {
+            tracing::warn!(host = %host, detail = %detail, "shell.registry_unread");
+            Ok(false)
+        }
         registry::ReadAgain::Again(detail) => {
             tracing::warn!(host = %host, detail = %detail, said = false, "shell.registry_refused");
             Ok(false)

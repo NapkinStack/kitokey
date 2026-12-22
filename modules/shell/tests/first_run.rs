@@ -80,6 +80,9 @@ const seen = () => {
     if (step.press) {
       const button = document.getElementById(step.press);
       button.focus();
+      let held = false;
+      if (step.repeat) button.on.keydown?.({ key: "Enter", repeat: true, preventDefault: () => (held = true) });
+      if (held) { steps.push(seen()); continue; }
       button.on.click({ detail: step.detail ?? 0 });
     }
     if (step.read) read = step.read;
@@ -139,6 +142,13 @@ fn pressed_it_fetches_once_and_becomes_continue_in_place_focused_and_said() {
     assert_eq!(seen[1]["screen"], "first-promise");
     assert_eq!(seen[2]["screen"], "first-sound");
     assert_eq!(seen[2]["fetches"], json!(["first_fetch"]), "asked once");
+}
+
+#[test]
+fn enter_held_down_on_download_does_not_go_on() {
+    let steps = json!([{ "press": "first-next" }, { "press": "first-next", "repeat": true }]);
+    let Some(seen) = after(missing(), steps) else { return };
+    assert_eq!(seen[1]["screen"], "first-promise");
 }
 
 #[test]

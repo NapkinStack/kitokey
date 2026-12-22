@@ -163,19 +163,36 @@ pub(crate) fn llm_fetch(app: AppHandle) {
     std::thread::spawn(move || llm_fetch_now(&app));
 }
 
-/// As `llm_fetch`, on this thread: returns once the fetch has ended, or at once when one is on.
-fn llm_fetch_now(app: &AppHandle) {
+/// The one fetch at a time, taken for `file`: said as asked for, on its way. False, another is on.
+fn taken(shell: &Shell, file: &str, bytes: u64) -> bool {
+    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
+        return false;
+    }
+    model::ask(&models_folder(), &[file.to_owned()]);
+    *shell.fetched.lock().unwrap() = Some((file.to_owned(), 0, bytes));
+    true
+}
+
+/// The fetch of `file` ended so, and another may be taken.
+fn freed(shell: &Shell, file: &str, outcome: &Result<(), model::Failed>) {
+    model::ended(&models_folder().join(file), outcome);
+    *shell.fetched.lock().unwrap() = None;
+    *shell.fetching.lock().unwrap() = false;
+}
+
+/// As `llm_fetch`, on this thread: true once the fetch has ended, false at once when one is on.
+fn llm_fetch_now(app: &AppHandle) -> bool {
     let Some(wanted) = llm_published() else {
-        return tracing::error!("shell.llm_unlisted");
+        tracing::error!("shell.llm_unlisted");
+        return true;
     };
     if llm_here() {
-        return;
+        return true;
     }
     let shell = app.state::<Shell>();
-    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
-        return;
+    if !taken(&shell, llm::MODEL, wanted.bytes) {
+        return false;
     }
-    *shell.fetched.lock().unwrap() = Some((llm::MODEL.to_owned(), 0, wanted.bytes));
     *shell.llm_failed.lock().unwrap() = None;
     {
         // A model named for a trial (the e2e's fakes) is never asked of the store (D192).
@@ -190,8 +207,7 @@ fn llm_fetch_now(app: &AppHandle) {
             }
         });
         let shell = app.state::<Shell>();
-        *shell.fetched.lock().unwrap() = None;
-        *shell.fetching.lock().unwrap() = false;
+        freed(&shell, llm::MODEL, &outcome);
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
@@ -208,6 +224,7 @@ fn llm_fetch_now(app: &AppHandle) {
             }
         }
     }
+    true
 }
 
 /// One of the models Settings offer, fetched on the user's click, unless it is there (D37).
@@ -229,12 +246,9 @@ pub(crate) fn fetch(app: &AppHandle, index: usize) {
     std::thread::spawn(move || fetch_now(&app, index));
 }
 
-/// As `fetch`, on this thread: returns once the fetch has ended, or at once when one is on.
-fn fetch_now(app: &AppHandle, index: usize) {
+/// As `fetch`, on this thread: true once the fetch has ended, false at once when one is on.
+fn fetch_now(app: &AppHandle, index: usize) -> bool {
     let shell = app.state::<Shell>();
-    if std::mem::replace(&mut *shell.fetching.lock().unwrap(), true) {
-        return;
-    }
     // The list read once: its address and the file it is kept as are one model's, whatever is
     // read again meanwhile.
     let listed = offered().get(index).map_or(model::DEFAULT, |listed| listed.published);
@@ -244,6 +258,9 @@ fn fetch_now(app: &AppHandle, index: usize) {
     let wanted = named.unwrap_or_else(|| store::shown(listed, shop.as_ref()));
     let file = model::file(&listed);
     let to = models_folder().join(file);
+    if !taken(&shell, file, wanted.bytes) {
+        return false;
+    }
     // The tray's entry is the default model's: it says how far that one is, and waits while
     // another comes — one fetch at a time.
     let label = move |app: &AppHandle, text: Option<String>, enabled: bool| {
@@ -258,7 +275,6 @@ fn fetch_now(app: &AppHandle, index: usize) {
     };
     // In the language spoken at each step: chosen meanwhile, it is said in it (D64).
     let said = move |app: &AppHandle, held: u64| (index == 0).then(|| words::fetching(app.state::<Shell>().language(), held, wanted.bytes));
-    *shell.fetched.lock().unwrap() = Some((file.to_owned(), 0, wanted.bytes));
     label(app, said(app, 0), false);
     {
         let mut shown = String::new();
@@ -271,11 +287,10 @@ fn fetch_now(app: &AppHandle, index: usize) {
                 shown.clone_from(&text);
                 label(app, said(app, held), false);
             }
-        })
-        .map_err(|failed| failed.to_string());
+        });
         let shell = app.state::<Shell>();
-        *shell.fetched.lock().unwrap() = None;
-        *shell.fetching.lock().unwrap() = false;
+        freed(&shell, file, &outcome);
+        let outcome = outcome.map_err(|failed| failed.to_string());
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.model_fetch_failed");
         }
@@ -285,10 +300,12 @@ fn fetch_now(app: &AppHandle, index: usize) {
         tell(app, &words::fetched(&outcome, chosen, shell.language()));
         if outcome.is_err() {
             let text = words::download(shell.language(), published().bytes, published().host);
-            return label(app, Some(text), true);
+            label(app, Some(text), true);
+            return true;
         }
         if index != 0 {
-            return label(app, None, true);
+            label(app, None, true);
+            return true;
         }
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
@@ -300,6 +317,7 @@ fn fetch_now(app: &AppHandle, index: usize) {
             transcribe_next(app);
         }
     }
+    true
 }
 
 /// The tray's menu in the language spoken now (D64): each entry's words, as it stands.
@@ -333,59 +351,111 @@ pub(crate) fn relabel(app: &AppHandle) {
     });
 }
 
-/// The default models still to fetch, and their bytes (D221): the default transcription model when it
-/// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
-pub(crate) fn first_models(shell: &Shell) -> (bool, bool, Vec<Published>, u64) {
-    let settings = shell.settings();
-    let whisper = settings.model == Settings::default().model && !settings.model.is_file();
-    let llm = !llm_here() && llm_published().is_some();
-    let voices: Vec<Published> = voices_listed()
-        .filter(|_| settings.voices)
-        .map(|listed| vec![listed.segmentation, listed.embedding])
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|published| !models_folder().join(model::file(published)).is_file())
-        .collect();
-    let bytes = u64::from(whisper) * published_at(0).bytes
-        + llm_published().filter(|_| llm).map_or(0, |published| published.bytes)
-        + voices.iter().map(|published| published.bytes).sum::<u64>();
-    (whisper, llm, voices, bytes)
+/// One of the voices' two files, fetched on this thread as a model is: true once ended, false when one is on.
+fn voices_fetch_now(app: &AppHandle, wanted: &Published) -> bool {
+    let shell = app.state::<Shell>();
+    let file = model::file(wanted);
+    if !taken(&shell, file, wanted.bytes) {
+        return false;
+    }
+    let outcome = store::fetch(wanted, voices_store(), &models_folder().join(file), &mut |held| {
+        if let Some((_, far, _)) = app.state::<Shell>().fetched.lock().unwrap().as_mut() {
+            *far = held;
+        }
+    });
+    freed(&shell, file, &outcome);
+    if let Err(failed) = outcome {
+        tracing::error!(?failed, "shell.voices_model_failed");
+    }
+    true
 }
 
-/// Fetches the default models still to fetch, one after the other on this thread (D221): on the first
-/// screen's click, and at a start that finds one a quit cut. Each says how it went where it says it.
-fn first_fetch_now(app: &AppHandle) {
-    let (whisper, llm, voices, _) = first_models(&app.state::<Shell>());
-    if whisper {
-        fetch_now(app, 0);
+/// The voices' two files as listed, none when the list names none.
+fn voices_files() -> Vec<Published> {
+    voices_listed().map_or_else(Vec::new, |listed| vec![listed.segmentation, listed.embedding])
+}
+
+/// The default models still to fetch, each file with its bytes (D221): the default transcription model when it
+/// is the one chosen, Kitokey's own minutes model, the voices' files when the step is on — none here.
+pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
+    let settings = shell.settings();
+    let whisper = (settings.model == Settings::default().model).then(|| (model::file(&model::DEFAULT), published().bytes));
+    let llm = llm_published().map(|published| (llm::MODEL, published.bytes));
+    let voices = voices_files().into_iter().filter(|_| settings.voices);
+    whisper
+        .into_iter()
+        .chain(llm)
+        .chain(voices.map(|published| (model::file(&published), published.bytes)))
+        .filter(|(file, _)| !models_folder().join(file).is_file())
+        .map(|(file, bytes)| (file.to_owned(), bytes))
+        .collect()
+}
+
+/// The files to fetch one after the other, by the thread that does: none, no thread does.
+static QUEUE: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+
+/// Fetches `files` one after the other in the background, each once the fetch that is on has ended (D221).
+/// Asked while a queue runs, they join it. One no longer asked for when its turn comes is left out.
+fn queued(app: &AppHandle, files: Vec<String>) {
+    let mut queue = QUEUE.lock().unwrap();
+    if let Some(waiting) = queue.as_mut() {
+        return waiting.extend(files);
     }
-    if llm {
-        llm_fetch_now(app);
-    }
-    for published in voices {
-        let to = models_folder().join(model::file(&published));
-        if let Err(failed) = store::fetch(&published, voices_store(), &to, &mut |_| {}) {
-            tracing::error!(?failed, "shell.voices_model_failed");
+    *queue = Some(files);
+    drop(queue);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            let next = {
+                let mut queue = QUEUE.lock().unwrap();
+                match queue.as_mut().filter(|waiting| !waiting.is_empty()) {
+                    Some(waiting) => waiting.remove(0),
+                    None => return *queue = None,
+                }
+            };
+            while model::asked(&models_folder()).contains(&next) && !file_fetched(&app, &next) {
+                std::thread::sleep(Duration::from_millis(200));
+            }
         }
+    });
+}
+
+/// The file asked for, fetched as what it is: true once ended, false when another fetch is on. Here already, or
+/// no longer listed, it is asked for no more.
+fn file_fetched(app: &AppHandle, file: &str) -> bool {
+    let to = models_folder().join(file);
+    if to.is_file() {
+        model::ended(&to, &Ok(()));
+        return true;
     }
+    if file == llm::MODEL {
+        return llm_fetch_now(app);
+    }
+    if let Some(index) = offered().iter().position(|listed| model::file(&listed.published) == file) {
+        return fetch_now(app, index);
+    }
+    if let Some(wanted) = voices_files().iter().find(|published| model::file(published) == file) {
+        return voices_fetch_now(app, wanted);
+    }
+    model::ended(&to, &Ok(()));
+    true
 }
 
 /// The default models, fetched in the background on the first screen's « Download (x GB) » — the
 /// person's agreement, their size said first (D221, App Store Review Guidelines 4.2.3(ii)).
 #[tauri::command]
 pub(crate) fn first_fetch(app: AppHandle) {
-    std::thread::spawn(move || first_fetch_now(&app));
+    let files: Vec<String> = first_models(&app.state::<Shell>()).into_iter().map(|(file, _)| file).collect();
+    // Kept before the first is fetched: a quit between two of them loses none.
+    model::ask(&models_folder(), &files);
+    queued(&app, files);
 }
 
-/// At a start, a default model a quit cut is taken up where it stopped; one cancelled left nothing (D221).
+/// At a start, the files the person asked for that a quit or a cut left unfinished are taken up, and no other
+/// (D221): never a model only because another one was begun.
 pub(crate) fn first_resumed(app: &AppHandle) {
-    let (whisper, llm, voices, _) = first_models(&app.state::<Shell>());
-    let folder = models_folder();
-    let begun = (whisper && model::begun(&Settings::default().model))
-        || (llm && model::begun(&folder.join(llm::MODEL)))
-        || voices.iter().any(|published| model::begun(&folder.join(model::file(published))));
-    if begun {
-        let app = app.clone();
-        std::thread::spawn(move || first_fetch_now(&app));
+    let files = model::asked(&models_folder());
+    if !files.is_empty() {
+        queued(app, files);
     }
 }

@@ -498,6 +498,12 @@ fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a
         matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
         "still said once"
     );
+    // Older than the one taken, not than the one held at start: the time taken is the one compared.
+    let between = served_with(200, list.clone(), "", Some(key.signed_at(&list, 350)));
+    match held.read_again(&between.address, Some(&key.public)) {
+        registry::ReadAgain::Again(why) => assert!(why.contains("the one held (400)"), "said: {why}"),
+        other => panic!("older than the one taken: {other:?}"),
+    }
     assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
 }
 
@@ -512,4 +518,32 @@ fn the_list_held_at_start_is_the_one_shipped() {
         held.read_again(&older.address, Some(&key.public)),
         registry::ReadAgain::Refused(_)
     ));
+}
+
+#[test]
+fn a_network_away_is_not_a_refusal_and_leaves_the_first_one_to_say() {
+    // Read with no gesture: a person offline is told nothing, and a list refused after that is still said.
+    let key = test_key();
+    let held = registry::Held::new(registry::shipped(), 300);
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let list = with_another();
+    let failing = served_with(503, list.clone(), "", Some(key.signed_at(&list, 400)));
+    for address in [format!("http://{nobody}/models.json"), failing.address.clone()] {
+        let read = held.read_again(&address, Some(&key.public));
+        assert!(matches!(read, registry::ReadAgain::Unread(_)), "{address}: {read:?}");
+    }
+    let unsigned = served_with(200, list, "", None);
+    let read = held.read_again(&unsigned.address, Some(&key.public));
+    assert!(matches!(read, registry::ReadAgain::Refused(_)), "unsigned: {read:?}");
+}
+
+#[test]
+fn a_signature_whose_time_was_changed_after_it_was_signed_is_refused() {
+    let key = test_key();
+    let list = with_another();
+    let signature = key.signed_at(&list, 200).replace("timestamp:200", "timestamp:900");
+    assert!(signature.contains("timestamp:900"));
+    let served = served_with(200, list, "", Some(signature));
+    let why = registry::fetch(&served.address, Some(&key.public), 300).expect_err("the time is signed too");
+    assert!(why.contains("signature"), "said: {why}");
 }

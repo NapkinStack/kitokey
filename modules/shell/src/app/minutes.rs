@@ -493,7 +493,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
     // Read under one hold: a second hold of the same lock in the struct below would never be
     // given, its first still held to the statement's end.
     // Before the one being fetched: placed between the two reads, a model is never counted twice (D221).
-    let first_bytes = first_models(&shell).3;
+    let first_bytes = first_models(&shell).iter().map(|(_, bytes)| bytes).sum();
     let fetched = shell.fetched.lock().unwrap().clone();
     let (failed, failed_said) = {
         let failures = shell.minutes_failed.lock().unwrap();
