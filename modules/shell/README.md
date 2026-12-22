@@ -69,6 +69,14 @@ shown as Windows holds it, disabled, with the sentence saying why. The zip has n
 is not offered. Each start says the task's state in the log, `shell.startup_task`, for the Windows
 trial to record.
 
+**On macOS** (#642), the app is a login item, off until the user turns it on with the same switch, through
+`SMAppService` (`src/autostart.rs`): nothing is written by itself. Waiting for the user's approval in System Settings ›
+General › Login Items, it is shown off, disabled, with the sentence saying where. Outside its bundle, nothing is offered.
+
+**A folder chosen on macOS** (#1758), for the meetings or the export: the Mac App Store's sandbox opens it to that run
+alone, so a security-scoped bookmark is kept beside the settings, `sessions.bookmark` and `export.bookmark`, and opened
+again at each start (`src/folders.rs`).
+
 **What the user held under an earlier name** — Wholeheard until D86, Summit until D28 — is carried
 over at the start, before anything is read (`src/migrate.rs`, `keys`, `autostart`), the latest name
 first, each step doing what is left of it so that an interrupted one is done at the next start:

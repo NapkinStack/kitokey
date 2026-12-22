@@ -413,6 +413,10 @@ pub(crate) enum Job {
 #[tauri::command]
 pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Result<(), Told> {
     let apple = change.engine == Some(Engine::SpeechAnalyzer);
+    let chosen = [
+        (change.sessions.is_some(), folders::SESSIONS),
+        (change.export.is_some(), folders::EXPORT),
+    ];
     // The change goes onto what the file says now: what the user changed by hand stays.
     let _saving = shell.saving.lock().unwrap();
     let mut settings = shell.read_or_told()?;
@@ -532,6 +536,19 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
         None => {}
     }
     shell.write_clearing_or_told(&settings, cleared)?;
+    // A folder just chosen, kept open to the next starts of the Mac's sandboxed app (#1758).
+    if let Some(file) = settings::file() {
+        for (_, name) in chosen.into_iter().filter(|(chosen, _)| *chosen) {
+            let folder = if name == folders::SESSIONS {
+                Some(settings.sessions.as_path())
+            } else {
+                settings.export.as_deref()
+            };
+            if let Err(detail) = folders::keep(folder, &file.with_file_name(name)) {
+                tracing::warn!(name, %detail, "shell.folder_not_kept");
+            }
+        }
+    }
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).

@@ -153,12 +153,28 @@ fn the_task_read_is_the_one_the_package_manifest_declares() {
 }
 
 #[test]
-fn outside_windows_there_is_no_startup_task_and_the_entry_is_the_setting() {
-    if cfg!(windows) {
-        // No entry under AppData\Roaming\autostart, which Windows never reads.
+fn the_entry_is_the_setting_on_linux_alone() {
+    if cfg!(any(windows, target_os = "macos")) {
+        // No entry under AppData\Roaming\autostart nor Library/Application Support/autostart, which no session reads.
         assert!(autostart::file().is_none());
+        // Neither a package nor a bundle here: Settings offer nothing.
+        assert_eq!(autostart::task(), Ok(None));
     } else {
         assert!(autostart::file().is_some());
         assert_eq!(autostart::task(), Ok(None));
+    }
+}
+
+#[test]
+fn where_the_login_switch_is_turned_back_on_is_named_as_each_system_names_it() {
+    // The three systems' sentences, whatever system runs this (`by_system!`).
+    let words = include_str!("../src/words/window/settings.rs");
+    for place in [
+        "System Settings › General › Login Items.",
+        "Réglages Système › Général › Ouverture.",
+        "in Settings › Apps › Startup.",
+        "dans Paramètres › Applications › Démarrage.",
+    ] {
+        assert_eq!(words.matches(place).count(), 1, "{place}");
     }
 }

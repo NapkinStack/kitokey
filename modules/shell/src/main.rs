@@ -40,7 +40,7 @@ use kitokey_shell::microphone;
 use kitokey_shell::{
     autostart, canvas,
     confidential::{self, Left, What},
-    context, correction, dates, desktop, engines, example, exporting, formats, keys,
+    context, correction, dates, desktop, engines, example, exporting, folders, formats, keys,
     licence::{self, Licence},
     llm, log,
     meeting::{self, Read, Transcript},
@@ -545,12 +545,20 @@ fn main() {
                 }
             }
             // On Windows, the package's startup task as Windows holds it at this start (D84), for the
-            // trial to record; none outside a package.
-            if cfg!(windows) {
+            // trial to record, and on macOS the login item (#642); none outside a package or a bundle.
+            if autostart::file().is_none() {
                 match autostart::task() {
                     Ok(Some(task)) => tracing::info!(state = ?task, "shell.startup_task"),
                     Ok(None) => {}
                     Err(detail) => tracing::warn!(%detail, "shell.startup_task_unread"),
+                }
+            }
+            // The folders chosen, opened again to the Mac's sandboxed app (#1758), before anything is read there.
+            if let Some(file) = settings::file() {
+                for name in [folders::SESSIONS, folders::EXPORT] {
+                    if let Err(detail) = folders::open(&file.with_file_name(name)) {
+                        tracing::warn!(name, %detail, "shell.folder_not_opened");
+                    }
                 }
             }
             let read = settings::file().map_or_else(|| Ok(Settings::default()), |file| settings::read(&file));

@@ -289,6 +289,14 @@ dependencies:
       The module store of src/licence.rs alone; windows-rs's smaller crates, or the same calls
       through any WinRT projection, replace it. Removing it, Windows reads no licence: nothing
       is limited, as on the zip.
+  - name: objc2-foundation
+    purpose: On macOS, keeps a folder the user chose open to the sandboxed app's next starts, by its bookmark (#1758)
+    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
+    exit_strategy: Two calls in src/folders.rs; Apple's NSURL through objc2's msg_send replaces the crate.
+  - name: objc2-service-management
+    purpose: On macOS, reads and changes the app's login item, Settings' start-with-the-session switch (#642)
+    adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
+    exit_strategy: Three calls in src/autostart.rs, behind task and turn; objc2's msg_send replaces the crate.
   - name: tracing
     purpose: The steps and failures the shell logs, each making under its id (ADR-0007)
     adr: docs/adr/0007-each-program-logs-what-it-does-never-what-was-said.md
