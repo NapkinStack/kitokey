@@ -248,6 +248,18 @@ pub struct Window {
     /// Where an engine runs (D122). Shows: an engine card, as where it runs; the first run's second
     /// card, as its name. When: this computer. At most: about 20 characters. Placeholders: none.
     pub engine_here: &'static str,
+    /// An engine card's name (D223, PDR-0012). Shows: an engine card, as its name. When: always. At most: about 35
+    /// characters. Placeholders: none.
+    pub place_online: &'static str,
+    /// What leaves with an engine on this computer (D223). Shows: an engine card, under its name. When: always.
+    /// At most: about 40 characters. Placeholders: none.
+    pub place_nothing_leaves: &'static str,
+    /// What leaves with a service that transcribes (D223). Shows: an engine card, under its name. When: always.
+    /// At most: about 40 characters. Placeholders: none.
+    pub place_sound_leaves: &'static str,
+    /// The voices' block (D223). Shows: Settings › Engines, a block's title. When: always. At most: about 20
+    /// characters. Placeholders: none.
+    pub voices_step: &'static str,
     /// The first run's third card (D122). Shows: an engine card, as its name. When: the first run.
     /// At most: about 20 characters. Placeholders: none.
     pub engine_online_kind: &'static str,
@@ -537,6 +549,10 @@ pub fn window(language: Language) -> Window {
             engine_auto: "Auto",
             engine_auto_today: "Today, Auto uses an engine on this computer.",
             engine_here: "On this computer",
+            place_online: "Online service or your server",
+            place_nothing_leaves: "Nothing leaves this computer.",
+            place_sound_leaves: "Only the sound leaves.",
+            voices_step: "Voices",
             engine_online_kind: "Online service",
             check_unavailable: "Unavailable",
             check_bluetooth: "While this panel is open, your Bluetooth headset switches to call mode (lower sound quality). It goes back to normal when you close it.",
@@ -713,6 +729,10 @@ pub fn window(language: Language) -> Window {
             engine_auto: "Auto",
             engine_auto_today: "Aujourd’hui, Auto utilise un moteur sur cet ordinateur.",
             engine_here: "Sur cet ordinateur",
+            place_online: "Service en ligne ou votre serveur",
+            place_nothing_leaves: "Rien ne quitte cet ordinateur.",
+            place_sound_leaves: "Seul le son part.",
+            voices_step: "Voix",
             engine_online_kind: "Service en ligne",
             check_unavailable: "Indisponible",
             check_bluetooth: "Tant que ce panneau est ouvert, votre casque Bluetooth passe en mode appel (son de moindre qualité). Il revient à la normale à la fermeture.",

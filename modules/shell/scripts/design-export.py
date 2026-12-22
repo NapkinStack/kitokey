@@ -288,14 +288,23 @@ answer first and focused, Escape answering no, the focus back where it was. A de
     <div class="actions"><button type="button" class="button secondary">Annuler</button><button type="button" class="button destructive">Mettre à la corbeille</button></div>
   </div>
 </div>"""),
-    "EngineCard": ("Choices", 330, """An engine card offers an engine for a job: a native radio in its label, its name, where it runs, its
+    "EngineCard": ("Choices", 640, """An engine card offers an engine for a job: a native radio in its label, its name, where it runs, its
 state (ready, to download, to install, to set up), its details folded. A group per job, in a fieldset whose
-legend names the job. A state that asks something stays selectable.
+legend names the job. A state that asks something stays selectable. In Settings (D223), two cards per step, « On this
+computer » and « Online service or your server »: what leaves, the model under the name; a step done here alone has one
+card, no radio.
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <fieldset class="engine-cards"><legend>Moteur de rédaction</legend>
     <div class="engine-card" data-state="ready" data-where="here"><label><input type="radio" name="w" checked><span class="name">Auto</span><span class="default chip accent">Par défaut</span><span class="where">Aujourd’hui Qwen3 8b</span><span class="state chip success">Prêt</span></label><details><summary>Détails</summary><p class="detail">qwen3:8b</p></details></div>
     <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="w"><span class="name">Sur cet ordinateur</span><span class="where">Sur cet ordinateur</span><span class="state chip neutral">À télécharger · 5,2 Go</span></label><details><summary>Détails</summary><p class="detail">qwen3:8b</p></details></div>
     <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="w"><span class="name">Service en ligne</span><span class="where">En ligne</span><span class="state chip neutral">À configurer</span></label><details><summary>Détails</summary></details></div>
+  </fieldset>
+  <fieldset class="engine-cards two" aria-label="Transcription">
+    <div class="engine-card" data-state="download" data-where="here"><label><input type="radio" name="t" checked><span class="name">Sur cet ordinateur</span><span class="default chip accent">Par défaut</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip neutral">À télécharger · 488 Mo</span></label><div class="model"><b>Whisper small</b></div></div>
+    <div class="engine-card" data-state="setup" data-where="online"><label><input type="radio" name="t"><span class="name">Service en ligne ou votre serveur</span><span class="where">Seul le son part.</span><span class="state chip neutral">À configurer</span></label></div>
+  </fieldset>
+  <fieldset class="engine-cards two" aria-label="Voix">
+    <div class="engine-card sole" data-state="ready" data-where="here"><span class="name">Sur cet ordinateur</span><span class="where">Rien ne quitte cet ordinateur.</span><span class="state chip success">Prêt</span><div class="model"><b>3D-Speaker CAM++</b></div></div>
   </fieldset>
 </div>"""),
     "Chip": ("Feedback", 90, """A chip says a short fact on an item, in one of five tones: neutral; accent, « Par défaut »; success, ready
