@@ -342,6 +342,17 @@ fn the_sound_and_the_result_are_deleted_once_the_answer_is_read_or_the_job_faile
         assert_eq!(service.deletions(), service.both(), "{status}");
     }
 
+    // Refused, or cut short, the sound may be there: its deletion is asked for, no job's is.
+    let refusals: [Instead; 2] = [
+        |line, _| line.starts_with("PUT ").then(|| (403, "<Error/>".into())),
+        |line, _| line.starts_with("PUT ").then(|| (503, String::new())),
+    ];
+    for instead in refusals {
+        let service = played(instead);
+        refused(meeting(Some(2)).path(), service.engine());
+        assert_eq!(service.deletions(), service.both()[1..]);
+    }
+
     // The job was refused: there is no result, and the sound was sent.
     let service = played(|line, _| (line == "POST /v1/diarize").then(|| (402, "{}".into())));
     refused(meeting(Some(2)).path(), service.engine());
@@ -350,14 +361,21 @@ fn the_sound_and_the_result_are_deleted_once_the_answer_is_read_or_the_job_faile
 
 #[test]
 fn a_deletion_refused_is_logged_and_the_voices_stay_told() {
-    let service = played(|line, _| line.starts_with("DELETE ").then(|| (500, "{}".into())));
-    let (folder, logs) = (meeting(Some(2)), tempfile::tempdir().unwrap());
-    let out = program(folder.path(), &service.address, logs.path());
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(voices(folder.path())["told"].as_array().unwrap().len(), 3);
-    let log = logged(logs.path());
-    assert_eq!(log.matches("voices.not_deleted").count(), 2, "{log}");
-    assert!(!log.contains(KEY) && !log.contains(SIGNATURE), "{log}");
+    let refusals: [Instead; 2] = [
+        |line, _| line.starts_with("DELETE ").then(|| (500, "{}".into())),
+        // Its job still reads the sound.
+        |line, _| line.starts_with("DELETE ").then(|| (409, "{}".into())),
+    ];
+    for instead in refusals {
+        let service = played(instead);
+        let (folder, logs) = (meeting(Some(2)), tempfile::tempdir().unwrap());
+        let out = program(folder.path(), &service.address, logs.path());
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(voices(folder.path())["told"].as_array().unwrap().len(), 3);
+        let log = logged(logs.path());
+        assert_eq!(log.matches("voices.not_deleted").count(), 2, "{log}");
+        assert!(!log.contains(KEY) && !log.contains(SIGNATURE), "{log}");
+    }
 
     // Gone already is deleted: nothing to say.
     let service = played(|line, _| line.starts_with("DELETE ").then(|| (404, "{}".into())));
@@ -385,7 +403,7 @@ fn no_answer_in_time_ends_the_step_and_each_deletion_is_asked_once() {
 
 #[test]
 fn each_failure_has_its_reason_keeps_the_number_and_the_transcript_and_run_again_tells() {
-    let failures: [(&str, Instead, Option<&str>, &str); 9] = [
+    let failures: [(&str, Instead, Option<&str>, &str); 11] = [
         (
             "the key refused",
             |line, _| (line == "POST /v1/media/input").then(|| (401, "{}".into())),
@@ -417,6 +435,12 @@ fn each_failure_has_its_reason_keeps_the_number_and_the_transcript_and_run_again
             "could not tell the voices",
         ),
         (
+            "the job canceled",
+            |line, _| line.starts_with("GET ").then(|| (200, r#"{"status":"canceled"}"#.into())),
+            Some("provider.failed"),
+            "its job canceled",
+        ),
+        (
             "an answer not read",
             |line, _| line.starts_with("GET ").then(|| (200, "<html>".into())),
             Some("provider.failed"),
@@ -428,6 +452,12 @@ fn each_failure_has_its_reason_keeps_the_number_and_the_transcript_and_run_again
             |line, _| line.starts_with("PUT ").then(|| (403, "<Error/>".into())),
             Some("provider.failed"),
             "refused the sound",
+        ),
+        (
+            "the upload address down",
+            |line, _| line.starts_with("PUT ").then(|| (503, String::new())),
+            Some("provider.down"),
+            "(HTTP 503)",
         ),
         (
             "sent elsewhere",
@@ -494,10 +524,31 @@ fn an_answer_whose_turns_are_not_turns_is_refused() {
     assert!(!service.lines().iter().any(|line| line.contains("..")), "{:?}", service.lines());
 }
 
+#[test]
+fn a_job_that_has_not_begun_is_waited_for() {
+    let service = played(|line, nth| match nth {
+        _ if !line.starts_with("GET ") => None,
+        0 => Some((200, r#"{"status":"pending"}"#.into())),
+        1 => Some((200, r#"{"status":"created"}"#.into())),
+        _ => None,
+    });
+    tell(meeting(Some(2)).path(), &mut service.engine()).unwrap();
+}
+
 /// Asking where the job is changes nothing there: it alone is asked again, five times in a row at most.
 #[test]
 fn a_job_s_state_is_asked_again_when_the_service_stumbles() {
-    let service = played(|line, nth| (line.starts_with("GET ") && nth % 6 != 5).then(|| (503, "{}".into())));
+    // Five failures, an answer, a failure again: they are counted in a row.
+    let service = played(|line, nth| match nth {
+        _ if !line.starts_with("GET ") => None,
+        5 => Some((200, r#"{"status":"running"}"#.into())),
+        0..=6 => Some((503, "{}".into())),
+        _ => None,
+    });
+    tell(meeting(Some(2)).path(), &mut service.engine()).unwrap();
+
+    // The connection cut with no answer.
+    let service = played(|line, nth| (line.starts_with("GET ") && nth == 0).then(|| (0, String::new())));
     tell(meeting(Some(2)).path(), &mut service.engine()).unwrap();
 
     let service = played(|line, _| line.starts_with("GET ").then(|| (429, "{}".into())));
