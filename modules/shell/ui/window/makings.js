@@ -422,7 +422,7 @@ function paintArriving(line = document.getElementById("engines-arriving")) {
     answer.addEventListener("click", async () => {
       waiting(answer, true);
       if (kind === "coming") await window.__TAURI__.core.invoke("model_cancel", { all: true }).catch(() => {});
-      else await window.__TAURI__.core.invoke("model_fetch").catch(() => {});
+      else await window.__TAURI__.core.invoke("models_resume").catch(() => {});
       await readMakings();
     });
     const bar = progressbar("track", words.engines_arriving);

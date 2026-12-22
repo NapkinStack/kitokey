@@ -6,7 +6,9 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    time::Duration,
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
 };
 
 use sha2::{Digest, Sha256};
@@ -71,12 +73,18 @@ pub fn stopped(to: &Path) -> bool {
     STOPPED.lock().unwrap().iter().any(|stopped| stopped == to)
 }
 
-/// The files of `folder` asked for and stopped short, each once: they are no longer coming (D222).
+/// The files of `folder` asked for and stopped short, each once, in the order they stopped — the queue's, for all
+/// cancelled at once: they are no longer coming (D222), and « Resume » takes them up so (#1811).
 pub fn stopped_in(folder: &Path) -> Vec<String> {
     let stopped = STOPPED.lock().unwrap();
     let inside = stopped.iter().filter(|to| to.parent() == Some(folder));
-    let names: std::collections::BTreeSet<_> = inside.filter_map(|to| to.file_name()?.to_str().map(str::to_owned)).collect();
-    names.into_iter().collect()
+    let mut names: Vec<String> = Vec::new();
+    for name in inside.filter_map(|to| to.file_name()?.to_str()) {
+        if !names.iter().any(|told| told == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
 }
 
 /// Whether the fetch to `to` was cancelled, and has not ended since.
@@ -295,15 +303,15 @@ pub fn fetch_checked(published: &Published, address: &str, to: &Path, progress: 
     fetch_within(published, address, to, SILENT_AT_MOST, progress)
 }
 
-/// As `fetch_checked`, the host silent `_silence` at most.
+/// As `fetch_checked`, the host silent for `silence` at most.
 pub fn fetch_within(
     published: &Published,
     address: &str,
     to: &Path,
-    _silence: Duration,
+    silence: Duration,
     progress: &mut dyn FnMut(u64),
 ) -> Result<(), Failed> {
-    let outcome = received(published, address, to, progress);
+    let outcome = received(published, address, to, silence, progress);
     // Cancelled, then cut or refused by the host: the person's gesture came first, no failure (D222).
     if outcome.is_err() && cancelled(to) {
         // Here, the file closed: Windows removes none still open.
@@ -314,7 +322,7 @@ pub fn fetch_within(
 }
 
 /// As `fetch_checked`, what came before a cancel left in `.part`.
-fn received(published: &Published, address: &str, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+fn received(published: &Published, address: &str, to: &Path, silence: Duration, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
     let part = part(to);
     if cancelled(to) {
         return Err(Failed::Cancelled);
@@ -327,7 +335,7 @@ fn received(published: &Published, address: &str, to: &Path, progress: &mut dyn 
         held = 0;
     }
     if held < published.bytes {
-        held = receive(address, to, held, progress)?;
+        held = receive(address, to, held, silence, progress)?;
     }
     progress(held);
     // Short of its size: cut, though the answer closed cleanly (chunked or close-delimited, with no
@@ -352,10 +360,16 @@ fn received(published: &Published, address: &str, to: &Path, progress: &mut dyn 
     fs::rename(&part, to).map_err(|error| Failed::Cut(format!("{} cannot be put in its place ({error})", to.display())))
 }
 
-/// Receives the file from `held` bytes on into its `.part`, and says how many it holds then. A
-/// server that does not take up a file where it stopped sends it whole: it is written anew.
-fn receive(address: &str, to: &Path, held: u64, progress: &mut dyn FnMut(u64)) -> Result<u64, Failed> {
-    let part = &part(to);
+/// What a host sends, as it comes: its status, then the file's bytes. No more of it, the answer ended.
+enum Sent {
+    Status(u16),
+    Bytes(Vec<u8>),
+    Cut(String),
+}
+
+/// Asks a host for the file from `held` bytes on, and says what it sends until nobody listens. On a thread of its
+/// own: a read waits as long as the host is silent, and ureq's limit on a body is on the whole of it (#1810).
+fn ask_host(address: &str, held: u64, says: &mpsc::SyncSender<Sent>) {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
@@ -367,10 +381,71 @@ fn receive(address: &str, to: &Path, held: u64, progress: &mut dyn FnMut(u64)) -
     if held > 0 {
         asked = asked.header("Range", format!("bytes={held}-"));
     }
-    let mut answer = asked
-        .call()
-        .map_err(|error| Failed::Cut(format!("the model could not be fetched ({error})")))?;
-    let (file, mut held) = match answer.status().as_u16() {
+    let mut answer = match asked.call() {
+        Ok(answer) => answer,
+        Err(error) => {
+            let _ = says.send(Sent::Cut(format!("the model could not be fetched ({error})")));
+            return;
+        }
+    };
+    if says.send(Sent::Status(answer.status().as_u16())).is_err() {
+        return;
+    }
+    let mut body = answer.body_mut().as_reader();
+    let mut buffer = vec![0; 1 << 16];
+    loop {
+        let sent = match body.read(&mut buffer) {
+            Ok(0) => return,
+            Ok(read) => Sent::Bytes(buffer[..read].to_vec()),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => Sent::Cut(format!("the fetch was cut ({error}): it goes on from there next time")),
+        };
+        let cut = matches!(sent, Sent::Cut(_));
+        if says.send(sent).is_err() || cut {
+            return;
+        }
+    }
+}
+
+/// How often a fetch that waits on its host looks at its cancel.
+const LOOKED_AT: Duration = Duration::from_millis(100);
+
+/// What the host sends next, none once its answer ended: cancelled meanwhile, or silent for `silence`, the wait ends.
+fn next_sent(sent: &mpsc::Receiver<Sent>, to: &Path, silence: Duration) -> Result<Option<Sent>, Failed> {
+    let since = Instant::now();
+    loop {
+        if cancelled(to) {
+            return Err(Failed::Cancelled);
+        }
+        match sent.recv_timeout(LOOKED_AT) {
+            Ok(Sent::Cut(said)) => return Err(Failed::Cut(said)),
+            Ok(sent) => return Ok(Some(sent)),
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(mpsc::RecvTimeoutError::Timeout) if since.elapsed() >= silence => {
+                return Err(Failed::Cut(format!(
+                    "the host sent nothing for {} s: the fetch goes on from there next time",
+                    silence.as_secs()
+                )));
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+    }
+}
+
+/// Receives the file from `held` bytes on into its `.part`, and says how many it holds then. A
+/// server that does not take up a file where it stopped sends it whole: it is written anew.
+fn receive(address: &str, to: &Path, held: u64, silence: Duration, progress: &mut dyn FnMut(u64)) -> Result<u64, Failed> {
+    let part = &part(to);
+    // A few pieces ahead of the disk at most. The fetch ended, its thread does at its next piece: on a host that stays
+    // silent it waits for the connection's end, and writes nothing.
+    let (says, sent) = mpsc::sync_channel(4);
+    let asked = address.to_owned();
+    thread::spawn(move || ask_host(&asked, held, &says));
+    let status = match next_sent(&sent, to, silence)? {
+        Some(Sent::Status(status)) => status,
+        _ => return Err(Failed::Cut("the model could not be fetched (no answer)".into())),
+    };
+    let (file, mut held) = match status {
         206 if held > 0 => (OpenOptions::new().append(true).open(part), held),
         200 => (File::create(part), 0),
         // What was held is not a beginning of the file the server has: started again next time.
@@ -383,24 +458,14 @@ fn receive(address: &str, to: &Path, held: u64, progress: &mut dyn FnMut(u64)) -
         status => return Err(Failed::Cut(format!("the model could not be fetched (HTTP {status})"))),
     };
     let mut file = file.map_err(|error| Failed::Cut(format!("{} cannot be written ({error})", part.display())))?;
-    let mut body = answer.body_mut().as_reader();
-    let mut buffer = vec![0; 1 << 16];
-    loop {
-        // A cut keeps what was written: the next fetch takes it up from there.
-        let read = match body.read(&mut buffer) {
-            Ok(0) => return Ok(held),
-            Ok(read) => read,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(Failed::Cut(format!("the fetch was cut ({error}): it goes on from there next time"))),
-        };
-        file.write_all(&buffer[..read])
+    // A cut keeps what was written: the next fetch takes it up from there.
+    while let Some(Sent::Bytes(bytes)) = next_sent(&sent, to, silence)? {
+        file.write_all(&bytes)
             .map_err(|error| Failed::Cut(format!("{} cannot be written ({error})", part.display())))?;
-        held += read as u64;
+        held += bytes.len() as u64;
         progress(held);
-        if cancelled(to) {
-            return Err(Failed::Cancelled);
-        }
     }
+    Ok(held)
 }
 
 /// The SHA-256 of a file, in lower-case hexadecimal.

@@ -255,8 +255,8 @@ last recording*, in the menu, makes it again from where it stopped; it is greyed
 recording runs, whose transcript follows its stop. One transcript at a time: a stop during
 another waits for it. Quitting Kitokey ends a transcript being made; it goes on the same way. **The model, on the user's word.** The first transcript needs the Whisper model. Kitokey says
 so, and puts one entry in its menu: *Download the model (874 MB, huggingface.co)*. Nothing is
-fetched before it is chosen. The model comes into a part file beside its place. A cut is
-taken up where it stopped, and the model is used only whole and with the SHA-256 its authors
+fetched before it is chosen. The model comes into a part file beside its place. A cut — a host
+silent for a minute is one — is taken up where it stopped, and the model is used only whole and with the SHA-256 its authors
 publish. Then the waiting transcripts are made, none other. The window offers the same fetch where it says
 the model is missing: in *Réglages*, and on a meeting waiting for it (D36). *Réglages* also list the models to download, each with its size, its host and what it is good for —
 the Whisper models of [`registry/models.json`](registry/models.json), the list shipped (D40,

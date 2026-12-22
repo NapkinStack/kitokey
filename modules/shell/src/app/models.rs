@@ -534,6 +534,14 @@ pub(crate) fn first_fetch(app: AppHandle) {
     queued(&app, files, false);
 }
 
+/// The sidebar's « Resume » (#1811): every file asked for that stopped short, in its order, and no other.
+#[tauri::command]
+pub(crate) fn models_resume(app: AppHandle) {
+    let files = model::stopped_in(&models_folder());
+    model::ask(&models_folder(), &files);
+    queued(&app, files, false);
+}
+
 /// At a start, the files the person asked for that a quit or a cut left unfinished are taken up, and no other
 /// (D221): never a model only because another one was begun.
 pub(crate) fn first_resumed(app: &AppHandle) {
