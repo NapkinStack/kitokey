@@ -801,12 +801,14 @@ def redo_changes_the_model(now: dt.datetime) -> None:
         redo_open(browser, "transcription")
         redo_choose(browser, "here", tiny.name)
         press(browser, "redo-dialog-do")
-        redone = wait_for(browser, lambda b: "Refait avec ggml-tiny-a." in (waiting / "transcript.jsonl").read_text() and b.execute_async_script(PAGE_SETTLED), 15)
+        # Its version before is set aside first: for a moment the file is absent.
+        held = lambda path: path.read_text() if path.is_file() else ""  # noqa: E731
+        redone = wait_for(browser, lambda b: "Refait avec ggml-tiny-a." in held(waiting / "transcript.jsonl") and b.execute_async_script(PAGE_SETTLED), 15)
         wait_for(browser, lambda b: b.execute_script(own, LLM_MODEL), 10)
         value = browser.execute_script(own, LLM_MODEL)
         if value:
             chosen(browser, "page-minutes-model", value)
-        kept = lambda: json.loads((waiting / "models.json").read_text()) if (waiting / "models.json").exists() else {}  # noqa: E731
+        kept = lambda: json.loads(held(waiting / "models.json") or "{}")  # noqa: E731
         wait_for(browser, lambda b: (kept().get("minutes") or {}).get("model") == LLM_MODEL, 5)
         check("the transcription redone by another model, then the minutes' changed on the page: both kept for the meeting",
               redone and (kept().get("minutes") or {}).get("model") == LLM_MODEL and (kept().get("transcription") or {}).get("model") == tiny.name, [redone, value, kept()])
