@@ -256,6 +256,26 @@ pub(crate) fn model_cancel(shell: State<'_, Shell>, all: bool) {
     }
 }
 
+/// A model of Settings' list on disk, deleted once the person confirmed (D222): the file leaves the
+/// disk; the transcription model in use gives way to « Recommended ».
+#[tauri::command]
+pub(crate) fn model_delete(shell: State<'_, Shell>, file: String) -> Result<(), Told> {
+    let listed = offered().iter().any(|listed| model::file(&listed.published) == file) || file == llm::MODEL;
+    if !listed || shell.fetched.lock().unwrap().as_ref().is_some_and(|(coming, ..)| *coming == file) {
+        return Err(shell.told(Failure::ModelAbsent, "no model of the list by that name is on disk"));
+    }
+    let to = models_folder().join(&file);
+    let _saving = shell.saving.lock().unwrap();
+    let settings = shell.read_or_told()?;
+    model::delete(&to).map_err(|error| shell.told(Failure::ModelAbsent, error))?;
+    let kept = settings.clone().model_deleted(&to);
+    if kept != settings {
+        shell.write_or_told(&kept)?;
+        *shell.settings.lock().unwrap() = kept;
+    }
+    Ok(())
+}
+
 /// Fetches the default model, on the user's click — their agreement. Ready, the entry leaves
 /// the menu and the waiting transcript is made; cut or refused, it is said, and the entry
 /// takes it up again.

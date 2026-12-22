@@ -264,6 +264,35 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   return control;
 }
 
+// D222: a model on disk — its size, « In use » when it is, and its deletion, asked first (PDR-0008): « Cancel » focused,
+// « Delete » destructive; the model in use says « Recommended » takes its place.
+function deleteControl(item, sizeSaid) {
+  const control = element("span", "fetch");
+  // Its size, and why a deletion was refused when it was: said where the person looks (WCAG 2.2, 4.1.3).
+  const caption = element("span", "says fetch-size", sizeSaid);
+  caption.setAttribute("role", "status");
+  control.append(caption);
+  const used = item.dataset.used === "true";
+  if (used) control.append(stateChip(chip(words.model_in_use, "success"), icon("check")));
+  const name = item.dataset.name;
+  const remove = iconButton("trash-2", fill(words.model_delete_named, name), `delete-${item.dataset.offered}`);
+  remove.classList.add("delete");
+  remove.addEventListener("click", async () => {
+    const says = fill(words.model_delete_frees, sizeSaid) + (used ? ` ${words.model_delete_in_use}` : "");
+    const yes = await ask({ title: fill(words.model_delete_ask, name), says, cancel: words.trash_cancel, confirm: words.model_delete_confirm, destructive: true });
+    if (!yes) return;
+    let refused = false;
+    await window.__TAURI__.core.invoke("model_delete", { file: item.dataset.offered }).catch((why) => {
+      refused = true;
+      caption.textContent = why;
+    });
+    if (refused) remove.focus();
+    else refresh();
+  });
+  control.append(remove);
+  return control;
+}
+
 // The tray's own fetch of the default model, offered where the window says it is missing (D36). On a meeting's page it
 // names what follows, the transcript (#933); in Settings, the download alone.
 function modelFetch(busy = false, said = words.model_offer, coming = null) {
@@ -318,11 +347,7 @@ function paintOffered(list = document.getElementById("offered")) {
   }
 }
 function drawOffered(item, state, kind, llm, far, coming) {
-  if (kind === "here") {
-    const control = element("span", "fetch");
-    control.append(element("span", "says fetch-size", item.dataset.size), readySaid(words.on_this_computer));
-    state.replaceChildren(control);
-  }
+  if (kind === "here") state.replaceChildren(deleteControl(item, item.dataset.size));
   else if (llm) {
     const held = state.contains(document.activeElement);
     state.replaceChildren(...llmDrawn(llm, "offered-llm"));
