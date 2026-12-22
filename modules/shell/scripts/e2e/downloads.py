@@ -93,6 +93,15 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: arguments[1]})", meeting.name, other)
         said = browser.execute_script(shown, meeting.name)
         check("a host to write that Settings do not name: said gone", said["gone"] == ["minutes"], said)
+        # Its page names what stands in and where it runs (D225, #969): here, Settings' server on this computer.
+        stands = "const g = document.getElementById('models-gone'); return g?.checkVisibility() ? g.textContent : null"
+        browser.execute_script("location.hash = '#/'")
+        wait_for(browser, lambda b: b.execute_script(stands) is None, 5)
+        browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+        wait_for(browser, lambda b: b.execute_script(stands), 10)
+        said = browser.execute_script(stands) or ""
+        check("a meeting's service gone, Settings' model on this computer: its page names that model and says « sur cet ordinateur » (D225, #969)",
+              said.endswith("Settings Writer le remplace, sur cet ordinateur."), said)
         writing.unlink(missing_ok=True)
         browser.execute_script("window.__TAURI__.core.invoke('minutes_asked', {name: arguments[0]})", meeting.name)
         wrote = wait_for(browser, lambda b: "settings-writer" in read(writing), 15)
@@ -113,6 +122,17 @@ def own_models(now: dt.datetime) -> None:
         browser.execute_script("return window.__TAURI__.core.invoke('meeting_models_chosen', {name: arguments[0], chosen: {}})", meeting.name)
         removed = wait_for(browser, lambda b: not (meeting / "models.json").exists(), 5)
         check("none chosen: models.json removed", removed)
+    # Settings' model online (D225, #969): the service named, in both languages — nothing is made, no host asked.
+    online = 'reminder = false\nminutes_provider = "https://online.example/v1"\nminutes_model = "openai/gpt-4o-mini"\n'
+    (meeting / "models.json").write_text(json.dumps({"minutes": {"provider": "https://other.example/v1", "model": "m"}}))
+    for locale, end in (("fr_FR.UTF-8", "GPT 4o Mini le remplace en ligne, par OpenRouter."), ("en_US.UTF-8", "GPT 4o Mini takes its place online, through OpenRouter.")):
+        window = Window(meetings, locale, online)
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_ONLINE="https://online.example/v1")
+        with window as browser:
+            browser.execute_script(f"location.hash = '#/meeting/{meeting.name}'")
+            wait_for(browser, lambda b: b.execute_script(stands), 10)
+            said = browser.execute_script(stands) or ""
+            check(f"a meeting's service gone, Settings' model online: its page names that model and the service ({locale[:2]}, D225, #969)", said.endswith(end), said)
 
 
 def cancelled_at_once(now: dt.datetime) -> None:

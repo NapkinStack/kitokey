@@ -11,7 +11,7 @@ use std::{
 
 use kitokey_shell::{
     confidential, llm,
-    meeting_models::{self, Hearing, Models, Step, Writer},
+    meeting_models::{self, Hearing, Models, Place, Step, Writer},
     settings::{Engine, Settings},
     transcription::Hearer,
 };
@@ -448,4 +448,62 @@ fn a_reader_of_the_models_before_a_write_reads_them_whole_never_half_written() {
     opened.read_to_end(&mut read).unwrap();
     assert_eq!(read, before, "what was there, whole");
     assert_ne!(fs::read(&file).unwrap(), before, "the new one in its place");
+}
+
+/// D225 (#969): what stands in for a model gone is named with where it runs — on this computer, or a service —, so
+/// that the page can say whether the meeting leaves the computer.
+#[test]
+fn what_stands_in_for_a_model_gone_says_its_name_and_where_it_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let online = settings(folder.path());
+    let said = |settings: &Settings, step: Step, confidential: bool| {
+        let one = meeting_models::stand_in(settings, step, confidential);
+        assert_eq!(one.step, step);
+        (one.model, one.place)
+    };
+    // The minutes: Settings' service, by its name; one Kitokey does not offer is the person's own server.
+    let minutes_model = online.minutes_model.clone().unwrap();
+    let openrouter = Place::Service("OpenRouter".into());
+    assert_eq!(said(&online, Step::Minutes, false), (minutes_model.clone(), openrouter));
+    let own = Settings {
+        minutes_provider: Some("https://models.example/v1".into()),
+        ..online.clone()
+    };
+    assert_eq!(said(&own, Step::Minutes, false), (minutes_model, Place::Server));
+    // On this computer: a server there, Kitokey's own engine, or no one named.
+    let local = Settings {
+        minutes_provider: Some(LOCAL.into()),
+        minutes_model: Some("qwen3:8b".into()),
+        ..online.clone()
+    };
+    assert_eq!(said(&local, Step::Minutes, false), ("qwen3:8b".into(), Place::Here));
+    assert_eq!(said(&local, Step::Minutes, true), ("qwen3:8b".into(), Place::Here));
+    let kitokey = Settings {
+        minutes_provider: Some(llm::MARKER.into()),
+        minutes_model: Some(llm::MODEL.into()),
+        ..online.clone()
+    };
+    let unset = Settings {
+        minutes_provider: None,
+        minutes_model: None,
+        ..online.clone()
+    };
+    for here in [&kitokey, &unset] {
+        assert_eq!(said(here, Step::Minutes, false), (llm::MODEL.into(), Place::Here));
+    }
+    // Said confidential, no service stands in (D60): Kitokey's own engine does.
+    assert_eq!(said(&online, Step::Minutes, true), (llm::MODEL.into(), Place::Here));
+
+    // The transcription: a Whisper model by its file's name, Apple's, a service.
+    let file: String = "ggml-large-v3-turbo-q8_0.bin".into();
+    assert_eq!(said(&online, Step::Transcription, false), (file.clone(), Place::Here));
+    let heard = |engine| Settings { engine, ..online.clone() };
+    let apple = heard(Engine::SpeechAnalyzer);
+    assert_eq!(said(&apple, Step::Transcription, false), ("speechanalyzer".into(), Place::Here));
+    let service = heard(Engine::Service);
+    assert_eq!(
+        said(&service, Step::Transcription, false),
+        ("whisper-large-v3".into(), Place::Server)
+    );
+    assert_eq!(said(&service, Step::Transcription, true), (file, Place::Here));
 }

@@ -31,8 +31,8 @@ pub(crate) struct Opened {
     /// system's language when neither the meeting nor the settings name one (D64, D65).
     apple: bool,
     system_language: &'static str,
-    /// The steps whose own model is gone (D91): Settings' choice makes them, said on the page.
-    models_gone: Vec<meeting_models::Step>,
+    /// The steps whose own model is gone (D91): what Settings make them with, and where, said on the page (D225).
+    models_gone: Vec<meeting_models::StandIn>,
     /// Every summary a redo or a version made current replaced, kept (D113, D189), newest first: when each
     /// was made, and by what.
     kept_minutes: Vec<Previous>,
@@ -210,7 +210,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         meeting_language: shell.settings().meeting_language,
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
-        models_gone: gone_of(&shell.settings(), &folder),
+        models_gone: stand_ins(&shell.settings(), &folder),
         kept_minutes,
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
@@ -292,6 +292,15 @@ pub(crate) fn gone_of(settings: &Settings, folder: &Path) -> Vec<meeting_models:
     meeting_models::applied(settings, &chosen, &settings::whisper_models(&models_folder(), settings)).gone
 }
 
+/// What stands in for each of them (D225).
+fn stand_ins(settings: &Settings, folder: &Path) -> Vec<meeting_models::StandIn> {
+    let confidential = confidential::marked(folder);
+    gone_of(settings, folder)
+        .into_iter()
+        .map(|step| meeting_models::stand_in(settings, step, confidential))
+        .collect()
+}
+
 /// The language a meeting is spoken in, said on its page (D65): a code written, or none removed —
 /// the settings' default then. Its next transcript is heard in it.
 #[tauri::command]
@@ -346,7 +355,7 @@ pub(crate) struct ModelsOffered {
     service: Option<(String, String)>,
     confidential: bool,
     chosen: meeting_models::Models,
-    gone: Vec<meeting_models::Step>,
+    gone: Vec<meeting_models::StandIn>,
     /// What the meeting chose and is not used while it is said confidential: a service.
     unused: Vec<meeting_models::Step>,
     /// Settings could not be read: what is offered comes from those last read, and this says why.
@@ -377,7 +386,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             let folder = session_folder(shell, name)?;
             (
                 meeting_models::read(&folder),
-                gone_of(&settings, &folder),
+                stand_ins(&settings, &folder),
                 confidential::marked(&folder),
             )
         }
