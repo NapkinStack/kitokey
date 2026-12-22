@@ -249,7 +249,7 @@ pub fn model_needed(language: Language, bytes: u64, host: &str) -> Notice {
 pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Language) -> Notice {
     // Shows: a notification, its title then its body. When: the fetch of the summary engine ended.
     // At most: the title, 50 characters; the body, no limit. Placeholders: {needed} the space it
-    // needs, {free} the space free.
+    // needs, {free} the space free. Cancelled, nothing is said (`model::told`, D222).
     use crate::model::{Failed, size};
     use Language::{English, French};
     let (title, body) = match (outcome, language) {
@@ -277,11 +277,11 @@ pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Languag
                 free = taille(*free)
             ),
         ),
-        (Err(Failed::Cut(_)), English) => (
+        (Err(Failed::Cut(_) | Failed::Cancelled), English) => (
             "Summary engine download interrupted",
             "Try again: the download resumes where it stopped.".to_string(),
         ),
-        (Err(Failed::Cut(_)), French) => (
+        (Err(Failed::Cut(_) | Failed::Cancelled), French) => (
             "Téléchargement du moteur interrompu",
             "Réessayez\u{a0}: le téléchargement reprend là où il s’est arrêté.".to_string(),
         ),
@@ -292,14 +292,6 @@ pub fn llm_fetched(outcome: &Result<(), crate::model::Failed>, language: Languag
         (Err(Failed::NotPublished(_)), French) => (
             "Échec du téléchargement du moteur",
             "Le fichier reçu n’était pas celui attendu et a été supprimé. Vous pouvez réessayer.".to_string(),
-        ),
-        (Err(Failed::Cancelled), English) => (
-            "Summary engine download cancelled",
-            "You can download it again from Settings.".to_string(),
-        ),
-        (Err(Failed::Cancelled), French) => (
-            "Téléchargement du moteur annulé",
-            "Vous pouvez le télécharger à nouveau depuis les Réglages.".to_string(),
         ),
     };
     notice(title, body).expect("always said")

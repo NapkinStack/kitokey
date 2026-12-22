@@ -427,10 +427,13 @@ check("every step after the upload has its id, and the last says, on a failure a
       and "if: failure() && steps.store.outputs.uploaded == 'true'" in after[-1] and "STEPS: ${{ toJSON(steps) }}" in after[-1]
       and "mac/skipped.py .github/workflows/macos-app.yml >>\"$GITHUB_STEP_SUMMARY\"" in after[-1], after[-1:])
 held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
-check("the Store's step takes its certificates through mac/identities.sh, which says a failure's cause (D140)",
-      'bash modules/install/mac/identities.sh "$keychain"' in held and "base64 -d" not in held and '-P "$APP_CERT_PASSWORD"' not in held, held)
-check("the keychain's keys are opened to Apple's tools as seen signing on a GitHub Mac: no `-s` (D140)",
-      'security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"' in held, held)
+signed = next((step for step in app.split("\n      - name: ") if "bash modules/install/mac/signs.sh" in step), "")
+check("both identities sign before anything is built, their secrets read on main alone (D140)",
+      signed and app.index(signed) < app.index("run: nstack release")
+      and all(f"{name}: ${{{{ github.ref == 'refs/heads/main' && secrets." in signed for name in
+              ("APP_CERT", "APP_CERT_PASSWORD", "APP_IDENTITY", "PKG_CERT", "PKG_CERT_PASSWORD", "PKG_IDENTITY")), signed)
+check("the Store's step takes its keychain as that check does, through mac/keychain.sh (D140)",
+      'bash modules/install/mac/keychain.sh "$keychain" "$profile"' in held and "security " not in held, held)
 # The Mac App Store's listing (D140 c2): docs/store/mac-listing.md, its fields within App Store Connect's limits in
 # English and in French, its notes for App Review on 2.4.5 (iv) and 4.2.3 (i), D137's four views at a Mac's size.
 docs = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", "docs", "store")

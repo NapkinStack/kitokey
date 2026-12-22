@@ -9,14 +9,13 @@ import subprocess
 import threading
 import time
 import wave
-from pathlib import Path
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
 from e2e.page import TOAST_WATCH, choose, face_plain, press, toast_said
 from e2e.report import check
-from e2e.standins import TEST_CAUSES, WORK
+from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
 
 
@@ -82,8 +81,8 @@ def model_offered(now: dt.datetime) -> None:
         offered = wait_for(browser, lambda b: b.find_elements(By.ID, "model-fetch"))
         label = browser.find_element(By.ID, "model-fetch").text if offered else ""
         caption = browser.execute_script("return document.getElementById('model-fetch-from')?.textContent ?? null")
-        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size and host in the caption under it (D145, D165)",
-              offered and label == "Télécharger" and caption == f"300 ko · depuis {host}, vérifié avant utilisation.", (label, caption))
+        check("Settings offer the missing model: « Télécharger », 28 characters at most, its size alone beside it, no host (D165, D222)",
+              offered and label == "Télécharger" and caption == "300 ko", (label, caption))
         check("nothing is fetched before the click", asked == [], asked)
         face_plain(browser, "#model-state", "Settings, the model offered")
         face_plain(browser, "#settings fieldset.engine-cards", "Settings' engine cards")
@@ -132,10 +131,9 @@ def model_offered(now: dt.datetime) -> None:
         fetch_said = browser.execute_script("return document.querySelector('#transcript-state #model-fetch')?.textContent ?? null")
         check("on a meeting's page, the model's offer names what follows, the transcription, never its host (#933, D145)",
               fetch_said == "Préparer la transcription", fetch_said)
-        # D165: its size and that it comes once beside it, never in its label; at 420 px it holds in its card.
+        # D165, D222: its size alone beside it, never in its label nor a host; at 420 px it holds in its card.
         beside = browser.execute_script("return document.querySelector('#transcript-state #model-fetch-from')?.textContent ?? null")
-        check("on a meeting's page, the size and « once » in the caption beside the offer, never in its label (D165)",
-              beside == f"300 ko, une seule fois · depuis {host}, vérifié avant utilisation.", beside)
+        check("on a meeting's page, the size alone beside the offer, never in its label, no host (D165, D222)", beside == "300 ko", beside)
         wide = browser.get_window_size()
         browser.set_window_size(420, wide["height"])
         buttons_fit(browser, "#transcript-state", "a meeting waiting for the model, its offer (D165)")
@@ -264,15 +262,16 @@ def models_listed(now: dt.datetime) -> None:
     ]))
     row = "return document.querySelector('[data-offered=\"{}\"]')?.innerText || ''"
     turbo_row, small_row = row.format("ggml-large-v3-turbo-q8_0.bin"), row.format("ggml-small-q8_0.bin")
-    offers = "return [...document.querySelectorAll('#offered button, #model-fetch')].filter(b => !b.disabled).length"
+    # A fetch's « Annuler » (D222) offers no fetch.
+    offers = "return [...document.querySelectorAll('#offered button:not([id$=\"-cancel\"]), #model-fetch')].filter(b => !b.disabled).length"
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         listed = wait_for(browser, lambda b: b.execute_script(turbo_row) and b.execute_script(small_row))
         said = (browser.execute_script(turbo_row), browser.execute_script(small_row))
-        check("Settings list Whisper large v3 turbo and Whisper small, each with its size, its host and what it is good for",
+        check("Settings list Whisper large v3 turbo and Whisper small, each with its size and what it is good for, no host (D222)",
               listed and "Whisper large v3 turbo" in said[0] and "200 ko" in said[0] and "Recommandé" in said[0]
               and "Whisper small" in said[1] and "ordinateur plus ancien" in said[1]
-              and all(at.split("/")[2] in line for line in said), said)
+              and not any(at.split("/")[2] in line or "127.0.0.1" in line for line in said), said)
         check("each not on this computer is offered", "Télécharger" in said[0] and "Télécharger" in said[1], said)
         check("nothing is fetched before a click", asked == [], asked)
         chosen = browser.execute_script("return document.getElementById('model').selectedOptions[0]?.text || ''")
@@ -293,8 +292,8 @@ def models_listed(now: dt.datetime) -> None:
         # Reached as a person reaches it: the list unfolded, its row's button shown (D37).
         if browser.execute_script("return document.getElementById('offered')?.hidden === true"):
             press(browser, "offered-toggle")
-        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state > .button')?.getClientRects().length > 0"), 3)
-        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state > .button", 1)
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button')?.getClientRects().length > 0"), 3)
+        measured = fetch_measured(browser, "[data-offered=\"ggml-small-q8_0.bin\"] .state .fetch > .button", 1)
         # 100 ko come in a second: its value read once at least, rising or not (D165).
         check("pressed in Settings' list, the row's button becomes its progress in the same box, named by its task, the bytes beside (D165)",
               measured_where_asked(measured, "Préparation de la transcription", rising=False), measured)
@@ -316,7 +315,7 @@ def models_listed(now: dt.datetime) -> None:
             time.sleep(0.5)
             browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
             here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(small_row), 15)
-            check("fetched, its row says it is on this computer", here and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
+            check("fetched, its row says it is on this computer, its download no more offered", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
             told = wait_for(browser, lambda b: "Choisissez-le" in notified.read_text(), 5)
         finally:
             monitor.terminate()
@@ -342,39 +341,17 @@ def list_refreshed(now: dt.datetime) -> None:
     # Served here: the list on main, with the decider's signature of it (registry/models.json.minisig),
     # none, or the list changed after it was signed. A key a test made is the shell's tests' only
     # (tests/registry_fetch.rs): no window holds one.
-    registry = Path(__file__).parent.parent.parent / "registry"
-    shipped, signature = (registry / "models.json").read_bytes(), (registry / "models.json.minisig").read_bytes()
-    asked, serving = [], {"list": shipped, "signature": signature}
-
-    class List(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            asked.append(self.path)
-            body = serving["signature"] if self.path.endswith(".minisig") else serving["list"]
-            self.send_response(404 if body is None else 200)
-            self.send_header("Content-Length", str(len(body or b"")))
-            # HTTP/1.0 closes each connection: said, so that the shell's client never sends the
-            # signature's request on the list's, closed under it (« Peer disconnected », #866).
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(body or b"")
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), List)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    at = f"127.0.0.1:{server.server_address[1]}"
+    served = ListServed()
+    shipped, signature, asked = served.list, served.signature, served.asked
     meetings = WORK / "refreshed"
     meetings.mkdir()
     said = "return document.getElementById('offered-refreshed')?.innerText || ''"
-    window = Window(meetings, "fr_FR.UTF-8")
-    window.env.update(KITOKEY_REGISTRY=f"http://{at}/models.json")
-    with window as browser:
+    with Window(meetings, "fr_FR.UTF-8", env={"KITOKEY_REGISTRY": served.address}) as browser:
         check("nothing asked before Settings open", asked == [], asked)
 
         def opened(what: str, list_: bytes, signature: bytes | None) -> str:
             """The list served as `what` says, Settings opened from the list of meetings: what they say."""
-            serving.update(list=list_, signature=signature)
+            served.list, served.signature = list_, signature
             asked.clear()
             browser.execute_script("location.hash = '#/'")
             wait_for(browser, lambda b: b.find_element(By.ID, "settings").get_attribute("hidden") is not None, 10)
@@ -402,7 +379,14 @@ def list_refreshed(now: dt.datetime) -> None:
         check("the list the decider signed, the one held: read, nothing said against it, its models offered",
               "Impossible d’actualiser" not in taken and asked == ["/models.json", "/models.json.minisig"]
               and browser.find_elements(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"]'), (taken, asked))
-    server.shutdown()
+    served.shutdown()
+    # Any other scenario's window, its address left as Window gives it (#1816).
+    list_served().asked.clear()
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.find_element(By.ID, "settings-link").click()
+        read = wait_for(browser, lambda b: len(list_served().asked) == 2, 10)
+        check("a window whose scenario names no list: Settings read the one served by the run, never the published one (#1816)",
+              read and list_served().asked == ["/models.json", "/models.json.minisig"], list_served().asked)
 
 
 def speech_offered(now: dt.datetime) -> None:

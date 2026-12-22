@@ -393,6 +393,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     sha = hashlib.sha256(body).hexdigest()
     asked: list[str] = []
     # The first answer cut at 1.2 MB, sent slowly enough that its speed is measured; the others whole, at once.
+    # A length added to `cuts`: sent as slowly, cut there — or whole, when it is all that is left.
     cuts = [1_200_000]
 
     class Published(http.server.BaseHTTPRequestHandler):
@@ -468,10 +469,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     with started(f"{address} {10 ** 16} {sha}") as browser:
         shown = offered(browser)
         source = "return document.getElementById('llm-fetch-from')?.textContent ?? ''"
-        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size and host under it (D143, D165)",
+        check("its model not here, kitokey-llm shipped: the summary card offers its engine, 28 characters at most, its size alone beside it, no host (D143, D165, D222)",
               shown and button(browser, "llm-fetch") == "Télécharger le moteur"
-              and re.match(r"\d[\d\u202f,]* \S+ · depuis 127\.0\.0\.1", browser.execute_script(source))
-              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from" and browser.execute_script(source).endswith(", vérifié avant utilisation."), [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
+              and re.fullmatch(r"\d[\d\u202f,]* \S+", browser.execute_script(source))
+              and browser.execute_script("return document.getElementById('llm-fetch')?.getAttribute('aria-describedby')") == "llm-fetch-from", [button(browser, "llm-fetch"), browser.execute_script(source), browser.execute_script(state)])
         found = axe_violations(browser)
         check("the card offering the engine: no violation of axe's WCAG 2.2 A and AA rules (D143)", found == [], found)
         wide = browser.get_window_size()
@@ -526,8 +527,10 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
               cut and button(browser, "llm-fetch") == "Réessayer" and part.exists() and part.stat().st_size == 1_200_000
               and not (models / "Qwen3-8B-Q4_K_M.gguf").exists(), [browser.execute_script(state), part.exists() and part.stat().st_size])
         browser.execute_script("document.getElementById('llm-fetch').focus()")
+        # The rest sent slowly: at once, the minutes could be written before its progress was ever drawn (#1800).
+        cuts.append(len(body) - 1_200_000)
         press(browser, "llm-fetch")
-        # Read once the button is gone — its progress (D165), or the minutes written, in its place: until then it holds the focus.
+        # Read once the button is gone, its progress (D165) in its place: until then it holds the focus.
         gone = wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "button#llm-fetch"), 10)
         after_again = browser.execute_script("const a = document.activeElement; return [a.id, a.getAttribute('role')]")
         check("Réessayer pressed, its progress in its place holds the focus, never the page's start (WCAG 2.4.3, D101, D165)",
@@ -541,6 +544,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     (meeting / "minutes.md").unlink()
     with started(f"{address} {len(body)} {'0' * 64}") as browser:
         offered(browser)
+        # Sent slowly again, so « Annuler » is pressed while it comes.
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        came = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#llm-fetch-cancel:not(:disabled)") and part.exists() and part.stat().st_size, 10)
+        press(browser, "llm-fetch-cancel")
+        back = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "button#llm-fetch:not(:disabled)"), 10)
+        check("« Annuler » on the summary card: the same button back, no failure said, no Try again, nothing of it kept (D222 1)",
+              came and back and button(browser, "llm-fetch") == "Télécharger le moteur" and "reprend" not in browser.execute_script(state)
+              and sorted(p.name for p in models.iterdir()) == [],
+              [came, back, button(browser, "llm-fetch"), browser.execute_script(state), sorted(p.name for p in models.iterdir())])
         press(browser, "llm-fetch")
         wrong = wait_for(browser, lambda b: "n’était pas celui attendu" in b.execute_script(state), 20)
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
@@ -722,14 +735,22 @@ def models_advanced(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_elements(By.ID, "models-gone") and b.find_element(By.ID, "models-gone").is_displayed(), 10)
         gone_said = browser.execute_script("return document.getElementById('models-gone')?.textContent")
         check("a model chosen for the meeting and gone: said on its page, Settings' standing in",
-              said and gone_said == "Le modèle de transcription choisi pour cette réunion n’est plus installé\u00a0: celui des Réglages sera utilisé.", gone_said)
+              said and gone_said == "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur.", gone_said)
         check("« Détails » folded, opened by the page to say it (D121 4b)",
               browser.execute_script("return document.getElementById('meeting-details')?.open") is True, browser.execute_script("return document.getElementById('meeting-details')?.open"))
         got = redo_open(browser, "transcription") or {}
         check("and in Refaire's dialog: « Par défaut » checked, by its role (D145), the model gone said, never silently another",
-              got.get("checked") == "Sur cet ordinateur" and "n’est plus installé" in (got.get("said") or ""), got)
+              got.get("checked") == "Sur cet ordinateur" and "Whisper adv settings le remplace, sur cet ordinateur" in (got.get("said") or ""), got)
         press(browser, "redo-dialog-cancel")
         redo_closed(browser)
+        # Both gone: each step's dialog says its own alone (D225, ines' reading of #1814).
+        (meeting / "models.json").write_text(json.dumps({"transcription": {"engine": "whisper", "model": tiny.name}, "minutes": {"provider": "https://other.example/v1", "model": "m"}}))
+        for step, alone in (("transcription", "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u00a0: Whisper adv settings le remplace, sur cet ordinateur."),
+                            ("minutes", "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u00a0: Qwen3 14b le remplace, sur cet ordinateur.")):
+            got = redo_open(browser, step) or {}
+            check(f"both of the meeting's engines gone: Refaire's dialog says the one it makes again by alone ({step}, D225)", got.get("said") == alone, got)
+            press(browser, "redo-dialog-cancel")
+            redo_closed(browser)
         # Confidential, Settings hearing and writing by services: no card is online — Settings' says who makes it
         # here —; a service chosen is said unused, and refused.
         serviced = kept_settings + ('engine = "service"\ntranscription_agreed = "hears.example"\n'

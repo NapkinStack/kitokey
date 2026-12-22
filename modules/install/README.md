@@ -188,6 +188,9 @@ bundle. On `main` it signs with the team's Apple Distribution and installer iden
 `APPSTORE_CONNECT_API_*` secrets and the app's Apple ID in `mac/apple-id`; elsewhere, an identity the run makes
 signs it, and the run's summary names the upload as not run, and why. A failure of that step says its cause in an
 annotation of the run: the check, and the secret by its name, never a value nor a tool's own output (`mac/tried.sh`).
+Before anything is built, `mac/signs.sh` has each of the two identities sign something small, 30 seconds at most: a
+certificate, a password, a name or a key that would stop the Store's step stops the job in its first minutes. The two
+certificates may share one private key: both are imported with their key opened to the same tools (`mac/identities.sh`).
 
 On Windows, `nstack release` also makes `dist/install/Kitokey-<version>-x64.msix`, the package the
 Microsoft Store takes (D54, PDR-0004), unsigned; it needs the Windows SDK, and refuses to make it while

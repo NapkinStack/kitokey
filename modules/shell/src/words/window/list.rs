@@ -274,19 +274,21 @@ pub struct Window {
     /// An engine's state (D122). Shows: an engine card, as its state. When: usable now. At most: 12
     /// characters. Placeholders: none.
     pub engine_ready: &'static str,
-    /// An engine's state (D122). Shows: an engine card, as its state. When: an online service with
-    /// no key kept. At most: about 20 characters. Placeholders: none.
-    pub engine_key: &'static str,
+    /// An engine's state (D122, D222): something to do, not a fault — never that a key is missing.
+    /// Shows: an engine card, as its state, in a neutral role. When: no online service set up. At most:
+    /// about 20 characters. Placeholders: none.
+    pub engine_to_set_up: &'static str,
     /// Shows: a meeting's page, as an error. When: per-meeting models unreadable. At most: no
     /// limit. Placeholders: {} failure sentence.
     pub models_not_read: &'static str,
     /// A meeting's own model gone (D91): Settings' choice stands in, as Auto does for a microphone.
-    /// Shows: the recording bar and Redo…, as a status. When: per-meeting transcription model
-    /// missing. At most: no limit. Placeholders: none.
-    pub models_gone_transcription: &'static str,
-    /// Shows: the recording bar and Redo…, as a status. When: per-meeting minutes model's provider
-    /// no longer configured. At most: no limit. Placeholders: none.
-    pub models_gone_minutes: &'static str,
+    /// By where the one in Settings runs (D225, #969): this computer, a service, any other server.
+    /// Shows: a meeting's page and Redo…, as a status. When: per-meeting transcription model
+    /// missing. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    pub models_gone_transcription: [&'static str; 3],
+    /// Shows: a meeting's page and Redo…, as a status. When: per-meeting minutes model's provider
+    /// no longer configured. At most: no limit. Placeholders: {} Settings' model; the second, {} the service's name.
+    pub models_gone_minutes: [&'static str; 3],
     /// A service the meeting chose, not used while it is said confidential (D60).
     /// Shows: the recording bar and Redo…, as a status. When: online service ignored: meeting
     /// confidential. At most: no limit. Placeholders: none.
@@ -492,7 +494,11 @@ pub fn window(language: Language) -> Window {
             destinations_none: "No destination yet.",
             destination_kinds: ["Webhook", "Discord", "Slack"],
             destination_fields: ["Kind", "Name", "Webhook address"],
-            destination_address_said: "Paste the channel’s webhook address. It’s kept in your system keychain and never shown in full again.",
+            destination_address_said: by_system!(
+                "Paste the channel’s webhook address. It’s kept in Keychain and never shown in full again.",
+                "Paste the channel’s webhook address. It’s kept in your keyring and never shown in full again.",
+                "Paste the channel’s webhook address. It’s kept in Credential Manager and never shown in full again.",
+            ),
             destination_add: "Add",
             destination_added: "Destination {} added.",
             destination_not_added: "Destination not added: {}",
@@ -508,10 +514,18 @@ pub fn window(language: Language) -> Window {
             engine_online: "Online",
             engine_online_says: "Faster. Only the text leaves, never the sound.",
             engine_ready: "Ready",
-            engine_key: "Key missing",
+            engine_to_set_up: "To set up",
             models_not_read: "Couldn’t load the models: {}",
-            models_gone_transcription: "The transcription model chosen for this meeting is no longer installed. The one in Settings will be used.",
-            models_gone_minutes: "The summary service chosen for this meeting is no longer set up. The one in Settings will be used.",
+            models_gone_transcription: [
+                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on this computer.",
+                "The transcription engine chosen for this meeting is no longer available. {} takes its place online, through {}.",
+                "The transcription engine chosen for this meeting is no longer available. {} takes its place, on the server chosen in Settings.",
+            ],
+            models_gone_minutes: [
+                "The summary service chosen for this meeting is no longer set up. {} takes its place, on this computer.",
+                "The summary service chosen for this meeting is no longer set up. {} takes its place online, through {}.",
+                "The summary service chosen for this meeting is no longer set up. {} takes its place, on the server chosen in Settings.",
+            ],
             models_unused_confidential: "Confidential meeting: the online service isn’t used. Everything stays on this computer.",
             redo_title: "Write the summary again",
             redo_note: "The current summary stays in place until the new one is ready, then goes to the trash.",
@@ -636,7 +650,11 @@ pub fn window(language: Language) -> Window {
             destinations_none: "Aucune destination pour l’instant.",
             destination_kinds: ["Webhook", "Discord", "Slack"],
             destination_fields: ["Type", "Nom", "Adresse du webhook"],
-            destination_address_said: "Collez l’adresse du webhook du canal. Elle est gardée dans le trousseau du système et n’est plus jamais affichée en entier.",
+            destination_address_said: by_system!(
+                "Collez l’adresse du webhook du canal. Elle est gardée dans le Trousseau d’accès et n’est plus jamais affichée en entier.",
+                "Collez l’adresse du webhook du canal. Elle est gardée dans le trousseau de clés et n’est plus jamais affichée en entier.",
+                "Collez l’adresse du webhook du canal. Elle est gardée dans le Gestionnaire d’informations d’identification et n’est plus jamais affichée en entier.",
+            ),
             destination_add: "Ajouter",
             destination_added: "Destination {} ajoutée.",
             destination_not_added: "Destination non ajoutée\u{a0}: {}",
@@ -652,10 +670,18 @@ pub fn window(language: Language) -> Window {
             engine_online: "En ligne",
             engine_online_says: "Plus rapide. Seul le texte part, jamais le son.",
             engine_ready: "Prêt",
-            engine_key: "Clé manquante",
+            engine_to_set_up: "À configurer",
             models_not_read: "Impossible de lire les modèles\u{a0}: {}",
-            models_gone_transcription: "Le modèle de transcription choisi pour cette réunion n’est plus installé\u{a0}: celui des Réglages sera utilisé.",
-            models_gone_minutes: "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: celui des Réglages sera utilisé.",
+            models_gone_transcription: [
+                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace en ligne, par {}.",
+                "Le moteur de transcription choisi pour cette réunion n’est plus disponible\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+            ],
+            models_gone_minutes: [
+                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur cet ordinateur.",
+                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace en ligne, par {}.",
+                "Le service choisi pour le compte rendu de cette réunion n’est plus configuré\u{a0}: {} le remplace, sur le serveur choisi dans les Réglages.",
+            ],
             models_unused_confidential: "Réunion confidentielle\u{a0}: le service en ligne choisi n’est pas utilisé, tout se fait sur cet ordinateur.",
             redo_title: "Refaire le compte rendu",
             redo_note: "Le compte rendu actuel reste en place tant que le nouveau n’est pas prêt, et se retrouve ensuite dans la corbeille.",
