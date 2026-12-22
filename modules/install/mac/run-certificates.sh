@@ -1,6 +1,7 @@
 # Sourced where main's certificates are not given, a pull request's run (D140): an app's and an installer's, trusted by
 # this runner alone, in the variables identities.sh reads, and a <profile> that takes the app's. One private key for both,
 # as the team's two may share theirs: macOS then keeps the first import's key alone, and productbuild once waited for it.
+# For a runner thrown away: run by hand, it leaves the installer's certificate trusted on that Mac, its key gone.
 certificates=$(mktemp -d)
 openssl genrsa -out "$certificates/key" 2048 2>/dev/null
 run_certificate() { # run_certificate <APP|PKG> <common name> <its extended key usage>

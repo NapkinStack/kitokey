@@ -7,10 +7,10 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/tried.sh"
 export TRIED_WITHIN=${SIGNS_WITHIN:-30}
-work=$(mktemp -d) keychain="" own="" profile=${1:-$here/embedded.provisionprofile}
+work=$(mktemp -d) keychain="" own="" whose="the team's" profile=${1:-$here/embedded.provisionprofile}
 trap '[ -z "$keychain" ] || security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf "$work" "$own"' EXIT
 for secret in APP_CERT APP_CERT_PASSWORD APP_IDENTITY PKG_CERT PKG_CERT_PASSWORD PKG_IDENTITY; do
-  if [ -z "${!secret:-}" ]; then source "$here/run-certificates.sh"; own=$profile; break; fi
+  if [ -z "${!secret:-}" ]; then source "$here/run-certificates.sh"; own=$profile whose="the run's own"; break; fi
 done
 keychain=$work/signs.keychain-db
 RUNNER_TEMP=$work bash "$here/keychain.sh" "$keychain" "$profile"
@@ -21,4 +21,4 @@ tried "before the build, making a small package" \
   pkgbuild --nopayload --identifier com.napkinstack.Kitokey.signs --version 1 "$work/part.pkg"
 tried "before the build, a small package signed with MACOS_PKG_INSTALLER_SIGNING_IDENTITY" \
   productbuild --sign "$PKG_IDENTITY" --package "$work/part.pkg" "$work/signed.pkg"
-echo "both identities sign"
+echo "$whose two identities sign"
