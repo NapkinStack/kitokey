@@ -64,6 +64,36 @@ pub struct Window {
     /// Shows: the sidebar, that line's button (D222). When: a download stopped short of the default model. At most:
     /// 12 characters. Placeholders: none.
     pub engines_resume: &'static str,
+    /// Shows: Settings' list of models, a chip beside a model on disk (D222). When: it is the model in use. At most:
+    /// 12 characters. Placeholders: none.
+    pub model_in_use: &'static str,
+    /// Shows: Settings' list of models, the name of a model's delete button, for a screen reader and its tooltip
+    /// (D222). When: the model is on disk. At most: one line. Placeholders: {} the model's name.
+    pub model_delete_named: &'static str,
+    /// Shows: the title of the dialog that asks before deleting a model (D222, PDR-0008). When: its delete button
+    /// is pressed. At most: one line. Placeholders: {} the model's name.
+    pub model_delete_ask: &'static str,
+    /// Shows: that dialog, what it says (D222). When: its delete button is pressed. At most: two lines.
+    /// Placeholders: {} its size.
+    pub model_delete_frees: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and not the recommended one. At most: one line.
+    /// Placeholders: none.
+    pub model_delete_in_use: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use and the recommended one:
+    /// nothing takes its place. At most: one line. Placeholders: none.
+    pub model_delete_waits: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one in use, and the recommended one is
+    /// not on this computer. At most: one line. Placeholders: none.
+    pub model_delete_later: &'static str,
+    /// Shows: that dialog, after what it says (D222). When: the model is the one Kitokey writes summaries with. At
+    /// most: one line. Placeholders: none.
+    pub model_delete_writes: &'static str,
+    /// Shows: the row of a model, in place of its size (D222). When: its deletion was refused. At most: two lines.
+    /// Placeholders: {} why.
+    pub model_delete_refused: &'static str,
+    /// Shows: that dialog, its destructive button (D222, PDR-0008). When: its delete button is pressed. At most:
+    /// 12 characters. Placeholders: none.
+    pub model_delete_confirm: &'static str,
     /// Shows: in the box of a model's button pressed, become its progress (D165). When: the model is being
     /// downloaded. At most: 5 characters. Placeholders: {} how far, in percent.
     pub fetch_share: &'static str,
@@ -276,6 +306,16 @@ pub fn window(language: Language) -> Window {
             engines_record_now: "You can already record.",
             engines_stopped: "Download stopped",
             engines_resume: "Resume",
+            model_in_use: "In use",
+            model_delete_named: "Delete {}",
+            model_delete_ask: "Delete {}?",
+            model_delete_frees: "It frees {}. You can download it again later.",
+            model_delete_in_use: "“Recommended” takes its place.",
+            model_delete_waits: "Transcripts that use it will wait until you download it again.",
+            model_delete_later: "“Recommended” takes its place once downloaded.",
+            model_delete_writes: "Summaries written on this computer need it.",
+            model_delete_refused: "Couldn’t delete: {}",
+            model_delete_confirm: "Delete",
             fetch_share: "{}%",
             fetching_hearing: "Setting up transcription",
             fetching_writing: "Downloading the summary engine",
@@ -357,6 +397,16 @@ pub fn window(language: Language) -> Window {
             engines_record_now: "Vous pouvez déjà enregistrer.",
             engines_stopped: "Téléchargement arrêté",
             engines_resume: "Reprendre",
+            model_in_use: "Utilisé",
+            model_delete_named: "Supprimer {}",
+            model_delete_ask: "Supprimer {}\u{202f}?",
+            model_delete_frees: "Cela libère {}. Vous pourrez le télécharger de nouveau plus tard.",
+            model_delete_in_use: "«\u{a0}Recommandé\u{a0}» prend sa place.",
+            model_delete_waits: "Les transcriptions qui l’utilisent attendront son téléchargement.",
+            model_delete_later: "«\u{a0}Recommandé\u{a0}» prendra sa place une fois téléchargé.",
+            model_delete_writes: "Les comptes rendus écrits sur cet ordinateur en ont besoin.",
+            model_delete_refused: "Impossible de supprimer\u{a0}: {}",
+            model_delete_confirm: "Supprimer",
             fetch_share: "{}\u{202f}%",
             fetching_hearing: "Préparation de la transcription",
             fetching_writing: "Téléchargement du moteur de rédaction",

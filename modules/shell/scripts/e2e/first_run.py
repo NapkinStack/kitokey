@@ -12,10 +12,10 @@ from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-from e2e.look import LESS_MOTION, axe_themed, empty_led, rings_in, shot, shot_themed
+from e2e.look import LESS_MOTION, TOKEN_COLOUR, axe_themed, empty_led, rings_in, shot, shot_themed
 from e2e.page import press
 from e2e.report import check
-from e2e.standins import WORK
+from e2e.standins import WORK, own_engine
 from e2e.window import Window, asking_less_motion, wait_for
 
 
@@ -240,7 +240,8 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         press(browser, "first-next")
         wait_for(browser, lambda b: cut(folder) > 0, 10)
         press(browser, "first-next")
-        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
+        # Its chip shown moves « Continue » down: pressed before, the click can land beside it (#1818).
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-engines:not([hidden])"), 10)
         press(browser, "first-next")
 
     live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
@@ -342,14 +343,89 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         check("the sidebar's « Annuler » then « Reprendre » pressed at the keyboard, then the download ended: the focus on what takes the button's place, "
               "then on the control after the line, never on the page's start (D222 3, WCAG 2.4.3)",
               focus == ["engines-resume", "engines-cancel", "settings-link"], focus)
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
+        again = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
+        check("a model cancelled while it waited its turn, asked for again: it comes whole, its cancel holds no more (D222 3)", again, asked)
     monitor.terminate()
     monitor.wait(timeout=10)
     check("a download the person cancelled is no failure: nothing notified (D222 1)", "Échec" not in told.read_text(), told.read_text()[-600:])
-    pace["seconds"] = 0.1
+    line = ("return readMakings().then(() => { const s = document.getElementById('engines-arriving'); return s.offsetParent === null ? null"
+            " : [s.innerText, Number(s.querySelector('.track')?.getAttribute('aria-valuenow') ?? -1)] })")
+
+    def lines(browser, over) -> list:
+        """What the sidebar's line said, each 0.2 s, until `over` and its share gone, at most 30 s; a share missing
+        before that is said -1, so that a line that leaves between two models is seen."""
+        said, start = [], time.monotonic()
+        while time.monotonic() < start + 30:
+            one = browser.execute_script(line) or ["", -1]
+            if one[1] < 0 and over():
+                break
+            said.append(one)
+            time.sleep(0.2)
+        return said
+
+    pace["seconds"] = 0.2
+    window, folder = started("counted", welcomed=False)
+    window.env.update(own_engine(WORK / "data-resumed-counted", here=False))
+    with window as browser:
+        asked_and_past(browser, folder)
+        said = lines(browser, lambda: whole(folder, bodies))
+        shares = [share for _, share in said]
+        check("several models one after the other: the sidebar's share is of them all, it never goes back nor leaves between two (D222 3)",
+              whole(folder, bodies) and len(set(shares)) > 5 and shares == sorted(shares) and max(shares) > 80, shares)
+        # Each deleted at the keyboard: the focus stays in its row, on the download it offers again (D222 2, WCAG 2.4.3).
+        press(browser, "settings-link")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)
+        press(browser, "transcription-here")
+        press(browser, "offered-toggle")
+        qwen = "Qwen3-8B-Q4_K_M.gguf"
+        needs = "Les comptes rendus écrits sur cet ordinateur en ont besoin."
+        waits = "attendront son téléchargement"
+
+        def deleted(name: str, control: str, said: str, case: str) -> None:
+            wait_for(browser, lambda b: b.execute_script("return document.getElementById(arguments[0])?.getClientRects().length > 0", f"delete-{name}"), 10)
+            entered(f"delete-{name}")
+            wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role === 'cancel'"), 5)
+            dialog = browser.execute_script("return document.querySelector('dialog[open] p')?.textContent ?? ''")
+            ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
+            gone = wait_for(browser, lambda _: not (folder / name).exists(), 5)
+            wait_for(browser, lambda b: on(b) == control, 5)
+            # Time for the page to be read and drawn again under the focus.
+            time.sleep(2)
+            check(f"{name} deleted at the keyboard, {case}: what follows said, the focus then on {control}, and it stays there (D222 2, WCAG 2.4.3)",
+                  gone and on(browser) == control and said in dialog, (dialog, gone, on(browser)))
+
+        deleted(qwen, "offered-llm", needs, "nothing else coming")
+        deleted(kept["model.bin"], f"fetch-{kept['model.bin']}", waits, "nothing else coming")
+        # Another model coming, the row's download waits: the focus on the row itself, never on another's deletion.
+        (folder / qwen).write_bytes(bodies[qwen])
+        pace["seconds"] = 0.5
+        browser.execute_script("refresh()")
+        browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept["model.bin"])
+        busy = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
+        deleted(qwen, f"row-{qwen}", needs, "another model coming")
+        # The row is no stop of Tab, so RINGS does not reach it: its ring read here, the outside family's (D162).
+        ring = browser.execute_script(TOKEN_COLOUR + "const e = document.activeElement, s = getComputedStyle(e);"
+                                      " return [e.id, s.outlineStyle, s.outlineWidth, s.outlineOffset, s.outlineColor === token('--color-accent'), s.outlineColor]")
+        check("the row that holds the focus ringed as the other controls, 2 px of the accent, 2 px out (D222 2, D162, WCAG 1.4.11)",
+              ring[:5] == [f"row-{qwen}", "solid", "2px", "2px", True], ring)
+        check("the other model still coming then", busy and browser.execute_script("return readMakings().then(() => makings.model_fetching !== null)"))
+    pace["seconds"] = 0.5
+    window, folder = started("one-less", welcomed=False)
+    with window as browser:
+        asked_and_past(browser, folder)
+        wait_for(browser, lambda b: b.execute_script(line), 10)
+        browser.execute_script("window.__TAURI__.core.invoke('model_cancel', {all: false})")
+        following = wait_for(browser, lambda b: b.execute_script(
+            "return readMakings().then(() => makings.model_fetching?.file)") == "Qwen3-8B-Q4_K_M.gguf", 10)
+        first = browser.execute_script(line)
+        shares = [share for _, share in lines(browser, lambda: whole(folder, list(bodies)[1:]))]
+        # The others come, the one cancelled is offered again: « Reprendre » (D222 1).
+        resume = wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 5)
+        check("one download cancelled while others wait: it leaves the sidebar's total, its share never counted as come, then « Reprendre » (D222 3)",
+              following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80 and resume, (first, shares, bool(resume)))
     window, folder = started("another", welcomed=True)
     with window as browser:
-        line = ("return readMakings().then(() => { const s = document.getElementById('engines-arriving');"
-                " return s.offsetParent === null ? null : s.innerText })")
         browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
         coming = wait_for(browser, lambda b: b.execute_script(line), 10)
         came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 20)
