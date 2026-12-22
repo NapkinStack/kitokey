@@ -1,7 +1,10 @@
 """The window's e2e: standins (moved from e2e_window.py, D234)."""
 from __future__ import annotations
+import functools
+import http.server
 import re
 import sys
+import threading
 from pathlib import Path
 
 
@@ -387,3 +390,39 @@ def gone(pid: int) -> bool:
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
     except (FileNotFoundError, ProcessLookupError, IndexError):
         return True
+
+
+class ListServed(http.server.ThreadingHTTPServer):
+    """The list of models Settings read again as they open (D221), served here: the one of the commit under test with the
+    decider's signature of it (registry/), or what a scenario puts in `list` and `signature`; none answers 404. What was
+    asked is kept in `asked`."""
+
+    def __init__(self) -> None:
+        super().__init__(("127.0.0.1", 0), ListAnswer)
+        registry = Path(__file__).parent.parent.parent / "registry"
+        self.list, self.signature = (registry / "models.json").read_bytes(), (registry / "models.json.minisig").read_bytes()
+        self.asked: list[str] = []
+        self.address = f"http://127.0.0.1:{self.server_address[1]}/models.json"
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class ListAnswer(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.server.asked.append(self.path)
+        body = self.server.signature if self.path.endswith(".minisig") else self.server.list
+        self.send_response(404 if body is None else 200)
+        self.send_header("Content-Length", str(len(body or b"")))
+        # HTTP/1.0 closes each connection: said, so that the shell's client never sends the
+        # signature's request on the list's, closed under it (« Peer disconnected », #866).
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body or b"")
+
+    def log_message(self, *_) -> None:
+        pass
+
+
+@functools.cache
+def list_served() -> ListServed:
+    """The one every window reads unless its scenario names another: the run never asks the published address (#1816)."""
+    return ListServed()
