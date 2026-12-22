@@ -70,6 +70,10 @@ pub struct Window {
     pub voices_given_one: &'static str,
     /// Shows: the question answered, 2 or more. When: kept. At most: one line. Placeholders: {} the number.
     pub voices_given: &'static str,
+    /// Shows: the question answered, in place of the number alone. When: another number of voices was told apart than
+    /// the one given (D239), one voice then several. At most: one line. Placeholders: {} the number of people given,
+    /// {} the number of voices.
+    pub voices_other: [&'static str; 2],
     /// Shows: the button beside the answer, to give another. When: answered. At most: 12 characters.
     /// Placeholders: none.
     pub voices_change: &'static str,
@@ -279,6 +283,10 @@ pub fn window(language: Language) -> Window {
             voices_exact_refused: "Enter a number from 5 to 20.",
             voices_given_one: "1 person was talking to you.",
             voices_given: "{} people were talking to you.",
+            voices_other: [
+                "{} people were talking to you, Kitokey found {} voice.",
+                "{} people were talking to you, Kitokey found {} voices.",
+            ],
             voices_change: "Change",
             who_spoke_later: "Who spoke when appears once it is transcribed.",
             settings: "Settings",
@@ -372,6 +380,10 @@ pub fn window(language: Language) -> Window {
             voices_exact_refused: "Saisissez un nombre de 5 à 20.",
             voices_given_one: "1 personne vous parlait.",
             voices_given: "{} personnes vous parlaient.",
+            voices_other: [
+                "{} personnes vous parlaient, Kitokey a distingué {} voix.",
+                "{} personnes vous parlaient, Kitokey a distingué {} voix.",
+            ],
             voices_change: "Modifier",
             who_spoke_later: "Le temps de parole s’affichera après la transcription.",
             settings: "Réglages",

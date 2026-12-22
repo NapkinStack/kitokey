@@ -201,6 +201,18 @@ pub fn told(which: Failure, detail: &str, language: Language, developer: bool) -
     })
 }
 
+/// Why an online service did not tell a call's voices apart, on the meeting's page (D239): what is safe, then the
+/// cause's own sentence with its gesture; none named, the service's failure.
+pub fn voices_untold(which: Option<Cause>, language: Language) -> String {
+    // Shows: a meeting's page, under its number of people. When: the voices' online service failed. At most: about 90
+    // characters before the cause. Placeholders: none.
+    let kept = match language {
+        Language::English => "The voices weren’t told apart, the transcript is intact.",
+        Language::French => "Les voix n’ont pas été distinguées, la transcription est intacte.",
+    };
+    [kept, cause(which.unwrap_or(Cause::ProviderFailed), language)].join(" ")
+}
+
 /// *Tester* failed with no cause named: the sentence that says the model does not answer, whatever came.
 pub fn test_refused(told: Told, language: Language) -> Told {
     Told(window(language).models.test_failed.replacen("{}", &told.0, 1))

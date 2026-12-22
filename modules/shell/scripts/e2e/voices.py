@@ -653,3 +653,123 @@ def voices_on_the_lines(now: dt.datetime) -> None:
                 check("axe: the call's voices on the lines, English dark, WCAG 2.2 A and AA, no violation", violations == [], violations)
                 layout_audit(browser, "DX en dark, the voices")
                 shot_themed(browser, "d202-lines-en-dark", "dark")
+
+
+# The voices program played (D239): what it was asked with, then the service's failure while `untold` is there, else the
+# voices of the call's lines, two of them.
+SERVICE_VOICES = r'''#!/bin/sh
+here="$(dirname "$0")"
+echo "$*" >> "$here/asked"
+if [ -e "$here/untold" ]; then
+  echo '{"event": "failed", "code": "provider.refused_key"}'
+  echo "kitokey-voices: the service refused the key" >&2
+  exit 1
+fi
+python3 -c "import json, pathlib, sys; f = pathlib.Path(sys.argv[1], 'voices.json'); kept = json.loads(f.read_text());
+lines = [json.loads(l) for l in pathlib.Path(sys.argv[1], 'transcript.jsonl').read_text().splitlines()];
+made = [l.get('made') for l in lines if l.get('type') == 'complete'];
+calls = [l for l in lines if l.get('track') == 'remote'];
+told = [{'track': 'remote', 'start': l['start'], 'voice': str(n % 2 + 1)} for n, l in enumerate(calls)];
+kept.update(made='2026-12-03T10:31:00+01:00', aligned_on=made[0], engine='e', model='m', told=told); f.write_text(json.dumps(kept) + chr(10))" "$1"
+'''
+
+
+def voices_by_a_service(now: dt.datetime) -> None:
+    """EF. D239: the voices told by the online service Settings name, the program played. It fails: the meeting's page says
+    in the warning banner that the transcript is intact, why, and what to do, an alert that takes no focus (WCAG 2.2 SC
+    4.1.3); the transcript is the same, its lines keep « Les autres », and nothing else is started in its place. « Réessayer »
+    runs the step again: told another number of voices than the one given, the page says both. A confidential meeting's are
+    told on this computer whatever Settings name (D60). Axe and the layout audit (D157) in French light and English dark."""
+    print("EF. the voices told by a service: why it failed and « Réessayer », another number of voices said, confidential never sent (D239)")
+    played = WORK / "voices-service"
+    played.mkdir()
+    program, asked, untold = (played / name for name in ("kitokey-voices", "asked", "untold"))
+    program.write_text(SERVICE_VOICES)
+    program.chmod(0o755)
+    models = played / "data" / "kitokey" / "models"
+    models.mkdir(parents=True)
+    for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
+        (models / name).write_bytes(b"\0" * 16)
+    runs = lambda: asked.read_text().splitlines() if asked.is_file() else []
+    # The service on this computer: its host asks no agreement, so that what is read here is the step alone.
+    settings = ('after = "nothing"\nreminder = false\nvoices_provider = "http://127.0.0.1:9"\nvoices_model = "a-model"\n')
+    banner = ("const b = document.getElementById('voices-untold'); return b && {shown: b.getClientRects().length > 0,"
+              " said: document.getElementById('voices-untold-said').textContent, role: b.getAttribute('role'),"
+              " again: document.getElementById('voices-again').textContent.trim()}")
+    said = "return document.getElementById('voices-said')?.textContent.trim() ?? null"
+    whos = "return [...document.querySelectorAll('#meeting .transcript .lines .who')].map(w => w.textContent.trim())"
+    focused = "return document.activeElement?.id ?? null"
+    for language, theme, look, others, you, voice, why, again, given, number in (
+        ("fr_FR.UTF-8", "light", "", "Les autres", "Vous", "Voix",
+         "Les voix n’ont pas été distinguées, la transcription est intacte. Le service a refusé la clé d’API. Saisissez-la à nouveau dans les Réglages.",
+         "Réessayer", "3 personnes vous parlaient.", "3 personnes vous parlaient, Kitokey a distingué 2 voix."),
+        ("en_US.UTF-8", "dark", 'appearance = "dark"\n', "Others", "You", "Voice",
+         "The voices weren’t told apart, the transcript is intact. The service rejected the API key. Enter it again in Settings.",
+         "Try again", "3 people were talking to you.", "3 people were talking to you, Kitokey found 2 voices."),
+    ):
+        short = language[:2]
+        meetings = played / short
+        open_, private = (meetings / name for name in ("2026-12-03_10-00", "2026-12-03_11-00"))
+        for at, meeting in enumerate((open_, private)):
+            session(meeting, now - dt.timedelta(hours=2 - at), 1, {}, form="v3")
+            segments = "".join(
+                json.dumps({"type": "segment", "speaker": "me" if track == "local" else "others", "track": track, "voice": None,
+                            "start": 2.0 * index, "end": 2.0 * index + 1.5, "text": f"Phrase {index + 1}."}) + "\n"
+                for index, track in enumerate(("local", "remote", "remote")))
+            (meeting / "transcript.jsonl").write_text(
+                '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
+                + segments + '{"type":"complete","duration":6.0,"made":"2026-12-03T10:30:00+01:00"}\n')
+        (private / "confidential").touch()
+        transcript = (open_ / "transcript.jsonl").read_bytes()
+        asked.unlink(missing_ok=True)
+        untold.touch()
+        window = Window(meetings, language, settings + look)
+        window.env.update(XDG_DATA_HOME=str(played / "data"), KITOKEY_VOICES=str(program))
+        with window as browser:
+            def page(meeting: Path) -> bool:
+                browser.execute_script("location.hash = '#/'")
+                wait_for(browser, lambda b: not b.find_elements(By.ID, "meeting-actions"), 5)
+                browser.execute_script("location.hash = arguments[0]", f"#/meeting/{meeting.name}")
+                return wait_for(browser, lambda b: b.find_elements(By.ID, "voices-3"), 15)
+
+            page(open_)
+            got = browser.execute_script(banner)
+            check(f"{short}, {theme}: nothing failed yet, no banner", got is not None and not got["shown"], got)
+            browser.execute_script("document.getElementById('voices-3').labels[0].click()")
+            wait_for(browser, lambda b: (b.execute_script(banner) or {}).get("shown"), 15)
+            got = browser.execute_script(banner)
+            check(f"{short}, {theme}: the service refused the key: the page says the transcript is intact, why, and what to do, « {again} »"
+                  " beside it, an alert", got == {"shown": True, "said": why, "role": "alert", "again": again}, got)
+            check(f"{short}, {theme}: the focus stays where the number was given, never taken by the alert (WCAG 2.2 SC 4.1.3)",
+                  browser.execute_script(focused) == "voices-change", browser.execute_script(focused))
+            check(f"{short}, {theme}: the number is kept and said alone, the lines keep « {others} », the transcript the same to the byte",
+                  browser.execute_script(said) == given and browser.execute_script(whos) == [you, others, others]
+                  and (open_ / "transcript.jsonl").read_bytes() == transcript, [browser.execute_script(said), browser.execute_script(whos)])
+            time.sleep(1)
+            check(f"{short}, {theme}: the service alone was asked, once: nothing started in its place",
+                  len(runs()) == 1 and "--provider http://127.0.0.1:9 --model a-model" in runs()[0], runs())
+            violations = axe_violations(browser)
+            check(f"axe: why the service failed, {short} {theme}, WCAG 2.2 A and AA, no violation", violations == [], violations)
+            layout_audit(browser, f"EF {short} {theme}, untold")
+            shot_themed(browser, f"d239-untold-{short}-{theme}", theme)
+            # By the keyboard: from « Modifier », Tab reaches it, Enter runs the step again.
+            untold.unlink()
+            ActionChains(browser).send_keys(Keys.TAB).perform()
+            reached = browser.execute_script(focused)
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+            told = wait_for(browser, lambda b: b.execute_script(said) == number, 15)
+            check(f"{short}, {theme}: Tab then Enter on « {again} » run the step again; two voices told for three people given: the page says both",
+                  reached == "voices-again" and told and len(runs()) == 2, [reached, browser.execute_script(said), runs()])
+            got = browser.execute_script(banner)
+            check(f"{short}, {theme}: told, the banner is gone, the lines read « {voice} 1 » and « {voice} 2 », the focus on what stays",
+                  got is not None and not got["shown"] and browser.execute_script(whos) == [you, f"{voice} 1", f"{voice} 2"]
+                  and browser.execute_script(focused) == "voices-change", [got, browser.execute_script(whos), browser.execute_script(focused)])
+            violations = axe_violations(browser)
+            check(f"axe: another number of voices said, {short} {theme}, no violation", violations == [], violations)
+            layout_audit(browser, f"EF {short} {theme}, another number")
+            shot_themed(browser, f"d239-other-number-{short}-{theme}", theme)
+            page(private)
+            browser.execute_script("document.getElementById('voices-2').labels[0].click()")
+            wait_for(browser, lambda b: len(runs()) == 3, 15)
+            check(f"{short}, {theme}: a confidential meeting's voices told on this computer, the service never asked (D60)",
+                  len(runs()) == 3 and "--segmentation" in runs()[2] and "--provider" not in runs()[2], runs())

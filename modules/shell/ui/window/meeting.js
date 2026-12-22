@@ -113,10 +113,10 @@ function trashedFocused() {
 // it into « 3 personnes vous parlaient. Modifier »; « 5+ » asks the exact number in the same place, 5 to 20. Through a
 // redraw of the same meeting, the same node, and what the person opened kept (`voicesOpen`).
 let voicesOpen = null;
-function voicesQuestion(session, given, words, same) {
+function voicesQuestion(session, given, other, words, same) {
   const name = nameOf(session);
   const open = voicesOpen?.name === name ? voicesOpen.mode : given === null ? "ask" : "said";
-  const key = JSON.stringify([given, open]);
+  const key = JSON.stringify([given, other, open]);
   const kept = same && document.getElementById("voices-asked");
   if (kept && kept.dataset.key === key) return kept;
   const region = kept || element("section", "voices-asked");
@@ -141,16 +141,18 @@ function voicesQuestion(session, given, words, same) {
       return pageRefused(sentenceOf(String(why)));
     }
     voicesOpen = { name, mode: "said" };
-    voicesQuestion(session, hint, words, true);
+    voicesQuestion(session, hint, null, words, true);
+    document.getElementById("voices-untold").hidden = true;
     document.getElementById("voices-change")?.focus();
   };
   const reopen = (mode, focus) => {
     voicesOpen = { name, mode };
-    voicesQuestion(session, given, words, true);
+    voicesQuestion(session, given, other, words, true);
     document.getElementById(focus)?.focus();
   };
   if (open === "said") {
-    line.replaceChildren(icon("users"), element("span", "", given === 1 ? words.voices_given_one : fill(words.voices_given, given)));
+    line.replaceChildren(icon("users"), element("span", "", given === 1 ? words.voices_given_one
+      : other === null ? fill(words.voices_given, given) : fill(words.voices_other[other === 1 ? 0 : 1], given, other)));
     line.lastChild.id = "voices-said";
     const change = element("button", "button secondary", words.voices_change);
     change.type = "button";
@@ -246,7 +248,37 @@ function voicesQuestion(session, given, words, same) {
   return show(false, set);
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on, after_offered }, words) {
+// Why the online service did not tell the voices (D239), under their number: the page's warning banner, its alert said
+// without the focus moving (WCAG 2.2 SC 4.1.3), the same node through a redraw; « Réessayer » runs the step again on the
+// number kept, the focus then on what stays there.
+function voicesUntold(session, given, sentence, words, same) {
+  const banner = (same && document.getElementById("voices-untold")) || element("div", "banner warning");
+  if (!banner.id) {
+    banner.id = "voices-untold";
+    banner.setAttribute("role", "alert");
+    const said = element("p", "");
+    said.id = "voices-untold-said";
+    const again = element("button", "button secondary", words.try_again);
+    again.type = "button";
+    again.id = "voices-again";
+    again.setAttribute("aria-describedby", "voices-untold-said");
+    banner.append(icon("triangle-alert"), said, again);
+  }
+  banner.querySelector("button").onclick = async () => {
+    try {
+      await window.__TAURI__.core.invoke("voices_given", { name: nameOf(session), hint: given });
+    } catch (why) {
+      return pageRefused(sentenceOf(String(why)));
+    }
+    document.getElementById("voices-change")?.focus();
+    banner.hidden = true;
+  };
+  banner.querySelector("p").textContent = sentence ?? "";
+  banner.hidden = sentence === null;
+  return banner;
+}
+
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, voices_other, voices_untold, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -538,8 +570,9 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
     banner.hidden = true;
   }
   // The question after a call (D202), under the making; the focus it held given back once the page is drawn again.
-  const voicesHeld = document.activeElement?.closest?.("#voices-asked") ? document.activeElement.id : null;
-  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, words, same)] : [];
+  const voicesHeld = document.activeElement?.closest?.("#voices-asked, #voices-untold") ? document.activeElement.id : null;
+  const asking = voices_asked ? [voicesQuestion(session, voices_given ?? null, voices_other ?? null, words, same),
+    voicesUntold(session, voices_given, voices_untold ?? null, words, same)] : [];
   page.replaceChildren(head, making, ...asking, details, sound, banner, columns);
   if (voicesHeld && document.activeElement?.id !== voicesHeld) document.getElementById(voicesHeld)?.focus();
   paintBar();

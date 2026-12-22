@@ -79,6 +79,9 @@ function say(text, action = null) {
 // latest wins, never a making said still made over the stop that followed it (D92).
 let makingsAsked = 0;
 
+// The meeting shown whose voices step ended, until its page is drawn again (D239).
+let voicesEnded = null;
+
 async function readMakings() {
   const asked = ++makingsAsked;
   const read = await window.__TAURI__.core.invoke("makings").catch(() => null);
@@ -100,7 +103,11 @@ async function readMakings() {
   // the page is drawn anew, which nothing made asks for — drawn once more, then (D92).
   const unoffered = cancelledFrom && !cancelledFrom.drawn && cancelledFrom.id === "transcript-state" && cancelledFrom.name === opened
     && transcriptState(opened)?.kind === "stopped" && !document.getElementById("make-transcript");
-  if ((moved || unoffered) && !busy) {
+  // Its voices step ended, told or not: drawn again, to say so on its lines or under its number (D239).
+  if (opened && before?.voices?.includes(opened) && !read?.voices?.includes(opened)) voicesEnded = opened;
+  if (voicesEnded !== opened) voicesEnded = null;
+  if ((moved || unoffered || voicesEnded) && !busy) {
+    voicesEnded = null;
     if (unoffered) cancelledFrom.drawn = true;
     refresh();
   }

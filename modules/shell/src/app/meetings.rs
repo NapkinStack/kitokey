@@ -49,6 +49,10 @@ pub(crate) struct Opened {
     voices_asked: bool,
     /// The number a person gave, as `voices.json` keeps it; none, not given.
     voices_given: Option<u32>,
+    /// The number of voices told apart, when it is not the one given (D239).
+    voices_other: Option<usize>,
+    /// Why the online service did not tell them, in the user's language, until the step runs again (D239).
+    voices_untold: Option<String>,
     /// Every transcript kept, the same way (D113, D189).
     kept_transcripts: Vec<Previous>,
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
@@ -226,6 +230,11 @@ fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
         voices_lost,
         voices_asked: telling::asked(&folder, shell.settings().voices),
         voices_given: telling::hint(&folder),
+        voices_other: telling::other_number(&folder).map(|(told, _)| told),
+        voices_untold: shell
+            .voices
+            .failed(&folder)
+            .map(|cause| words::voices_untold(cause, shell.language())),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
         after_offered,
