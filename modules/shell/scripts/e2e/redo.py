@@ -571,8 +571,13 @@ def redo_adds_a_service(now: dt.datetime) -> None:
     every = "Ce service rédigera les comptes rendus de toutes vos réunions, pas seulement de celle-ci."
     came_back = lambda b: b.execute_script(at) == f"#/meeting/{name}" and b.execute_script(REDO_DIALOG)
 
-    def to_settings(browser, step: str) -> bool:
-        """« Ajouter un service… » pressed in a step's dialog, its form awaited; False, said, where nothing could follow."""
+    def overtaken(browser) -> None:
+        """The drawing of the next address overtaken by another before it draws: the window taking the focus back meanwhile."""
+        browser.execute_script("window.addEventListener('hashchange', () => window.dispatchEvent(new Event('focus')), {once: true})")
+
+    def to_settings(browser, step: str, twice: bool = False) -> bool:
+        """« Ajouter un service… » pressed in a step's dialog, its form awaited — `twice`, its drawing overtaken by another;
+        False, said, where nothing could follow."""
         browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
         got = redo_open(browser, step) or {}
         offered = bool(browser.find_elements(By.ID, "redo-add-service"))
@@ -580,12 +585,14 @@ def redo_adds_a_service(now: dt.datetime) -> None:
               offered and got.get("typed") == 0 and got.get("free") == ["here"] and got["buttons"].get("online") == "Ajouter un service…", got)
         if not offered:
             return False
+        if twice:
+            overtaken(browser)
         press(browser, "redo-add-service")
         opened = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.id") == f"{step}-service", 10)
-        check(f"pressed ({step}): the dialog gone, Settings at the engine, the service's form open, the focus on its first field",
+        check(f"pressed ({step}{', the drawing overtaken by another' if twice else ''}): the dialog gone, Settings at the engine, the service's form open, the focus on its first field",
               opened and browser.execute_script(REDO_DIALOG) is None and browser.execute_script(at) == "#/settings/listening",
               browser.execute_script(form))
-        return opened
+        return browser.execute_script("return !!document.getElementById(arguments[0])?.checkVisibility()", f"{step}-service")
 
     try:
         with window as browser:
@@ -605,6 +612,9 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             face_plain(browser, "#minutes-away", "Settings' form come from Refaire")
             for theme in ("light", "dark"):
                 shot_themed(browser, f"d225-add-service-fr-{theme}", theme)
+            at_find = browser.execute_async_script(
+                "const done = arguments[0]; document.getElementById('find').focus(); refresh().then(() => done(document.activeElement?.id))")
+            check("Settings drawn again, the focus moved since: left where it is, never taken back to the form's first field", at_find == "find", at_find)
             # Left another way: nothing saved, no dialog, and Settings opened later say nothing of that meeting.
             before = settings()
             browser.execute_script("location.hash = arguments[0]", f"#/meeting/{name}")
@@ -617,8 +627,8 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             press(browser, "minutes-setup")
             said = browser.execute_script(form)
             check("Settings opened by themselves: the form says nothing of a meeting", said["open"] and said["all"] is None, said)
-            # Saved: the key tested, a model chosen, the meeting back.
-            if not to_settings(browser, "minutes"):
+            # Saved: the key tested, a model chosen, the meeting back — each way's drawing overtaken by another.
+            if not to_settings(browser, "minutes", twice=True):
                 return
             choose(browser, "minutes-service", "0")
             if not typed(browser, "minutes-key", ServiceAnswer.accepted):
@@ -628,16 +638,18 @@ def redo_adds_a_service(now: dt.datetime) -> None:
             choose(browser, "minutes-models", "openai/gpt-4o-mini")
             said = browser.execute_script(form)
             check("« Enregistrer » offered: what it is for is still said above it", said["save"] and said["all"] == every, said)
+            overtaken(browser)
             press(browser, "minutes-online-save")
             back = wait_for(browser, came_back, 10)
             got = browser.execute_script(REDO_DIALOG) or {}
-            check("saved: back at the meeting, its dialog open, the service checked and « Par défaut », no field in it",
+            check("saved, the meeting's drawing overtaken by another: back at the meeting, its dialog open, the service checked and « Par défaut », no field in it",
                   back and got.get("checked") == "online" and got.get("marked") == ["online"] and got["models"]["online"] == "GPT 4o Mini"
                   and got["typed"] == 0 and 'minutes_model = "openai/gpt-4o-mini"' in settings(), [browser.execute_script(at), got, settings()])
             check("nothing kept for the meeting until « Refaire » is pressed", (meetings / name / "models.json").read_text() == own,
                   (meetings / name / "models.json").read_text())
-            press(browser, "redo-dialog-cancel")
-            redo_closed(browser)
+            if back:
+                press(browser, "redo-dialog-cancel")
+                redo_closed(browser)
             # The transcription's: a host elsewhere, its agreement — « mes réunions », the host — asked before it is saved.
             if not to_settings(browser, "transcription"):
                 return
