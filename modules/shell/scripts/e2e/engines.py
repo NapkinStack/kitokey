@@ -454,9 +454,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
-    def started(published: str | None) -> "Window":
+    def started(published: str | None, **more: str) -> "Window":
         window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
-        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), **({"KITOKEY_LLM_PUBLISHED": published} if published else {"KITOKEY_MEMORY": "8000000000"}))
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), **({"KITOKEY_LLM_PUBLISHED": published} if published else {}), **more)
         return window
 
     def offered(browser) -> bool:
@@ -466,7 +466,7 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
 
     # A computer reporting 8 GB, no model named for the trial: the signed list's own is offered, nothing fetched.
-    with started(None) as browser:
+    with started(None, KITOKEY_MEMORY="8000000000") as browser:
         offered(browser)
         size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
         check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
@@ -566,6 +566,17 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("a wrong sum: said in place, Try again, nothing of it kept (D143)",
               wrong and button(browser, "llm-fetch") == "Réessayer" and sorted(p.name for p in models.iterdir()) == [],
               [browser.execute_script(state), sorted(p.name for p in models.iterdir())])
+    # On a computer of 8 GB, cut then taken up: what comes is kept as the model the engine is started with there.
+    with started(f"{address} {len(body)} {sha}", KITOKEY_MEMORY="8000000000") as browser:
+        offered(browser)
+        cuts.append(1_200_000)
+        press(browser, "llm-fetch")
+        cut = wait_for(browser, lambda b: "reprend là où il s’est arrêté" in b.execute_script(state), 20)
+        press(browser, "llm-fetch")
+        written = wait_for(browser, lambda b: (meeting / "minutes.md").is_file(), 30)
+        kept = sorted(p.name for p in models.iterdir())
+        check("a computer of 8 GB: the model fetched is kept as Qwen3-4B, and the minutes that waited are written with it (D226)",
+              cut and written and kept == ["Qwen3-4B-Q4_K_M.gguf"], [cut, written, kept])
     server.shutdown()
 
 

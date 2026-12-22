@@ -679,14 +679,14 @@ mod job {
 /// first, then ADR-0010's file from `address`, put in its place only with its published sum. A cut
 /// keeps what came, taken up next time; a file that is not the published one is removed.
 pub fn fetch(published: &Published, address: &str, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(MODEL);
+    let to = models.join(model());
     model::room(published, &to)?;
     model::fetch_checked(published, address, &to, progress)
 }
 
 /// As `fetch`, asked of Kitokey's store first when one is given, its published address after (D192).
 pub fn fetch_from(published: &Published, store: Option<&Store>, models: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
-    let to = models.join(MODEL);
+    let to = models.join(model());
     model::room(published, &to)?;
     store::fetch(published, store, &to, progress)
 }
