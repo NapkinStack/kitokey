@@ -489,7 +489,7 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
     progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label. D222: the
     control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, the sidebar's line while it comes and
-    once stopped, « Reprendre » there; the model on disk deleted from Settings' list after a confirmation."""
+    once stopped, « Reprendre » there."""
     print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
     served, whole = WORK / "served-in-place", os.urandom(300_000)
     served.mkdir()
@@ -588,27 +588,4 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         ended = wait_for(browser, lambda b: b.execute_script(read) is None, 20)
         check("D174 c1, D222 c3: resumed from the sidebar, the fetch whole, the progress gone, nothing offered again, the sidebar's line gone",
               ended and browser.execute_script("return !document.getElementById('engines-arriving')?.offsetParent"), browser.execute_script(read))
-        # D222 c2: the model now on disk and in use, deleted from Settings' list once confirmed.
-        browser.execute_script("const t = document.getElementById('offered-toggle'); if (t?.getAttribute('aria-expanded') !== 'true') t?.click()")
-        row = ("const r = [...document.querySelectorAll('#offered li[data-offered]')].find(r => r.querySelector('.delete')); if (!r) return null;"
-               " const d = r.querySelector('.delete'); return {file: r.dataset.offered, name: d.getAttribute('aria-label'), size: r.querySelector('.state').innerText,"
-               " used: !!r.querySelector('.chip'), text: r.innerText}")
-        held = wait_for(browser, lambda b: b.execute_script(row), 10)
-        on_disk = browser.execute_script(row) or {}
-        check("D222 c2: the model on disk its size, « Utilisé » and a delete button named for it, no host", held and on_disk["used"]
-              and "300 ko" in on_disk["size"] and on_disk["name"].startswith("Supprimer") and "127.0.0.1" not in on_disk["text"], on_disk)
-        browser.execute_script("document.querySelector('#offered .delete').click()")
-        asked = wait_for(browser, lambda b: b.execute_script("return document.querySelector('dialog[open]') !== null"), 5)
-        dialog = browser.execute_script(
-            "const d = document.querySelector('dialog[open]'); return d && {title: d.querySelector('h2').textContent, says: d.querySelector('p').textContent,"
-            " focused: document.activeElement?.dataset.role ?? null, yes: d.querySelector('.actions .destructive')?.textContent ?? null}") or {}
-        check("D222 c2: « Supprimer » asks first: its title and size freed, the model in use giving way to « Recommandé », « Annuler » focused, its button destructive",
-              asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "Recommandé" in dialog.get("says", "")
-              and dialog.get("focused") == "cancel" and dialog.get("yes") == "Supprimer", dialog)
-        browser.execute_script("document.querySelector('dialog[open] .actions .destructive').click()")
-        gone = wait_for(browser, lambda b: not any(f.is_file() and f.name == on_disk.get("file") for f in data.rglob("*")), 5)
-        offered_again = wait_for(browser, lambda b: b.execute_script(
-            f"return !!document.querySelector('#offered li[data-offered=\"{on_disk.get('file')}\"] svg[data-icon=\"download\"]')"
-            " || !!document.querySelector('#model-state #model-fetch')"), 10)
-        check("D222 c2: confirmed, the file leaves the disk and its download is offered again", gone and offered_again, on_disk.get("file"))
     server.shutdown()

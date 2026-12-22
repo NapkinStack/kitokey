@@ -1,39 +1,6 @@
-//! D222: a model on disk deleted, the model in use giving way to the recommended one, and a service not set up said
-//! « To set up » — what the window's download control and engine cards rest on (D218's screens 8 and 10).
+//! D222: a service not set up is said « To set up » — what the window's engine cards rest on (D218's screen 10).
 
-use std::{fs, path::Path};
-
-use kitokey_shell::{
-    model,
-    settings::Settings,
-    words::{Language, window},
-};
-
-#[test]
-fn a_model_deleted_leaves_the_disk_with_its_part_and_says_the_bytes_it_freed() {
-    // D222 2: confirmed, the file leaves the disk — and a part a cut fetch left beside it, never resumed after —; the
-    // bytes freed are the file's, as the dialog said them. Not on disk, there is nothing to delete.
-    let folder = tempfile::tempdir().unwrap();
-    let to = folder.path().join("ggml-small.bin");
-    fs::write(&to, vec![7u8; 4096]).unwrap();
-    fs::write(model::part(&to), b"cut").unwrap();
-    assert_eq!(model::delete(&to).unwrap(), 4096);
-    assert!(!to.exists() && !model::part(&to).exists());
-    assert!(model::delete(&to).is_err(), "a model not on disk is not deleted again");
-}
-
-#[test]
-fn the_model_in_use_deleted_gives_way_to_the_recommended_one_and_another_changes_nothing() {
-    // D222 2: the transcription model in use deleted, the default — the list's « Recommended » — takes its place.
-    let recommended = Settings::default().model;
-    let small = recommended.with_file_name("ggml-small.bin");
-    let using = Settings {
-        model: small.clone(),
-        ..Settings::default()
-    };
-    assert_eq!(using.clone().model_deleted(&small).model, recommended);
-    assert_eq!(using.clone().model_deleted(Path::new("/elsewhere/ggml-base.bin")), using);
-}
+use kitokey_shell::words::{Language, window};
 
 #[test]
 fn a_service_not_set_up_says_to_set_up_never_that_a_key_is_missing() {

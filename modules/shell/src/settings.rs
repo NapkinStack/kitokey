@@ -175,21 +175,6 @@ pub struct Settings {
     pub formats: crate::formats::Formats,
 }
 
-impl Settings {
-    /// The settings once the model at `deleted` left the disk (D222): the transcription model in use
-    /// gives way to the default one, the list's « Recommended »; another model deleted changes nothing.
-    pub fn model_deleted(self, deleted: &Path) -> Settings {
-        if self.model == deleted {
-            Settings {
-                model: Settings::default().model,
-                ..self
-            }
-        } else {
-            self
-        }
-    }
-}
-
 /// The model a transcript is heard with when the settings name none (ADR-0003).
 pub const MODEL: &str = "ggml-large-v3-turbo-q8_0.bin";
 
