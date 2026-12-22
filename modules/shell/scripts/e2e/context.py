@@ -590,6 +590,47 @@ def context_gaps(now: dt.datetime) -> None:
         said = wait_for(browser, lambda b: b.find_element(By.ID, "context-changed").is_displayed(), 3)
         check("the context changed under a drawing: « Refaire avec ce contexte » offered (#1842)",
               said and (meeting / "context.txt").read_text() == typed + " Et Lena.", (meeting / "context.txt").read_text())
+        # What a drawing shows of the context: the person's selection, their emptied text, a text written elsewhere since,
+        # and one that could not be written, until it is or another is (#1842).
+        file = meeting / "context.txt"
+        shown = lambda b: b.execute_script("const f = document.getElementById('context-text'); return [f.value, f.selectionStart, f.selectionEnd, document.activeElement === f]")
+        sentence = lambda b: b.execute_script("return document.getElementById('context-said').textContent")
+        browser.execute_script("document.getElementById('context-text').setSelectionRange(0, 4)")
+        drawn_under(browser, lambda: None)
+        check("words selected in the context, then a drawing: selected still (#1842)", shown(browser) == [typed + " Et Lena.", 0, 4, True], shown(browser))
+        drawn_under(browser, lambda: ActionChains(browser).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).send_keys(Keys.DELETE).perform())
+        time.sleep(0.5)
+        check("the context emptied under a drawing: empty, on the page and in its file (#1842)",
+              shown(browser)[0] == "" and (not file.exists() or file.read_text() == ""), (shown(browser), file.read_text() if file.exists() else None))
+        file.write_text("ailleurs")
+        drawn_under(browser, lambda: None)
+        time.sleep(0.5)
+        check("the context written elsewhere since it was typed here: shown, and never written over (#1842)",
+              shown(browser)[0] == "ailleurs" and file.read_text() == "ailleurs", (shown(browser), file.read_text()))
+        meeting.chmod(0o555)
+        try:
+            keys(browser, Keys.END, "Z")
+            told = wait_for(browser, lambda b: "Impossible d’enregistrer le contexte" in sentence(b), 3)
+            drawn_under(browser, lambda: None)
+            still = wait_for(browser, lambda b: shown(b)[0] == "ailleursZ" and "Impossible d’enregistrer le contexte" in sentence(b), 3)
+            check("the context's writing refused, then a drawing: what was typed and why it is not kept, still said (#1842)",
+                  told and still and file.read_text() == "ailleurs", (told, shown(browser), sentence(browser), file.read_text()))
+        finally:
+            meeting.chmod(0o755)
+        drawn_under(browser, lambda: None)
+        kept = wait_for(browser, lambda b: file.read_text() == "ailleursZ" and sentence(b) == "", 3)
+        check("its folder writable again, the next drawing writes it, and nothing says it is not kept (#1842)", kept and shown(browser)[0] == "ailleursZ", (shown(browser), sentence(browser), file.read_text()))
+        meeting.chmod(0o555)
+        try:
+            keys(browser, Keys.END, "Y")
+            told = wait_for(browser, lambda b: "Impossible d’enregistrer le contexte" in sentence(b), 3)
+        finally:
+            meeting.chmod(0o755)
+        file.write_text(typed + " Et Lena.")
+        drawn_under(browser, lambda: None)
+        time.sleep(0.5)
+        check("its writing refused, then the context written elsewhere: the one in the file is shown, and never written over (#1842)",
+              told and shown(browser)[0] == typed + " Et Lena." and file.read_text() == typed + " Et Lena.", (told, shown(browser), file.read_text()))
         tab_for(browser, "search")
         browser.find_element(By.ID, "search").send_keys("bn", Keys.LEFT)
         drawn_under(browser, lambda: keys(browser, "o"))
