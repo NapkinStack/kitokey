@@ -17,7 +17,7 @@ esac
 mkdir -p .archives
 for system in $systems; do
   name="sherpa-onnx-v2.0.4-$system.tar.bz2"
-  pinned=$(grep -F "  $name" sherpa-onnx.sha256 | cut -d' ' -f1)
+  pinned=$(grep -F "  $name" sherpa-onnx.sha256 | cut -d' ' -f1) || true # None: said below.
   [ -n "$pinned" ] || { echo "sherpa-onnx.sha256 has no line for $name" >&2; exit 1; }
   if [ ! -f ".archives/$name" ]; then
     curl --fail --silent --show-error --location --retry 3 -o ".archives/$name.part" \
