@@ -182,10 +182,13 @@ fn a_check_is_said_ended_only_once_all_its_program_said_is_read() {
     let folder = tempfile::tempdir().unwrap();
     let check = played(folder.path(), ENDS_BEFORE_ITS_STREAMS, None);
     ended(folder.path());
+    let seen = Instant::now();
     let heard = check.now();
     assert!(!heard.ended && heard.failed.is_none(), "its streams are still open: {heard:?}");
     fs::write(folder.path().join("close"), "").unwrap();
     let heard = once(&check, |heard| heard.ended);
+    // Said as its streams close, not at the second they are waited for at most, counted from its end first seen.
+    assert!(seen.elapsed() < Duration::from_secs(1), "said {:?} after its end", seen.elapsed());
     assert_eq!(
         heard.failed.as_deref(),
         Some("kitokey-capture: no source could be opened: nothing to listen to")

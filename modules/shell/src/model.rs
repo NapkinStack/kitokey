@@ -279,9 +279,14 @@ fn free_in(folder: &Path) -> Option<u64> {
 /// Whether the bytes still to come — what `.part` holds already counted — fit where `to` goes. Free
 /// space that cannot be read is no reason to refuse: the fetch then says what the disk says.
 pub fn room(published: &Published, to: &Path) -> Result<(), Failed> {
+    room_in(published, to, free(to))
+}
+
+/// As `room`, `free` bytes being free there.
+pub fn room_in(published: &Published, to: &Path, free: Option<u64>) -> Result<(), Failed> {
     let held = fs::metadata(part(to)).map_or(0, |part| part.len()).min(published.bytes);
     let needed = published.bytes - held;
-    match free(to) {
+    match free {
         Some(free) if free < needed => Err(Failed::NoRoom { needed, free }),
         _ => Ok(()),
     }

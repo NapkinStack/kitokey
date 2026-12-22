@@ -196,17 +196,20 @@ fn room_counts_what_the_part_already_holds() {
     // A part of 256 MB, sparse where the disk allows it: what it holds is not asked again.
     let held = 256 << 20;
     fs::File::create(model::part(&to)).unwrap().set_len(held).unwrap();
-    let free = model::free(&to).unwrap();
+    // Given, never the disk's own: another program frees or takes some between two readings.
+    let free = 1 << 30;
     let model = Published {
         bytes: free + held / 2,
         ..published(&file())
     };
     // More than is free in all, less once the part is counted: room enough.
-    assert_eq!(model::room(&model, &to), Ok(()));
-    // The same model where no part is begun, on the same disk with the part still on it (on
-    // Windows the part takes its room; removing it would free that much): no room.
+    assert_eq!(model::room_in(&model, &to, Some(free)), Ok(()));
+    // The same model where no part is begun, as much being free: no room.
     let begun_nowhere = folder.path().join("other.bin");
-    assert!(matches!(model::room(&model, &begun_nowhere), Err(model::Failed::NoRoom { .. })));
+    assert!(matches!(
+        model::room_in(&model, &begun_nowhere, Some(free)),
+        Err(model::Failed::NoRoom { .. })
+    ));
 }
 
 #[test]
