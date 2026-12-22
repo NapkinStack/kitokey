@@ -36,7 +36,7 @@ pub struct Hearing {
 pub fn writing(here: bool) -> Writing {
     Writing {
         provider: llm::MARKER.into(),
-        model: llm::MODEL.into(),
+        model: llm::model().into(),
         state: if here { State::Ready } else { State::Download },
     }
 }

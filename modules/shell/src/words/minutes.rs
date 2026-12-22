@@ -27,8 +27,11 @@ pub enum Minutes {
     NoProvider(String),
     /// The last recording has no whole transcript.
     NoTranscript,
-    /// The meeting is confidential, and Kitokey's own engine's model is not here yet (D60, D219).
-    EngineWaits,
+    /// Kitokey's own engine is to write them — the meeting is `confidential` (D60, D219), or it was named (#1824) —
+    /// and its model is not here yet.
+    EngineWaits {
+        confidential: bool,
+    },
 }
 
 impl Minutes {
@@ -199,13 +202,21 @@ pub fn minutes(said: &Minutes, language: Language) -> Notice {
         // Shows: a notification, its title then its body. When: a confidential meeting's minutes
         // wait for the engine on this computer. At most: the title, 50 characters; the body, no
         // limit. Placeholders: none.
-        (Minutes::EngineWaits, English) => (
+        (Minutes::EngineWaits { confidential: true }, English) => (
             "The summary is waiting for its engine",
             "Confidential meeting: the summary must be written on this computer, but its engine isn’t downloaded yet. Download it in one click in the Kitokey window.".to_string(),
         ),
-        (Minutes::EngineWaits, French) => (
+        (Minutes::EngineWaits { confidential: true }, French) => (
             "Le compte rendu attend son moteur",
             "Réunion confidentielle\u{a0}: le compte rendu doit être rédigé sur cet ordinateur, mais son moteur n’est pas encore téléchargé. Téléchargez-le en un clic dans la fenêtre de Kitokey.".to_string(),
+        ),
+        (Minutes::EngineWaits { confidential: false }, English) => (
+            "The summary is waiting for its engine",
+            "The summary engine isn’t downloaded yet. Download it in one click in the Kitokey window.".to_string(),
+        ),
+        (Minutes::EngineWaits { confidential: false }, French) => (
+            "Le compte rendu attend son moteur",
+            "Le moteur de rédaction n’est pas encore téléchargé. Téléchargez-le en un clic dans la fenêtre de Kitokey.".to_string(),
         ),
     };
     notice(title, body).expect("the minutes' end is always said")

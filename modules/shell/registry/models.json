@@ -18,7 +18,29 @@
     {
       "address": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
       "bytes": 5027783488,
-      "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+      "memory": 14100000000,
+      "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "speed": "medium",
+      "quality": "very_good",
+      "good": "recommended"
+    },
+    {
+      "address": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+      "bytes": 2497280256,
+      "memory": 11600000000,
+      "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+      "speed": "fast",
+      "quality": "good",
+      "good": "recommended"
+    },
+    {
+      "address": "https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf",
+      "bytes": 9001752960,
+      "memory": 18800000000,
+      "graphics": 16,
+      "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+      "speed": "slow",
+      "quality": "best"
     }
   ],
   "voices": [
@@ -36,5 +58,70 @@
       "threshold": 0.5,
       "hint": "exact"
     }
-  ]
+  ],
+  "services": {
+    "OpenRouter": [
+      {
+        "id": "openai/gpt-6.2-sol",
+        "size": "medium",
+        "speed": "medium",
+        "quality": "very_good",
+        "good": "recommended"
+      },
+      {
+        "id": "openai/gpt-6-luna",
+        "size": "small",
+        "speed": "fast",
+        "quality": "good"
+      },
+      {
+        "id": "openai/gpt-6.3-astra",
+        "size": "large",
+        "speed": "slow",
+        "quality": "best"
+      }
+    ],
+    "OpenAI": [
+      {
+        "id": "gpt-6.2-sol",
+        "size": "medium",
+        "speed": "medium",
+        "quality": "very_good",
+        "good": "recommended"
+      },
+      {
+        "id": "gpt-6-luna",
+        "size": "small",
+        "speed": "fast",
+        "quality": "good"
+      },
+      {
+        "id": "gpt-6.3-astra",
+        "size": "large",
+        "speed": "slow",
+        "quality": "best"
+      }
+    ],
+    "Mistral": [
+      {
+        "id": "mistral-large-4-0",
+        "size": "large",
+        "speed": "medium",
+        "quality": "best",
+        "good": "recommended"
+      },
+      {
+        "id": "mistral-small-2603",
+        "size": "medium",
+        "speed": "fast",
+        "quality": "very_good"
+      },
+      {
+        "id": "ministral-14b-2512",
+        "size": "small",
+        "speed": "fast",
+        "quality": "good"
+      }
+    ]
+  }
 }

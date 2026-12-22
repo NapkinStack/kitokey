@@ -5,9 +5,8 @@
 #![cfg(unix)]
 
 use std::{
+    collections::HashMap,
     fs,
-    io::{BufRead, BufReader, Write},
-    net::TcpListener,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, mpsc::Receiver},
@@ -18,9 +17,8 @@ use std::{
 use kitokey_shell::{
     model::Published,
     registry::{Hint, Voices},
-    telling::{self, Model, Steps, Told},
+    telling::{self, Model, Offer, Offered, Steps, Told},
 };
-use sha2::{Digest, Sha256};
 
 const MADE: &str = "2026-12-15T10:42:07+01:00";
 
@@ -328,80 +326,99 @@ fn the_lines_shown_bear_the_voice_read_given_first_then_told_else_none() {
     assert_eq!(shown(&folder), vec![None, None, given], "told on another transcript: not read");
 }
 
-/// A played host: answers each request with `body`, gives the request lines it was asked.
-fn played(bodies: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Vec<String>>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let root = format!("http://{}/", listener.local_addr().unwrap());
-    let handle = thread::spawn(move || {
-        let mut asked = Vec::new();
-        for body in bodies {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
-            asked.push(lines.next().unwrap().unwrap());
-            for line in lines {
-                if line.unwrap().is_empty() {
-                    break;
-                }
-            }
-            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
-            let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(&body);
-        }
-        asked
-    });
-    (root, handle)
-}
-
-fn published(root: &str, file: &str, body: &[u8]) -> Published {
-    Published {
-        address: Box::leak(format!("{root}{file}").into_boxed_str()),
+/// The two files as the list names them, and where they are kept, none there.
+fn listed() -> (Voices, tempfile::TempDir) {
+    let file = |name: &str, bytes| Published {
+        address: Box::leak(format!("https://huggingface.co/k2/{name}").into_boxed_str()),
         host: "huggingface.co",
-        bytes: body.len() as u64,
-        sha256: Box::leak(
-            Sha256::digest(body)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-                .into_boxed_str(),
-        ),
-    }
-}
-
-#[test]
-fn the_models_files_are_fetched_from_their_address_checked_and_once() {
-    let (segmentation, embedding) = (b"segmentation".repeat(100), b"embedding".repeat(100));
-    let (root, asked) = played(vec![segmentation.clone(), embedding.clone()]);
-    let entry = Voices {
-        segmentation: published(&root, "model.onnx", &segmentation),
-        embedding: published(&root, "campplus.onnx", &embedding),
+        bytes,
+        sha256: "",
+    };
+    let voices = Voices {
+        segmentation: file("model.onnx", 90),
+        embedding: file("campplus.onnx", 240),
         threshold: 0.5,
         hint: Hint::Exact,
     };
-    let models = tempfile::tempdir().unwrap();
-    let model = telling::fetch(&entry, None, models.path()).unwrap();
+    (voices, tempfile::tempdir().unwrap())
+}
+
+#[test]
+fn the_steps_model_is_here_only_with_both_its_files() {
+    let (voices, models) = listed();
+    assert_eq!(telling::here(&voices, models.path()), None);
+    fs::write(models.path().join("model.onnx"), "s").unwrap();
+    assert_eq!(telling::here(&voices, models.path()), None);
+    fs::write(models.path().join("campplus.onnx"), "e").unwrap();
+    let model = telling::here(&voices, models.path()).unwrap();
     assert_eq!(model.segmentation, models.path().join("model.onnx"));
     assert_eq!(model.embedding, models.path().join("campplus.onnx"));
     assert_eq!(model.threshold, 0.5);
-    assert_eq!(fs::read(&model.segmentation).unwrap(), segmentation);
-    assert_eq!(fs::read(&model.embedding).unwrap(), embedding);
-    assert_eq!(asked.join().unwrap(), ["GET /model.onnx HTTP/1.1", "GET /campplus.onnx HTTP/1.1"]);
-    // Here already: nothing is asked (nothing answers now).
-    assert_eq!(telling::fetch(&entry, None, models.path()).unwrap(), model);
+}
+
+/// #1795: what the page says of the files, from nothing asked to both here — one total, that never goes back.
+#[test]
+fn the_files_not_here_are_offered_and_their_fetch_said_as_one() {
+    let (voices, models) = listed();
+    let on = |file: &str, held| Some((file.to_string(), held, 1000));
+    let offer = |queued, on: Option<(String, u64, u64)>, failed: Option<&str>| {
+        telling::offer(&voices, models.path(), queued, on.as_ref(), failed.map(str::to_string))
+    };
+    let said = |offer: Option<Offer>| offer.map(|offer| (offer.state, offer.missing, offer.held, offer.bytes, offer.said));
+    assert_eq!(said(offer(false, None, None)), Some((Offered::Offer, 330, 0, 330, None)));
+    // Another model on its way, theirs not asked: offered all the same, never waiting.
+    assert_eq!(offer(false, on("ggml.bin", 5), None).unwrap().state, Offered::Offer);
+    assert_eq!(offer(true, on("ggml.bin", 5), None).unwrap().state, Offered::Waiting);
+    assert_eq!(
+        said(offer(true, on("model.onnx", 60), None)),
+        Some((Offered::Coming, 330, 60, 330, None))
+    );
+    // Cut: why, and only once nothing of theirs is asked any more.
+    assert_eq!(
+        said(offer(false, None, Some("cut"))),
+        Some((Offered::Failed, 330, 0, 330, Some("cut".into())))
+    );
+    assert_eq!(said(offer(true, None, Some("cut"))), Some((Offered::Coming, 330, 0, 330, None)));
+    // The first file in its place, its fetch read just before: its bytes counted once. Then between the two files.
+    fs::write(models.path().join("model.onnx"), "s").unwrap();
+    assert_eq!(said(offer(true, on("model.onnx", 90), None)).unwrap().2, 90);
+    assert_eq!(said(offer(true, None, None)), Some((Offered::Coming, 240, 90, 330, None)));
+    assert_eq!(
+        said(offer(true, on("campplus.onnx", 100), None)),
+        Some((Offered::Coming, 240, 190, 330, None))
+    );
+    fs::write(models.path().join("campplus.onnx"), "e").unwrap();
+    assert_eq!(offer(true, on("campplus.onnx", 240), Some("cut")), None);
 }
 
 #[test]
-fn a_file_that_is_not_the_published_one_is_refused_and_not_kept() {
-    let segmentation = b"segmentation".repeat(100);
-    let (root, _) = played(vec![b"another file".to_vec()]);
-    let entry = Voices {
-        segmentation: published(&root, "model.onnx", &segmentation),
-        embedding: published(&root, "campplus.onnx", b"x"),
-        threshold: 0.5,
-        hint: Hint::Exact,
-    };
-    let models = tempfile::tempdir().unwrap();
-    assert!(telling::fetch(&entry, None, models.path()).is_err());
-    assert!(!models.path().join("model.onnx").exists());
+fn a_meetings_voices_wait_until_they_are_made_on_its_transcript() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    let _one = one_at_a_time();
+    assert!(!telling::waits(&folder, true), "no number kept");
+    telling::keep(&folder, 2).unwrap();
+    assert!(telling::waits(&folder, true));
+    assert!(!telling::waits(&folder, false), "the step off");
+    let steps = program(root.path(), WRITES);
+    assert!(steps.made().is_empty());
+    assert_eq!(end(&steps.written(&folder, &model(), true).unwrap().unwrap()), Told::Made);
+    assert!(!telling::waits(&folder, true));
+    assert_eq!(steps.made(), HashMap::from([(folder, 1)]));
+}
+
+#[test]
+fn once_kitokey_quits_no_step_starts() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = meeting(root.path(), Some(MADE));
+    telling::keep(&folder, 2).unwrap();
+    let _one = one_at_a_time();
+    let steps = program(root.path(), WRITES);
+    steps.end();
+    assert!(steps.written(&folder, &model(), true).unwrap().is_none());
+    thread::sleep(Duration::from_millis(300));
+    assert!(runs(root.path()).is_empty());
+    assert!(telling::waits(&folder, true), "made at the next start");
 }
 
 #[test]
