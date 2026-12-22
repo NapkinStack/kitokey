@@ -2,33 +2,78 @@ Start recording
 
 Last week
 Weekly product review
-Sat, Dec 19 · 2:30 PM 
+Sun, Dec 20 · 2:30 PM 
 21 min
 Steering committee Q4
-Thu, Dec 17 · 11:00 AM 
+Fri, Dec 18 · 11:00 AM 
 45 min
 Lumen Studio, quote call
-Tue, Dec 15 · 4:30 PM 
+Wed, Dec 16 · 4:30 PM 
 29 min
-Earlier in December
 Lumen Studio, project kickoff
-Sun, Dec 13 · 10:15 AM 
+Mon, Dec 14 · 10:15 AM 
 24 min
+Earlier in December
 1:1 with Hugo
-Fri, Dec 11 · 2:00 PM 
+Sat, Dec 12 · 2:00 PM 
 30 min
 Weekly team check-in
-Wed, Dec 9 · 9:30 AM 
+Thu, Dec 10 · 9:30 AM 
 25 min
 143 MB
 ·
 6 meetings
 Settings
 Recording
-Listening and writing
+Engines
 Sharing
 Privacy
 General
+Transcription
+
+Turns the sound into text.
+
+On this computer
+Default
+Nothing leaves this computer.
+Ready
+Whisper large v3 turbo
+Change model
+Online service or your server
+The meeting’s sound and its context leave.
+To set up
+Set up…
+Meeting language · Detect automatically
+Voices
+
+Tells the others’ voices apart.
+
+On this computer
+Nothing leaves this computer.
+To download
+3D-Speaker CAM++
+34 MB
+Download
+
+Tell the others’ voices apart
+After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.
+Summary
+
+Writes the summary from the transcript.
+
+On this computer
+Default
+Nothing leaves this computer.
+Ready
+Qwen3 8B
+Change model
+Online service or your server
+Only the text leaves, never the sound.
+To set up
+Set up…
+
+“On this computer” lists the models installed. API keys are stored in your keyring, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.
+
 After a recording
 Do nothing
 The audio is kept. Transcribe it whenever you like.
@@ -36,49 +81,6 @@ Transcribe
 On this computer, offline.
 Transcribe, then summarize
 One after the other. You’ll get a notification when the summary is ready.
-Engines
-
-For each step, choose what does the work: an engine on this computer, an online service, or your own server.
-
-Transcription
-Auto
-On this computer
-Online service
-
-Today, Auto uses an engine on this computer.
-
-Transcription model
-Installed · 874 MB · works offline
- Ready
-Meeting language · Detect automatically
-Summary
-Summary engine
-Auto
-Default
-On this computer
-Ready
-Kitokey picks the best engine on this computer. Recommended. Nothing leaves.
-Details
-On this computer
-Ready
-Private and free. A little slower.
-Details
-Online service
-Online
-Key missing
-Faster. Only the text leaves, never the sound.
-Details
-
-On this computer, nothing is sent
-
-For summaries, on this computer
-
-Save
-
-“On this computer” lists the models installed. API keys are stored in your system keychain, never in a file. Nothing leaves this computer without your consent: a transcription service receives your meetings’ audio and context; a summary service only their text and context.
-
-Tell the others’ voices apart
-After the call, Kitokey asks how many people spoke, then marks each voice on the call’s lines: “Voice 1”, “Voice 2” and so on. On this computer, nothing leaves.
 Formats
 
 The shape a summary is written in: its sections, in their order. One is the default; each meeting can use another.

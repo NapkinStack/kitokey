@@ -113,7 +113,7 @@ def gallery_shown(now: dt.datetime) -> None:
             first = lambda family: family.split(",")[0].strip().strip('"')
             check(f"{short}, {theme}: the titles in Bricolage Grotesque, loaded; the words in the system's face",
                   faces[0] and first(faces[1]) == "Bricolage Grotesque" and "Bricolage" not in faces[2], faces)
-            # D122's engine card (`engineCards()`): its three states, and its groups side by side, each its own.
+            # The engine card (`engineCards()`, D122; `placeCards()`, D223): its three states, its groups side by side, each its own.
             states = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')]"
                                             ".filter((e) => e.getClientRects().length).map((e) => e.dataset.state)")
             check(f"{short}, {theme}: the engine card ready, to download, to set up (D122, D219, D222)",
@@ -122,8 +122,9 @@ def gallery_shown(now: dt.datetime) -> None:
             off = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')].map((c) =>"
                                          " Math.round(c.querySelector('.state').getBoundingClientRect().left - c.querySelector('.name').getBoundingClientRect().left))")
             check(f"{short}, {theme}: each engine card's state under its name", off and set(off) == {0}, off)
-            chosen = ("return [...document.querySelectorAll('#gallery .engine-cards')]"
-                      ".map((g) => g.querySelector('input:checked')?.closest('.engine-card').dataset.engine ?? null)")
+            # By its place in its group: two cards of one group may both be on this computer.
+            chosen = ("return [...document.querySelectorAll('#gallery .engine-cards')].map((g) => {"
+                      " const at = [...g.querySelectorAll('input[type=radio]')].findIndex((r) => r.checked); return at < 0 ? null : at; })")
             before = browser.execute_script(chosen)
             for group in (0, 1):
                 browser.execute_script("const r = document.querySelectorAll('#gallery .engine-cards')[arguments[0]]"

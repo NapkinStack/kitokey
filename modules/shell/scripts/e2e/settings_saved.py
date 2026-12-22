@@ -13,7 +13,7 @@ from selenium.webdriver.support.wait import WebDriverWait
 from e2e.look import shot, shot_themed
 from e2e.page import advanced_unfolded, choose, free, press, tester_click, to_settings
 from e2e.report import check
-from e2e.standins import LLM_MARKER, LLM_MODEL, TEST_CAUSES, WORK, own_engine
+from e2e.standins import TEST_CAUSES, WORK, own_engine
 from e2e.window import Window, read, session, wait_for
 
 
@@ -37,14 +37,14 @@ def settings_saved_at_once(now) -> None:
         checked = browser.execute_script("return document.querySelector('input[name=after]:checked').value")
         check("out of the box, the transcript follows", checked == "transcript", checked)
         offered = [o.text for o in browser.find_elements(By.CSS_SELECTOR, "#model option")]
-        names = [text.split(" (")[0] for text in offered]
+        names = [text.removeprefix("Recommandé · ").split(" (")[0] for text in offered]
         # The services are no longer in this list: « Un service », a step of its own (D95, BG).
         check("the models on this computer are offered, by the names people say", names == ["Whisper large v3 turbo", "Whisper small"], names)
         # Its state and size after it, in brackets, never after a « — » (D124): each file here is 1000 bytes.
         check("each model's option says it installed and its size in brackets, no « — » (D124)",
-              offered == ["Whisper large v3 turbo (installé, 1 ko)", "Whisper small (installé, 1 ko)"], offered)
-        ready = browser.find_element(By.ID, "model-state").text
-        check("the transcription model's state is said at the page's end", "Prêt" in ready and "hors connexion" in ready, ready)
+              offered == ["Recommandé · Whisper large v3 turbo (installé, 1 ko)", "Whisper small (installé, 1 ko)"], offered)
+        ready = browser.execute_script("return [document.querySelector('#engine-cards-transcribe .state')?.innerText.trim(), document.getElementById('model-state').checkVisibility()]")
+        check("the transcription model here: « Prêt », said once, on its card (D223)", ready == ["Prêt", False], ready)
         # Each change is saved, then the page is drawn again: the next acts on the new one.
         # The page drawn again under the driver — the window coming back to the front draws it anew,
         # the desktop being in use —: the gesture made again on the new one.
@@ -337,22 +337,14 @@ def settings_saved_at_once(now) -> None:
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-here"))
-        press(browser, "minutes-here")
         offered = browser.execute_script("return [!!document.getElementById('minutes'), [...document.querySelectorAll('#minutes-service option')].map(o => o.textContent)]")
         check(
             "who can write the minutes: Kitokey's own engine here, no list of another engine's models; the online services by name (D219)",
-            offered == [False, ["OpenRouter", "OpenAI", "Mistral"]] and browser.find_element(By.ID, "minutes-save").is_displayed(),
+            offered == [False, ["OpenRouter", "OpenAI", "Mistral"]] and browser.find_element(By.ID, "minutes-here").is_selected(),
             offered,
         )
-        # Chosen, never saved by itself: what is chosen is saved on the word (D25).
-        time.sleep(1)
-        unsaid = browser.find_element(By.ID, "minutes-unsaved")
-        browser.execute_script("document.getElementById('minutes-save').scrollIntoView({block: 'center'})")
-        shot(browser, "8-minutes-unsaved")
-        # D157, S8: reached by Tab from just under the window's edge, « Enregistrer » comes into view with its ring whole
+        # D157, S8: reached by Tab from just under the window's edge, a card's button comes into view with its ring whole
         # (WCAG 2.4.11) — the focused control's scroll margin, not the browser's least scroll.
-        # D149: the cards' « Détails » come between the way and the list, in the reading order (WCAG 2.4.3);
-        # the last, the service's card's, is the stop before « Enregistrer ».
         # S8 holds for every stop: each is reached by Tab from its own stop before, put just under the window's edge.
         ring_whole = ("const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e);"
                       " const reach = (parseFloat(s.outlineWidth) || 0) + (parseFloat(s.outlineOffset) || 0);"
@@ -366,30 +358,13 @@ def settings_saved_at_once(now) -> None:
             time.sleep(0.5)
             return browser.execute_script(ring_whole)
 
-        got = tabbed_from_under("engine-write-2-details", "minutes-save")
-        check("by Tab from under the window's edge, « Enregistrer » comes into view with its ring whole (D157, S8)",
-              got[0] == "minutes-save" and got[1] >= 0 and got[2] <= got[3], got)
-        got = tabbed_from_under("minutes-here", "engine-write-1-details")
-        check("by Tab from under the window's edge, the card's « Détails » comes into view with its ring whole (D157, S8; D149)",
-              got[0] == "engine-write-1-details" and got[1] >= 0 and got[2] <= got[3], got)
-        check(
-            "Kitokey's own engine chosen is not saved by itself; who still writes them is said",
-            "minutes_" not in window.file.read_text() and unsaid.is_displayed() and unsaid.text == "Non enregistré : aucun compte rendu ne sera rédigé d’ici là.",  # U+00A0 read as a space
-            (window.file.read_text(), unsaid.text),
-        )
-        before = browser.find_element(By.ID, "minutes-save")
-        before.click()
-        WebDriverWait(browser, 5).until(staleness_of(before))
-        local = wait_for(browser, lambda b: LLM_MODEL in window.file.read_text(), 5)
-        check(
-            "Kitokey's own engine is saved on the word, by its marker, nothing left unsaid (D219)",
-            local and f'minutes_provider = "{LLM_MARKER}"' in window.file.read_text() and not browser.find_element(By.ID, "minutes-unsaved").is_displayed(),
-            window.file.read_text(),
-        )
+        for before, target, named in (("minutes-here", "minutes-change", "Changer de modèle"), ("minutes-change", "minutes-setup", "Configurer…")):
+            got = tabbed_from_under(before, target)
+            check(f"by Tab from under the window's edge, « {named} » comes into view with its ring whole (D157, S8; D223)",
+                  got[0] == target and got[1] >= 0 and got[2] <= got[3], got)
         # A server of the person's own on this computer: Tester asks kitokey-summary about it, no key sent.
-        saved = window.file.read_text()
-        window.file.write_text(saved.replace(f'minutes_provider = "{LLM_MARKER}"', 'minutes_provider = "http://127.0.0.1:9/v1"')
-                               .replace(f'minutes_model = "{LLM_MODEL}"', 'minutes_model = "mistral:7b"'))
+        saved = window.file.read_text() if window.file.exists() else ""
+        window.file.write_text(f'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral:7b"\n{saved}')
         # The page drawn anew from the file just written: its last drawing waited out, so that the
         # old Tester, hidden, is never the one pressed (as #302 found of the agreement page).
         browser.execute_script("location.hash = '#/'")

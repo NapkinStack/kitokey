@@ -1711,17 +1711,17 @@ fn broken(text: &str) -> Vec<&'static str> {
 /// The sentences right to keep against a rule of D124, each by its key, with its reason: an action
 /// in progress or an entry that opens a dialog keeps its « … » (V3, GNOME HIG and Apple HIG); a raw
 /// value shown under « Avancé », « Détails » or the developer mode keeps it (V1). Never a pattern.
-const KEPT: [(&str, &str, &str); 32] = [
+const KEPT: [(&str, &str, &str); 36] = [
+    ("model", r#"window.place_change[0] "Change model""#, "D218's words (D223)"),
+    ("model", r#"window.place_change[0] "Changer de modèle""#, "D218's words (D223)"),
+    ("ellipsis", r#"window.place_set_up[0] "Set up…""#, "opens a form (D223)"),
+    ("ellipsis", r#"window.place_set_up[0] "Configurer…""#, "opens a form (D223)"),
     (
         "ellipsis",
         r#"window.seeking[0] "Searching…""#,
         "an action in progress, the search still reading (D127 c2)",
     ),
-    (
-        "ellipsis",
-        r#"window.seeking[0] "Recherche…""#,
-        "an action in progress, the search still reading (D127 c2)",
-    ),
+    ("ellipsis", r#"window.seeking[0] "Recherche…""#, "a search still reading (D127 c2)"),
     (
         "ellipsis",
         r#"window.version_forget[0] "Delete…""#,
@@ -2157,7 +2157,7 @@ fn the_review_s_wording_is_what_the_window_says_in_french() {
         (french.list.undated, "Sans date"),
         (french.minutes.chip_awaiting, "Accord requis"),
         (french.minutes.minutes_waiting, "En attente · {} avant"),
-        (french.settings.minutes_unsaved, "Non enregistré\u{a0}: {} reste utilisé."),
+        (french.settings.place_text_leaves, "Seul le texte part, jamais le son."),
         (
             french.settings.test_sends,
             "Le test envoie une courte phrase à {}, rien de vos réunions.",
@@ -3104,20 +3104,20 @@ fn a_summary_too_long_for_a_channel_offers_its_copy_never_an_export_the_page_lac
     }
 }
 
+/// #1355, D223: a writer gets the text alone; a transcriber the sound and its context (`docs/privacy.md`): said, each (V8).
 #[test]
 fn the_online_card_says_what_leaves_for_its_job_in_both_languages() {
-    // #1355: a summary service gets the text alone; a transcription service gets the audio, once
-    // agreed. The transcription engine's « Online » card never promises the sound stays (V8).
-    for language in BOTH {
-        let window = serde_json::to_value(words::window(language)).unwrap();
-        let writing = window["engine_online_says"].as_str().unwrap_or_default();
-        let hearing = window["engine_online_hears_says"].as_str().unwrap_or_default();
-        let (text, audio, never) = match language {
-            Language::French => ("Seul le texte part", "L’audio part", "jamais le son"),
-            Language::English => ("Only the text leaves", "audio goes", "never the sound"),
-        };
+    for (language, text, never, sound, context) in [
+        (Language::French, "Seul le texte part", "jamais le son", "Le son", "le contexte"),
+        (Language::English, "Only the text leaves", "never the sound", "sound", "context"),
+    ] {
+        let said = words::window(language).settings;
+        let (writing, hearing) = (said.place_text_leaves, said.place_sound_leaves);
         assert!(writing.contains(text) && writing.contains(never), "{language:?} write: {writing:?}");
-        assert!(hearing.contains(audio), "{language:?} transcribe: {hearing:?}");
+        assert!(
+            hearing.contains(sound) && hearing.contains(context),
+            "{language:?} transcribe: {hearing:?}"
+        );
         assert!(
             !hearing.contains(never) && !hearing.contains(text),
             "{language:?} transcribe: {hearing:?}"

@@ -2388,7 +2388,7 @@ fn a_component_takes_no_global_class_and_sits_as_v5_sets_it() {
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "width").as_deref(), Some("16px"));
     assert_eq!(given(COMPONENTS, ".chip.warning > svg", "height").as_deref(), Some("16px"));
     assert_eq!(given(COMPONENTS, ".toast", "bottom").as_deref(), Some("var(--sp-3)"));
-    assert_eq!(given(COMPONENTS, ".engine-card input", "align-self").as_deref(), Some("center"));
+    assert_eq!(given(COMPONENTS, ".engine-card input", "align-self").as_deref(), Some("start"));
     // Read by its selector as written: `bodies_of` unfolds `:is()`, which would cut `:has()`.
     let edged = rules(COMPONENTS)
         .into_iter()

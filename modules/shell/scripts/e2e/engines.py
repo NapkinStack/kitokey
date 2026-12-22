@@ -505,13 +505,13 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         check("the card's engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
               anew and browser.execute_script(focused) == "llm-fetch", [anew, browser.execute_script(focused)])
         browser.find_element(By.ID, "settings-link").click()
-        wait_for(browser, lambda b: b.find_elements(By.ID, "offered-toggle"), 10)
-        press(browser, "offered-toggle")
-        item = "return document.querySelector('#offered li[data-by]')?.innerText || ''"
+        wait_for(browser, lambda b: b.find_elements(By.ID, "minutes-offered"), 10)
+        item = "return document.querySelector('#minutes-offered li[data-by]')?.innerText || ''"
         listed = wait_for(browser, lambda b: b.find_elements(By.ID, "offered-llm"), 10)
-        check("Settings' list, its model not here: the engine offered (D143)", listed, browser.execute_script(item))
+        check("Settings, the minutes' block, its model not here: the engine offered, nothing to unfold (D143, D223)",
+              listed and browser.execute_script("return document.getElementById('offered-llm').checkVisibility()"), browser.execute_script(item))
         browser.execute_script("const b = document.getElementById('offered-llm'); b.focus(); b.dataset.old = '1';"
-                               "document.querySelector('#offered li[data-by]').dataset.kind = ''")
+                               "document.querySelector('#minutes-offered li[data-by]').dataset.kind = ''")
         anew = wait_for(browser, lambda b: b.execute_script("return document.getElementById('offered-llm')?.dataset.old === undefined"), 5)
         check("Settings' engine button drawn anew by a later reading: the focus still on it (WCAG 2.4.3, #1461)",
               anew and browser.execute_script(focused) == "offered-llm", [anew, browser.execute_script(focused)])
