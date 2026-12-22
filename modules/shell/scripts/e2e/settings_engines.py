@@ -158,8 +158,8 @@ def engine_cards_drawn(now: dt.datetime) -> None:
 
 
 def disclosures_alike(now: dt.datetime) -> None:
-    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails » in Settings,
-    « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
+    """DS. D156, criterion 2 (design audit F5): every `details > summary` — an engine card's « Détails », read in the
+    gallery (Settings' cards have none since D223), « Détails de la réunion » on a meeting's page — leads with the same disclosure glyph, Lucide's chevron, the browser's
     marker gone; Settings' sections 16 px apart in each tab (v5: `p-settings`, GNOME's boxed lists). In French."""
     print("DS. One disclosure glyph in Settings and on a meeting's page; Settings' sections 16 px apart (D156)")
     meetings = WORK / "disclosures"
@@ -179,7 +179,7 @@ def disclosures_alike(now: dt.datetime) -> None:
              " return [p.id, g.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - g[i].getBoundingClientRect().bottom))]")
     with Window(meetings, "fr_FR.UTF-8", "reminder = false\n") as browser:
         browser.execute_script("location.hash = '#/settings/listening'")
-        wait_for(browser, lambda b: b.execute_script(summaries), 10)
+        wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-transcribe"), 10)
         in_settings = browser.execute_script(summaries)
         gaps = []
         for key in ["recording", "listening", "sharing", "storage", "general"]:
@@ -193,9 +193,12 @@ def disclosures_alike(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "meeting-details"), 10)
         tab_for(browser, "meeting-details")
         on_page = browser.execute_script(summaries)
-        seen = in_settings + on_page
-        check("every details > summary, an engine card's in Settings and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
-              bool(in_settings) and any(where == "meeting-details-summary" for where, *_ in on_page)
+        browser.execute_script("location.hash = '#/gallery'")
+        wait_for(browser, lambda b: b.execute_script("return !!document.querySelector('#gallery .engine-card details')"), 10)
+        in_gallery = browser.execute_script(summaries)
+        seen = in_settings + on_page + in_gallery
+        check("every details > summary, an engine card's and « Détails de la réunion », leads with the one disclosure glyph, no marker of the browser's (D156)",
+              bool(in_gallery) and any(where == "meeting-details-summary" for where, *_ in on_page)
               and all(glyph == "glyph disclosure" and tag == "svg" and shown != "list-item" for _, glyph, tag, shown in seen), seen)
 
 

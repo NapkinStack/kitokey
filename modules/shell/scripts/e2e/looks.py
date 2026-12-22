@@ -122,8 +122,9 @@ def gallery_shown(now: dt.datetime) -> None:
             off = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')].map((c) =>"
                                          " Math.round(c.querySelector('.state').getBoundingClientRect().left - c.querySelector('.name').getBoundingClientRect().left))")
             check(f"{short}, {theme}: each engine card's state under its name", off and set(off) == {0}, off)
-            chosen = ("return [...document.querySelectorAll('#gallery .engine-cards')]"
-                      ".map((g) => g.querySelector('input:checked')?.closest('.engine-card').dataset.where ?? null)")
+            # By its place in its group: two cards of one group may both be on this computer.
+            chosen = ("return [...document.querySelectorAll('#gallery .engine-cards')].map((g) => {"
+                      " const at = [...g.querySelectorAll('input[type=radio]')].findIndex((r) => r.checked); return at < 0 ? null : at; })")
             before = browser.execute_script(chosen)
             for group in (0, 1):
                 browser.execute_script("const r = document.querySelectorAll('#gallery .engine-cards')[arguments[0]]"
