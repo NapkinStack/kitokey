@@ -322,3 +322,19 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
    drawn by its background, opts out as a voice's mark does (D230, CSS Color Adjust 1 §3.1). */
 @media (forced-colors: active) { .recording-bar { border: 1px solid CanvasText; } }
 @media (forced-colors: active) { .recording-bar .stop-square { forced-color-adjust: none; } }
+
+/* D222, D218's screens 8 and 9: a model's download — its size, its box, « Cancel » after it, that slot kept while idle so
+   the box never moves (D174) —, and the sidebar's line while the engines arrive. */
+/* One width, idle or coming, as D218's column: the bytes said beside it never send it to another line, nor, on two lines in a
+   narrow window, move its box. */
+.fetch { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); width: min(100%, 26rem); min-height: 44px; margin-inline-start: auto; }
+.fetch > :not(.fetch-size) { flex: none; }
+.fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
+.fetch > .fetch-slot { width: 32px; flex: none; }
+.engines-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--color-sunken); font-size: var(--fs-small); }
+.engines-line > svg { color: var(--color-accent); }
+.engines-line[data-kind="stopped"] > svg { color: var(--color-warning); }
+.engines-line > .what { flex: 1 1 0; min-width: 0; }
+.engines-line > .share { font-variant-numeric: tabular-nums; }
+.engines-line > .track { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--color-divider); overflow: hidden; }
+.engines-line > .track > .done { display: block; height: 100%; width: 0; background: var(--color-accent); }

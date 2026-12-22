@@ -233,6 +233,9 @@ button.who:hover { text-decoration: underline; }
 .said .name, .row > .name { font-weight: 600; }
 .says { color: var(--soft); font-size: 14px; margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* A row that holds a model's download (D222): the control's own width kept, the words beside it giving way. */
+.row:has(.fetch) > .said { flex-basis: 160px; }
+.row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
 select { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--surface); color: var(--ink); font: inherit; }
 select:hover { border-color: var(--edge); }
 .warn { padding: 12px 16px; color: var(--ink); }
@@ -525,18 +528,12 @@ body.small-window .check-sound::backdrop { background: transparent; }
 .making-state .by { color: var(--soft); font-size: 14px; }
 .making-state.failed { background: transparent; border: 1px solid var(--edge); }
 .making-state .detail { flex-basis: 100%; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
-/* Where the summary engine comes from, under its button, never in it (#1461). */
-.llm-from { color: var(--soft); font-size: var(--fs-small); }
-.making-state .llm-from { flex-basis: 100%; }
-#offered .llm-from { display: block; margin-top: var(--sp-1); }
 /* D165: Settings' model, its caption on a line of its own under the button, the button at the row's end — the box
    the fetch is measured in moves with no word around it. */
 #model-state { flex-wrap: wrap; }
-#model-state > .llm-from { flex-basis: 100%; text-align: end; }
 /* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
    row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
 #offered > .row { align-items: flex-start; }
-#offered .state .says[id$="-far"] { display: block; margin-top: var(--sp-1); color: var(--soft); font-size: var(--fs-small); }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
@@ -858,7 +855,6 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
 .kinds .tile .glyph, .send-to .glyph, #destinations .glyph, .service-mark .glyph { width: 16px; height: 16px; flex: none; }
 #destinations li > .brand-mark, #destinations li > .glyph { align-self: center; margin-right: 8px; }
 .send-to { display: inline-flex; align-items: center; gap: 8px; }
-#model-fetch .brand-mark { margin-right: 8px; vertical-align: -3px; }
 .with-mark { display: flex; align-items: center; gap: 8px; }
 .with-mark select { flex: 1 1 auto; min-width: 0; }
 /* A summary's section with nothing in it (#1234): said, in the soft colour. */

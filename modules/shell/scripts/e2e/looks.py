@@ -116,8 +116,8 @@ def gallery_shown(now: dt.datetime) -> None:
             # D122's engine card (`engineCards()`): its three states, and its groups side by side, each its own.
             states = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')]"
                                             ".filter((e) => e.getClientRects().length).map((e) => e.dataset.state)")
-            check(f"{short}, {theme}: the engine card ready, to download, its key missing (D122, D219)",
-                  {"ready", "download", "key"} <= set(states) and "install" not in states, states)
+            check(f"{short}, {theme}: the engine card ready, to download, to set up (D122, D219, D222)",
+                  {"ready", "download", "setup"} <= set(states) and "install" not in states, states)
             # Each card's words in one column, the radio alone in its own: its state under its name, never beside the radio.
             off = browser.execute_script("return [...document.querySelectorAll('#gallery .engine-card')].map((c) =>"
                                          " Math.round(c.querySelector('.state').getBoundingClientRect().left - c.querySelector('.name').getBoundingClientRect().left))")
