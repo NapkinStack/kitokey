@@ -143,6 +143,23 @@ COVERED = ("const i = document.getElementById(arguments[0]); if (!i) return 'no 
            " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return i.contains(e) ? null : (e?.outerHTML ?? 'nothing').slice(0, 160)")
 
 
+def readings_held(browser, command: str) -> None:
+    """The page's own `command` asked of the shell, held from now until `readings_released`: a race made certain (#906).
+    The shell is still reached by a check through `window.__real`."""
+    browser.execute_script(
+        "if (!window.__real) { const t = window.__TAURI__, core = t.core, real = core.invoke.bind(core);"
+        " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, {invoke: (c, a, o) =>"
+        " c === window.__holding && window.__hold ? window.__hold.then(() => real(c, a, o)) : real(c, a, o)});"
+        " const top = Object.assign({}, t, {core: held}); try { window.__TAURI__ = top; } catch (x) {}"
+        " if (window.__TAURI__ !== top) Object.defineProperty(window, '__TAURI__', {configurable: true, writable: true, value: top});"
+        " window.__real = real; }"
+        " window.__holding = arguments[0]; window.__hold = new Promise((r) => { window.__release = r; });", command)
+
+
+def readings_released(browser) -> None:
+    browser.execute_script("window.__release(); window.__hold = null")
+
+
 def press(browser, element_id: str) -> None:
     """A click on the page as it is: drawn again under the driver, the element is found afresh;
     found before it can be clicked — shown, laid out — it is clicked a moment later (#510). Still covered
