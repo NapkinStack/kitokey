@@ -343,7 +343,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         check("the sidebar's « Annuler » then « Reprendre » pressed at the keyboard, then the download ended: the focus on what takes the button's place, "
               "then on the control after the line, never on the page's start (D222 3, WCAG 2.4.3)",
               focus == ["engines-resume", "engines-cancel", "settings-link"], focus)
-        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: 'Qwen3-8B-Q4_K_M.gguf'})")
         again = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
         check("a model cancelled while it waited its turn, asked for again: it comes whole, its cancel holds no more (D222 3)", again, asked)
     monitor.terminate()
@@ -373,12 +373,14 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         shares = [share for _, share in said]
         check("several models one after the other: the sidebar's share is of them all, it never goes back nor leaves between two (D222 3)",
               whole(folder, bodies) and len(set(shares)) > 5 and shares == sorted(shares) and max(shares) > 80, shares)
+        saved = window.file.read_text() if window.file.exists() else ""
+        check("the first run gone through, nothing chosen: no model named in settings.toml, so that « Recommandé » follows this computer (D226, D224)",
+              "minutes_provider" not in saved and "minutes_model" not in saved, saved)
         # Each deleted at the keyboard: the focus stays in its row, on the download it offers again (D222 2, WCAG 2.4.3).
         press(browser, "settings-link")
         wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)
         press(browser, "transcription-here")
         press(browser, "offered-toggle")
-        press(browser, "minutes-change")
         qwen = "Qwen3-8B-Q4_K_M.gguf"
         needs = "Les comptes rendus écrits sur cet ordinateur en ont besoin."
         waits = "attendront son téléchargement"
@@ -387,7 +389,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script("return document.getElementById(arguments[0])?.getClientRects().length > 0", f"delete-{name}"), 10)
             entered(f"delete-{name}")
             wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role === 'cancel'"), 5)
-            dialog = browser.execute_script("return document.querySelector('dialog[open] p')?.textContent ?? ''")
+            dialog = browser.execute_script("return document.activeElement?.closest('dialog')?.querySelector('p')?.textContent ?? ''")
             ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
             gone = wait_for(browser, lambda _: not (folder / name).exists(), 5)
             wait_for(browser, lambda b: on(b) == control, 5)
@@ -396,20 +398,23 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             check(f"{name} deleted at the keyboard, {case}: what follows said, the focus then on {control}, and it stays there (D222 2, WCAG 2.4.3)",
                   gone and on(browser) == control and said in dialog, (dialog, gone, on(browser)))
 
-        deleted(qwen, "offered-llm", needs, "nothing else coming")
+        # The minutes' model, on its card in « Changer de modèle » (D224): the focus stays in the dialog, on that model.
+        press(browser, "minutes-change")
+        deleted(qwen, f"model-suggested-{qwen}", needs, "in the models' dialog")
+        press(browser, "model-choice-cancel")
         deleted(kept["model.bin"], f"fetch-{kept['model.bin']}", waits, "nothing else coming")
         # Another model coming, the row's download waits: the focus on the row itself, never on another's deletion.
-        (folder / qwen).write_bytes(bodies[qwen])
-        pace["seconds"] = 0.5
+        (folder / kept["model.bin"]).write_bytes(bodies["model.bin"])
+        pace["seconds"] = 2
         browser.execute_script("refresh()")
-        browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept["model.bin"])
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: arguments[0]})", qwen)
         busy = wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching !== null)"), 10)
-        deleted(qwen, f"row-{qwen}", needs, "another model coming")
+        deleted(kept["model.bin"], f"row-{kept['model.bin']}", waits, "another model coming")
         # The row is no stop of Tab, so RINGS does not reach it: its ring read here, the outside family's (D162).
         ring = browser.execute_script(TOKEN_COLOUR + "const e = document.activeElement, s = getComputedStyle(e);"
                                       " return [e.id, s.outlineStyle, s.outlineWidth, s.outlineOffset, s.outlineColor === token('--color-accent'), s.outlineColor]")
         check("the row that holds the focus ringed as the other controls, 2 px of the accent, 2 px out (D222 2, D162, WCAG 1.4.11)",
-              ring[:5] == [f"row-{qwen}", "solid", "2px", "2px", True], ring)
+              ring[:5] == [f"row-{kept['model.bin']}", "solid", "2px", "2px", True], ring)
         check("the other model still coming then", busy and browser.execute_script("return readMakings().then(() => makings.model_fetching !== null)"))
     pace["seconds"] = 0.5
     window, folder = started("one-less", welcomed=False)
@@ -427,7 +432,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
               following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80 and resume, (first, shares, bool(resume)))
     window, folder = started("another", welcomed=True)
     with window as browser:
-        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
+        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: 'Qwen3-8B-Q4_K_M.gguf'})")
         coming = wait_for(browser, lambda b: b.execute_script(line), 10)
         came = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 20)
         # Time for its fetch to be over for the shell too.
