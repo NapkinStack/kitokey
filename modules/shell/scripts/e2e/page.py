@@ -347,18 +347,22 @@ def version_back(browser, step: str, place: int = 0) -> None:
     press(browser, f"{step}-made-current-{place}")
 
 
+def model_used(browser, change: str, model: str) -> None:
+    """A « Changer de modèle » pressed, by its button's id, then a model used, by its id — a file's name, a service's model."""
+    press(browser, change)
+    listed = ("return [...document.querySelectorAll('dialog.model-choice[open] input')].map((i) => i.value)")
+    wait_for(browser, lambda b: b.execute_script(listed), 10)
+    if model not in browser.execute_script(listed):
+        press(browser, "model-choice-others")
+    browser.execute_script("[...document.querySelectorAll('dialog.model-choice[open] input')].find((i) => i.value === arguments[0]).click()", model)
+    press(browser, "model-choice-use")
+    wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "dialog.model-choice"), 3)
+
+
 def redo_choose(browser, place: str, model: str | None = None) -> None:
-    """A place's card, `here` or `online`, checked in Refaire's dialog; `model`: chosen first by « Changer de modèle »,
-    by its id — a Whisper file's name, a service's model."""
+    """A place's card, `here` or `online`, checked in Refaire's dialog; `model`: chosen first by « Changer de modèle »."""
     if model is not None:
-        press(browser, f"redo-{place}-change")
-        listed = ("return [...document.querySelectorAll('dialog.model-choice[open] input')].map((i) => i.value)")
-        wait_for(browser, lambda b: b.execute_script(listed), 10)
-        if model not in browser.execute_script(listed):
-            press(browser, "model-choice-others")
-        browser.execute_script("[...document.querySelectorAll('dialog.model-choice[open] input')].find((i) => i.value === arguments[0]).click()", model)
-        press(browser, "model-choice-use")
-        wait_for(browser, lambda b: not b.find_elements(By.CSS_SELECTOR, "dialog.model-choice"), 3)
+        model_used(browser, f"redo-{place}-change", model)
     browser.execute_script("document.getElementById(arguments[0]).click()", f"redo-engine-{place}")
 
 
