@@ -109,7 +109,7 @@ deliverables:
     state: ready
     acceptance:
       - "Given the signed list, when it is read, then each minutes model on this computer says the memory it needs; given a computer reporting less than Qwen3-8B's entry needs, « Recommended » is the smaller entry, and it is what the first start fetches (D221); held by the shell's tests, the memory stood in"
-      - "Given the signed list, when it is read, then it holds three minutes models on this computer, Qwen3-4B, Qwen3-8B and Qwen3-14B (Q4_K_M, from Qwen's official repositories), each with its bytes and SHA-256 read at the source and the memory it needs, calculated in writing (weights, context, margin); Qwen3-8B is « Recommended », and Qwen3-4B where the computer reports less memory than Qwen3-8B needs; held by the registry's tests, the memory stood in"  # amended 2026-12-22, decided by the decider: a measure on one machine no longer rules out a proven model
+      - "Given the signed list, when it is read, then it holds three minutes models on this computer, Qwen3-4B, Qwen3-8B and Qwen3-14B (Q4_K_M, from Qwen's official repositories) — save one with a known defect of quality, seen in a run or reported, that does not depend on the computer, and the pull request then says so —, each with its bytes and SHA-256 read at the source and the memory it needs, calculated in writing (weights, context, margin); Qwen3-8B is « Recommended », and Qwen3-4B where the computer reports less memory than Qwen3-8B needs; held by the registry's tests, the memory stood in"  # amended 2026-12-22, decided by the decider: a measure on one machine no longer rules out a proven model
   - id: D227
     title: "The first run is three screens, each skippable: the promise while the models arrive, the sound checked by itself, ready"
     module: shell
@@ -215,20 +215,22 @@ deliverables:
     acceptance:
       - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with the service's address and model, its key read from the environment as transcription's is (ADR-0013), then the service is asked for that number of voices, its turns go through the one alignment, and `voices.json` is valid `voices/v1` naming the service and its model; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service, red on main today"
       - "Given every request the fake service and its upload address received, when they are read, then they hold the call's track and the number of voices alone: no sound of the microphone's track, no name, title, context, transcript nor folder name; the key goes to the service's address only, never to the upload address, a file or a log; an address without TLS is refused unless it is this computer's; held by the module's tests"
-      - "Given the service's answer read, or the job failed, when the step ends, then it has asked the service to delete the uploaded sound and the job's result; a deletion refused is logged and does not undo the voices told; held by the module's tests"
+      - "Given the service's answer read, or the job failed, when the step ends, then it has asked the service to delete the uploaded sound and the job's result; a deletion refused is logged and does not undo the voices told; given no answer in time, it asks for the same deletions, and one refused because the job still runs (HTTP 409) is logged and not asked again: the service deletes the sound itself within 48 hours, as it does when the step is stopped midway; held by the module's tests, the fake service answering 409"
+      - "Given a service that tells another number of voices than the one asked, when the step ends, then the voices are written as told, and the program's `written` line says how many there are, the service's own warning noted in the log without its text; held by the module's tests"
       - "Given a key refused, no subscription, too many requests, no answer in time, a failed job or an answer that cannot be read, when the step ends, then it fails with a reason of its own for each, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
   - id: D239
     title: "Settings › Engines offers the online service for the voices, its warning read first, its key in the system's keyring"
     module: shell
     state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's; after D223 and D238
     acceptance:
-      - "Given Settings' voices block, when it opens, then its second card is D218's board 1, « On this computer » still checked by default and « To set up » while no key is kept; held by the e2e, its shots beside D218's, red on main today"
-      - "Given the service chosen, when it is not agreed yet, then a warning says, before anything is sent, that the call's sound — the other participants' voices — and the number of voices are sent, never the microphone's sound nor a name, and names the service, its hosts and where it processes and keeps them; declined, the voices stay told on this computer and no request leaves; held by the e2e with a fake service and `tests/words.rs` in both languages"
-      - "Given a meeting said confidential, when its voices are told, then they are told on this computer whatever Settings chose, and the fake service receives nothing (D60); held by the shell's tests"
-      - "Given the service failing for any of D238's reasons, when the meeting's page is shown, then it says so in one sentence with what to do, the transcript is whole, its lines keep « Les autres » and the step can be run again; nothing is sent to another place instead; held by the e2e"
+      - "Given Settings' voices block, when it opens, then its second card is D218's board 1 but for two sentences — its title says « Online service », no address of the person's own being offered, and « Only the sound leaves. » says that the call's sound and the number of voices leave —, « On this computer » still checked by default and « To set up » while no key is kept; held by the e2e, its shots beside D218's, red on main today"
+      - "Given the service chosen, when it is not agreed yet, then a warning says, before the choice takes effect and anything is sent, that the call's sound — the other participants' voices — and the number of voices are sent, never the microphone's sound nor a name, names the service and its hosts, says that the sound is kept in the EEA and may be processed outside it, and that Kitokey asks for the sound and the result to be deleted at once, the service deleting them itself within 48 and 24 hours otherwise; declined, the voices stay told on this computer and no request leaves; held by the e2e with a fake service and `tests/words.rs` in both languages"
+      - "Given a meeting said confidential, when its voices are told, then they are told on this computer whatever Settings chose, and the fake service receives nothing (D60); held by the shell's tests and by the e2e"
+      - "Given the service failing for any of D238's reasons, when the meeting's page is shown, then it says so in one sentence with what to do, the transcript is whole, its lines keep « Les autres » and the step can be run again; nothing is sent to another place instead; the sentence is announced without moving the focus (WCAG 4.1.3); held by the e2e"
+      - "Given another number of voices told than the one asked, when the meeting's page is shown, then it says both numbers in one sentence; held by the e2e with the fake service"
       - "Given the key, when it is kept, then it is in the system's keyring under an account of its own and nowhere in the settings file or the logs; held by the shell's tests"
       - "Given the merge, when `docs/privacy.md` and `docs/store/listing.md` are read in both languages, then the first names the service, its hosts, what is sent and how long it is kept, and the second says nothing it makes untrue; held by the sheet's scenario that reads them"
-      - "Given the card, the key's field and the warning, when axe-core reads them in both languages and themes, then it finds no violation, each is done by keyboard, and the layout audit finds no overlap (D157); held by the e2e"
+      - "Given the card, the key's field and the warning, and the failure's sentence on the meeting's page, when axe-core reads them in both languages and themes, then it finds no violation, each is done by keyboard, the focus goes into the warning as it opens and back to the control that opened it as it closes (WCAG 2.4.3), and the layout audit finds no overlap (D157); held by the e2e"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -388,8 +390,9 @@ meeting says where its stand-in runs. It replaces the « Refaire » dialog's row
 
 ADR-0025 decision 3, the audit's 1d. Its second criterion was amended on 2026-12-22, decided by the decider: it asked
 that a smaller model pass the minutes' bench on one laptop before it is listed. One laptop does not stand for the
-computers Kitokey is sold for, so a time measured on it no longer removes a model. A defect of quality that does not
-depend on the computer still does: gemma-3-4b stays out (it repeats itself and gives no valid time). Not measured:
+computers Kitokey is sold for, so a time measured on it no longer removes a model. A known defect of quality, seen in
+a run or reported, that does not depend on the computer still does: gemma-3-4b stays out (it repeats itself and gives
+no valid time). No run of the bench is asked for each model: the market has tried them. Not measured:
 Qwen3-14B has never been run by the project. The files in the bucket and the list's signature are the decider's
 gestures (*What needs a person*).
 
@@ -451,11 +454,11 @@ One service first, **pyannoteAI**, `precision-3` *(framer, to confirm)*. Both re
 | | pyannoteAI | Mistral, Voxtral Mini Transcribe 3 |
 |---|---|---|
 | Takes the number of voices, which Kitokey asks | Yes, `numSpeakers`; a warning when it cannot honour it [1] | No such field found [5] |
-| What it returns | Turns only, also without overlap (`exclusive`) [1]: what `Diarizer` answers | A transcript with a speaker on each segment [5]: the call transcribed a second time |
+| What it returns | Turns only, also without overlap (`exclusive`) [1]: what `Diarizer` answers | A transcript, its segments with a speaker, a field given as optional [5]: the call transcribed a second time |
 | Longest audio | 24 h, 1 GiB [2] | 3 h, said for the version before [6] |
 | Where | API and storage in the EEA; the computing in any region by default, in the EEA only once the person sets it in their account [3] | Any location by default; an EU address exists, transcription there not confirmed [7] |
-| Kept | Sound 48 h at most, result 24 h, both deletable at once [3] | Period not found; zero retention excludes preview models, which this one is [8] |
-| Trains on it | Never [3] | Allowed by its addendum unless the customer opts out [9] |
+| Kept | Sound 48 h at most, result 24 h, both deletable at once [3] | No period of its own for the sound: personal data for the agreement's duration [9]; zero retention excludes preview models, which this one is [8] |
+| Trains on it | Never [3] | Allowed on personal data by its addendum unless the customer opts out [9] |
 | Price | about 0.11 € an hour, in a plan from 19 € a month [4] | $0.21 an hour, no plan found [10] |
 
 Against pyannoteAI: a monthly plan, one more account to open, and a region of computing Kitokey can neither set nor
@@ -518,7 +521,8 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 
 **Not blocking:**
 1. The appetite: two weeks *(framer, to confirm)*. At the circuit breaker, cut in this order: D231, D230, D232,
-   D226, D239 then D238 *(framer, to confirm)*, D140 (deferred again without Apple's validation), D228's third criterion, D224 (the model then chosen in the
+   D226, D239 then D238 — both when D239 is cut before D238 is merged, which alone gives the person nothing —
+   *(framer, to confirm)*, D140 (deferred again without Apple's validation), D228's third criterion, D224 (the model then chosen in the
    card's menu), D225's second criterion.
 2. #975: each system's own word for where a key is kept *(framer, to confirm)*.
 3. PDR-0012 decision 5: « modèle » said again for the AI chosen inside an engine, amending PDR-0008 decision 5 — the

@@ -119,8 +119,8 @@ each package; D192 fetches from Kitokey's store with Hugging Face behind; ADR-00
 3. **« Recommended » is chosen for the machine**: the signed list gives each minutes model the memory it needs; on a
    computer with less, the smaller entry is recommended. Until the list holds one, Qwen3-8B stays recommended
    everywhere. *(Amended 2026-12-22, decided by the decider: the smaller entry no longer has to pass the minutes'
-   bench on one laptop, which does not stand for the computers Kitokey is sold for; a defect of quality that does not
-   depend on the computer still keeps a model out.)*
+   bench on one laptop, which does not stand for the computers Kitokey is sold for; a known defect of quality, seen in
+   a run or reported, that does not depend on the computer still keeps a model out.)*
 4. **The curated models are the signed list's**: the minutes' model cards (PDR-0012 decision 3), local and online,
    are entries of `models.json` with their size, speed and quality as keys whose sentences are in `words.rs`
    (ADR-0010 decision 1's way); `providers::RECOMMENDED` leaves the code. *This amends ADR-0010's last paragraph.*
