@@ -328,8 +328,6 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 /* One width, idle or coming, as D218's column: the bytes said beside it never send it to another line, nor, on two lines in a
    narrow window, move its box. */
 .fetch { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); width: min(100%, 26rem); min-height: 44px; margin-inline-start: auto; }
-.row:has(.fetch) > .said { flex-basis: 160px; }
-.row > .state:has(.fetch) { flex: 0 1 26rem; margin-inline-start: auto; }
 .fetch > :not(.fetch-size) { flex: none; }
 .fetch > .fetch-size { color: var(--color-text-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; min-width: 0; text-align: end; }
 .fetch > .fetch-slot { width: 32px; flex: none; }
