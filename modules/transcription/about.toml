@@ -7,6 +7,8 @@
 #
 #   cargo install --locked cargo-about --version 0.9.3 --features cli
 #   cargo about generate --locked --all-features --fail about.hbs --output-file THIRD-PARTY-NOTICES.html
+#
+# The voices program is read by this file too: voices/scripts/notices.py makes its page.
 accepted = [
     "Apache-2.0",
     "BSD-3-Clause",

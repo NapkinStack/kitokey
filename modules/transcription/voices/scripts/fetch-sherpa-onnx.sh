@@ -17,11 +17,12 @@ esac
 mkdir -p .archives
 for system in $systems; do
   name="sherpa-onnx-v2.0.4-$system.tar.bz2"
-  pinned=$(awk -v n="$name" '$2 == n { print $1 }' sherpa-onnx.sha256)
+  pinned=$(grep -F "  $name" sherpa-onnx.sha256 | cut -d' ' -f1)
   [ -n "$pinned" ] || { echo "sherpa-onnx.sha256 has no line for $name" >&2; exit 1; }
   if [ ! -f ".archives/$name" ]; then
     curl --fail --silent --show-error --location --retry 3 -o ".archives/$name.part" \
-      "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
+      "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name" ||
+      { echo "FAIL $name: not in $PWD/.archives, and not downloaded" >&2; exit 1; }
     mv ".archives/$name.part" ".archives/$name"
   fi
   sum=$( (sha256sum ".archives/$name" 2>/dev/null || shasum -a 256 ".archives/$name") | cut -d' ' -f1)

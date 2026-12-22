@@ -147,7 +147,14 @@ crate the program links, with every feature, under its licence's text — and wh
 ggml's MIT notice under whisper-rs-sys, which builds them in. It is made with cargo-about from
 `about.toml`, whose `accepted` list refuses any other licence, GPL among them, and committed;
 `tests/notices.rs` is red once it no longer names the crates the program links, and `about.toml`'s
-header gives the two commands that make it again.
+header gives the two commands that make it again. The voices program's own page,
+`THIRD-PARTY-NOTICES-kitokey-voices.html` in `dist/`, adds the C and C++ libraries inside sherpa-onnx's
+archive, ONNX Runtime's third parties among them (D244): `voices/scripts/notices.py` makes it, from
+the texts copied in `voices/notices/`, and `voices/tests/notices.rs` is red once the archive changes.
+
+`release` leaves both programs, and ends by running the `kitokey-voices` it leaves on models that do
+not exist: sherpa-onnx's own refusal says that the library is inside. It needs no network once
+`scripts/fetch.sh` ran, given vendored crates: a source package runs that script before it is packed.
 
 The voices program, `kitokey-voices` (ADR-0023, D199), is a crate of its own in `voices/`, built
 on this crate's library without Whisper (`default-features = false`): whisper.cpp and sherpa-onnx
@@ -156,7 +163,7 @@ are never linked into one program. It binds sherpa-onnx through k2-fsa's own cra
 onnxruntime from k2-fsa's releases. That archive is taken from `voices/.archives/`, filled by
 `voices/scripts/fetch-sherpa-onnx.sh`, and `voices/build.rs` fails the build unless its SHA-256 is
 the one `voices/sherpa-onnx.sha256` records — as ADR-0003 pinned whisper.cpp. A new sherpa-onnx
-version changes the crate's version, the three sums and the archives' names together.
+version changes the crate's version, the three sums, the archives' names and the notices together.
 
 **The voices by a service** (D238, `voices/src/online.rs`): pyannoteAI instead of sherpa-onnx, the
 shell having asked the person to agree first. The call's track and the number of voices leave, over
