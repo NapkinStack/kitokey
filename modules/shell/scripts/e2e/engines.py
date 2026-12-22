@@ -638,8 +638,16 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         (models / smaller).write_bytes(b"GGUF")
         if confidential:
             (meeting / "confidential").touch()
-        with started(f"{address} {len(body)} {sha}", toml(LLM_MARKER), KITOKEY_MEMORY="8000000000") as browser:
+        largest = "Qwen3-14B-Q4_K_M.gguf"
+        both = ";".join(f"{address.replace(larger, model)} {len(body)} {sha}" for model in (larger, largest))
+        with started(both, toml(LLM_MARKER), KITOKEY_MEMORY="8000000000") as browser:
             waited = offered(browser) and held(browser)[0]
+            if confidential:
+                # Another model not here chosen: a confidential meeting, which this computer alone writes, waits for that one now.
+                browser.execute_script(invoke, "minutes_saved", {"provider": LLM_MARKER, "model": largest, "key": None})
+                file = "return window.__TAURI__.core.invoke('makings').then((m) => m.llm_waiting[arguments[0]]?.file)"
+                check("a confidential meeting waiting, another model not here chosen in Settings: it waits for that one, never the former (D224, D60)",
+                      waited and wait_for(browser, lambda b: b.execute_script(file, meeting.name) == largest, 5), browser.execute_script(file, meeting.name))
             refused = browser.execute_script(invoke, "settings_saved", {"change": {"here": "write"}})
             freed = wait_for(browser, lambda b: held(b)[0] is False, 5)
             browser.execute_script(invoke, "minutes_asked", {"name": meeting.name})

@@ -19,8 +19,9 @@ DIALOG = """
     const d = document.querySelector('dialog.model-choice[open]'); if (!d) return null;
     const seen = (e) => !!e && e.checkVisibility();
     const text = (e) => (seen(e) ? e.innerText.replace(/\\s+/g, ' ').trim() : null);
-    const rows = [...d.querySelectorAll('.models > *')];
-    return { title: text(d.querySelector('h2')), steps: text(d.querySelector('.steps')), focus: document.activeElement?.value ?? document.activeElement?.id,
+    const rows = [...d.querySelectorAll('.models > *')], group = d.querySelector('[role=radiogroup]');
+    return { named: [document.getElementById(d.getAttribute('aria-labelledby'))?.innerText, group.ariaLabel, ...[...d.querySelectorAll('.steps [aria-current=step]')].map(text)],
+      scrolls: group.scrollHeight > group.clientHeight && group.clientHeight <= innerHeight / 2 + 1, title: text(d.querySelector('h2')), steps: text(d.querySelector('.steps')), focus: document.activeElement?.value ?? document.activeElement?.id,
       ids: rows.map((r) => r.querySelector('input').value), names: rows.map((r) => (r.querySelector('.title') ?? r.querySelector('.name')).firstChild.textContent.trim()),
       checked: rows.filter((r) => r.querySelector('input').checked).map((r) => r.querySelector('input').value),
       facts: rows.map((r) => [...r.querySelectorAll('.facts > .says')].map(text)), chips: rows.map((r) => [...r.querySelectorAll('.chip')].map(text)),
@@ -40,18 +41,21 @@ def minutes_model_cards(now: dt.datetime) -> None:
     # Two that read the same once their date is left out.
     rest = [*(f"maker/model-{letter}" for letter in "abcdefghijkl"), "openai/gpt-4o", "openai/gpt-4o-2024-08-06"]
     twenty = [*curated, *code, *rest]
+    down, broken = [], []  # The service refuses its list; the model's download fails.
 
     class Service(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             key = (self.headers.get("authorization") or "").removeprefix("Bearer ")
             if self.path.startswith("/api/") and key != good:
                 status, body = 401, {"error": {"message": "Invalid credentials"}}
+            elif self.path.endswith("/models") and down:
+                status, body = 503, {}
             elif self.path.endswith("/key"):
                 status, body = 200, {"data": {"label": "stand-in"}}
             elif self.path.endswith("/models"):
                 status, body = 200, {"data": [{"id": name} for name in (twenty if self.path.startswith("/api/") else ["own-large", "own-small", "own-coder"])]}
             else:
-                status, body = (200, None) if self.path == f"/{largest}" else (404, {})
+                status, body = (200, None) if self.path == f"/{largest}" and not broken else (404, {})
             raw = weights if body is None else json.dumps(body).encode()
             self.send_response(status)
             self.send_header("content-length", str(len(raw)))
@@ -79,7 +83,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
                                  wait_for(browser, lambda b: b.find_elements(By.ID, "engine-cards-write"), 10))
     try:
         window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n", env={**engine, "KITOKEY_ONLINE": f"{host}/api/v1",
-                        "KITOKEY_LLM_PUBLISHED": f"{host}/{largest} {len(weights)} {hashlib.sha256(weights).hexdigest()}"})
+                        "KITOKEY_LLM_PUBLISHED": ";".join(f"{host}/{model} {len(weights)} {hashlib.sha256(weights).hexdigest()}" for model in (largest, other))})
         written = lambda: window.file.read_text() if window.file.exists() else ""
         with window as browser:
             browser.set_window_size(1440, 900)
@@ -106,7 +110,10 @@ def minutes_model_cards(now: dt.datetime) -> None:
             check("Escape: closed, nothing saved, the focus back on « Changer de modèle »",
                   closed(browser) and written() == before and browser.execute_script("return document.activeElement?.id") == "minutes-change", written())
             opened(browser)
-            take(browser, other)
+            # At its foot, outside its words: the whole card is the target.
+            whole = browser.execute_script("return [...document.querySelectorAll('dialog.model-choice .model-card')].find((c) => c.querySelector('input').value === arguments[0])", other)
+            ActionChains(browser).move_to_element_with_offset(whole, 0, whole.size["height"] // 2 - 6).click().perform()
+            check("a card clicked at its foot, beside its words: chosen", wait_for(browser, lambda b: dialog(b).get("checked") == [other], 3), dialog(browser))
             press(browser, "model-choice-use")
             said = "return document.querySelector('#engine-cards-write [data-where=here] .model b')?.textContent"
             kept = wait_for(browser, lambda b: f'minutes_model = "{other}"' in written() and b.execute_script(said) == "Qwen3 4B", 5)
@@ -136,8 +143,24 @@ def minutes_model_cards(now: dt.datetime) -> None:
                   got.get("checked") == [largest], got)
             press(browser, "model-choice-cancel")
             closed(browser)
-            press(browser, "offered-llm")
+            # Its download fails: said for it alone, never for another model not here.
             models = data / "kitokey" / "models"
+            row = lambda b: b.execute_script("return document.getElementById('minutes-offered')?.innerText ?? ''")
+            broken.append(True)
+            press(browser, "offered-llm")
+            failed = wait_for(browser, lambda b: "Réessayer" in row(b), 15)
+            broken.clear()
+            (models / other).unlink()
+            for model in (other, largest):
+                opened(browser)
+                take(browser, model)
+                press(browser, "model-choice-use")
+                wait_for(browser, lambda b: f'minutes_model = "{model}"' in written() and b.execute_script(card)[1] == {other: "Qwen3 4B", largest: "Qwen3 14B"}[model], 5)
+                again = model == largest
+                check(f"a download that failed, then {model} chosen: {'its failure still said, « Réessayer »' if again else 'its own download offered, no failure said'}",
+                      failed and wait_for(browser, lambda b: ("Réessayer" in row(b)) is again and (b.execute_script(card)[2] is None) is again, 5), [failed, row(browser)])
+            (models / other).write_bytes(b"GGUF")
+            press(browser, "offered-llm")
             whole = wait_for(browser, lambda b: (models / largest).is_file() and (models / largest).read_bytes() == weights, 15)
             check("downloaded: under its own name, the two others as they were",
                   whole and (models / LLM_MODEL).read_bytes() == b"GGUF" and (models / other).read_bytes() == b"GGUF", sorted(p.name for p in models.iterdir()))
@@ -146,12 +169,22 @@ def minutes_model_cards(now: dt.datetime) -> None:
             opened(browser)
             press(browser, f"delete-{other}")
             asked = wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role") == "cancel", 5)
+            asks = lambda b: b.execute_script("return document.activeElement?.closest('dialog')?.innerText ?? ''")
+            unused = asks(browser)
             ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
             state = lambda b: dict(zip(dialog(b).get("ids", []), dialog(b).get("chips", []))).get(other, [])
             gone = wait_for(browser, lambda b: not (models / other).exists() and any(c.startswith("À télécharger · ") for c in state(b)), 5)
             time.sleep(1)
             check("a model deleted from its card: asked first, its file gone, its card « À télécharger », the focus on it, nothing chosen in its place",
                   asked and gone and dialog(browser).get("focus") == other and f'minutes_model = "{largest}"' in written(), [asked, dialog(browser)])
+            # The one in use: what waits for it said, and the page behind drawn again before the dialog closes.
+            press(browser, f"delete-{largest}")
+            wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role") == "cancel", 5)
+            used, after = asks(browser), "Les comptes rendus écrits sur cet ordinateur en ont besoin."
+            ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
+            behind = wait_for(browser, lambda b: b.execute_script(card)[0] == "download" and dialog(b), 5)
+            check("the model in use deleted: what follows said for it alone, its card behind « À télécharger » at once",
+                  behind and after in used and unused and after not in unused, [behind, unused, used, browser.execute_script(card)])
             press(browser, "model-choice-cancel")
             check("the dialog closed after a deletion: the focus back on « Changer de modèle », the page drawn again behind",
                   closed(browser) and browser.execute_script("return document.activeElement?.id") == "minutes-change", browser.execute_script("return document.activeElement?.id"))
@@ -168,6 +201,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = opened(browser)
             check("a service listing twenty models: its three curated ones as cards, the one in use checked, « Autres modèles (14) »",
                   got.get("ids") == curated and got["checked"] == [curated[1]] and got["buttons"] == ["Autres modèles (14)", "Annuler", "Utiliser ce modèle"], got)
+            check("the dialog, its group and its step each named (WCAG 4.1.2, 1.3.1)", got.get("named") == ["Modèle du compte rendu", "Suggérés", "1 · Suggérés"], got.get("named"))
             check("a service's card: its size said in a word, no download", all(f[0].startswith("Taille : ") for f in got.get("facts", [[""]]))
                   and not any("télécharger" in c for chips in got.get("chips", []) for c in chips), got)
             press(browser, "model-choice-others")
@@ -175,6 +209,8 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = dialog(browser)
             check("« Autres modèles »: the fourteen others, none of the three made for code, none chosen, nothing to use yet",
                   got.get("ids") == rest and got["checked"] == [] and not got["use"] and got["buttons"] == ["Retour", "Annuler", "Utiliser ce modèle"], got)
+            check("the list: its group and its step named, and it scrolls inside the dialog",
+                  got.get("named") == ["Modèle du compte rendu", "Autres modèles", "2 · Autres modèles"] and got["scrolls"], [got.get("named"), got.get("scrolls")])
             labels = browser.execute_script("return [...document.querySelectorAll('dialog.model-choice .models label')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())")
             check("two models that read the same without their date: told apart by their id, each line its own (WCAG 2.4.6)",
                   len(set(labels)) == 14 and "openai/gpt-4o-2024-08-06" in labels[-1] and "/" not in labels[0], labels)
@@ -191,6 +227,21 @@ def minutes_model_cards(now: dt.datetime) -> None:
             got = opened(browser)
             check("a model of the list in use: the dialog opens on the list, that one checked and focused",
                   got.get("ids") == rest and got["checked"] == [rest[1]] and got["focus"] == rest[1], got)
+            press(browser, "model-choice-cancel")
+            closed(browser)
+            # The service refuses its list: why, in place; then lists again, one curated model gone from it.
+            why = lambda b: b.execute_script("return document.getElementById('minutes-change-said')?.textContent")
+            down.append(True)
+            press(browser, "minutes-change")
+            refused = wait_for(browser, why, 10) and not dialog(browser)
+            told = why(browser)
+            down.clear()
+            twenty.remove(curated[2])
+            opened(browser)
+            check("a service refusing its list: said in place, no dialog; asked again, the dialog, the refusal no longer said",
+                  refused and dialog(browser) and why(browser) == "", [refused, told, why(browser)])
+            press(browser, "model-choice-back")
+            check("a curated model the service no longer lists: no card for it", wait_for(browser, lambda b: dialog(b).get("ids") == curated[:2], 3), dialog(browser))
             press(browser, "model-choice-cancel")
         # A server of one's own, on this computer, nothing of it curated.
         window = Window(meetings, "en_GB.UTF-8", f'reminder = false\nminutes_provider = "{host}/own/v1"\nminutes_model = "own-small"\n', env=engine)

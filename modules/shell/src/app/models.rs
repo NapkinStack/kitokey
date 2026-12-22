@@ -141,7 +141,7 @@ pub(crate) fn model_fetch(app: AppHandle) {
 
 /// `file`, a model of `kitokey-llm`'s, as ADR-0010's list ships it — or, for whoever tries Kitokey, as
 /// `KITOKEY_LLM_PUBLISHED` says: its address, its size in bytes and its SHA-256, separated by spaces, for the listed
-/// model its address names, else for this computer's own.
+/// model its address names, else for this computer's own; several, `;` between them.
 pub(crate) fn llm_published(file: &str) -> Option<Published> {
     if std::env::var("KITOKEY_LLM_PUBLISHED").is_ok() {
         return llm_trial(file);
@@ -152,10 +152,11 @@ pub(crate) fn llm_published(file: &str) -> Option<Published> {
 }
 
 fn llm_trial(file: &str) -> Option<Published> {
-    let trial = published_from(&std::env::var("KITOKEY_LLM_PUBLISHED").ok()?)?;
-    let named = model::file(&trial);
-    let meant = registry::engine_named(registry::SHIPPED, named).map_or(llm::model(), |_| named);
-    (meant == file).then_some(trial)
+    let trials = std::env::var("KITOKEY_LLM_PUBLISHED").ok()?;
+    trials.split(';').filter_map(published_from).find(|trial| {
+        let named = model::file(trial);
+        registry::engine_named(registry::SHIPPED, named).map_or(llm::model(), |_| named) == file
+    })
 }
 
 /// `file` as offered: `kitokey-llm` shipped, this model of its absent and listed (D143, D224).
