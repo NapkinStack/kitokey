@@ -241,9 +241,16 @@ fn none_of_qwen_s(sampling: &Value) {
 }
 
 #[test]
-fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_with_qwens_settings() {
+fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_alone_with_qwens_settings() {
     // Ollama's own route: in its options, the window sized to that answer.
-    for (model, qwen) in [("qwen3:8b", true), ("a-model", false)] {
+    for (model, qwen) in [
+        ("qwen3:8b", true),
+        ("qwen3", true),
+        ("qwen3.5:4b", false),
+        ("qwen35:4b", false),
+        ("qwen3.6:35b", false),
+        ("a-model", false),
+    ] {
         let folder = session();
         let (address, received) = ollama(vec![("200 OK", answering_natively(MINUTES, "stop"))]);
         written(folder.path(), &run_model(folder.path(), &address, None, None, model));
@@ -255,7 +262,15 @@ fn an_engine_asked_with_no_key_answers_in_4096_tokens_at_most_and_a_qwen3_with_q
         if qwen { qwen_s(&options) } else { none_of_qwen_s(&options) }
     }
     // OpenAI's form: at the body's root.
-    for (model, qwen) in [("Qwen3-8B-Q4_K_M.gguf", true), ("a-model", false)] {
+    for (model, qwen) in [
+        ("Qwen3-8B-Q4_K_M.gguf", true),
+        ("Qwen3.gguf", true),
+        // A Qwen3 taught by a later one is a Qwen3.
+        ("Qwen3-4B-Qwen3.6-plus-Reasoning-Distilled.Q4_K_M.gguf", true),
+        ("Qwen3.5-4B-Q4_K_M.gguf", false),
+        ("Qwen3.8-27B-Q4_K_M.gguf", false),
+        ("a-model", false),
+    ] {
         let folder = session();
         let (address, received) = provider("200 OK", answering(MINUTES, "stop"));
         written(folder.path(), &run_model(folder.path(), &address, None, None, model));
