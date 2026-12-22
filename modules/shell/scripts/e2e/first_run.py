@@ -456,6 +456,33 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         check("two models stopped by the sidebar's « Annuler », then « Reprendre »: both come whole, in the order they were asked for, "
               "and none the person never asked for (#1811)",
               stopped and came and asked == [(name, None) for name in two], (bool(stopped), came, asked, sorted(p.name for p in folder.iterdir())))
+    # Two asked for, one of them no default, and the other defaults never: what « Reprendre » takes up is what was
+    # stopped, not what is missing.
+    bodies["small.bin"], kept["small.bin"] = os.urandom(200_000), "ggml-small-q8_0.bin"
+    chosen = ["small.bin", "model.bin"]
+    pace["seconds"] = 0.5
+    window, folder = started("chosen", welcomed=True)
+    window.env["KITOKEY_MODEL_PUBLISHED"] += (f";http://127.0.0.1:{server.server_address[1]}/small.bin {len(bodies['small.bin'])}"
+                                              f" {hashlib.sha256(bodies['small.bin']).hexdigest()}")
+    with window as browser:
+        over = []
+        for name in chosen:
+            browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept[name])
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            over.append(wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10))
+        resume = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-resume"), 10)
+        begun = [name for name, _ in asked[-2:]]
+        asked.clear()
+        pace["seconds"] = 0
+        press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: whole(folder, chosen), 10)
+        # Time for another to be asked for, were it to be.
+        time.sleep(1)
+        check("two models asked for one by one and stopped, one of them no default: « Reprendre » takes up those two, "
+              "and no default model never asked for (#1811)",
+              all(over) and begun == chosen and resume and came and asked == [(name, None) for name in chosen],
+              (over, begun, bool(resume), came, asked, sorted(p.name for p in folder.iterdir())))
     pace["seconds"] = 0.1
     window, folder = started("another", welcomed=True)
     with window as browser:
