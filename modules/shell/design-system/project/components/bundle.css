@@ -131,6 +131,9 @@ input:not([type=checkbox], [type=radio], [type=button], [type=submit]):focus, se
 .engine-cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .engine-card .model { grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(20px + var(--sp-2)); }
 .engine-card.sole .model { padding-left: 0; }
+/* The button on a line of its own whatever the model's name: beside a short one and under a long one, the card grew with
+   the choice and pushed the list being used down (#944). */
+.engine-card:not(.sole) .model { flex-direction: column; align-items: flex-start; }
 .engine-card.sole:hover { border-color: var(--color-divider); }
 
 /* A chip: a short fact on an item, in one of five tones — neutral; accent, « Par défaut »; success, ready or sent;
