@@ -193,11 +193,12 @@ fn a_check_is_said_ended_only_once_all_its_program_said_is_read() {
     check.stop();
 }
 
-/// Its output closes first; its sentence comes later on its error stream, after another line.
+/// Its output closes first; its sentence comes later on its error stream, after another line and before a blank one.
 const SAYS_ITS_SENTENCE_LAST: &str = r#"echo $$ > "$here/pid"
 echo "a line before" >&2
 (exec >&-; while [ -d "$here" ] && [ ! -e "$here/close" ]; do sleep 0.02; done
-echo "kitokey-capture: no source could be opened: nothing to listen to" >&2) &
+echo "kitokey-capture: no source could be opened: nothing to listen to" >&2
+echo "" >&2) &
 exit 1"#;
 
 #[test]
@@ -214,6 +215,27 @@ fn a_check_is_said_ended_with_the_last_line_said_after_its_output_closed() {
         heard.failed.as_deref(),
         Some("kitokey-capture: no source could be opened: nothing to listen to")
     );
+    check.stop();
+}
+
+/// Its error stream closes first; a device is said later on its output.
+const SAYS_A_DEVICE_LAST: &str = r#"echo $$ > "$here/pid"
+echo "kitokey-capture: no source could be opened: nothing to listen to" >&2
+(exec 2>&-; while [ -d "$here" ] && [ ! -e "$here/close" ]; do sleep 0.02; done
+echo '{"event":"device","source":"others","device":"Speaker"}') &
+exit 1"#;
+
+#[test]
+fn a_check_is_said_ended_with_the_device_said_after_its_error_stream_closed() {
+    let folder = tempfile::tempdir().unwrap();
+    let check = played(folder.path(), SAYS_A_DEVICE_LAST, None);
+    ended(folder.path());
+    std::thread::sleep(Duration::from_millis(100));
+    let heard = check.now();
+    assert!(!heard.ended && heard.failed.is_none(), "its output is still open: {heard:?}");
+    fs::write(folder.path().join("close"), "").unwrap();
+    let heard = once(&check, |heard| heard.ended);
+    assert!(heard.ended && heard.devices[1].as_deref() == Some("Speaker"), "{heard:?}");
     check.stop();
 }
 
