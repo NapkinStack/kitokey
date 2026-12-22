@@ -37,10 +37,10 @@ fn tree() -> tempfile::TempDir {
     fs::write(at.join("voices/sherpa-onnx.sha256"), sums.stdout).unwrap();
     for (name, script) in [
         ("curl", "echo called >> \"$TREE/curl.log\"; exit 7"),
-        // Leaves the program of the crate it is run in, as a build does.
+        // Leaves the program of the crate it is run in, as a build does; its tests fail when the tree holds `refused`.
         (
             "cargo",
-            "echo \"$PWD $*\" >> \"$TREE/cargo.log\"; [ \"$1\" = build ] || exit 0; mkdir -p \"$CARGO_TARGET_DIR/release\"; \
+            "echo \"$PWD $* ${KITOKEY_VOICES_PROGRAM:-}\" >> \"$TREE/cargo.log\"; [ \"$1\" = build ] || { [ ! -e \"$TREE/refused\" ]; exit; }; mkdir -p \"$CARGO_TARGET_DIR/release\"; \
              case $PWD in */voices) name=kitokey-voices ;; *) name=kitokey-transcription ;; esac; : > \"$CARGO_TARGET_DIR/release/$name\"",
         ),
     ] {
@@ -72,20 +72,30 @@ fn once_fetched_a_release_downloads_nothing_and_leaves_both_programs_with_their_
     let out = released(at);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(!at.join("curl.log").exists(), "curl was called");
-    for left in [
-        "kitokey-transcription",
-        "kitokey-voices",
-        "THIRD-PARTY-NOTICES.html",
-        "THIRD-PARTY-NOTICES-kitokey-voices.html",
+    let dist = at.join("dist");
+    for left in ["kitokey-transcription", "kitokey-voices"] {
+        assert!(dist.join(left).is_file(), "{left} is not left");
+    }
+    for (left, page) in [
+        ("THIRD-PARTY-NOTICES.html", "THIRD-PARTY-NOTICES.html"),
+        ("THIRD-PARTY-NOTICES-kitokey-voices.html", "voices/THIRD-PARTY-NOTICES.html"),
     ] {
-        assert!(at.join("dist").join(left).is_file(), "{left} is not left");
+        assert!(
+            fs::read(dist.join(left)).unwrap() == fs::read(at.join(page)).unwrap(),
+            "{left} is not {page}"
+        );
     }
     // It ends on the program it leaves, tried.
     let cargo = fs::read_to_string(at.join("cargo.log")).unwrap();
-    assert!(
-        cargo.lines().last().unwrap().ends_with("test --locked --release --test binding"),
-        "{cargo}"
-    );
+    let tried = format!("test --locked --release --test binding {}", dist.join("kitokey-voices").display());
+    assert!(cargo.lines().last().unwrap().ends_with(&tried), "{cargo}");
+}
+
+#[test]
+fn a_program_that_fails_its_trial_is_not_released() {
+    let tree = tree();
+    fs::write(tree.path().join("refused"), "").unwrap();
+    assert!(!released(tree.path()).status.success(), "released all the same");
 }
 
 #[test]
@@ -105,4 +115,15 @@ fn a_file_missing_or_altered_stops_the_release_and_is_named() {
         assert!(stderr.contains(ARCHIVE) && stderr.contains(said), "{stderr}");
         assert!(!at.join("cargo.log").exists(), "built before its sources were checked");
     }
+}
+
+#[test]
+fn an_archive_no_sum_is_recorded_for_is_named() {
+    let tree = tree();
+    let at = tree.path();
+    fs::write(at.join("voices/sherpa-onnx.sha256"), "").unwrap();
+    let out = released(at);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "released all the same");
+    assert!(stderr.contains(&format!("no line for {ARCHIVE}")), "{stderr}");
 }
