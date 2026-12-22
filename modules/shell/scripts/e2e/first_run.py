@@ -352,14 +352,14 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             " : [s.innerText, Number(s.querySelector('.track')?.getAttribute('aria-valuenow') ?? -1)] })")
 
     def lines(browser, over) -> list:
-        """What the sidebar's line said, each 0.2 s, until `over` and the line gone, at most 30 s."""
+        """What the sidebar's line said, each 0.2 s, until `over` and its share gone, at most 30 s; a share missing
+        before that is said -1, so that a line that leaves between two models is seen."""
         said, start = [], time.monotonic()
         while time.monotonic() < start + 30:
-            one = browser.execute_script(line)
-            if one:
-                said.append(one)
-            elif over():
+            one = browser.execute_script(line) or ["", -1]
+            if one[1] < 0 and over():
                 break
+            said.append(one)
             time.sleep(0.2)
         return said
 
@@ -413,8 +413,10 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             "return readMakings().then(() => makings.model_fetching?.file)") == "Qwen3-8B-Q4_K_M.gguf", 10)
         first = browser.execute_script(line)
         shares = [share for _, share in lines(browser, lambda: whole(folder, list(bodies)[1:]))]
-        check("one download cancelled while others wait: it leaves the sidebar's total, its share never counted as come (D222 3)",
-              following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80, (first, shares))
+        # The others come, the one cancelled is offered again: « Reprendre » (D222 1).
+        resume = wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 5)
+        check("one download cancelled while others wait: it leaves the sidebar's total, its share never counted as come, then « Reprendre » (D222 3)",
+              following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80 and resume, (first, shares, bool(resume)))
     window, folder = started("another", welcomed=True)
     with window as browser:
         browser.execute_script("window.__TAURI__.core.invoke('llm_fetch')")
