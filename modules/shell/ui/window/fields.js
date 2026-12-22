@@ -365,7 +365,8 @@ function minutesRow(minutes, words, locked, hereChosen) {
   change.setAttribute("aria-haspopup", "dialog");
   change.addEventListener("click", async () => {
     waiting(change, true);
-    const offered = await minutesOffered(minutes, savedWay, minutes.provider).catch((why) => {
+    const place = hereRadio.checked ? "here" : "online";
+    const offered = await minutesOffered(minutes, place, minutes.provider).catch((why) => {
       changeSaid.textContent = why;
       return null;
     });
@@ -373,10 +374,10 @@ function minutesRow(minutes, words, locked, hereChosen) {
     if (!offered || !change.isConnected) return;
     const { cards, others } = offered;
     changeSaid.textContent = "";
-    const chosen = await chooseModel(words, { cards, others, used: savedWay === "here" ? minutes.llm_model : minutes.model });
+    const chosen = await chooseModel(words, { cards, others, used: place === "here" ? minutes.llm_model : minutes.model });
     if (chosen === null) return;
-    if (savedWay === "here" && cards.find((model) => model.id === chosen)?.recommended) return hereChosen();
-    save(savedWay === "here" ? minutes.llm_provider : minutes.provider, chosen, null);
+    if (place === "here" && cards.find((model) => model.id === chosen)?.recommended) return hereChosen();
+    save(place === "here" ? minutes.llm_provider : minutes.provider, chosen, null);
   });
   // Why a service's models could not be asked, under the cards: its form is folded then.
   const changeSaid = element("p", "says");
@@ -386,9 +387,9 @@ function minutesRow(minutes, words, locked, hereChosen) {
   for (const button of [change, setup]) button.classList.add("small");
   const [way, hereRadio, awayRadio] = placeCards({
     job: "write", path: "minutes", words, locked, way: chosenWay,
-    here: { state: minutes.llm_here ? "ready" : "download", bytes: minutes.llm_offer?.bytes, model: modelSaid(minutes.llm_model), button: savedWay === "here" ? change : null },
+    here: { state: minutes.llm_here ? "ready" : "download", bytes: minutes.llm_offer?.bytes, model: modelSaid(minutes.llm_model), button: change },
     online: savedWay === "online" && minutes.model
-      ? { state: "ready", model: modelSaid(minutes.model), button: [change, setup], leaves: !minutes.provider_local }
+      ? { state: "ready", model: modelSaid(minutes.model), button: setup, leaves: !minutes.provider_local }
       : { state: "setup", button: setup },
   });
   const fields = element("div", "fields");
@@ -496,7 +497,10 @@ function minutesRow(minutes, words, locked, hereChosen) {
   here.append(row);
   paintOffered(here.children);
   const draw = () => {
-    change.hidden = !(savedWay === "here" ? hereRadio : awayRadio).checked;
+    // On the card checked, before it is saved too: the next stop of Tab after its radio (#1592). None on a service's
+    // before one is set up.
+    change.hidden = awayRadio.checked && !(savedWay === "online" && minutes.model);
+    if (!change.hidden) way.querySelector(`[data-where=${hereRadio.checked ? "here" : "online"}] .model b`).after(change);
     here.hidden = !hereRadio.checked || minutes.llm_here;
     away.hidden = !awayRadio.checked;
     setup.hidden = awayRadio.checked;

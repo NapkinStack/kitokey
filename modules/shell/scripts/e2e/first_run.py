@@ -386,7 +386,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
             wait_for(browser, lambda b: b.execute_script("return document.getElementById(arguments[0])?.getClientRects().length > 0", f"delete-{name}"), 10)
             entered(f"delete-{name}")
             wait_for(browser, lambda b: b.execute_script("return document.activeElement?.dataset.role === 'cancel'"), 5)
-            dialog = browser.execute_script("return document.querySelector('dialog[open] p')?.textContent ?? ''")
+            dialog = browser.execute_script("return document.activeElement?.closest('dialog')?.querySelector('p')?.textContent ?? ''")
             ActionChains(browser).send_keys(Keys.TAB).send_keys(Keys.ENTER).perform()
             gone = wait_for(browser, lambda _: not (folder / name).exists(), 5)
             wait_for(browser, lambda b: on(b) == control, 5)

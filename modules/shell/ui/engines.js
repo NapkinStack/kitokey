@@ -180,7 +180,7 @@ function placeCards({ job, path, words, here, online, way, locked }) {
     if (model || button) {
       const line = element("div", "model");
       if (model) line.append(element("b", "", model));
-      if (button) line.append(...[button].flat());
+      if (button) line.append(button);
       made.append(line);
     }
     return [made, radio];

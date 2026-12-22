@@ -361,7 +361,7 @@ function paintOffered(rows = document.querySelectorAll("#offered > .row, #minute
     const engine = item.dataset.by === "engine";
     const here = engine ? makings.llm_files.includes(item.dataset.offered) : item.dataset.here === "true";
     const llm = engine && !here && item.dataset.bytes ? llmShown(offerOf(item)) : null;
-    const kind = here ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
+    const kind = here && !engine ? "here" : llm ? `llm ${JSON.stringify(llm)}` : engine ? "unoffered" : far !== null ? "far" : coming ? "busy" : "offered";
     if (item.dataset.kind === kind) {
       measuredAgain(item.querySelector(".state"), coming);
       continue;

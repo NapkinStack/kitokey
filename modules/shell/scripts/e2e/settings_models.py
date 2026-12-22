@@ -116,7 +116,7 @@ def minutes_model_cards(now: dt.datetime) -> None:
             press(browser, "model-choice-use")
             card = "const c = document.querySelector('#engine-cards-write [data-where=here]'); return [c?.dataset.state, c?.querySelector('.model b')?.textContent, [...document.querySelectorAll('#minutes-offered .fetch-size')].find((e) => e.checkVisibility())?.textContent ?? null]"
             offered = wait_for(browser, lambda b: b.execute_script(card)[:2] == ["download", "Qwen3 14B"] and b.execute_script(card)[2], 5)
-            check("a model not here used: its card « À télécharger », its download beside with its own size", offered and offered.startswith("2"), browser.execute_script(card))
+            check("a model not here used: its card « À télécharger », its download beside with its own size", offered and browser.execute_script(card)[2].startswith("2"), browser.execute_script(card))
             shot(browser, "d224-chosen-to-download-fr-light")
             got = opened(browser)
             check("a model not here, « Changer de modèle » still opens the cards, that one checked: another can be chosen without its download",
