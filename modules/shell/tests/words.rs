@@ -1444,12 +1444,10 @@ fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
         let (text, lower) = (&sentence.text, sentence.text.to_lowercase());
         assert!(!lower.contains("system keychain"), "{text}");
         assert!(!lower.contains("trousseau du système"), "{text}");
-        let Some(system) = sentence.system.filter(|_| !sentence.name().contains("autostart_held")) else {
-            continue;
-        };
+        // The login switch's sentences name another place (#642): one of the four gone wrong is one missing below.
+        let Some(system) = sentence.system else { continue };
         let french = usize::from(sentence.french.expect("a language"));
-        assert!(text.contains(STORES[system][french]), "system {system}: {text}");
-        read[system][french] += 1;
+        read[system][french] += usize::from(text.contains(STORES[system][french]));
     }
     assert_eq!(read, [[4; 2]; 3], "the four sentences, in both languages, for each system");
 }

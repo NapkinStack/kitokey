@@ -12,7 +12,7 @@
 //!
 //! On macOS, the app is a login item, off until the user turns it on with the same switch (#642; App Review 2.4.5 iii:
 //! nothing opens at login without the user's consent): [`SMAppService`] is read and changed, System Settings › General ›
-//! Login Items are the setting. Outside its bundle there is no login item, and Settings offer nothing.
+//! Login Items & Extensions are the setting. Outside its bundle there is no login item, and Settings offer nothing.
 //!
 //! [`SMAppService`]: https://developer.apple.com/documentation/servicemanagement/smappservice
 //! [`StartupTask`]: https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask
@@ -172,6 +172,13 @@ pub fn shown(task: Task) -> (bool, Option<Held>) {
     }
 }
 
+/// Whether an error macOS gives to « on » or « off » leaves nothing more to say: the state asked for is there already, or
+/// the user holds the item in System Settings, which the switch's own line then says ([`shown`]).
+pub fn settled(on: bool, now: Task) -> bool {
+    let (is_on, held) = shown(now);
+    is_on == on || held == Some(Held::User)
+}
+
 /// The package's startup task as Windows holds it now, or the app's login item as macOS does; none outside a package or
 /// a bundle, nor on Linux.
 pub fn task() -> Result<Option<Task>, String> {
@@ -183,8 +190,8 @@ pub fn task() -> Result<Option<Task>, String> {
     Ok(None)
 }
 
-/// Asks the system to turn the task or the login item on — which Windows refuses, saying nothing, when the user or a
-/// policy turned it off — or turns it off.
+/// Asks the system to turn the task or the login item on, or turns it off. Refused because the user, or a policy on
+/// Windows, holds it off, it is no error: the state read next says who holds it.
 pub fn turn(on: bool) -> Result<(), String> {
     #[cfg(windows)]
     return windows_task::turn(on);
@@ -260,7 +267,11 @@ mod login_item {
             } else {
                 unsafe { item.unregisterAndReturnError() }
             }
-            .map_err(|error| named(&error))
+            .or_else(|error| {
+                // SAFETY: as in `read`.
+                let now = state(unsafe { item.status() })?;
+                if super::settled(on, now) { Ok(()) } else { Err(named(&error)) }
+            })
         })
     }
 }

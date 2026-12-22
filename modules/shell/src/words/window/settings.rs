@@ -508,7 +508,7 @@ pub fn window(language: Language) -> Window {
             ],
             autostart_held: [
                 by_system!(
-                    "Turned off in macOS: turn it back on in System Settings › General › Login Items.",
+                    "Turned off in macOS: turn it back on in System Settings › General › Login Items & Extensions.",
                     "Turned off in your system’s settings: turn it back on there.",
                     "Turned off in Windows: turn it back on in Settings › Apps › Startup.",
                 ),
@@ -685,7 +685,7 @@ pub fn window(language: Language) -> Window {
             ],
             autostart_held: [
                 by_system!(
-                    "Désactivé dans macOS\u{a0}: réactivez-le dans Réglages Système › Général › Ouverture.",
+                    "Désactivé dans macOS\u{a0}: réactivez-le dans Réglages Système › Général › Ouverture et extensions.",
                     "Désactivé dans les réglages de votre système\u{a0}: réactivez-le là-bas.",
                     "Désactivé dans Windows\u{a0}: réactivez-le dans Paramètres › Applications › Démarrage.",
                 ),

@@ -28,15 +28,17 @@ pub fn keep(folder: Option<&Path>, kept: &Path) -> Result<(), String> {
 }
 
 /// At a start, before anything is read there: the folder kept in `kept`, opened until Kitokey ends. False when none is
-/// kept. A bookmark macOS calls stale is made again.
+/// kept. A bookmark macOS calls stale is made again; failing that, the folder is open all the same, and the one kept
+/// stays for the next start.
 pub fn open(kept: &Path) -> Result<bool, String> {
     let bytes = match fs::read(kept) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.kind().to_string()),
     };
-    if let Some(again) = opened(&bytes)? {
-        write(kept, &again).map_err(|error| error.kind().to_string())?;
+    let renewed = opened(&bytes)?.map(|again| again.and_then(|bytes| write(kept, &bytes).map_err(|error| error.kind().to_string())));
+    if let Some(Err(detail)) = renewed {
+        tracing::warn!(name = ?kept.file_name(), %detail, "shell.folder_not_renewed");
     }
     Ok(true)
 }
@@ -61,7 +63,7 @@ fn bookmark(_: &Path) -> Result<Option<Vec<u8>>, String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn opened(_: &[u8]) -> Result<Option<Vec<u8>>, String> {
+fn opened(_: &[u8]) -> Result<Option<Result<Vec<u8>, String>>, String> {
     Ok(None)
 }
 
@@ -94,14 +96,18 @@ mod mac {
         made(&url).map(Some)
     }
 
-    /// Opens the bookmark's folder; the bookmark made again when this one is stale.
-    pub fn opened(bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    /// Opens the bookmark's folder; when this one is stale, the bookmark made again, or why it was not. Asked before
+    /// the window is there: no dialog, and no volume mounted, which could keep the start waiting.
+    pub fn opened(bytes: &[u8]) -> Result<Option<Result<Vec<u8>, String>>, String> {
+        let how = NSURLBookmarkResolutionOptions::WithSecurityScope
+            | NSURLBookmarkResolutionOptions::WithoutUI
+            | NSURLBookmarkResolutionOptions::WithoutMounting;
         let mut stale = Default::default();
         // SAFETY: `stale` outlives the call, which writes it and keeps no pointer to it.
         let url = unsafe {
             NSURL::URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error(
                 &NSData::with_bytes(bytes),
-                NSURLBookmarkResolutionOptions::WithSecurityScope,
+                how,
                 None,
                 &mut stale,
             )
@@ -111,7 +117,7 @@ mod mac {
         if !unsafe { url.startAccessingSecurityScopedResource() } {
             return Err("macOS did not open the folder kept".to_string());
         }
-        let again = if stale.as_bool() { Some(made(&url)?) } else { None };
+        let again = stale.as_bool().then(|| made(&url));
         std::mem::forget(url);
         Ok(again)
     }

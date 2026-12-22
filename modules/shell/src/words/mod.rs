@@ -31,8 +31,9 @@ impl System {
     }
 }
 
-/// A sentence that names where a key is kept: written whole for each system, in its own word (D223, #975), the one
-/// this build runs on chosen. `tests/words.rs` reads the three, whatever system it runs on.
+/// A sentence that names where a key is kept, or where the login switch is held (#642): written whole for each system, in
+/// its own word (D223, #975), the one this build runs on chosen. `tests/words.rs` reads the three, whatever system it
+/// runs on.
 macro_rules! by_system {
     ($mac:expr, $linux:expr, $windows:expr $(,)?) => {
         match System::current() {

@@ -71,11 +71,12 @@ trial to record.
 
 **On macOS** (#642), the app is a login item, off until the user turns it on with the same switch, through
 `SMAppService` (`src/autostart.rs`): nothing is written by itself. Waiting for the user's approval in System Settings ›
-General › Login Items, it is shown off, disabled, with the sentence saying where. Outside its bundle, nothing is offered.
+General › Login Items & Extensions, it is shown off, disabled, with the sentence saying where. Outside its bundle, nothing is offered.
 
 **A folder chosen on macOS** (#1758), for the meetings or the export: the Mac App Store's sandbox opens it to that run
 alone, so a security-scoped bookmark is kept beside the settings, `sessions.bookmark` and `export.bookmark`, and opened
-again at each start (`src/folders.rs`).
+again at each start (`src/folders.rs`), with no dialog and no volume mounted: on a network volume absent at the start, the
+folder opens at the next one.
 
 **What the user held under an earlier name** — Wholeheard until D86, Summit until D28 — is carried
 over at the start, before anything is read (`src/migrate.rs`, `keys`, `autostart`), the latest name
