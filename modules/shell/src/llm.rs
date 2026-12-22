@@ -76,7 +76,7 @@ const ANSWER: usize = 4096;
 
 /// What the request holds beside the meeting, in bytes: 4 046 with its schema and general sections (measured
 /// 2026-12-22), the rest for a person's own format, six sections of 200 characters at most.
-const RULES: usize = 8192;
+const RULES: usize = 0;
 
 /// What a line of the transcript costs beside its words, in bytes: « [12:34] others: » and its line feed, whose
 /// digits and signs are a token each.
