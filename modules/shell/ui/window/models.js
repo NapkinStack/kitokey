@@ -71,7 +71,7 @@ function pageModels(session) {
   const page = { at, name: nameOf(session), own: null, gone: [], asked: null, readers: new Set() };
   page.offered = () => (page.asked ??= window.__TAURI__.core.invoke("models_offered", { name: page.name }).then((offered) => {
     page.own = { transcription: offered.chosen.transcription ?? null, minutes: offered.chosen.minutes ?? null };
-    page.gone = offered.gone;
+    page.gone = offered.gone.map((one) => one.step);
     return offered;
   }));
   page.again = () => {
@@ -80,6 +80,15 @@ function pageModels(session) {
   };
   pageOffered = page;
   return page;
+}
+
+// A meeting's own model gone (D91): the one in Settings that takes its place, and where it runs — whether the meeting
+// leaves this computer (D225, #969). `one`: meeting_models::StandIn.
+function standInSaid(words, { step, model, place }) {
+  const hearing = step === "transcription";
+  const name = !hearing || place !== "here" ? modelSaid(model) : model === "speechanalyzer" ? words.engine_apple : spoken(model);
+  const says = hearing ? words.models_gone_transcription : words.models_gone_minutes;
+  return place === "here" ? fill(says[0], name) : place === "server" ? fill(says[2], name) : fill(says[1], name, place.service);
 }
 
 // A step's choice as one value, whatever order its fields came in.
