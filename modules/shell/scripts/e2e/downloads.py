@@ -472,15 +472,17 @@ def models_on_the_page(now: dt.datetime) -> None:
     named = (f'after = "nothing"\nreminder = false\nmodel = "{model}"\nminutes_provider = "{here}"\nminutes_model = "qwen3:14b"\n'
              'transcription_provider = "https://hears.example/v1"\ntranscription_model = "whisper-1"\n')
     meetings = WORK / "page-models"
-    made, waiting = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00"))
+    made, waiting, lost = (meetings / name for name in ("2026-10-18_12-00", "2026-10-18_13-00", "2026-10-18_14-00"))
     heard = ('{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"ggml-page-settings.bin","language":null,"context":null}\n'
              '{"type":"segment","speaker":"me","track":"local","start":0.0,"end":1.0,"text":"Bonjour."}\n'
              '{"type":"complete","duration":1.0,"made":"2026-10-18T12:30:00+02:00"}\n')
     written = ("---\ncontract: minutes/v1\nmade: 2026-10-18T12:40:00+02:00\nmodel: qwen3:14b\ncontext: null\n---\n\n"
                "## A\n\nLes minutes d'avant.\n\n## B\n\n## C\n")
-    for folder in (made, waiting):
+    for folder in (made, waiting, lost):
         session(folder, now - dt.timedelta(hours=2), 3, {"local.wav": 1000})
         (folder / "transcript.jsonl").write_text(heard)
+    # Its own model by a service Settings no longer name: gone (D91).
+    (lost / "models.json").write_text(json.dumps({"minutes": {"provider": "https://other.example/v1", "model": "gone-1"}}))
     (made / "minutes.md").write_text(written)
     (WORK / "summary-args").unlink(missing_ok=True)
     (WORK / "hearing-args").unlink(missing_ok=True)
@@ -505,6 +507,13 @@ def models_on_the_page(now: dt.datetime) -> None:
         got = browser.execute_script(lists)
         check("a version made: no list nor button in its line, its model chosen in Refaire's dialog (D160 withdrawing D93's criterion 5)",
               drawn and got["minutes"] is None and got["transcription"] is None and untouched(), got)
+        # The meeting's own model gone: Settings' shown in its place, the one gone not offered (D91, D225).
+        browser.execute_script(f"location.hash = '#/meeting/{lost.name}'")
+        shown = wait_for(browser, lambda b: b.execute_script("return document.getElementById('meeting').dataset.name") == lost.name
+                         and (b.execute_script(lists)["minutes"] or {}).get("shown") == "Qwen3 14b, via 127.0.0.1:9", 10)
+        got = browser.execute_script(lists)["minutes"] or {}
+        check("a summary waiting, the meeting's own model gone: Settings' shown in its list, the one gone not offered (D225)",
+              shown and got.get("offered") == ["Qwen3 8B", "Qwen3 14b, via 127.0.0.1:9"], got)
         # A summary waiting for its model: the list beside « Rédiger le compte rendu », which names it.
         (WORK / "summary-args").unlink(missing_ok=True)
         browser.execute_script(f"location.hash = '#/meeting/{waiting.name}'")
