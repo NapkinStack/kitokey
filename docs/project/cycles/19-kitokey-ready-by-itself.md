@@ -235,7 +235,7 @@ deliverables:
   - id: D240
     title: "The voices can be told by any service that answers transcription's route with its voices, at the address, the key and the model the person gave; pyannoteAI's engine goes"
     module: transcription
-    state: ready          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; before D239
+    state: ready          # entered 2026-12-22, decided by the decider: replaces the engine D238 delivered; after D244, before D239
     acceptance:
       - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with a service's address and model, its key, if any, read from the environment as transcription's is (ADR-0013), then one request asks for the voices at `<address>/audio/transcriptions`, and its turns go through the one alignment into a valid `voices/v1` naming the service's host and model, whether the voices come on `words[]` alone, on `segments[]` or on `speaker_segments[]`, as `speaker` or `speaker_id`, a number or a text; words, or segments, of one voice that follow each other within 0.8 s are one turn, so that a line takes the voice that covers it most and not that of its longest word; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service answering each shape, red on main today"
       - "Given the request the fake service received, when it is read, then it holds the call's track alone, as one FLAC that reads back to the same 16-bit samples (one WAV at Mistral's address, whose pages do not say that it takes FLAC), the model, and the fields that ask for voices — Mistral's own at Mistral's address, OpenRouter's at any other —, with the number of voices only at an address whose documentation takes it; no sound of the microphone's track, no name, title, context, language, transcript, folder name nor sample of a known voice; a number of 1 sends nothing; the key is in the request's header and in no file or log; an address without TLS is refused unless it is this computer's, and a redirect is not followed; held by the module's tests"
@@ -269,6 +269,24 @@ deliverables:
     state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: the one part of D241 outside the shell; before D241
     acceptance:
       - "Given an engine of this computer asked with a model named `Qwen3.5-4B-Q4_K_M.gguf` or `qwen3.5:4b`, when the request is read, then it holds none of the sampling values Qwen gives for Qwen3; with `Qwen3-8B-Q4_K_M.gguf` or `qwen3:8b`, it holds them as today; held by `tests/shaped.rs`, red on main today for the first two"
+  - id: D244
+    title: "Transcription's release leaves the voices' program for each system a package is made for, tried there, with what it owes, and needs no network once its sources are fetched"
+    module: transcription
+    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: a defect found that day that blocks the next release; before D240 and D245
+    acceptance:
+      - "Given Fedora 44 or Ubuntu 24.04, built in that system's container, or a Mac or Windows, built on the machine itself, when transcription is released, then its folder of `dist/` holds `kitokey-voices` beside `kitokey-transcription`, it says the version it was built for, and it links that system's own libraries alone; held by the release itself, which ends by running the program it leaves, on that system, on a meeting and models that do not exist, and fails unless the refusal is sherpa-onnx's own, as `voices/tests/binding.rs` reads it; red on main today"
+      - "Given a tree where one script of the module has fetched what its build takes beyond its crates, each file's SHA-256 the one the repository records, when the module is released there with its crates vendored and no network, then it builds and calls no download; given a file missing or altered, it fails and names it; held by the module's tests, `curl` stood in by a program that fails, red on main today"
+      - "Given the voices' program, when what it owes is read, then a page of its own, left beside it, names each crate linked into it and each C and C++ library inside sherpa-onnx's archive, which `cargo about` does not see, ONNX Runtime and its own third parties among them, each under its licence's text; held by a test that compares the page with `voices/Cargo.lock` and with the archive's list of libraries, so that a new version of either makes it red; red on main today"
+  - id: D245
+    title: "Every package ships the voices' program, signed and sandboxed on a Mac as the other helpers, built offline where the others are, and no package can miss a program the shell starts"
+    module: install
+    state: ready          # entered 2026-12-22, the coordinator's proposal, to confirm: with D244, blocks the next release; after D244, before #1823 and D242
+    acceptance:
+      - "Given a package being made, of any of the formats, when the shell's built program names a program of Kitokey's that the package does not hold, then no package is made and the message names it; a name that is no program, or a program of another system alone, is listed with its reason, and any other is refused; held by `scripts/test.sh` on a stand-in shell that names an absent program, and by each package's own making; red on main today, on `kitokey-voices`"
+      - "Given the .deb installed on Ubuntu 24.04, the rpm on Fedora 44, the Mac's app and Windows' zip, when `kitokey-voices` is run from each on a meeting and models that do not exist, then it answers with sherpa-onnx's own refusal, and it finds every library; the MSIX holds the same file; in the Mac's app it is signed with `helpers.entitlements` and links macOS' own libraries alone; held by `scripts/e2e.sh` given the package and by the jobs `Ubuntu app`, `macOS app` and `Windows app`, the rpm's run by the author since no job makes one; red on main today"
+      - "Given the source packages `ppa/source.sh` and `copr/srpm.sh` make, when each is built without the network, then it builds and its package holds `kitokey-voices`: what D244's script fetches and the crates of every program are inside, sums checked before they are packed; held by the check « Built as Launchpad builds it, offline, and installed », red on main today, and by one build of Copr's source package in a Fedora 44 container without network, run by the author, its output in the pull request"
+      - "Given each package, when its notices are read, then the voices' page is laid beside the others', `MPL-SOURCES.txt` says where Eigen's sources are, the .deb's copyright file names the page, and lintian reports no error, any new override carrying its reason; held by `scripts/test.sh` and the job `Ubuntu app`"
+      - "Given `README.md`, when its installation part is read, then Ubuntu 24.04 installs from the PPA `napkinstack/kitokey` in two commands, and a package built from the repository is said for Debian 13 alone; held by the two commands run in an Ubuntu 24.04 container that never saw Kitokey, their output in the pull request"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -301,6 +319,7 @@ flowchart LR
     S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
     V["V · D238, D240, D239<br/>voices by an online service"]:::online
     M["M · D243, D241, D242<br/>the list rules, 2026 models"]:::lot
+    P["P · D244, D245<br/>the voices' program<br/>in every package"]:::ship
     S --> R
     R --> A1
     R --> B1
@@ -310,6 +329,7 @@ flowchart LR
     A1 --> B1 --> B2
     B1 --> V
     B2 --> M
+    P --> V
     D218 -.-> A2
     D218 -.-> B1
     D218 -.-> C
@@ -324,10 +344,10 @@ flowchart LR
 ```
 
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
-the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
+what people install, W for the testers, P what the next release waits for · grey: the window's polish, first to cut · violet: the shell's big files split
 first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open · crimson: what sends the
 call's sound out, only on the person's choice; in that order, and D239 alone waits for B1. In M, D243 waits for
-nothing. A plain arrow: merged before; dotted: built to its accepted screens.
+nothing; of P, D244 alone goes before V. A plain arrow: merged before; dotted: built to its accepted screens.
 
 ## Goal
 
@@ -360,6 +380,8 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | R1 | D233 | shell | the size limit | one pull request (#1750) |
 | R | D234, D235, D236, D237 | shell | the end-to-end suite, the page's script, `main.rs`, the sentences split | one pull request, lines moved; over budget, mechanical |
 | V1 | D238 | transcription | the first online engine behind `Diarizer`, one provider | delivered (#1822) |
+| P1 | D244 | transcription | the voices' program released for each system, its sources and its notices | 400 lines, about 12 files, and its notices apart: about 5,000 lines generated and 6,500 copied as published |
+| P2 | D245 | install | that program in every package, the check that none is missing, the offline builds | 500 lines, about 29 files, most of them a line or two |
 | V2 | D240 | transcription | that engine replaced by any service of transcription's route | 1,200 lines, about half of them D238's engine and tests leaving |
 | V3 | D239a | shell | the voices step by a service: what may leave and when, a confidential meeting, its failures and the number on the meeting's page | 900 lines |
 | V4 | D239b | shell | Settings' card, its form, the trial, the warning, the key; `privacy.md` and the listings | 900 lines |
@@ -374,7 +396,10 @@ file they change. Then R1, then R: its four splits on one branch, one pull reque
 file branches after the split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
-needs D218, and D232 needs D202 merged. V2 is another module and waits for no lot; V3
+needs D218, and D232 needs D202 merged. **P1, then P2, go first of all that is left**, and no release tag is pushed
+before P2 is merged. #1823 comes after P2, which turns its Launchpad check green and shares its workflow files. V2 comes
+after P1: both change the voices' lock file, notices and README. M4 comes after P2: both change install's README. P
+shares no file with V3, V4, M2 or M3, which go on beside it. V3
 comes after V2, V4 after V3 and B1. M1 is another module too and waits for no lot; M2 comes after B2 and M1, then M3,
 then M4. V3, V4, M2 and M3 change the same files of the shell, so they are merged one after the other. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
 
@@ -657,6 +682,68 @@ Sources: [1] [`arg.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/commo
 [8] [`llama-arch.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/llama-arch.cpp) and
 [`gemma4.cpp`](https://github.com/ggml-org/llama.cpp/blob/b12774/src/models/gemma4.cpp) at b12774.
 
+### D244, D245
+
+Found on 2026-12-22 and entered as the coordinator's proposal *(to confirm by the approval of this framing)*. **They
+block the next release.** Read on main at 0dfb7628:
+
+- The shell starts `kitokey-voices` beside its own program (`src/telling.rs`), and no package holds it: transcription's
+  `scripts/release.sh` tests it without copying it to `dist/`, does not build it at all in a container, and nothing in
+  `modules/install` names it. A person would download the voices' files, 34 MB, and the step would then fail to start.
+  1.0.0 is not affected: its shell does not start that program.
+- The same script calls `curl`, and neither Launchpad's build nor Copr's has the network: the check « Built as
+  Launchpad builds it » is red on it (run 51093882417). Past `curl`, it would fail on the crates: both source packages
+  vendor those of `modules/*/Cargo.toml`, and `voices/Cargo.toml` is one folder deeper.
+
+```mermaid
+flowchart LR
+    A["sherpa-onnx's archive,<br/>its sum recorded"]:::src --> T["Transcription's release<br/>(D244): built, then run<br/>on each system"]:::one
+    C["The crates,<br/>vendored"]:::src --> T
+    T --> G{"Does the package hold<br/>every program the<br/>shell names? (D245)"}:::two
+    G -->|yes| K["rpm, .deb, Mac's app,<br/>Windows' zip and MSIX:<br/>the program run"]:::two
+    G -->|no| X["No package"]:::stop
+    classDef src fill:#374151,color:#fff
+    classDef one fill:#065f46,color:#fff
+    classDef two fill:#1e3a8a,color:#fff
+    classDef stop fill:#7c2d12,color:#fff
+```
+
+**Legend** — grey: what is fetched beforehand, and travels inside the source packages · green: D244 · blue: D245 ·
+red-brown: refused.
+
+**sherpa-onnx is inside the program on every system**: its three archives hold static libraries only, ONNX Runtime among
+them, so no library is shipped beside it. Read on 2026-12-22, with what stays unproven after D245:
+
+| System | What the program still links | Proven by a check | Not proven before a release |
+|---|---|---|---|
+| Fedora | the C and C++ libraries (`ldd` on a debug build) | nothing in CI: the author's rpm and offline build | Copr's own build, which runs on a tag |
+| Ubuntu 24.04 | expected the same; the link there was not tried yet | the .deb installed and run; the offline build | Launchpad's own builders, on a tag |
+| Mac | libc++ and Foundation, by the crate's build script; the archive is compiled for macOS 11.0, the app asks for 14.6 | the app's signature; the program run from a copy signed without the sandbox, as `kitokey-llm` is | the voices told inside the sandbox; a Mac on 14.6; the Store's own reading |
+| Windows | Windows' own; the C runtime is inside | the zip's program run; the MSIX holds it | the voices told from the installed MSIX |
+
+No check tells voices with the real models from a package: `voices-bench.yml` does it from the source tree, on
+Ubuntu. So before the tag, one meeting is told by hand from an installed rpm *(the framer's proposal, to confirm)*.
+
+- **The prebuilt archive goes into the source packages** *(the coordinator's proposal, to confirm)*: 25 MB, its sum checked.
+  No rule read forbids it. Copr asks for licences Fedora accepts, and says that its packages need not follow Fedora's
+  packaging guidelines ([its page](https://docs.copr.fedorainfracloud.org/user_documentation.html)). Launchpad judges a PPA
+  [by its licence](https://ubuntu.com/docs/launchpad/user/reference/launchpad-and-community/legal/launchpad-policies/),
+  [refuses binary packages](https://ubuntu.com/docs/launchpad/user/reference/packaging/ppas/ppa/), and says
+  nothing of a library inside a source package: that is a reading, not a written permission.
+- **The missing program is looked for in the shell's built program**, not in its sources *(framer, to confirm)*: a module
+  reads another's release artefacts, never its code (`B2`), and `windows/trial.ps1` already reads that file for an
+  updater. The names are legible there: the seven programs 1.0.0 may start were found in the one installed from its rpm, and
+  `kitokey-voices` in a debug build. The cleaner way, a list left by the shell's own release, is a third deliverable in a
+  third module, about 40 lines: the one to take if this reading proves fragile.
+- **Each package grows by about 18 MB** (a debug build, stripped, `gzip -9`); `windows/msix-size.json` is measured again
+  at the release.
+- **Its notices**: sherpa-onnx is Apache-2.0; ONNX Runtime is MIT, with 6,121 lines on its own third parties; Eigen,
+  compiled in, is MPL-2.0. The archive carries no licence file: the texts come from each project, at the version built
+  in. What is generated or copied is marked so in `.gitattributes`, whose line for notices does not reach `voices/`.
+- **`kitokey.spec` names aarch64**, for which no package is built and no archive is pinned: it then says x86_64 alone.
+- **The source scripts stay ignorant of a module's insides**: they run D244's script in each assembled module that has
+  one, as they run its `release`, and vendor every `Cargo.toml` of those modules.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -677,6 +764,8 @@ None of these is a deliverable; the cycle does not wait for them.
 
 | Risk or dependency | Who | What it blocks | Date |
 |---|---|---|---|
+| A release tag pushed before D245 is merged: Launchpad's and Copr's builds fail, the other packages miss the voices' program | the coordinator, who pushes no tag before | the next release | until D245 is merged |
+| Launchpad or Copr refuses a source package that holds a prebuilt library | Launchpad, Copr | the voices on that system | known at the first tag |
 | D218's answer comes late | the decider | D222 to D232's screens; A1, D221, D220 and W go on | the cycle's third day |
 | Apple's validation of the developer account (created 2026-11-29) | Apple | D140's upload, D134's signing with a real identity | none given; D140 deferred again if not by the cycle's fifth day |
 | Partner Center's certification of the private-audience submission | Microsoft | testers on Windows | days, known at submission |
@@ -691,7 +780,8 @@ None of these is a deliverable; the cycle does not wait for them.
 
 A native window material for the bar (Mica, vibrancy); one illustration per first-run screen; an engine question,
 sharing or « after a recording » in the first run; the Mac App Store's trial (D139); a
-confidential meeting written online (#1335); `summary`'s handling of an Ollama server's window.
+confidential meeting written online (#1335); `summary`'s handling of an Ollama server's window; sherpa-onnx and ONNX
+Runtime built from their sources.
 
 ## Later
 
@@ -715,9 +805,10 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
    engine then stays unreached until a later cycle replaces it — *(framer, to confirm)*, D140 (deferred again without
    Apple's validation), D228's third criterion, D224 (the model then chosen in the card's menu), D225's second criterion.
    D242 goes early because it is the one that can be done later without a release; D241 and D243 are cut last of the
-   deliverables entered on 2026-12-22, and D242 falls with them *(framer, to confirm)*. Whether they fit: D241 and D243 do if
-   D223 to D226 are merged by 2026-12-26; D242 does only if its gestures follow at once. With D239 and D240 in the same
-   days, there is no room for a second try.
+   deliverables entered on 2026-12-22, and D242 falls with them *(framer, to confirm)*.
+   **D244 and D245 are not cut**: without them no release can be made *(the coordinator's proposal, to confirm)*.
+   Whether they fit: D241 and D243 do if D223 to D226 are merged by 2026-12-26; D242 does only if its gestures follow
+   at once. With D239 and D240 in the same days, there is no room for a second try.
 2. #975: each system's own word for where a key is kept *(framer, to confirm)*.
 3. PDR-0012 decision 5: « modèle » said again for the AI chosen inside an engine, amending PDR-0008 decision 5 — the
    framer's reading of the decider's « model cards » *(to confirm)*.
