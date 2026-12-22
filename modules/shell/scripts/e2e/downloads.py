@@ -148,8 +148,8 @@ def own_models(now: dt.datetime) -> None:
             check(f"a meeting's engines gone, Settings' online: its page names each and the service ({language}, D225, #969)", said == by_service[language], said)
             if language == "en":
                 continue
-            window.file.write_text(settings("mine.example"))
-            # Read again by the app; its answer itself is not returned, WebKitGTK's driver could not parse it.
+            window.file.write_text(window.file.read_text().replace("online.example", "mine.example"))
+            # Read again by the app, a refusal said by the check.
             reread = browser.execute_script("return window.__TAURI__.core.invoke('models_offered', {name: arguments[0]}).then(() => 'read', (why) => JSON.stringify(why))", meeting.name)
             said = page_says(browser)
             check("Settings' on a server Kitokey does not offer: its page says it is the one chosen in Settings, never whose (D225)",
