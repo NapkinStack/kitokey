@@ -333,16 +333,19 @@ pub(crate) fn own(settings: &Settings, folder: &Path) -> Settings {
     applied.settings
 }
 
+/// Whether this Mac offers Apple's SpeechAnalyzer in `language`, its model there (D42).
+pub(crate) fn apple_ready(language: &str) -> bool {
+    let program = program("kitokey-speech", "KITOKEY_SPEECH");
+    speech::status(&program, language).is_some_and(|status| status.offered && status.installed)
+}
+
 /// Who hears now, as the settings name it — Apple's SpeechAnalyzer while this Mac offers it, a
 /// service once agreed to (D42, D43) —, and the service's key: what a transcript is made with.
 pub(crate) fn hearer_now(shell: &Shell, settings: &Settings, folder: &Path) -> (Hearer, Option<String>) {
     // Apple's SpeechAnalyzer needs no model file: its own is on the Mac (D42). Chosen and no
     // longer offered here — an older macOS, the program gone —, Whisper hears, and it is logged.
     let language = shell.system.code();
-    let apple_ready = || {
-        let program = program("kitokey-speech", "KITOKEY_SPEECH");
-        speech::status(&program, language).is_some_and(|status| status.offered && status.installed)
-    };
+    let apple_ready = || apple_ready(language);
     // Said confidential: on this computer alone, whatever the settings name — no key, nothing sent (D60).
     if confidential::marked(folder) {
         let hearer = confidential::hearer(settings, language, apple_ready);

@@ -55,7 +55,9 @@ steps, and picks the minutes' model from a short set of cards that say what each
 
 ## Out of scope
 
-- Which local models: the signed list (ADR-0010) and the minutes' bench decide them.
+- Which local models: the signed list (ADR-0010) decides them. *(Amended 2026-12-22, decided by the decider: no longer
+  the minutes' bench on one laptop; a known defect of quality that does not depend on the computer still keeps a model
+  out, ADR-0025 decision 3.)*
 - How the engines run and how their models arrive: [ADR-0025](../adr/0025-kitokey-runs-its-own-engines-and-fetches-their-default-models-itself.md).
 - The first run's screens: [PDR-0013](./0013-the-first-run-is-three-screens-and-kitokey-gets-ready-by-itself.md).
 - A confidential meeting written online (#1335): unchanged, it is made on this computer alone (D60).

@@ -31,8 +31,8 @@ pub(crate) struct Opened {
     /// system's language when neither the meeting nor the settings name one (D64, D65).
     apple: bool,
     system_language: &'static str,
-    /// The steps whose own model is gone (D91): Settings' choice makes them, said on the page.
-    models_gone: Vec<meeting_models::Step>,
+    /// The steps whose own model is gone (D91): what Settings make them with, and where, said on the page (D225).
+    models_gone: Vec<meeting_models::StandIn>,
     /// Every summary a redo or a version made current replaced, kept (D113, D189), newest first: when each
     /// was made, and by what.
     kept_minutes: Vec<Previous>,
@@ -135,10 +135,19 @@ impl From<Speakers> for SpeakersShown {
     }
 }
 
+/// Read off the window's thread, as `models_offered` is: what stands in for a model gone may ask Apple's engine if it is
+/// ready, up to five seconds (D225).
 #[tauri::command]
-pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, Told> {
+pub(crate) async fn opened(app: AppHandle, name: String) -> Result<Opened, Told> {
+    let reading = app.clone();
+    tauri::async_runtime::spawn_blocking(move || opened_now(&reading.state::<Shell>(), &name))
+        .await
+        .map_err(|error| app.state::<Shell>().told(Failure::Unexpected, error))?
+}
+
+fn opened_now(shell: &Shell, name: &str) -> Result<Opened, Told> {
     let gone = || shell.told(Failure::MeetingGone, format!("{name} is no session"));
-    let folder = sessions::folder(&shell.settings().sessions, &name).ok_or_else(gone)?;
+    let folder = sessions::folder(&shell.settings().sessions, name).ok_or_else(gone)?;
     let recorded = shell.recorded.lock().unwrap().clone();
     let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
     // The first summary, the oldest meeting that has one, offers « Change what happens after a recording » (D227,
@@ -193,7 +202,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         .map_or(0, |newest| voices::lost(&folder.join(&newest.id), &folder.join(voices::TRANSCRIPT)));
     let minutes = read_minutes(&folder, shell.language());
     let minutes_ran_on = match &minutes {
-        Read::Present(shown) => llm::ran_on(&minutes_ran_file(), &name, shown.made.as_deref()),
+        Read::Present(shown) => llm::ran_on(&minutes_ran_file(), name, shown.made.as_deref()),
         _ => None,
     };
     Ok(Opened {
@@ -202,15 +211,15 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         minutes,
         minutes_ran_on,
         developer: shell.settings().developer,
-        listen: playable(&shell, &folder),
-        context: context_of(&shell, &folder),
-        confidential: confidential_of(&shell, &folder),
+        listen: playable(shell, &folder),
+        context: context_of(shell, &folder),
+        confidential: confidential_of(shell, &folder),
         language: spoken::read(&folder),
         languages: spoken::OFFERED.to_vec(),
         meeting_language: shell.settings().meeting_language,
         apple: shell.settings().engine == Engine::SpeechAnalyzer,
         system_language: shell.system.code(),
-        models_gone: gone_of(&shell.settings(), &folder),
+        models_gone: stand_ins(shell, &shell.settings(), &folder),
         kept_minutes,
         speakers: speakers::offered(&folder).then(|| SpeakersShown::from(speakers::read(&folder))),
         voices: speakers::voices(&folder),
@@ -292,6 +301,15 @@ pub(crate) fn gone_of(settings: &Settings, folder: &Path) -> Vec<meeting_models:
     meeting_models::applied(settings, &chosen, &settings::whisper_models(&models_folder(), settings)).gone
 }
 
+/// What stands in for each of them (D225).
+fn stand_ins(shell: &Shell, settings: &Settings, folder: &Path) -> Vec<meeting_models::StandIn> {
+    let confidential = confidential::marked(folder);
+    gone_of(settings, folder)
+        .into_iter()
+        .map(|step| meeting_models::stand_in(settings, step, confidential, || apple_ready(shell.system.code())))
+        .collect()
+}
+
 /// The language a meeting is spoken in, said on its page (D65): a code written, or none removed —
 /// the settings' default then. Its next transcript is heard in it.
 #[tauri::command]
@@ -346,7 +364,7 @@ pub(crate) struct ModelsOffered {
     service: Option<(String, String)>,
     confidential: bool,
     chosen: meeting_models::Models,
-    gone: Vec<meeting_models::Step>,
+    gone: Vec<meeting_models::StandIn>,
     /// What the meeting chose and is not used while it is said confidential: a service.
     unused: Vec<meeting_models::Step>,
     /// Settings could not be read: what is offered comes from those last read, and this says why.
@@ -377,7 +395,7 @@ pub(crate) fn models_offered_now(shell: &Shell, name: Option<String>) -> Result<
             let folder = session_folder(shell, name)?;
             (
                 meeting_models::read(&folder),
-                gone_of(&settings, &folder),
+                stand_ins(shell, &settings, &folder),
                 confidential::marked(&folder),
             )
         }
