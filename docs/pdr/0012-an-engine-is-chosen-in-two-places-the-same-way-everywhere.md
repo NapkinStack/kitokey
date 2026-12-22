@@ -95,7 +95,10 @@ steps, and picks the minutes' model from a short set of cards that say what each
    with less memory, ADR-0025). The card in use is marked « Default » in « Refaire… ».
 2. **A service or your server** takes an address and a key; the key is optional, since a server of one's own may
    need none. A service not set up says « To set up », never « Key missing ». Ollama is such a server, by its
-   address, like any other (ADR-0025).
+   address, like any other (ADR-0025). *(Amended 2026-12-22, decided by the decider: this holds for the three steps, the
+   voices included. Each proposes a few services and takes any other address; none is tied to one provider, and no
+   benchmark of providers chooses them. A step proposes only services that do its work: OpenAI is not proposed for the
+   voices, cycle 19's D239.)*
 3. **The minutes' model is chosen in two steps**: where (the two cards), then a step of its own showing **3 to 5
    model cards**, each with its name, its size, its speed, its quality, and « Recommended » on one; every other model
    under « Other models », as a list. Models made for code are not offered. In « Refaire… », the current model is
@@ -103,7 +106,9 @@ steps, and picks the minutes' model from a short set of cards that say what each
 4. **« Refaire… » never takes an address or a key**: a link opens Settings at the engine and comes back.
 5. **Words**: « moteur » / « engine » names where the work is done, « modèle » / « model » the AI chosen inside it,
    as the products above say; the shape of a summary stays a « format ». No host name, address or file name is shown
-   outside Settings' « Advanced » fold. *This amends PDR-0008 decision 5, which kept « modèle » for neither; the
+   outside Settings' « Advanced » fold *(amended 2026-12-22: but where a person must know where their meeting goes: the
+   field where they type an address, the warning read before a first sending, and the sentence that says what had left a
+   meeting before it was said confidential, D60)*. *This amends PDR-0008 decision 5, which kept « modèle » for neither; the
    framer's reading of the decider's « model cards », to confirm with this record.*
 6. **One shape per block in Settings**: the installed model said once; no minutes model offered in the
    transcription's block; the voices' block drawn like the two others.
@@ -112,8 +117,12 @@ steps, and picks the minutes' model from a short set of cards that say what each
 
 ## Expected behaviour
 
+**When a newer model is recommended** *(added 2026-12-22, the coordinator's proposal, to confirm; cycle 19's D241)*: the one
+on this computer keeps working until the newer one is whole. Settings say that a newer one is available, with its size;
+it is downloaded on the person's gesture, never by itself, and the old file can then be deleted.
+
 **Business rules:** the default is always this computer; nothing leaves until a service is chosen and its warning
-read (PDR-0011 decision 6, unchanged); a confidential meeting is made on this computer alone.
+read (PDR-0011 decision 6, as amended 2026-12-22); a confidential meeting is made on this computer alone.
 
 **Acceptance criteria** *(cycle 19 holds them: D223, D224, D225)*:
 
@@ -124,7 +133,8 @@ read (PDR-0011 decision 6, unchanged); a confidential meeting is made on this co
   quality, one « Recommended », and « Other models » lists the rest, no model made for code among them
 - [ ] Given « Refaire… », when it opens, then the meeting's current engine and model are selected, the same two
   cards are drawn, and no field asks an address or a key
-- [ ] Given any screen but Settings' « Advanced » fold, when it is read, then it shows no host, address or file name
+- [ ] Given any screen but Settings' « Advanced » fold, when it is read, then it shows no host, address or file name,
+  but for decision 5's exceptions (amended 2026-12-22)
 
 ---
 

@@ -12,6 +12,13 @@
   2026-12-18: the list is read again when Settings opens, an older one refused; the default models are fetched at
   first start with no click; no host is shown on a screen, `docs/privacy.md` names them; the minutes' curated models
   join the list.
+- **Amended, 2026-12-22**: decision 3 and the list's reach, on the decider's word that changing a model must be quick;
+  the way is the coordinator's proposal, to confirm by the approval of the pull request that carries it. The last list
+  taken is kept on disk with its signature, verified again before it is read, and no longer forgotten when Kitokey quits;
+  it rules the minutes', the voices' and the online models as it does Whisper's. The shipped list is the fallback, and
+  rules when it was signed later. The key, the address, the refusal of an older list and decision 4's default Whisper
+  model do not change. A minutes model may carry `context`, `sampling`, `reasoning` and `engine`, the oldest llama.cpp
+  that runs it; a build that does not know a field reads past it (cycle 19, D241).
 - **Date**: 2026-10-26
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Scope**: module `shell`
