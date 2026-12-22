@@ -10,6 +10,39 @@ use crate::{
     trial::Left,
 };
 
+/// The three systems Kitokey runs on, as a sentence names their own place for a key (D223, #975).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    MacOs,
+    Linux,
+    Windows,
+}
+
+impl System {
+    /// The one this build runs on; any other Unix reads as Linux.
+    pub const fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Linux
+        }
+    }
+}
+
+/// A sentence that names where a key is kept: written whole for each system, in its own word (D223, #975), the one
+/// this build runs on chosen. `tests/words.rs` reads the three, whatever system it runs on.
+macro_rules! by_system {
+    ($mac:expr, $linux:expr, $windows:expr $(,)?) => {
+        match System::current() {
+            System::MacOs => $mac,
+            System::Windows => $windows,
+            System::Linux => $linux,
+        }
+    };
+}
+
 /// A language the shell speaks. The interface follows the system's, unless the user chose one (D64);
 /// any other is English.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
