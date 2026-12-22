@@ -262,9 +262,10 @@ def entitled(name):
     return held, unsaid
 SANDBOX = "com.apple.security.app-sandbox"
 app_held, app_unsaid = entitled("Kitokey.entitlements")
-check("the app is sandboxed with the microphone, the network as a client, and each key's reason beside it (D134 c1)",
+check("the app is sandboxed with the microphone, the network as a client, the folders chosen and their bookmarks, and each key's reason beside it (D134 c1)",
       app_held == {SANDBOX: True, "com.apple.security.device.audio-input": True, "com.apple.security.network.client": True,
-                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True}
+                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True,
+                   "com.apple.security.files.bookmarks.app-scope": True}
       and not app_unsaid, [app_held, app_unsaid])
 helpers_held, helpers_unsaid = entitled("helpers.entitlements")
 check("its helper programs inherit the app's sandbox and ask for nothing more, with their reasons (D134 c1)",
