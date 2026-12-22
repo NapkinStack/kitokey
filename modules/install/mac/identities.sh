@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Run on main's Mac by macos-app.yml (D140): the team's Apple Distribution and installer certificates, from the step's
+# Run on a Mac by keychain.sh (D140): the team's Apple Distribution and installer certificates, from the step's
 # secrets, into <keychain>; the identities store.sh signs with are then in it. A failure names the secret, never a value.
 # Usage: APP_CERT=… APP_CERT_PASSWORD=… APP_IDENTITY=… PKG_CERT=… PKG_CERT_PASSWORD=… PKG_IDENTITY=… identities.sh <keychain> [<profile>]
 set -euo pipefail
 source "$(dirname "$0")/tried.sh"
 keychain=$1 profile=${2:-$(dirname "$0")/embedded.provisionprofile}
-brought() { # brought <APP|PKG> <its secrets' prefix> <each program that signs with it…>
-  local cert=$1_CERT password=$1_CERT_PASSWORD p12=$RUNNER_TEMP/$1.p12 out code=0 opened reason program trusted=()
-  for program in "${@:3}"; do trusted+=(-T "$program"); done
+# Both imports open their key to every tool that signs: two certificates asked for with one key share it, and macOS then
+# keeps the first import's key and programs alone (pkcs12Utils.cpp, « dup private key »): productbuild waited (#1807).
+tools=(-T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign)
+brought() { # brought <APP|PKG> <its secrets' prefix>
+  local cert=$1_CERT password=$1_CERT_PASSWORD p12=$RUNNER_TEMP/$1.p12 out code=0 opened reason
   base64 -d <<<"${!cert}" >"$p12" 2>/dev/null || failed "$2_CERT_P12_BASE64 is not base64: store what \`base64 -i <the p12>\` prints"
-  out=$(within "${TRIED_WITHIN:-300}" security import "$p12" -k "$keychain" -P "${!password}" "${trusted[@]}" 2>&1) || code=$?
+  out=$(within "${TRIED_WITHIN:-300}" security import "$p12" -k "$keychain" -P "${!password}" "${tools[@]}" 2>&1) || code=$?
   if [ "$code" != 0 ]; then
     reason=$(why "$out" "$code")
     # macOS says « wrong password? » of a format it does not read as well: openssl tells the two apart.
@@ -65,8 +67,8 @@ named() { # named <APP|PKG> <its secrets' prefix>: its identity is in the keycha
     failed "$2_SIGNING_IDENTITY is not the name of the certificate in $2_CERT_P12_BASE64$also"
   fi
 }
-brought APP MACOS_APP /usr/bin/codesign
-brought PKG MACOS_PKG_INSTALLER /usr/bin/productbuild /usr/bin/productsign
+brought APP MACOS_APP
+brought PKG MACOS_PKG_INSTALLER
 identities=$(security find-identity "$keychain" 2>&1) || true
 app=$(trimmed "$APP_IDENTITY") installer=$(trimmed "$PKG_IDENTITY")
 if ! held APP "$app" && ! held PKG "$installer" && held APP "$installer" && held PKG "$app"; then

@@ -553,8 +553,8 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
     fetch cut by the server (the coordinator's reading of 2026-12-13: « cancelled » is a fetch interrupted or failed,
     no « Annuler » added), the same button back with its verb, in its box, the focus on it; the fetch whole, the
     progress gone. Criterion 2: the label a short verb, the size a caption beside it, never in the label."""
-    # D222: the control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, and the sidebar's line
-    # while it comes and once stopped, « Reprendre » there.
+    # D222: the control D218 drew — pictogram, size alone beside, « Annuler » while it comes —, the sidebar's line while
+    # it comes and once stopped, « Reprendre » there; the model on disk deleted from Settings' list after a confirmation.
     print("FP. a model's download shown where it is pressed: the button its own progress, its verb back when cut (D174)")
     served, whole = WORK / "served-in-place", os.urandom(300_000)
     served.mkdir()
@@ -658,4 +658,44 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         ended = wait_for(browser, lambda b: b.execute_script(read) is None, 20)
         check("D174 c1, D222 c3: resumed from the sidebar, the fetch whole, the progress gone, nothing offered again, the sidebar's line gone",
               ended and browser.execute_script("return !document.getElementById('engines-arriving')?.offsetParent"), browser.execute_script(read))
+        # D222 c2: the model now on disk and in use, deleted from Settings' list once confirmed.
+        # Reached as a person reaches it: the list is under « Sur cet ordinateur », unfolded.
+        press(browser, "transcription-here")
+        press(browser, "offered-toggle")
+        seen = wait_for(browser, lambda b: b.execute_script("return document.querySelector('#offered .delete')?.getClientRects().length > 0"), 5)
+        row = ("const r = [...document.querySelectorAll('#offered li[data-offered]')].find(r => r.querySelector('.delete')); if (!r) return null;"
+               " const d = r.querySelector('.delete'); return {file: r.dataset.offered, name: d.getAttribute('aria-label'), size: r.querySelector('.state').innerText,"
+               " used: !!r.querySelector('.chip'), text: r.innerText}")
+        held = wait_for(browser, lambda b: b.execute_script(row), 10)
+        on_disk = browser.execute_script(row) or {}
+        check("D222 c2: the model on disk its size, « Utilisé » and a delete button named for it, shown, no host", held and seen and on_disk["used"]
+              and "300 ko" in on_disk["size"] and on_disk["name"].startswith("Supprimer") and "127.0.0.1" not in on_disk["text"], on_disk)
+        browser.find_element(By.CSS_SELECTOR, "#offered .delete").click()
+        asked = wait_for(browser, lambda b: b.execute_script("return document.querySelector('dialog[open]') !== null"), 5)
+        dialog = browser.execute_script(
+            "const d = document.querySelector('dialog[open]'); return d && {title: d.querySelector('h2').textContent, says: d.querySelector('p').textContent,"
+            " focused: document.activeElement?.dataset.role ?? null, yes: d.querySelector('.actions .destructive')?.textContent ?? null}") or {}
+        check("D222 c2: « Supprimer » asks first: its title and size freed, the recommended model said to be waited for, never to take its own place, « Annuler » focused, its button destructive",
+              asked and dialog.get("title", "").startswith("Supprimer ") and "300 ko" in dialog.get("says", "") and "attendront son téléchargement" in dialog.get("says", "") and "Recommandé" not in dialog.get("says", "")
+              and dialog.get("focused") == "cancel" and dialog.get("yes") == "Supprimer", dialog)
+        # Refused by the system: a whole sentence where the size was, the file kept, the focus on its button.
+        folder = next(f.parent for f in data.rglob(on_disk["file"]))
+        folder.chmod(0o555)
+        try:
+            browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+            refused = wait_for(browser, lambda b: "Impossible de supprimer" in b.execute_script(row)["size"], 5)
+        finally:
+            folder.chmod(0o755)
+        at = browser.execute_script("return document.activeElement?.id")
+        check("D222 c2: a deletion the system refuses says so and to check the folder, never « not installed »; the file kept, the focus on its button",
+              refused and "vos droits" in browser.execute_script(row)["size"] and (folder / on_disk["file"]).is_file() and at == f"delete-{on_disk['file']}",
+              (browser.execute_script(row), at))
+        browser.find_element(By.CSS_SELECTOR, "#offered .delete").click()
+        wait_for(browser, lambda b: b.execute_script("return document.querySelector('dialog[open]') !== null"), 5)
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+        gone = wait_for(browser, lambda b: not any(f.is_file() and f.name == on_disk.get("file") for f in data.rglob("*")), 5)
+        offered_again = wait_for(browser, lambda b: b.execute_script(
+            f"return !!document.querySelector('#offered li[data-offered=\"{on_disk.get('file')}\"] svg[data-icon=\"download\"]')"
+            " || !!document.querySelector('#model-state #model-fetch')"), 10)
+        check("D222 c2: confirmed, the file leaves the disk and its download is offered again", gone and offered_again, on_disk.get("file"))
     server.shutdown()

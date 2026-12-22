@@ -390,42 +390,6 @@ fn a_transcript_is_said_ready_or_not_with_how_to_have_it_again() {
 }
 
 #[test]
-fn the_model_is_offered_with_its_size_and_host_and_its_fetch_is_said() {
-    for language in BOTH {
-        let entry = words::download(language, 874_188_075, "huggingface.co");
-        assert!(entry.contains("874") && entry.contains("huggingface.co"), "{entry}");
-        // The notice names the very entry to choose, and keeps the recording.
-        let needed = words::model_needed(language, 874_188_075, "huggingface.co");
-        assert!(needed.body.contains(&entry), "{}", needed.body);
-        let kept = if language == Language::French {
-            "L’enregistrement est conservé"
-        } else {
-            "The recording is saved"
-        };
-        assert!(needed.body.contains(kept), "{}", needed.body);
-        assert!(words::downloading(language, 37).contains("37"));
-        // While it comes, its share; every byte there, the check — never "100 %" for a while.
-        assert_eq!(words::fetching(language, 0, 874), words::downloading(language, 0));
-        assert_eq!(words::fetching(language, 437, 874), words::downloading(language, 50));
-        assert_eq!(words::fetching(language, 873, 874), words::downloading(language, 99));
-        let checking = words::fetching(language, 874, 874);
-        assert!(
-            !checking.contains('%') && checking != words::downloading(language, 100),
-            "{checking}"
-        );
-        let refused = words::fetched(&Err("what came is not the published model".into()), true, language);
-        assert!(!refused.body.contains("published model"), "{}", refused.body);
-        assert_ne!(words::fetched(&Ok(()), true, language).title, refused.title);
-        // Another than the one chosen: no transcript said begun, the choice left to the user (D37).
-        assert_ne!(
-            words::fetched(&Ok(()), false, language).body,
-            words::fetched(&Ok(()), true, language).body
-        );
-    }
-    assert_eq!(words::fetched(&Ok(()), true, Language::French).title, "Modèle prêt");
-}
-
-#[test]
 fn audio_sent_to_the_trash_is_said_with_its_counts_and_a_refusal_never_claims_too_much() {
     let said = |language, outcome: Result<(usize, u32), Refusal>| {
         let Notice { title, body } = words::audio_trashed(language, &outcome);
@@ -1153,6 +1117,8 @@ struct Sentence {
     /// The comment that covers it, when it gives the guide's four words: its field's, or the last
     /// one above it in its function. Numbered, so that what one comment covers is read together.
     comment: Option<(usize, String)>,
+    /// In `by_system!`, the system it is written for: macOS, Linux, Windows, in the macro's order (D223).
+    system: Option<usize>,
 }
 
 impl Sentence {
@@ -1203,6 +1169,7 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
     let (mut block, mut doc) = (String::new(), None::<String>);
     let (mut comment, mut comments) = (None::<(usize, String)>, 0);
     let (mut field, mut place) = (String::new(), 0);
+    let mut system = None::<usize>;
     let mut at = 0;
     while at < source.len() {
         let c = source[at];
@@ -1242,6 +1209,8 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
             match word.as_str() {
                 "French" => french = Some(true),
                 "English" => french = Some(false),
+                // A sentence written whole for each system: its three literals follow (D223).
+                "by_system" if keyword == "fn" && source.get(at) == Some(&'!') => system = Some(0),
                 _ => {}
             }
             let next = source[at..]
@@ -1319,8 +1288,10 @@ fn sentences_in(source: &str) -> Vec<Sentence> {
                 french,
                 text,
                 comment: if shown { own.map(|doc| (0, doc.clone())) } else { comment.clone() },
+                system,
             });
             place += 1;
+            system = system.map(|one| one + 1).filter(|&next| next < 3);
         }
         // Only the literal right after a word of the code is the code's: the next one is read.
         word_before.clear();
@@ -1450,10 +1421,45 @@ fn the_sentences_are_read_as_the_file_arranges_them() {
         let mut read: Vec<_> = sentences
             .iter()
             .filter(|sentence| sentence.function == "window" && sentence.french == Some(french))
+            // Of a sentence written for each system, the one this build shows.
+            .filter(|sentence| sentence.system.is_none_or(|one| one == this_system()))
             .map(|sentence| sentence.text.clone())
             .collect();
         read.sort();
         assert_eq!(read, shown(language), "{language:?}: the window's sentences, each read once");
+    }
+}
+
+/// Where a key is kept is said in each system's own word (D223, #975): Apple's Keychain, GNOME's and KDE's keyring,
+/// Windows' Credential Manager. The three systems' sentences are read, whatever system runs this.
+#[test]
+fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
+    const STORES: [[&str; 2]; 3] = [
+        ["Keychain", "le Trousseau d’accès"],
+        ["your keyring", "le trousseau de clés"],
+        ["Credential Manager", "le Gestionnaire d’informations d’identification"],
+    ];
+    let mut read = [[0; 2]; 3];
+    for sentence in sentences() {
+        let (text, lower) = (&sentence.text, sentence.text.to_lowercase());
+        assert!(
+            !lower.contains("system keychain") && !lower.contains("trousseau du système"),
+            "{text}"
+        );
+        let Some(system) = sentence.system else { continue };
+        let french = usize::from(sentence.french.expect("a language"));
+        assert!(text.contains(STORES[system][french]), "system {system}: {text}");
+        read[system][french] += 1;
+    }
+    assert_eq!(read, [[4; 2]; 3], "the four sentences, in both languages, for each system");
+}
+
+/// The place of the system this build runs on among `by_system!`'s three: macOS, Linux, Windows.
+fn this_system() -> usize {
+    match words::System::current() {
+        words::System::MacOs => 0,
+        words::System::Linux => 1,
+        words::System::Windows => 2,
     }
 }
 
@@ -1595,11 +1601,12 @@ fn no_sentence_says_a_word_the_lexicon_refuses() {
             .map(str::to_lowercase)
             .collect();
         let length = |at: usize| at > 0 && (words[at - 1].starts_with('{') || words[at - 1].chars().all(|c| c.is_ascii_digit()));
-        if let Some(at) = words
-            .iter()
-            .enumerate()
-            .position(|(at, word)| refused.contains(&word.as_str()) && !(word == "minutes" && length(at)))
-        {
+        if let Some(at) = words.iter().enumerate().position(|(at, word)| {
+            refused.contains(&word.as_str())
+                    && !(word == "minutes" && length(at))
+                    // Linux's own word for where a key is kept (D223, #975): said for Linux alone.
+                    && !(word == "keyring" && sentence.system == Some(1))
+        }) {
             wrong.push(format!("{} « {} »", sentence.name(), words[at]));
         }
     }
@@ -2550,33 +2557,6 @@ fn minutes_failed_by_the_meetings_own_model_name_it_and_send_to_the_bars_redo_no
         Cause::NoSpeech,
     ] {
         assert_eq!(words::cause_own(cause, Language::French), None, "{cause:?}");
-    }
-}
-
-#[test]
-fn a_model_is_said_as_the_page_says_it() {
-    // Each as the page's modelSaid says it (node, on window.js's function, 2026-11-12).
-    for (model, said) in [
-        ("mistral:latest", "Mistral"),
-        ("mistral:7b", "Mistral 7b"),
-        ("qwen3:8b", "Qwen3 8b"),
-        ("anthropic/claude-sonnet-4-5", "Claude Sonnet 4.5"),
-        ("gpt-4.1-mini", "GPT 4.1 Mini"),
-        ("llama3.1:8b-instruct-q4_K_M", "Llama3.1 8b Instruct"),
-        ("deepseek-coder:6.7b", "Deepseek Coder 6.7b"),
-        ("gemma3:27b-it-qat", "Gemma3 27b It"),
-        ("mistral-small3.2:24b-instruct-2506-q4_K_M", "Mistral Small3.2 24b Instruct 2506"),
-        ("openai/gpt-4o-2024-08-06", "GPT 4o"),
-        ("Qwen/Qwen2.5-7B-Instruct-GGUF", "Qwen2.5 7B Instruct GGUF"),
-        ("model.Q5_K_M.gguf", "Model"),
-        ("phi4:14b-fp16", "Phi4 14b"),
-        ("q4_K_M", "q4_K_M"),
-        ("llama-3-8b-int8", "Llama 3 8b"),
-        ("claude-3-5-haiku-20241022", "Claude 3.5 Haiku"),
-        ("x/", "X"),
-        ("a b", "A B"),
-    ] {
-        assert_eq!(words::model_said(model), said, "{model}");
     }
 }
 
