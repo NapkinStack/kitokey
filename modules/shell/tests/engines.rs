@@ -13,7 +13,7 @@ fn auto_writes_with_kitokey_s_own_engine_once_its_model_is_here() {
     assert_eq!(auto.state, State::Ready);
     assert!(llm::is_marker(&auto.provider), "{}", auto.provider);
     assert!(providers::local(&auto.provider), "{}", auto.provider);
-    assert_eq!(auto.model, llm::MODEL);
+    assert_eq!(auto.model, llm::model());
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn auto_offers_its_engine_s_model_to_download_while_it_is_not_here() {
     let auto = engines::writing(false);
     assert_eq!(auto.state, State::Download);
     assert!(llm::is_marker(&auto.provider), "{}", auto.provider);
-    assert_eq!(auto.model, llm::MODEL);
+    assert_eq!(auto.model, llm::model());
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn a_writer_settings_name_is_kept_even_online() {
 fn none_named_is_auto_when_it_is_ready() {
     assert_eq!(
         engines::writer(None, &engines::writing(true)),
-        Some((llm::MARKER.to_string(), llm::MODEL.to_string()))
+        Some((llm::MARKER.to_string(), llm::model().to_string()))
     );
 }
 

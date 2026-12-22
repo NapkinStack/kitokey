@@ -138,7 +138,7 @@ pub(crate) fn llm_published() -> Option<Published> {
     if let Ok(named) = std::env::var("KITOKEY_LLM_PUBLISHED") {
         return published_from(&named);
     }
-    registry::engine(registry::SHIPPED)
+    registry::engine_named(registry::SHIPPED, llm::model())
         .ok()
         .map(|listed| store::shown(listed, store::BUILT.as_ref()))
 }
@@ -149,7 +149,7 @@ pub(crate) fn llm_offer() -> Option<LlmOffer> {
         return None;
     }
     llm_published().map(|wanted| LlmOffer {
-        file: llm::MODEL,
+        file: llm::model(),
         bytes: wanted.bytes,
     })
 }
@@ -190,7 +190,7 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
         return true;
     }
     let shell = app.state::<Shell>();
-    if !taken(&shell, llm::MODEL, wanted.bytes) {
+    if !taken(&shell, llm::model(), wanted.bytes) {
         return false;
     }
     *shell.llm_failed.lock().unwrap() = None;
@@ -207,7 +207,7 @@ fn llm_fetch_now(app: &AppHandle, resumed: bool) -> bool {
             }
         });
         let shell = app.state::<Shell>();
-        freed(&shell, llm::MODEL, &outcome);
+        freed(&shell, llm::model(), &outcome);
         if let Err(why) = &outcome {
             tracing::error!(detail = %why, "shell.llm_fetch_failed");
         }
@@ -401,7 +401,7 @@ fn voices_files() -> Vec<Published> {
 pub(crate) fn first_models(shell: &Shell) -> Vec<(String, u64)> {
     let settings = shell.settings();
     let whisper = (settings.model == Settings::default().model).then(|| (model::file(&model::DEFAULT), published().bytes));
-    let llm = llm_published().map(|published| (llm::MODEL, published.bytes));
+    let llm = llm_published().map(|published| (llm::model(), published.bytes));
     let voices = voices_files().into_iter().filter(|_| settings.voices);
     whisper
         .into_iter()
@@ -458,7 +458,7 @@ fn file_fetched(app: &AppHandle, file: &str, resumed: bool) -> bool {
         model::ended(&to, &Ok(()));
         return true;
     }
-    if file == llm::MODEL {
+    if file == llm::model() {
         return llm_fetch_now(app, resumed);
     }
     if let Some(index) = offered().iter().position(|listed| model::file(&listed.published) == file) {

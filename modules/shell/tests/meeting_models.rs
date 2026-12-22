@@ -264,7 +264,7 @@ fn a_confidential_meeting_never_goes_to_a_service_whatever_the_file_names() {
         .clone()
         .zip(applied.settings.minutes_model.clone());
     let written = confidential::writer(named, true).unwrap();
-    assert_eq!(written, (llm::MARKER.to_string(), llm::MODEL.to_string()));
+    assert_eq!(written, (llm::MARKER.to_string(), llm::model().to_string()));
     // A Whisper model the meeting chose is the one heard, confidential too.
     let small = Models {
         transcription: Some(whisper("ggml-small-q8_0.bin")),

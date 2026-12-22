@@ -41,8 +41,19 @@ use crate::{
 /// asked (`providers::local`), and resolved by `Engine::address` just before the making starts.
 pub const MARKER: &str = "http://127.0.0.1/kitokey-llm";
 
-/// The model it writes with, by its file's name in Kitokey's models folder (ADR-0010's list, D142).
+/// The model it writes with on a computer with memory enough, by its file's name in Kitokey's models folder
+/// (ADR-0010's list, D142).
 pub const MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
+
+/// The model this computer writes with and fetches at its first start: the signed list's « Recommended » for the
+/// memory it reports (D226); that memory unread, `MODEL`. Read once a run.
+pub fn model() -> &'static str {
+    static CHOSEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    CHOSEN.get_or_init(|| {
+        let memory = crate::registry::this_computer_memory().unwrap_or(u64::MAX);
+        crate::registry::engine_for(crate::registry::SHIPPED, memory).map_or(MODEL.into(), |published| model::file(&published).into())
+    })
+}
 
 /// The file that names the engine started: its pid, then its program.
 pub const PID_FILE: &str = "kitokey-llm.pid";

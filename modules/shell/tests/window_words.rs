@@ -130,7 +130,7 @@ fn a_confidential_meeting_s_words_are_said_in_both_languages_french_typeset_as_f
         let said = words::minutes(&words::Minutes::EngineWaits, language);
         assert!(said.title.contains("moteur") || said.title.contains("engine"), "{}", said.title);
         assert!(
-            !said.body.contains(kitokey_shell::llm::MODEL) && !said.body.contains("Qwen"),
+            !said.body.contains(kitokey_shell::llm::model()) && !said.body.contains("Qwen"),
             "{}",
             said.body
         );
