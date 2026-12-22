@@ -106,8 +106,20 @@ fn forget(to: &Path) {
     }
 }
 
+/// Nothing asked for any more, no file is left.
 fn keep(folder: &Path, all: &[String]) {
-    let kept = fs::create_dir_all(folder).and_then(|()| crate::correction::replace(&folder.join(ASKED), &all.join("\n")));
+    let file = folder.join(ASKED);
+    let kept = if all.is_empty() {
+        fs::remove_file(&file).or_else(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })
+    } else {
+        fs::create_dir_all(folder).and_then(|()| crate::correction::replace(&file, &all.join("\n")))
+    };
     if let Err(error) = kept {
         tracing::warn!(%error, "shell.models_asked_not_kept");
     }

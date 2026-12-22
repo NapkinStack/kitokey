@@ -248,6 +248,7 @@ fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
     // Cancelled while it waits its turn: nothing runs yet, and it is not taken up.
     model::cancel(&at("cut"));
     assert!(model::asked(folder.path()).is_empty());
+    assert!(!at("asked").exists(), "nothing asked for any more leaves no file beside the models");
 }
 
 #[test]
