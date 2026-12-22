@@ -646,11 +646,8 @@ pub(crate) fn measured(shell: &Shell, step: Step, folder: &Path, by: Option<(Str
     let (Some((model, since)), Some(audio)) = (by, sessions::length(folder)) else {
         return;
     };
-    let mut kept = shell.speeds.lock().unwrap();
-    kept.measured(step, &model, since.elapsed().as_secs_f64(), audio);
-    if let Some(file) = speeds_file()
-        && let Err(error) = speeds::write(&file, &kept)
-    {
+    let made_in = since.elapsed().as_secs_f64();
+    if let Err(error) = shell.speeds.measured(speeds_file().as_deref(), step, &model, made_in, audio) {
         tracing::info!(detail = %error, "shell.speeds_unwritten");
     }
 }
@@ -663,7 +660,7 @@ pub(crate) type Ahead = (Step, String, Option<f64>);
 /// kept, or the model of its summary not known yet — a confidential meeting's is chosen as it starts —:
 /// no number, never half of one. The minutes being written as `makings` read them, with their model (#1754).
 pub(crate) fn time_left(shell: &Shell, settings: &Settings, written: Option<(PathBuf, (String, String, Instant))>) -> HashMap<String, u64> {
-    let kept = shell.speeds.lock().unwrap().clone();
+    let kept = shell.speeds.now();
     let next = |folder: &Path| {
         if confidential::marked(folder) {
             return None;

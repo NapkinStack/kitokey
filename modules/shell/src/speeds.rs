@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
+use std::sync::Mutex;
 
 /// A step whose speed is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,4 +86,35 @@ pub fn write(file: &Path, speeds: &Speeds) -> io::Result<()> {
     let beside = file.with_extension("json.new");
     std::fs::write(&beside, text)?;
     std::fs::rename(&beside, file)
+}
+
+/// The speeds this run holds, and their file: `makings` reads them on the window's thread, so what they are held
+/// under never waits for the disk (#1787).
+#[derive(Default)]
+pub struct Kept {
+    held: Mutex<Speeds>,
+    /// One write at a time, the last measure written last: taken by `measured` alone, never by a reader.
+    writing: Mutex<()>,
+}
+
+impl Kept {
+    /// Those kept in `file`, as `read` says.
+    pub fn of(file: Option<&Path>) -> Kept {
+        Kept {
+            held: Mutex::new(file.map(read).unwrap_or_default()),
+            writing: Mutex::default(),
+        }
+    }
+
+    /// The speeds as they stand now.
+    pub fn now(&self) -> Speeds {
+        self.held.lock().unwrap().clone()
+    }
+
+    /// A making ended, measured, then written in `file`.
+    pub fn measured(&self, file: Option<&Path>, step: Step, model: &str, made_in: f64, audio: f64) -> io::Result<()> {
+        let _writing = self.writing.lock().unwrap();
+        self.held.lock().unwrap().measured(step, model, made_in, audio);
+        file.map_or(Ok(()), |file| write(file, &self.now()))
+    }
 }

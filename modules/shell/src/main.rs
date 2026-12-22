@@ -56,7 +56,7 @@ use kitokey_shell::{
     sound_check,
     speakers::{self, Speakers},
     speech,
-    speeds::{self, Speeds, Step},
+    speeds::{self, Step},
     spoken, store,
     summarising::{self, Summarising},
     telling,
@@ -213,7 +213,7 @@ struct Shell {
     between: Mutex<std::collections::HashSet<PathBuf>>,
     /// How fast this machine made each step, by model, as last measured: what the page's bar says is
     /// left (D92). Kept beside the settings.
-    speeds: Mutex<Speeds>,
+    speeds: speeds::Kept,
     /// What had left before a meeting was said confidential, and to which host: said on its page
     /// while it stays so, until Kitokey quits (D60).
     left: Mutex<HashMap<PathBuf, Vec<Left>>>,
@@ -668,7 +668,7 @@ fn main() {
                 last: Mutex::default(),
                 hearing_then: Mutex::default(),
                 between: Mutex::default(),
-                speeds: Mutex::new(speeds_file().map(|file| speeds::read(&file)).unwrap_or_default()),
+                speeds: speeds::Kept::of(speeds_file().as_deref()),
                 left: Mutex::default(),
                 llm_waiting: Mutex::default(),
                 fetching: Mutex::new(false),
