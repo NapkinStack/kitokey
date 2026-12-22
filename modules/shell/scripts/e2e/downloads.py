@@ -149,10 +149,11 @@ def own_models(now: dt.datetime) -> None:
             if language == "en":
                 continue
             window.file.write_text(settings("mine.example"))
-            browser.execute_script("return window.__TAURI__.core.invoke('models_offered', {name: arguments[0]})", meeting.name)
+            # Read again by the app; its answer itself is not returned, WebKitGTK's driver could not parse it.
+            reread = browser.execute_script("return window.__TAURI__.core.invoke('models_offered', {name: arguments[0]}).then(() => 'read', (why) => JSON.stringify(why))", meeting.name)
             said = page_says(browser)
             check("Settings' on a server Kitokey does not offer: its page says it is the one chosen in Settings, never whose (D225)",
-                  said == f"{heard}Whisper 1 le remplace, sur le serveur choisi dans les Réglages. {written}GPT 4o Mini le remplace, sur le serveur choisi dans les Réglages.", said)
+                  reread == "read" and said == f"{heard}Whisper 1 le remplace, sur le serveur choisi dans les Réglages. {written}GPT 4o Mini le remplace, sur le serveur choisi dans les Réglages.", (reread, said))
             (meeting / "confidential").write_bytes(b"")
             said = page_says(browser)
             check("the same meeting said confidential: both made on this computer, no server named (D60, D225)",
