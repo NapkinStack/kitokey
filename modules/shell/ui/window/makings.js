@@ -235,7 +235,8 @@ function fetchOnPress(button, fetch) {
 // D222, D218's screen 8: a model's download, one control wherever a model is fetched — its pictogram and verb, its size
 // beside; pressed, the same box its progress, the bytes beside, « Annuler » after it. The size alone: no host, address
 // nor file name (the hosts are `docs/privacy.md`'s). Its last slot kept while idle: the box never moves (D174).
-function downloadControl({ id, verb, bytes, coming = null, busy = false, task, fetch }) {
+// `stop`: what « Annuler » asks, the one fetch on unless the control stands for more.
+function downloadControl({ id, verb, bytes, coming = null, busy = false, task, fetch, stop = () => window.__TAURI__.core.invoke("model_cancel", { all: false }) }) {
   const button = element("button", "button secondary", verb);
   button.type = "button";
   button.id = id;
@@ -256,7 +257,7 @@ function downloadControl({ id, verb, bytes, coming = null, busy = false, task, f
   const cancel = iconButton("x", words.making_cancel, `${id}-cancel`);
   cancel.addEventListener("click", async () => {
     waiting(cancel, true);
-    await window.__TAURI__.core.invoke("model_cancel", { all: false }).catch(() => {});
+    await stop().catch(() => {});
     await readMakings();
     document.getElementById(id)?.focus();
   });

@@ -257,7 +257,7 @@ function voicesQuestion(session, given, words, same) {
 
 // #1795: under the number given, the voices' two files offered while they are not here — nothing is fetched before the
 // press. What they are for, then why their fetch failed, is said by the region's one live line, with the number; the
-// button becomes its progress (D165), one for both files. Another model on its way first, it waits its turn, in words.
+// control is D222's, one for both files. Another model on its way first, it waits its turn, in words.
 // Gone once they came, the focus it held on « Modifier », never the page's start (WCAG 2.2 SC 2.4.3).
 function paintVoicesOffer(region = document.getElementById("voices-asked")) {
   const holder = region?.querySelector(".voices-offer");
@@ -285,21 +285,9 @@ function voicesFetch(shown, coming) {
     waits.tabIndex = -1;
     return [waits];
   }
-  const fetch_ = element("button", "button secondary", shown.state === "failed" ? words.try_again : fill(words.first_download, size(shown.missing, words)));
-  fetch_.type = "button";
-  fetch_.id = "voices-fetch";
-  fetch_.addEventListener("click", async () => {
-    // Where the user is, read before the button goes: what says it coming takes its place (D101).
-    const place = placeOf();
-    waiting(fetch_, true);
-    await window.__TAURI__.core.invoke("voices_fetch").catch(() => {});
-    await readMakings();
-    placeBack(place);
-  });
-  if (!coming) return [fetch_];
-  const says = element("span", "says");
-  says.id = "voices-fetch-from";
-  return [measured(fetch_, says, words.fetching_voices, coming), says];
+  const { invoke } = window.__TAURI__.core;
+  return [downloadControl({ id: "voices-fetch", verb: shown.state === "failed" ? words.try_again : words.offered_fetch, bytes: shown.missing,
+    coming, task: words.fetching_voices, fetch: () => invoke("voices_fetch"), stop: () => invoke("voices_cancel") })];
 }
 
 function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on, after_offered }, words) {

@@ -74,6 +74,12 @@ fn a_models_file_is_fetched_only_where_a_click_asked_for_it() {
     }
 }
 
+/// #1795: « Cancel » stops the very files the offer says asked for, both of them.
+#[test]
+fn a_cancel_stops_the_files_the_offer_says_asked_for() {
+    assert_eq!(callers("voices_in_line("), ["voices_cancel", "voices_offer"]);
+}
+
 #[test]
 fn the_voices_left_waiting_are_told_once_their_files_come_and_at_a_start() {
     assert_eq!(callers("voices_caught_up("), ["main", "voices_fetch_now"]);

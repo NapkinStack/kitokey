@@ -425,6 +425,7 @@ fn main() {
             app::models::model_fetch,
             app::models::first_fetch,
             app::models::voices_fetch,
+            app::models::voices_cancel,
             app::models::model_offered_fetch,
             app::models::model_cancel,
             app::settings::registry_refresh,

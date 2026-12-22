@@ -48,12 +48,12 @@ TELLER.chmod(0o755)
 
 
 def voices_files_asked(now: dt.datetime) -> None:
-    """EE. #1795: the voices' two files are downloaded on « Télécharger (330 ko) » alone. The number of people given, or a
+    """EE. #1795: the voices' two files are downloaded on « Télécharger » alone, 330 ko said beside. The number of people given, or a
     transcript made again with one kept, asks nothing of the network: the number is kept, the call's lines keep « Les
     autres », the steps' card promises no voices. The offer is on the meeting's page, under the number given, never for
     one person. Pressed from the keyboard, its box becomes one progress for both files, the focus kept; each is fetched
     once, whole, and the voices step then runs with nothing more pressed on every meeting whose number is kept, one at a
-    time — never during a recording, nor before a transcript being made. Cut, the page says so and « Réessayer » takes
+    time — never during a recording, nor before a transcript being made. « Annuler » stops both files (D222). Cut, the page says so and « Réessayer » takes
     it up. Axe in French light and English dark, the layout audit (D157)."""
     print("EE. the voices' files downloaded on their button alone, then every meeting whose number is kept told (#1795)")
     bodies = {"seg.onnx": os.urandom(90_000), "emb.onnx": os.urandom(240_000)}
@@ -140,7 +140,9 @@ def voices_files_asked(now: dt.datetime) -> None:
     offer = ("const r = document.getElementById('voices-asked'), b = r?.querySelector('#voices-fetch'); if (!b) return null;"
              " return {tag: b.tagName, role: b.getAttribute('role'), text: b.textContent.replace(/\\s+/g, ' ').trim(),"
              " name: b.getAttribute('aria-label'), now: b.getAttribute('aria-valuenow'), disabled: b.disabled === true,"
-             " focused: document.activeElement === b, aligned: Math.abs(b.getBoundingClientRect().left - document.getElementById('voices-said').getBoundingClientRect().left) <= 1,"
+             " focused: document.activeElement === b, size: document.getElementById('voices-fetch-from')?.textContent.replace(/\\s+/g, ' ').trim() ?? null,"
+             " cancel: document.getElementById('voices-fetch-cancel')?.getAttribute('aria-label') ?? null, x: Math.round(b.getBoundingClientRect().left),"
+             " aligned: Math.abs(b.closest('.fetch')?.getBoundingClientRect().right - document.getElementById('voices-change').getBoundingClientRect().right) <= 1,"
              " said: r.querySelector('[role=status]')?.textContent.replace(/\\s+/g, ' ').trim() ?? null}")
     focused = "return document.activeElement?.id ?? null"
     idle = ("return window.__TAURI__.core.invoke('makings').then(m => m.transcript === null && m.transcripts_waiting.length === 0)")
@@ -174,11 +176,11 @@ def voices_files_asked(now: dt.datetime) -> None:
         time.sleep(3)
         check("« 3 » answered, the voices' files not on this computer: the number kept, nothing asked of the network", kept and asked == [], [hint(called), asked])
         got = browser.execute_script(offer)
-        check("under the number given, the page offers « Télécharger (330 ko) », their size said before anything is fetched",
-              got is not None and got["tag"] == "BUTTON" and got["text"] == "Télécharger (330 ko)" and not got["disabled"], got)
+        check("under the number given, the page offers « Télécharger », 330 ko beside, their size said before anything is fetched",
+              got is not None and got["tag"] == "BUTTON" and got["text"] == "Télécharger" and got["size"] == "330 ko" and not got["disabled"], got)
         check("the page's one status says the number, then what the download is for",
               got is not None and got["said"] == "3 personnes vous parlaient. Leurs voix se distinguent sur cet ordinateur. Téléchargez le moteur des voix une seule fois.", got)
-        check("the button under the words, aligned with them, never under the pictogram", got is not None and got["aligned"], got)
+        check("the control under the words, at the row's end as « Modifier » is", got is not None and got["aligned"], got)
         order = browser.execute_script(focused)
         ActionChains(browser).send_keys(Keys.TAB).perform()
         check("the focus on « Modifier » after the answer, the offer the next Tab stop", [order, browser.execute_script(focused)] == ["voices-change", "voices-fetch"],
@@ -226,17 +228,31 @@ def voices_files_asked(now: dt.datetime) -> None:
     serving["seconds"] = 0.4
     with window as browser:
         page(browser, names[0])
-        offered(browser, "Télécharger (330 ko)")
-        before = list(asked)
+        offered(browser, "Télécharger")
+        before, rest = list(asked), browser.execute_script(offer) or {}
         pressed = entered(browser)
         coming = pressed and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("role") == "progressbar", 5)
         got = browser.execute_script(offer)
-        check("a number kept, the page opened asks nothing; Enter on the button: its box is the progress, named, the focus kept",
-              before == [] and coming and got is not None and got["name"] == "Téléchargement du moteur des voix" and got["focused"], [before, pressed, got])
+        check("a number kept, the page opened asks nothing; Enter on the button: its box is the progress, never moved, named, the focus kept, « Annuler » after it",
+              before == [] and coming and got is not None and got["name"] == "Téléchargement du moteur des voix" and got["focused"]
+              and got["x"] == rest.get("x") and got["cancel"] == "Annuler", [before, pressed, rest, got])
         if coming:
             violations = axe_violations(browser)
             check("axe: the download on its way, French light, WCAG 2.2 A and AA, no violation", violations == [], violations)
             shot_themed(browser, "i1795-coming-fr-light", "light")
+        # « Annuler », from the keyboard: both files stopped, though the first alone was on.
+        cancelled = coming and wait_for(browser, lambda b: b.execute_script("const x = document.getElementById('voices-fetch-cancel'); x?.focus(); return !!x"), 5)
+        if cancelled:
+            ActionChains(browser).send_keys(Keys.ENTER).perform()
+        back = cancelled and offered(browser, "Télécharger")
+        # Time for the second file to be asked, were it to.
+        time.sleep(2)
+        got, left = browser.execute_script(offer) or {}, sorted(one.name for one in models.iterdir() if one.name.startswith(("seg", "emb")))
+        check("« Annuler »: both files stopped, the second never asked, nothing kept; the same button back, focused, no failure said",
+              back and [name for name, _ in asked] == ["seg.onnx"] and left == [] and got.get("tag") == "BUTTON" and got["size"] == "330 ko" and got["focused"]
+              and got["said"].endswith("une seule fois."), [cancelled, asked, left, got])
+        asked.clear()
+        pressed = entered(browser)
         # One total for both: past the first file, the share never goes back.
         shares = []
 
@@ -269,7 +285,7 @@ def voices_files_asked(now: dt.datetime) -> None:
         gate.touch()
         with window as browser:
             page(browser, names[0])
-            offered(browser, "Télécharger (330 ko)")
+            offered(browser, "Télécharger")
             pressed = entered(browser)
             press(browser, "record")
             recording = wait_for(browser, lambda b: recorded() is not None and live(b), 10)
@@ -293,7 +309,7 @@ def voices_files_asked(now: dt.datetime) -> None:
     serving["cut"] = True
     with window as browser:
         page(browser, names[0])
-        offered(browser, "Download (330 kB)")
+        offered(browser, "Download")
         pressed = entered(browser)
         failed = pressed and offered(browser, "Try again")
         got = browser.execute_script(offer)

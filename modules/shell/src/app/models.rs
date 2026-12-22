@@ -387,7 +387,10 @@ fn voices_fetch_now(app: &AppHandle, wanted: &Published, resumed: bool) -> bool 
     });
     freed(&shell, file, &outcome);
     if let Err(failed) = &outcome {
-        tracing::error!(?failed, "shell.voices_model_failed");
+        // Cancelled is no failure (D222).
+        if *failed != model::Failed::Cancelled {
+            tracing::error!(?failed, "shell.voices_model_failed");
+        }
         // The cause and what to do, as the summary engine's: its sentence names neither engine.
         if model::told(&outcome, resumed) {
             *shell.voices_failed.lock().unwrap() = Some(words::llm_fetched(&outcome, shell.language()).body);
@@ -401,10 +404,7 @@ fn voices_fetch_now(app: &AppHandle, wanted: &Published, resumed: bool) -> bool 
 /// The voices' files not here, as a meeting's page offers them (#1795).
 pub(crate) fn voices_offer(shell: &Shell) -> Option<telling::Offer> {
     let listed = voices_listed()?;
-    let queued = QUEUE.lock().unwrap().as_ref().is_some_and(|waiting| {
-        let theirs = |file: &str| voices_files().iter().any(|published| model::file(published) == file);
-        waiting.iter().any(|(file, _)| theirs(file))
-    });
+    let queued = !voices_in_line().is_empty();
     let on = shell.fetched.lock().unwrap().clone();
     let failed = shell.voices_failed.lock().unwrap().clone();
     telling::offer(&listed, &models_folder(), queued, on.as_ref(), failed)
@@ -418,6 +418,24 @@ pub(crate) fn voices_fetch(app: AppHandle) {
     let files = voices_files();
     let away = files.iter().map(model::file).filter(|file| !models_folder().join(file).is_file());
     asked_for(&app, away.map(str::to_owned).collect());
+}
+
+/// The voices' files asked for and not ended, the one on among them.
+fn voices_in_line() -> Vec<String> {
+    let theirs = voices_files();
+    let queue = QUEUE.lock().unwrap();
+    let waiting = queue.iter().flatten().map(|(file, _)| file.clone());
+    waiting
+        .filter(|file| theirs.iter().any(|published| model::file(published) == file))
+        .collect()
+}
+
+/// « Cancel » beside their one progress: both files stopped, or the second would start by itself (#1795, D222).
+#[tauri::command]
+pub(crate) fn voices_cancel() {
+    for file in voices_in_line() {
+        model::cancel(&models_folder().join(file));
+    }
 }
 
 /// The voices' two files as listed, none when the list names none.
