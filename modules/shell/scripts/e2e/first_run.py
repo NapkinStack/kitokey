@@ -240,10 +240,25 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         press(browser, "first-next")
         wait_for(browser, lambda b: cut(folder) > 0, 10)
         press(browser, "first-next")
-        # Its chip shown moves « Continue » down: pressed before, the click can land beside it (#1818).
-        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-engines:not([hidden])"), 10)
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
         press(browser, "first-next")
 
+    window, folder = started("still", welcomed=False)
+    with window as browser:
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: cut(folder) > 0, 10)
+        # Each change of the page from the press on: where « Continue » is, and what the chip says.
+        browser.execute_script(
+            "window.tops = []; new MutationObserver(() => { const next = document.querySelector('#first-sound #first-next'), chip = document.getElementById('first-engines');"
+            " if (next) window.tops.push([next.getBoundingClientRect().top, chip.hidden ? null : chip.textContent]) })"
+            ".observe(document.getElementById('welcome'), { subtree: true, childList: true, characterData: true, attributes: true })")
+        press(browser, "first-next")
+        said = wait_for(browser, lambda b: b.execute_script("return new Set(window.tops.map(([, said]) => said)).size > 1"), 10)
+        tops = browser.execute_script("return window.tops")
+        check("the sound screen while the models come: « Continue » stays where it was drawn once the engines' chip says how far they came (#1818)",
+              said and len({top for top, _ in tops}) == 1, [tops[:1], tops[-1:]])
+    asked.clear()
     live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
     window, folder = started("all", welcomed=False)
     with window as browser:
@@ -338,14 +353,13 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel"), 10)
         focus.append(on(browser))
         pace["seconds"] = 0
-        wait_for(browser, lambda b: whole(folder, ["model.bin"]) and not b.find_element(By.ID, "engines-arriving").is_displayed(), 20)
+        again = wait_for(browser, lambda b: whole(folder, bodies) and not b.find_element(By.ID, "engines-arriving").is_displayed(), 20)
         focus.append(on(browser))
         check("the sidebar's « Annuler » then « Reprendre » pressed at the keyboard, then the download ended: the focus on what takes the button's place, "
               "then on the control after the line, never on the page's start (D222 3, WCAG 2.4.3)",
               focus == ["engines-resume", "engines-cancel", "settings-link"], focus)
-        browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: 'Qwen3-8B-Q4_K_M.gguf'})")
-        again = wait_for(browser, lambda _: whole(folder, ["Qwen3-8B-Q4_K_M.gguf"]), 10)
-        check("a model cancelled while it waited its turn, asked for again: it comes whole, its cancel holds no more (D222 3)", again, asked)
+        check("the models cancelled while they waited their turn, taken up by « Reprendre »: each comes whole, its cancel holds no more (D222 3, #1811)",
+              again, asked)
     monitor.terminate()
     monitor.wait(timeout=10)
     check("a download the person cancelled is no failure: nothing notified (D222 1)", "Échec" not in told.read_text(), told.read_text()[-600:])
@@ -430,6 +444,52 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         resume = wait_for(browser, lambda b: b.find_elements(By.ID, "engines-resume"), 5)
         check("one download cancelled while others wait: it leaves the sidebar's total, its share never counted as come, then « Reprendre » (D222 3)",
               following and first and first[1] < 50 and shares == sorted(shares) and max(shares) > 80 and resume, (first, shares, bool(resume)))
+    asked.clear()
+    pace["seconds"] = 0.3
+    two = ["model.bin", "Qwen3-8B-Q4_K_M.gguf"]
+    window, folder = started("both-back", welcomed=False, more="voices = false\n")
+    with window as browser:
+        asked_and_past(browser, folder)
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+        press(browser, "engines-cancel")
+        stopped = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-resume"), 10)
+        asked.clear()
+        pace["seconds"] = 0
+        press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: whole(folder, two), 10)
+        # Time for another to be asked for, were it to be.
+        time.sleep(1)
+        check("two models stopped by the sidebar's « Annuler », then « Reprendre »: both come whole, in the order they were asked for, "
+              "and none the person never asked for (#1811)",
+              stopped and came and asked == [(name, None) for name in two], (bool(stopped), came, asked, sorted(p.name for p in folder.iterdir())))
+    # Two asked for, one of them no default, and the other defaults never: what « Reprendre » takes up is what was
+    # stopped, not what is missing.
+    bodies["small.bin"], kept["small.bin"] = os.urandom(200_000), "ggml-small-q8_0.bin"
+    chosen = ["small.bin", "model.bin"]
+    pace["seconds"] = 0.5
+    window, folder = started("chosen", welcomed=True)
+    window.env["KITOKEY_MODEL_PUBLISHED"] += (f";http://127.0.0.1:{server.server_address[1]}/small.bin {len(bodies['small.bin'])}"
+                                              f" {hashlib.sha256(bodies['small.bin']).hexdigest()}")
+    with window as browser:
+        over = []
+        for name in chosen:
+            browser.execute_script("window.__TAURI__.core.invoke('model_offered_fetch', {file: arguments[0]})", kept[name])
+            wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+            press(browser, "engines-cancel")
+            over.append(wait_for(browser, lambda b: b.execute_script("return readMakings().then(() => makings.model_fetching === null)"), 10))
+        resume = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-resume"), 10)
+        begun = [name for name, _ in asked[-2:]]
+        asked.clear()
+        pace["seconds"] = 0
+        press(browser, "engines-resume")
+        came = wait_for(browser, lambda _: whole(folder, chosen), 10)
+        # Time for another to be asked for, were it to be.
+        time.sleep(1)
+        check("two models asked for one by one and stopped, one of them no default: « Reprendre » takes up those two, "
+              "and no default model never asked for (#1811)",
+              all(over) and begun == chosen and resume and came and asked == [(name, None) for name in chosen],
+              (over, begun, bool(resume), came, asked, sorted(p.name for p in folder.iterdir())))
+    pace["seconds"] = 0.1
     window, folder = started("another", welcomed=True)
     with window as browser:
         browser.execute_script("window.__TAURI__.core.invoke('llm_fetch', {file: 'Qwen3-8B-Q4_K_M.gguf'})")

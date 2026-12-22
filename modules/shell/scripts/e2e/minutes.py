@@ -606,7 +606,7 @@ def minutes_beside_transcript(now) -> None:
               wait_for(browser, lambda b: b.execute_script("return peaksRead.size") > 0))
         # Who spoke is drawn from the transcript until the sound's shape is read, and for good when no track reads
         # (#1201): that read answered « none » by a double of invoke (CZ's pattern, #1400), so #1077's turns are read
-        # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots.
+        # on a meeting whose sound plays, not raced by its waveform. #1201's shape stays held by store_shots_microsoft.
         browser.execute_script(
             "const t = window.__TAURI__, core = t.core;"
             " const held = Object.assign(Object.create(Object.getPrototypeOf(core)), core, { invoke: (asked, rest, options) =>"

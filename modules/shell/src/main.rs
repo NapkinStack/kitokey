@@ -424,6 +424,7 @@ fn main() {
             app::models::voices_cancel,
             app::models::model_offered_fetch,
             app::models::model_cancel,
+            app::models::models_resume,
             app::models::model_delete,
             app::settings::registry_refresh,
             app::models::speech_shown,
