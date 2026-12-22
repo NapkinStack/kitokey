@@ -7,7 +7,8 @@ set -euo pipefail
 mac=$(cd "$(dirname "$0")/.." && pwd)/mac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/bin" "$work/tmp"
+mkdir "$work/bin" "$work/tmp" "$work/left"
+export TMPDIR=$work/left # what the two scripts leave behind is looked for at the end
 # Apple's `security`: an import opens the p12 with openssl, and refuses a SHA-256 MAC as the Mac's does.
 cat > "$work/bin/security" <<'STUB'
 #!/usr/bin/env bash
@@ -33,6 +34,7 @@ cat > "$work/bin/codesign" <<'STUB'
 echo "codesign $*" | tee -a "$CALLS"
 case ${CODESIGN_FAILS:-}$1 in
   sign--force) echo "$4: no identity found"; exit 1 ;;
+  crash--force) kill -SEGV $$ ;;
   verify--verify) exit 1 ;;
 esac
 STUB
@@ -46,6 +48,7 @@ STUB
 cat > "$work/bin/sample" <<'STUB'
 #!/usr/bin/env bash
 [ -z "${SAMPLE_FAILS:-}" ] || exit 1
+[ -z "${SAMPLE_WAITS:-}" ] || exec sleep 20
 cat >"$4" <<'STACK'
 Path:            /a/path/productbuild
 
@@ -174,6 +177,8 @@ store CODESIGN_FAILS=verify
 said "a bundle that does not verify once signed is said" 1 "the signed Kitokey.app does not verify"
 store CODESIGN_FAILS=sign
 said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "not valid"
+store CODESIGN_FAILS=crash
+said "a tool killed by a signal is no success: its exit code is said (#1799)" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "exit 139"
 store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1
 said "a tool that never answers is stopped, and where it waited is said, its first thread alone" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY \
   "no answer within 1 s, stopped while in: mach_msg2_trap (libsystem_kernel.dylib) < SecKeyCreateSignature (Security) < main (productbuild) < start (dyld); SecurityAgent (the keychain's prompt) not running"
@@ -184,6 +189,12 @@ store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 AGENT=1
 said "the keychain's prompt open meanwhile is said" 1 "SecurityAgent (the keychain's prompt) running"
 store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 SAMPLE_FAILS=1
 said "a stack that cannot be read is said, no cause guessed" 1 "stopped while in: no stack read; SecurityAgent"
+SECONDS=0
+store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 SAMPLE_WAITS=1
+said "a stack whose reading never answers: the tool is still stopped, and said (#1799)" 1 "stopped while in: no stack read; SecurityAgent"
+if [ "$SECONDS" -lt 15 ]; then echo "  ok    and in time: \`sample\` has its own limit"; else echo "  FAIL  \`sample\` was waited for: $SECONDS s"; failed=1; fi
 store PRODUCTBUILD_FAILS=1
 said "a package refused names the installer's secret" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY
+if [ -z "$(ls -A "$work/left")" ]; then echo "  ok    nothing is left in the temporary folder (#1799)"
+else echo "  FAIL  left in the temporary folder: $(find "$work/left" -mindepth 1 | wc -l) entries"; failed=1; fi
 if [ "$failed" = 0 ]; then echo "store-says: passed"; else echo "store-says: FAILED"; exit 1; fi
