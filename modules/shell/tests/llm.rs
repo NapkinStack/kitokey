@@ -986,3 +986,15 @@ fn the_fallback_on_the_processor_keeps_the_context() {
     assert_eq!(contexts(&folder), ["16384", "16384"]);
     engine.stop();
 }
+
+#[test]
+fn a_late_release_never_lets_go_of_the_next_making_s_engine() {
+    let folder = Folder::new("late");
+    let engine = Engine::new(launch(&folder, "0", Duration::from_secs(20), Duration::from_millis(800)));
+    let (_, first) = engine.address(ROOM).unwrap();
+    engine.stop();
+    let (address, _second) = engine.address(ROOM).expect("started again");
+    drop(first); // Of the engine that is gone, once the next one's is started (#1809).
+    std::thread::sleep(Duration::from_millis(2000));
+    assert_eq!(health(&address), 200, "held by the second making, and stopped as idle");
+}
