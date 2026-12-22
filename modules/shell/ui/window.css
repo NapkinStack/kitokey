@@ -190,7 +190,7 @@ button.who:hover { text-decoration: underline; }
    wider than its card — a choice narrows to it, and what holds an unbreakable string breaks
    anywhere: a folder's path, a model's id, a host; never a label's words (#782). */
 #settings { max-width: 720px; width: 100%; margin-inline: auto; }
-#settings code, #offered .name { overflow-wrap: anywhere; }
+#settings code, .offered .name { overflow-wrap: anywhere; }
 /* A list's choice longer than its room — « … pas encore sur cet ordinateur » at 420 px — cut inside the list:
    WebKitGTK lays a menulist's whole text out past its box, and the page scrolled sideways; paint containment
    keeps that overflow in the list (#868). The whole choice stays its tooltip, and the state is said under it. */
@@ -204,22 +204,11 @@ button.who:hover { text-decoration: underline; }
 /* A tab's sections 16 px apart (D156, the design audit's F5; v5's `p-settings`). */
 #settings [role=tabpanel] > .group + .group { margin-top: var(--sp-4); }
 #settings .group h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
-.step { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); }
-/* Writing's three cards on one line while each has 170 px, as v5's p-settings draws them; narrower, one under the other. */
-#engine-cards-write { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
-#engine-cards-write .engine-card { align-content: start; }
-.step select, .step input { background: var(--surface); }
-.status { margin: 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 8px; }
-.status::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--soft); flex: none; }
-.status.here::before { background: var(--ok); }
-.status:empty { display: none; }
-.status.online::before { background: var(--accent); }
 #settings .group > .row + .row, .general-advanced > .row + .row { border-top: 1px solid var(--line); padding-top: 14px; }
 .picks { display: flex; gap: 8px; align-items: center; }
 .picks input { width: 96px; min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid; border-color: var(--line); border-bottom-color: var(--edge); background: var(--ground); color: var(--ink); font: inherit; }
 #settings .state { flex-direction: row; align-items: center; justify-content: space-between; }
 /* The models to download (D37): a row each, its state at its end. */
-.step h3 { margin: 6px 0 0; font-size: 14px; font-weight: 700; }
 .offered { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .choice { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--edge); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--raised); }
@@ -530,7 +519,7 @@ body.small-window .check-sound::backdrop { background: transparent; }
 #model-state { flex-wrap: wrap; }
 /* D165: a row of Settings' list holds its button at its top, never centred — the bytes said under its progress make the
    row taller, and a centred button moved up 6 px as its fetch began (green6 at 7c7d467c). */
-#offered > .row { align-items: flex-start; }
+#settings .offered > .row { align-items: flex-start; }
 .making-state.failed .what { color: var(--ink); font-weight: 600; }
 @keyframes travel { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 /* D92, D153, D232: a meeting's making, the design system's progress card (components.css's `.progress`): its task line —
@@ -905,7 +894,7 @@ html:has(#toast:not([hidden])) { scroll-padding-bottom: 64px; }
    off; a row's, a tile's or a setting's pill rings its radio or its select. A model's row holds the focus once deleted,
    while another model comes (D222). */
 :is(.privpill, .setting, .drawing):focus-visible,
-#offered > .row:focus-visible,
+#settings .offered > .row:focus-visible,
 .choice:has(input:focus-visible), .kinds .tile:has(input:focus-visible), .setting:has(select:focus-visible) {
   outline: 2px solid var(--color-accent); outline-offset: 2px;
 }

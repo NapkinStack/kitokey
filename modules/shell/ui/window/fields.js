@@ -180,26 +180,11 @@ function guidedButton(id, text, primary, locked) {
   return one;
 }
 
-// First: on this computer, or a service — one choice, named by the step's title; the way chosen
-// kept as the path's own. `way` is the one shown checked.
-function guidedWhere(path, words, way, locked) {
-  const group = element("div", "choices");
-  group.id = `${path}-where`;
-  group.setAttribute("role", "radiogroup");
-  group.setAttribute("aria-labelledby", `${path}-title`);
-  const here = choice(`${path}-where`, "here", [words.welcome_on_this_computer, ""], way === "here", locked);
-  const away = choice(`${path}-where`, "online", [words.where_service, ""], way === "online", locked);
-  here.querySelector("input").id = `${path}-here`;
-  away.querySelector("input").id = `${path}-online`;
-  group.append(here, away);
-  return [group, here.querySelector("input"), away.querySelector("input")];
-}
-
-// #1592: the native radios check as an arrow moves the focus, and the way saved at once — « Auto » to write, this computer
-// to hear — clears the step's service, so an arrow only passing through it saves nothing: it is saved when chosen by a
-// click, by Space or Enter, or when the focus leaves the choice with it still checked — what the page shows is then what
-// is saved (WAI-ARIA APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented
-// control and GNOME's toggle buttons choose on Space). Returns its change handler; `chosen` keeps it shown over a drawing.
+// #1592: the native radios check as an arrow moves the focus, and the way saved at once — this computer — clears the
+// step's service, so an arrow only passing through it saves nothing: it is saved when chosen by a click, by Space or
+// Enter, or when the focus leaves the choice with it still checked — what the page shows is then what is saved (WAI-
+// ARIA APG, Radio Group: the selection follows the focus only where that costs nothing; macOS's segmented control and
+// GNOME's toggle buttons choose on Space). Returns its change handler; `chosen` keeps it shown over a drawing.
 function waySaved(group, radio, chosen, commit) {
   let arrowed = false;
   let waiting = chosen.way === radio.value;
@@ -352,40 +337,26 @@ function chosenKeeps(path, list, key) {
   });
 }
 
-function minutesRow(minutes, words, locked, engines = null, services = [], autoChosen = null) {
-  const box = element("div", "step");
-  const title = element("span", "name", words.minutes_step);
-  title.id = "minutes-title";
+// The minutes' block (D223): its two cards, this computer's saved at once by `hereChosen`, the service's by its form's
+// « Enregistrer »; under them this computer's model, or that form. `bytes`: what its model weighs, not here yet.
+function minutesRow(minutes, words, locked, bytes, hereChosen) {
   const online = minutes.online.findIndex((service) => service.address === minutes.provider);
   const savedHere = !!minutes.provider && minutes.provider === minutes.llm_provider;
   const own = !!minutes.provider && !savedHere && online < 0;
-  // First (D95): on this computer, or a service — one choice; an address of one's own under « Avancé ». With the engines
-  // read (D149, v5's p-settings): one row of three engine cards, Auto first — Auto chosen is saved at once, the others
-  // show their setup, saved by its « Enregistrer »; else the two ways as before.
-  const savedWay = savedHere ? "here" : minutes.provider ? "online" : engines ? "auto" : null;
-  let way, autoRadio = null, hereRadio, awayRadio;
-  if (engines) {
-    const cards = engineCards({ job: "write", offered: engines, words, scope: "first", services });
-    way = cards.box;
-    way.id = "engine-cards-write";
-    [autoRadio, hereRadio, awayRadio] = [...way.querySelectorAll("input[type=radio]")];
-    for (const [radio, value] of [[autoRadio, "auto"], [hereRadio, "here"], [awayRadio, "online"]]) {
-      radio.value = value;
-      radio.id = `minutes-${value}`;
-      radio.name = "settings-engine-write";
-      radio.checked = (guided.minutes.chosen.way ?? savedWay) === value;
-      radio.disabled = locked;
-    }
-    way.querySelectorAll(".engine-card summary").forEach((summary, at) => (summary.id = `engine-write-${at}-details`));
-  } else {
-    [way, hereRadio, awayRadio] = guidedWhere("minutes", words, guided.minutes.chosen.way ?? savedWay, locked);
-  }
-  // Auto chosen: what it uses today, by where, never by its model (D149; D145: an id behind « Détails »).
-  const today = element("p", "says");
-  today.id = "minutes-today";
-  today.textContent = words.engine_auto_today;
-  const where = element("p", "status");
-  where.id = "minutes-status";
+  // None named, or Kitokey's own engine by its marker (a version before D223): this computer.
+  const savedWay = minutes.provider && !savedHere ? "online" : "here";
+  // « Changer de modèle »: this computer's model and its deletion (D222), folded at rest, left as the person leaves it.
+  const change = guidedButton("minutes-change", words.place_change, false, locked);
+  change.setAttribute("aria-controls", "minutes-offered");
+  const setup = guidedButton("minutes-setup", words.place_set_up, false, locked);
+  for (const button of [change, setup]) button.classList.add("small");
+  const [way, hereRadio, awayRadio] = placeCards({
+    job: "write", path: "minutes", words, locked, way: guided.minutes.chosen.way ?? savedWay,
+    here: { state: minutes.llm_here ? "ready" : "download", bytes, model: modelSaid(minutes.llm_model), button: change },
+    online: savedWay === "online" && minutes.model
+      ? { state: "ready", model: modelSaid(minutes.model), button: setup, leaves: !minutes.provider_local }
+      : { state: "setup", button: setup },
+  });
   const fields = element("div", "fields");
   const field = (id, text, type, value) => guidedField(id, text, type, value, locked);
   const listed = (id, text) => guidedList(id, text, locked);
@@ -404,15 +375,6 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
     notSaved = failed;
     await refresh();
   };
-  // Chosen, not yet saved: who writes them meanwhile is said — going through a list, with the
-  // keyboard's arrows too, never changes who does (D25).
-  const unsaved = element("p", "says");
-  unsaved.id = "minutes-unsaved";
-  unsaved.textContent = minutes.provider && minutes.model ? fill(words.minutes_unsaved, modelSaid(minutes.model)) : words.minutes_unsaved_none;
-  unsaved.hidden = true;
-  // On this computer: Kitokey's own engine, saved by name — no other engine of this computer is looked for (D219).
-  const hereSave = button("minutes-save", words.save, false);
-  hereSave.addEventListener("click", () => save(minutes.llm_provider, minutes.llm_model, null));
   // A service: named, its key tested at once — its models asked with it —, then one of them (D95).
   const [serviceWrap, servicePick] = listed("minutes-service", words.service_name);
   minutes.online.forEach((service, index) => option(servicePick, String(index), service.name));
@@ -485,50 +447,46 @@ function minutesRow(minutes, words, locked, engines = null, services = [], autoC
   const away = element("div", "fields");
   away.id = "minutes-away";
   away.append(serviceWrap, keyWrap, keyTest, keySaid, modelsWrap, onlineSave, toggle, advanced);
-  const here = element("div", "fields");
-  here.id = "minutes-on-computer";
-  // Its model not here yet: said so, with where it is downloaded; nothing to save.
-  if (minutes.llm_here) here.append(element("p", "says", words.offered_llm_good), hereSave);
-  else here.append(element("p", "says", words.engine_not_here));
+  // The model Kitokey's own engine writes the minutes with (D143, D219): offered while it is not here, else folded.
+  const here = element("ul", "offered");
+  here.id = "minutes-offered";
+  here.setAttribute("aria-labelledby", "minutes-title");
+  const row = element("li", "row");
+  row.id = `row-${minutes.llm_model}`;
+  Object.assign(row.dataset, { offered: minutes.llm_model, by: "engine", name: modelSaid(minutes.llm_model), size: words.offered_llm_size });
+  const said = element("div", "said");
+  said.append(element("span", "name", row.dataset.name), element("span", "says", words.offered_llm_good));
+  row.append(said, element("span", "state"));
+  here.append(row);
+  paintOffered(here.children);
   const draw = () => {
-    const isHere = hereRadio.checked;
-    const isAway = awayRadio.checked;
-    here.hidden = !isHere;
-    away.hidden = !isAway;
-    today.hidden = !autoRadio?.checked;
-    unsaved.hidden = !(isHere && minutes.llm_here && !savedHere);
-    // Where the text goes, as saved: here, nothing leaves; else the service's host.
-    where.textContent = "";
-    where.className = "status";
-    if (savedHere || (own && minutes.provider_local)) {
-      where.className = "status here";
-      where.textContent = words.on_this_computer;
-    } else if (minutes.provider) {
-      let host = minutes.provider;
-      try {
-        host = new URL(minutes.provider).host;
-      } catch {}
-      where.className = "status online";
-      where.replaceChildren(words.where_online, element("code", "tag", host));
-    }
+    const open = guided.minutes.chosen.open === true;
+    change.setAttribute("aria-expanded", String(open));
+    change.hidden = !hereRadio.checked || !minutes.llm_here;
+    here.hidden = !hereRadio.checked || (minutes.llm_here && !open);
+    away.hidden = !awayRadio.checked;
+    setup.hidden = awayRadio.checked;
   };
-  for (const radio of [hereRadio, awayRadio]) {
-    radio.addEventListener("change", () => {
-      guided.minutes.chosen.way = radio.value;
-      draw();
-    });
-  }
-  if (autoRadio) {
-    const autoChanged = waySaved(way, autoRadio, guided.minutes.chosen, () => autoChosen?.());
-    autoRadio.addEventListener("change", () => {
-      draw();
-      autoChanged();
-    });
-  }
+  change.addEventListener("click", () => {
+    guided.minutes.chosen.open = guided.minutes.chosen.open !== true;
+    draw();
+  });
+  setup.addEventListener("click", () => {
+    awayRadio.click();
+    servicePick.focus();
+  });
+  awayRadio.addEventListener("change", () => {
+    guided.minutes.chosen.way = "online";
+    draw();
+  });
+  const hereChanged = waySaved(way, hereRadio, guided.minutes.chosen, () => savedWay === "online" && hereChosen());
+  hereRadio.addEventListener("change", () => {
+    draw();
+    hereChanged();
+  });
   draw();
   fields.append(here, away);
-  box.append(title, way, today, where);
-  box.append(fields, unsaved);
+  const box = placeBlock("minutes", words.minutes_step, words.minutes_step_says, way, fields);
   // Tester: the choice saved, asked whether it answers — one sentence of Kitokey's, said first.
   // One test at a time, the page drawn again meanwhile or not. Kitokey's own engine is checked ready at
   // each start: nothing to test (D143).

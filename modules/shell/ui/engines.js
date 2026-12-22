@@ -206,7 +206,17 @@ function placeCards({ job, path, words, here, online, way, locked }) {
   box.append(hereCard);
   if (!online) return [box, null, null];
   // A server of the person's own on this computer: nothing leaves, whatever the card's kind.
-  const [onlineCard, onlineRadio] = card("online", words.place_online, online.leaves === false ? words.place_nothing_leaves : words.place_sound_leaves, online);
+  const leaves = online.leaves === false ? words.place_nothing_leaves : job === "write" ? words.place_text_leaves : words.place_sound_leaves;
+  const [onlineCard, onlineRadio] = card("online", words.place_online, leaves, online);
   box.append(onlineCard);
   return [box, hereRadio, onlineRadio];
+}
+
+// A step's block (D223): its title, what it does, its cards, then what they open.
+function placeBlock(path, title, says, cards, ...rest) {
+  const block = element("section", "card group");
+  const heading = element("h2", "", title);
+  heading.id = `${path}-title`;
+  block.append(heading, element("p", "says", says), cards, ...rest);
+  return block;
 }

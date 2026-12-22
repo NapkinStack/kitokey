@@ -8,7 +8,7 @@ function settingsTab() {
   return SETTINGS_TABS.includes(asked) ? asked : SETTINGS_TABS[0];
 }
 
-function showSettings(shown, minutes, words, engines = null, services = { minutes: [], transcription: [] }) {
+function showSettings(shown, minutes, words, engines = null) {
   const page = document.getElementById("settings");
   const locked = shown.unreadable !== null;
   // Saved or not, the page is drawn again from what the shell holds; a failure stays said.
@@ -130,8 +130,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     sending.append(kept, none, opening, adding);
   }
 
-  const models = element("section", "card group");
-  models.append(element("h2", "", words.models_title), element("p", "says", words.models_intro));
   // The first run's assistant again, the current setting chosen (D58).
   const redo = element("div", "row");
   const redoSaid = element("span", "said");
@@ -142,11 +140,8 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   redoButton.disabled = locked;
   redoButton.addEventListener("click", () => (location.hash = "#/welcome/again"));
   redo.append(redoSaid, redoButton);
-  const step = element("div", "step");
   // Who hears (D95): on this computer — a Whisper model, or Apple's SpeechAnalyzer — or a service
   // named, its key tested at once, then one of its models; an address of one's own under « Avancé ».
-  const title = element("span", "name", words.transcription);
-  title.id = "transcription-title";
   // The services that hear, offered by name as the minutes' are (D63); any other, an address of the user's.
   const presetOf = (text) => shown.hearing.findIndex((hearing) => hearing.address === text);
   const preset = shown.engine === "service" ? presetOf(shown.transcription_provider) : -1;
@@ -493,7 +488,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     hereChanged();
   });
   drawWhere();
-  step.append(title, hearWay, state, hereBox, service, spokenToggle, spokenPanel);
   // The short list of models to download, each said by what it is good for (D37).
   const offered = element("ul", "offered");
   offered.id = "offered";
@@ -516,17 +510,6 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     item.append(said_, element("span", "state"));
     offered.append(item);
   }
-  // The model Kitokey's own engine writes the minutes with (D143, D219): here, or offered while it is not.
-  const engineRow = element("li", "row");
-  engineRow.id = `row-${minutes.llm_model}`;
-  engineRow.dataset.offered = minutes.llm_model;
-  engineRow.dataset.by = "engine";
-  engineRow.dataset.name = modelSaid(minutes.llm_model);
-  engineRow.dataset.size = words.offered_llm_size;
-  const engineSaid = element("div", "said");
-  engineSaid.append(element("span", "name", engineRow.dataset.name), element("span", "says", words.offered_llm_good));
-  engineRow.append(engineSaid, element("span", "state"));
-  offered.append(engineRow);
   // The list read again when Settings open, with no button (D221): refused, said here once, under
   // the panel's fold so that it is seen folded too (#826).
   const refreshed = element("p", "says", listRefused ? words.offered_refresh_failed : "");
@@ -549,17 +532,17 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
   offeredToggle.addEventListener("click", () => unfoldOffered(!offeredOpen));
   unfoldOffered(offeredOpen);
   hereBox.append(offeredToggle, ...offeredPanel, refreshed);
-  paintOffered(offered);
-  const minutesStep = minutesRow(minutes, words, locked, engines, services.minutes ?? [], () => save({ here: "write" }));
-  // The voices, between the two (D223): their one engine's card, then their question.
-  const voicesStep = element("div", "step");
-  const voicesTitle = element("span", "name", words.voices_step);
-  voicesTitle.id = "voices-title";
+  paintOffered(offered.children);
   const { name: voicesModel, here: voicesHere, bytes } = shown.voices_model;
   const [voicesCard] = placeCards({ job: "voices", path: "voices", words, here: { state: voicesHere ? "ready" : "download", bytes, model: voicesModel } });
-  voicesStep.append(voicesTitle, voicesCard, told);
-  models.append(step, voicesStep, minutesStep, element("p", "says", words.models_note));
-
+  const minutesBlock = minutesRow(minutes, words, locked, engines?.auto_writing.bytes, () => save({ here: "write" }));
+  minutesBlock.append(element("p", "says", words.models_note));
+  // A block for each step (D223): who hears, who tells the voices apart — their question under their card —, who writes.
+  const engineBlocks = [
+    placeBlock("transcription", words.transcription, words.transcription_says, hearWay, state, hereBox, service, spokenToggle, spokenPanel),
+    placeBlock("voices", words.voices_step, words.voices_step_says, voicesCard, told),
+    minutesBlock,
+  ];
 
   const more = element("section", "card group");
   more.append(element("h2", "", words.general_title));
@@ -936,7 +919,7 @@ function showSettings(shown, minutes, words, engines = null, services = { minute
     words.settings,
     [
       ["recording", recordingName, card(recordingName, remind, check, offer, keys)],
-      ["listening", listeningName, [after, models, formatsSection(words, locked)]],
+      ["listening", listeningName, [after, ...engineBlocks, formatsSection(words, locked)]],
       ["sharing", sharingName, card(sharingName, sending, exporting)],
       ["storage", storageName, card(words.storage_title, where, keep)],
       ["general", generalName, more],

@@ -11,7 +11,6 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_lead,
         french.first_run.first_silent,
         french.first_run.first_call,
-        french.settings.engine_not_here,
         french.settings.welcome_again[1],
     ];
     for sentence in said {
@@ -25,11 +24,6 @@ fn the_first_run_s_french_is_typeset_as_french_and_both_languages_say_it() {
         french.first_run.first_silent.contains("entendu\u{a0}:"),
         "{}",
         french.first_run.first_silent
-    );
-    assert!(
-        french.settings.engine_not_here.contains("téléchargé\u{a0}:"),
-        "{}",
-        french.settings.engine_not_here
     );
     // D218's screen 5, its promise, in both languages.
     assert_eq!(french.first_run.first_title, "Tout reste sur cet ordinateur.");

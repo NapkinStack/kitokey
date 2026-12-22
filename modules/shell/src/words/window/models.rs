@@ -63,7 +63,7 @@ pub struct Window {
     /// field « what it holds ». When: a built-in format is duplicated. At most: 200 characters, one
     /// line. Placeholders: none.
     pub format_abouts: [&'static [&'static str]; 6],
-    /// Shows: Settings, « Listening and writing », the title of the formats' section (D130).
+    /// Shows: Settings, « Engines », the title of the formats' section (D130).
     /// When: always. At most: about 20 characters. Placeholders: none.
     pub formats_title: &'static str,
     /// Shows: Settings, under « Formats », what a format is. When: always. At most: about 140

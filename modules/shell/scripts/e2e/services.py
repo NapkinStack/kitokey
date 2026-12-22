@@ -760,7 +760,7 @@ def key_kept_to_its_host(now: dt.datetime) -> None:
     try:
         with window as browser:
             browser.find_element(By.ID, "settings-link").click()
-            wait_for(browser, lambda b_: b_.find_elements(By.ID, "minutes-where") and b_.find_elements(By.ID, "transcription-online"), 10)
+            wait_for(browser, lambda b_: b_.find_elements(By.ID, "engine-cards-write") and b_.find_elements(By.ID, "transcription-online"), 10)
             browser.execute_script(spied)
             # (1) The summary: typed for service 0, service 1 chosen.
             press(browser, "minutes-online")
