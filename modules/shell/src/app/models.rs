@@ -435,7 +435,6 @@ pub(crate) fn voices_offer(shell: &Shell) -> Option<telling::Offer> {
 /// model that is on, if any.
 #[tauri::command]
 pub(crate) fn voices_fetch(app: AppHandle) {
-    app.state::<Shell>().voices_failed.lock().unwrap().take();
     let files = voices_files();
     let away = files.iter().map(model::file).filter(|file| !models_folder().join(file).is_file());
     asked_for(&app, away.map(str::to_owned).collect());
@@ -584,8 +583,9 @@ pub(crate) fn first_fetch(app: AppHandle) {
 }
 
 /// Files the person asked for, fetched one after the other: kept before the first is, so that a quit between two of
-/// them loses none.
+/// them loses none. Asked for again, whichever button did, the voices' files are no longer said to have failed.
 fn asked_for(app: &AppHandle, files: Vec<String>) {
+    app.state::<Shell>().voices_failed.lock().unwrap().take();
     model::ask(&models_folder(), &files);
     queued(app, files, false);
 }
@@ -593,9 +593,7 @@ fn asked_for(app: &AppHandle, files: Vec<String>) {
 /// The sidebar's « Resume » (#1811): every file asked for that stopped short, in its order, and no other.
 #[tauri::command]
 pub(crate) fn models_resume(app: AppHandle) {
-    let files = model::stopped_in(&models_folder());
-    model::ask(&models_folder(), &files);
-    queued(&app, files, false);
+    asked_for(&app, model::stopped_in(&models_folder()));
 }
 
 /// At a start, the files the person asked for that a quit or a cut left unfinished are taken up, and no other

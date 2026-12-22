@@ -388,6 +388,20 @@ def voices_files_asked(now: dt.datetime) -> None:
         got = browser.execute_script(offer) or {}
         check("cut, « Try again », then « Cancel »: the offer as before, the failure not said again",
               back and got["said"].endswith("Download the voices engine once."), [coming, got])
+        # The same from the sidebar's « Resume »: whichever button asks again, the failure is over.
+        serving["cut"] = True
+        failed = back and entered(browser) and offered(browser, "Try again")
+        serving["cut"] = False
+        gates["seg.onnx"] = threading.Event()
+        if failed:
+            browser.execute_script("window.__TAURI__.core.invoke('models_resume')")
+        coming = failed and wait_for(browser, lambda b: (b.execute_script(offer) or {}).get("cancel"), 5)
+        if coming:
+            press(browser, "voices-fetch-cancel")
+        back = stopped(browser, models) and coming and offered(browser, "Download")
+        got = browser.execute_script(offer) or {}
+        check("cut, the sidebar's « Resume », then « Cancel »: the offer as before, the failure not said again (#1811)",
+              back and got["said"].endswith("Download the voices engine once."), [failed, coming, got])
         serving["cut"] = True
         failed = back and entered(browser) and offered(browser, "Try again")
         serving["cut"] = False
