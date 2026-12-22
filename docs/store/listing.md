@@ -68,7 +68,7 @@ you made stays yours: you can still read it, play it, correct it and copy its mi
 **What it downloads, before you buy.** To transcribe on your computer, Kitokey downloads its speech model,
 Whisper large-v3-turbo (874 MB), from huggingface.co when you click to get it. To write minutes on your
 computer, it downloads its summary engine's model, Qwen3 8B (about 5 GB), from huggingface.co on your click
-too, and checks it before use. If Ollama runs on your computer, Kitokey uses it instead, and never installs it.
+too, and checks it before use.
 Choose a service instead, and neither download is needed.
 
 **Features.**
@@ -108,8 +108,7 @@ pouvez toujours les lire, les écouter, les corriger et copier leur compte rendu
 **Ce qu'il télécharge, avant l'achat.** Pour transcrire sur votre ordinateur, Kitokey télécharge son modèle de
 parole, Whisper large-v3-turbo (874 Mo), depuis huggingface.co quand vous cliquez pour l'obtenir. Pour écrire le
 compte rendu sur votre ordinateur, il télécharge le modèle de son moteur de rédaction, Qwen3 8B (environ 5 Go),
-depuis huggingface.co sur votre clic aussi, et le vérifie avant utilisation. Si Ollama fonctionne sur votre
-ordinateur, Kitokey l'utilise à la place, et ne l'installe jamais. Choisissez plutôt un service, et aucun de ces téléchargements
+depuis huggingface.co sur votre clic aussi, et le vérifie avant utilisation. Choisissez plutôt un service, et aucun de ces téléchargements
 n'est nécessaire.
 
 **Fonctionnalités.**
@@ -166,8 +165,7 @@ declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/
 > Kitokey records a meeting from its window or its bar: « Start recording », then « Stop ». No account is needed.
 > The transcript needs a speech model, offered at first start and downloaded only on a click (874 MB,
 > huggingface.co). The minutes need a summary model, downloaded only on a click too (about 5 GB,
-> huggingface.co) and run on the computer by Kitokey's own engine; Ollama is used instead when it runs on the
-> computer, and Kitokey never installs it. Until one of them is here, the transcript is made and the window says the
+> huggingface.co) and run on the computer by Kitokey's own engine. Until one of them is here, the transcript is made and the window says the
 > minutes wait. The trial is Kitokey's own — 14 days and 10
 > meetings, whichever comes last —, shown in Settings; the Store's trial is set to « Unlimited » and the Store
 > sells the licence. Kitokey starts with Windows only when the user turns it on in Settings.
@@ -182,7 +180,7 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 |---|---|
 | Records your microphone and your computer's sound, in any call application | `capture`: `tests/session_audio_v2.rs`, `tests/call.rs` (Linux's graph); contract `session-audio`. **On Windows**: the default input and the default output's sound through cpal, with no automated test — held by the [private audience's test](private-audience-test.md), step 6, a real call recorded from the Store's install, both tracks heard (#482), before Kitokey goes public (the coordinator, 2026-11-21) |
 | No bot in the call, no account | Kitokey records the computer's own sound and joins nothing; it has no account or server ([PDR-0001](../pdr/0001-wholeheard-open-on-linux-paid-on-macos-and-windows.md), [privacy policy](../privacy.md)) |
-| Transcript and minutes on your computer by default | AH `context_gaps` (« in private mode the context goes to Whisper and Ollama on this computer alone »); Y `first_run` (D58) |
+| Transcript and minutes on your computer by default | AH `context_gaps` (« in private mode the context goes to Whisper and Kitokey's own engine on this computer alone »); Y `first_run` (D58) |
 | A service only if you choose it, with your own key; where a meeting goes seen before it is sent | Z `service_named` (its host agreed to first); CB `key_kept_to_its_host` (#964); AG `corrections_gated` |
 | A confidential meeting never leaves | AA `confidential_kept`, AI `confidential_every_way` (D60) |
 | Kitokey reminds you to tell the others you record | AM `announced` (D50, D90) |
@@ -191,6 +189,6 @@ by its letter and function), a module's tests, or a decision. A promise nothing 
 | Minutes copied in one click, to paste where you write | AJ `minutes_copied` (D45, D109) |
 | A free trial of 14 days and 10 meetings, what is left shown in Settings | AW `trial_left` (D83, [PDR-0005](../pdr/0005-on-windows-the-trial-ends-without-locking-the-meetings.md)); `tests/trial.rs`; the real Store's licence by `modules/install/windows/trial.ps1` alone, on a person's Windows, and the private audience's first install |
 | After the trial, every meeting still read, played, corrected and copied | AV `trial_over` (D83) |
-| Ollama never installed by Kitokey; the speech model and the summary engine's model downloaded on a click | V `ollama_pulled` (D37, on the user's click); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (5,027,783,488 bytes, `huggingface.co`) |
+| The minutes written on the computer by Kitokey's own engine alone; the speech model and the summary engine's model downloaded on a click | DQ `kitokey_llm_written` (D219: another local engine answering is asked nothing); DR `kitokey_llm_fetched` (D143: offered with its size and host, fetched on a click, its sum checked); `model::DEFAULT` (874 MB, `huggingface.co`); `registry/models.json`'s `llm` (5,027,783,488 bytes, `huggingface.co`) |
 | The screenshots: four a language, at Microsoft's size | CH `store_shots` (D103) |
 

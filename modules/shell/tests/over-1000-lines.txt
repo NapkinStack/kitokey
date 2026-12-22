@@ -1,0 +1,5 @@
+# The shell's sources past 1000 lines on the day D233 is merged (main 90bfb2ab), each with its count of that day: `<count> <path>`.
+# A file named here may only shrink: tests/file_size.rs fails when it grows, and when it shrinks until its
+# line is lowered to its new count, or removed once it is within 1000. Never add a line: split the file.
+3324 tests/words.rs
+2698 tests/look.rs

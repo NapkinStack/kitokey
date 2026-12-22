@@ -9,13 +9,18 @@
 - **Decision makers**: the decider, `@napkinstack-admin`
 - **Amends**: [PDR-0011](./0011-diarization-is-an-engine-the-person-chooses-like-the-others.md) decision 1 where it
   has the first run offer an engine for the voices: the first run asks no engine question (decision 2 below).
+- **Amended, 2026-12-19**: decision 1 and the first criterion, by the decider on the coordinator's recommendation
+  (cycle 19, D221): the first screen says the default models' total size, and nothing is downloaded before its
+  « Download (x GB) » is pressed; « Skip » downloads nothing. App Review asks an app that downloads resources at its initial
+  launch to say their size and to ask first ([4.2.3 (ii)](https://developer.apple.com/app-store/review/guidelines/)).
+  The same on the three systems.
 - **Modules affected**: `shell` (the first run, Settings' entry to run it again, the sidebar while models arrive).
 
 > The PDR describes **what the product must do and why**, never its implementation.
 
 ```mermaid
 flowchart LR
-    I["Installed,<br/>first start"]:::start --> P["1 · The promise<br/>models start arriving"]:::screen
+    I["Installed,<br/>first start"]:::start --> P["1 · The promise<br/>models downloaded on a click"]:::screen
     P --> T["2 · The sound<br/>checked by itself"]:::screen
     T --> R["3 · Ready"]:::screen
     R --> A["Record"]:::act
@@ -85,8 +90,9 @@ the background with their progress.
 
 ## Decision
 
-1. **Three screens**: (1) **the promise** — everything stays on this computer — while the default models start
-   downloading in the background, said in positive words: « You can already record: the transcript starts as soon
+1. **Three screens**: (1) **the promise** — everything stays on this computer — and the default models'
+   total size, downloaded in the background once « Download (x GB) » is pressed (amended 2026-12-19), said in
+   positive words: « You can already record: the transcript starts as soon
    as the engine is ready »; (2) **the sound**, checked by itself: once both meters moved, the check turns green and
    the button reads « Continue »; (3) **Ready**: record, or try Kitokey on a sample.
 2. **No question about confidentiality, engines, sharing or what happens after a recording.** « Change what happens
@@ -107,8 +113,9 @@ run says nothing of a host, an address or a model file.
 
 **Acceptance criteria** *(cycle 19 holds them: D226, D227)*:
 
-- [ ] Given a first start with no model on disk, when the first run opens, then it is three screens, the default
-  models are downloading before the first one is left, and none of them asks an engine, a confidentiality or a
+- [ ] Given a first start with no model on disk, when the first run opens, then it is three screens, the first
+  says the default models' total size and downloads them only once « Download (x GB) » is pressed (amended
+  2026-12-19), and none of them asks an engine, a confidentiality or a
   sharing question
 - [ ] Given the sound screen, when both meters have moved, then the check is shown done without any button pressed
 - [ ] Given any screen, when « Skip » is pressed, then the next is shown or the window opens ready, and Settings can

@@ -45,7 +45,7 @@ deliverables:
     state: ready
     issues: ["#1460"]
     acceptance:
-      - "Given an Ollama answering on 127.0.0.1:11434 with a model, and no server named in Settings, when a meeting's minutes are written on this computer, then `kitokey-llm` writes them and no request reaches port 11434; held by the shell's tests with a fake Ollama listening, red on main today"
+      - "Given an Ollama answering on 127.0.0.1:11434 with a model, and no server named in Settings, when a meeting's minutes are written on this computer, then `kitokey-llm` writes them and no request reaches port 11434; held by the shell's e2e (DQ) with a fake Ollama listening on the port `KITOKEY_OLLAMA` names and on 127.0.0.1:11434 when that port is free, red on main today"  # amended 2026-12-18 by D219's author: a running window is what prefers an engine, so the e2e holds it, not a unit test
       - "Given Ollama's address named by the person as their server, when the minutes are written, then they go to it through OpenAI's protocol as to any service, its models listed by `/v1/models`; held by the shell's tests with a fake server"
       - "Given `modules/shell/src`, `modules/shell/ui` and `modules/shell/tests`, when they are read, then no function, sentence, style or test names Ollama — its install invitation, its pull, its `/api/tags` listing, its words (`words.rs`'s « qwen3:8b … with an external engine » among them) and their tests are deleted, none left unreachable; held by a test of the shell that reads its sources, red on main today, and clippy's dead-code lint in the module's check"
       - "Given `docs/support.md`, `docs/privacy.md`, `docs/store/listing.md` and `docs/store/private-audience-test.md`, when they are read after the merge, then none says Kitokey uses, detects or needs Ollama, in either language; held by the sheet's scenario that reads them"
@@ -55,7 +55,7 @@ deliverables:
     state: ready
     issues: ["#1441"]
     acceptance:
-      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against the built server, red on main today"
+      - "Given `kitokey-llm` started by the shell, when a request reaches it without that launch's key, then it is refused, `/health` alone answering, and `summary`, given the key, writes the minutes; held by the shell's tests against a stand-in that applies llama.cpp's key check, red on main today, and the sheet's explored row against the built `kitokey-llm`"  # amended 2026-12-18 by D220's author: the built server is not on the test machines
       - "Given two launches, when their keys are compared and the logs and the settings file read, then the keys differ and neither is written anywhere; held by the shell's tests"
   - id: D221
     title: "The default models arrive by themselves at the first start, and the list of models is read again when Settings opens, an older one refused"
@@ -63,7 +63,7 @@ deliverables:
     state: ready
     issues: ["#826"]
     acceptance:
-      - "Given a first start with no model on disk, when Kitokey starts, then the default transcription model, the « Recommended » minutes model and the voices' files are fetched in the background with no gesture, from the signing worker then R2, Hugging Face when they refuse (D192), each kept only whole with the signed list's SHA-256, and a recording can start and end meanwhile; held by the shell's tests against a local fake host, and the e2e"
+      - "Given a first start with no model on disk, when the first screen (D218) is shown, then it says the total size to download and its primary button is « Download (x GB) », on the three systems; pressed once, the default transcription model, the « Recommended » minutes model and the voices' files are fetched in the background, from the signing worker then R2, Hugging Face when they refuse (D192), each kept only whole with the signed list's SHA-256, and a recording can start and end meanwhile; nothing else on that screen changes; held by the shell's tests against a local fake host, and the e2e"  # amended 2026-12-19, decided by the decider on the coordinator's recommendation: App Store Review Guidelines 4.2.3(ii), https://developer.apple.com/app-store/review/guidelines/, asks an app that downloads resources at initial launch to disclose the size and prompt first
       - "Given a download cancelled, or Kitokey quit during one, when it stops, then no partial file is taken for a model; a cancelled one comes back only on a click, one cut by quitting resumes at the next start; held by the shell's tests"
       - "Given Settings opened, when the signed list is read again, then no button asks it; a list signed with an older timestamp than the one held is refused, said once, and the held one kept; a newer one is taken; held by `tests/registry_fetch.rs` with a test key, red on main today"
       - "Given the merge, when `docs/privacy.md` is read in both languages, then its diagram and its table say the first start's downloads and Settings' read of the list, with their hosts, as ADR-0025 decision 8 and security rule 1 say them, and its date is the merge's; held by the sheet's scenario that reads it"
@@ -115,7 +115,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given a first start, when the first run opens, then it is D218's accepted three screens: the first starts the downloads (D221) before it is left and says, in positive words, that recording already works; no screen asks an engine, a confidentiality, a sharing or an after-a-recording question, nor shows a host, an address or a model's id; held by the e2e, red on main today"
+      - "Given a first start, when the first run opens, then it is D218's accepted three screens: the first starts the downloads by its button « Download (x GB) », their total size said first and nothing fetched before it is pressed (D221), or is skipped without them, and says, in positive words, that recording already works; no screen asks an engine, a confidentiality, a sharing or an after-a-recording question, nor shows a host, an address or a model's id; held by the e2e, red on main today"  # amended 2026-12-21, on the coordinator's word, so that it says what D221's criterion 1, as amended 2026-12-19, says; approved with D221's pull request
       - "Given the sound screen, when both meters have moved, then the check is done without a button pressed and the next is « Continue »; one silent, it says which and lets the person go on; held by the e2e with the recorder's stand-in"
       - "Given any screen, when « Skip » is pressed, then the next one shows, or the window opens ready; Settings offer to run the first run again; held by the e2e"
       - "Given a first summary written, when its page is drawn, then it offers once « Change what happens after a recording », opening Settings at that section; held by the e2e"
@@ -206,7 +206,7 @@ deliverables:
     module: shell
     state: ready
     acceptance:
-      - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then they are byte for byte those of main; held by a comparison of `words::window`'s JSON and of each public function's output at main and at the head, in the pull request, and the shell's tests"
+      - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then each public function's output is byte for byte that of main, and `words::window` gives the same keys with the same values in each language, key order free to change; held by a comparison of `words::window`'s JSON as a map and of each public function's output at main and at the head, in the pull request, and the shell's tests"
       - "Given `tests/words.rs`, which reads `src/words.rs` as text, when it runs, then it reads every file of `src/words/` with the same rules (the voice guide, `NOT_SAID`, `WITHOUT_COMMENT`); held by the shell's tests"
 ---
 
@@ -290,12 +290,13 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | C | D227, D228 | shell | the first run | 650 lines |
 | W | D229, D134, D140 | install | the builds testers install | 500 lines |
 | E | D230, D231, D232 | shell | the bar and the steps' progress | 500 lines |
-| R1 | D233, D234 | shell | the size limit, then the end-to-end suite split | one pull request each, lines moved |
-| R2 | D235, D236, D237 | shell | the page's script, `main.rs`, the sentences split | one pull request each, lines moved |
+| R1 | D233 | shell | the size limit | one pull request (#1750) |
+| R | D234, D235, D236, D237 | shell | the end-to-end suite, the page's script, `main.rs`, the sentences split | one pull request, lines moved; over budget, mechanical |
 
-Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R2 splits a
-file they change. Then R1 then R2, one file at a time, each merged while no open pull request changes that file; a lot that touches a
-file branches after its split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
+Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
+file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
+2026-12-20: one pull request per lot), merged while no open pull request changes a file it splits; a lot that touches a
+file branches after the split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
 needs D218, and D232 needs D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
@@ -402,8 +403,8 @@ scattered. The four files: `scripts/e2e_window.py` (24 076 lines), `ui/window.js
 ESLint's `max-lines` with bulk suppressions and pylint's `max-module-lines` for the limit (Clippy's `too_many_lines`
 counts a function, not a file); the Rust Book's thin `main.rs` and Tauri v2's commands in modules; classic scripts
 kept, the end-to-end suite calling the page's functions; Selenium's page objects for the suite's helpers; Fluent's
-per-feature catalogues for the sentences. A pull request per file, lines moved only: its size is the file's, under
-the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
+per-feature catalogues for the sentences. D233 in its own pull request, the four splits in one (lot R), lines moved
+only: its size is the files', under the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
 model's cost; its verifier is one of the team's.
 
 ## What needs a person

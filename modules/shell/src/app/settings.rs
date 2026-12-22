@@ -1,0 +1,740 @@
+//! Settings: shown, saved, the agreement to online services, the minutes' and keyboard's.
+
+use crate::*;
+
+/// What the agreement page shows before a meeting first leaves for a host (D11's fifth board):
+/// to whom, with which model, and what goes — the transcript, its length and how many words; the
+/// context the user attached, how many words —; the audio stays. And whether Kitokey's own engine
+/// could write them on this computer instead, its model here (D219).
+#[derive(serde::Serialize)]
+pub(crate) struct Agreement {
+    host: String,
+    model: String,
+    seconds: f64,
+    words: usize,
+    context_words: Option<usize>,
+    here: bool,
+}
+
+#[tauri::command]
+pub(crate) async fn agreement_shown(shell: State<'_, Shell>, name: String) -> Result<Agreement, Told> {
+    let folder = session_folder(&shell, &name)?;
+    // Said confidential: nothing is sent, nothing is asked (D60).
+    if confidential::marked(&folder) {
+        return Err(shell.told(Failure::Confidential, format!("{name} is confidential: nothing is sent")));
+    }
+    let settings = shell.read_or_told()?;
+    let (Some(provider), Some(model)) = (settings.minutes_provider, settings.minutes_model) else {
+        return Err(shell.told(Failure::NoneChosen, "no one is chosen to write the minutes"));
+    };
+    let meeting::Read::Present(transcript) = meeting::transcript(&folder) else {
+        return Err(shell.told(Failure::NoTranscript, format!("{name} has no transcript to send")));
+    };
+    let words = |text: &str| text.split_whitespace().count();
+    let listed = sessions::list(&settings.sessions, None)
+        .into_iter()
+        .find(|listed| listed.folder == folder);
+    let said_until = transcript.segments.iter().map(|segment| segment.end).fold(0.0, f64::max);
+    Ok(Agreement {
+        host: providers::host(&provider).unwrap_or(provider),
+        model,
+        seconds: listed.and_then(|listed| listed.seconds).unwrap_or(said_until),
+        words: transcript.segments.iter().map(|segment| words(&segment.text)).sum(),
+        context_words: std::fs::read_to_string(folder.join("context.txt"))
+            .ok()
+            .map(|context| words(&context))
+            .filter(|&n| n > 0),
+        here: llm_here(),
+    })
+}
+
+/// The user's word: this meeting is sent; and, when they ticked it, the host is agreed to for the
+/// next ones, kept in the settings.
+#[tauri::command]
+pub(crate) fn agreed(app: AppHandle, shell: State<'_, Shell>, name: String, host: String, remember: bool) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    if confidential::marked(&folder) {
+        return Err(shell.told(Failure::Confidential, format!("{name} is confidential: nothing is sent")));
+    }
+    // The word given is for the host the page showed: chosen otherwise meanwhile, nothing goes.
+    let read = shell.read_or_told()?;
+    let named = read.minutes_provider.clone().zip(read.minutes_model.clone());
+    let now = read.minutes_provider.as_deref().and_then(providers::host);
+    if now.as_deref() != Some(host.as_str()) {
+        return Err(shell.told(Failure::ProviderChanged, format!("the minutes are no longer written by {host}")));
+    }
+    if remember {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        // Kept only for the host shown, as the file still names it.
+        if settings.minutes_provider.as_deref().and_then(providers::host).as_deref() != Some(host.as_str()) {
+            return Err(shell.told(Failure::ProviderChanged, format!("the minutes are no longer written by {host}")));
+        }
+        settings.minutes_agreed = Some(host.clone());
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+    }
+    let again = shell
+        .asked_again
+        .lock()
+        .unwrap()
+        .remove(&folder)
+        .filter(|asked| asked.named == named)
+        .map(|asked| asked.choice);
+    write_minutes(&app, folder, Some(&host), again);
+    look_again(&app);
+    Ok(())
+}
+
+/// Written on this computer instead: Kitokey's own engine, saved by its marker as Settings' « Sur cet
+/// ordinateur » saves it, for these minutes and the next ones (D219); nothing is agreed to, nothing leaves.
+#[tauri::command]
+pub(crate) fn local_instead(app: AppHandle, shell: State<'_, Shell>, name: String) -> Result<(), Told> {
+    let folder = session_folder(&shell, &name)?;
+    if !llm_here() {
+        return Err(shell.told(Failure::ModelUnnamed, "Kitokey's own engine has no model here"));
+    }
+    {
+        let _saving = shell.saving.lock().unwrap();
+        let mut settings = shell.read_or_told()?;
+        settings.minutes_provider = Some(llm::MARKER.to_string());
+        settings.minutes_model = Some(llm::MODEL.to_string());
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+    }
+    make_minutes(&app, folder);
+    look_again(&app);
+    Ok(())
+}
+
+/// One of the models to download: its file, its size, its host, what it is good for — none when
+/// this build has no sentence for it —, whether it is here.
+#[derive(serde::Serialize)]
+pub(crate) struct Offered {
+    file: &'static str,
+    bytes: u64,
+    host: &'static str,
+    good: Option<&'static str>,
+    here: bool,
+}
+
+/// The models Settings offer: the list shipped, or the one read again on the user's gesture
+/// until Kitokey quits (D40, ADR-0010).
+pub(crate) fn offered() -> Vec<registry::Listed> {
+    held_list().listed()
+}
+
+fn held_list() -> &'static registry::Held {
+    static HELD: std::sync::OnceLock<registry::Held> = std::sync::OnceLock::new();
+    HELD.get_or_init(registry::Held::shipped)
+}
+
+/// Where the list is read again from — or, for whoever tries Kitokey, `KITOKEY_REGISTRY`.
+pub(crate) fn registry_address() -> String {
+    std::env::var("KITOKEY_REGISTRY").unwrap_or_else(|_| registry::ADDRESS.to_owned())
+}
+
+/// Reads the list again when Settings open, with no gesture (D221): taken only signed by the key
+/// built in and newer than the one held, it is offered until Kitokey quits — `true`, the page is
+/// drawn again with it. Refused, the list held stays; the page says it once, an error the first
+/// time and `false` after (#826). Nothing read, the network away, is said to the log alone. With no key built in nothing is asked (D56).
+#[tauri::command]
+pub(crate) async fn registry_refresh() -> Result<bool, ()> {
+    let address = registry_address();
+    let host = registry::host(&address).to_owned();
+    let read = tauri::async_runtime::spawn_blocking(move || held_list().read_again(&address, registry::PUBLIC_KEY)).await;
+    match read.unwrap_or_else(|error| registry::ReadAgain::Refused(error.to_string())) {
+        registry::ReadAgain::Taken => {
+            tracing::info!(host = %host, models = offered().len(), "shell.registry_read");
+            Ok(true)
+        }
+        registry::ReadAgain::Kept => Ok(false),
+        registry::ReadAgain::Unread(detail) => {
+            tracing::warn!(host = %host, detail = %detail, "shell.registry_unread");
+            Ok(false)
+        }
+        registry::ReadAgain::Again(detail) => {
+            tracing::warn!(host = %host, detail = %detail, said = false, "shell.registry_refused");
+            Ok(false)
+        }
+        registry::ReadAgain::Refused(detail) => {
+            tracing::warn!(host = %host, detail = %detail, said = true, "shell.registry_refused");
+            Err(())
+        }
+    }
+}
+
+/// A Whisper model the settings page offers.
+#[derive(serde::Serialize)]
+pub(crate) struct Model {
+    path: PathBuf,
+    name: String,
+    bytes: u64,
+}
+
+/// What the settings page shows: the choices as they stand, the models on this computer, and
+/// why the file is not written when it could not be read.
+#[derive(serde::Serialize)]
+pub(crate) struct SettingsShown {
+    /// The shortcut's keys as the desktop granted them, and whether its keyboard settings, where
+    /// they change, can be opened from here.
+    shortcut: Option<String>,
+    shortcut_settings: bool,
+    sessions: PathBuf,
+    /// The same, as people write it: from their home, with a tilde.
+    sessions_said: String,
+    /// The folder every summary is written to too, said so; none, none (D109).
+    export_said: Option<String>,
+    after: After,
+    reminder: bool,
+    /// J, K and « ? » taken as shortcuts (D128).
+    single_keys: bool,
+    /// The voices step after a transcript, and its question (D202).
+    voices: bool,
+    /// A call another application starts is offered to be recorded (D30).
+    offer: bool,
+    /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
+    /// Windows, the package's startup task, as Windows holds it (D84).
+    autostart: bool,
+    /// Whether the switch is offered: not on Windows outside a package, which has no task.
+    autostart_offered: bool,
+    /// Where a summary can be sent (D110): names, kinds, addresses as shown — never one whole.
+    destinations: Vec<kitokey_shell::destinations::Destination>,
+    /// The version this program says, as `--version` does: shown in « Général »'s « À propos » (#1089, D123).
+    version: &'static str,
+    /// How its updates come, said in « À propos » (D123, PDR-0001, PDR-0004): `store` on Windows (the Microsoft
+    /// Store), `packages` on Linux (the system's package manager, Copr or a PPA); none on macOS, not yet released.
+    updates: Option<&'static str>,
+    /// Who holds the switch when Kitokey cannot move it: the user in Windows, or a policy.
+    autostart_held: Option<autostart::Held>,
+    keep_audio: KeepAudio,
+    model: PathBuf,
+    /// Who hears: the model above, Apple's SpeechAnalyzer (D42), or a service the user named (D43),
+    /// its address, model and the host agreed to; its key never: the keyring holds it.
+    engine: Engine,
+    transcription_provider: Option<String>,
+    transcription_model: Option<String>,
+    transcription_agreed: Option<String>,
+    models: Vec<Model>,
+    /// The short list of models to download, each said by what it is good for (D37).
+    offered: Vec<Offered>,
+    /// The services that hear, offered by name (D63).
+    hearing: Vec<providers::Hearing>,
+    /// The language meetings are spoken in, none: detected; and those offered first (D65).
+    meeting_language: Option<String>,
+    languages: Vec<(&'static str, &'static str)>,
+    /// The language Kitokey speaks, chosen by the user (D64): `fr`, `en`; none, the system's.
+    language: Option<&'static str>,
+    developer: bool,
+    log: Log,
+    /// Every window's look (D98).
+    appearance: Appearance,
+    unreadable: Option<Told>,
+    /// What is left of the trial, said on a trial licence alone, read anew (D83).
+    trial: Option<String>,
+}
+
+/// The folder Kitokey keeps its models in: the default model's.
+pub(crate) fn models_folder() -> PathBuf {
+    Settings::default().model.parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Whether `kitokey-llm`'s model is in Kitokey's models folder (D143).
+pub(crate) fn llm_here() -> bool {
+    models_folder().join(llm::MODEL).is_file()
+}
+
+/// How `kitokey-llm` is started: beside Kitokey's program, its model in the models folder, its pid
+/// file in Kitokey's own folder (D143).
+pub(crate) fn llm_launch() -> llm::Launch {
+    let models = models_folder();
+    llm::Launch {
+        program: program("kitokey-llm", "KITOKEY_LLM"),
+        before: Vec::new(),
+        model: models.join(llm::MODEL),
+        pid_file: models.parent().unwrap_or(&models).join(llm::PID_FILE),
+        ready_within: llm::READY_WITHIN,
+        idle_after: llm::IDLE_AFTER,
+    }
+}
+
+/// Settings' start-with-the-session switch: on or off, whether it is offered, and who holds it.
+/// The desktop's entry where there is one (D32); else the package's startup task (D84), none
+/// outside a package, a task that cannot be read not offered and said in the log.
+pub(crate) fn startup_shown() -> (bool, bool, Option<autostart::Held>) {
+    if let Some(entry) = autostart::file() {
+        return (autostart::on(&entry), true, None);
+    }
+    match autostart::task() {
+        Ok(Some(task)) => {
+            let (on, held) = autostart::shown(task);
+            (on, true, held)
+        }
+        Ok(None) => (false, false, None),
+        Err(detail) => {
+            tracing::warn!(%detail, "shell.startup_task_unread");
+            (false, false, None)
+        }
+    }
+}
+
+/// Async, so off the main thread: the licence (D83) and, on Windows, the startup task (D84) are
+/// each waited for up to 5 s, which would hold the window's messages.
+#[tauri::command]
+pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> Result<SettingsShown, Told> {
+    let (autostart, autostart_offered, autostart_held) = startup_shown();
+    let (settings, unreadable) = match shell.reread() {
+        Ok(settings) => (settings, None),
+        Err(why) => (shell.settings(), Some(shell.told(Failure::SettingsLocked(why.refused), why))),
+    };
+    let models = settings::whisper_models(&models_folder(), &settings)
+        .into_iter()
+        .map(|path| Model {
+            // One outside Kitokey's folder says where it is: two files may share a name.
+            name: match path.parent() {
+                Some(parent) if parent != models_folder() => path.display().to_string(),
+                _ => path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+            },
+            bytes: std::fs::metadata(&path).map_or(0, |data| data.len()),
+            path,
+        })
+        .collect();
+    let trial =
+        licence::left(&shell.licence(owner(&app)), &settings.sessions, seconds_now()).map(|left| words::trial_left(left, shell.language()));
+    Ok(SettingsShown {
+        shortcut: shell.shortcut.lock().unwrap().clone(),
+        shortcut_settings: keyboard_settings().is_some(),
+        sessions_said: from_home_said(&settings.sessions),
+        export_said: settings.export.as_deref().map(from_home_said),
+        sessions: settings.sessions,
+        after: settings.after,
+        reminder: settings.reminder,
+        single_keys: settings.single_keys,
+        voices: settings.voices,
+        offer: settings.offer,
+        autostart,
+        autostart_offered,
+        destinations: settings.destinations.clone(),
+        version: VERSION,
+        updates: if cfg!(windows) {
+            Some("store")
+        } else if cfg!(target_os = "linux") {
+            Some("packages")
+        } else {
+            None
+        },
+        autostart_held,
+        keep_audio: settings.keep_audio,
+        model: settings.model,
+        engine: settings.engine,
+        transcription_provider: settings.transcription_provider.clone(),
+        transcription_model: settings.transcription_model.clone(),
+        transcription_agreed: settings.transcription_agreed.clone(),
+        models,
+        hearing: providers::hearing(),
+        meeting_language: settings.meeting_language.clone(),
+        languages: spoken::OFFERED.to_vec(),
+        offered: offered()
+            .iter()
+            .enumerate()
+            .map(|(index, listed)| Offered {
+                file: model::file(&listed.published),
+                bytes: published_at(index).bytes,
+                host: published_at(index).host,
+                good: listed.good.map(|good| words::offered_good(shell.language(), good)),
+                here: models_folder().join(model::file(&listed.published)).is_file(),
+            })
+            .collect(),
+        language: settings.language.map(Language::code),
+        developer: settings.developer,
+        log: settings.log,
+        appearance: settings.appearance,
+        unreadable,
+        trial,
+    })
+}
+
+/// A folder as people write it: from their home, with a tilde.
+pub(crate) fn from_home_said(folder: &Path) -> String {
+    match dirs::home_dir().and_then(|home| folder.strip_prefix(home).ok().map(PathBuf::from)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => folder.display().to_string(),
+    }
+}
+
+/// One choice the page changed.
+#[derive(serde::Deserialize)]
+pub(crate) struct Change {
+    sessions: Option<PathBuf>,
+    after: Option<After>,
+    reminder: Option<bool>,
+    offer: Option<bool>,
+    autostart: Option<bool>,
+    keep_audio: Option<KeepAudio>,
+    model: Option<PathBuf>,
+    /// Apple's SpeechAnalyzer, or Whisper again (D42); a model chosen is Whisper's.
+    engine: Option<Engine>,
+    developer: Option<bool>,
+    log: Option<Log>,
+    /// The language meetings are spoken in (D65): a code, or empty for « detected ».
+    meeting_language: Option<String>,
+    /// The sidebar folded or not (D61).
+    folded: Option<bool>,
+    /// J, K and « ? » taken as shortcuts or not (D128).
+    single_keys: Option<bool>,
+    /// The voices step after a transcript, on or off (D202).
+    voices: Option<bool>,
+    /// The language Kitokey speaks (D64): `fr`, `en`, or empty for the system's.
+    language: Option<String>,
+    /// Every window's look (D98).
+    appearance: Option<Appearance>,
+    /// The full window's zoom, as Ctrl + and Ctrl − leave it (D175); one they never reach is not kept.
+    zoom: Option<f64>,
+    /// The folder every summary is written to too (D109): a path, or empty for none.
+    export: Option<String>,
+    /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
+    auto: Option<Job>,
+}
+
+/// What an engine is chosen for: to hear a meeting, or to write its minutes.
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Job {
+    Transcribe,
+    Write,
+}
+
+/// Writes a change to the settings file, then holds it: the next recording follows it. Nothing
+/// is written over a file that could not be read, and a model is only one found on this computer.
+#[tauri::command]
+pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Result<(), Told> {
+    let apple = change.engine == Some(Engine::SpeechAnalyzer);
+    // The change goes onto what the file says now: what the user changed by hand stays.
+    let _saving = shell.saving.lock().unwrap();
+    let mut settings = shell.read_or_told()?;
+    // A folder for the sessions: a whole path, made when it is not there yet.
+    if let Some(sessions) = change.sessions {
+        if sessions.as_os_str().is_empty() {
+            return Err(shell.told(Failure::FolderUnnamed, "no folder is named"));
+        }
+        let sessions = settings::from_home(sessions);
+        if !sessions.is_absolute() {
+            return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
+        }
+        std::fs::create_dir_all(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+        settings.sessions = sessions;
+    }
+    // The export folder (D109): a whole path, made when it is not there yet; empty, none.
+    if let Some(export) = change.export {
+        settings.export = match export.trim() {
+            "" => None,
+            written => {
+                let folder = settings::from_home(PathBuf::from(written));
+                if !folder.is_absolute() {
+                    return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
+                }
+                std::fs::create_dir_all(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+                Some(folder)
+            }
+        };
+    }
+    if let Some(after) = change.after {
+        settings.after = after;
+    }
+    if let Some(reminder) = change.reminder {
+        settings.reminder = reminder;
+    }
+    if let Some(offer) = change.offer {
+        settings.offer = offer;
+    }
+    // The entry first: the settings say what Kitokey wrote of it, once it is written.
+    if let Some(on) = change.autostart {
+        match autostart::file() {
+            Some(entry) => autostart::set(&entry, on).map_err(|error| shell.told(Failure::Autostart, error))?,
+            None => autostart::turn(on).map_err(|error| shell.told(Failure::Autostart, error))?,
+        }
+        settings.autostart = Some(on);
+    }
+    if let Some(developer) = change.developer {
+        settings.developer = developer;
+    }
+    if let Some(language) = change.meeting_language {
+        settings.meeting_language = match language.trim() {
+            "" => None,
+            text => Some(spoken::code(text).ok_or_else(|| shell.told(Failure::Unexpected, "no language's code"))?),
+        };
+    }
+    if let Some(log) = change.log {
+        settings.log = log;
+    }
+    if let Some(folded) = change.folded {
+        settings.folded = folded;
+    }
+    if let Some(single_keys) = change.single_keys {
+        settings.single_keys = single_keys;
+    }
+    if let Some(voices) = change.voices {
+        settings.voices = voices;
+    }
+    if let Some(appearance) = change.appearance {
+        settings.appearance = appearance;
+    }
+    if let Some(zoom) = change.zoom.filter(|zoom| (0.2..=10.0).contains(zoom)) {
+        settings.zoom = zoom;
+    }
+    let spoken = settings.language;
+    if let Some(language) = change.language {
+        settings.language = match language.trim() {
+            "" => None,
+            code => Some(Language::named(code).ok_or_else(|| shell.told(Failure::Unexpected, "no language Kitokey speaks"))?),
+        };
+    }
+    // The same bounds as the file's: a value read refuses is never written.
+    if let Some(KeepAudio::Days(days)) = change.keep_audio
+        && !(1..=36_500).contains(&days)
+    {
+        return Err(shell.told(Failure::Unexpected, format!("{days} is no number of days to keep audio")));
+    }
+    if let Some(keep) = change.keep_audio {
+        settings.keep_audio = keep;
+    }
+    if let Some(model) = change.model {
+        if !settings::whisper_models(&models_folder(), &settings).contains(&model) {
+            return Err(shell.told(Failure::ModelAbsent, "no model on this computer"));
+        }
+        settings.model = model;
+        settings.engine = Engine::Whisper;
+    }
+    if let Some(engine) = change.engine {
+        settings.engine = engine;
+    }
+    // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
+    let cleared = match change.auto {
+        Some(Job::Transcribe) => settings::AUTO_HEARING,
+        _ => &[][..],
+    };
+    match change.auto {
+        Some(Job::Transcribe) => {
+            let defaults = Settings::default();
+            settings.engine = defaults.engine;
+            settings.model = defaults.model;
+            settings.transcription_provider = None;
+            settings.transcription_model = None;
+        }
+        Some(Job::Write) => {
+            settings.minutes_provider = None;
+            settings.minutes_model = None;
+        }
+        None => {}
+    }
+    shell.write_clearing_or_told(&settings, cleared)?;
+    let relabelled = settings.language != spoken;
+    *shell.settings.lock().unwrap() = settings;
+    // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
+    if relabelled {
+        relabel(&app);
+    }
+    // Meetings that waited for the default Whisper model are heard now by SpeechAnalyzer (D42).
+    if apple {
+        transcribe_next(&app);
+    }
+    Ok(())
+}
+
+/// Sends to the system's trash the audio of the sessions kept longer than the settings say — never
+/// deleted, restored from the trash —, and says so once. A session's folder that is a link the
+/// user put in the sessions' folder is followed, as the list follows it. A refusal is said once,
+/// and again only when its reason changes: `refused` is the last one said.
+pub(crate) fn expire(app: &AppHandle, refused: &mut Option<Refusal>) {
+    let shell = app.state::<Shell>();
+    let Ok(settings) = shell.reread() else { return };
+    let KeepAudio::Days(days) = settings.keep_audio else { return };
+    let gone = sessions::expired_audio(&settings.sessions, days, seconds_now());
+    if gone.is_empty() {
+        return;
+    }
+    let meetings: std::collections::HashSet<_> = gone
+        .iter()
+        .filter_map(|path| path.strip_prefix(&settings.sessions).ok()?.components().next())
+        .collect();
+    let outcome = trash::delete_all(&gone)
+        .map(|()| (meetings.len(), days))
+        .map_err(|error| refusal(&error));
+    let said_already = matches!((outcome, *refused), (Err(why), Some(said)) if why == said);
+    *refused = outcome.err();
+    if !said_already {
+        tell(app, &words::audio_trashed(shell.language(), &outcome));
+    }
+}
+
+/// The desktop's keyboard settings, where a global shortcut is changed: GNOME's, when it is there.
+pub(crate) fn keyboard_settings() -> Option<PathBuf> {
+    // Another desktop's settings do not change what its portal granted.
+    if !cfg!(target_os = "linux") || !desktop::gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()) {
+        return None;
+    }
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|folder| folder.join("gnome-control-center"))
+        .find(|program| program.is_file())
+}
+
+/// Opens the desktop's keyboard settings: the shortcut is the desktop's to change.
+#[tauri::command]
+pub(crate) fn shortcut_settings(shell: State<'_, Shell>) -> Result<(), Told> {
+    let program =
+        keyboard_settings().ok_or_else(|| shell.told(Failure::KeyboardSettings, "no keyboard settings to open on this desktop"))?;
+    let mut started = kitokey_shell::background::command(program)
+        .arg("keyboard")
+        .spawn()
+        .map_err(|error| shell.told(Failure::KeyboardSettings, error))?;
+    std::thread::spawn(move || started.wait());
+    Ok(())
+}
+
+/// A folder chosen in the system's own dialog, opened where the sessions are; none when the user
+/// closes it.
+#[tauri::command]
+pub(crate) async fn choose_folder(app: AppHandle) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let shell = app.state::<Shell>();
+    let from = shell.reread().unwrap_or_else(|_| shell.settings()).sessions;
+    let chosen = app.dialog().file().set_directory(from).blocking_pick_folder()?;
+    chosen.into_path().ok()
+}
+
+/// Who can write the minutes, and who does: the page never receives a key, only whether one is
+/// kept for the chosen provider.
+#[derive(serde::Serialize)]
+pub(crate) struct MinutesShown {
+    /// Kitokey's own engine, as Settings save it by name, and whether its model is here (D143, D219).
+    llm_provider: &'static str,
+    llm_model: &'static str,
+    llm_here: bool,
+    online: Vec<OnlineOffered>,
+    provider: Option<String>,
+    model: Option<String>,
+    key_kept: bool,
+    /// Whether the address saved is this machine — read as the agreement reads it: what is sent
+    /// there never leaves it, and the page says so whatever the model.
+    provider_local: bool,
+}
+
+#[tauri::command]
+pub(crate) async fn minutes_shown(shell: State<'_, Shell>) -> Result<MinutesShown, Told> {
+    let settings = shell.reread().unwrap_or_else(|_| shell.settings());
+    let kept = settings
+        .minutes_provider
+        .as_deref()
+        .and_then(providers::host)
+        .and_then(|host| keys::key(&host).ok().flatten())
+        .is_some();
+    let provider_local = settings.minutes_provider.as_deref().is_some_and(providers::local);
+    Ok(MinutesShown {
+        llm_provider: llm::MARKER,
+        llm_model: llm::MODEL,
+        llm_here: llm_here(),
+        provider_local,
+        online: providers::online(),
+        provider: settings.minutes_provider,
+        model: settings.minutes_model,
+        key_kept: kept,
+    })
+}
+
+/// Who writes the minutes, chosen: a provider's address, a model, and — for one that asks for it —
+/// a key, kept in the system's keyring and nowhere else.
+#[tauri::command]
+pub(crate) async fn minutes_saved(
+    app: AppHandle,
+    shell: State<'_, Shell>,
+    provider: String,
+    model: String,
+    key: Option<String>,
+) -> Result<Option<Told>, Told> {
+    // Held until the file is written, never across the keyring's wait.
+    let (host, key) = {
+        let _saving = shell.saving.lock().unwrap();
+        // The choice goes onto what the file says now; a file that cannot be read is not written over,
+        // and no key is kept for a choice that is not saved: the file first, then the key.
+        let mut settings = shell.read_or_told()?;
+        let host = providers::host(provider.trim()).ok_or_else(|| shell.told(Failure::BadAddress, "no provider's address"))?;
+        if model.trim().is_empty() {
+            return Err(shell.told(Failure::ModelUnnamed, "no model is named"));
+        }
+        let key = key.map(|key| key.trim().to_string()).filter(|key| !key.is_empty());
+        if key.is_some()
+            && let Some(why) = shell.keyring.lock().unwrap().clone()
+        {
+            return Err(shell.told(Failure::Keyring, format!("the system's keyring could not be opened ({why})")));
+        }
+        settings.minutes_provider = Some(provider.trim().to_string());
+        settings.minutes_model = Some(model.trim().to_string());
+        shell.write_or_told(&settings)?;
+        *shell.settings.lock().unwrap() = settings;
+        (host, key)
+    };
+    // Saved: the key now, away from the window and the tray — the keyring may ask the user first.
+    // Refused, the choice stays saved and the page says only the key was not kept.
+    let not_kept = match key {
+        Some(key) => {
+            let kept = tauri::async_runtime::spawn_blocking(move || keys::keep(&host, &key)).await;
+            kept.map_err(|error| error.to_string())
+                .and_then(|kept| kept)
+                .err()
+                .map(|why| shell.told(Failure::Keyring, why))
+        }
+        None => None,
+    };
+    look_again(&app);
+    Ok(not_kept)
+}
+
+/// What `kitokey-send --check` said of an address (`contracts/posting/v1`): checked, refused, or no answer.
+pub(crate) enum Judged {
+    Checked,
+    Refused,
+    Failed(String),
+}
+
+/// Asks `kitokey-send --check` whether an address would be refused: the address on its input,
+/// never among its arguments, which every user of the machine can read (`posting/v1`).
+pub(crate) fn judged(address: &str, name: &str) -> Judged {
+    use std::io::Write as _;
+    let started = kitokey_shell::background::command(program("kitokey-send", "KITOKEY_SEND"))
+        .arg("--check")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn();
+    let mut child = match started {
+        Ok(child) => child,
+        Err(error) => return Judged::Failed(format!("kitokey-send could not start ({error})")),
+    };
+    let input = serde_json::json!({ "address": address, "name": name }).to_string();
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let Ok(output) = child.wait_with_output() else {
+        return Judged::Failed("kitokey-send could not be waited for".into());
+    };
+    let last = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .last()
+        .unwrap_or_default()
+        .to_string();
+    let event: serde_json::Value = serde_json::from_str(&last).unwrap_or_default();
+    match (event["event"].as_str(), event["code"].as_str()) {
+        (Some("checked"), _) if output.status.success() => Judged::Checked,
+        (Some("failed"), Some("address.refused")) => Judged::Refused,
+        // Its sentence never holds the address (`posting/v1`): it may go to the log.
+        _ => Judged::Failed(
+            String::from_utf8_lossy(&output.stderr)
+                .lines()
+                .last()
+                .unwrap_or("kitokey-send said nothing")
+                .to_string(),
+        ),
+    }
+}

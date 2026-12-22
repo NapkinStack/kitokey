@@ -316,12 +316,13 @@ a sentence. Chosen, it is edged in the accent on the tint. The radios give the g
     <label class="option-card"><input type="radio" name="o"><span class="tile">""" + GLOBE + """</span><span><span class="title">En ligne</span><span class="says">Plus rapide. Seul le texte part, jamais le son.</span></span></label>
   </div>
 </div>"""),
-    "Progress": ("Feedback", 130, """A progress says what is being made and how long is left, with its cancel. A bar per step, each a
-progress bar (`role=progressbar`) named and at its value.
+    "Progress": ("Feedback", 150, """A progress says what is being made and how long is left, with its cancel. Then each step in order is a
+pill with its pictogram (a check once done), its name and its state in words, joined to the one before by a short line
+(D232, D218's screen 11).
 """, """<div style="padding:16px;background:var(--color-canvas)">
   <div class="progress">
-    <div class="task">""" + FILE + """<b>Rédaction du compte rendu</b><span class="left">environ 3 min</span><button type="button" class="button ghost">Annuler</button></div>
-    <div class="bars"><div class="bar" role="progressbar" aria-label="Transcription" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i style="width:100%"></i></div><div class="bar" role="progressbar" aria-label="Rédaction du compte rendu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38"><i style="width:38%"></i></div></div>
+    <div class="task">""" + FILE + """<b>Rédaction du compte rendu</b><span class="left">environ 3\u00a0min restantes</span><button type="button" class="button ghost">Annuler</button></div>
+    <ol class="steps"><li class="stage" data-state="done">""" + CHECK + """<span class="name">Transcription</span><small class="state">faite</small></li><li class="stage" data-state="running">""" + FILE + """<span class="name">Compte rendu</span><small class="state">en cours</small></li></ol>
   </div>
 </div>"""),
     "Toast": ("Feedback", 90, """A toast says an action's outcome once, at the window's foot, and is gone after 5 s (`role=status`): the
@@ -377,9 +378,9 @@ the panel « Vérifier le son » in place of both, and its lines (a toast, the l
 ## States
 
 - **Idle**: the handle's mark in `--accent`, the record button's ring and dot in `--red`, the context's field on `--surface` edged by `--edge`, its placeholder naming it.
-- **Recording**: the handle's dot in `--red`, the time in `--color-text`, each side's meter in `--accent` (you) or `--ok` (the others), the stop button on `--color-sunken`, the lock pressed in `--ok`.
+- **Recording**: the handle's dot in `--red`, the time in `--color-text`, each side's meter in `--accent` (you) or `--color-voice-others` (the others), the stop button on `--color-sunken`, the lock pressed in `--ok`.
 - **Paused**: none. A recording stops; it never pauses, so the bar draws no such state.
-- **Check panel open**: the panel on `--surface` in place of the row, each side's meter in `--accent` or `--ok`, its two buttons at the small size, the test sound secondary on `--color-surface`, the recording's start primary in `--color-accent`.
+- **Check panel open**: the panel on `--surface` in place of the row, each side's meter in `--accent` or `--color-voice-others`, its two buttons at the small size, the test sound secondary on `--color-surface`, the recording's start primary in `--color-accent`.
 - **Error**: the last meeting's failure said in two lines in `--color-text`, the rest in its tooltip, « Ouvrir » beside it in `--accent`.
 """, """<style>
 """ + "{rules}" + """

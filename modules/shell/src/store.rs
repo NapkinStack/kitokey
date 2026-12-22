@@ -63,12 +63,18 @@ pub fn shown(published: Published, store: Option<&Store<'static>>) -> Published 
 /// address, else — or when that fetch fails — from the published address. No room is no room
 /// on either host: said at once.
 pub fn fetch(published: &Published, store: Option<&Store>, to: &Path, progress: &mut dyn FnMut(u64)) -> Result<(), Failed> {
+    let _writing = model::Writing::alone(to);
+    // Come while another fetched it: nothing asked again.
+    if to.is_file() {
+        return Ok(());
+    }
     if let Some(store) = store {
         match signed(store, model::file(published)) {
             // The signed address is a credential for its hour: never said, to the logs or anyone.
             Ok(address) => match model::fetch_checked(published, &address, to, progress) {
                 Ok(()) => return Ok(()),
-                Err(failed @ Failed::NoRoom { .. }) => return Err(failed),
+                // No room is no room on either host; a cancel is the person's, never made up for (D221).
+                Err(failed @ (Failed::NoRoom { .. } | Failed::Cancelled)) => return Err(failed),
                 Err(Failed::NotPublished(_)) => tracing::warn!("shell.store_not_published"),
                 Err(Failed::Cut(_)) => tracing::warn!("shell.store_cut"),
             },
@@ -99,6 +105,7 @@ fn signed(store: &Store, file: &str) -> Result<String, &'static str> {
         .timeout_recv_body(Some(Duration::from_secs(20)))
         .http_status_as_error(false)
         .max_redirects(0)
+        .tls_config(crate::tls::config())
         .build()
         .into();
     let mut answer = agent

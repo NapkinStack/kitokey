@@ -30,7 +30,7 @@ pub const LIMIT: usize = 64 * 1024;
 /// The most a signature may weigh, read: minisign's four lines.
 const SIGNATURE_LIMIT: usize = 4 * 1024;
 
-/// What a model is good for, said by a sentence of `words.rs`.
+/// What a model is good for, said by a sentence of `src/words/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Good {
     Recommended,
@@ -59,7 +59,7 @@ pub fn host(address: &str) -> &str {
 /// `key`, and as a list this build would ship: one that reads, its first model this build's
 /// default (ADR-0003), the model a transcript waits for and the tray fetches. With no key, nothing
 /// is asked of anyone.
-pub fn fetch(address: &str, key: Option<&str>) -> Result<Vec<Listed>, String> {
+pub fn fetch(address: &str, key: Option<&str>, held: u64) -> Result<Fetched, Why> {
     let key = key.ok_or(WAITS)?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(10)))
@@ -68,25 +68,155 @@ pub fn fetch(address: &str, key: Option<&str>) -> Result<Vec<Listed>, String> {
         .http_status_as_error(false)
         // The host the button names is the one read: a redirect elsewhere is refused.
         .max_redirects(0)
+        .tls_config(crate::tls::config())
         .build()
         .into();
-    let text = answered(&agent, address, LIMIT, false).map_err(|why| format!("the list {why}"))?;
+    let text = answered(&agent, address, LIMIT, false).map_err(|why| why.of("the list"))?;
     // Asked on the connection the list came by, which a network or a proxy may have cut (#869).
-    let signature =
-        answered(&agent, &format!("{address}.minisig"), SIGNATURE_LIMIT, true).map_err(|why| format!("the list's signature {why}"))?;
+    let signature = answered(&agent, &format!("{address}.minisig"), SIGNATURE_LIMIT, true).map_err(|why| why.of("the list's signature"))?;
     // Nothing of the list is read before it is known to be the decider's.
     verify(&text, &signature, key)?;
+    // Signed before the one held, it would bring an older list back with no gesture (#826).
+    let signed_at = signed_at(&signature)?;
+    if signed_at < held {
+        return Err(format!("the list was signed at {signed_at}, older than the one held ({held})").into());
+    }
     let listed = read(&text)?;
     if listed[0].published != model::DEFAULT {
         return Err("the list's first model is not this build's default".into());
     }
-    Ok(listed)
+    Ok(Fetched { listed, signed_at })
+}
+
+/// Why a list was not taken: what came is refused, or nothing to judge came — no network, a server that fails.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Why {
+    said: String,
+    pub unread: bool,
+}
+
+impl Why {
+    fn of(self, what: &str) -> Why {
+        Why {
+            said: format!("{what} {}", self.said),
+            ..self
+        }
+    }
+}
+
+impl<T: Into<String>> From<T> for Why {
+    fn from(said: T) -> Why {
+        Why {
+            said: said.into(),
+            unread: false,
+        }
+    }
+}
+
+impl std::ops::Deref for Why {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.said
+    }
+}
+
+impl std::fmt::Display for Why {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.said)
+    }
+}
+
+/// A list read again and taken, with the time its signature says it was signed at.
+#[derive(Debug)]
+pub struct Fetched {
+    pub listed: Vec<Listed>,
+    pub signed_at: u64,
+}
+
+/// The list Settings offer, and the time its signature says: the one shipped at start, then the
+/// newest read again and taken, until Kitokey quits. A refusal is said once (D221, #826).
+pub struct Held {
+    held: std::sync::RwLock<(Vec<Listed>, u64)>,
+    said: std::sync::atomic::AtomicBool,
+}
+
+/// What reading the list again did to the list held.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReadAgain {
+    /// A newer list taken: the page is drawn again with it.
+    Taken,
+    /// The list held stays, nothing to say: the same one read again.
+    Kept,
+    /// Nothing came to judge, the person offline for one: why, for the logs alone, and a refusal still to say.
+    Unread(String),
+    /// Refused, said for the first time: why, for the logs.
+    Refused(String),
+    /// Refused again, already said: why, for the logs alone.
+    Again(String),
+}
+
+impl Held {
+    pub fn new(listed: Vec<Listed>, signed_at: u64) -> Self {
+        Self {
+            held: std::sync::RwLock::new((listed, signed_at)),
+            said: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    /// The list shipped, at the time its signature says.
+    pub fn shipped() -> Self {
+        Self::new(shipped(), shipped_signed_at())
+    }
+
+    /// The list held, as Settings offer it.
+    pub fn listed(&self) -> Vec<Listed> {
+        self.held.read().unwrap().0.clone()
+    }
+
+    /// Reads the list again from `address` under `key`, against the time of the one held.
+    pub fn read_again(&self, address: &str, key: Option<&str>) -> ReadAgain {
+        let at = self.held.read().unwrap().1;
+        match fetch(address, key, at) {
+            Ok(fetched) => {
+                // Against the one held now: another reading may have taken a newer one meanwhile.
+                let mut held = self.held.write().unwrap();
+                if fetched.signed_at <= held.1 {
+                    return ReadAgain::Kept;
+                }
+                *held = (fetched.listed, fetched.signed_at);
+                ReadAgain::Taken
+            }
+            Err(why) if why.unread => ReadAgain::Unread(why.said),
+            Err(why) if self.said.swap(true, std::sync::atomic::Ordering::Relaxed) => ReadAgain::Again(why.said),
+            Err(why) => ReadAgain::Refused(why.said),
+        }
+    }
+}
+
+/// The time the shipped list's signature says it was signed at: the list held when Kitokey starts.
+pub fn shipped_signed_at() -> u64 {
+    signed_at(include_str!("../registry/models.json.minisig")).expect("the shipped signature says its time: the shell's tests read it")
+}
+
+/// The time a signature's trusted comment says, `timestamp:<seconds>` as `minisign -S` writes it:
+/// covered by the signature, so read only once it verifies.
+fn signed_at(signature: &str) -> Result<u64, String> {
+    let signature =
+        minisign_verify::Signature::decode(signature).map_err(|error| format!("the list's signature does not read ({error})"))?;
+    signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|field| field.strip_prefix("timestamp:"))
+        .and_then(|at| at.parse().ok())
+        .ok_or_else(|| "the list's signature says no time it was signed at".to_string())
 }
 
 /// The text `address` answers, read up to one byte over `limit`. With `again`, asked once more when
 /// the connection was cut before any answer came: a GET, nothing done twice. Nothing else is asked
-/// again — an HTTP error, a body cut while read, a timeout (#869).
-fn answered(agent: &ureq::Agent, address: &str, limit: usize, again: bool) -> Result<String, String> {
+/// again — an HTTP error, a body cut while read, a timeout (#869). All of these are nothing to judge, but a
+/// signature the server says is not there: that list is unsigned.
+fn answered(agent: &ureq::Agent, address: &str, limit: usize, again: bool) -> Result<String, Why> {
+    let unread = |said: String| Why { said, unread: true };
     let mut answer = match agent.get(address).call() {
         Err(ureq::Error::Io(error)) if again => {
             // Said, so that a retry that works never hides a network that cuts (operations, OPS1).
@@ -95,10 +225,13 @@ fn answered(agent: &ureq::Agent, address: &str, limit: usize, again: bool) -> Re
         }
         first => first,
     }
-    .map_err(|error| format!("could not be read ({error})"))?;
+    .map_err(|error| unread(format!("could not be read ({error})")))?;
     let status = answer.status().as_u16();
     if status != 200 {
-        return Err(format!("could not be read (HTTP {status})"));
+        return Err(Why {
+            said: format!("could not be read (HTTP {status})"),
+            unread: !again || status >= 500,
+        });
     }
     let mut text = String::new();
     answer
@@ -106,7 +239,7 @@ fn answered(agent: &ureq::Agent, address: &str, limit: usize, again: bool) -> Re
         .as_reader()
         .take(limit as u64 + 1)
         .read_to_string(&mut text)
-        .map_err(|error| format!("could not be read ({error})"))?;
+        .map_err(|error| unread(format!("could not be read ({error})")))?;
     Ok(text)
 }
 

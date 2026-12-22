@@ -172,7 +172,9 @@ dependencies:
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, tell_opening, in src/main.rs; the toolkit's plugin, the day it tells a click.
   - name: ureq
-    purpose: Fetches the default model, on the user's word, from where its authors publish it
+    purpose: >
+      Fetches the default model, on the user's word, from where its authors publish it; its TLS rustls,
+      but the system's on the Mac (native-tls: Security.framework, src/tls.rs, D140)
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
     exit_strategy: One function, receive, in src/model.rs; any HTTP client that sends a Range.
   - name: sha2
@@ -206,7 +208,7 @@ dependencies:
   - name: sys-locale
     purpose: Reads the language the user's system is set to, on the three systems
     adr: docs/adr/0002-a-rust-core-of-programs-and-a-web-view-shell.md
-    exit_strategy: One call in src/words.rs; the environment replaces it on Linux, a system call elsewhere.
+    exit_strategy: One call in src/words/mod.rs; the environment replaces it on Linux, a system call elsewhere.
   - name: hyper
     purpose: >
       The loopback server the window plays an opened meeting from, its tracks alone (D26), with
@@ -263,8 +265,8 @@ dependencies:
   - name: oxc_parser
     purpose: >
       For the tests only (a dev-dependency, with oxc_allocator, oxc_ast, oxc_ast_visit and oxc_span;
-      0.156, MIT) — reads window.js in tests/silence.rs (D67), where a reading of its text was shown
-      blind; none of it reaches the program built
+      0.156, MIT) — reads the window's scripts (`ui/window/`) in tests/silence.rs (D67), where a reading of
+      its text was shown blind; none of it reaches the program built
     adr: null
     exit_strategy: >
       One test file: any JavaScript parser's visitor replaces it, or ESLint's rule if the module comes
@@ -329,7 +331,8 @@ commands:
     && { [ "$(uname)" != Linux ] || ! command -v magick >/dev/null || bash scripts/icons.sh --check; }
     && { [ ! -f /usr/share/fonts/julietaula-montserrat-fonts/Montserrat-Bold.otf ]
     || ! python3 -c 'import fontTools' 2>/dev/null || python3 scripts/name.py --check; }
-    && { ! command -v node >/dev/null || { node --check ui/window.js && node --check ui/engines.js; }; }
+    && { ! command -v node >/dev/null
+    || for script in ui/*.js ui/window/*.js; do node --check "$script" || exit 1; done; }
     && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
   # And the licence's tests built for release, where the stand-in licence must never be read
   # (D83): a build for release is what the Store sells.
@@ -407,10 +410,6 @@ evidence:
     - pattern: '"message":"shell\.registry_refused"'
       level: warning
       scenario: W
-    # Ollama's pull of the minutes' model cut, then refused (the window's V, D37).
-    - pattern: '"message":"shell\.model_pull_failed"'
-      level: error
-      scenario: V
     # The settings name a provider that is no address.
     - pattern: '"message":"shell\.minutes_refused"'
       level: warning
@@ -476,6 +475,15 @@ evidence:
     - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(0\)\)\)")'
       level: error
       scenario: DW
+    # The window's EB: a voices step that exits 1 while the summary is written; it leaves the card (#1770 F1).
+    - pattern: '^(?=.*"message":"shell\.voices_failed")(?=.*"status":"Some\(ExitStatus\(unix_wait_status\(256\)\)\)")'
+      level: error
+      scenario: EB
+    # The window's EB: the voices model fetched through a proxy closed while it held the fetch; the step leaves the
+    # card (#1770 G2).
+    - pattern: '^(?=.*"message":"shell\.voices_model_failed")'
+      level: error
+      scenario: EB
 
 docs:
   readme: README.md

@@ -1,7 +1,7 @@
 //! A scenario of the window's e2e that raises (#949): its run says which one and what it raised, a
 //! FAIL with its traceback, and the scenarios after it are played all the same — never a shard cut
 //! short, the checks after it hidden as « NOT RUN ». The script's own `main()` and `timed`, read from
-//! `scripts/e2e_window.py` without Selenium, play two stand-ins as a partial run plays its scenarios:
+//! `scripts/e2e_window.py` and `scripts/e2e/report.py` without Selenium, play two stand-ins as a partial run plays its scenarios:
 //! `main()` calls them, `KITOKEY_E2E_ONLY` names them, and `main()` wraps them itself.
 //! Unix only, as the module's other tests that drive its scripts.
 #![cfg(unix)]
@@ -17,7 +17,9 @@ script = pathlib.Path(sys.argv[1])
 sys.path.insert(0, str(script.parent))
 import e2e_only
 tree = ast.parse(script.read_text())
-taken = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("main", "timed")}
+report_tree = ast.parse(pathlib.Path(sys.argv[2]).read_text())
+taken = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main"}
+taken["timed"] = next(node for node in report_tree.body if isinstance(node, ast.FunctionDef) and node.name == "timed")
 main = taken["main"]
 for name in ("raises_first", "checks_after"):
     main.body.insert(len(main.body) - 1, ast.parse(f"{name}(now)").body[0])
@@ -51,7 +53,8 @@ print(json.dumps({"out": out.getvalue(), "played": played, "failed": scope["FAIL
 #[test]
 fn a_scenario_that_raises_is_a_named_fail_and_the_ones_after_it_are_played() {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
-    let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script]).output() else {
+    let report = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/report.py");
+    let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script, report]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
         eprintln!("python3 is not there: a scenario that raises is not played");
         return;

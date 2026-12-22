@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use ureq::http::Uri;
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::{
     Segment,
@@ -110,6 +111,7 @@ impl Service {
             .http_status_as_error(false)
             .timeout_global(Some(patience))
             .timeout_connect(Some(CONNECT))
+            .tls_config(tls())
             .build()
             .into();
         let mut call = agent
@@ -225,5 +227,18 @@ impl Engine for Service {
     fn hear(&mut self, sound: &[f32], language: Option<&str>, context: Option<&str>) -> std::io::Result<Vec<Segment>> {
         self.ask(sound, language, context)
             .map_err(|refused| std::io::Error::other(refused.why))
+    }
+}
+
+/// The connection's TLS: rustls with its own roots, but on the Mac the system's TLS and roots, so that the
+/// program links no cryptography of its own there (D140, the Mac App Store's export compliance).
+fn tls() -> TlsConfig {
+    if cfg!(target_os = "macos") {
+        TlsConfig::builder()
+            .provider(TlsProvider::NativeTls)
+            .root_certs(RootCerts::PlatformVerifier)
+            .build()
+    } else {
+        TlsConfig::default()
     }
 }

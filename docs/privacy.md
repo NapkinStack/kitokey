@@ -1,19 +1,20 @@
 # Kitokey: privacy policy / politique de confidentialité
 
-Last changed / dernière modification: 2026-12-14. Publisher / éditeur: c12c (NapkinStack).
+Last changed / dernière modification: 2026-12-22. Publisher / éditeur: c12c (NapkinStack).
 [English](#english) · [Français](#français)
 
 ```mermaid
 flowchart LR
     M["Your microphone,<br/>your computer's sound"]:::here --> W["Kitokey,<br/>on your computer"]:::here --> F["Your meetings folder"]:::here
     W -. "only for the service you chose" .-> S["A service you named"]:::out
-    W -. "only when you click" .-> D["Kitokey's store on Cloudflare,<br/>huggingface.co,<br/>raw.githubusercontent.com"]:::out
+    W -. "only when you click" .-> D["Kitokey's store on Cloudflare,<br/>huggingface.co"]:::out
+    W -. "when Settings open: the list of models" .-> L["raw.githubusercontent.com"]:::out
     W -. "only when you send it" .-> C["A channel you set up:<br/>Slack, Discord, a webhook"]:::out
     classDef here fill:#065f46,color:#fff
     classDef out fill:#7c2d12,color:#fff
 ```
 
-**Legend.** Green: your computer · red: outside it, reached only on your choice.
+**Legend.** Green: your computer · red: outside it, reached only on your choice, but for the list of models, read when Settings open, which carries nothing of a meeting.
 
 ## English
 
@@ -49,10 +50,11 @@ only when you do one of these:
 | A service to transcribe | The meeting's sound, and its context and language | The service you chose: `openrouter.ai`, `api.openai.com` |
 | A service to write the minutes | The transcript, the names you gave its speakers and the context | The service you chose: `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, or the address you typed |
 | Test the service chosen for the minutes (« Test », a click) | A short sentence, nothing from your meetings | That service |
-| Download a speech model (a click) | A request for that file | Kitokey's signing service on Cloudflare Workers (the host the button names), then Kitokey's store, `*.r2.cloudflarestorage.com` (Cloudflare R2); when they refuse, `huggingface.co`, then its file host after the redirect, `*.hf.co` |
-| Download the summary engine's model (a click) | A request for that file | The same hosts, in the same order |
-| Read the list of models again (a click) | A request for that file | `raw.githubusercontent.com` |
-| Download a model through Ollama (a click) | Ollama's own request | Ollama, a program of its own, from its registry |
+| At the first start, « Download (x GB) » on the first screen, its total size said first (a click) | A request for each default model's file: the transcription's, the summary engine's and the voices' two files; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start, one you cancelled is not | The same hosts as a speech model's, below, in the same order |
+| Download a speech model (a click) | A request for that file; one that was cut (Kitokey quit, the network lost, an error from the server or the disk) is resumed at the next start | Kitokey's signing service on Cloudflare Workers (the host the button names), then Kitokey's store, `*.r2.cloudflarestorage.com` (Cloudflare R2); when they refuse, `huggingface.co`, then its file host after the redirect, `*.hf.co` |
+| Download the summary engine's model (a click) | A request for that file, resumed the same way | The same hosts, in the same order |
+| Say how many people were talking to you, on a meeting's page, while the voices' two files (34 MB) are not on this computer; asked again when that meeting's transcript is made again | A request for each of these files, never the number nor anything of the meeting | The same hosts, in the same order |
+| Open Settings (the list of models read again, with no click) | A request for that file and its signature | `raw.githubusercontent.com` |
 | Send a summary to a channel (« Send… » on a meeting's page, then its name; before a first send to it, and every time for a confidential meeting, « Send » once more) | The meeting's title, its summary and its actions, never the sound, never the transcript | The webhook address you pasted for that channel in Settings: Slack, Discord, or another webhook |
 | Add a date to Google Calendar (« Dates mentioned », a date ticked, then « Open in Google Calendar ») | The action's words and who, its date, the passage and the meeting's name, in the link | `calendar.google.com`, in your browser, under Google's own policy; never for a confidential meeting |
 
@@ -92,7 +94,6 @@ telemetry ever exist, it will be off until you turn it on, and will show what it
 - A channel's webhook address leaves the keyring when you remove that channel in Settings; delete the
   webhook also in the channel, so that no one holding its address can post there. A summary already
   sent stays in the channel: remove it there.
-- A model downloaded through Ollama is kept by Ollama: remove it there (`ollama rm <model>`).
 
 ### This website
 
@@ -151,10 +152,11 @@ part que si vous faites l'un de ces choix :
 | Un service pour transcrire | Le son de la réunion, son contexte et sa langue | Le service choisi : `openrouter.ai`, `api.openai.com` |
 | Un service pour écrire le compte rendu | La transcription, les noms que vous avez donnés aux intervenants et le contexte | Le service choisi : `openrouter.ai`, `api.openai.com`, `api.mistral.ai`, ou l'adresse saisie |
 | Tester le service choisi pour le compte rendu (« Tester », un clic) | Une courte phrase, rien de vos réunions | Ce service |
-| Télécharger un modèle de parole (un clic) | La demande de ce fichier | Le service de signature de Kitokey sur Cloudflare Workers (l'hôte que nomme le bouton), puis le stockage de Kitokey, `*.r2.cloudflarestorage.com` (Cloudflare R2) ; s'ils refusent, `huggingface.co`, puis son hôte de fichiers après la redirection, `*.hf.co` |
-| Télécharger le modèle du moteur de rédaction (un clic) | La demande de ce fichier | Les mêmes hôtes, dans le même ordre |
-| Relire la liste des modèles (un clic) | La demande de ce fichier | `raw.githubusercontent.com` |
-| Télécharger un modèle par Ollama (un clic) | La demande d'Ollama elle-même | Ollama, un programme à part, depuis son registre |
+| Au premier démarrage, « Télécharger (x Go) » sur le premier écran, sa taille totale dite d'abord (un clic) | La demande du fichier de chaque modèle par défaut : celui de la transcription, celui du moteur de rédaction et les deux fichiers des voix ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant, un téléchargement annulé, non | Les mêmes hôtes que pour un modèle de parole, ci-dessous, dans le même ordre |
+| Télécharger un modèle de parole (un clic) | La demande de ce fichier ; un téléchargement interrompu (Kitokey quitté, réseau perdu, erreur du serveur ou du disque) reprend au démarrage suivant | Le service de signature de Kitokey sur Cloudflare Workers (l'hôte que nomme le bouton), puis le stockage de Kitokey, `*.r2.cloudflarestorage.com` (Cloudflare R2) ; s'ils refusent, `huggingface.co`, puis son hôte de fichiers après la redirection, `*.hf.co` |
+| Télécharger le modèle du moteur de rédaction (un clic) | La demande de ce fichier, reprise de la même façon | Les mêmes hôtes, dans le même ordre |
+| Dire combien de personnes vous parlaient, sur la page d'une réunion, tant que les deux fichiers des voix (34 Mo) ne sont pas sur cet ordinateur ; demandés de nouveau quand la transcription de cette réunion est refaite | La demande de chacun de ces fichiers, jamais le nombre ni rien de la réunion | Les mêmes hôtes, dans le même ordre |
+| Ouvrir les Réglages (la liste des modèles relue, sans clic) | La demande de ce fichier et de sa signature | `raw.githubusercontent.com` |
 | Envoyer un compte rendu vers un canal (« Envoyer… » sur la page d'une réunion, puis son nom ; avant un premier envoi vers lui, et à chaque fois pour une réunion confidentielle, « Envoyer » une fois de plus) | Le titre de la réunion, son compte rendu et ses actions, jamais le son, jamais la transcription | L'adresse de webhook collée pour ce canal dans les Réglages : Slack, Discord ou un autre webhook |
 | Ajouter une date à Google Agenda (« Dates mentionnées », une date cochée, puis « Ouvrir dans Google Agenda ») | Les mots de l'action et le « qui », sa date, le passage et le nom de la réunion, dans le lien | `calendar.google.com`, dans votre navigateur, sous la politique de Google ; jamais pour une réunion confidentielle |
 
@@ -198,7 +200,6 @@ montrerait ce qu'elle envoie et où.
 - L'adresse de webhook d'un canal quitte le trousseau quand vous retirez ce canal dans les Réglages ;
   supprimez aussi le webhook dans le canal, pour que personne ne puisse y poster avec son adresse. Un
   compte rendu déjà envoyé reste dans le canal : retirez-le là.
-- Un modèle téléchargé par Ollama est gardé par Ollama : retirez-le là (`ollama rm <modèle>`).
 
 ### Ce site
 

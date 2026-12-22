@@ -9,7 +9,9 @@ use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
 use oxc_span::SourceType;
 
-const PAGE: &str = include_str!("../ui/window.js");
+mod css;
+mod page;
+use css::{rules, without_css_comments};
 /// The style as the page loads it: the tokens, then the window's rules (D120).
 const STYLE: &str = concat!(
     include_str!("../ui/tokens.css"),
@@ -102,15 +104,6 @@ impl<'a> Visit<'a> for StyleValues {
     }
 }
 
-fn without_css_comments(mut css: &str) -> String {
-    let mut kept = String::new();
-    while let Some((before, rest)) = css.split_once("/*") {
-        kept.push_str(before);
-        css = rest.split_once("*/").map_or("", |(_, after)| after);
-    }
-    kept + css
-}
-
 fn glyphs_in_page(page: &str) -> Vec<String> {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, page, SourceType::mjs()).parse();
@@ -122,7 +115,7 @@ fn glyphs_in_page(page: &str) -> Vec<String> {
 
 #[test]
 fn no_glyph_stands_for_an_icon_in_the_page() {
-    assert_eq!(glyphs_in_page(PAGE), Vec::<String>::new());
+    assert_eq!(glyphs_in_page(&page::PAGE), Vec::<String>::new());
     let style = without_css_comments(STYLE);
     assert!(!style.contains(GLYPHS), "a glyph in the style");
     assert!(!HTML.contains(GLYPHS), "a glyph in the page's frame");
@@ -627,8 +620,10 @@ fn a_meter_is_a_trace_of_rounded_bars_in_the_style() {
         assert!(rule(track).contains(&format!("height: {height}px")), "{track}{}", rule(track));
     }
     assert!(
-        style.contains("#level-others > i, .page-level.others > i, .check-source.far .check-track > i { background: var(--ok); }"),
-        "the meeting's bars are green otherwise: say so here"
+        style.contains(
+            "#level-others > i, .page-level.others > i, .check-source.far .check-track > i { background: var(--color-voice-others); }"
+        ),
+        "the meeting's bars are « Les autres »'s colour (D228): say so here"
     );
     // The soft bar is gone, with its fill, its tick and its easing.
     for gone in ["\n.peak {", "\n.falling {", ".check-fill", "color-mix(in srgb, var(--accent) 14%"] {
@@ -648,24 +643,14 @@ fn the_search_mark_draws_its_edge() {
     assert!(drawn, "the mark's rule does not draw var(--mark-edge)");
 }
 
-/// Each rule of the style, its selector and its body, comments aside.
-fn rules(style: &str) -> Vec<(String, String)> {
-    without_css_comments(style)
-        .split('}')
-        .filter_map(|rule| rule.rsplit_once('{'))
-        .map(|(selector, body)| (selector.trim().to_string(), body.to_string()))
-        .collect()
-}
-
 /// What draws a recording, the one use of the red (D89): the header's button and the name's dot while it
-/// records, a row's live chip, the bar's ● and ■, its handle's dot while it records (D90).
-const RECORDING: [&str; 6] = [
+/// records, a row's live chip, the bar's handle's dot while it records (D90); the bar's actions are the accent's since
+/// D230.
+const RECORDING: [&str; 4] = [
     ".brand.live #name-dot",
     ".chip.live",
     ".act #record.live",
     "#small .handle.live .dot",
-    "#small .record",
-    "#small .record .record-dot",
 ];
 
 /// CSS Color 4's named colours, its table of 148 (https://www.w3.org/TR/css-color-4/#named-colors):
@@ -874,9 +859,9 @@ fn the_dark_chosen_in_settings_is_the_systems_dark() {
 #[test]
 fn red_says_a_recording_and_nothing_else() {
     assert_eq!(red_outside_a_recording(STYLE), Vec::<String>::new());
-    assert_eq!(colours_in_page(PAGE), Vec::<String>::new());
+    assert_eq!(colours_in_page(&page::PAGE), Vec::<String>::new());
     // ■ neutral (D125, the decider's Round 4): no red button; a recording's red is its live dot.
-    assert_eq!(PAGE.matches("\"danger\"").count(), 0, "no red button");
+    assert_eq!(page::PAGE.matches("\"danger\"").count(), 0, "no red button");
     // The red written out on a failure's border, named, or by its function, is refused as the token is.
     for red in [
         "#C2352D",
@@ -923,7 +908,7 @@ fn red_says_a_recording_and_nothing_else() {
         "row.style.cssText = \"border-color: ButtonHighlight\";",
         "row.style.setProperty(\"background\", \"Window\");",
     ] {
-        assert_eq!(colours_in_page(&format!("{PAGE}\n{set}")).len(), 1, "{set}");
+        assert_eq!(colours_in_page(&format!("{}\n{set}", *page::PAGE)).len(), 1, "{set}");
     }
 }
 
@@ -1285,7 +1270,7 @@ fn a_makers_line_reads_in_the_text_face_its_model_a_quiet_list() {
         Some("var(--raised)")
     );
     assert!(
-        PAGE.contains("lineWith") && PAGE.contains("pick.tagName === \"SELECT\""),
+        page::PAGE.contains("lineWith") && page::PAGE.contains("pick.tagName === \"SELECT\""),
         "the list's chevron is not drawn"
     );
 }
@@ -1373,7 +1358,7 @@ fn the_bar_reads_the_one_marker_of_the_keyboard() {
         ("tokens.css", include_str!("../ui/tokens.css")),
         ("window.css", include_str!("../ui/window.css")),
         ("components.css", COMPONENTS),
-        ("window.js", PAGE),
+        ("window/", page::PAGE.as_str()),
         ("engines.js", include_str!("../ui/engines.js")),
         ("first-run.js", include_str!("../ui/first-run.js")),
         ("index.html", HTML),
@@ -1569,7 +1554,7 @@ fn buttons_of_an_old_family(page: &str, html: &str) -> Vec<String> {
 fn every_button_is_the_design_systems() {
     // The window's script, and those it loads: its first run's, its engines' cards' and its formats' (D130).
     let scripts = [
-        PAGE,
+        page::PAGE.as_str(),
         include_str!("../ui/first-run.js"),
         include_str!("../ui/engines.js"),
         include_str!("../ui/formats.js"),
@@ -2611,6 +2596,51 @@ fn under_forced_colours_a_voices_mark_keeps_its_fill() {
                 .filter_map(|part| part.split_once(':'))
                 .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
         ".voice-mark: no `forced-color-adjust: none` under forced colours"
+    );
+}
+
+/// #1770 F3: a step of the progress card is a pill drawn by its ground, linked to the next by a line drawn by its
+/// background. Forced colours drop both (CSS Color Adjust 1 §3.1): the pill keeps an edge and the link a line, each in the
+/// system's text colour; the states stay said by their words and the check (WCAG 2.2 SC 1.4.1).
+#[test]
+fn under_forced_colours_each_step_keeps_its_pill_and_its_link() {
+    let forced = under_forced_colours(STYLE);
+    assert!(
+        forced_gives(&forced, ".progress .stage", &["border", "border-color"], &["canvastext"]),
+        ".progress .stage: no border in CanvasText under forced colours"
+    );
+    assert!(
+        forced_gives(
+            &forced,
+            ".progress .stage + .stage::before",
+            &["border-top", "border"],
+            &["canvastext"]
+        ),
+        ".progress .stage + .stage::before: no line in CanvasText under forced colours"
+    );
+}
+
+/// D230: the recording bar is a pill drawn by its ground and its shadow, in a clear window. Forced colours drop the shadow
+/// and paint the ground Canvas (CSS Color Adjust 1 §3.1), so the pill — and the sound check the small window draws in its
+/// place — keeps an edge in the system's text colour; « Stop »'s square is drawn by its background, and opts out as a
+/// voice's mark does, its `currentColor` then the button's text colour. Read here: WebKitGTK keeps no
+/// `forced-color-adjust` in its CSSOM.
+#[test]
+fn under_forced_colours_the_recording_bar_keeps_its_edge_and_stop_its_square() {
+    let forced = under_forced_colours(STYLE);
+    for one in [".recording-bar", "body.small-window .check-sound"] {
+        assert!(
+            forced_gives(&forced, one, &["border", "border-color"], &["canvastext"]),
+            "{one}: no border in CanvasText under forced colours"
+        );
+    }
+    assert!(
+        forced.iter().any(|(selector, body)| selector == ".recording-bar .stop-square"
+            && body
+                .split(';')
+                .filter_map(|part| part.split_once(':'))
+                .any(|(key, value)| key.trim() == "forced-color-adjust" && value.trim() == "none")),
+        ".recording-bar .stop-square: no `forced-color-adjust: none` under forced colours"
     );
 }
 

@@ -83,6 +83,8 @@ dependencies:
 commands:
   check: >-
     bash -n scripts/release.sh scripts/test.sh scripts/e2e.sh scripts/judge-installed.sh scripts/removal.sh
+    scripts/release-tag-test.sh windows/release-tag.sh
+    scripts/store-says-test.sh mac/tried.sh mac/identities.sh mac/store.sh
     scripts/as-user.sh copr/srpm.sh copr/project.sh copr/build.sh copr/upgrade.sh copr/upgrade-inside.sh
     deb/build.sh mac/build.sh llm/build.sh llm/fetch.sh llm/notices.sh
     ppa/source.sh ppa/build.sh ppa/upload.sh ppa/wait.sh ppa/check.sh ppa/check-inside.sh

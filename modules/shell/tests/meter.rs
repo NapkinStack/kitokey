@@ -2,6 +2,8 @@
 //! right, moving left a bar a reading; for who asks for less motion, a level held a second, in three steps, the same
 //! on every bar. The page's `levelShown`, read from `ui/window.js` and run by Node over a sequence of readings.
 
+mod page;
+
 use std::process::Command;
 
 use serde_json::{Value, json};
@@ -9,7 +11,6 @@ use serde_json::{Value, json};
 /// Runs `levelShown` over `readings` — [reading, milliseconds, less motion] —, each from the one before, on a track
 /// of `count` bars.
 fn shown(count: usize, readings: &[(f64, f64, bool)]) -> Option<Vec<Value>> {
-    let here = env!("CARGO_MANIFEST_DIR");
     let page = r#"
 const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
@@ -24,7 +25,7 @@ console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([reading, now, still
 "#;
     let asked = serde_json::to_string(&readings.iter().map(|(r, t, s)| json!([r, t, s])).collect::<Vec<_>>()).unwrap();
     let Ok(output) = Command::new("node")
-        .args(["-e", page, &format!("{here}/ui/window.js"), &asked, &count.to_string()])
+        .args(["-e", page, &page::holding("function levelShown("), &asked, &count.to_string()])
         .output()
     else {
         // As tests/model_said.rs: owed on a CI runner, which carries Node; said elsewhere.

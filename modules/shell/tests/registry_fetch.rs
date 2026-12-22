@@ -2,8 +2,8 @@
 //! on this machine: what it answers is taken only when it is a list this build would ship.
 
 use std::{
-    io::{BufRead, BufReader, Write},
-    net::TcpListener,
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -31,6 +31,15 @@ impl TestKey {
     /// The signature file `minisign -S` would write for `list`.
     fn signed(&self, list: &str) -> String {
         minisign::sign(None, &self.pair.sk, list.as_bytes(), None, None)
+            .unwrap()
+            .to_string()
+    }
+
+    /// The signature file `minisign -S` would write for `list` at the second `at` since 1970: the
+    /// time minisign puts in its trusted comment, which the signature covers.
+    fn signed_at(&self, list: &str, at: u64) -> String {
+        let trusted = format!("timestamp:{at}\tfile:models.json\thashed");
+        minisign::sign(None, &self.pair.sk, list.as_bytes(), Some(&trusted), None)
             .unwrap()
             .to_string()
     }
@@ -98,7 +107,7 @@ fn with_another() -> String {
 fn a_list_signed_by_the_key_is_taken_whole() {
     let key = test_key();
     let served = signed_by(&key, with_another());
-    let listed = registry::fetch(&served.address, Some(&key.public)).unwrap();
+    let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
     assert_eq!(listed.len(), registry::shipped().len() + 1);
     assert_eq!(listed[..listed.len() - 1], registry::shipped()[..]);
     assert_eq!(kitokey_shell::model::file(&listed.last().unwrap().published), "ggml-base-q8_0.bin");
@@ -131,7 +140,7 @@ fn a_list_unsigned_signed_by_another_key_or_changed_after_it_was_signed_is_refus
         ),
     ];
     for (what, served) in refused {
-        let why = registry::fetch(&served.address, Some(&key.public)).expect_err(what);
+        let why = registry::fetch(&served.address, Some(&key.public), 0).expect_err(what);
         assert!(why.contains("signature"), "{what}: {why}");
     }
 }
@@ -140,7 +149,7 @@ fn a_list_unsigned_signed_by_another_key_or_changed_after_it_was_signed_is_refus
 fn with_no_key_built_in_nothing_is_asked_and_it_is_said_to_wait_on_it() {
     let key = test_key();
     let served = signed_by(&key, with_another());
-    let why = registry::fetch(&served.address, None).unwrap_err();
+    let why = registry::fetch(&served.address, None, 0).unwrap_err();
     assert!(why.contains("waits on the decider's key"), "{why}");
     assert!(served.asked.lock().unwrap().is_empty());
 }
@@ -158,7 +167,7 @@ fn a_signed_list_is_still_refused_when_this_build_would_not_ship_it() {
     for (what, list) in refused {
         let served = signed_by(&key, list);
         assert!(
-            registry::fetch(&served.address, Some(&key.public)).is_err(),
+            registry::fetch(&served.address, Some(&key.public), 0).is_err(),
             "{what} should be refused"
         );
     }
@@ -174,7 +183,7 @@ fn what_does_not_answer_as_a_page_is_refused() {
     ] {
         let served = served_with(status, body, "", Some(signature.clone()));
         assert!(
-            registry::fetch(&served.address, Some(&key.public)).is_err(),
+            registry::fetch(&served.address, Some(&key.public), 0).is_err(),
             "{what} should be refused"
         );
     }
@@ -185,7 +194,7 @@ fn a_server_that_does_not_answer_is_said_so() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/models.json", listener.local_addr().unwrap());
     drop(listener);
-    assert!(registry::fetch(&address, Some(&test_key().public)).is_err());
+    assert!(registry::fetch(&address, Some(&test_key().public), 0).is_err());
 }
 
 #[test]
@@ -195,7 +204,7 @@ fn a_list_sent_on_from_another_address_is_refused() {
     let elsewhere = signed_by(&key, with_another());
     let location: &'static str = Box::leak(format!("Location: {}\r\n", elsewhere.address).into_boxed_str());
     let served = served_with(302, String::new(), location, None);
-    assert!(registry::fetch(&served.address, Some(&key.public)).is_err());
+    assert!(registry::fetch(&served.address, Some(&key.public), 0).is_err());
     assert!(elsewhere.asked.lock().unwrap().is_empty());
 }
 
@@ -262,7 +271,7 @@ fn under_the_key_built_in_a_list_signed_by_another_key_changed_after_it_was_sign
         ("unsigned", served_with(200, list.clone(), "", None)),
     ];
     for (what, served) in refused {
-        let why = registry::fetch(&served.address, registry::PUBLIC_KEY).expect_err(what);
+        let why = registry::fetch(&served.address, registry::PUBLIC_KEY, 0).expect_err(what);
         assert!(why.contains("signature") && !why.contains("waits"), "{what}: {why}");
         assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"], "{what}");
     }
@@ -271,7 +280,7 @@ fn under_the_key_built_in_a_list_signed_by_another_key_changed_after_it_was_sign
 #[test]
 fn under_the_key_built_in_the_list_the_decider_signed_is_taken() {
     let served = served_with(200, registry::SHIPPED.to_owned(), "", Some(deciders_signature()));
-    let listed = registry::fetch(&served.address, registry::PUBLIC_KEY).unwrap();
+    let listed = registry::fetch(&served.address, registry::PUBLIC_KEY, 0).unwrap().listed;
     assert_eq!(listed, registry::shipped());
 }
 
@@ -362,7 +371,7 @@ fn signature_cut(key: &TestKey, list: String, cuts: usize) -> Served {
 fn the_signature_cut_before_any_answer_is_asked_once_more_and_the_list_taken() {
     let key = test_key();
     let served = signature_cut(&key, with_another(), 1);
-    let listed = registry::fetch(&served.address, Some(&key.public)).unwrap();
+    let listed = registry::fetch(&served.address, Some(&key.public), 0).unwrap().listed;
     assert_eq!(listed.len(), registry::shipped().len() + 1);
     assert_eq!(
         *served.asked.lock().unwrap(),
@@ -374,7 +383,7 @@ fn the_signature_cut_before_any_answer_is_asked_once_more_and_the_list_taken() {
 fn the_signature_cut_twice_is_refused_and_said_why() {
     let key = test_key();
     let served = signature_cut(&key, with_another(), 2);
-    let why = registry::fetch(&served.address, Some(&key.public)).unwrap_err();
+    let why = registry::fetch(&served.address, Some(&key.public), 0).unwrap_err();
     assert!(why.starts_with("the list's signature could not be read"), "{why}");
     assert_eq!(
         *served.asked.lock().unwrap(),
@@ -386,7 +395,7 @@ fn the_signature_cut_twice_is_refused_and_said_why() {
 fn a_signature_answered_with_an_error_is_never_asked_again() {
     let key = test_key();
     let served = served_with(200, with_another(), "", None);
-    let why = registry::fetch(&served.address, Some(&key.public)).unwrap_err();
+    let why = registry::fetch(&served.address, Some(&key.public), 0).unwrap_err();
     assert!(why.contains("HTTP 404"), "{why}");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
 }
@@ -395,7 +404,7 @@ fn a_signature_answered_with_an_error_is_never_asked_again() {
 fn the_list_cut_before_any_answer_is_never_asked_again() {
     let key = test_key();
     let served = served_cutting(&key, with_another(), 1, 0, Signature::Signed);
-    let why = registry::fetch(&served.address, Some(&key.public)).unwrap_err();
+    let why = registry::fetch(&served.address, Some(&key.public), 0).unwrap_err();
     assert!(why.starts_with("the list could not be read"), "{why}");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json"]);
 }
@@ -404,7 +413,7 @@ fn the_list_cut_before_any_answer_is_never_asked_again() {
 fn a_signature_answered_by_a_server_error_is_never_asked_again() {
     let key = test_key();
     let served = served_cutting(&key, with_another(), 0, 0, Signature::Status(503));
-    let why = registry::fetch(&served.address, Some(&key.public)).unwrap_err();
+    let why = registry::fetch(&served.address, Some(&key.public), 0).unwrap_err();
     assert!(why.contains("HTTP 503"), "{why}");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
 }
@@ -414,7 +423,155 @@ fn a_signature_answered_by_a_server_error_is_never_asked_again() {
 fn a_signature_that_answers_past_its_timeout_is_never_asked_again() {
     let key = test_key();
     let served = served_cutting(&key, with_another(), 0, 0, Signature::Late(Duration::from_secs(25)));
-    let why = registry::fetch(&served.address, Some(&key.public)).unwrap_err();
+    let why = registry::fetch(&served.address, Some(&key.public), 0).unwrap_err();
     assert!(why.starts_with("the list's signature could not be read"), "{why}");
     assert_eq!(*served.asked.lock().unwrap(), ["/models.json", "/models.json.minisig"]);
+}
+
+#[test]
+fn a_list_signed_before_the_one_held_is_refused_and_a_newer_one_taken() {
+    // D221 3 (#826): read with no gesture, an older list signed by the same key would bring a
+    // rollback back; the time minisign signs in its trusted comment is compared, no new format.
+    let key = test_key();
+    let list = with_another();
+    let served = served_with(200, list.clone(), "", Some(key.signed_at(&list, 200)));
+    let why = registry::fetch(&served.address, Some(&key.public), 300).expect_err("older than the one held");
+    assert!(why.contains("older than the one held"), "said: {why}");
+    let same = registry::fetch(&served.address, Some(&key.public), 200).expect("the one held, read again");
+    assert_eq!(same.signed_at, 200);
+    let taken = registry::fetch(&served.address, Some(&key.public), 100).expect("newer than the one held");
+    assert_eq!(taken.signed_at, 200);
+    assert_eq!(taken.listed.len(), registry::shipped().len() + 1);
+}
+
+#[test]
+fn a_signature_whose_trusted_comment_says_no_time_is_refused() {
+    let key = test_key();
+    let list = with_another();
+    let signature = minisign::sign(None, &key.pair.sk, list.as_bytes(), Some("file:models.json"), None)
+        .unwrap()
+        .to_string();
+    let served = served_with(200, list, "", Some(signature));
+    let why = registry::fetch(&served.address, Some(&key.public), 0).expect_err("no time to compare");
+    assert!(why.contains("no time"), "said: {why}");
+}
+
+#[test]
+fn the_list_held_at_start_is_the_one_shipped_at_the_time_its_signature_says() {
+    let signature = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/registry/models.json.minisig")).unwrap();
+    let said = signature
+        .lines()
+        .find_map(|line| line.strip_prefix("trusted comment: timestamp:"))
+        .and_then(|rest| rest.split('\t').next())
+        .and_then(|at| at.parse::<u64>().ok())
+        .expect("the shipped signature says its time");
+    assert_eq!(registry::shipped_signed_at(), said);
+}
+
+#[test]
+fn read_again_when_settings_open_a_refusal_is_said_once_the_list_held_kept_and_a_newer_one_taken() {
+    // D221 3 (#826): read at each opening of Settings, with no button — a refusal said at every
+    // opening would be noise, so it is said once; the list held stays offered until a newer one.
+    let key = test_key();
+    let held = registry::Held::new(registry::shipped(), 300);
+    let list = with_another();
+    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, 200)));
+    match held.read_again(&older.address, Some(&key.public)) {
+        registry::ReadAgain::Refused(why) => assert!(why.contains("older than the one held"), "said: {why}"),
+        other => panic!("older, first read: {other:?}"),
+    }
+    assert!(
+        matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
+        "said once"
+    );
+    assert_eq!(held.listed(), registry::shipped(), "the list held kept");
+    let same = served_with(200, list.clone(), "", Some(key.signed_at(&list, 300)));
+    assert_eq!(
+        held.read_again(&same.address, Some(&key.public)),
+        registry::ReadAgain::Kept,
+        "the one held: nothing to draw again"
+    );
+    let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 400)));
+    assert_eq!(held.read_again(&newer.address, Some(&key.public)), registry::ReadAgain::Taken);
+    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list offered");
+    assert!(
+        matches!(held.read_again(&older.address, Some(&key.public)), registry::ReadAgain::Again(_)),
+        "still said once"
+    );
+    // Older than the one taken, not than the one held at start: the time taken is the one compared.
+    let between = served_with(200, list.clone(), "", Some(key.signed_at(&list, 350)));
+    match held.read_again(&between.address, Some(&key.public)) {
+        registry::ReadAgain::Again(why) => assert!(why.contains("the one held (400)"), "said: {why}"),
+        other => panic!("older than the one taken: {other:?}"),
+    }
+    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list kept");
+}
+
+#[test]
+fn a_list_that_comes_once_a_newer_one_was_taken_meanwhile_is_left() {
+    // Two readings at once, Settings opened twice: both newer than the one held as they ask, the older answers last.
+    let key = test_key();
+    let held = Arc::new(registry::Held::new(registry::shipped(), 300));
+    let older = served_with(200, registry::SHIPPED.into(), "", Some(key.signed_at(registry::SHIPPED, 400)));
+    let list = with_another();
+    let newer = served_with(200, list.clone(), "", Some(key.signed_at(&list, 500)));
+    let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/models.json", relay.local_addr().unwrap());
+    let (meanwhile, public) = (held.clone(), key.public.clone());
+    let to = older.address.replace("http://", "").replace("/models.json", "");
+    thread::spawn(move || {
+        for (at, stream) in relay.incoming().enumerate() {
+            let mut stream = stream.unwrap();
+            if at == 0 {
+                assert_eq!(meanwhile.read_again(&newer.address, Some(&public)), registry::ReadAgain::Taken);
+            }
+            let (mut request, mut server) = ([0; 4096], TcpStream::connect(&to).unwrap());
+            let read = stream.read(&mut request).unwrap();
+            server.write_all(&request[..read]).unwrap();
+            let _ = io::copy(&mut server, &mut stream);
+        }
+    });
+    assert_eq!(held.read_again(&address, Some(&key.public)), registry::ReadAgain::Kept);
+    assert_eq!(held.listed().len(), registry::shipped().len() + 1, "the newer list stays offered");
+}
+
+#[test]
+fn the_list_held_at_start_is_the_one_shipped() {
+    let held = registry::Held::shipped();
+    assert_eq!(held.listed(), registry::shipped());
+    let key = test_key();
+    let list = with_another();
+    let older = served_with(200, list.clone(), "", Some(key.signed_at(&list, registry::shipped_signed_at() - 1)));
+    assert!(matches!(
+        held.read_again(&older.address, Some(&key.public)),
+        registry::ReadAgain::Refused(_)
+    ));
+}
+
+#[test]
+fn a_network_away_is_not_a_refusal_and_leaves_the_first_one_to_say() {
+    // Read with no gesture: a person offline is told nothing, and a list refused after that is still said.
+    let key = test_key();
+    let held = registry::Held::new(registry::shipped(), 300);
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let list = with_another();
+    let failing = served_with(503, list.clone(), "", Some(key.signed_at(&list, 400)));
+    for address in [format!("http://{nobody}/models.json"), failing.address.clone()] {
+        let read = held.read_again(&address, Some(&key.public));
+        assert!(matches!(read, registry::ReadAgain::Unread(_)), "{address}: {read:?}");
+    }
+    let unsigned = served_with(200, list, "", None);
+    let read = held.read_again(&unsigned.address, Some(&key.public));
+    assert!(matches!(read, registry::ReadAgain::Refused(_)), "unsigned: {read:?}");
+}
+
+#[test]
+fn a_signature_whose_time_was_changed_after_it_was_signed_is_refused() {
+    let key = test_key();
+    let list = with_another();
+    let signature = key.signed_at(&list, 200).replace("timestamp:200", "timestamp:900");
+    assert!(signature.contains("timestamp:900"));
+    let served = served_with(200, list, "", Some(signature));
+    let why = registry::fetch(&served.address, Some(&key.public), 300).expect_err("the time is signed too");
+    assert!(why.contains("signature"), "said: {why}");
 }

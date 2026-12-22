@@ -8,6 +8,9 @@ name: Windows app
 # is windows.yml's, on every change. Beside the zip, the
 # package the Store takes (D54), signed for the run, tried, read by the certification kit (D77) and
 # kept the same 7 days with the kit's report.
+# D229: a release — published on GitHub, or named by `workflow_dispatch`'s `tag` — builds from its tag,
+# and the package Partner Center takes (unsigned: the Store signs it) is attached to the release with the
+# kit's report, for the private audience's testers (docs/store/private-audience-test.md).
 
 on:
   pull_request:
@@ -29,7 +32,14 @@ on:
       - "modules/shell/**"
       - "modules/install/**"
       - ".github/workflows/windows-app.yml"
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "A release's tag (v<version>): its package attached to it. Empty: a build kept 7 days."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -50,13 +60,33 @@ jobs:
       # The C and C++ runtime built into each program, whisper.cpp's included: nothing for the
       # colleague to install beside them.
       RUSTFLAGS: -C target-feature=+crt-static
+      # D229: the release this run builds, if any: the published one's tag, or the one dispatch names.
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+          # A release's build reads main's history: its tag must be on it to be signed (D192, below).
+          fetch-depth: ${{ env.RELEASE_TAG == '' && 1 || 0 }}
+
+      # D229: a release's tag — published, or named by a dispatch from any branch, main's included — exists,
+      # names the shell's version at it, and is on main's history, or nothing is built: checked here, before
+      # any step reads the signing worker's secret (D192). The guard is read at the workflow's own commit,
+      # never from the tag's checkout: a tag off main cannot bring a guard that lets it pass. The job's shell,
+      # bash -eo pipefail, fails the step if git show finds no guard there. Played on a throwaway repository by
+      # modules/install/scripts/release-tag-test.sh.
+      - name: The release's tag names the shell's version, and is on main
+        if: env.RELEASE_TAG != ''
+        run: >-
+          git show "$GITHUB_SHA:modules/install/windows/release-tag.sh"
+          | bash -s -- "$RELEASE_TAG" "$(jq -r .version modules/shell/tauri.conf.json)" origin/main
 
       # Each module's dependencies as main last built them, whisper.cpp's among them (its build script's output).
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # D229: never in a release's build — what it ships is built from its tag alone, cold: no cache restored
+      # nor saved. Skipped on release; zizmor does not evaluate if: (as sheet-signed.yml:15 is annotated).
+      - if: github.event_name != 'release' && inputs.tag == ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 # zizmor: ignore[cache-poisoning]
         with:
           workspaces: |
             modules/capture -> target
@@ -97,10 +127,15 @@ jobs:
         run: nstack release
         env:
           # D192: the decider's signing worker, its address and its secret, built into the shell; only on
-          # main, never on a pull request nor a run started on another branch: there the build downloads
-          # from Hugging Face alone, as a build without them does.
-          KITOKEY_SIGNER_URL: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_URL || '' }}
-          KITOKEY_SIGNER_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.KITOKEY_SIGNER_SECRET || '' }}
+          # main or a published release (its tag on main, checked after the checkout), never on a pull request nor a
+          # run started on another branch: there the build downloads from Hugging Face alone, as a build
+          # without them does.
+          KITOKEY_SIGNER_URL: >-
+            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            && secrets.KITOKEY_SIGNER_URL || '' }}
+          KITOKEY_SIGNER_SECRET: >-
+            ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release')
+            && secrets.KITOKEY_SIGNER_SECRET || '' }}
 
       # D53's first criterion, read on the zip a colleague downloads.
       - name: The zip, judged
@@ -268,6 +303,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # D229: the package as Partner Center takes it, before trial.ps1 signs it for the run: unsigned, the
+      # Store signs it with the identity it gave (D102).
+      - name: The package Partner Center takes, put aside before it is signed for the run
+        if: env.RELEASE_TAG != ''
+        run: |
+          mkdir -p dist/store
+          cp dist/install/Kitokey-*-x64.msix dist/store/
+          ls dist/store
+
       # D54's second criterion. The certificate is made in the script and thrown away with the runner.
       - name: The package, signed for the run, installed, upgraded and removed
         shell: pwsh
@@ -292,3 +336,41 @@ jobs:
             dist/install/appcert-report.xml
           if-no-files-found: error
           retention-days: 7
+
+      # D229: what the release job attaches; kept one day, the time the job takes to come.
+      - name: The package Partner Center takes, for the release
+        if: env.RELEASE_TAG != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kitokey-windows-x64-store
+          path: |
+            dist/store/Kitokey-*-x64.msix
+            dist/install/appcert-report.xml
+          if-no-files-found: error
+          retention-days: 1
+
+  # D229: attached to the release, in a job of its own: it alone may write to the repository's releases,
+  # and it runs nothing of the build. Only when the package and the kit passed.
+  release:
+    name: Windows — the package attached to the release
+    needs: app
+    if: github.event.release.tag_name != '' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kitokey-windows-x64-store
+          path: store
+      - name: Attached to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          find store -type f -print
+          # Kept under their common folder, dist/: store/Kitokey-<version>-x64.msix and install/appcert-report.xml.
+          gh release upload "$TAG" store/store/Kitokey-*-x64.msix store/install/appcert-report.xml \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'

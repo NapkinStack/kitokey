@@ -1,6 +1,8 @@
 //! D67: a handler of the page that says nothing of a failure is named here, with why. `window.js` is
 //! read by a JavaScript parser: a reading of its text was shown blind twice (#594, #595).
 
+mod page;
+
 use std::collections::BTreeMap;
 
 use oxc_allocator::Allocator;
@@ -104,11 +106,6 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "model_fetch",
-        2,
-        "returns no `Result`: how the fetch goes is said where it is shown",
-    ),
-    (
-        "ollama_pull_offered",
         1,
         "returns no `Result`: how the fetch goes is said where it is shown",
     ),
@@ -117,11 +114,11 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "returns no `Result`: how the fetch goes, and why it failed, are said where it is offered (D143)",
     ),
-    ("asked", 1, "model_offered_fetch or ollama_pull_offered: neither returns a `Result`"),
+    ("asked", 1, "model_offered_fetch returns no `Result`"),
     (
         "registry_refresh",
         1,
-        "`.then(() => true, () => false)`: the answer is said by the lines after it",
+        "`.catch(() => null)`: a refusal is said once by the lines after it, the list held kept (D221)",
     ),
     (
         "speech_installed",
@@ -130,7 +127,7 @@ const SILENT: &[(&str, usize, &str)] = &[
     ),
     (
         "speech_shown",
-        2,
+        1,
         "an offer: returns `Ok` on what it reads, and is simply absent otherwise",
     ),
     (
@@ -143,7 +140,7 @@ const SILENT: &[(&str, usize, &str)] = &[
         1,
         "the zoom left by Ctrl + or Ctrl − (D175): not kept, it still holds until Kitokey quits, and the next Ctrl + or Ctrl − saves it again",
     ),
-    ("URL", 8, "no command: an address that does not parse is kept as it was typed"),
+    ("URL", 6, "no command: an address that does not parse is kept as it was typed"),
     ("audio.play", 1, "no command: its handler is the player's own"),
 ];
 
@@ -349,7 +346,7 @@ fn silent(page: &str) -> BTreeMap<String, usize> {
 
 #[test]
 fn a_command_that_fails_says_so_or_is_named_here_with_why() {
-    let found = silent(include_str!("../ui/window.js"));
+    let found = silent(&page::script());
     let named: BTreeMap<String, usize> = SILENT.iter().map(|(name, count, _)| (name.to_string(), *count)).collect();
     assert_eq!(found, named, "a failure that says nothing: say it, or name it in SILENT with why");
 }

@@ -307,3 +307,47 @@ fn the_host_shown_before_a_download_is_the_one_asked_first() {
     );
     assert_eq!(store::shown(listed, None), listed);
 }
+
+#[test]
+fn a_fetch_from_the_bucket_cancelled_is_not_asked_of_hugging_face() {
+    // D221 2: a cancel is the person's — never a refusal the next host makes up for.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (bucket, _bucket_asked) = played(vec![(200, file())]);
+    let (worker, _worker_asked) = played(vec![(200, signed(&format!("{bucket}kitokey-models/{FILE}?X-Amz-Signature=fake")))]);
+    let store = Store {
+        worker: &worker,
+        secret: FAKE_SECRET,
+        bucket: &format!("{bucket}kitokey-models/"),
+    };
+    let failed = store::fetch(&published(&silent(), &file()), Some(&store), &to, &mut |held| {
+        if held > 0 {
+            kitokey_shell::model::cancel(&to);
+        }
+    })
+    .unwrap_err();
+    assert!(matches!(failed, kitokey_shell::model::Failed::Cancelled), "{failed}");
+    assert!(!to.exists() && !kitokey_shell::model::part(&to).exists());
+}
+
+#[test]
+fn a_file_two_ask_for_at_once_is_fetched_once_and_whole() {
+    // D221: a meeting's voices step may ask for the file the first screen's download is writing; two in one
+    // `.part` would give a wrong sum. One answer is served: a second request would find nobody.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join(FILE);
+    let (host, asked) = played(vec![(200, file())]);
+    let published = published(&format!("{host}{FILE}"), &file());
+    let mut second = None;
+    store::fetch(&published, None, &to, &mut |held| {
+        if held > 0 && second.is_none() {
+            let to = to.clone();
+            second = Some(thread::spawn(move || store::fetch(&published, None, &to, &mut |_| {})));
+            thread::sleep(std::time::Duration::from_millis(100));
+        }
+    })
+    .unwrap();
+    second.unwrap().join().unwrap().unwrap();
+    assert_eq!(std::fs::read(&to).unwrap(), file());
+    assert_eq!(asked.join().unwrap().len(), 1);
+}

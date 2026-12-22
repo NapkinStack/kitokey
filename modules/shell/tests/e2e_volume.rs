@@ -1,5 +1,5 @@
 //! The volume the system remembers for Kitokey's sound, as main()'s check compares it
-//! (`same_volume`, scripts/e2e_window.py): what the user hears — the level, the mute, each channel's
+//! (`same_volume`, scripts/e2e/listening.py): what the user hears — the level, the mute, each channel's
 //! level —, never the layout of the last stream that played. A mono meeting played at the same level
 //! writes `"channelMap":["MONO"]` with one level where a stereo one wrote two: the same volume
 //! (#1411's attest at 0b35501d, the R section's mono track). A level, a mute or a balance changed is
@@ -27,7 +27,7 @@ fn line(json: &str) -> String {
 }
 
 fn compared(pairs: &[(String, String)]) -> Option<Vec<bool>> {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/listening.py");
     let given = serde_json::to_string(pairs).unwrap();
     let Ok(output) = Command::new("python3").args(["-I", "-c", COMPARE, script, &given]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");

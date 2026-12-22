@@ -4,6 +4,10 @@
 # installed outside /usr — so removing the package never touches a user's meetings or settings.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# D229: a release's tag, checked before its build reads the signing worker's secret.
+bash "$here/scripts/release-tag-test.sh"
+# D140: the Mac App Store's step says its own cause, and never a secret's value.
+bash "$here/scripts/store-says-test.sh"
 python3 - "$here/kitokey.spec" "$here/deb/build.sh" "$here/deb/control.in" "$here/mac" <<'PY'
 import gzip, json, os, plistlib, re, subprocess, sys, tempfile, zipfile
 spec = open(sys.argv[1], encoding="utf-8").read()
@@ -239,11 +243,229 @@ check("llm/build.sh on a Mac: Metal, its shaders embedded, no Vulkan, no OpenMP"
       and "Darwin" in recipe and "nproc" not in recipe, recipe)
 check("the Mac's app lays the same notices in its resources, before its seal (D102)",
       all(re.search(rf'^install -m644 \S+ "\$app/Contents/Resources/{re.escape(name)}"$', macbuild, re.M) for name in OWED)
-      and all(macbuild.index(f'"$app/Contents/Resources/{name}"') < macbuild.index('codesign --force --sign - "$app"') for name in OWED))
-each, bundle = "codesign --force --sign - \"$program\"", "codesign --force --sign - \"$app\""
+      and all(macbuild.index(f'"$app/Contents/Resources/{name}"') < macbuild.find('codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"') for name in OWED))
+each = 'codesign --force --sign - --entitlements "$here/helpers.entitlements" "$program"'
+bundle = 'codesign --force --sign - --entitlements "$here/Kitokey.entitlements" "$app"'
 check("signed ad hoc, each program then the bundle, last of all: its seal covers what is in it",
       each in macbuild and bundle in macbuild and macbuild.index(each) < macbuild.index(bundle)
-      and all(macbuild.index(step) < macbuild.index(bundle) for step in ("info.py", "iconutil")))
+      and all(macbuild.index(step) < macbuild.index(bundle) for step in ("info.py", "iconutil")), macbuild)
+# The Mac App Store's sandbox (D134, App Review 2.4.5 i): the app's entitlements and its helpers', each key
+# with its reason in an XML comment just before it, nothing true that is not named here.
+def entitled(name):
+    path = os.path.join(mac, name)
+    try:
+        text = open(path, encoding="utf-8").read()
+        held = plistlib.loads(text.encode())
+    except (OSError, ValueError) as error:
+        return {}, [f"{name}: {error}"]
+    unsaid = [key for key in held if not re.search(r"<!--[^>]*\w[^>]*-->\s*<key>" + re.escape(key) + "</key>", text)]
+    return held, unsaid
+SANDBOX = "com.apple.security.app-sandbox"
+app_held, app_unsaid = entitled("Kitokey.entitlements")
+check("the app is sandboxed with the microphone, the network as a client, and each key's reason beside it (D134 c1)",
+      app_held == {SANDBOX: True, "com.apple.security.device.audio-input": True, "com.apple.security.network.client": True,
+                   "com.apple.security.network.server": True, "com.apple.security.files.user-selected.read-write": True}
+      and not app_unsaid, [app_held, app_unsaid])
+helpers_held, helpers_unsaid = entitled("helpers.entitlements")
+check("its helper programs inherit the app's sandbox and ask for nothing more, with their reasons (D134 c1)",
+      helpers_held == {SANDBOX: True, "com.apple.security.inherit": True} and not helpers_unsaid, [helpers_held, helpers_unsaid])
+# The Mac App Store's build (D134 c3): the distribution profile in the repository, the app's entitlements plus the
+# two it authorises, written by store.py; store.sh signs each program, then the bundle, then packages it.
+def profiled(path):
+    """A provisioning profile's property list: CMS-signed, its content carried whole inside."""
+    raw = open(path, "rb").read()
+    return plistlib.loads(raw[raw.index(b"<?xml"):raw.index(b"</plist>") + len(b"</plist>")])
+try:
+    profile = profiled(os.path.join(mac, "embedded.provisionprofile"))
+except (OSError, ValueError) as error:
+    profile = {"error": str(error)}
+team = (profile.get("TeamIdentifier") or [""])[0]
+check("the Mac App Store's provisioning profile is the repository's, for Kitokey's id, on macOS, for no device (D134 c3)",
+      profile.get("Entitlements", {}).get("com.apple.application-identifier") == f"{team}.com.napkinstack.Kitokey"
+      and profile.get("Platform") == ["OSX"] and "ProvisionedDevices" not in profile and len(team) == 10,
+      {key: profile.get(key) for key in ("Entitlements", "Platform", "TeamIdentifier", "error")})
+with tempfile.TemporaryDirectory() as work:
+    def stored(fixture):
+        with open(os.path.join(work, "profile.plist"), "wb") as out:
+            plistlib.dump(fixture, out)
+        return subprocess.run([sys.executable, os.path.join(mac, "store.py"), os.path.join(mac, "Kitokey.entitlements"),
+                               os.path.join(work, "profile.plist"), "com.napkinstack.Kitokey"], capture_output=True)
+    granted = {"com.apple.application-identifier": "ABCDE12345.com.napkinstack.Kitokey",
+               "com.apple.developer.team-identifier": "ABCDE12345", "keychain-access-groups": ["ABCDE12345.*"]}
+    done = stored({"Entitlements": granted})
+    written = plistlib.loads(done.stdout) if done.returncode == 0 else done.stderr
+    check("store.py: the app's entitlements, plus its application and team identifiers as the profile grants them",
+          written == {**app_held, "com.apple.application-identifier": "ABCDE12345.com.napkinstack.Kitokey",
+                      "com.apple.developer.team-identifier": "ABCDE12345"}, written)
+    other = stored({"Entitlements": {**granted, "com.apple.application-identifier": "ABCDE12345.com.example.Other"}})
+    check("store.py refuses a profile made for another app", other.returncode != 0 and other.stdout == b"", other)
+try:
+    apple_id = open(os.path.join(mac, "apple-id"), encoding="utf-8").read().strip()
+except OSError as error:
+    apple_id = str(error)
+check("the app's Apple ID, which the upload names, is the repository's: digits, or empty until it is known",
+      apple_id == "" or apple_id.isdigit(), apple_id)
+try:
+    store = open(os.path.join(mac, "store.sh"), encoding="utf-8").read()
+except OSError:
+    store = ""
+steps = ('plutil -replace CFBundleVersion -string "$build"', 'cp "$here/embedded.provisionprofile" "$app/Contents/embedded.provisionprofile"',
+         'codesign --force --sign "$identity" -i "com.napkinstack.Kitokey.${program##*/}" --entitlements "$here/helpers.entitlements" "$program"',
+         'codesign --force --sign "$identity" --entitlements "$work/Kitokey.entitlements" "$app"', "productbuild ")
+check("store.sh: the build number, the profile inside, each program signed then the bundle, then the package (D134 c3)",
+      all(step in store for step in steps) and [store.index(step) for step in steps] == sorted(store.index(step) for step in steps)
+      and '--component "$app" /Applications' in store and '${installer:+--sign "$installer"}' in store, store)
+# TestFlight (D140 c1): testflight.py, against an App Store Connect played here — the build processed, then offered to
+# the internal groups that do not already take every build; never to an external one, never a build Apple refused.
+import base64, http.server, threading, time
+def testflight(states, encryption=False, errors=(), backoff="0"):
+    seen = {"posted": [], "tokens": [], "asked": 0, "calls": 0}
+    class Connect(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+        def answer(self, code, body=None):
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            if code == 429:
+                self.send_header("Retry-After", "1")
+            self.end_headers()
+            if body is not None:
+                self.wfile.write(json.dumps(body).encode())
+        def do_GET(self):
+            seen["tokens"].append(self.headers.get("Authorization", ""))
+            seen["calls"] += 1
+            if seen["calls"] <= len(errors):
+                self.answer(errors[seen["calls"] - 1], {"errors": [{"status": str(errors[seen["calls"] - 1])}]})
+            elif self.path.startswith("/v1/builds?") and "filter%5Bapp%5D=6848149285" in self.path and "filter%5Bversion%5D=659" in self.path:
+                state = states[min(seen["asked"], len(states) - 1)]
+                seen["asked"] += 1
+                self.answer(200, {"data": [{"type": "builds", "id": "b-659", "attributes": {
+                    "version": "659", "processingState": state, "usesNonExemptEncryption": encryption}}]})
+            elif self.path.startswith("/v1/apps/6848149285/betaGroups"):
+                self.answer(200, {"data": [
+                    {"type": "betaGroups", "id": "g-team", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": False}},
+                    {"type": "betaGroups", "id": "g-all", "attributes": {"name": "All", "isInternalGroup": True, "hasAccessToAllBuilds": True}},
+                    {"type": "betaGroups", "id": "g-out", "attributes": {"name": "Public", "isInternalGroup": False, "hasAccessToAllBuilds": False}}]})
+            else:
+                self.answer(404, {"errors": [{"status": "404"}]})
+        def do_POST(self):
+            seen["tokens"].append(self.headers.get("Authorization", ""))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen["posted"].append((self.path, body))
+            self.answer(204)
+    server = http.server.HTTPServer(("127.0.0.1", 0), Connect)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory() as keys:
+        key = os.path.join(keys, "AuthKey.p8")
+        subprocess.run(f"openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out {key}",
+                       shell=True, check=True)
+        env = {**os.environ, "ASC_API": f"http://127.0.0.1:{server.server_port}", "ASC_EVERY": "0", "ASC_ISSUER": "issuer-1",
+               "ASC_KEY_ID": "KEY1234567", "ASC_KEY": open(key).read(), "ASC_BACKOFF": backoff}
+        took = time.monotonic()
+        done = subprocess.run([sys.executable, os.path.join(mac, "testflight.py"), "6848149285", "659"],
+                              capture_output=True, text=True, env=env, timeout=60)
+        seen["took"] = time.monotonic() - took
+        subprocess.run(f"openssl pkey -in {key} -pubout -out {key}.pub", shell=True, check=True)
+        signed = False
+        if seen["tokens"] and seen["tokens"][0].startswith("Bearer "):
+            head, claims, signature = seen["tokens"][0][7:].split(".")
+            raw = base64.urlsafe_b64decode(signature + "==")
+            def integer(half):
+                half = half.lstrip(b"\0")
+                half = b"\0" + half if half[0] & 0x80 else half
+                return b"\x02" + bytes([len(half)]) + half
+            body = integer(raw[:32]) + integer(raw[32:])
+            with open(os.path.join(keys, "sig"), "wb") as out:
+                out.write(b"\x30" + bytes([len(body)]) + body)
+            with open(os.path.join(keys, "signed"), "w") as out:
+                out.write(f"{head}.{claims}")
+            verified = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{key}.pub", "-signature",
+                                       os.path.join(keys, "sig"), os.path.join(keys, "signed")], capture_output=True)
+            decoded = [json.loads(base64.urlsafe_b64decode(part + "==")) for part in (head, claims)]
+            signed = (verified.returncode == 0 and decoded[0] == {"alg": "ES256", "kid": "KEY1234567", "typ": "JWT"}
+                      and decoded[1]["iss"] == "issuer-1" and decoded[1]["aud"] == "appstoreconnect-v1"
+                      and 0 < decoded[1]["exp"] - decoded[1]["iat"] <= 1200)
+    server.shutdown()
+    return done, seen, signed
+done, seen, signed = testflight(["PROCESSING", "PROCESSING", "VALID"])
+check("testflight.py: a token App Store Connect takes — ES256, the key's id, the issuer, 20 minutes at most (D140 c1)",
+      signed, seen["tokens"][:1])
+check("it waits for the build's processing, then offers it to the internal group that does not take every build, only",
+      done.returncode == 0 and seen["asked"] == 3
+      and seen["posted"] == [("/v1/betaGroups/g-team/relationships/builds", {"data": [{"type": "builds", "id": "b-659"}]})]
+      and done.stdout.strip().splitlines()[-1] == "offered to: Team, All", [done, seen])
+done, seen, _ = testflight(["PROCESSING", "INVALID"])
+check("a build App Store Connect refused is offered to no one, and the run says so",
+      done.returncode != 0 and not seen["posted"] and "INVALID" in done.stderr, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(503, 503), backoff="0.01")
+check("App Store Connect answering 503 twice: asked again, three times at most, each wait twice the last, then the build offered",
+      done.returncode == 0 and seen["calls"] == 4 and len(seen["posted"]) == 1
+      and "503, asked again in 0.01 s" in done.stdout and "503, asked again in 0.02 s" in done.stdout, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(429,), backoff="0.01")
+check("App Store Connect answering 429: asked again after its Retry-After, then the build offered",
+      done.returncode == 0 and seen["calls"] == 3 and len(seen["posted"]) == 1
+      and "429, asked again in 1 s" in done.stdout and seen["took"] >= 1, [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(503, 503, 503))
+check("a third 503 fails the run, asked no more", done.returncode != 0 and seen["calls"] == 3 and not seen["posted"] and "503" in done.stderr,
+      [done, seen])
+done, seen, _ = testflight(["VALID"], errors=(401,))
+check("a 401 is not asked again: the run fails at once", done.returncode != 0 and seen["calls"] == 1 and not seen["posted"],
+      [done, seen])
+# A build uploaded, then failed by a check after it, is offered to no one: the run's summary says which (D140 c1).
+workflow_path = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", ".github", "workflows", "macos-app.yml")
+workflow = open(workflow_path, encoding="utf-8").read()
+outcomes = {"store": "success", "whisper": "success", "changed": "success", "metal": "failure", "kept": "skipped"}
+said = subprocess.run([sys.executable, os.path.join(mac, "skipped.py"), workflow_path], capture_output=True, text=True,
+                      env={**os.environ, "STEPS": json.dumps({step: {"outcome": o} for step, o in outcomes.items()})})
+check("a check failed after the upload: « TestFlight skipped: <its name> failed » (D140 c1)",
+      said.returncode == 0 and said.stdout.strip()
+      == "TestFlight skipped: Whisper on Metal against the processor, words wrong and their times failed.", said)
+app = workflow.split("\n  app:\n", 1)[-1].split("\n  testflight:\n", 1)[0]
+after = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[1:]
+check("every step after the upload has its id, and the last says, on a failure after an upload, why TestFlight is skipped",
+      after and all("\n        id: " in step for step in after[:-1])
+      and "if: failure() && steps.store.outputs.uploaded == 'true'" in after[-1] and "STEPS: ${{ toJSON(steps) }}" in after[-1]
+      and "mac/skipped.py .github/workflows/macos-app.yml >>\"$GITHUB_STEP_SUMMARY\"" in after[-1], after[-1:])
+held = app.split("        id: store\n", 1)[-1].split("\n      - name: ")[0]
+check("the Store's step takes its certificates through mac/identities.sh, which says a failure's cause (D140)",
+      'bash modules/install/mac/identities.sh "$keychain"' in held and "base64 -d" not in held and '-P "$APP_CERT_PASSWORD"' not in held, held)
+check("the keychain's keys are opened to Apple's tools as seen signing on a GitHub Mac: no `-s` (D140)",
+      'security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"' in held, held)
+# The Mac App Store's listing (D140 c2): docs/store/mac-listing.md, its fields within App Store Connect's limits in
+# English and in French, its notes for App Review on 2.4.5 (iv) and 4.2.3 (i), D137's four views at a Mac's size.
+docs = os.path.join(os.path.dirname(os.path.dirname(mac)), "..", "docs", "store")
+try:
+    listing = open(os.path.join(docs, "mac-listing.md"), encoding="utf-8").read()
+except OSError:
+    listing = ""
+LIMITS = {"Name": 30, "Subtitle": 30, "Promotional text": 170, "Description": 4000, "Keywords": 100}
+def fields(language):
+    part = listing.split(f"\n## {language}\n", 1)[-1].split("\n## ", 1)[0] if f"\n## {language}\n" in listing else ""
+    found = dict(re.findall(r"^\*\*([^*]+)\.\*\* ?(.*?)(?=^\*\*[^*]+\.\*\*|\Z)", part, re.M | re.S))
+    return {name: text.strip() for name, text in found.items()}
+for language in ("English", "Français"):
+    said = fields(language)
+    check(f"the Mac listing in {language}: its name, subtitle, promotional text, description and keywords, within App Store Connect's limits",
+          set(said) >= set(LIMITS) and all(0 < len(said[name].encode()) <= most for name, most in LIMITS.items()),
+          {name: len(text.encode()) for name, text in said.items()})
+notes = listing.split("\n## Notes for App Review\n", 1)[-1].split("\n## ", 1)[0] if "\n## Notes for App Review\n" in listing else ""
+check("its notes for App Review say why the models come after installation and that Kitokey works without Ollama (2.4.5 iv, 4.2.3 i)",
+      0 < len(notes.encode()) <= 4000 and all(word in notes for word in ("2.4.5 (iv)", "4.2.3 (i)", "Ollama", "model")), notes[:300])
+def size(path):
+    with open(path, "rb") as image:
+        head = image.read(24)
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+VIEWS = ["1-meeting.png", "2-recording.png", "3-list.png", "4-settings.png"]
+named = re.findall(r"`shots/mac/(en|fr)/([\w-]+\.png)`", listing)
+shots = {(language, name): os.path.join(docs, "shots", "mac", language, name) for language, name in named}
+check("its screenshots: D137's four views in each language, in their order, 2880 × 1800 as App Store Connect asks for the Mac",
+      named == [(language, view) for language in ("en", "fr") for view in VIEWS]
+      and all(os.path.exists(path) and size(path) == (2880, 1800) for path in shots.values()),
+      {key: size(path) if os.path.exists(path) else "missing" for key, path in shots.items()} or named)
+done, seen, _ = testflight(["VALID"], encryption=None)
+check("a build whose export compliance is not answered is offered to no one, and the run says why",
+      done.returncode == 0 and not seen["posted"]
+      and done.stdout.strip().splitlines()[-1] == "not offered: export compliance not answered", [done, seen])
 with tempfile.TemporaryDirectory() as work:
     app = os.path.join(work, "Kitokey.app")
     subprocess.run([sys.executable, os.path.join(mac, "info.py"), app, "1.2.3"], check=True)
@@ -252,6 +474,8 @@ with tempfile.TemporaryDirectory() as work:
           info.get("CFBundleName") == "Kitokey" and info.get("CFBundleIdentifier") == "com.napkinstack.Kitokey"
           and info.get("CFBundleShortVersionString") == "1.2.3", info)
     check("it opens the shell, the program that finds the others beside it", info.get("CFBundleExecutable") == "kitokey", info)
+    check("export compliance answered in the bundle: no encryption but the system's and authentication (D140)",
+          info.get("ITSAppUsesNonExemptEncryption") is False, info)
     words = json.load(open(os.path.join(mac, "words.json"), encoding="utf-8"))
     asked = ("NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription")
     check("macOS asks for the microphone and the sound the Mac plays with Kitokey's sentences",

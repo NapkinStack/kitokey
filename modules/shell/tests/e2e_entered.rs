@@ -1,7 +1,7 @@
 //! A window whose session never opens (#991): its start raises, as it did, and the Kitokey it started
 //! is ended with it — never left holding the single-instance name, every later start of the shard
 //! handing its arguments over to it and raising « no session in a minute » in turn (3 attests in 63).
-//! `Window.__enter__`, read from `scripts/e2e_window.py` without Selenium, is played with a stand-in
+//! `Window.__enter__`, read from `scripts/e2e/window.py` without Selenium, is played with a stand-in
 //! Kitokey that ignores SIGTERM and a driver that fails in each of the two ways a start gives up: its
 //! session never answering (« no session in a minute »), or the driver never answering at all, each
 //! of its connections refused (« tauri-driver did not answer »). Unix only, as the module's other tests
@@ -40,14 +40,14 @@ def check(what, held, got=""):
         FAILED.append(what)
 class Options:
     def set_capability(self, *args): pass
-scope = {"os": os, "signal": signal, "time": time, "sys": sys, "FAILED": FAILED, "check": check, "PLAYING": "page_one_bar",
+scope = {"os": os, "signal": signal, "time": time, "sys": sys, "FAILED": FAILED, "check": check, "report": type("report", (), {"PLAYING": "page_one_bar"}),
          "subprocess": type("subprocess", (), {"Popen": Popen, "DEVNULL": None}), "free_port": lambda: 0,
          "instances": alive, "single_instance_held": lambda: bool(alive()), "ArgOptions": Options,
          "webdriver": type("webdriver", (), {"Remote": Remote}), "ClientConfig": lambda *a, **k: None,
          "ReadTimeoutError": ReadTimeoutError, "WebDriverException": WebDriverException, "HTTPError": type("H", (Exception,), {}),
          "BINARY": pathlib.Path("/kitokey"), "Path": pathlib.Path}
 klass = ast.fix_missing_locations(ast.Module(body=[ast.ClassDef(name="Window", bases=[], keywords=[], body=methods, decorator_list=[], type_params=[])], type_ignores=[]))
-exec(compile(klass, "e2e_window.py", "exec"), scope)
+exec(compile(klass, "window.py", "exec"), scope)
 # The driver's ports are #943's, played in `tests/e2e_ports.rs`: here it is started as it was.
 def start_driver(self):
     self.driver_process = Popen()
@@ -73,7 +73,7 @@ print(json.dumps({"raised": raised, "out": out.getvalue(), "failed": FAILED, "le
 /// `Window.__enter__` played with its driver failing as `how` says: what it printed, in JSON; `None`
 /// where python3 is not there, outside CI.
 fn played(how: &str) -> Option<String> {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e_window.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/e2e/window.py");
     let Ok(output) = Command::new("python3").args(["-I", "-c", PLAY, script, how]).output() else {
         assert!(std::env::var_os("CI").is_none(), "python3 is not there on this CI runner");
         eprintln!("python3 is not there: a failed start is not played");
