@@ -449,6 +449,9 @@ pub fn read(path: &Path) -> Result<Settings, Unread> {
     };
     settings.minutes_provider = written.minutes_provider.filter(|named| !named.trim().is_empty());
     settings.minutes_model = written.minutes_model.filter(|named| !named.trim().is_empty());
+    if let Some(writer) = settings.minutes_provider.clone().zip(settings.minutes_model.clone()) {
+        settings.minutes_model = Some(crate::llm::written_by(writer).1);
+    }
     settings.meeting_language = written.meeting_language.as_deref().and_then(crate::spoken::code);
     settings.microphone = written.microphone.filter(|named| !named.trim().is_empty());
     settings.microphone_description = written.microphone_description.filter(|named| !named.trim().is_empty());

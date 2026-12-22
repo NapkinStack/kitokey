@@ -32,6 +32,16 @@ fn a_writer_settings_name_is_kept_even_online() {
 }
 
 #[test]
+fn kitokey_s_own_engine_is_named_by_the_model_it_is_started_with() {
+    // D226: the model follows this computer's memory; one named before, in the settings or by a meeting, is not the
+    // one that writes, and the minutes never say it did.
+    let before = (llm::MARKER.to_string(), "a-model-named-before.gguf".to_string());
+    assert_eq!(llm::written_by(before), (llm::MARKER.to_string(), llm::model().to_string()));
+    let service = ("https://openrouter.ai/api/v1".to_string(), "some/model".to_string());
+    assert_eq!(llm::written_by(service.clone()), service);
+}
+
+#[test]
 fn none_named_is_auto_when_it_is_ready() {
     assert_eq!(
         engines::writer(None, &engines::writing(true)),

@@ -95,7 +95,7 @@ pub(crate) fn write_minutes_from(
         wanted
     };
     let (provider, model) = match wanted {
-        Some(choice) => choice,
+        Some(choice) => llm::written_by(choice),
         None => {
             refused("no one is chosen to write the minutes, in the settings".into());
             if from_line {

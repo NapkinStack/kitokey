@@ -696,6 +696,13 @@ pub fn is_marker(provider: &str) -> bool {
     provider == MARKER
 }
 
+/// Who writes, as `(provider, model)`, named by what is started: `kitokey-llm` writes with this computer's `model`,
+/// whatever name was kept for it (D226). Any other is left as named.
+pub fn written_by((provider, model): (String, String)) -> (String, String) {
+    let model = if is_marker(&provider) { self::model().into() } else { model };
+    (provider, model)
+}
+
 /// Where kitokey-llm wrote a meeting's minutes (D186): the minutes' own `made` and the place the engine
 /// said. The shell's own data, one file beside its settings, each meeting by its folder's name, as its
 /// sends are kept (`sending`): no file is added to the session's folder, whose files `session-audio` lists.

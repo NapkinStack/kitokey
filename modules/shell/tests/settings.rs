@@ -306,6 +306,13 @@ fn values_that_are_not_choices_are_refused_and_blanks_are_none() {
     assert_eq!(written("keep_audio = 36500\n").unwrap().keep_audio, KeepAudio::Days(36_500));
     let blank = written("minutes_provider = \"  \"\nminutes_model = \"\"\n").unwrap();
     assert_eq!((blank.minutes_provider, blank.minutes_model), (None, None));
+    // Kitokey's own engine is named by the model it is started with, not by one kept before (D226).
+    let marker = kitokey_shell::llm::MARKER;
+    let own = written(&format!(
+        "minutes_provider = \"{marker}\"\nminutes_model = \"a-model-named-before.gguf\"\n"
+    ))
+    .unwrap();
+    assert_eq!(own.minutes_model.as_deref(), Some(kitokey_shell::llm::model()));
     // Only `false` was "nothing follows".
     assert_eq!(written("transcript = true\n").unwrap().after, After::Transcript);
 }
