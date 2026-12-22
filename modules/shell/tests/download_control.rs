@@ -18,7 +18,7 @@ fn a_model_deleted_leaves_the_disk_with_its_part_and_says_the_bytes_it_freed() {
     fs::write(&to, vec![7u8; 4096]).unwrap();
     fs::write(model::part(&to), b"cut").unwrap();
     assert_eq!(model::delete(&to).unwrap(), 4096);
-    assert!(!to.exists() && !model::part(&to).exists() && !model::begun(&to));
+    assert!(!to.exists() && !model::part(&to).exists());
     assert!(model::delete(&to).is_err(), "a model not on disk is not deleted again");
 }
 

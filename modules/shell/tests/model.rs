@@ -252,12 +252,16 @@ fn only_a_file_asked_for_and_cut_is_taken_up_at_the_next_start() {
 }
 
 #[test]
-fn a_fetch_taken_up_at_a_start_and_cut_again_is_not_told() {
+fn a_fetch_cut_again_at_a_start_or_cancelled_is_not_told() {
     // Offline at each start: a notification each time, for nothing the person did.
     let cut = Err(model::Failed::Cut("no network".into()));
     assert!(!model::told(&cut, true));
     assert!(model::told(&cut, false), "asked for by a click");
     assert!(model::told(&Ok(()), true), "come, the model is there to use");
+    // D222 1: the person's own gesture is no failure (D92).
+    for resumed in [true, false] {
+        assert!(!model::told(&Err(model::Failed::Cancelled), resumed));
+    }
     assert!(
         model::told(&Err(model::Failed::NoRoom { needed: 2, free: 1 }), true),
         "taken up no more"
@@ -278,11 +282,37 @@ fn a_fetch_cut_by_quitting_is_resumed_where_it_stopped() {
 }
 
 #[test]
-fn a_cancel_asked_for_no_fetch_running_stops_none_started_after_it() {
+fn a_cancel_holds_until_the_fetch_it_stops_ended_and_no_longer() {
+    // D222 1: pressed before the first byte — another writes the file, the host's address is asked —, it still stops
+    // the fetch: no host is asked, what an earlier cut left is removed. Ended, a fetch asked again goes to its end.
     let folder = tempfile::tempdir().unwrap();
     let to = folder.path().join("ggml.bin");
+    fs::write(model::part(&to), &file()[..120_000]).unwrap();
     model::cancel(&to);
-    let (address, _server) = served(vec![Serve::Well]);
+    let (address, server) = served(vec![Serve::Well]);
+    let outcome = model::fetch_checked(&published(&file()), &address, &to, &mut |_| {});
+    assert_eq!(outcome, Err(model::Failed::Cancelled));
+    assert!(!to.exists() && !model::part(&to).exists());
+    model::ended(&to, &outcome);
     model::fetch(&published(&file()), &address, &to, &mut |_| {}).unwrap();
     assert_eq!(fs::read(&to).unwrap(), file());
+    assert_eq!(
+        server.join().unwrap(),
+        [None],
+        "asked once, by the second fetch alone, from the start"
+    );
+}
+
+#[test]
+fn a_cancel_while_the_whole_file_is_checked_keeps_it_out_of_its_place() {
+    // D222 1: a model of gigabytes takes seconds to check, « Cancel » still drawn.
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("ggml.bin");
+    fs::write(model::part(&to), file()).unwrap();
+    // Whole already: told once, right before it is checked.
+    let outcome = model::fetch_checked(&published(&file()), "http://127.0.0.1:9/model.bin", &to, &mut |_| {
+        model::cancel(&to)
+    });
+    assert_eq!(outcome, Err(model::Failed::Cancelled));
+    assert!(!to.exists() && !model::part(&to).exists());
 }

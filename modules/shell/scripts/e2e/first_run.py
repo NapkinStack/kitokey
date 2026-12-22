@@ -308,4 +308,28 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         time.sleep(1)
         check("a model here already and the voices' step off: neither in the size said, neither asked for (D221 1)",
               came and size == "Télécharger (200 ko)" and asked == [("Qwen3-8B-Q4_K_M.gguf", None)], (size, asked))
+    asked.clear()
+    pace["seconds"] = 0.3
+    told = WORK / "notified-cancelled"
+    monitor = subprocess.Popen(["dbus-monitor", "--session", "interface='org.freedesktop.Notifications',member='Notify'"],
+                               stdout=open(told, "w"), stderr=subprocess.DEVNULL)
+    window, folder = started("cancelled", welcomed=False)
+    with window as browser:
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-promise #first-next"), 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: cut(folder) > 0, 10)
+        press(browser, "first-next")
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
+        press(browser, "first-next")
+        shown = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-cancel:not(:disabled)"), 10)
+        press(browser, "engines-cancel")
+        stopped = wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#engines-resume"), 10)
+        # Time for the next one to be asked for, were it to be.
+        time.sleep(2)
+        left = sorted(p.name for p in folder.iterdir())
+        check("the sidebar's « Annuler » while others wait their turn: the one on stops, none after it starts, nothing is kept nor asked for (D222 3)",
+              shown and stopped and asked == [("model.bin", None)] and left == [], (shown, stopped, asked, left))
+    monitor.terminate()
+    monitor.wait(timeout=10)
+    check("a download the person cancelled is no failure: nothing notified (D222 1)", "Échec" not in told.read_text(), told.read_text()[-600:])
     server.shutdown()
