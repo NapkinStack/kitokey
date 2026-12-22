@@ -104,12 +104,12 @@ deliverables:
       - "Given a meeting whose model is no longer offered, when its page is drawn, then it names the model that stands in and where it runs, « on this computer » or the service's name; held by the e2e, with Settings' model on this computer and then online"
       - "Given the change, when the shell's sources are read, then the dialog's former cards and their sentences are deleted; held by clippy's dead-code lint and the sheet listing what was deleted"
   - id: D226
-    title: "« Recommended » is chosen for the machine: a computer with less memory gets a smaller minutes model that the minutes' bench accepted"
+    title: "« Recommended » is chosen for the machine: a computer with less memory gets a smaller minutes model of the signed list"
     module: shell
     state: ready
     acceptance:
       - "Given the signed list, when it is read, then each minutes model on this computer says the memory it needs; given a computer reporting less than Qwen3-8B's entry needs, « Recommended » is the smaller entry, and it is what the first start fetches (D221); held by the shell's tests, the memory stood in"
-      - "Given a smaller candidate, when the minutes' bench of `modules/install` runs it, then its results are in the pull request, read against the bench's threshold for Qwen3-8B; one that misses it is not listed, and with none listed, « Recommended » stays Qwen3-8B everywhere and the pull request says so — a refuted candidate is a delivered result; held by the bench's run and the registry's tests"
+      - "Given the signed list, when it is read, then it holds three minutes models on this computer, Qwen3-4B, Qwen3-8B and Qwen3-14B (Q4_K_M, from Qwen's official repositories), each with its bytes and SHA-256 read at the source and the memory it needs, calculated in writing (weights, context, margin); Qwen3-8B is « Recommended », and Qwen3-4B where the computer reports less memory than Qwen3-8B needs; held by the registry's tests, the memory stood in"  # amended 2026-12-22, decided by the decider: a measure on one machine no longer rules out a proven model
   - id: D227
     title: "The first run is three screens, each skippable: the promise while the models arrive, the sound checked by itself, ready"
     module: shell
@@ -208,6 +208,27 @@ deliverables:
     acceptance:
       - "Given `src/words.rs` split into `src/words/` by topic (notices and menu, the window, failures, minutes and downloads) and re-exported by `pub use`, when the page's words and every sentence are produced in English and French, then each public function's output is byte for byte that of main, and `words::window` gives the same keys with the same values in each language, key order free to change; held by a comparison of `words::window`'s JSON as a map and of each public function's output at main and at the head, in the pull request, and the shell's tests"
       - "Given `tests/words.rs`, which reads `src/words.rs` as text, when it runs, then it reads every file of `src/words/` with the same rules (the voice guide, `NOT_SAID`, `WITHOUT_COMMENT`); held by the shell's tests"
+  - id: D238
+    title: "The voices can be told apart by an online service, pyannoteAI, behind the interface the local engine uses, the contract unchanged"
+    module: transcription
+    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's
+    acceptance:
+      - "Given a meeting whose `voices.json` holds a number of 2 or more, when the voices step runs with the service's address and model, its key read from the environment as transcription's is (ADR-0013), then the service is asked for that number of voices, its turns go through the one alignment, and `voices.json` is valid `voices/v1` naming the service and its model; `transcript.jsonl` is the same byte for byte and no file of `contracts/voices/v1` changes; held by the module's tests against a fake service, red on main today"
+      - "Given every request the fake service and its upload address received, when they are read, then they hold the call's track and the number of voices alone: no sound of the microphone's track, no name, title, context, transcript nor folder name; the key goes to the service's address only, never to the upload address, a file or a log; an address without TLS is refused unless it is this computer's; held by the module's tests"
+      - "Given the service's answer read, or the job failed, when the step ends, then it has asked the service to delete the uploaded sound and the job's result; a deletion refused is logged and does not undo the voices told; held by the module's tests"
+      - "Given a key refused, no subscription, too many requests, no answer in time, a failed job or an answer that cannot be read, when the step ends, then it fails with a reason of its own for each, `voices.json` keeps the number given and the transcript is whole; run again, it tells the voices; held by the module's tests"
+  - id: D239
+    title: "Settings › Engines offers the online service for the voices, its warning read first, its key in the system's keyring"
+    module: shell
+    state: ready          # entered 2026-12-22, decided by the decider, as a choice of the person's; after D223 and D238
+    acceptance:
+      - "Given Settings' voices block, when it opens, then its second card is D218's board 1, « On this computer » still checked by default and « To set up » while no key is kept; held by the e2e, its shots beside D218's, red on main today"
+      - "Given the service chosen, when it is not agreed yet, then a warning says, before anything is sent, that the call's sound — the other participants' voices — and the number of voices are sent, never the microphone's sound nor a name, and names the service, its hosts and where it processes and keeps them; declined, the voices stay told on this computer and no request leaves; held by the e2e with a fake service and `tests/words.rs` in both languages"
+      - "Given a meeting said confidential, when its voices are told, then they are told on this computer whatever Settings chose, and the fake service receives nothing (D60); held by the shell's tests"
+      - "Given the service failing for any of D238's reasons, when the meeting's page is shown, then it says so in one sentence with what to do, the transcript is whole, its lines keep « Les autres » and the step can be run again; nothing is sent to another place instead; held by the e2e"
+      - "Given the key, when it is kept, then it is in the system's keyring under an account of its own and nowhere in the settings file or the logs; held by the shell's tests"
+      - "Given the merge, when `docs/privacy.md` and `docs/store/listing.md` are read in both languages, then the first names the service, its hosts, what is sent and how long it is kept, and the second says nothing it makes untrue; held by the sheet's scenario that reads them"
+      - "Given the card, the key's field and the warning, when axe-core reads them in both languages and themes, then it finds no violation, each is done by keyboard, and the layout audit finds no overlap (D157); held by the e2e"
 ---
 
 # Cycle 19 — Kitokey ready by itself
@@ -238,6 +259,7 @@ flowchart LR
     E["E · D230 D231 D232<br/>the bar, the steps"]:::later
     R["R · D233 to D237<br/>the shell's big files split"]:::clean
     S["S · D202 D208 D130<br/>from cycle 18, merged first"]:::carried
+    V["V · D238 then D239<br/>voices by an online service"]:::online
     S --> R
     R --> A1
     R --> B1
@@ -245,6 +267,7 @@ flowchart LR
     R --> E
     A1 --> A2 --> C
     A1 --> B1 --> B2
+    B1 --> V
     D218 -.-> A2
     D218 -.-> B1
     D218 -.-> C
@@ -255,11 +278,13 @@ flowchart LR
     classDef later fill:#374151,color:#fff
     classDef clean fill:#5b21b6,color:#fff
     classDef carried fill:#115e59,color:#fff
+    classDef online fill:#9f1239,color:#fff
 ```
 
 **Legend** — amber: the drawing every screen waits on · green: the lots that make Kitokey ready by itself · blue:
 the testers' builds, independent · grey: the window's polish, first to cut · violet: the shell's big files split
-first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open. A plain arrow: merged
+first, behaviour unchanged · teal: cycle 18's three, carried with their pull requests open · crimson: what sends the
+call's sound out, only on the person's choice; its D238 alone does not wait for B1. A plain arrow: merged
 before; dotted: built to its accepted screens.
 
 ## Goal
@@ -292,6 +317,8 @@ practice since cycle 15). Sizes are the framer's estimates; who takes a lot is a
 | E | D230, D231, D232 | shell | the bar and the steps' progress | 500 lines |
 | R1 | D233 | shell | the size limit | one pull request (#1750) |
 | R | D234, D235, D236, D237 | shell | the end-to-end suite, the page's script, `main.rs`, the sentences split | one pull request, lines moved; over budget, mechanical |
+| V1 | D238 | transcription | the online engine behind `Diarizer` | 500 lines |
+| V2 | D239 | shell | the voices' online card; the coordinator names the shell lot it joins | 450 lines |
 
 Order: D202, D208 and D130, carried from cycle 18 with their pull requests open, merge first, before R1 or R splits a
 file they change. Then R1, then R: its four splits on one branch, one pull request, one sheet and one attest (the decider,
@@ -299,8 +326,8 @@ file they change. Then R1, then R: its four splits on one branch, one pull reque
 file branches after the split is merged. D218 first, the coordinator's mock-up, answered by the decider before any screen is built. A1 starts the first
 day (no screen of its own) and merges before A2 and B1; A2's D221 needs no screen and starts after A1, its D222 once
 D218 is answered. B2 after B1. C after A2 (it shows A2's downloads). W is independent and starts the first day. E
-needs D218, and D232 needs D202 merged. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C
-take it first.
+needs D218, and D232 needs D202 merged. V1 is another module and waits for no lot; V2
+comes after V1 and B1. Six shell lots share the window's end-to-end slot: A1, A2, B1 and C take it first.
 
 ## Deliverables
 
@@ -359,8 +386,12 @@ meeting says where its stand-in runs. It replaces the « Refaire » dialog's row
 
 ### D226
 
-ADR-0025 decision 3, the audit's 1d. The candidate (Qwen3-4B or a Gemma of similar size) is the author's to name from
-the bench; its file in the bucket and the list's signature are the decider's gestures (*What needs a person*).
+ADR-0025 decision 3, the audit's 1d. Its second criterion was amended on 2026-12-22, decided by the decider: it asked
+that a smaller model pass the minutes' bench on one laptop before it is listed. One laptop does not stand for the
+computers Kitokey is sold for, so a time measured on it no longer removes a model. A defect of quality that does not
+depend on the computer still does: gemma-3-4b stays out (it repeats itself and gives no valid time). Not measured:
+Qwen3-14B has never been run by the project. The files in the bucket and the list's signature are the decider's
+gestures (*What needs a person*).
 
 ### D227
 
@@ -407,6 +438,40 @@ per-feature catalogues for the sentences. D233 in its own pull request, the four
 only: its size is the files', under the `over-budget` label, read with `git diff --color-moved`. The split is mechanical: its author works at a lighter
 model's cost; its verifier is one of the team's.
 
+### D238, D239
+
+Added on 2026-12-22, decided by the decider in their conversation with the coordinator: telling the voices apart
+online enters the cycle at the person's choice, as transcription and the minutes have it; the end date does not move.
+ADR-0023 left the place (« a diarization service » behind `Diarizer`), PDR-0011 decision 6 the warning. D223 draws the
+voices' block with « On this computer » alone until D239 adds the second card. A meeting's « Refaire… » follows Settings
+for the voices; a choice per meeting is not in D239.
+
+One service first, **pyannoteAI**, `precision-3` *(framer, to confirm)*. Both read at the source on 2026-12-22:
+
+| | pyannoteAI | Mistral, Voxtral Mini Transcribe 3 |
+|---|---|---|
+| Takes the number of voices, which Kitokey asks | Yes, `numSpeakers`; a warning when it cannot honour it [1] | No such field found [5] |
+| What it returns | Turns only, also without overlap (`exclusive`) [1]: what `Diarizer` answers | A transcript with a speaker on each segment [5]: the call transcribed a second time |
+| Longest audio | 24 h, 1 GiB [2] | 3 h, said for the version before [6] |
+| Where | Jobs in any region by default; in the EEA only once the person sets it in their account [3] | Any location by default; an EU address exists, transcription there not confirmed [7] |
+| Kept | Sound 48 h at most, result 24 h, both deletable at once [3] | Period not found; zero retention excludes preview models, which this one is [8] |
+| Trains on it | Never [3] | Allowed by its addendum unless the customer opts out [9] |
+| Price | about 0.11 € an hour, in a plan from 19 € a month [4] | $0.21 an hour, no plan found [10] |
+
+Against pyannoteAI: a monthly plan, one more account to open, and a region Kitokey can neither set nor read, so the
+warning says the sound may be processed outside the EEA. Not measured by the project: its quality on French calls.
+
+Sources: [1] [diarize](https://docs.pyannote.ai/api-reference/diarize) ·
+[2] [file limits](https://docs.pyannote.ai/file-limits) · [3] [data retention](https://docs.pyannote.ai/data-retention) ·
+[4] [pricing](https://www.pyannote.ai/pricing) ·
+[5] [transcriptions](https://docs.mistral.ai/api/endpoint/audio/transcriptions) ·
+[6] [Voxtral Transcribe 2](https://mistral.ai/news/voxtral-transcribe-2) ·
+[7] [regional inference](https://docs.mistral.ai/inference/regional-inference) ·
+[8] [zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention),
+[the model](https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0) ·
+[9] [data processing addendum](https://legal.mistral.ai/terms/data-processing-addendum), §2.3 ·
+[10] [pricing](https://docs.mistral.ai/inference/pricing).
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
@@ -415,6 +480,7 @@ model's cost; its verifier is one of the team's.
 | D202 | the decider | later, on your word: record a real call of three or more people, give the number, and say in #129 whether the voices read right |
 | D218 | the decider | read the mock-up the coordinator sends and answer in its pull request: accepted, or what to change; nothing that draws a screen is built before |
 | D221, D224, D226 | the decider | once the author pushes a changed `modules/shell/registry/models.json`, sign it in your own terminal with the command the author gives in the pull request, as for D200's list; put each new model file in the bucket with the upload script the coordinator hands you |
+| D239 | the decider | open a trial account at [pyannoteAI](https://dashboard.pyannote.ai), create an API key, and run in your own terminal the command the author gives, which asks for an upload address and prints its host alone: it sends no sound, and the key stays with you |
 | D229 | the decider | in [Partner Center](https://partner.microsoft.com/dashboard), Kitokey → *Start your submission* → *Packages*: upload the MSIX attached to the release; *Pricing and availability* → *Visibility* → *Private audience* → *Create a new group* with each tester's personal Microsoft account address; submit; once published, send testers the link of *App identity* → *URL if your app is only visible to certain people* |
 | D140 | the decider | say to the coordinator whether Apple validated the developer account; once it is: in App Store Connect, *Users and Access* → *Integrations* → *App Store Connect API* → generate a key (role App Manager), and give the key, the distribution certificate and the provisioning profile as the repository secrets D134 names; then *TestFlight* → a group of internal testers |
 | D229, D140, D231 | the testers | install from the private link or TestFlight, record a real call, check the minutes come with nothing installed, and answer in #482 (Windows) or #426 (Mac) |
@@ -429,13 +495,13 @@ None of these is a deliverable; the cycle does not wait for them.
 | Apple's validation of the developer account (created 2026-11-29) | Apple | D140's upload, D134's signing with a real identity | none given; D140 deferred again if not by the cycle's fifth day |
 | Partner Center's certification of the private-audience submission | Microsoft | testers on Windows | days, known at submission |
 | App Review reads downloaded models against 2.4.5 (iv) | Apple | the first external TestFlight build | at its review |
-| No smaller minutes model holds the bench | the measure | D226's « Recommended » for small machines | D226's first run of the bench |
+| The address pyannoteAI has the sound uploaded to is not in its documentation | the decider's trial key (*What needs a person*) | D239's warning and `docs/privacy.md`, which name every host; D238 goes on | before D239's pull request |
 | A1 over 800 lines in deletions | the budget | A1's single pull request | A1's first day |
 
 ## Out of scope
 
 A native window material for the bar (Mica, vibrancy); one illustration per first-run screen; an engine question,
-sharing or « after a recording » in the first run; the Mac App Store's trial (D139); an online diarization service; a
+sharing or « after a recording » in the first run; the Mac App Store's trial (D139); a
 confidential meeting written online (#1335); `summary`'s handling of an Ollama server's window.
 
 ## Later
@@ -452,7 +518,7 @@ confidential meeting written online (#1335); `summary`'s handling of an Ollama s
 
 **Not blocking:**
 1. The appetite: two weeks *(framer, to confirm)*. At the circuit breaker, cut in this order: D231, D230, D232,
-   D226, D140 (deferred again without Apple's validation), D228's third criterion, D224 (the model then chosen in the
+   D226, D239 then D238 *(framer, to confirm)*, D140 (deferred again without Apple's validation), D228's third criterion, D224 (the model then chosen in the
    card's menu), D225's second criterion.
 2. #975: each system's own word for where a key is kept *(framer, to confirm)*.
 3. PDR-0012 decision 5: « modèle » said again for the AI chosen inside an engine, amending PDR-0008 decision 5 — the
