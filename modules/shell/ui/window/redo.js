@@ -44,7 +44,8 @@ function hearingSaid(words, id) {
 }
 
 // « Ajouter un service… » pressed: the meeting and the step to come back to, kept until a service is saved or Settings
-// are left another way. `saved`: the way back asked, the dialog to open again.
+// are left another way. `saved`: the way back asked, the dialog to open again. `due`: an address of its way asked, not
+// drawn yet.
 let redoAwaits = null;
 // The dialog opened again by that way back: the service just added is checked, over the meeting's own choice.
 let redoAdded = false;
@@ -58,14 +59,18 @@ function redoBack(step) {
 
 // An address asked: Settings at the engine, its service's form open; any other but the meeting's own way back, forgotten.
 function redoOnTheWay() {
-  if (redoAwaits === null || redoAwaits.saved) return;
+  if (redoAwaits === null) return;
+  redoAwaits.due = true;
+  if (redoAwaits.saved) return;
   if (location.hash === "#/settings/listening") guided[redoAwaits.step].chosen.way = "online";
   else redoAwaits = null;
 }
 
-// The page of that address drawn: the form's first field, or the dialog opened again from the card's own button.
+// The page of that address drawn, by whichever drawing came last, once: the form's first field, or the dialog opened
+// again from the card's own button.
 function redoArrived() {
-  if (redoAwaits === null) return;
+  if (!redoAwaits?.due) return;
+  redoAwaits.due = false;
   if (!redoAwaits.saved) return document.getElementById(`${redoAwaits.step}-service`)?.focus();
   const { name, step } = redoAwaits;
   redoAwaits = null;

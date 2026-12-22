@@ -203,6 +203,7 @@ async function refresh(again = false) {
       cancelledFocused();
       backFocused();
       afterFocused();
+      redoArrived();
     }
     return drawn;
   } catch (why) {
