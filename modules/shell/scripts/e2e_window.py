@@ -20,7 +20,7 @@ from e2e.confidential import confidential_every_way, confidential_kept, confiden
 from e2e.context import context_before_start, context_gaps, context_written
 from e2e.downloads import cancelled_at_once, fetch_shown_in_place, models_on_the_page, own_models
 from e2e.engines import engines_ran_on, kitokey_llm_fetched, kitokey_llm_written, models_advanced
-from e2e.first_run import first_run, first_run_ready
+from e2e.first_run import first_run_ready
 from e2e.first_run_screens import first_run_screens
 from e2e.focus import focus_kept, focus_swept_en, focus_swept_fr
 from e2e.formats import formats_managed, formats_redone
@@ -34,7 +34,8 @@ from e2e.meeting_page import channel_added_from_page, page_estimate, page_one_ba
 from e2e.meeting_panes import meeting_details, meeting_tabs, sidebar_folded, two_panes
 from e2e.meetings import meetings_by_week, meetings_in_english, space_freed
 from e2e.microphone import microphone_chosen, microphone_latest_answer, microphone_rollback
-from e2e.minutes import minutes_beside_transcript, minutes_checked, minutes_copied, summaries_to_a_folder
+from e2e.minutes import (after_offered_under_first_summary, minutes_beside_transcript, minutes_checked, minutes_copied,
+                         summaries_to_a_folder)
 from e2e.models_catalogue import list_refreshed, model_offered, models_guided, models_listed, speech_offered, transcription_guided
 from e2e.palette import dates_mentioned, palette_used
 from e2e.player import cloud_chip_left, player_drawn, player_when_it_plays, ring_on_row, waveform_at_first_opening, waveform_drawn
@@ -114,7 +115,6 @@ def main() -> int:
     kitokey_llm_written(now)
     engines_ran_on(now)
     kitokey_llm_fetched(now)
-    first_run(now)
     first_run_ready(now)
     first_run_screens(now)
     context_written(now)
@@ -189,6 +189,7 @@ def main() -> int:
     menus_answer_keys(now)
     meeting_icon_tooltips(now)
     channel_added_from_page(now)
+    after_offered_under_first_summary(now)
     meeting_exported(now)
     redo_from_the_bar(now)
     meeting_trashed(now)

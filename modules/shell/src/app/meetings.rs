@@ -54,6 +54,8 @@ pub(crate) struct Opened {
     /// The summary shown was made on the other version of the transcript, not the one shown (#1070):
     /// the page says so beside it, never presenting it as this one's.
     minutes_other_version: bool,
+    /// Its summary is the first, which offers « Change what happens after a recording » (D227).
+    after_offered: bool,
 }
 
 pub(crate) fn versions(folder: &Path, sections: [&str; 3]) -> Versions {
@@ -138,10 +140,11 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
     let gone = || shell.told(Failure::MeetingGone, format!("{name} is no session"));
     let folder = sessions::folder(&shell.settings().sessions, &name).ok_or_else(gone)?;
     let recorded = shell.recorded.lock().unwrap().clone();
-    let session = sessions::list(&shell.settings().sessions, recorded.as_deref())
-        .into_iter()
-        .find(|listed| listed.folder == folder)
-        .ok_or_else(gone)?;
+    let listed = sessions::list(&shell.settings().sessions, recorded.as_deref());
+    // The first summary, the oldest meeting that has one, offers « Change what happens after a recording » (D227,
+    // PDR-0013 decision 2): the list is newest first.
+    let after_offered = listed.iter().rev().find(|one| one.minutes).is_some_and(|one| one.folder == folder);
+    let session = listed.iter().find(|one| one.folder == folder).cloned().ok_or_else(gone)?;
     // The minutes kept (D113, D189), named by id as the page names v5's sections.
     let said = words::window(shell.language());
     let by_id = minutes::named_by_id(said.meeting.minutes_sections, said.meeting.structure_sections);
@@ -216,6 +219,7 @@ pub(crate) fn opened(shell: State<'_, Shell>, name: String) -> Result<Opened, To
         voices_given: telling::hint(&folder),
         kept_transcripts,
         minutes_other_version: versions(&folder, words::window(shell.language()).meeting.minutes_sections).minutes_on_other(),
+        after_offered,
     })
 }
 

@@ -263,8 +263,8 @@ async function draw(mine, again) {
     // never takes the answers from under the user.
     if (welcome.dataset.shown === location.hash) return;
     welcome.dataset.shown = location.hash;
-    // The first start, its own screens (D126, ui/first-run.js); « Refaire la configuration », the assistant.
-    return location.hash === "#/welcome/again" ? showWelcome(true, words) : showFirstRun(words);
+    // The first start's screens, and Settings' « Run setup again » (D227, ui/first-run.js).
+    return showFirstRun(words);
   }
   welcome.replaceChildren();
   delete welcome.dataset.shown;

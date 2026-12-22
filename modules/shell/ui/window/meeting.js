@@ -246,7 +246,7 @@ function voicesQuestion(session, given, words, same) {
   return show(false, set);
 }
 
-function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on }, words) {
+function showMeeting({ session, transcript, minutes, developer, listen: listened, context, confidential, language, languages, meeting_language, apple, system_language, models_gone, kept_minutes, kept_transcripts, minutes_other_version, speakers, voices, voices_lost, voices_asked, voices_given, minutes_ran_on, after_offered }, words) {
   const page = document.getElementById("meeting");
   const top = element("div", "meeting-top");
   const name = nameOf(session);
@@ -436,8 +436,16 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   const columns = element("div", "columns");
   // The models each line offers, read once for both (D93).
   const onPage = pageModels(session);
+  const written = minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version);
+  // Under the first summary alone (D227, PDR-0013 decision 2): Settings' tab whose first section it is, as the banner's link.
+  if (after_offered) {
+    const offer = element("a", "button ghost", words.after_offer);
+    offer.id = "after-offer";
+    offer.href = "#/settings/listening";
+    written.append(offer);
+  }
   meetingTabs(columns, nameOf(session), words,
-    cardTools(minutesCard({ ...minutes, ran_on: minutes_ran_on }, words, session, transcript, onPage, previous_minutes, minutes_other_version), "minutes",
+    cardTools(written, "minutes",
       () => redoDialog(session, words, "minutes")),
     cardTools(transcriptCard(transcript, words, session, previous_transcript, speakers, voices, voices_lost), "transcript",
       () => redoDialog(session, words, "transcription", transcript.segments.some((segment) => segment.edited))), minutes.state !== "absent");

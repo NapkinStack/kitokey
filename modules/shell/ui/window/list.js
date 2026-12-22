@@ -197,15 +197,14 @@ function show({ words, folder, sessions, recording, stopping, shortcut, folded, 
   const ready = firstRunEnded && !unreadable && sessions.length === 0;
   document.getElementById("none").textContent = unreadable ? fill(words.list_unread, folderSaid(folder, words)) : ready ? words.ready_title : words.none;
   // Where Kitokey looks, said under the action, never in the sentence (#775): a path is no title.
-  document.getElementById("empty-folder").textContent = unreadable ? "" : words.none_folder;
-  document.getElementById("empty-folder").hidden = unreadable;
+  document.getElementById("empty-folder").textContent = unreadable || ready ? "" : words.none_folder;
+  document.getElementById("empty-folder").hidden = unreadable || ready;
   document.getElementById("none-do").textContent = unreadable ? words.list_unread_do : ready ? words.ready_says : words.none_do;
-  // Ready, the first run's third screen: its picture before « Prêt » (D126 3c, `firstPicture`); else none. Drawn
-  // once, never again at each redraw of the list: its motion is not started over.
-  const pictured = document.querySelector("#empty .illus");
-  if (!ready) pictured?.remove();
-  else if (!pictured) document.getElementById("none").before(firstPicture(3, words));
-  // No meeting, outside the first run: direction 1's picture (D163), drawn once as the ready one is.
+  // Ready, the first run's third screen (D218's board 7): the words and the two actions centred in the pane, no card.
+  document.getElementById("empty").classList.toggle("first-ready", ready);
+  document.getElementById("none").parentElement.classList.toggle("card", !ready);
+  // No meeting, outside the first run: direction 1's picture (D163), drawn once, never again at each redraw of
+  // the list: its motion is not started over.
   const plain = !ready && !unreadable && sessions.length === 0;
   const emptyPictured = document.querySelector("#empty .empty-picture");
   if (!plain) emptyPictured?.remove();
