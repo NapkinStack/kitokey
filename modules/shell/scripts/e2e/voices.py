@@ -339,7 +339,7 @@ def voices_number_asked(now: dt.datetime) -> None:
         (meeting / "transcript.jsonl").write_text(
             '{"type":"header","contract":"transcript/v1","engine":"whisper.cpp","model":"m","language":null,"context":null}\n'
             + segments + '{"type":"complete","duration":6.0' + (made if dated else "") + "}\n")
-    # The voices model on disk, never fetched by a run (D200 fetches what is absent), and a step that ends making nothing:
+    # The voices model on disk, never fetched by a run, and a step that ends making nothing:
     # what it would make is D202 (b)'s.
     data = WORK / "data-voices-asked"
     models = data / "kitokey" / "models"

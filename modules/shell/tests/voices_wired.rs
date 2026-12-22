@@ -55,3 +55,32 @@ fn a_number_given_starts_the_voices_step_and_quitting_ends_it() {
     assert!(body("voices_given").contains("voices_run(&app, &folder, on, Some(hint))"));
     assert_eq!(callers("voices.end()"), ["ends_on_sigterm", "main"]);
 }
+
+/// #1795: nothing of the voices' two files is asked of the network but on the person's click: the first screen's
+/// « Download (x GB) », a meeting's page's button, and what one of them asked for, taken up at a start.
+#[test]
+fn a_models_file_is_fetched_only_where_a_click_asked_for_it() {
+    assert_eq!(callers("store::fetch("), ["fetch_now", "voices_fetch_now"]);
+    assert_eq!(callers("voices_fetch_now("), ["file_fetched"]);
+    assert_eq!(callers("file_fetched("), ["queued"]);
+    assert_eq!(callers("queued("), ["asked_for", "first_resumed"]);
+    assert_eq!(callers("asked_for("), ["first_fetch", "voices_fetch"]);
+    for command in ["first_fetch", "voices_fetch"] {
+        assert!(
+            MAIN.contains(&format!("#[tauri::command]\nfn {command}(")),
+            "{command} is the page's"
+        );
+        assert_eq!(callers(&format!("{command}(")), [""; 0], "{command} has no other caller");
+    }
+}
+
+/// #1795: « Cancel » stops the very files the offer says asked for, both of them.
+#[test]
+fn a_cancel_stops_the_files_the_offer_says_asked_for() {
+    assert_eq!(callers("voices_in_line("), ["voices_cancel", "voices_offer"]);
+}
+
+#[test]
+fn the_voices_left_waiting_are_told_once_their_files_come_and_at_a_start() {
+    assert_eq!(callers("voices_caught_up("), ["main", "voices_fetch_now"]);
+}

@@ -4,7 +4,6 @@ import datetime as dt
 import json
 import os
 import re
-import socket
 import time
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
@@ -73,7 +72,7 @@ def steps_named(now: dt.datetime) -> None:
     model.write_bytes(b"\0" * 16)
     settings = (f'after = "minutes"\nreminder = false\nmodel = "{model}"\n'
                 'minutes_provider = "http://127.0.0.1:9/v1"\nminutes_model = "mistral"\n')
-    # The voices model on disk, never fetched by a run (D200 fetches what is absent).
+    # The voices model on disk, never fetched by a run.
     data = WORK / "data-steps-named"
     models = data / "kitokey" / "models"
     models.mkdir(parents=True)
@@ -116,12 +115,8 @@ def steps_named(now: dt.datetime) -> None:
         # The number of people given while the recording ended (D202): the voices step follows the transcript.
         (meeting / "voices.json").write_text(json.dumps({"contract": "voices/v1", "hint": 2}) + "\n")
         window = Window(meetings, language, settings)
-        # #1770 G2: the voices model fetched through a proxy that answers nothing, its connections held until it is closed.
-        held = socket.socket()
-        held.bind(("127.0.0.1", 0))
-        held.listen(16)
-        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(VOICES), HTTPS_PROXY=f"http://127.0.0.1:{held.getsockname()[1]}",
-                          NO_PROXY="127.0.0.1,localhost")
+        # Nothing of this run leaves for the network: asked, a file is refused.
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_VOICES=str(VOICES), HTTPS_PROXY="http://127.0.0.1:9", NO_PROXY="127.0.0.1,localhost")
         if theme == "dark":
             window.env.update(GTK_THEME="Adwaita:dark")
         names, done, running, next_ = said["names"], said["done"], said["running"], said["next"]
@@ -213,8 +208,7 @@ def steps_named(now: dt.datetime) -> None:
                       " checked: it leaves the card, the summary still running (#1770 F1)",
                       left and "done" not in voices_seen
                       and not any("check" in (s[4] or []) for s in got["steps"] if s[0] == "voices"), {"voices": voices_seen, "now": got})
-                # #1770 G2: the voices model not on disk yet, its fetch held: the step on its way says « next » meanwhile,
-                # never « done »; the fetch failed, it leaves the card, the summary still running.
+                # #1795: the voices' files not on disk, nothing fetches them: no voices step follows, none is promised.
                 gates[1].unlink()
                 wait_for(browser, lambda b: b.execute_script(probe) is None, 15)
                 (WORK / "fail-voices").unlink()
@@ -225,29 +219,17 @@ def steps_named(now: dt.datetime) -> None:
                 gates[1].touch()
                 browser.execute_script("window.__TAURI__.core.invoke('transcript_asked', {name: arguments[0]})", meeting.name)
                 wait_for(browser, lambda b: (b.execute_script(probe) or {}).get("step") == said["hearing"], 10)
+                seen = [[s[:2] for s in (browser.execute_script(probe) or {}).get("steps", [])]]
                 gates[0].unlink()
-                seen = []
-                def coming(b):
-                    got = b.execute_script(probe) or {}
-                    seen.append([s[:2] for s in got.get("steps", [])])
-                    return [s[:2] for s in got.get("steps", [])] == [["transcript", "done"], ["voices", "next"], ["minutes", "running"]]
-                fetching = wait_for(browser, coming, 15)
-                got = browser.execute_script(probe)
-                check(f"{short}, {theme}: the voices model fetched, the step on its way says « {names[1]} {next_} » beside the summary"
-                      " running, never done (#1770 G2)", fetching, {"seen": seen[-3:], "now": got})
-                # Closed, what it held is refused: the fetch fails.
-                held.close()
                 left = wait_for(browser, ended, 20)
-                voices_seen = sorted({state for steps in seen for step, state in steps if step == "voices"})
-                check(f"{short}, {theme}: its fetch failed, the voices step leaves the card, never « {names[1]} {done[1]} », the"
-                      " summary still running (#1770 G2)", left and "done" not in voices_seen, {"voices": voices_seen,
-                                                                                              "now": browser.execute_script(probe)})
+                check(f"{short}, {theme}: the voices' files not on this computer, the card names the transcript and the summary alone,"
+                      f" never « {names[1]} » (#1795)", left and seen[0] and not any(step == "voices" for steps in seen for step, _ in steps),
+                      {"seen": seen[-3:], "now": browser.execute_script(probe)})
             finally:
                 for gate in gates:
                     gate.unlink(missing_ok=True)
                 (WORK / "call-hearing").unlink(missing_ok=True)
                 (WORK / "fail-voices").unlink(missing_ok=True)
-                held.close()
                 for name in ("model.onnx", "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"):
                     (models / name).write_bytes(b"\0" * 16)
 
