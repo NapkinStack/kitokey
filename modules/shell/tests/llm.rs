@@ -56,13 +56,18 @@ fn stand_in() {
     // (b12774, `server_on_listening`; read from the built `kitokey-llm` on 2026-12-06, #1481).
     let bound = listener.local_addr().unwrap().port();
     // What it says, an argument of its own: « nothing » never says its port; « much » goes on
-    // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers.
+    // writing as llama.cpp's server logs each request, past what a pipe holds, before it answers; « all » writes what
+    // it is asked, its key with it, over and over before it answers — worse than the built one, which writes neither (#1797).
     let say = args.iter().find_map(|arg| arg.strip_prefix("say=")).unwrap_or("port");
-    // The graphics device it takes, an argument of its own (`gpu=Vulkan0`), said as llama.cpp says it while it
-    // loads its model (b12774, `src/llama.cpp`, `llama_prepare_model_devices`); told `--device none`, it takes none
-    // and says nothing of one (D186).
-    if let Some(gpu) = args.iter().find_map(|arg| arg.strip_prefix("gpu=")).filter(|_| device != "none") {
-        eprintln!("llama_prepare_model_devices: using device {gpu} (Stand-in Graphics) (unknown id) - 1024 MiB free");
+    // Where it runs, as llama.cpp says it while it loads its model — at `-lv 4` alone: its library's « info » lines are
+    // under its default level, 3 (b12774, `common/log.cpp`, `common_log_get_verbosity`; #1797). The graphics device its
+    // layers work on, an argument of its own (`gpu=Vulkan0`); told `--device none`, or given none, the processor (D186).
+    // « mute » says neither.
+    let level: u8 = after("-lv").map_or(3, |level| level.parse().unwrap());
+    let gpu = args.iter().find_map(|arg| arg.strip_prefix("gpu="));
+    if level >= 4 && gpu != Some("mute") {
+        let place = gpu.filter(|_| device != "none").unwrap_or("CPU");
+        eprintln!("0.00.000.001 I llama_kv_cache: {place:>10} KV buffer size =     1.25 MiB");
     }
     if say != "nothing" {
         eprintln!("0.00.000.001 I srv  server_on_li: listening on http://127.0.0.1:{bound}");
@@ -94,14 +99,27 @@ fn stand_in() {
         let mut reader = BufReader::new(&stream);
         let (mut line, mut header) = (String::new(), String::new());
         let _ = reader.read_line(&mut line);
-        let mut authorised = None;
+        let (mut authorised, mut length) = (None, 0);
         while reader.read_line(&mut header).is_ok_and(|read| read > 2) {
             if let Some((name, value)) = header.split_once(':')
                 && name.eq_ignore_ascii_case("authorization")
             {
                 authorised = Some(value.trim().to_string());
             }
+            if let Some((name, value)) = header.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                length = value.trim().parse().unwrap();
+            }
             header.clear();
+        }
+        if say == "all" && length > 0 {
+            let mut asked = vec![0; length];
+            reader.read_exact(&mut asked).unwrap();
+            let line = format!("0.00.000.003 I srv  {} {authorised:?}\n", String::from_utf8_lossy(&asked));
+            for _ in 0..(256 * 1024 / line.len()) {
+                std::io::stderr().write_all(line.as_bytes()).unwrap();
+            }
         }
         let ready = ready_at.is_some_and(|at| Instant::now() >= at);
         let public = line.starts_with("GET /health ") || line.starts_with("GET /v1/health ");
@@ -347,6 +365,50 @@ fn two_launches_draw_two_keys_written_nowhere() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn what_the_engine_writes_of_a_meeting_reaches_no_log_and_no_file() {
+    // #1797: `-lv 4` makes the engine write ten times more. Kitokey reads it for a port and a place, and keeps none.
+    kept_log();
+    let folder = Folder::new("words");
+    let engine = Engine::new(launch_saying(&folder, "all", Duration::from_secs(20)));
+    let (address, held) = engine.address(llm::MODEL).expect("ready");
+    let words = "Marguerite closes the Quillfeather budget";
+    let asked = format!("{{\"messages\":[{{\"role\":\"user\",\"content\":\"{words}\"}}]}}");
+    let mut stream = std::net::TcpStream::connect(address.trim_start_matches("http://").trim_end_matches("/v1")).unwrap();
+    let key = &held.key;
+    write!(
+        stream,
+        "POST /v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer {key}\r\nContent-Length: {}\r\n\r\n{asked}",
+        asked.len()
+    )
+    .unwrap();
+    // Answered once 256 KiB are written: more than a pipe holds, so read by Kitokey.
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 "), "answered: {answer}");
+    let pid = engine.pid().expect("running");
+    engine.stop();
+    let log = String::from_utf8(kept_log().0.lock().unwrap().clone()).unwrap();
+    assert!(
+        !log.contains("Quillfeather") && !log.contains(key.as_str()),
+        "a meeting's words or the key in the log"
+    );
+    let of_it: usize = log
+        .lines()
+        .filter(|line| line.contains(&format!("\"pid\":{pid}")))
+        .map(str::len)
+        .sum();
+    assert!((1..2048).contains(&of_it), "its start and its readiness alone: {of_it} bytes");
+    for file in std::fs::read_dir(&folder.0).unwrap().flatten() {
+        let written = String::from_utf8_lossy(&std::fs::read(file.path()).unwrap_or_default()).into_owned();
+        assert!(
+            !written.contains("Quillfeather") && !written.contains(key.as_str()),
+            "in {}",
+            file.path().display()
+        );
     }
 }
 
@@ -806,11 +868,22 @@ fn the_engine_says_the_graphics_device_it_took_and_the_making_holds_it() {
 }
 
 #[test]
-fn an_engine_that_names_no_device_ran_on_the_processor() {
+fn an_engine_whose_layers_are_all_on_the_processor_ran_there() {
     let folder = Folder::new("on-processor");
     let engine = Engine::new(launch_on(&folder, None, "never"));
     let (_address, held) = engine.address().expect("ready");
     assert_eq!(held.ran_on.as_deref(), Some("processor"));
+    drop(held);
+    engine.stop();
+}
+
+#[test]
+fn an_engine_that_says_nothing_of_where_it_runs_is_said_nowhere() {
+    // #1797: silence is no witness of the processor; nothing is kept with the minutes, and their line says no place.
+    let folder = Folder::new("mute");
+    let engine = Engine::new(launch_on(&folder, Some("mute"), "never"));
+    let (_address, held) = engine.address(llm::MODEL).expect("ready");
+    assert_eq!(held.ran_on, None);
     drop(held);
     engine.stop();
 }
