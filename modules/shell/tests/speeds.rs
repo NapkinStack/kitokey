@@ -125,3 +125,54 @@ fn kept_as_numbers_by_step_and_model_alone_and_an_unreadable_file_is_none() {
         serde_json::json!({"transcript": {"ggml-small": 0.1}, "minutes": {"qwen3:8b": 0.2}})
     );
 }
+
+/// `makings` reads the speeds on the window's main thread (#1787): a write that waits — here on a FIFO nobody reads
+/// yet, in the file's place — keeps no reader waiting, and two measures leave the later one on the disk.
+#[cfg(unix)]
+#[test]
+fn the_speeds_are_read_while_their_file_is_being_written_and_the_last_measure_stays() {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt, sync::Arc, sync::mpsc, thread, time::Duration};
+    const ANSWERED: Duration = Duration::from_secs(5);
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("speeds.json");
+    let beside = folder.path().join("speeds.json.new");
+    let named = CString::new(beside.as_os_str().as_bytes()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(named.as_ptr(), 0o600) }, 0);
+
+    let kept = Arc::new(speeds::Kept::of(Some(&file)));
+    let measure = |step, model: &'static str, made_in| {
+        let (kept, file) = (Arc::clone(&kept), file.clone());
+        thread::spawn(move || kept.measured(Some(&file), step, model, made_in, AUDIO))
+    };
+    // Asked from a thread of its own: a reader kept waiting fails the test, it does not hang it.
+    let read = || {
+        let (kept, (sent, now)) = (Arc::clone(&kept), mpsc::channel());
+        thread::spawn(move || sent.send(kept.now()));
+        now.recv_timeout(ANSWERED)
+    };
+    let first = measure(Step::Transcript, "ggml-small", 60.0);
+    let mut one = Speeds::default();
+    one.measured(Step::Transcript, "ggml-small", 60.0, AUDIO);
+    let deadline = std::time::Instant::now() + ANSWERED;
+    let mut held = read();
+    while held.as_ref().is_ok_and(|speeds| *speeds != one) && std::time::Instant::now() < deadline {
+        held = read();
+    }
+    // The second waits its turn: measured now, the first's older copy could be the last one written.
+    let second = measure(Step::Minutes, "qwen3:8b", 120.0);
+    let turn = std::time::Instant::now() + Duration::from_millis(300);
+    let mut early = false;
+    while !early && std::time::Instant::now() < turn {
+        early = read().is_ok_and(|speeds| speeds == measured());
+    }
+    // The first write goes on once its FIFO is read; whatever was found, no thread is left waiting.
+    let waited = !first.is_finished();
+    std::fs::read_to_string(&beside).unwrap();
+    let written = (first.join().unwrap(), second.join().unwrap());
+    assert!(waited, "the first write did not wait on the FIFO: nothing was tried");
+    assert_eq!(held, Ok(one), "the speeds waited for their file");
+    assert!(!early, "the second measure did not wait for the first one's write");
+    assert!(written.0.is_ok() && written.1.is_ok(), "{written:?}");
+    assert_eq!(kept.now(), measured());
+    assert_eq!(speeds::read(&file), measured(), "an older copy was written last");
+}

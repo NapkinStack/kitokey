@@ -1431,14 +1431,10 @@ fn the_sentences_are_read_as_the_file_arranges_them() {
 }
 
 /// Where a key is kept is said in each system's own word (D223, #975): Apple's Keychain, GNOME's and KDE's keyring,
-/// Windows' Credential Manager. The three systems' sentences are read, whatever system runs this.
+/// Windows' Credential Manager; so is where the login switch is held (#642) or a folder
+/// chosen (#1758). The three systems' sentences are read, whatever system runs this.
 #[test]
 fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
-    const STORES: [[&str; 2]; 3] = [
-        ["Keychain", "le Trousseau d’accès"],
-        ["your keyring", "le trousseau de clés"],
-        ["Credential Manager", "le Gestionnaire d’informations d’identification"],
-    ];
     let mut read = [[0; 2]; 3];
     for sentence in sentences() {
         let (text, lower) = (&sentence.text, sentence.text.to_lowercase());
@@ -1448,10 +1444,11 @@ fn where_a_key_is_kept_is_said_in_each_systems_own_word() {
         );
         let Some(system) = sentence.system else { continue };
         let french = usize::from(sentence.french.expect("a language"));
-        assert!(text.contains(STORES[system][french]), "system {system}: {text}");
+        let place = words_sources::places(text)[system][french];
+        assert!(text.contains(place), "system {system}, {place}: {text}");
         read[system][french] += 1;
     }
-    assert_eq!(read, [[4; 2]; 3], "the four sentences, in both languages, for each system");
+    assert_eq!(read, [[7; 2]; 3], "the seven sentences, in both languages, for each system");
 }
 
 /// The place of the system this build runs on among `by_system!`'s three: macOS, Linux, Windows.

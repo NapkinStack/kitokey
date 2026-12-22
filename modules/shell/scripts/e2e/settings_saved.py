@@ -176,6 +176,16 @@ def settings_saved_at_once(now) -> None:
         changed(lambda: typed(folder, "Kitokey"))
         said = not_saved()
         check("a folder that is not a whole path is said, and nothing changes", said.startswith("Non enregistré") and window.file.read_text() == text, said)
+        # One that is there and lets nobody write (#1758: what the Mac's sandbox does of a path typed).
+        closed = WORK / "closed"
+        closed.mkdir(exist_ok=True)
+        closed.chmod(0o555)
+        folder = folder_field()
+        changed(lambda: typed(folder, str(closed)))
+        said = not_saved()
+        check("a folder Kitokey cannot write in is said, and nothing changes",
+              said == "Non enregistré : impossible d’écrire dans ce dossier. Vérifiez que vous avez le droit d’y écrire."
+              and window.file.read_text() == text, said)
         browser.execute_script("location.hash = '#/'")
         # The pane names no folder (D150): a meeting put in the folder chosen is what the list shows.
         session(elsewhere / "2026-10-20_09-00", now - dt.timedelta(days=1), 5, {"local.wav": 1000})

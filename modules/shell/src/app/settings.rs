@@ -433,10 +433,12 @@ pub(crate) enum Job {
 #[tauri::command]
 pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Change) -> Result<(), Told> {
     let apple = change.engine == Some(Engine::SpeechAnalyzer);
+    let (sessions_chosen, export_chosen) = (change.sessions.is_some(), change.export.is_some());
     // The change goes onto what the file says now: what the user changed by hand stays.
     let _saving = shell.saving.lock().unwrap();
     let mut settings = shell.read_or_told()?;
-    // A folder for the sessions: a whole path, made when it is not there yet.
+    // A folder for the sessions: a whole path, made when it is not there yet, and one Kitokey can write in: the Mac's
+    // sandbox takes a path typed and refuses what is written there (#1758).
     if let Some(sessions) = change.sessions {
         if sessions.as_os_str().is_empty() {
             return Err(shell.told(Failure::FolderUnnamed, "no folder is named"));
@@ -445,10 +447,10 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
         if !sessions.is_absolute() {
             return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
         }
-        std::fs::create_dir_all(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+        sessions::writable(&sessions).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
         settings.sessions = sessions;
     }
-    // The export folder (D109): a whole path, made when it is not there yet; empty, none.
+    // The export folder (D109): the same; empty, none.
     if let Some(export) = change.export {
         settings.export = match export.trim() {
             "" => None,
@@ -457,7 +459,7 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
                 if !folder.is_absolute() {
                     return Err(shell.told(Failure::FolderNotWhole, "no whole path, from the root or from ~"));
                 }
-                std::fs::create_dir_all(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
+                sessions::writable(&folder).map_err(|error| shell.told(Failure::FolderUnmade, error))?;
                 Some(folder)
             }
         };
@@ -542,6 +544,17 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
         None => {}
     }
     shell.write_or_told(&settings)?;
+    // A folder just chosen, kept open to the next starts of the Mac's sandboxed app (#1758).
+    if let Some(file) = settings::file() {
+        for (chosen, name, folder) in [
+            (sessions_chosen, folders::SESSIONS, Some(settings.sessions.as_path())),
+            (export_chosen, folders::EXPORT, settings.export.as_deref()),
+        ] {
+            if chosen && let Err(detail) = folders::keep(folder, &file.with_file_name(name)) {
+                tracing::warn!(name, %detail, "shell.folder_not_kept");
+            }
+        }
+    }
     let relabelled = settings.language != spoken;
     *shell.settings.lock().unwrap() = settings;
     // Another language, spoken at once: the tray's menu; the window draws itself again (D64).
