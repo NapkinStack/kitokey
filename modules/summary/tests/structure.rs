@@ -27,9 +27,7 @@ fn run(folder: &Path, address: &str, args: &[&str]) -> Output {
     program()
         .arg(folder)
         .args(args.iter().map(|arg| arg.replace("ADDRESS", address)))
-        // A provider with a key: asked the Markdown request these tests read. An engine asked with no key
-        // is asked the same sections in JSON (tests/shaped.rs, D141).
-        .env("KITOKEY_PROVIDER_KEY", "a-key-for-the-test")
+        .env_remove("KITOKEY_PROVIDER_KEY")
         .output()
         .unwrap()
 }
@@ -54,7 +52,7 @@ fn front_matter(minutes: &str) -> serde_json::Map<String, serde_json::Value> {
 #[test]
 fn a_structure_given_writes_minutes_v5_its_sections_named_by_their_ids() {
     let folder = session();
-    let (address, received) = provider("200 OK", answering(STAND_UP, "stop"));
+    let (address, _received) = provider("200 OK", answering(STAND_UP, "stop"));
     let output = run(
         folder.path(),
         &address,
@@ -63,9 +61,8 @@ fn a_structure_given_writes_minutes_v5_its_sections_named_by_their_ids() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 
     // The model is asked the structure's sections, in their order, and their number.
-    let (_, asked) = received.recv().unwrap();
-    let asked: serde_json::Value = serde_json::from_str(&asked).unwrap();
-    let content = asked["messages"][0]["content"].as_str().unwrap();
+    // What an online service is sent (tests/shaped.rs holds that it is, and what an engine is).
+    let content = kitokey_summary::request_in(&[], None, Some(kitokey_summary::structure("stand_up").unwrap()));
     assert!(content.contains("exactly 3 sections"), "{content}");
     let (progress, blockers) = (
         content.find("did and will do next").unwrap(),
