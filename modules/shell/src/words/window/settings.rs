@@ -164,10 +164,10 @@ pub struct Window {
     /// Shows: Settings, « Général », a switch: its name, then its line under it (D32). When: the
     /// system offers it. At most: one line for the name, the line wraps. Placeholders: none.
     pub autostart: [&'static str; 2],
-    /// On Windows, the switch held (D84): by the user in Windows' Startup settings, where it is
-    /// turned back on; by a policy.
+    /// The switch held (D84, #642): by the user in the system's own settings, Windows' Startup or
+    /// macOS's Login Items, where it is turned back on; by a policy.
     /// Shows: Settings, « Général », that switch's line in place of its own: held by the user in
-    /// Windows' settings, or by a policy (D84). When: on Windows, the switch held. At most: no
+    /// the system's settings, or by a policy. When: on Windows and macOS, the switch held. At most: no
     /// limit. Placeholders: none.
     pub autostart_held: [&'static str; 2],
     /// Shows: Settings, « Après un enregistrement », a list: its name, then its line under it.
@@ -507,7 +507,11 @@ pub fn window(language: Language) -> Window {
                 "Quietly, with no window, so Kitokey still offers to record your calls after a restart.",
             ],
             autostart_held: [
-                "Turned off in Windows: turn it back on in Settings › Apps › Startup.",
+                by_system!(
+                    "Turned off in macOS: turn it back on in System Settings › General › Login Items & Extensions.",
+                    "Turned off in your system’s settings: turn it back on there.",
+                    "Turned off in Windows: turn it back on in Settings › Apps › Startup.",
+                ),
                 "Set by your organisation: it cannot be changed here.",
             ],
             general_title: "General",
@@ -680,7 +684,11 @@ pub fn window(language: Language) -> Window {
                 "Discrètement, sans fenêtre\u{a0}: Kitokey vous propose d’enregistrer vos appels même après un redémarrage.",
             ],
             autostart_held: [
-                "Désactivé dans Windows\u{a0}: réactivez-le dans Paramètres › Applications › Démarrage.",
+                by_system!(
+                    "Désactivé dans macOS\u{a0}: réactivez-le dans Réglages Système › Général › Ouverture et extensions.",
+                    "Désactivé dans les réglages de votre système\u{a0}: réactivez-le là-bas.",
+                    "Désactivé dans Windows\u{a0}: réactivez-le dans Paramètres › Applications › Démarrage.",
+                ),
                 "Défini par votre organisation\u{a0}: il ne peut pas être changé ici.",
             ],
             general_title: "Général",
