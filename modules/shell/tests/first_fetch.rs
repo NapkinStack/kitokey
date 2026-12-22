@@ -40,7 +40,10 @@ fn a_computer_short_of_memory_fetches_the_smaller_model() {
         } else {
             llm::fetch(&published, address, models.path(), &mut |_| {}).unwrap();
         }
-        let kept: Vec<_> = fs::read_dir(models.path()).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        let kept: Vec<_> = fs::read_dir(models.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
         assert_eq!(kept, [llm::model()]);
     }
 }
