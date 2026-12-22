@@ -11,9 +11,10 @@ mkdir "$work/bin" "$work/tmp"
 # Apple's `security`: an import opens the p12 with openssl, and refuses a SHA-256 MAC as the Mac's does.
 cat > "$work/bin/security" <<'STUB'
 #!/usr/bin/env bash
-echo "security $*"
+echo "security $*" | tee -a "$CALLS"
 case $1 in
   import)
+    [ -z "${IMPORT_WAITS:-}" ] || exec sleep 20
     info=$(openssl pkcs12 -in "$2" -passin "pass:$6" -noout -info 2>&1) || true
     if grep -qi "invalid password" <<<"$info" || grep -qi "MAC: *sha256" <<<"$info"; then
       echo "security: SecKeychainItemImport: MAC verification failed during PKCS12 import (wrong password?)"; exit 1
@@ -73,6 +74,9 @@ said() { # said <what> <exit wanted: 0 or 1> <each text the annotation holds…>
   for value in "${values[@]}"; do if grep -qF -- "$value" "$work/out"; then held="a secret's value is printed"; fi; done
   if [ "$held" = yes ]; then echo "  ok    $what"; else echo "  FAIL  $what ($held)"; sed 's/^/        /' "$work/out" | cut -c1-200; failed=1; fi
 }
+called() { # called <what> <a call's start> <its end>
+  if grep -q -- "^$2.*$3\$" "$work/calls"; then echo "  ok    $1"; else echo "  FAIL  $1"; sed 's/^/        /' "$work/calls"; failed=1; fi
+}
 identities() { # identities <VAR=value…>: the step's secrets, all good, but for those given
   local set=("APP_CERT=$app" "APP_CERT_PASSWORD=app-pass-7Q" "APP_IDENTITY=Apple Distribution: Fake One" "PKG_CERT=$pkg"
     "PKG_CERT_PASSWORD=pkg-pass-9Z" "PKG_IDENTITY=Installer: Fake Two" "$@") one
@@ -80,11 +84,16 @@ identities() { # identities <VAR=value…>: the step's secrets, all good, but fo
   for one in "${set[@]}"; do values+=("$(head -c 60 <<<"${one#*=}" | head -1)"); done
   got=0
   : >"$work/keychain"
-  env "${set[@]}" RUNNER_TEMP="$work/tmp" PATH="$work/bin:$PATH" bash "$mac/identities.sh" "$work/keychain" "$work/profile" >"$work/out" 2>&1 || got=$?
+  : >"$work/calls"
+  env "${set[@]}" CALLS="$work/calls" RUNNER_TEMP="$work/tmp" PATH="$work/bin:$PATH" bash "$mac/identities.sh" "$work/keychain" "$work/profile" >"$work/out" 2>&1 || got=$?
 }
 app=$(p12 app app-pass-7Q "${old[@]}") pkg=$(p12 pkg pkg-pass-9Z "${old[@]}")
 identities
 said "both certificates imported, their identities held: nothing said" 0
+called "the app's key is opened to codesign" "security import .*/APP.p12 " " -T /usr/bin/codesign"
+called "the installer's to productbuild and productsign" "security import .*/PKG.p12 " " -T /usr/bin/productbuild -T /usr/bin/productsign"
+IMPORT_WAITS=1 TRIED_WITHIN=1 identities # in the environment: no secrets, whose values are looked for in the output
+said "an import that never answers is stopped, and said" 1 MACOS_APP_CERT_P12_BASE64 "no answer within 1 s"
 identities "APP_CERT=%%not-base64-at-all%%"
 said "a base64 that does not decode names its secret" 1 MACOS_APP_CERT_P12_BASE64 base64
 identities "PKG_CERT=%%not-base64-at-all%%"
@@ -134,9 +143,6 @@ store() { # store <VAR=value…>
 }
 store A=
 said "signed and packaged: nothing said" 0
-called() { # called <what> <a call's start> <its end>
-  if grep -q -- "^$2.*$3\$" "$work/calls"; then echo "  ok    $1"; else echo "  FAIL  $1"; sed 's/^/        /' "$work/calls"; failed=1; fi
-}
 called "the helper is signed with the app's identity" "codesign --force --sign Apple Distribution: Fake One " "/kitokey-capture"
 called "the bundle too" "codesign --force --sign Apple Distribution: Fake One " "/Kitokey.app"
 called "the package is signed with the installer's" "productbuild --sign Installer: Fake Two " "/out.pkg"

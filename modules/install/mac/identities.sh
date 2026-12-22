@@ -9,7 +9,7 @@ brought() { # brought <APP|PKG> <its secrets' prefix> <each program that signs w
   local cert=$1_CERT password=$1_CERT_PASSWORD p12=$RUNNER_TEMP/$1.p12 out code=0 opened reason program trusted=()
   for program in "${@:3}"; do trusted+=(-T "$program"); done
   base64 -d <<<"${!cert}" >"$p12" 2>/dev/null || failed "$2_CERT_P12_BASE64 is not base64: store what \`base64 -i <the p12>\` prints"
-  out=$(security import "$p12" -k "$keychain" -P "${!password}" "${trusted[@]}" 2>&1) || code=$?
+  out=$(within "${TRIED_WITHIN:-300}" security import "$p12" -k "$keychain" -P "${!password}" "${trusted[@]}" 2>&1) || code=$?
   if [ "$code" != 0 ]; then
     reason=$(why "$out" "$code")
     # macOS says « wrong password? » of a format it does not read as well: openssl tells the two apart.
