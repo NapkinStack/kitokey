@@ -472,6 +472,10 @@ pub(crate) struct Makings {
     model_coming: bool,
     /// It was asked for and stopped short: the sidebar's « Resume » (D222).
     model_stopped: bool,
+    /// The bytes of the files coming, those that wait their turn too: the sidebar's total (D222).
+    coming_bytes: u64,
+    /// The bytes of the files asked for that stopped short: they leave that total, they did not come (D222).
+    short_bytes: u64,
     /// The window's offer of it: its size, said as the window says sizes (D36).
     model_offer_bytes: u64,
     /// The bytes of the default models still to fetch: the first screen's button and its progress (D221).
@@ -595,6 +599,7 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         let needed = default_model_missing(&settings) || waiting.iter().any(|(folder, ..)| default_model_missing_for(&settings, folder));
         (names, needed)
     };
+    let (coming_bytes, short_bytes) = coming_bytes(fetched.as_ref());
     Makings {
         minutes: writing.zip(by).map(|(folder, (model, host, since))| Making {
             name: named(&folder),
@@ -629,6 +634,8 @@ pub(crate) fn makings(shell: State<'_, Shell>) -> Makings {
         transcripts_waiting,
         model_needed,
         model_stopped: model_needed && model::stopped(&Settings::default().model),
+        coming_bytes,
+        short_bytes,
         first_bytes,
         // The default model coming, not another: one fetch at a time, said as such (D37).
         model_coming: fetched.as_ref().is_some_and(|(file, ..)| file == model::file(&model::DEFAULT)),

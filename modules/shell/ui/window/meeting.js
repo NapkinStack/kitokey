@@ -516,7 +516,7 @@ function showMeeting({ session, transcript, minutes, developer, listen: listened
   // A model the meeting chose and cannot have now (D91): Settings' stands in, said, as Auto for a microphone.
   const gone = element("p", "note warn");
   gone.id = "models-gone";
-  gone.textContent = models_gone.map((step) => (step === "transcription" ? words.models_gone_transcription : words.models_gone_minutes)).join(" ");
+  gone.textContent = models_gone.map((one) => standInSaid(words, one)).join(" ");
   gone.hidden = models_gone.length === 0;
   // The meeting's folder, in « Détails » (D121 4b): refused, said in the page's banner (`pageRefused`). On the row of the context
   // and the language, as they are drawn: its icon, its word, its own width (mock-up v5's folder, v5-accepted.html:733).

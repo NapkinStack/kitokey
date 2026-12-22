@@ -7,7 +7,8 @@ set -euo pipefail
 mac=$(cd "$(dirname "$0")/.." && pwd)/mac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/bin" "$work/tmp"
+mkdir "$work/bin" "$work/tmp" "$work/left"
+export TMPDIR=$work/left # what the two scripts leave behind is looked for at the end
 # Apple's `security`: an import opens the p12 with openssl, and refuses a SHA-256 MAC as the Mac's does.
 cat > "$work/bin/security" <<'STUB'
 #!/usr/bin/env bash
@@ -33,6 +34,7 @@ cat > "$work/bin/codesign" <<'STUB'
 echo "codesign $*" | tee -a "$CALLS"
 case ${CODESIGN_FAILS:-}$1 in
   sign--force) echo "$4: no identity found"; exit 1 ;;
+  crash--force) kill -SEGV $$ ;;
   verify--verify) exit 1 ;;
 esac
 STUB
@@ -46,6 +48,7 @@ STUB
 cat > "$work/bin/sample" <<'STUB'
 #!/usr/bin/env bash
 [ -z "${SAMPLE_FAILS:-}" ] || exit 1
+[ -z "${SAMPLE_WAITS:-}" ] || exec sleep 20
 cat >"$4" <<'STACK'
 Path:            /a/path/productbuild
 
@@ -69,6 +72,8 @@ printf '#!/usr/bin/env bash\n' > "$work/bin/plutil"
 printf '#!/usr/bin/env bash\n[ -z "${AGENT:-}" ] || echo 4242\n' > "$work/bin/pgrep"
 # store.py's own refusals are test.sh's: here the profile it is given is no property list. Any other Python is real.
 printf '#!/usr/bin/env bash\ncase $1 in */store.py) [ -z "${STORE_PY_FAILS:-}" ] ;; *) exec "%s" "$@" ;; esac\n' "$(command -v python3)" > "$work/bin/python3"
+printf '#!/usr/bin/env bash\necho "pkgbuild $*" | tee -a "$CALLS"\n' > "$work/bin/pkgbuild"
+printf '#!/usr/bin/env bash\necho "sudo $*" | tee -a "$CALLS"\n' > "$work/bin/sudo"
 chmod +x "$work"/bin/*
 made() { # made <file> <common name>: a throwaway key and its certificate
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$2" -keyout "$work/$1.key" -out "$work/$1.pem" 2>/dev/null
@@ -110,8 +115,10 @@ identities() { # identities <VAR=value…>: the step's secrets, all good, but fo
 app=$(p12 app app-pass-7Q "${old[@]}") pkg=$(p12 pkg pkg-pass-9Z "${old[@]}")
 identities
 said "both certificates imported, their identities held: nothing said" 0
-called "the app's key is opened to codesign" "security import .*/APP.p12 " " -T /usr/bin/codesign"
-called "the installer's to productbuild and productsign" "security import .*/PKG.p12 " " -T /usr/bin/productbuild -T /usr/bin/productsign"
+# Both certificates may share one private key: macOS keeps the first import's, with the programs that one was opened to.
+tools=" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign"
+called "the app's key is opened to the three tools that sign" "security import .*/APP.p12 " "$tools"
+called "the installer's to the same three" "security import .*/PKG.p12 " "$tools"
 IMPORT_WAITS=1 TRIED_WITHIN=1 identities # in the environment: no secrets, whose values are looked for in the output
 said "an import that never answers is stopped, and said" 1 MACOS_APP_CERT_P12_BASE64 "no answer within 1 s"
 identities "APP_CERT=%%not-base64-at-all%%"
@@ -174,6 +181,8 @@ store CODESIGN_FAILS=verify
 said "a bundle that does not verify once signed is said" 1 "the signed Kitokey.app does not verify"
 store CODESIGN_FAILS=sign
 said "a signature refused names the program and the identity's secret" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "not valid"
+store CODESIGN_FAILS=crash
+said "a tool killed by a signal is no success: its exit code is said (#1799)" 1 kitokey-capture MACOS_APP_SIGNING_IDENTITY "exit 139"
 store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1
 said "a tool that never answers is stopped, and where it waited is said, its first thread alone" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY \
   "no answer within 1 s, stopped while in: mach_msg2_trap (libsystem_kernel.dylib) < SecKeyCreateSignature (Security) < main (productbuild) < start (dyld); SecurityAgent (the keychain's prompt) not running"
@@ -184,6 +193,36 @@ store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 AGENT=1
 said "the keychain's prompt open meanwhile is said" 1 "SecurityAgent (the keychain's prompt) running"
 store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 SAMPLE_FAILS=1
 said "a stack that cannot be read is said, no cause guessed" 1 "stopped while in: no stack read; SecurityAgent"
+SECONDS=0
+store PRODUCTBUILD_WAITS=1 TRIED_WITHIN=1 SAMPLE_WAITS=1
+said "a stack whose reading never answers: the tool is still stopped, and said (#1799)" 1 "stopped while in: no stack read; SecurityAgent"
+if [ "$SECONDS" -lt 15 ]; then echo "  ok    and in time: \`sample\` has its own limit"; else echo "  FAIL  \`sample\` was waited for: $SECONDS s"; failed=1; fi
 store PRODUCTBUILD_FAILS=1
 said "a package refused names the installer's secret" 1 MACOS_PKG_INSTALLER_SIGNING_IDENTITY
+signs() { # signs <VAR=value…>: the check before the build, with the step's secrets, or with none: the run's own certificates
+  got=0
+  : >"$work/calls"
+  env "$@" CALLS="$work/calls" PATH="$work/bin:$PATH" bash "$mac/signs.sh" "$work/profile" >"$work/out" 2>&1 || got=$?
+}
+team=("APP_CERT=$app" "APP_CERT_PASSWORD=app-pass-7Q" "APP_IDENTITY=Apple Distribution: Fake One" "PKG_CERT=$pkg"
+  "PKG_CERT_PASSWORD=pkg-pass-9Z" "PKG_IDENTITY=Installer: Fake Two")
+values=("app-pass-7Q" "pkg-pass-9Z" "Apple Distribution: Fake One" "Installer: Fake Two")
+signs "${team[@]}"
+said "before the build, the team's two identities each sign: nothing said" 0
+called "a small program with the app's" "codesign --force --sign Apple Distribution: Fake One " ""
+called "a small package with the installer's" "productbuild --sign Installer: Fake Two --package " ""
+called "the keys opened to Apple's tools, no \`-s\`" "security set-key-partition-list -S apple-tool:,apple: -k " ""
+called "its keychain deleted" "security delete-keychain " ""
+signs "${team[@]}" CODESIGN_FAILS=sign
+said "the app's identity that does not sign is named before the build" 1 "before the build" MACOS_APP_SIGNING_IDENTITY
+signs "${team[@]}" PRODUCTBUILD_WAITS=1 SIGNS_WITHIN=1
+said "the installer's too, stopped at its limit" 1 "before the build" MACOS_PKG_INSTALLER_SIGNING_IDENTITY "no answer within 1 s"
+called "its keychain deleted all the same" "security delete-keychain " ""
+signs "${team[@]}" "APP_CERT_PASSWORD=wrong-pass-3K"
+said "a certificate that does not open is said before the build" 1 MACOS_APP_CERT_PASSWORD "the password does not open it"
+signs A=
+said "no secret, as on a pull request: two certificates the run makes on one key, both sign" 0
+called "the run's own installer signs" "productbuild --sign Kitokey run installer" ""
+if [ -z "$(ls -A "$work/left")" ]; then echo "  ok    nothing is left in the temporary folder (#1799)"
+else echo "  FAIL  left in the temporary folder: $(find "$work/left" -mindepth 1 | wc -l) entries"; failed=1; fi
 if [ "$failed" = 0 ]; then echo "store-says: passed"; else echo "store-says: FAILED"; exit 1; fi

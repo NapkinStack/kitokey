@@ -9,14 +9,13 @@ import subprocess
 import threading
 import time
 import wave
-from pathlib import Path
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
 from e2e.page import TOAST_WATCH, choose, face_plain, press, toast_said
 from e2e.report import check
-from e2e.standins import TEST_CAUSES, WORK
+from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
 
 
@@ -265,6 +264,9 @@ def models_listed(now: dt.datetime) -> None:
     turbo_row, small_row = row.format("ggml-large-v3-turbo-q8_0.bin"), row.format("ggml-small-q8_0.bin")
     # A fetch's « Annuler » (D222) offers no fetch.
     offers = "return [...document.querySelectorAll('#offered button:not([id$=\"-cancel\"]), #model-fetch')].filter(b => !b.disabled).length"
+    # On disk, its row holds its deletion (D222).
+    kept = "return !!document.querySelector('[data-offered=\"{}\"] .delete')"
+    turbo_kept, small_kept = kept.format("ggml-large-v3-turbo-q8_0.bin"), kept.format("ggml-small-q8_0.bin")
     with window as browser:
         browser.find_element(By.ID, "settings-link").click()
         listed = wait_for(browser, lambda b: b.execute_script(turbo_row) and b.execute_script(small_row))
@@ -315,8 +317,8 @@ def models_listed(now: dt.datetime) -> None:
         try:
             time.sleep(0.5)
             browser.execute_script("document.querySelector('[data-offered=\"ggml-small-q8_0.bin\"] button').click()")
-            here = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(small_row), 15)
-            check("fetched, its row says it is on this computer, its download no more offered", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
+            here = wait_for(browser, lambda b: b.execute_script(small_kept), 15)
+            check("fetched, its row holds it on this computer: its deletion offered, no download (D222)", here and "Télécharger" not in browser.execute_script(small_row) and (models / "ggml-small-q8_0.bin").read_bytes() == small, browser.execute_script(small_row))
             told = wait_for(browser, lambda b: "Choisissez-le" in notified.read_text(), 5)
         finally:
             monitor.terminate()
@@ -331,8 +333,48 @@ def models_listed(now: dt.datetime) -> None:
         browser.execute_script("document.querySelector('[data-offered=\"ggml-large-v3-turbo-q8_0.bin\"] button').click()")
         both = wait_for(browser, lambda b: "%" in b.execute_script(turbo_row) and not b.find_elements(By.CSS_SELECTOR, "button#model-fetch"), 5)
         check("the turbo's row and the missing model's offer are one fetch", both, browser.execute_script(turbo_row))
-        ready = wait_for(browser, lambda b: "Sur cet ordinateur" in b.execute_script(turbo_row) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
+        ready = wait_for(browser, lambda b: b.execute_script(turbo_kept) and "Prêt" in (b.execute_script("return document.getElementById('model-state')?.innerText || ''")), 20)
         check("fetched, the model chosen is ready", ready and (models / "ggml-large-v3-turbo-q8_0.bin").read_bytes() == turbo)
+        # D222 c2: another model than the recommended one in use, deleted: the dialog says what takes its place, and it does.
+        choose(browser, "model", str(models / "ggml-small-q8_0.bin"))
+        used = "return !!document.querySelector('[data-offered=\"{}\"] .chip')"
+        wait_for(browser, lambda b: "ggml-small" in window.file.read_text() and b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
+        says = "return document.querySelector('dialog[open] p')?.textContent ?? ''"
+        # A file of the same name chosen in another folder is the one in use, not the list's.
+        elsewhere = WORK / "elsewhere" / "ggml-small-q8_0.bin"
+        elsewhere.parent.mkdir(exist_ok=True)
+        elsewhere.write_bytes(small)
+        saved = window.file.read_text()
+        window.file.write_text(saved.replace(str(models / "ggml-small-q8_0.bin"), str(elsewhere)))
+        browser.execute_script("refresh()")
+        other = wait_for(browser, lambda b: b.execute_script("return document.getElementById('model').value") == str(elsewhere), 10)
+        chip = browser.execute_script(used.format("ggml-small-q8_0.bin"))
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        wait_for(browser, lambda b: b.execute_script(says), 5)
+        asked_so = browser.execute_script(says)
+        check("a model of the same name in use from another folder: the list's is not « Utilisé », its deletion names no « Recommandé » (D222 2)",
+              other and not chip and "Cela libère" in asked_so and "Recommandé" not in asked_so, (other, chip, asked_so))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        window.file.write_text(saved)
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(used.format("ggml-small-q8_0.bin")), 10)
+        # The recommended one not on this computer: it takes the place once downloaded, and the dialog says so.
+        aside = (models / "ggml-large-v3-turbo-q8_0.bin").rename(models / "aside")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_row) and not b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        later = wait_for(browser, lambda b: "prendra sa place une fois téléchargé" in b.execute_script(says), 5)
+        check("the model in use to be deleted, « Recommandé » not on this computer: said to take its place once downloaded (D222 2)", later, browser.execute_script(says))
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] [data-role=cancel]").click()
+        aside.rename(models / "ggml-large-v3-turbo-q8_0.bin")
+        browser.execute_script("refresh()")
+        wait_for(browser, lambda b: b.execute_script(turbo_kept), 10)
+        browser.find_element(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"] .delete').click()
+        warned = wait_for(browser, lambda b: "Recommandé" in b.execute_script(says) and "prend sa place." in b.execute_script(says) and "attendront" not in b.execute_script(says), 5)
+        browser.find_element(By.CSS_SELECTOR, "dialog[open] .actions .destructive").click()
+        instead = wait_for(browser, lambda b: b.execute_script(used.format("ggml-large-v3-turbo-q8_0.bin")), 10)
+        check("the model in use deleted: « Recommandé » said to take its place, then in use, the file gone from the disk and the settings (D222 2)",
+              warned and instead and not (models / "ggml-small-q8_0.bin").exists() and "ggml-small" not in window.file.read_text(), window.file.read_text())
     server.shutdown()
 
 
@@ -342,39 +384,17 @@ def list_refreshed(now: dt.datetime) -> None:
     # Served here: the list on main, with the decider's signature of it (registry/models.json.minisig),
     # none, or the list changed after it was signed. A key a test made is the shell's tests' only
     # (tests/registry_fetch.rs): no window holds one.
-    registry = Path(__file__).parent.parent.parent / "registry"
-    shipped, signature = (registry / "models.json").read_bytes(), (registry / "models.json.minisig").read_bytes()
-    asked, serving = [], {"list": shipped, "signature": signature}
-
-    class List(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            asked.append(self.path)
-            body = serving["signature"] if self.path.endswith(".minisig") else serving["list"]
-            self.send_response(404 if body is None else 200)
-            self.send_header("Content-Length", str(len(body or b"")))
-            # HTTP/1.0 closes each connection: said, so that the shell's client never sends the
-            # signature's request on the list's, closed under it (« Peer disconnected », #866).
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(body or b"")
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), List)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    at = f"127.0.0.1:{server.server_address[1]}"
+    served = ListServed()
+    shipped, signature, asked = served.list, served.signature, served.asked
     meetings = WORK / "refreshed"
     meetings.mkdir()
     said = "return document.getElementById('offered-refreshed')?.innerText || ''"
-    window = Window(meetings, "fr_FR.UTF-8")
-    window.env.update(KITOKEY_REGISTRY=f"http://{at}/models.json")
-    with window as browser:
+    with Window(meetings, "fr_FR.UTF-8", env={"KITOKEY_REGISTRY": served.address}) as browser:
         check("nothing asked before Settings open", asked == [], asked)
 
         def opened(what: str, list_: bytes, signature: bytes | None) -> str:
             """The list served as `what` says, Settings opened from the list of meetings: what they say."""
-            serving.update(list=list_, signature=signature)
+            served.list, served.signature = list_, signature
             asked.clear()
             browser.execute_script("location.hash = '#/'")
             wait_for(browser, lambda b: b.find_element(By.ID, "settings").get_attribute("hidden") is not None, 10)
@@ -402,7 +422,14 @@ def list_refreshed(now: dt.datetime) -> None:
         check("the list the decider signed, the one held: read, nothing said against it, its models offered",
               "Impossible d’actualiser" not in taken and asked == ["/models.json", "/models.json.minisig"]
               and browser.find_elements(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"]'), (taken, asked))
-    server.shutdown()
+    served.shutdown()
+    # Any other scenario's window, its address left as Window gives it (#1816).
+    list_served().asked.clear()
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.find_element(By.ID, "settings-link").click()
+        read = wait_for(browser, lambda b: len(list_served().asked) == 2, 10)
+        check("a window whose scenario names no list: Settings read the one served by the run, never the published one (#1816)",
+              read and list_served().asked == ["/models.json", "/models.json.minisig"], list_served().asked)
 
 
 def speech_offered(now: dt.datetime) -> None:

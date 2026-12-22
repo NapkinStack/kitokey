@@ -18,7 +18,7 @@ from selenium.webdriver.remote.client_config import ClientConfig
 from urllib3.exceptions import HTTPError, ReadTimeoutError
 from e2e import report
 from e2e.report import check
-from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, RECORDER, SENDER, SUMMARY, WORK
+from e2e.standins import BINARY, BROWSER, EXPORTER, HEARING, RECORDER, SENDER, SUMMARY, WORK, list_served
 
 
 # A setting's tab chosen when it is not (D123): the tab of the panel that holds the element, clicked. Asked by its
@@ -254,6 +254,8 @@ class Window:
         self.env = dict(os.environ, HOME=str(WORK), XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(WORK / "data"), XDG_STATE_HOME=str(WORK / "state"), LANGUAGE="")
         # A keyring of the scenario's, never the user's own.
         self.env.update(LANG=language, LC_ALL=language, KITOKEY_KEYRING="memory", KITOKEY_SUMMARY=str(SUMMARY), KITOKEY_EXPORT=str(EXPORTER), KITOKEY_TRANSCRIPTION=str(HEARING), KITOKEY_CAPTURE=str(RECORDER), KITOKEY_SEND=str(SENDER), KITOKEY_BROWSER=str(BROWSER))
+        # The list of models Settings read again as they open: served here, never the published one (#1816).
+        self.env.update(KITOKEY_REGISTRY=list_served().address)
         # The scenario's own, last: Kitokey's own engine stood in (`own_engine`), a stand-in's address.
         self.env.update(env or {})
 
