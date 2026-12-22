@@ -9,14 +9,13 @@ import subprocess
 import threading
 import time
 import wave
-from pathlib import Path
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.expected_conditions import staleness_of
 from selenium.webdriver.support.select import Select
 from e2e.look import buttons_fit, fetch_measured, measured_where_asked, shot_themed
 from e2e.page import TOAST_WATCH, choose, face_plain, press, toast_said
 from e2e.report import check
-from e2e.standins import TEST_CAUSES, WORK
+from e2e.standins import TEST_CAUSES, WORK, ListServed, list_served
 from e2e.window import Window, session, tray_labels, wait_for
 
 
@@ -342,39 +341,17 @@ def list_refreshed(now: dt.datetime) -> None:
     # Served here: the list on main, with the decider's signature of it (registry/models.json.minisig),
     # none, or the list changed after it was signed. A key a test made is the shell's tests' only
     # (tests/registry_fetch.rs): no window holds one.
-    registry = Path(__file__).parent.parent.parent / "registry"
-    shipped, signature = (registry / "models.json").read_bytes(), (registry / "models.json.minisig").read_bytes()
-    asked, serving = [], {"list": shipped, "signature": signature}
-
-    class List(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            asked.append(self.path)
-            body = serving["signature"] if self.path.endswith(".minisig") else serving["list"]
-            self.send_response(404 if body is None else 200)
-            self.send_header("Content-Length", str(len(body or b"")))
-            # HTTP/1.0 closes each connection: said, so that the shell's client never sends the
-            # signature's request on the list's, closed under it (« Peer disconnected », #866).
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(body or b"")
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), List)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    at = f"127.0.0.1:{server.server_address[1]}"
+    served = ListServed()
+    shipped, signature, asked = served.list, served.signature, served.asked
     meetings = WORK / "refreshed"
     meetings.mkdir()
     said = "return document.getElementById('offered-refreshed')?.innerText || ''"
-    window = Window(meetings, "fr_FR.UTF-8")
-    window.env.update(KITOKEY_REGISTRY=f"http://{at}/models.json")
-    with window as browser:
+    with Window(meetings, "fr_FR.UTF-8", env={"KITOKEY_REGISTRY": served.address}) as browser:
         check("nothing asked before Settings open", asked == [], asked)
 
         def opened(what: str, list_: bytes, signature: bytes | None) -> str:
             """The list served as `what` says, Settings opened from the list of meetings: what they say."""
-            serving.update(list=list_, signature=signature)
+            served.list, served.signature = list_, signature
             asked.clear()
             browser.execute_script("location.hash = '#/'")
             wait_for(browser, lambda b: b.find_element(By.ID, "settings").get_attribute("hidden") is not None, 10)
@@ -402,7 +379,14 @@ def list_refreshed(now: dt.datetime) -> None:
         check("the list the decider signed, the one held: read, nothing said against it, its models offered",
               "Impossible d’actualiser" not in taken and asked == ["/models.json", "/models.json.minisig"]
               and browser.find_elements(By.CSS_SELECTOR, '[data-offered="ggml-small-q8_0.bin"]'), (taken, asked))
-    server.shutdown()
+    served.shutdown()
+    # Any other scenario's window, its address left as Window gives it (#1816).
+    list_served().asked.clear()
+    with Window(meetings, "fr_FR.UTF-8") as browser:
+        browser.find_element(By.ID, "settings-link").click()
+        read = wait_for(browser, lambda b: len(list_served().asked) == 2, 10)
+        check("a window whose scenario names no list: Settings read the one served by the run, never the published one (#1816)",
+              read and list_served().asked == ["/models.json", "/models.json.minisig"], list_served().asked)
 
 
 def speech_offered(now: dt.datetime) -> None:
