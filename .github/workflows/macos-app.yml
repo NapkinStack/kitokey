@@ -78,7 +78,7 @@ jobs:
         run: bash .nstack/install-engine.sh
 
       - name: Every program, then the app
-        run: nstack release
+        run: MACOSX_DEPLOYMENT_TARGET=$(<modules/install/mac/minimum) nstack release
         env:
           # D192: the decider's signing worker, its address and its secret, built into the shell; only on
           # main, never on a pull request nor a run started on another branch: there the build downloads
