@@ -347,18 +347,23 @@ pub fn engine_named(text: &str, wanted: &str) -> Result<Published, String> {
         .ok_or_else(|| format!("the engine's model: {wanted} is not listed"))
 }
 
-/// The memory this computer reports, in bytes: what « Recommended » is chosen for (D226).
-#[cfg(unix)]
+/// The memory this computer reports, in bytes: what « Recommended » is chosen for (D226) — or, for whoever tries
+/// Kitokey as on another computer, what `KITOKEY_MEMORY` says.
 pub fn this_computer_memory() -> Option<u64> {
+    let named = std::env::var("KITOKEY_MEMORY").ok().and_then(|bytes| bytes.parse().ok());
+    named.or_else(memory_reported)
+}
+
+#[cfg(unix)]
+fn memory_reported() -> Option<u64> {
     // SAFETY: sysconf reads a value and touches no memory of ours.
     let (pages, size) = unsafe { (libc::sysconf(libc::_SC_PHYS_PAGES), libc::sysconf(libc::_SC_PAGESIZE)) };
     let memory = u64::try_from(pages).ok()?.checked_mul(u64::try_from(size).ok()?)?;
     (memory > 0).then_some(memory)
 }
 
-/// The memory this computer reports, in bytes: what « Recommended » is chosen for (D226).
 #[cfg(windows)]
-pub fn this_computer_memory() -> Option<u64> {
+fn memory_reported() -> Option<u64> {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut status = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,

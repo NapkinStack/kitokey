@@ -454,9 +454,9 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
     focused = "const a = document.activeElement; return !a || a === document.body ? 'body' : a.id || a.tagName.toLowerCase()"
     button = lambda b, at: b.execute_script(f"return document.getElementById('{at}')?.textContent ?? ''")
 
-    def started(published: str) -> "Window":
+    def started(published: str | None) -> "Window":
         window = Window(meetings, "fr_FR.UTF-8", "reminder = false\n")
-        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), KITOKEY_LLM_PUBLISHED=published)
+        window.env.update(XDG_DATA_HOME=str(data), KITOKEY_LLM=str(engine), **({"KITOKEY_LLM_PUBLISHED": published} if published else {"KITOKEY_MEMORY": "8000000000"}))
         return window
 
     def offered(browser) -> bool:
@@ -464,6 +464,13 @@ def kitokey_llm_fetched(now: dt.datetime) -> None:
         wait_for(browser, lambda b: b.find_elements(By.ID, "make-minutes"), 10)
         press(browser, "make-minutes")
         return wait_for(browser, lambda b: b.find_elements(By.ID, "llm-fetch"), 10)
+
+    # A computer reporting 8 GB, no model named for the trial: the signed list's own is offered, nothing fetched.
+    with started(None) as browser:
+        offered(browser)
+        size = browser.execute_script("return document.getElementById('llm-fetch-from')?.textContent ?? ''")
+        check("a computer of 8 GB, its model not here: the summary card offers Qwen3-4B's 2.5 GB, never Qwen3-8B's 5 GB (D226)",
+              re.fullmatch(r"2,5\s*Go", size) and not (models.exists() and any(models.iterdir())), size)
 
     # No room: said before anything is fetched, with what it needs; Settings' list offers the engine.
     with started(f"{address} {10 ** 16} {sha}") as browser:
