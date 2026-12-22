@@ -412,8 +412,8 @@ function paintMakings() {
   const fetching = makings?.model_fetching?.file ?? null;
   const ended = lastFetching !== null && fetching === null;
   lastFetching = fetching;
-  paintArriving();
   if (ended && document.getElementById("offered")) return refresh();
+  paintArriving();
   paintModel();
   paintOffered();
   for (const chip_ of document.querySelectorAll(".chip.making")) {

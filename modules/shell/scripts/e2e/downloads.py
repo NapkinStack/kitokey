@@ -545,6 +545,7 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
               mark and caption.strip() == "300 ko" and rest.get("side") is None, (mark, caption, rest.get("side")))
         check("D222 c1: at rest the × slot kept so the box never moves (D174), empty and inert: hidden from assistive technologies, no focus stop",
               slot == ["true", -1, 0], slot)
+        browser.execute_script("window.apart = []; const s = document.getElementById('engines-arriving'); new MutationObserver(() => { const bar = document.querySelector('#model-state #model-fetch')?.getAttribute('role') === 'progressbar'; if (bar !== (s.dataset.kind === 'coming')) window.apart.push([bar, s.innerText]) }).observe(s, {childList: true})")
         browser.execute_script("const e = document.querySelector('#model-state #model-fetch'); e.focus(); e.click()")
         seen, found, start = [], None, time.monotonic()
         while time.monotonic() < start + 8:
@@ -563,14 +564,14 @@ def fetch_shown_in_place(now: dt.datetime) -> None:
         check("D174 c1: the progress coming, axe-core finds a progressbar with its value and no violation of WCAG 2.2 A and AA", found == [], found)
         check("D222 c1: while it comes, « Annuler » beside its box, an icon button named so", bool(seen) and all(s["cancel"] == "Annuler" for s in seen), seen[:3])
         check("D222 c3: while it comes, the sidebar says the engines being made ready and how far, and that recording already works",
-              bool(seen) and all(s["side"] and "Préparation des moteurs" in s["side"][0] and re.search(r"\d+\s?%", s["side"][0])
-                                 and s["side"][1] == "Vous pouvez déjà enregistrer." for s in seen), seen[:3])
+              (wrong := [s["side"] for s in seen if not (s["side"] and "Préparation des moteurs" in s["side"][0] and re.search(r"\d+\s?%", s["side"][0]) and s["side"][1] == "Vous pouvez déjà enregistrer.")]) == [] and bool(seen), wrong)
         check("D222 c3: that recording already works is the line's description and its « Annuler »'s, said to a keyboard and a screen reader, not on hover alone",
-              bool(seen) and all(s["side"][2:] == ["Vous pouvez déjà enregistrer."] * 2 for s in seen), seen[:3])
+              (wrong := [s["side"] for s in seen if (s["side"] or [])[2:] != ["Vous pouvez déjà enregistrer."] * 2]) == [] and bool(seen), wrong)
         check("D222 c3: the sidebar's line on a ground of its own, its words never faded (D218's screen 9)",
               bool(seen) and all(s["drawn"] and s["drawn"][0] != s["drawn"][1] and s["drawn"][2] == "none" for s in seen), [s["drawn"] for s in seen[:3]])
         back = wait_for(browser, lambda b: (lambda g: g and g["tag"] == "button" and g["role"] is None)(b.execute_script(read)), 15)
         after = browser.execute_script(read) or {}
+        check("D222 c3: the fetch cut, the sidebar's line and the card change together, never one still coming beside the other stopped", browser.execute_script("return window.apart") == [], browser.execute_script("return window.apart"))
         check("D174 c1: the fetch cut by the server, the same button back with its verb, in its box (± 1 px), the focus on it",
               back and after.get("text") == "Télécharger" and after.get("focused")
               and all(abs(a - b) <= 1 for a, b in zip(after.get("box", []), rest.get("box", []))), (after, rest))

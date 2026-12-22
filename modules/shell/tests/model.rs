@@ -215,6 +215,7 @@ fn a_fetch_cancelled_keeps_no_part_and_is_asked_for_no_more_so_it_comes_back_onl
     model::ask(folder.path(), &["ggml.bin".into(), "other.bin".into()]);
     let (address, _server) = served(vec![Serve::Well]);
     let cancelled = model::fetch_checked(&published(&file()), &address, &to, &mut |held| {
+        assert!(held < 200_000, "cancelled at {held}: the rest is not received");
         if held > 100_000 {
             model::cancel(&to);
         }
