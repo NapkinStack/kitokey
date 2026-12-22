@@ -779,6 +779,9 @@ and 2026-12-21, before this cycle's screens.
 The tab « After a recording », which D218's board 1 draws, comes with the menu in a column: in French, six tabs in a row
 take about 737 px where Settings' page is 720 px wide *(computed by D225's author, in Adwaita Sans at 15 px)*, and D123 holds them to one line.
 
+The unchecked radio of the list rows (`.choice`) joins it: measured at 1.59:1 in light and 1.88:1 in dark on 2026-12-22, it is
+raised to the 3:1 that the cards already keep (#1310). The row's own border, at 3.56:1 and 3.75:1, was enough until then.
+
 ## What needs a person
 
 | Deliverable | Who | The literal gesture |
