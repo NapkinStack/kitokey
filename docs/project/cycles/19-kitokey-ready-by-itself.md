@@ -453,13 +453,13 @@ One service first, **pyannoteAI**, `precision-3` *(framer, to confirm)*. Both re
 | Takes the number of voices, which Kitokey asks | Yes, `numSpeakers`; a warning when it cannot honour it [1] | No such field found [5] |
 | What it returns | Turns only, also without overlap (`exclusive`) [1]: what `Diarizer` answers | A transcript with a speaker on each segment [5]: the call transcribed a second time |
 | Longest audio | 24 h, 1 GiB [2] | 3 h, said for the version before [6] |
-| Where | Jobs in any region by default; in the EEA only once the person sets it in their account [3] | Any location by default; an EU address exists, transcription there not confirmed [7] |
+| Where | API and storage in the EEA; the computing in any region by default, in the EEA only once the person sets it in their account [3] | Any location by default; an EU address exists, transcription there not confirmed [7] |
 | Kept | Sound 48 h at most, result 24 h, both deletable at once [3] | Period not found; zero retention excludes preview models, which this one is [8] |
 | Trains on it | Never [3] | Allowed by its addendum unless the customer opts out [9] |
 | Price | about 0.11 € an hour, in a plan from 19 € a month [4] | $0.21 an hour, no plan found [10] |
 
-Against pyannoteAI: a monthly plan, one more account to open, and a region Kitokey can neither set nor read, so the
-warning says the sound may be processed outside the EEA. Not measured by the project: its quality on French calls.
+Against pyannoteAI: a monthly plan, one more account to open, and a region of computing Kitokey can neither set nor
+read, so the warning says the sound, stored in the EEA, may be processed outside it. Not measured by the project: its quality on French calls.
 
 Sources: [1] [diarize](https://docs.pyannote.ai/api-reference/diarize) ·
 [2] [file limits](https://docs.pyannote.ai/file-limits) · [3] [data retention](https://docs.pyannote.ai/data-retention) ·
