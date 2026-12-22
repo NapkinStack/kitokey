@@ -50,7 +50,7 @@ You tell the other participants that you are recording: Kitokey shows them nothi
 
 What it downloads: at first start, Kitokey says the size of its models — the speech model (874 MB), the
 summary model (5.0 GB) and the voices' model (34 MB) — and downloads them when you click « Download ».
-Choose a service instead, and none is needed.
+Choose a service instead, and neither the speech nor the summary model is needed.
 
 Features:
 - Records your microphone and your Mac's sound, in any call application
@@ -86,7 +86,8 @@ vous le rappelle.
 
 Ce qu'il télécharge : au premier démarrage, Kitokey dit la taille de ses modèles — le modèle de parole
 (874 Mo), le modèle de rédaction (5,0 Go) et celui des voix (34 Mo) — et les télécharge quand vous
-cliquez sur « Télécharger ». Choisissez plutôt un service, et aucun n'est nécessaire.
+cliquez sur « Télécharger ». Choisissez plutôt un service, et ni le modèle de parole ni celui de rédaction
+n'est nécessaire.
 
 Fonctionnalités :
 - Enregistre votre micro et le son de votre Mac, dans toute application d'appel
@@ -108,9 +109,11 @@ Models downloaded after installation (2.4.5 (iv), 4.2.3 (ii)). Kitokey transcrib
 machine-learning models run on the Mac. They are data files read by the code you review — the speech model
 (Whisper large-v3-turbo, 874 MB), the summary model (Qwen3 8B, 5.0 GB) and the voices' model (34 MB) —, never
 code: nothing downloaded adds a feature or changes the app. At first start, the first screen says their total
-size and downloads them only when the user clicks « Download »; they come from Kitokey's own storage, or from
+size and downloads them only when the user clicks « Download ». Skipped, nothing is downloaded: each model is
+then offered where it is needed, by a button with its size. They come from Kitokey's own storage, or from
 huggingface.co when it does not answer, and each file is checked against its signed SHA-256 before use. The
-user may instead choose an online service with their own key, and then nothing is downloaded.
+user may instead choose an online service with their own key, and then neither the speech nor the summary
+model is needed.
 
 Kitokey works on its own (4.2.3 (i)): its engines are inside the app. It never needs Ollama, nor any other app.
 Until a model is on the Mac, a meeting is still recorded, and the window says what waits.

@@ -26,9 +26,8 @@ use tracing::{error, info};
 
 use crate::{
     correction,
-    model::{self, Failed},
+    model::{self, Published},
     registry::Voices,
-    store::{self, Store},
     transcription::{cancel, last_line, named},
     voices::TRANSCRIPT,
 };
@@ -58,20 +57,67 @@ pub enum Told {
     Failed(String),
 }
 
-/// Fetches the model's files that are not in `models` yet, as Whisper's are (D192): the worker
-/// first when a store is built in, Hugging Face behind, each put in its place only with its SHA-256.
-pub fn fetch(voices: &Voices, store: Option<&Store>, models: &Path) -> Result<Model, Failed> {
-    let kept = |published: &model::Published| -> Result<PathBuf, Failed> {
-        let to = models.join(model::file(published));
-        if !to.is_file() {
-            store::fetch(published, store, &to, &mut |_| {})?;
-        }
-        Ok(to)
-    };
-    Ok(Model {
+/// The step's model when both its files are in `models`: none is fetched here, only on the person's click (#1795).
+pub fn here(voices: &Voices, models: &Path) -> Option<Model> {
+    let kept = |published: &Published| Some(models.join(model::file(published))).filter(|file| file.is_file());
+    Some(Model {
         segmentation: kept(&voices.segmentation)?,
         embedding: kept(&voices.embedding)?,
         threshold: voices.threshold,
+    })
+}
+
+/// What a meeting's page offers while the step's two files are not both here (#1795).
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct Offer {
+    pub state: Offered,
+    /// The bytes still to come of the files not here: what the button says.
+    pub missing: u64,
+    /// How far both files came, as one, of `bytes`: what its progress says.
+    pub held: u64,
+    pub bytes: u64,
+    /// Why the last fetch failed and what to do, in the user's language.
+    pub said: Option<String>,
+}
+
+/// Where the fetch of the step's files is: not asked, asked while another model comes, on its way, or failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Offered {
+    Offer,
+    Waiting,
+    Coming,
+    Failed,
+}
+
+/// The offer of the step's files, none once both are in `models`. `queued`: one of them is asked for and not ended;
+/// `on`: the fetch that runs, its file, its bytes come and its whole; `failed`: why the last one of theirs failed.
+/// Between the two files no fetch runs: it is still on its way.
+pub fn offer(voices: &Voices, models: &Path, queued: bool, on: Option<&(String, u64, u64)>, failed: Option<String>) -> Option<Offer> {
+    let files = [&voices.segmentation, &voices.embedding];
+    let bytes = files.iter().map(|file| file.bytes).sum();
+    let away: Vec<_> = files.into_iter().filter(|file| !models.join(model::file(file)).is_file()).collect();
+    if away.is_empty() {
+        return None;
+    }
+    let missing = away.iter().map(|file| file.bytes).sum();
+    // Of a file in its place since `on` was read, its bytes are counted as here, never twice.
+    let come = on
+        .filter(|(file, ..)| away.iter().any(|published| model::file(published) == file))
+        .map(|(_, held, _)| *held);
+    let state = match (come, on, &failed) {
+        (Some(_), ..) => Offered::Coming,
+        (None, None, _) if queued => Offered::Coming,
+        (None, Some(_), _) if queued => Offered::Waiting,
+        (None, _, Some(_)) => Offered::Failed,
+        _ => Offered::Offer,
+    };
+    Some(Offer {
+        state,
+        missing,
+        held: bytes - missing + come.unwrap_or(0),
+        bytes,
+        said: failed.filter(|_| state == Offered::Failed),
     })
 }
 
@@ -112,6 +158,11 @@ pub fn told(folder: &Path) -> bool {
 /// The number of voices kept for the meeting, given by the person.
 pub fn hint(folder: &Path) -> Option<u32> {
     kept_file(folder)?["hint"].as_u64().and_then(|hint| u32::try_from(hint).ok())
+}
+
+/// Whether a meeting's voices are still to be made: its number kept, asked for it, none made on this transcript.
+pub fn waits(folder: &Path, on: bool) -> bool {
+    asked(folder, on) && hint(folder).is_some() && !told(folder)
 }
 
 /// Keeps the number of voices given, alone: the voices made before, on another number, are no
@@ -212,6 +263,10 @@ impl Run {
 pub struct Steps {
     program: PathBuf,
     running: Mutex<HashMap<PathBuf, Run>>,
+    /// How many times each meeting's voices were made since the start: its page, drawn before, is drawn again.
+    made: Arc<Mutex<HashMap<PathBuf, u64>>>,
+    /// Kitokey is quitting: none starts any more.
+    ended: AtomicBool,
 }
 
 impl Steps {
@@ -219,12 +274,14 @@ impl Steps {
         Steps {
             program,
             running: Mutex::new(HashMap::new()),
+            made: Arc::default(),
+            ended: AtomicBool::new(false),
         }
     }
 
     /// A number of voices given by the person: kept, and once the transcript is complete, the
     /// step started with it — the one running stopped first. Nothing when the number is not asked.
-    /// Without a model (its files could not be fetched), the number is kept and nothing starts.
+    /// Without a model (its files are not here), the number is kept and nothing starts.
     pub fn given(&self, folder: &Path, hint: u32, model: Option<&Model>, on: bool) -> io::Result<Option<Receiver<Told>>> {
         let complete = complete(folder);
         if !on || hint == 0 || (complete && !asked(folder, on)) {
@@ -243,7 +300,7 @@ impl Steps {
         }
         keep(folder, hint)?;
         match model {
-            Some(model) if complete => self.start(folder, model).map(Some),
+            Some(model) if complete => self.start(folder, model),
             _ => Ok(None),
         }
     }
@@ -251,13 +308,10 @@ impl Steps {
     /// A transcript written: the step started when a number is kept and its voices are not made on
     /// this transcript yet. Never waited for.
     pub fn written(&self, folder: &Path, model: &Model, on: bool) -> io::Result<Option<Receiver<Told>>> {
-        let Some(kept) = kept_file(folder).filter(|_| asked(folder, on)) else {
-            return Ok(None);
-        };
-        if !kept["hint"].is_u64() || told(folder) {
+        if !waits(folder, on) {
             return Ok(None);
         }
-        self.start(folder, model).map(Some)
+        self.start(folder, model)
     }
 
     /// The meetings whose step runs now, for the page's progress card (D232): a run ended, or stopped, is not.
@@ -273,15 +327,26 @@ impl Steps {
         folders
     }
 
-    /// Stops every run: Kitokey is quitting. What is kept is the number; the step runs again then.
+    /// How many times each meeting's voices were made since the start.
+    pub fn made(&self) -> HashMap<PathBuf, u64> {
+        self.made.lock().unwrap().clone()
+    }
+
+    /// Stops every run and starts no other: Kitokey is quitting. What is kept is the number; the step runs at the
+    /// next start.
     pub fn end(&self) {
-        for (_, run) in self.running.lock().unwrap().drain() {
+        let mut running = self.running.lock().unwrap();
+        self.ended.store(true, Ordering::SeqCst);
+        for (_, run) in running.drain() {
             run.stop();
         }
     }
 
-    fn start(&self, folder: &Path, model: &Model) -> io::Result<Receiver<Told>> {
+    fn start(&self, folder: &Path, model: &Model) -> io::Result<Option<Receiver<Told>>> {
         let mut running = self.running.lock().unwrap();
+        if self.ended.load(Ordering::SeqCst) {
+            return Ok(None);
+        }
         if let Some(run) = running.remove(folder) {
             run.stop();
         }
@@ -320,6 +385,7 @@ impl Steps {
         let (waited, stopped, folder) = (Arc::clone(&run.program), Arc::clone(&run.stopped), folder.to_path_buf());
         running.insert(folder.clone(), run);
         let (tell, told) = mpsc::channel();
+        let times = Arc::clone(&self.made);
         thread::spawn(move || {
             let status = loop {
                 match waited.lock().map(|mut child| child.try_wait()) {
@@ -334,6 +400,7 @@ impl Steps {
                 Told::Stopped
             } else if made {
                 info!("shell.voices_made");
+                *times.lock().unwrap().entry(folder.clone()).or_default() += 1;
                 Told::Made
             } else {
                 let why = last.lock().map(|said| said.clone()).unwrap_or_default();
@@ -342,6 +409,6 @@ impl Steps {
             };
             let _ = tell.send(ended);
         });
-        Ok(told)
+        Ok(Some(told))
     }
 }
