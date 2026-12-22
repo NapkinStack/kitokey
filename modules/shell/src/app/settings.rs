@@ -174,6 +174,24 @@ pub(crate) struct Model {
     bytes: u64,
 }
 
+/// The voices step's model as its card says it (D223).
+#[derive(serde::Serialize)]
+pub(crate) struct VoicesModel {
+    /// Its own name, the same in every language.
+    name: &'static str,
+    here: bool,
+}
+
+/// Here once its two files are.
+fn voices_model() -> VoicesModel {
+    let files = voices_listed().map(|listed| [listed.segmentation, listed.embedding]);
+    let here = |file: &model::Published| models_folder().join(model::file(file)).is_file();
+    VoicesModel {
+        name: "3D-Speaker CAM++",
+        here: files.as_ref().is_some_and(|files| files.iter().all(here)),
+    }
+}
+
 /// What the settings page shows: the choices as they stand, the models on this computer, and
 /// why the file is not written when it could not be read.
 #[derive(serde::Serialize)]
@@ -193,6 +211,7 @@ pub(crate) struct SettingsShown {
     single_keys: bool,
     /// The voices step after a transcript, and its question (D202).
     voices: bool,
+    voices_model: VoicesModel,
     /// A call another application starts is offered to be recorded (D30).
     offer: bool,
     /// Kitokey starts with the user's session (D32): its entry, as the desktop reads it; on
@@ -313,6 +332,7 @@ pub(crate) async fn settings_shown(app: AppHandle, shell: State<'_, Shell>) -> R
         reminder: settings.reminder,
         single_keys: settings.single_keys,
         voices: settings.voices,
+        voices_model: voices_model(),
         offer: settings.offer,
         autostart,
         autostart_offered,
@@ -396,8 +416,8 @@ pub(crate) struct Change {
     zoom: Option<f64>,
     /// The folder every summary is written to too (D109): a path, or empty for none.
     export: Option<String>,
-    /// « Auto » chosen back for one job (D122): its engine, model and service no longer named.
-    auto: Option<Job>,
+    /// This computer chosen back for one step (D223): its service no longer named, what was agreed to kept.
+    here: Option<Job>,
 }
 
 /// What an engine is chosen for: to hear a meeting, or to write its minutes.
@@ -514,26 +534,16 @@ pub(crate) fn settings_saved(app: AppHandle, shell: State<'_, Shell>, change: Ch
     if let Some(engine) = change.engine {
         settings.engine = engine;
     }
-    // « Auto » (D122): Settings name nothing for that job, as a file without its keys reads; what was agreed to stays.
-    let cleared = match change.auto {
-        Some(Job::Transcribe) => settings::AUTO_HEARING,
-        _ => &[][..],
-    };
-    match change.auto {
-        Some(Job::Transcribe) => {
-            let defaults = Settings::default();
-            settings.engine = defaults.engine;
-            settings.model = defaults.model;
-            settings.transcription_provider = None;
-            settings.transcription_model = None;
-        }
+    match change.here {
+        Some(Job::Transcribe) => settings.hear_here(),
+        // Named by nothing, the minutes are written on this computer (D122).
         Some(Job::Write) => {
             settings.minutes_provider = None;
             settings.minutes_model = None;
         }
         None => {}
     }
-    shell.write_clearing_or_told(&settings, cleared)?;
+    shell.write_or_told(&settings)?;
     // A folder just chosen, kept open to the next starts of the Mac's sandboxed app (#1758).
     if let Some(file) = settings::file() {
         for (chosen, name, folder) in [

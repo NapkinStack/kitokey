@@ -256,12 +256,6 @@ function serviceMarked(pick, name) {
   paint();
 }
 
-function readySaid(text) {
-  const said = element("span", "ready");
-  said.append(icon("check"), ` ${text}`);
-  return said;
-}
-
 function lockedChip(words) {
   return stateChip(chip(words.confidential_chip, "locked"), lock());
 }

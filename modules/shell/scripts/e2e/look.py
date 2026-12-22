@@ -294,7 +294,7 @@ for (const group of root.querySelectorAll('.engine-cards, .option-cards')) {
   const rows = new Map();
   for (const c of cards) {
     const top = c.getBoundingClientRect().top;
-    for (const part of c.querySelectorAll('.name, .title, .where, .facts, .state, .says, details')) {
+    for (const part of c.querySelectorAll('.name, .title, .where, .state, .says, details')) {
       if (!shown(part)) continue;
       const key = part.matches('details') ? 'details' : part.className.split(' ')[0];
       if (!rows.has(key)) rows.set(key, []);

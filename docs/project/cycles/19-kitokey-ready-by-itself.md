@@ -448,6 +448,12 @@ market bar, which the decider asked for in their review. « To set up » is the 
 PDR-0012 decisions 1, 2, 5 and 6. #975's choice is the framer's, to confirm with this cycle: each system's own word,
 as the issue's option 2 and each platform's guide name it. The list's read moves to D221.
 
+Two departures from D218's screen 1, decided by the coordinator on 2026-12-22. The transcription's second card says
+« The meeting's sound and its context leave. », where the drawing says that only the sound does: the context the person
+wrote is sent too (`docs/privacy.md`, *A service to transcribe*), and the drawing's sentence promised less than what
+leaves. The minutes' card keeps its sentence. « After a recording » stays in the tab, under the engines: its own tab,
+which the drawing shows, comes with D224 and D225.
+
 ### D224
 
 PDR-0012 decision 3 and ADR-0025 decision 4. The curated list is the signed one: adding a card is the decider's
