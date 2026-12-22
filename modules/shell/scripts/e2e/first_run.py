@@ -240,7 +240,8 @@ def first_fetch_resumed(now: dt.datetime) -> None:
         press(browser, "first-next")
         wait_for(browser, lambda b: cut(folder) > 0, 10)
         press(browser, "first-next")
-        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-next"), 10)
+        # Its chip shown moves « Continue » down: pressed before, the click can land beside it (#1818).
+        wait_for(browser, lambda b: b.find_elements(By.CSS_SELECTOR, "#first-sound #first-engines:not([hidden])"), 10)
         press(browser, "first-next")
 
     live = lambda b: "live" in (b.find_element(By.ID, "record").get_attribute("class") or "")
@@ -374,6 +375,7 @@ def first_fetch_resumed(now: dt.datetime) -> None:
               whole(folder, bodies) and len(set(shares)) > 5 and shares == sorted(shares) and max(shares) > 80, shares)
         # Each deleted at the keyboard: the focus stays in its row, on the download it offers again (D222 2, WCAG 2.4.3).
         press(browser, "settings-link")
+        wait_for(browser, lambda b: b.find_elements(By.ID, "transcription-here"), 10)
         press(browser, "transcription-here")
         press(browser, "offered-toggle")
         qwen = "Qwen3-8B-Q4_K_M.gguf"
