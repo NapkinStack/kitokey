@@ -624,6 +624,20 @@ def context_gaps(now: dt.datetime) -> None:
         drawn_under(browser, lambda: None)
         kept = wait_for(browser, lambda b: file.read_text() == "ailleursZ" and sentence(b) == "", 3)
         check("its folder writable again, the next drawing writes it, and nothing says it is not kept (#1842)", kept and shown(browser)[0] == "ailleursZ", (shown(browser), sentence(browser), file.read_text()))
+        keys(browser, Keys.END, "A")
+        wait_for(browser, lambda b: file.read_text() == "ailleursZA", 3)
+        meeting.chmod(0o555)
+        try:
+            keys(browser, "B")
+            told = wait_for(browser, lambda b: "Impossible d’enregistrer le contexte" in sentence(b), 3)
+            drawn_under(browser, lambda: None)
+            still = wait_for(browser, lambda b: shown(b)[0] == "ailleursZAB" and "Impossible d’enregistrer le contexte" in sentence(b), 3)
+            check("a letter written, the next one refused, then a drawing: both on the page, and why the last is not kept (#1842)",
+                  told and still and file.read_text() == "ailleursZA", (told, shown(browser), sentence(browser), file.read_text()))
+        finally:
+            meeting.chmod(0o755)
+        drawn_under(browser, lambda: None)
+        wait_for(browser, lambda b: file.read_text() == "ailleursZAB" and sentence(b) == "", 3)
         meeting.chmod(0o555)
         try:
             keys(browser, Keys.END, "Y")
